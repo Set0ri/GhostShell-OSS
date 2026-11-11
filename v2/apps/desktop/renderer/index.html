@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="google_light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:; font-src 'self' data:; connect-src 'self' ws: http://127.0.0.1:* http://localhost:* https:; media-src 'self' file: data:;">
+  <title>GhostShell</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+  <link rel="stylesheet" href="./css/views.css" />
+  <link rel="stylesheet" href="./css/hub.css" />
+  <link rel="stylesheet" href="./css/overlay.css" />
+</head>
+<body class="hub-body">
+  <div class="window-glass-shell" id="window-glass-shell">
+    <div class="hub-top-drag-strip" aria-hidden="true"></div>
+    <div class="ambient-orb-field" aria-hidden="true">
+      <div class="ambient-orb orb-1"></div>
+      <div class="ambient-orb orb-2"></div>
+      <div class="ambient-orb orb-3"></div>
+    </div>
+
+    <div class="app-frame" id="app-frame">
+      <aside class="nav-rail" id="nav-rail" aria-label="GhostShell navigation">
+        <div class="nav-rail-top">
+          <div class="brand-header">
+            <div class="brand-identity">
+              <div class="brand-orb" id="brand-orb-icon"></div>
+              <div class="brand-text">
+                <div class="brand-title">GhostShell</div>
+                <div class="brand-subtitle" id="brand-shell-count">Desktop companions</div>
+              </div>
+            </div>
+            <button class="rail-collapse-toggle" id="btnCollapseNavRail" title="Collapse sidebar (Ctrl+B)" type="button"></button>
+          </div>
+          <nav class="nav-items" id="nav-items" aria-label="Primary"></nav>
+        </div>
+
+        <div class="nav-footer">
+          <div class="live-status-card" id="live-status-card">
+            <div class="live-status-avatars" id="live-status-avatars"></div>
+            <div class="live-status-text">
+              <div class="live-status-title" id="live-status-title">No companions out</div>
+              <div class="live-status-sub" id="engine-status-pill">Connecting…</div>
+            </div>
+          </div>
+          <button class="nav-footer-link" id="btnSetupGuide" data-tab-link="onboarding">
+            <span class="nav-footer-link-icon" id="btnSetupGuideIcon"></span>
+            <span>Setup guide</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="workspace-main">
+        <header class="topbar-glass">
+          <div class="topbar-heading">
+            <h1 id="topbar-view-title">Home</h1>
+            <p id="topbar-view-subtitle">Meet your companions and send them to your desktop.</p>
+          </div>
+          <div class="topbar-actions">
+            <button class="icon-btn" id="btnIntroDemo" title="Watch the intro"></button>
+            <button class="icon-btn" id="btnFrameViewerTop" title="Animation inspector"></button>
+            <button class="icon-btn" id="lightingToggleBtn" title="Living light"></button>
+            <div class="theme-menu" id="themeMenu">
+              <button class="icon-btn" id="themeToggleBtn" title="Theme" aria-haspopup="true" aria-expanded="false"></button>
+              <div class="theme-popover" id="themePopover" role="menu" aria-label="Theme">
+                <div class="theme-popover-title">Appearance</div>
+                <div class="theme-pill-switcher" id="global-theme-switcher"></div>
+              </div>
+            </div>
+            <button class="btn btn-primary deploy-btn" id="btnDeployTop" title="Send companions to your desktop"></button>
+            <div class="win-chrome-controls" aria-label="Window controls">
+              <button class="win-chrome-btn" id="win-btn-min" title="Minimize"></button>
+              <button class="win-chrome-btn" id="win-btn-max" title="Maximize"></button>
+              <button class="win-chrome-btn close" id="win-btn-close" title="Hide to tray"></button>
+            </div>
+          </div>
+        </header>
+        <div class="view-scroll-stage" id="view-stage"></div>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

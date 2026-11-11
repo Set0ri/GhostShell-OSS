@@ -1,0 +1,5 @@
+{
+  "name": "ghostnshell-desktop-renderer",
+  "private": true,
+  "type": "module"
+}

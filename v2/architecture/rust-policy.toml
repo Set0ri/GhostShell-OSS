@@ -1,0 +1,56 @@
+# GhostShell Dual-Stack 2.0 Rust Architecture & Runtime Dependency Policy
+# Authority: Master Spec GT-05 / Workstream B
+# Invariant: INV-04 (Rust 5-Crate Runtime Ceiling)
+
+[policy]
+schema_version = "2.0.0"
+policy_name = "ghostnshell-runtime-dependency-ceiling"
+description = "Strict ceiling on external runtime crates to guarantee minimal binary footprint, instant cold-starts, zero Tokio runtime overhead, and cross-platform embeddability."
+max_runtime_external_crates = 5
+strict_enforcement = true
+zero_async_runtime = true
+
+[approved_runtime_dependencies]
+serde = { version = "1.0", default_features = false, features = ["std", "derive"], purpose = "Fast, zero-copy serialization/deserialization across engine states and RPC interchange" }
+serde_json = { version = "1.0", default_features = false, features = ["std"], purpose = "JSON-RPC protocol, state snapshot serialization, and character pack manifest decoding" }
+bytemuck = { version = "1.18", features = ["derive"], purpose = "Zero-copy Plain-Old-Data (POD) snapshot casting for the 64-byte CompanionStateSnapshot" }
+parking_lot = { version = "0.12", purpose = "Lightweight, non-poisoning synchronization primitives for high-frequency physics ticks and shared engine state" }
+rayon = { version = "1.10", purpose = "Work-stealing data parallelism for foveated grid queries, particle systems, and batch animation cel blending" }
+ureq = { version = "2.10", default_features = false, features = ["tls", "json"], purpose = "Synchronous, minimal-footprint HTTP/1.1 transport for AI provider streaming without Tokio runtime bloat" }
+
+[disallowed_runtime_crates]
+banned = [
+    "thiserror",     # Manual Display + std::error::Error trait implementations required
+    "anyhow",        # Strongly-typed manual domain errors required
+    "tokio",         # Async event loop overhead prohibited in core 60fps physics loop
+    "reqwest",       # Heavy async HTTP client prohibited; ureq must be used
+    "openssl",       # Native TLS or ureq rustls-native-certs only
+    "hyper",         # Low-level async HTTP server banned
+    "actix",         # Heavy actor runtime banned
+    "async-std",     # Alternative async runtime banned
+]
+
+[approved_target_host_ffi]
+# Target-gated host bindings for platform embedding only (never core engine dependencies)
+jni = { version = "0.21", target_os = "android", purpose = "Android NDK JNI bridge in ghostnshell-ffi" }
+wasm-bindgen = { version = "0.2", target_arch = "wasm32", purpose = "WebAssembly bindings for browser runtime" }
+libc = { version = "0.2", target_family = "unix", purpose = "POSIX system calls for memory locking and high-res timers" }
+
+[workspace_crates]
+members = [
+    "ghostnshell-core",
+    "ghostnshell-spatial",
+    "ghostnshell-persistence",
+    "ghostnshell-anim",
+    "ghostnshell-catalog",
+    "ghostnshell-ai",
+    "ghostnshell-swarm",
+    "ghostnshell-ui",
+    "ghostnshell-lab",
+    "ghostnshell-ffi",
+]
+
+[error_handling_policy]
+crate_error_framework = "manual"
+enforce_zero_thiserror = true
+required_traits = ["std::fmt::Display", "std::error::Error"]

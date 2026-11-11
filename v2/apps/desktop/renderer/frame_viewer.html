@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:; font-src 'self' data:; connect-src 'self' ws: http://127.0.0.1:* http://localhost:* https:; media-src 'self' file: data:;">
+  <title>GhostNShell 2.0 — 24fps Cinema Sprite Strip QA Inspector</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+  <link rel="stylesheet" href="./css/hub.css" />
+  <style>
+    body.fv-body {
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      background: var(--bg-ambient);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow-y: auto;
+      border: none !important;
+    }
+    .fv-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      border: none !important;
+    }
+    .fv-stage-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 16px;
+      border: none !important;
+    }
+    .fv-viewport-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 20px;
+      border-radius: var(--radius-xl);
+      background: var(--card-bg, rgba(16, 23, 42, 0.72));
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: var(--shadow-elevated), var(--shadow-soft-inset);
+      border: none !important;
+    }
+    .fv-frame-box {
+      position: relative;
+      width: 256px;
+      height: 256px;
+      border-radius: 18px;
+      background:
+        radial-gradient(circle at 50% 68%, rgba(129, 140, 248, 0.24), rgba(10, 15, 28, 0.65));
+      overflow: hidden;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+      border: none !important;
+    }
+    .fv-layer {
+      position: absolute;
+      inset: 0;
+      background-repeat: no-repeat;
+      background-size: 2400% 100%;
+      image-rendering: auto;
+      border: none !important;
+    }
+    .fv-layer.onion {
+      opacity: 0.28;
+      filter: hue-rotate(48deg) saturate(1.4);
+      pointer-events: none;
+    }
+    .fv-floor-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 248px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(45, 212, 191, 0.92), transparent);
+      pointer-events: none;
+      border: none !important;
+    }
+    .fv-floor-tag {
+      position: absolute;
+      right: 8px;
+      top: 230px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #5eead4;
+      background: rgba(15, 23, 42, 0.72);
+      padding: 2px 6px;
+      border-radius: 6px;
+      pointer-events: none;
+      border: none !important;
+    }
+    .fv-contact-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      border: none !important;
+    }
+    .fv-cell {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      background-color: rgba(15, 23, 42, 0.56);
+      background-repeat: no-repeat;
+      background-size: 2400% 100%;
+      cursor: pointer;
+      transition: transform 0.14s var(--ease-butter), box-shadow 0.14s var(--ease-butter);
+      border: none !important;
+    }
+    .fv-cell:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(2, 6, 23, 0.45);
+    }
+    .fv-cell.active {
+      box-shadow: inset 0 0 0 2px rgba(45, 212, 191, 0.92), 0 8px 20px rgba(45, 212, 191, 0.25);
+    }
+    .fv-cell-index {
+      position: absolute;
+      top: 5px;
+      left: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(2, 6, 23, 0.68);
+      color: #cbd5e1;
+      border: none !important;
+    }
+    @media (max-width: 860px) {
+      .fv-stage-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body class="fv-body">
+  <div class="fv-shell">
+    <header class="glass-card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h1 class="section-title" style="margin:0;font-size:18px;">24fps Cinema Sprite Strip QA Inspector</h1>
+        <p class="section-desc" style="margin:3px 0 0;">Lossless 24-cell horizontal PNG strip stepping (`6144x256`), Onion-Skinning, Floor Baseline (`y=248`), and Contact Sheet</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <select id="fv-shell-select" class="glass-select" style="width:220px;"></select>
+        <select id="fv-action-select" class="glass-select" style="width:200px;"></select>
+      </div>
+    </header>
+
+    <div class="fv-stage-grid">
+      <section class="fv-viewport-card">
+        <div class="fv-frame-box" id="fv-frame-box">
+          <div class="fv-layer onion" id="fv-onion-layer"></div>
+          <div class="fv-layer" id="fv-main-layer"></div>
+          <img id="fv-gif-fallback" alt="Sprite fallback" style="display:none;width:100%;height:100%;object-fit:contain;border:none !important;" />
+          <div class="fv-floor-line" id="fv-floor-line"></div>
+          <span class="fv-floor-tag" id="fv-floor-tag">y=248 floor</span>
+        </div>
+
+        <div style="width:100%;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <span class="mono-val" id="fv-frame-readout">Frame 01 / 24</span>
+          <span class="pill-badge emerald" id="fv-fps-badge">24 FPS</span>
+        </div>
+
+        <input id="fv-scrubber" type="range" min="0" max="23" step="1" value="0" style="width:100%;accent-color:#2dd4bf;" />
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;">
+          <button class="btn" id="fv-prev-btn" title="Step Back (ArrowLeft)"></button>
+          <button class="btn btn-primary" id="fv-play-btn" title="Play / Pause (Space)"></button>
+          <button class="btn" id="fv-next-btn" title="Step Forward (ArrowRight)"></button>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+          <button class="preset-chip active" data-fps="24">24 FPS</button>
+          <button class="preset-chip" data-fps="12">12 FPS</button>
+          <button class="preset-chip" data-fps="6">6 FPS</button>
+          <button class="preset-chip" data-fps="2">2 FPS</button>
+        </div>
+
+        <div style="display:flex;gap:14px;font-size:12px;color:var(--text-secondary);">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="fv-onion-chk" checked />
+            <span>Onion Skin</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="fv-floor-chk" checked />
+            <span>y=248 Floor</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="glass-card">
+        <div class="section-header" style="margin-bottom:10px;">
+          <div>
+            <h2 class="section-title" style="font-size:15px;">24-Frame Contact Sheet</h2>
+            <p class="section-desc" id="fv-asset-url-label">Click any cel to pause and inspect pixel silhouette &amp; anchor alignment</p>
+          </div>
+          <span class="pill-badge" id="fv-mode-pill">STRIP_24FPS</span>
+        </div>
+        <div class="fv-contact-grid" id="fv-contact-grid"></div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module" src="./js/frame_viewer.js"></script>
+</body>
+</html>

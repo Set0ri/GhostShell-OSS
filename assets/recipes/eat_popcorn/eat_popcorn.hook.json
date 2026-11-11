@@ -1,0 +1,15 @@
+{
+  "action_id": "eat_popcorn",
+  "aura_state": "Glow",
+  "aura_color_override": [
+    0.984,
+    0.749,
+    0.141,
+    0.48
+  ],
+  "spring_impulse": 0.18,
+  "contact_shadow_scale": 1.06,
+  "emit_particles": true,
+  "sound_tag": "PopcornCrunch",
+  "shader_preset": "warm_butter_glow"
+}

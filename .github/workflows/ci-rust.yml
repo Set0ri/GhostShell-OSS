@@ -1,0 +1,74 @@
+name: CI Rust Engine (v2)
+
+on:
+  push:
+    branches: [main, master, "release/**"]
+    paths:
+      - "v2/**"
+      - "assets/**"
+      - "packs/**"
+      - "scripts/oss/cargo_reproducible.py"
+      - ".github/workflows/ci-rust.yml"
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "v2/**"
+      - "assets/**"
+      - "packs/**"
+      - "scripts/oss/cargo_reproducible.py"
+      - ".github/workflows/ci-rust.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-check-and-test:
+    name: Rust 10-Crate Engine Check & Test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: v2 -> target
+
+      - name: Enforce Rust 5-Crate Policy
+        shell: bash
+        run: |
+          echo "Verifying no banned runtime crates in v2/Cargo.toml and v2/crates/*/Cargo.toml..."
+          ! grep -E '(thiserror|anyhow|tokio|reqwest)' v2/Cargo.toml v2/crates/*/Cargo.toml || {
+            echo "ERROR: Banned crate detected in Rust workspace manifests"
+            exit 1
+          }
+
+      - name: Check Formatting (cargo fmt)
+        run: cargo fmt --manifest-path v2/Cargo.toml --all --check
+
+      - name: Lint with Clippy (Zero Warnings)
+        run: cargo clippy --manifest-path v2/Cargo.toml --workspace --all-targets -- -D warnings
+
+      - name: Run Test Suite (cargo test)
+        run: cargo test --manifest-path v2/Cargo.toml --workspace --verbose
+
+      - name: Build Reproducible Release Binary & Verify Zero Host Paths
+        run: python scripts/oss/cargo_reproducible.py --manifest-path v2/Cargo.toml --build-release-bin host_bridge --verify-binaries v2/target/release

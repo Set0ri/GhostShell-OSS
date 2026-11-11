@@ -1,0 +1,49 @@
+{
+  "ghostnshell-agy-bridge": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node bridge.js --hook SessionStart",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node bridge.js --hook PreToolUse",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node bridge.js --hook PostToolUse",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node bridge.js --hook PreInvocation",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node bridge.js --hook Stop",
+        "timeout": 5
+      }
+    ]
+  }
+}

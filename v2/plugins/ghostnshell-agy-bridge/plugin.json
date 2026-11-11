@@ -1,0 +1,35 @@
+{
+  "name": "ghostnshell-agy-bridge",
+  "version": "2.0.0",
+  "description": "Antigravity companion control hook and live MCP tool bridge for all 47 GhostNShell 2.0 shells",
+  "entrypoint": "bridge.js",
+  "hooks_config": "hooks.json",
+  "mcp_tools": [
+    "shell_list",
+    "shell_spawn",
+    "shell_despawn",
+    "shell_takeover",
+    "shell_release",
+    "shell_act",
+    "shell_move",
+    "shell_speak",
+    "shell_get_state",
+    "shell_get_name",
+    "shell_set_name",
+    "genui_predownload",
+    "checkpoint_save",
+    "checkpoint_status",
+    "checkpoint_resume"
+  ],
+  "hooks": {
+    "on_init": "<150ms",
+    "on_frame": "non_blocking",
+    "events": [
+      "SessionStart",
+      "PreToolUse",
+      "PostToolUse",
+      "PreInvocation",
+      "Stop"
+    ]
+  }
+}

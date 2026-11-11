@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#0B0D14"/>
+      <line x1="64" y1="0" x2="64" y2="512" stroke="#1E2438" stroke-width="1"/><line x1="0" y1="64" x2="512" y2="64" stroke="#1E2438" stroke-width="1"/><line x1="128" y1="0" x2="128" y2="512" stroke="#1E2438" stroke-width="1"/><line x1="0" y1="128" x2="512" y2="128" stroke="#1E2438" stroke-width="1"/><line x1="192" y1="0" x2="192" y2="512" stroke="#1E2438" stroke-width="1"/><line x1="0" y1="192" x2="512" y2="192" stroke="#1E2438" stroke-width="1"/><line x1="256" y1="0" x2="256" y2="512" stroke="#1E2438" stroke-width="1"/><line x1="0" y1="256" x2="512" y2="256" stroke="#1E2438" stroke-width="1"/><line x1="320" y1="0" x2="320" y2="512" stroke="#1E2438" stroke-width="1"/><line x1="0" y1="320" x2="512" y2="320" stroke="#1E2438" stroke-width="1"/><line x1="384" y1="0" x2="384" y2="512" stroke="#1E2438" stroke-width="1"/><line x1="0" y1="384" x2="512" y2="384" stroke="#1E2438" stroke-width="1"/><line x1="448" y1="0" x2="448" y2="512" stroke="#1E2438" stroke-width="1"/><line x1="0" y1="448" x2="512" y2="448" stroke="#1E2438" stroke-width="1"/>
+      <!-- Subtle filled ghost silhouette preview -->
+      <path d="M84.00,236.00 A172.00,172.00 0 0 1 428.00,236.00 L428.00,372.00 A68.00,68.00 0 0 1 360.00,440.00 L332.00,440.00 A24.00,24.00 0 0 1 309.00,422.00 A56.00,56.00 0 0 0 203.00,422.00 A24.00,24.00 0 0 1 180.00,440.00 L152.00,440.00 A68.00,68.00 0 0 1 84.00,372.00 Z M148.00,342.00 L148.00,236.00 A108.00,108.00 0 0 1 364.00,236.00 L364.00,342.00 A40.19,40.19 0 0 1 292.00,342.00 A40.19,40.19 0 0 1 220.00,342.00 A40.19,40.19 0 0 1 148.00,342.00 Z M199.00,246.00 L199.00,226.00 A15.00,15.00 0 0 1 229.00,226.00 L229.00,246.00 A15.00,15.00 0 0 1 199.00,246.00 Z M283.00,246.00 L283.00,226.00 A15.00,15.00 0 0 1 313.00,226.00 L313.00,246.00 A15.00,15.00 0 0 1 283.00,246.00 Z" fill="#F4F6FF" fill-opacity="0.14" fill-rule="evenodd"/>
+      <path d="M84.00,236.00 A172.00,172.00 0 0 1 428.00,236.00 L428.00,372.00 A68.00,68.00 0 0 1 360.00,440.00 L332.00,440.00 A24.00,24.00 0 0 1 309.00,422.00 A56.00,56.00 0 0 0 203.00,422.00 A24.00,24.00 0 0 1 180.00,440.00 L152.00,440.00 A68.00,68.00 0 0 1 84.00,372.00 Z M148.00,342.00 L148.00,236.00 A108.00,108.00 0 0 1 364.00,236.00 L364.00,342.00 A40.19,40.19 0 0 1 292.00,342.00 A40.19,40.19 0 0 1 220.00,342.00 A40.19,40.19 0 0 1 148.00,342.00 Z M199.00,246.00 L199.00,226.00 A15.00,15.00 0 0 1 229.00,226.00 L229.00,246.00 A15.00,15.00 0 0 1 199.00,246.00 Z M283.00,246.00 L283.00,226.00 A15.00,15.00 0 0 1 313.00,226.00 L313.00,246.00 A15.00,15.00 0 0 1 283.00,246.00 Z" fill="none" stroke="#F4F6FF" stroke-width="2.5" stroke-opacity="0.85"/>
+      <!-- Concentric Construction Circles at Origin (256, 236) -->
+      <circle cx="256" cy="236" r="172" fill="none" stroke="#8B7CFF" stroke-width="1.75" stroke-dasharray="6 5"/>
+      <circle cx="256" cy="236" r="108" fill="none" stroke="#38BDF8" stroke-width="1.75" stroke-dasharray="6 5"/>
+      <circle cx="256" cy="466" r="56" fill="none" stroke="#34D399" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <!-- Optical Horizon & Center Axis -->
+      <line x1="36" y1="236" x2="476" y2="236" stroke="#8B7CFF" stroke-width="1.25" stroke-opacity="0.7"/>
+      <line x1="256" y1="28" x2="256" y2="484" stroke="#8B7CFF" stroke-width="1.25" stroke-opacity="0.7"/>
+      <circle cx="256" cy="236" r="5" fill="#8B7CFF"/>
+      <!-- 64px Wall Callout -->
+      <line x1="84" y1="236" x2="148" y2="236" stroke="#F59E0B" stroke-width="3"/>
+      <circle cx="84" cy="236" r="4" fill="#F59E0B"/>
+      <circle cx="148" cy="236" r="4" fill="#F59E0B"/>
+      <text x="116" y="222" fill="#F59E0B" font-family="Consolas, monospace" font-size="15" font-weight="700" text-anchor="middle">64px</text>
+      <text x="392" y="96" fill="#8B7CFF" font-family="Consolas, monospace" font-size="14" font-weight="700">R₁=172</text>
+      <text x="336" y="156" fill="#38BDF8" font-family="Consolas, monospace" font-size="14" font-weight="700">R₂=108</text>
+    </svg>

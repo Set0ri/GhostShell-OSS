@@ -1,0 +1,59 @@
+# Build outputs & caches
+node_modules/
+dist/
+build/
+**/build/
+target/
+**/target/
+.gradle/
+**/.gradle/
+.kotlin/
+**/.kotlin/
+*.pyc
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+*.log
+
+# Secrets & local host configuration (P0-2)
+.env
+.env.*
+!.env.example
+local.properties
+**/local.properties
+local_settings.json
+**/local_settings.json
+.hygiene_rules.local.json
+
+# User BYO character packs (keep schema tracked)
+packs/*
+!packs/schema/
+!packs/schema/**
+!packs/README.md
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.claude/
+.agents/
+*.lnk
+.token_tracker.json
+
+# Native binaries, packages, keystores & runtime state
+*.so
+*.dll
+*.exe
+*.dylib
+*.node
+*.apk
+*.aab
+*.wal
+*.wal-shm
+*.shm
+*.keystore
+*.jks
+PROGRESS_CHECKPOINT.json
+desktop_settings.json
+artifacts/uap_runs/

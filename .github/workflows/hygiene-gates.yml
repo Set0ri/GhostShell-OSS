@@ -1,0 +1,37 @@
+name: Hygiene & Boundary Gates
+
+on:
+  push:
+    branches: [main, master, "release/**"]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene-audit:
+    name: 0 PII, 0 Host Paths, 0 Mock Keys, 0 Borders, <105MB
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Strict Hygiene Verification
+        run: |
+          python scripts/oss/verify_hygiene.py --strict
+
+      - name: Run Full Release Test Runner (Tier 1 & Tier 2)
+        run: |
+          python scripts/oss/test_oss_release.py --target . --fast --strict

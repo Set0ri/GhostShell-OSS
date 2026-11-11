@@ -1,0 +1,542 @@
+# GhostShell First-Party Canonical Character Pack (Spec v3.2 — Full 37-Action Suite)
+# Author: Set0ri & GhostShell Contributors
+# License: MIT (pack config) / CC-BY-4.0 (generated original assets)
+schema_version: 1
+slug: ghostshell
+display_name: "GhostShell (Cyber Mech Pilot)"
+head_to_body_ratio: 3.4
+canonical_facing: right
+resolution_ladder: [128, 256, 768]
+default_runtime_variant: subtle_motion
+shell_overlay_mode: shell
+canary_actions: [idle, walk]
+
+style_lock:
+  outline_hex: "#1E293B"
+  positive:
+    - "sleek modern glossy 2D cel-shaded cybernetic companion illustration"
+    - "crisp closed #1E293B ink lineart, vibrant 2-tone cel shading, zero background gradients"
+  negative:
+    - "1px separator lines, cell borders, frame numbers, text glyphs, green spill, semi-transparent fog over #00FF00"
+
+chroma_profile:
+  key_rgb: [0, 255, 0]
+  prior_clusters_k: 48
+  border_lab_tol: 10.0
+  interior_fg_mahal_max: 2.2
+  transition_band_px: 3
+  enable_warm_gold_despill: true
+  enable_enclosed_steam_bounce_fix: true
+  protected_semantic_classes: [eye_cyan, hair, skin, costume, gold_fx, white_steam]
+
+theme_hooks:
+  character_identity: "Sleek cybernetic field agent in tactical translucent-trim exo-hood shell jacket (#1E293B, #38BDF8, #F8FAFC), bright cyan neural visor accents, agile composed gaze"
+  asymmetry_cues:
+    - "Temple neural link on character's LEFT"
+    - "Diagonal utility strap LEFT-to-RIGHT"
+  secondary_appendages:
+    - "Layered short hair tips"
+    - "Split tactical jacket hem"
+    - "Attached neural ribbon leads"
+  shell_holo_accent: "Electric sky-blue #38BDF8 & soft violet #A78BFA 100% opaque cel HUD panels"
+  aura_palette: "Sky-blue #38BDF8, ice-white #F0F9FF, soft violet #A78BFA"
+  thematic_prop: "Glowing encrypted data prism / minimalist slate tactical mug"
+  target_form: "Overclocked Halo-Visor Cyber Form (neural-network wing sigil)"
+
+forms:
+  base:
+    title: "Exo-Hood Cyber Shell (Canonical Original)"
+    head_to_body_ratio: 3.4
+    hero_master_path: "assets/characters/ghostshell/idle.png"
+    front_ref_path: "assets/characters/ghostshell/idle.png"
+    side_ref_path: "assets/characters/ghostshell/walk.png"
+    back_ref_path: "assets/characters/ghostshell/climb.png"
+    side_ref_faces: right
+    secondary_zones:
+      - {id: jacket_hem_leads, region_hint: "tactical jacket hem and neural ribbon leads", axis: xy, max_px_256: 1.1, phase_lag_u: 0.18, y_band: [0.35, 0.78]}
+
+actions:
+  # --- Part I: 18 Core Companion Locomotion, Physics & Expressive Actions (01..18) ---
+  idle:
+    title: "Calm Breathing, Gaze Shift & Soft Blink"
+    prompt_catalog_id: idle
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: f0_bookend
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: cyclic
+    holds_24fps: [4, 3, 2, 3, 4, 3, 2, 2, 3, 3, 3, 4]
+    motion_spec: {archetype: chest_breath, hero_dy_256: 1.3, hero_dx_256: 0.4, head_nod_deg: 0.55, active_frac: 0.70, ground_locked_feet: true}
+
+  walk:
+    title: "Jaunty Full Two-Step Side-Profile Walk Cycle"
+    prompt_catalog_id: walk
+    family: core_companion
+    slot_b_view: side
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: torso, y: floor, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+    motion_spec: {archetype: cyclic_stride, hero_dy_256: 0.9, hero_dx_256: 0.4, head_nod_deg: 0.40, active_frac: 0.74, ground_locked_feet: true}
+
+  run:
+    title: "Athletic Alternating Sprint Cycle with True Airborne Flight"
+    prompt_catalog_id: run
+    family: core_companion
+    slot_b_view: side
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: torso, y: cell_grid_y, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+    motion_spec: {archetype: athletic_sprint, hero_dy_256: 1.1, hero_dx_256: 0.6, head_nod_deg: 0.50, active_frac: 0.74, ground_locked_feet: true}
+
+  dash:
+    title: "Explosive Forward Burst & Crisp Brake Recovery"
+    prompt_catalog_id: dash
+    family: core_companion
+    slot_b_view: side
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: torso, y: floor, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3]
+    motion_spec: {archetype: burst_lean, hero_dy_256: 0.8, hero_dx_256: 1.5, head_nod_deg: 0.55, active_frac: 0.72, ground_locked_feet: true}
+
+  sit:
+    title: "Perched Window-Ledge Sit with Uncrossed Alternating Leg Swing"
+    prompt_catalog_id: sit
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: f0_bookend
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: torso, y: sit_crown, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [4, 3, 2, 2, 3, 3, 3, 2, 2, 3, 3, 4]
+    motion_spec: {archetype: seated_pendulum, hero_dy_256: 0.6, hero_dx_256: 1.1, head_nod_deg: 0.45, active_frac: 0.72, ground_locked_feet: false}
+
+  sleep:
+    title: "Cozy Prone Slumber with Contained Opaque Cel Sleep Bubble"
+    prompt_catalog_id: sleep
+    family: core_companion
+    slot_b_view: side
+    slot_c_guide: f0_bookend
+    grid: {preset: G4_WIDE_PRONE}
+    slicer_mode: valley_mandatory
+    anchors: {x: bbox, y: floor, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    export_flip_x: true
+    holds_24fps: [4, 4, 3, 3, 4, 4, 3, 3, 3, 3, 4, 4]
+    motion_spec: {archetype: prone_breath, hero_dy_256: 1.0, hero_dx_256: 0.0, head_nod_deg: 0.20, active_frac: 0.70, ground_locked_feet: true}
+
+  jump:
+    title: "Anticipation Squat, Joyful Apex Tuck & Cushioned Landing"
+    prompt_catalog_id: jump
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: cell_grid_y, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 2, 2, 3, 3, 2, 2, 2, 3, 2]
+    motion_spec: {archetype: vertical_arc, hero_dy_256: 1.4, hero_dx_256: 0.4, head_nod_deg: 0.50, active_frac: 0.72, ground_locked_feet: true}
+
+  fall:
+    title: "Buoyant Freefall Sky-Float Cycle"
+    prompt_catalog_id: fall
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: torso, y: center, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 2, 3, 2, 2, 2, 2, 3, 2, 2]
+    motion_spec: {archetype: airborne_flutter, hero_dy_256: 1.4, hero_dx_256: 0.7, head_nod_deg: 0.45, active_frac: 0.74, ground_locked_feet: false}
+
+  landing:
+    title: "Crisp Ground Touchdown, Squash Cushion & Idle Hand-Off"
+    prompt_catalog_id: landing
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: f0_bookend
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: uniform_sheet}
+    loop_mode: one_shot_transition
+    holds_24fps: [2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 4]
+    motion_spec: {archetype: impact_settle, hero_dy_256: 1.2, hero_dx_256: 0.4, head_nod_deg: 0.50, active_frac: 0.70, ground_locked_feet: true}
+
+  climb:
+    title: "Vertical Screen-Bezel Hand-Over-Hand Climb Cycle"
+    prompt_catalog_id: climb
+    family: core_companion
+    slot_b_view: side
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: bbox, y: center, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+    motion_spec: {archetype: vertical_climb, hero_dy_256: 1.0, hero_dx_256: 0.3, head_nod_deg: 0.35, active_frac: 0.74, ground_locked_feet: false}
+
+  ceiling:
+    title: "Playful Top-Bezel Monkey-Bar Traverse Cycle"
+    prompt_catalog_id: ceiling
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: torso, y: top, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+    motion_spec: {archetype: top_pendulum, hero_dy_256: 0.5, hero_dx_256: 1.4, head_nod_deg: 0.40, active_frac: 0.74, ground_locked_feet: false}
+
+  dragged:
+    title: "Pinched-by-Cursor Dangle & Playful Squirm"
+    prompt_catalog_id: dragged
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: f0_bookend
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: torso, y: top, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+    motion_spec: {archetype: top_pendulum, hero_dy_256: 0.6, hero_dx_256: 1.6, head_nod_deg: 0.45, active_frac: 0.74, ground_locked_feet: false}
+
+  crawl:
+    title: "Sneaky Low Hands-and-Knees Prone Crawl Cycle"
+    prompt_catalog_id: crawl
+    family: core_companion
+    slot_b_view: side
+    slot_c_guide: mannequin
+    grid: {preset: G4_WIDE_PRONE}
+    slicer_mode: valley_mandatory
+    anchors: {x: bbox, y: floor, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+    motion_spec: {archetype: cyclic_stride, hero_dy_256: 0.8, hero_dx_256: 0.4, head_nod_deg: 0.30, active_frac: 0.74, ground_locked_feet: true}
+
+  peek:
+    title: "Playful Screen-Edge Full-Body Lean-Out, Wink & Shy Retreat"
+    prompt_catalog_id: peek
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: f0_bookend
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 2, 3, 3, 3, 3, 2, 2, 3, 3]
+    motion_spec: {archetype: edge_lean, hero_dy_256: 0.6, hero_dx_256: 1.3, head_nod_deg: 0.55, active_frac: 0.72, ground_locked_feet: true}
+
+  cheer:
+    title: "Joyful Victory Hop, Double Fist-Pump & Star Sparkles"
+    prompt_catalog_id: cheer
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: cell_grid_y, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [2, 2, 2, 2, 3, 3, 2, 2, 2, 3, 3, 2]
+    motion_spec: {archetype: celebratory_bounce, hero_dy_256: 1.5, hero_dx_256: 0.4, head_nod_deg: 0.55, active_frac: 0.72, ground_locked_feet: true}
+
+  blush:
+    title: "Shy Cheek-Cupping Sway & Flustered Smile"
+    prompt_catalog_id: blush
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: f0_bookend
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 3, 3, 4, 3, 3, 2, 3, 3, 3]
+    motion_spec: {archetype: shy_sway, hero_dy_256: 0.8, hero_dx_256: 1.1, head_nod_deg: 0.50, active_frac: 0.70, ground_locked_feet: true}
+
+  star_eyes:
+    title: "Dazzled Gasp, Sparkling Star Pupils & Tiptoe Bounce"
+    prompt_catalog_id: star_eyes
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: f0_bookend
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 3, 3, 4, 3, 2, 3, 3, 3, 3]
+    motion_spec: {archetype: chest_breath, hero_dy_256: 1.4, hero_dx_256: 0.4, head_nod_deg: 0.55, active_frac: 0.70, ground_locked_feet: true}
+
+  wink_beckon:
+    title: "Charismatic Come-Closer Beckon, Wink & Finger-Heart"
+    prompt_catalog_id: wink_beckon
+    family: core_companion
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 2, 2, 3, 4, 3, 2, 2, 3, 3]
+    motion_spec: {archetype: hip_sway_charm, hero_dy_256: 0.8, hero_dx_256: 1.2, head_nod_deg: 0.60, active_frac: 0.70, ground_locked_feet: true}
+
+  # --- Part II: +12 Practical Desktop "Shell / Body" Agent Actions (19..30) ---
+  thinking_ponder:
+    title: "Deep LLM Reasoning Chin-Tap & Eureka Spark"
+    prompt_catalog_id: thinking_ponder
+    family: desktop_shell
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 3, 4, 3, 2, 3, 3, 2, 2, 3]
+    motion_spec: {archetype: ponder_sway, hero_dy_256: 1.0, hero_dx_256: 0.5, head_nod_deg: 0.50, active_frac: 0.70, ground_locked_feet: true}
+
+  holo_typing:
+    title: "Active Tool Execution / Coding on Opaque Cel Mini-Keyboard"
+    prompt_catalog_id: holo_typing
+    family: desktop_shell
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 3]
+    motion_spec: {archetype: chest_breath, hero_dy_256: 0.9, hero_dx_256: 0.3, head_nod_deg: 0.35, active_frac: 0.72, ground_locked_feet: true}
+
+  reading_scan:
+    title: "PR / Document Scan on Opaque Cel Data-Card & Approval Nod"
+    prompt_catalog_id: reading_scan
+    family: desktop_shell
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [2, 2, 3, 3, 3, 2, 2, 3, 2, 2, 2, 3]
+    motion_spec: {archetype: chest_breath, hero_dy_256: 1.0, hero_dx_256: 0.4, head_nod_deg: 0.50, active_frac: 0.70, ground_locked_feet: true}
+
+  notification_ping:
+    title: "Incoming Alert Chime-Diamond & Cheerful Point"
+    prompt_catalog_id: notification_ping
+    family: desktop_shell
+    slot_b_view: front
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [2, 2, 2, 2, 3, 4, 2, 2, 2, 2, 2, 3]
+    motion_spec: {archetype: alert_perk, hero_dy_256: 1.2, hero_dx_256: 0.4, head_nod_deg: 0.45, active_frac: 0.70, ground_locked_feet: true}
+
+  listening_attentive:
+    title: "Active Voice / Mic Input Lean & Opaque Soundwave Arcs"
+    prompt_catalog_id: listening_attentive
+    family: desktop_shell
+    slot_b_view: "3-4"
+    slot_c_guide: f0_bookend
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 3, 3, 4, 3, 2, 2, 2, 3, 3]
+    motion_spec: {archetype: edge_lean, hero_dy_256: 0.8, hero_dx_256: 1.1, head_nod_deg: 0.50, active_frac: 0.70, ground_locked_feet: true}
+
+  speaking_explain:
+    title: "Conversational TTS Cadence & Open-Palm Presentation"
+    prompt_catalog_id: speaking_explain
+    family: desktop_shell
+    slot_b_view: front
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 3]
+    motion_spec: {archetype: chest_breath, hero_dy_256: 1.0, hero_dx_256: 0.4, head_nod_deg: 0.45, active_frac: 0.72, ground_locked_feet: true}
+
+  window_push:
+    title: "Playful Shimeji Two-Handed Shove Against Desktop Window Edge"
+    prompt_catalog_id: window_push
+    family: desktop_shell
+    slot_b_view: side
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 3, 3, 3, 2, 2, 2, 2, 2, 3]
+    motion_spec: {archetype: burst_lean, hero_dy_256: 0.7, hero_dx_256: 1.3, head_nod_deg: 0.40, active_frac: 0.72, ground_locked_feet: true}
+
+  cursor_chase_boop:
+    title: "Playful Upward Cursor Track & Hop-Boop"
+    prompt_catalog_id: cursor_chase_boop
+    family: desktop_shell
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: cell_grid_y, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 3]
+    motion_spec: {archetype: celebratory_bounce, hero_dy_256: 1.4, hero_dx_256: 0.5, head_nod_deg: 0.55, active_frac: 0.72, ground_locked_feet: true}
+
+  error_flinch_recover:
+    title: "Build Failure Startle, Sweat-Drop Shake-Off & Determined Fist"
+    prompt_catalog_id: error_flinch_recover
+    family: desktop_shell
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [2, 2, 2, 3, 2, 2, 2, 3, 3, 2, 2, 3]
+    motion_spec: {archetype: startle_recover, hero_dy_256: 0.9, hero_dx_256: 1.1, head_nod_deg: 0.45, active_frac: 0.70, ground_locked_feet: true}
+
+  task_success_salute:
+    title: "Deploy / Test Greenlight Star-Crest & Crisp Two-Finger Salute"
+    prompt_catalog_id: task_success_salute
+    family: desktop_shell
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: action_return
+    holds_24fps: [2, 2, 2, 2, 3, 4, 3, 2, 2, 2, 2, 3]
+    motion_spec: {archetype: chest_breath, hero_dy_256: 1.1, hero_dx_256: 0.4, head_nod_deg: 0.50, active_frac: 0.70, ground_locked_feet: true}
+
+  clipboard_carry:
+    title: "Drag-and-Drop Payload Trot Carrying Thematic Data Capsule"
+    prompt_catalog_id: clipboard_carry
+    family: desktop_shell
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: torso, y: floor, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+    motion_spec: {archetype: cyclic_stride, hero_dy_256: 1.0, hero_dx_256: 0.4, head_nod_deg: 0.40, active_frac: 0.74, ground_locked_feet: true}
+
+  focus_pomodoro_sip:
+    title: "Cozy Co-Working Mug Sip, Opaque Cel Steam Curl & Content Sigh"
+    prompt_catalog_id: focus_pomodoro_sip
+    family: desktop_shell
+    slot_b_view: "3-4"
+    slot_c_guide: f0_bookend
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: action_return
+    holds_24fps: [4, 3, 3, 3, 4, 5, 4, 4, 3, 3, 3, 3]
+    motion_spec: {archetype: chest_breath, hero_dy_256: 0.9, hero_dx_256: 0.2, head_nod_deg: 0.35, active_frac: 0.70, ground_locked_feet: true}
+
+  # --- Part III: +7 Creative, Masterful, Breathtaking Signatures (31..37) ---
+  fourth_wall_fog_heart:
+    title: "Screen-Glass Knock, Chest-Backed Breath Fog & Finger-Traced Heart"
+    prompt_catalog_id: fourth_wall_fog_heart
+    family: signature
+    slot_b_view: front
+    slot_c_guide: f0_bookend
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 3, 3, 3, 3, 4, 4, 3, 3, 3]
+    motion_spec: {archetype: chest_breath, hero_dy_256: 1.1, hero_dx_256: 0.4, head_nod_deg: 0.45, active_frac: 0.70, ground_locked_feet: true}
+
+  antigravity_zero_g_orbit:
+    title: "Weightless Zero-G Levitation & Full 360-Degree Yaw Revolution"
+    prompt_catalog_id: antigravity_zero_g_orbit
+    family: signature
+    slot_b_view: turnaround_quad
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: torso, y: cell_grid_y, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [3, 3, 3, 4, 4, 4, 4, 4, 4, 3, 3, 3]
+    motion_spec: {archetype: airborne_flutter, hero_dy_256: 1.5, hero_dx_256: 0.6, head_nod_deg: 0.40, active_frac: 0.72, ground_locked_feet: true}
+
+  awakening_form_burst:
+    title: "Signature Power-Up Transformation into Overclocked Halo-Visor Cyber Form"
+    prompt_catalog_id: awakening_form_burst
+    family: signature
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 2, 2, 3, 5, 5, 3, 2, 3, 2]
+    motion_spec: {archetype: aura_pulse, hero_dy_256: 1.5, hero_dx_256: 0.4, head_nod_deg: 0.50, active_frac: 0.72, ground_locked_feet: true}
+
+  pocket_portal_conjure:
+    title: "Dimensional Ripple, Encrypted Data Prism Retrieval, Toss & Tuck-Away"
+    prompt_catalog_id: pocket_portal_conjure
+    family: signature
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G4_SQUARE}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: uniform_sheet}
+    loop_mode: action_return
+    holds_24fps: [3, 2, 2, 3, 3, 3, 2, 2, 4, 3, 2, 3]
+    motion_spec: {archetype: chest_breath, hero_dy_256: 1.1, hero_dx_256: 0.4, head_nod_deg: 0.45, active_frac: 0.70, ground_locked_feet: true}
+
+  desktop_beat_groove:
+    title: "Lo-Fi 120-BPM Head-Bob, Hip Groove & Geometric Equalizer Sparks"
+    prompt_catalog_id: desktop_beat_groove
+    family: signature
+    slot_b_view: "3-4"
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: uniform_sheet}
+    loop_mode: cyclic
+    holds_24fps: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+    motion_spec: {archetype: hip_sway_charm, hero_dy_256: 0.9, hero_dx_256: 1.4, head_nod_deg: 0.60, active_frac: 0.74, ground_locked_feet: true}
+
+  horizon_wind_cinema:
+    title: "Cinematic Twilight Gust, Staggered Jacket Hem Billow & Horizon Gaze"
+    prompt_catalog_id: horizon_wind_cinema
+    family: signature
+    slot_b_view: "3-4"
+    slot_c_guide: f0_bookend
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: cyclic
+    holds_24fps: [4, 3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 4]
+    motion_spec: {archetype: wind_billow, hero_dy_256: 0.9, hero_dx_256: 1.5, head_nod_deg: 0.45, active_frac: 0.72, ground_locked_feet: true}
+
+  starlight_constellation_weaver:
+    title: "Cupped-Palm Starlight Kindling, Neural Wing Sigil Weave & Breath Release"
+    prompt_catalog_id: starlight_constellation_weaver
+    family: signature
+    slot_b_view: front
+    slot_c_guide: mannequin
+    grid: {preset: G6_UPRIGHT}
+    slicer_mode: auto_seam
+    anchors: {x: boots, y: floor, scale_mode: bookend_row_normalized}
+    loop_mode: action_return
+    holds_24fps: [3, 3, 3, 3, 4, 4, 5, 4, 3, 3, 3, 3]
+    motion_spec: {archetype: chest_breath, hero_dy_256: 1.1, hero_dx_256: 0.3, head_nod_deg: 0.45, active_frac: 0.70, ground_locked_feet: true}

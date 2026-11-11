@@ -1,0 +1,16 @@
+# GhostShell 2.0 Open-Source Cargo Configuration
+# Note: Cargo does not expand $HOME/$PWD inside static config.toml arrays;
+# use `python scripts/oss/cargo_reproducible.py <cargo-args>` (and CI CARGO_ENCODED_RUSTFLAGS)
+# to remap workspace, $CARGO_HOME, $RUSTUP_HOME, and $HOME/%USERPROFILE% prefixes in binaries.
+
+[build]
+rustflags = [
+    "--remap-path-prefix", ".=/workspace/v2",
+]
+
+[profile.release]
+debug = 0
+strip = "symbols"
+panic = "abort"
+lto = "thin"
+codegen-units = 1

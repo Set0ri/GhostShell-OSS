@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "ghostnshell": {
+      "command": "node",
+      "args": ["bridge.js"],
+      "env": {
+        "GHOSTNSHELL_PORT": "17420",
+        "GHOSTNSHELL_MODE": "inbound_mcp"
+      }
+    }
+  }
+}

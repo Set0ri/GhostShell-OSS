@@ -1,0 +1,368 @@
+//! Character Sprite Asset Resolution, BYO Pack Discovery & Studio Frame Materialization (`assets.rs`).
+
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+use ghostnshell_anim::PipelineSdk;
+
+use super::{decode_base64_clean, encode_base64_clean, HostRuntime};
+
+pub(crate) fn read_studio_compiled_sprites_base64(
+    rt: &HostRuntime,
+    shell_id: &str,
+) -> serde_json::Map<String, Value> {
+    let mut map = serde_json::Map::new();
+    let base_out_dir = rt
+        .data_dir
+        .clone()
+        .unwrap_or_else(|| std::env::temp_dir().join("ghostnshell_v2_studio"))
+        .join("studio_shells");
+    let out_dir = base_out_dir.join(shell_id);
+    if !out_dir.is_dir() {
+        return map;
+    }
+    for idx in 1..=12 {
+        let fname = format!("shime{}.png", idx);
+        let p = out_dir.join(&fname);
+        if let Ok(bytes) = std::fs::read(&p) {
+            if !bytes.is_empty() {
+                let b64 = encode_base64_clean(&bytes);
+                if idx == 1 {
+                    map.insert("idle.png".to_string(), Value::String(b64.clone()));
+                    map.insert("preview.png".to_string(), Value::String(b64.clone()));
+                }
+                map.insert(
+                    format!("frame_{:03}.png", idx - 1),
+                    Value::String(b64.clone()),
+                );
+                map.insert(fname, Value::String(b64));
+            }
+        }
+    }
+    map
+}
+
+/// Candidate workspace roots for resolving character sprites across canonical `/assets/characters/` and BYO `packs/`.
+pub fn candidate_character_asset_roots(data_dir: Option<&Path>) -> Vec<PathBuf> {
+    let mut roots = Vec::with_capacity(8);
+    if let Some(dd) = data_dir {
+        roots.push(dd.join("studio_shells"));
+    }
+    let mut base_dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        let mut cur = exe.parent();
+        for _ in 0..5 {
+            let Some(dir) = cur else { break };
+            base_dirs.push(dir.to_path_buf());
+            cur = dir.parent();
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        base_dirs.push(cwd.clone());
+        if let Some(p) = cwd.parent() {
+            base_dirs.push(p.to_path_buf());
+        }
+    }
+
+    let mut seen = HashSet::new();
+    for base in base_dirs {
+        let candidates = [
+            base.join("assets").join("characters"),
+            base.join("v2").join("assets").join("characters"),
+            base.join("desktop_electron")
+                .join("assets")
+                .join("characters"),
+            base.join("app")
+                .join("src")
+                .join("main")
+                .join("assets")
+                .join("characters"),
+        ];
+        for cand in candidates {
+            if cand.is_dir() && seen.insert(cand.clone()) {
+                roots.push(cand);
+            }
+        }
+    }
+    roots
+}
+
+/// Discovers installed BYO pack directories matching `<pack>__<slug>_<hash>` or `<slug>` under `packs/`.
+pub fn candidate_byo_pack_dirs(shell_id: &str, data_dir: Option<&Path>) -> Vec<PathBuf> {
+    let slug = shell_id
+        .rsplit_once('/')
+        .map(|(_, s)| s)
+        .unwrap_or(shell_id)
+        .trim()
+        .to_ascii_lowercase();
+    if slug.is_empty() || slug.contains("..") {
+        return Vec::new();
+    }
+    let mut pack_roots = Vec::with_capacity(4);
+    if let Some(dd) = data_dir {
+        pack_roots.push(dd.join("packs"));
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        pack_roots.push(cwd.join("packs"));
+        if let Some(p) = cwd.parent() {
+            pack_roots.push(p.join("packs"));
+        }
+    }
+    let mut matches = Vec::new();
+    let needle = format!("__{slug}_");
+    for pr in pack_roots {
+        if let Ok(entries) = fs::read_dir(&pr) {
+            for e in entries.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    let fname = e.file_name().to_string_lossy().to_ascii_lowercase();
+                    if fname == slug || fname.contains(&needle) {
+                        matches.push(p);
+                    }
+                }
+            }
+        }
+    }
+    matches
+}
+
+/// Returns true iff `shell_id` is a zero-file procedural rig or physically has sprite assets
+/// in `/assets/characters/<slug>`, `studio_shells/<slug>`, or an installed BYO `packs/` folder.
+pub fn has_direct_shell_assets(shell_id: &str, data_dir: Option<&Path>) -> bool {
+    let norm = ghostnshell_catalog::ShellRegistry::normalize_shell_id(shell_id);
+    if norm == "cosmic_singularity" || norm == "custom_holo_core" {
+        return true;
+    }
+    if !candidate_byo_pack_dirs(&norm, data_dir).is_empty() {
+        return true;
+    }
+    for root in candidate_character_asset_roots(data_dir) {
+        if root.join(&norm).is_dir() {
+            return true;
+        }
+    }
+    false
+}
+
+fn fallback_asset_folder_aliases(shell_id: &str) -> Vec<&str> {
+    match shell_id {
+        "draco_24fps" => vec!["draco_24fps", "draco", "kaori"],
+        "draco" => vec!["draco", "kaori"],
+        "luffy_24fps" => vec!["luffy_24fps", "luffy", "ghostshell"],
+        "luffy_gear5_24fps" => vec!["luffy_gear5_24fps", "luffy_24fps", "luffy", "ghostshell"],
+        "luffy" => vec!["luffy", "ghostshell"],
+        "rei_ayanami_24fps" => vec!["rei_ayanami_24fps", "aria"],
+        "cosmic_singularity" => vec!["cosmic_singularity", "antigravity"],
+        "custom_holo_core" => vec!["custom_holo_core", "aria"],
+        other => vec![other, "custom_holo_core", "aria"],
+    }
+}
+
+pub fn resolve_character_asset_file(
+    shell_id: &str,
+    rel_file: &str,
+    data_dir: Option<&Path>,
+) -> Option<PathBuf> {
+    // Reject path traversal
+    if rel_file.contains("..") || rel_file.contains('\\') || rel_file.starts_with('/') {
+        return None;
+    }
+    let clean_shell = shell_id
+        .rsplit_once('/')
+        .map(|(_, s)| s)
+        .unwrap_or(shell_id)
+        .trim();
+    if clean_shell.is_empty()
+        || clean_shell.contains("..")
+        || clean_shell.contains('/')
+        || clean_shell.contains('\\')
+    {
+        return None;
+    }
+    for pack_dir in candidate_byo_pack_dirs(clean_shell, data_dir) {
+        let candidate = pack_dir.join(rel_file);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    let roots = candidate_character_asset_roots(data_dir);
+    for alias in fallback_asset_folder_aliases(clean_shell) {
+        for root in &roots {
+            let candidate = root.join(alias).join(rel_file);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+pub fn resolve_character_preview_sprite(
+    shell_id: &str,
+    data_dir: Option<&Path>,
+) -> Option<PathBuf> {
+    let preferred = [
+        "idle.png",
+        "shime1.png",
+        "stand.png",
+        "portrait.png",
+        "idle.gif",
+        "walk.gif",
+        "frame_000.png",
+        "000.png",
+    ];
+    for name in preferred {
+        if let Some(p) = resolve_character_asset_file(shell_id, name, data_dir) {
+            return Some(p);
+        }
+    }
+    let roots = candidate_character_asset_roots(data_dir);
+    for alias in fallback_asset_folder_aliases(shell_id) {
+        for root in &roots {
+            let dir = root.join(alias);
+            if let Ok(entries) = fs::read_dir(&dir) {
+                let mut imgs: Vec<PathBuf> = entries
+                    .flatten()
+                    .map(|e| e.path())
+                    .filter(|p| {
+                        p.is_file()
+                            && p.extension()
+                                .and_then(|x| x.to_str())
+                                .map(|ext| {
+                                    ext.eq_ignore_ascii_case("png")
+                                        || ext.eq_ignore_ascii_case("gif")
+                                        || ext.eq_ignore_ascii_case("webp")
+                                })
+                                .unwrap_or(false)
+                    })
+                    .collect();
+                imgs.sort();
+                if let Some(first) = imgs.into_iter().next() {
+                    return Some(first);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn parse_hex_rgb(hex: &str) -> (u8, u8, u8) {
+    let clean = hex.trim().trim_start_matches('#');
+    if clean.len() >= 6 {
+        let r = u8::from_str_radix(&clean[0..2], 16).unwrap_or(129);
+        let g = u8::from_str_radix(&clean[2..4], 16).unwrap_or(140);
+        let b = u8::from_str_radix(&clean[4..6], 16).unwrap_or(248);
+        (r, g, b)
+    } else {
+        (129, 140, 248)
+    }
+}
+
+fn build_stylized_companion_frames(primary_hex: &str) -> Vec<(String, Vec<u8>)> {
+    let (pr, pg, pb) = parse_hex_rgb(primary_hex);
+    let mut frames = Vec::with_capacity(4);
+    for idx in 0..4usize {
+        let bob_y: i32 = match idx % 4 {
+            1 => -2,
+            3 => 1,
+            _ => 0,
+        };
+        let stride_x: i32 = match idx % 4 {
+            1 => -3,
+            3 => 3,
+            _ => 0,
+        };
+        let mut rgba = vec![0u8; 64 * 64 * 4];
+        for y in 0..64i32 {
+            for x in 0..64i32 {
+                let cx = x - 32;
+                let head_cy = y - (22 + bob_y);
+                let body_cy = y - (41 + bob_y);
+                let in_head = cx * cx + head_cy * head_cy <= 12 * 12;
+                let in_body = (cx.abs() <= 10) && (-9..=11).contains(&body_cy);
+                let left_leg = ((x - (26 + stride_x)).abs() <= 3) && (y >= 51 + bob_y && y <= 60);
+                let right_leg = ((x - (38 - stride_x)).abs() <= 3) && (y >= 51 + bob_y && y <= 60);
+                let left_eye = (x == 28 || x == 29) && (y == 21 + bob_y || y == 22 + bob_y);
+                let right_eye = (x == 35 || x == 36) && (y == 21 + bob_y || y == 22 + bob_y);
+
+                let off = ((y as usize) * 64 + (x as usize)) * 4;
+                if left_eye || right_eye {
+                    rgba[off] = 248;
+                    rgba[off + 1] = 250;
+                    rgba[off + 2] = 252;
+                    rgba[off + 3] = 255;
+                } else if in_head {
+                    rgba[off] = pr.saturating_add(24);
+                    rgba[off + 1] = pg.saturating_add(24);
+                    rgba[off + 2] = pb.saturating_add(24);
+                    rgba[off + 3] = 255;
+                } else if in_body || left_leg || right_leg {
+                    rgba[off] = pr;
+                    rgba[off + 1] = pg;
+                    rgba[off + 2] = pb;
+                    rgba[off + 3] = 255;
+                }
+            }
+        }
+        let png = PipelineSdk::encode_rgba_png(&rgba, 64, 64);
+        frames.push((format!("shime{}.png", idx + 1), png));
+    }
+    frames
+}
+
+pub(crate) fn materialize_default_custom_shell_sprites(
+    rt: &mut HostRuntime,
+    shell_id: &str,
+    theme_primary_hex: &str,
+    reference_image_base64: Option<&str>,
+) {
+    let base_out_dir = rt
+        .data_dir
+        .clone()
+        .unwrap_or_else(|| std::env::temp_dir().join("ghostnshell_v2_studio"))
+        .join("studio_shells");
+    let out_dir = base_out_dir.join(shell_id);
+    if reference_image_base64.is_none()
+        && out_dir.join("shime1.png").is_file()
+        && out_dir.join("sheets").join("idle_strip.png").is_file()
+    {
+        return;
+    }
+    let blobs = if let Some(b64) = reference_image_base64.filter(|s| !s.trim().is_empty()) {
+        if let Some(decoded) = decode_base64_clean(b64) {
+            vec![("shime1.png".to_string(), decoded)]
+        } else {
+            build_stylized_companion_frames(theme_primary_hex)
+        }
+    } else {
+        build_stylized_companion_frames(theme_primary_hex)
+    };
+    let mut temp_studio = ghostnshell_lab::CharacterStudioStateMachine::new();
+    temp_studio.final_manifest = Some(ghostnshell_lab::ShellCreationManifest {
+        id: shell_id.to_string(),
+        name: shell_id.to_string(),
+        description: "Composed GhostNShell 2.0 companion".to_string(),
+        personality_traits: vec!["expressive".to_string()],
+        bio: String::new(),
+        speech_cadence: "Normal".to_string(),
+        palette: vec![
+            "#161A28".to_string(),
+            theme_primary_hex.to_string(),
+            "#F8FAFC".to_string(),
+            "#E2E8F0".to_string(),
+        ],
+        anchor_points: vec![ghostnshell_lab::AnchorPoint {
+            label: "feet".to_string(),
+            x: 32.0,
+            y: 62.0,
+        }],
+        animation_pipeline: ghostnshell_lab::AnimationPipeline::Strip1xN,
+        injected_recipes: Vec::new(),
+        reference_images_count: blobs.len(),
+        status: "READY_FOR_COMPILATION".to_string(),
+    });
+    let _ = temp_studio.compile_reference_sprites(&blobs, None, Some(&out_dir));
+}

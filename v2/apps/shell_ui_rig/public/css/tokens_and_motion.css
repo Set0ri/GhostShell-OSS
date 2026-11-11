@@ -1,0 +1,253 @@
+/* =============================================================================
+   GhostNShell 2.0 — Shell UI Feel Rig Design & Motion Tokens (`tokens_and_motion.css`)
+   Zero Borders Policy (`border: none !important;`) · Matte-Velvet Slight Transparency + Deep Blur
+   ============================================================================= */
+
+:root,
+[data-theme="obsidian"] {
+  --bg-canvas: #070b14;
+  --bg-stage:
+    radial-gradient(960px 560px at 36% 24%, rgba(56, 189, 248, 0.09), transparent 68%),
+    radial-gradient(880px 520px at 66% 32%, rgba(99, 102, 241, 0.10), transparent 66%),
+    radial-gradient(760px 340px at 42% 88%, rgba(20, 184, 166, 0.06), transparent 72%),
+    linear-gradient(180deg, #0c1222 0%, #090e1a 62%, #070b14 100%);
+
+  /* Matte-velvet elevated paper: slight transparency (~80% opacity) + heavy 48px optical blur, zero glossy sheen */
+  --glass-sheen: none;
+  --paper-glass: rgba(17, 23, 38, var(--surface-alpha-live, 0.80));
+  --paper-wing-spine: var(--paper-glass);
+  --paper-wing-expanded: rgba(206, 220, 252, 0.068);
+  --paper-elevated: rgba(21, 28, 46, calc(min(0.95, var(--surface-alpha-live, 0.80) + 0.05)));
+  --paper-corner-pill: rgba(34, 44, 68, 0.94);
+  --paper-corner-pill-hover: rgba(43, 55, 84, 0.98);
+  --paper-pill: rgba(255, 255, 255, 0.075);
+  --paper-pill-hover: rgba(255, 255, 255, 0.135);
+  --paper-inset: rgba(8, 12, 22, 0.34);
+  --taskbar-bg: rgba(11, 16, 28, 0.78);
+
+  /* Standalone Filled SVG Notification Bubble Tokens (Harmonized with Obsidian Dark Theme) */
+  --notif-fill-top: #24304c;
+  --notif-fill-bot: #151e32;
+  --notif-dot-ink: #f8fafc;
+  --notif-pulse-stroke: #818cf8;
+  --notif-drop-shadow: drop-shadow(0 6px 14px rgba(2, 6, 18, 0.50)) drop-shadow(0 2px 5px rgba(2, 6, 18, 0.32));
+
+  --ink-primary: #f8fafc;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #8b9bb4;
+  --ink-on-accent: #ffffff;
+
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-soft: rgba(99, 102, 241, 0.20);
+  --accent-teal: #14b8a6;
+  --accent-amber: #f59e0b;
+  --accent-rose: #f43f5e;
+  --accent-emerald: #10b981;
+
+  /* Pure soft ambient elevation shadows — zero white inset border-like rims */
+  --shadow-sm:
+    0 6px 18px rgba(2, 6, 18, 0.30),
+    0 2px 6px rgba(2, 6, 18, 0.18);
+  --shadow-card:
+    0 14px 34px rgba(2, 6, 18, 0.38),
+    0 4px 12px rgba(2, 6, 18, 0.22);
+  --shadow-float:
+    0 22px 52px rgba(2, 6, 18, 0.46),
+    0 6px 16px rgba(2, 6, 18, 0.24);
+
+  /* Live-tunable Motion & Feel Custom Properties */
+  --dur-enter: 220ms;
+  --dur-exit: 150ms;
+  --dur-morph: 260ms;
+  --stagger-step: 28ms;
+  --ease-butter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring-live: cubic-bezier(0.28, 1.32, 0.48, 1);
+  --glass-blur-live: blur(48px) saturate(128%);
+  --surface-alpha-live: 0.80;
+  --ui-scale-live: 1;
+  --notif-scale-live: 1;
+
+  --font-sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+}
+
+[data-theme="google_light"] {
+  --bg-canvas: #e5ebf5;
+  --bg-stage:
+    radial-gradient(920px 540px at 34% 22%, rgba(37, 99, 235, 0.08), transparent 66%),
+    radial-gradient(840px 480px at 68% 30%, rgba(20, 184, 166, 0.08), transparent 66%),
+    linear-gradient(180deg, #f5f8fd 0%, #eaeff8 68%, #e2e9f4 100%);
+
+  --glass-sheen: none;
+  --paper-glass: rgba(255, 255, 255, var(--surface-alpha-live, 0.82));
+  --paper-wing-spine: rgba(228, 235, 247, var(--surface-alpha-live, 0.86));
+  --paper-wing-expanded: rgba(255, 255, 255, 0.72);
+  --paper-elevated: rgba(255, 255, 255, calc(min(0.96, var(--surface-alpha-live, 0.82) + 0.06)));
+  --paper-corner-pill: rgba(241, 245, 252, 0.96);
+  --paper-corner-pill-hover: rgba(232, 239, 250, 0.99);
+  --paper-pill: rgba(15, 23, 42, 0.055);
+  --paper-pill-hover: rgba(15, 23, 42, 0.105);
+  --paper-inset: rgba(15, 23, 42, 0.048);
+  --taskbar-bg: rgba(248, 250, 252, 0.80);
+
+  --notif-fill-top: #ffffff;
+  --notif-fill-bot: #e8eef9;
+  --notif-dot-ink: #0f172a;
+  --notif-pulse-stroke: #2563eb;
+  --notif-drop-shadow: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.22)) drop-shadow(0 2px 4px rgba(15, 23, 42, 0.14));
+
+  --ink-primary: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #64748b;
+  --ink-on-accent: #ffffff;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.14);
+
+  --shadow-sm:
+    0 6px 18px rgba(15, 23, 42, 0.08),
+    0 2px 5px rgba(15, 23, 42, 0.04);
+  --shadow-card:
+    0 14px 32px rgba(15, 23, 42, 0.11),
+    0 3px 9px rgba(15, 23, 42, 0.05);
+  --shadow-float:
+    0 22px 48px rgba(15, 23, 42, 0.14),
+    0 5px 14px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="aurora"] {
+  --bg-canvas: #061017;
+  --bg-stage:
+    radial-gradient(920px 540px at 34% 26%, rgba(20, 184, 166, 0.13), transparent 66%),
+    radial-gradient(860px 500px at 66% 32%, rgba(56, 189, 248, 0.11), transparent 64%),
+    linear-gradient(180deg, #091822 0%, #07131b 65%, #050d13 100%);
+  --glass-sheen: none;
+  --paper-glass: rgba(11, 29, 39, var(--surface-alpha-live, 0.80));
+  --paper-wing-spine: var(--paper-glass);
+  --paper-wing-expanded: rgba(172, 236, 245, 0.072);
+  --paper-elevated: rgba(14, 36, 48, calc(min(0.95, var(--surface-alpha-live, 0.80) + 0.05)));
+  --paper-corner-pill: rgba(22, 52, 68, 0.94);
+  --paper-corner-pill-hover: rgba(29, 65, 85, 0.98);
+  --notif-fill-top: #15424e;
+  --notif-fill-bot: #0c2830;
+  --notif-dot-ink: #ecfeff;
+  --notif-pulse-stroke: #2dd4bf;
+  --notif-drop-shadow: drop-shadow(0 6px 14px rgba(2, 12, 16, 0.52)) drop-shadow(0 2px 5px rgba(20, 184, 166, 0.18));
+  --accent: #14b8a6;
+  --accent-hover: #0d9488;
+  --accent-soft: rgba(20, 184, 166, 0.20);
+}
+
+[data-theme="sakura"] {
+  --bg-canvas: #120b15;
+  --bg-stage:
+    radial-gradient(920px 540px at 34% 26%, rgba(244, 114, 182, 0.12), transparent 66%),
+    radial-gradient(840px 500px at 66% 32%, rgba(168, 85, 247, 0.11), transparent 64%),
+    linear-gradient(180deg, #19101d 0%, #140c18 65%, #100913 100%);
+  --glass-sheen: none;
+  --paper-glass: rgba(31, 18, 37, var(--surface-alpha-live, 0.80));
+  --paper-wing-spine: var(--paper-glass);
+  --paper-wing-expanded: rgba(244, 198, 236, 0.072);
+  --paper-elevated: rgba(39, 23, 46, calc(min(0.95, var(--surface-alpha-live, 0.80) + 0.05)));
+  --paper-corner-pill: rgba(56, 33, 66, 0.94);
+  --paper-corner-pill-hover: rgba(69, 41, 82, 0.98);
+  --notif-fill-top: #461d3a;
+  --notif-fill-bot: #2b1024;
+  --notif-dot-ink: #fdf2f8;
+  --notif-pulse-stroke: #f472b6;
+  --notif-drop-shadow: drop-shadow(0 6px 14px rgba(16, 4, 13, 0.52)) drop-shadow(0 2px 5px rgba(236, 72, 153, 0.18));
+  --accent: #ec4899;
+  --accent-hover: #db2777;
+  --accent-soft: rgba(236, 72, 153, 0.20);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border: none !important;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  color: var(--ink-primary);
+  background: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  padding: 0;
+  outline: none;
+  border: none !important;
+}
+
+/* 24fps Lossless Horizontal Strip Stepping (24 frames -> 24/23 = 104.347826%) */
+@keyframes shimejiStrip24Fps {
+  0% { object-position: 0% 0%; }
+  100% { object-position: 104.347826% 0%; }
+}
+
+.sprite-strip-24fps {
+  aspect-ratio: 1 / 1;
+  object-fit: cover !important;
+  object-position: 0% 0%;
+  animation: shimejiStrip24Fps 1s steps(24, end) infinite !important;
+}
+
+@keyframes notifBump {
+  0% { transform: scale(0.74); }
+  55% { transform: scale(1.20); }
+  100% { transform: scale(1); }
+}
+
+@keyframes notifSvgFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes notifSvgSquishPop {
+  0% { transform: scale(0.72, 0.64) translateY(3px); }
+  45% { transform: scale(1.12, 1.15) translateY(-2px); }
+  72% { transform: scale(0.96, 0.95) translateY(0); }
+  100% { transform: scale(1, 1) translateY(0); }
+}
+
+@keyframes notifSvgDotWave {
+  0%, 64%, 100% {
+    transform: translateY(0) scale(0.95);
+    opacity: 0.86;
+  }
+  28% {
+    transform: translateY(-1.5px) scale(1.10);
+    opacity: 1;
+  }
+}
+
+@keyframes notifSvgPulseRing {
+  0% {
+    transform: scale(0.84);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+@keyframes typingDotBounce {
+  0%, 80%, 100% { opacity: 0.35; transform: translateY(0) scale(0.88); }
+  40% { opacity: 1; transform: translateY(-3px) scale(1.08); }
+}

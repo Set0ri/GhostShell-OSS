@@ -1,0 +1,246 @@
+<div align="center">
+
+<img src="app/src/main/res/drawable/ic_ghostshell_logo.png" width="96" alt="GhostShell logo" />
+
+# GhostShell
+
+**Physics-driven desktop & mobile AI companions ("shimeji") with Living Light, swarms, snacks, scuffles, and an embodied MCP brain.**
+
+**🪟 Windows 10/11 (Supported Today) · 🤖 Android 8.0+ (Supported Today) · 🍎 macOS & iOS (Coming Soon)**
+
+**🦀 Rust 2.0 Engine · ⚡ Electron 1.0 & 2.0 · 📱 Jetpack Compose 1.0 & 2.0 · 📜 MIT + CC-BY-4.0**
+
+<br />
+
+<img src="docs/media/ghostshell_promo_poster.png" width="760" alt="GhostShell promotional poster" />
+
+<br />
+
+<img src="docs/media/screenshots/live_multi_shell_squad.gif" width="760" alt="GhostShell multi-shell squad foraging live animation" />
+
+</div>
+
+---
+
+## Platform Availability
+
+| Platform | Status | Stack & Runtime | How to Launch |
+| :--- | :---: | :--- | :--- |
+| **🪟 Windows 10 / 11** | **✅ Available Today** | Desktop `2.0` (`v2/apps/desktop` + Rust `host_bridge`) & Desktop `1.0` (`desktop_electron/`) | Double-click `Start-GhostShell.bat` or run `.\install-and-run.ps1` |
+| **🤖 Android 8.0+ (API 26–35)** | **✅ Available Today** | Android `2.0` (`v2/apps/android/` JNI `DirectByteBuffer`) & Android `1.0` (`app/` Jetpack Compose) | `Start-GhostShell.bat -Mode android-v2` or `python scripts/dev.py android --action install` |
+| **🍎 macOS & iOS** | **🚧 Coming Soon** | Metal / SwiftUI / AppKit C-ABI contract staged in [`v2/apps/apple_hal/`](v2/apps/apple_hal/) | macOS & iOS support coming soon |
+
+> **Platform Note:** Today GhostShell runs natively on **Windows** and **Android** — **macOS and iOS support is coming soon** (the C-ABI FFI surface is already prepared in `v2/apps/apple_hal/GhostNShellFFI.h`).
+
+---
+
+## Super-Easy Install & Run (60 Seconds)
+
+GhostShell works **100% offline out of the box** — zero API keys or cloud accounts required.
+
+### Option A: 1-Click Launch on Windows (Recommended)
+
+1. Clone the repository:
+   ```powershell
+   git clone https://github.com/Set0ri/GhostShell.git
+   cd GhostShell
+   ```
+2. **Double-click [`Start-GhostShell.bat`](Start-GhostShell.bat)** in Windows Explorer (or run it from PowerShell / Command Prompt):
+   ```powershell
+   .\Start-GhostShell.bat                # Interactive menu (Desktop 2.0, Desktop 1.0, UI Rig, Android Install, Doctor)
+   .\Start-GhostShell.bat -Mode v2       # Auto-installs npm deps, builds Rust host_bridge if needed & launches Desktop 2.0
+   .\Start-GhostShell.bat -Mode v1       # Launches GhostShell 1.0 Desktop (Zero Rust required — only Node.js 20+)
+   .\Start-GhostShell.bat -Mode rig      # Launches the Interactive 2.0 Shell UI Rig (Desktop + Mobile Portrait/IME preview)
+   .\Start-GhostShell.bat -Mode doctor   # Verifies your local Node, Rust, Python & Android ADB setup
+   ```
+   > **Don't have Rust installed yet?** No problem! If Cargo isn't on your machine yet, `Start-GhostShell.bat` automatically offers 1-key instant launch into **GhostShell 1.0 Desktop** or the **Interactive 2.0 Shell UI Rig** using only **Node.js 20+**.
+
+### Option B: 1-Command Install to Your Android Phone or Emulator
+
+Plug in an Android phone with **USB Debugging** enabled (or open an Android Studio Emulator) and run:
+
+```powershell
+# Using the Windows launcher:
+.\Start-GhostShell.bat -Mode android-v2   # Builds & installs GhostShell 2.0 APK via Gradle + ADB
+.\Start-GhostShell.bat -Mode android-v1   # Builds & installs GhostShell 1.0 APK via Gradle + ADB
+
+# Or using the cross-platform developer CLI:
+python scripts/dev.py android --stack v2 --action install
+```
+
+Once opened on Android, tap **Deploy** (and grant the one-time *Display over other apps* permission) so your companions walk and climb directly over any mobile app!
+
+### Option C: Unified Cross-Platform Developer CLI (`scripts/dev.py`)
+
+[`scripts/dev.py`](scripts/dev.py) provides a single typed CLI for setup, diagnostics, running apps, testing, and regenerating screenshots:
+
+```bash
+python scripts/dev.py doctor                      # Check Node, Electron, Cargo, Python & Android toolchains
+python scripts/dev.py install                     # Install npm packages + compile release host_bridge
+python scripts/dev.py run --target v2             # Launch GhostShell 2.0 Desktop Control Hub & Overlay
+python scripts/dev.py run --target v1             # Launch GhostShell 1.0 Desktop Hub & Casings
+python scripts/dev.py run --target rig            # Launch Standalone 2.0 Shell UI Rig Workbench
+python scripts/dev.py check                       # Run strict OSS hygiene, Zero-Border lint & Cargo checks
+python scripts/dev.py test --scope all            # Run Rust + Desktop 1.0/2.0 + Rig + Python UAP/v2 + Visual tests
+python scripts/dev.py screenshots --update        # Re-capture Retina WebP & GIF gallery from live apps
+```
+
+### Optional Cloud & Local AI Configuration
+
+To enable live LLM dialogue, `@mention` swarm routing, or `/vision` screen understanding:
+- Open **AI & models** inside the Control Hub (or copy `.env.example` to `.env` and set `GEMINI_API_KEY`) to connect **Gemini**, **Claude**, **OpenRouter**, **ChatGPT**, or quantized on-device **Local Gemma** — protected by an atomic Nano-USD hard spend cap (`$0.00` = Pure Offline Mode).
+
+---
+
+## Visual Tour & Live Component Showcase
+
+Every screenshot and GIF below is captured directly from the live **GhostShell** Electron & Android Jetpack Compose (`Roborazzi` Pixel 8) runtimes and verified in CI by [`v2/tests/test_visual_gallery.py`](v2/tests/test_visual_gallery.py).
+
+### 1. Live Companion Interactions ( Tray → Input → Chat & Multi-Shell Swarms )
+
+| Tray, Whisper Input & Chat Bubble Flow | Multi-Shell Squad, Snacks & Unread Badges |
+| :---: | :---: |
+| <img src="docs/media/screenshots/live_tray_input_chat_flow.gif" width="410" alt="Animated flow from hover glance to closed tray, open satellite tray, whisper input, and chat reply" /> | <img src="docs/media/screenshots/live_multi_shell_squad.gif" width="450" alt="Animated multi-shell squad walking, cheering, and foraging dropped snacks on desktop floor" /> |
+| *Hover Glance → Closed 3-Button Spine → Outward Satellite Tray → Whisper Input → Speech Reply* | *5-companion squad roaming the desktop floor with Living Light contact shadows & dropped treats* |
+
+---
+
+### 2. Companion Overlay Components (1 Shell, Multiple Shells, Trays, Input & Chat Bubble)
+
+GhostShell's floating chrome follows a strict **Zero Borders (`border: none !important;`), Liquid-Glass (`backdrop-filter: blur(24px)`)** design language with solver-positioned collision avoidance:
+
+| **1 Shell + Hover Glance Pill** | **Closed Tray (`46×126px` 3-Button Spine)** | **Open Tray (Outward Satellite Wing)** |
+| :---: | :---: | :---: |
+| <img src="docs/media/screenshots/comp_single_shell_glance.webp" width="280" alt="Single GhostShell companion on desktop floor with minimal hover glance status pill" /> | <img src="docs/media/screenshots/comp_tray_closed.webp" width="280" alt="Closed 3-button vertical spine tray beside GhostShell companion with Talk micro-tooltip" /> | <img src="docs/media/screenshots/comp_tray_open.webp" width="280" alt="Open two-tone outward-expanding 3x3 satellite tray wing with Drop Meat tooltip" /> |
+| *Minimal status & presence pill appears gently on pointer dwell without blocking your cursor.* | *Clicking a companion reveals the compact 3-button spine (`Talk`, `Screen Vision`, `Controls`).* | *Expanding `Controls` unfurls the outward `3×3` frosted action wing while keeping the spine anchored.* |
+
+| **Whisper / Chat Input Composer** | **Chat Speech Bubble + Unread Wave Badge** |
+| :---: | :---: |
+| <img src="docs/media/screenshots/comp_whisper_input.webp" width="420" alt="Borderless pill-shaped Whisper Input composer bar with @mention and /slash actions above GhostShell" /> | <img src="docs/media/screenshots/comp_chat_bubble_and_unread.webp" width="460" alt="Companion speech bubble with tracking beak and hover Reply pill alongside a second companion with unread notification badge" /> |
+| *`308px` translucent composer supporting `@companion` routing, `/slash` actions, attachments & voice.* | *Tracking SVG beak speech bubble with hover-reveal `↩` reply action + `28×27px` unread notification badge.* |
+
+<div align="center">
+
+#### Multiple Shells Deployed Together (5-Companion Desktop Squad)
+
+<img src="docs/media/screenshots/comp_multi_shell_squad.webp" width="840" alt="Five original GhostShell companions deployed simultaneously on the Obsidian desktop stage" />
+
+</div>
+
+---
+
+### 3. Desktop Control Hub, Settings Cascade, AI Budget & 1.0 Collectible Casings
+
+| **GhostShell 2.0 Control Hub (`Home / Wardrobe`)** | **4-Tier Settings Cascade & Swarm Presets** |
+| :---: | :---: |
+| <img src="docs/media/screenshots/desktop_v2_hub_home.webp" width="440" alt="GhostShell 2.0 Desktop Control Hub Home and Companion Wardrobe" /> | <img src="docs/media/screenshots/desktop_v2_settings_cascade.webp" width="440" alt="GhostShell 2.0 Settings Cascade showing Behavior, Living Light, Privacy Guard, and One-Click Swarm Squad Presets" /> |
+| *Live preview stage, pose switcher, instant search & 1-click deploy across shipped original companions.* | *150ms auto-saved 4-tier cascade (`Global → Main → Other → Individual`), Living Light & squad presets.* |
+
+| **AI Models & Atomic Hard USD Spend Cap** | **GhostShell 1.0 Collectible Casings & Build Studio** |
+| :---: | :---: |
+| <img src="docs/media/screenshots/desktop_v2_ai_and_budget.webp" width="440" alt="GhostShell 2.0 AI and Models screen with Nano-USD Protected Spend Envelope and Antigravity MCP lease controls" /> | <img src="docs/media/screenshots/desktop_v1_casings_and_studio.webp" width="440" alt="GhostShell 1.0 Desktop Hub showcasing Cybernetic Holo-Chamber casing and 16 shipped companions" /> |
+| *Zero-overshoot Nano-USD escrow (`S + R + C_max <= B`), automatic offline fallback & MCP lease controls.* | *5 bespoke display casings (`Holo-Chamber`, `Sanctuary Alcove`, `Liquid-Pearl`, `Monolith`, `Prism`) + Build Studio.* |
+
+---
+
+### 4. Native Android Mobile App (`1.0` & `2.0`) + Mobile IME Safe-Bottom Overlay
+
+Captured at native **Google Pixel 8** resolution via `Roborazzi` + `Robolectric` native graphics and the responsive Mobile Portrait stage:
+
+| **Android 2.0 Wardrobe & Stage** | **Android 2.0 Floating Overlay & Wing** | **Android 2.0 Chat & USD Spend Ring** | **Android 2.0 Settings Cascade** |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/media/screenshots/mobile_v2_hub_wardrobe.webp" width="210" alt="Android 2.0 Mobile Companion Studio Wardrobe screen on Pixel 8" /> | <img src="docs/media/screenshots/mobile_v2_overlay_tray.webp" width="210" alt="Android 2.0 system pass-through overlay with two-tone settings wing, speech bubble, unread badge, and composer" /> | <img src="docs/media/screenshots/mobile_v2_chat_and_budget.webp" width="210" alt="Android 2.0 Companion Dialogue with @ghostshell quick chips and Atomic Hard USD Spend Cap ring" /> | <img src="docs/media/screenshots/mobile_v2_settings.webp" width="210" alt="Android 2.0 Settings Cascade with Local Gemma, GPU Render Boost, and Sensory Sandbox toggles" /> |
+
+| **Android 1.0 Companion Cards** | **Android 1.0 Floating Chat & Input** | **Android 1.0 Physics & Light Settings** | **Mobile Soft-Keyboard (IME) Safe-Lift** |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/media/screenshots/mobile_v1_companion_cards.webp" width="210" alt="Android 1.0 Companion Wardrobe 2x2 cards for GhostShell, Vesper, Kaori, and Orbi Pink" /> | <img src="docs/media/screenshots/mobile_v1_chat_and_input.webp" width="210" alt="Android 1.0 Floating Mobile Overlay speech bubble, GhostShell sprite, Whisper Input bar, and cadence pills" /> | <img src="docs/media/screenshots/mobile_v1_settings.webp" width="210" alt="Android 1.0 full-screen settings for body size, surface climbing, 60-120 FPS kinematics, and Living Light" /> | <img src="docs/media/screenshots/mobile_stage_ime_overlay.webp" width="260" alt="Mobile stage automatically lifting companions and Whisper Input bar above the open QWERTY soft keyboard" /> |
+
+---
+
+## Architecture & Quality-of-Life Highlights
+
+| Pillar | Engineering Highlight |
+| :--- | :--- |
+| **🦀 Modular 10-Crate Rust 2.0 Engine** | Strict **5-crate runtime dependency ceiling** (`serde`, `serde_json`, `bytemuck`, `parking_lot`, `rayon` + optional `ureq`). `ghostnshell-ffi` is cleanly partitioned into domain modules (`host_runtime/{mod,persistence,assets,rpc_onboarding_catalog,rpc_ai_budget,rpc_swarm,rpc_settings_lab,rpc_overlay_ui}.rs`) with typed `RpcErrorCode` envelopes and atomic `.tmp` + `.corrupt.bak` quarantine recovery. |
+| **⚡ Strongly Typed Modular Desktop UI** | `jsconfig.json` (`checkJs: true`), shared JSDoc RPC contracts (`renderer/js/types/rpc_contracts.js`), schema-validated CRUD stores with automatic corruption backup (`crud_store.js` & `storage_crud.js`), and decomposed overlay modules (`speech_sanitizer`, `speech_and_badges`, `tray_chrome`, `talk_composer`). |
+| **📱 1:1 Desktop & Android Parity** | Identical Zero-Border Liquid-Glass tokens, 16-state Shimeji physics (`ThrowIe`, wall climb, ceiling crawl, anti-moonwalk reconciliation), outward-expanding two-tone trays, and 4-tier settings cascade across Electron (`Windows`) and Jetpack Compose (`Android`). |
+| **🎨 5-Format Animation & UAP** | Supports `GIF89a`, `1×N Strip`, `24fps Cel` (`[4,4,4,4,4,5]cs`), `6×6 Atlas`, and procedural `VectorRig`, backed by the 37-action Universal Animation Pipeline (`tools/uap/`). |
+| **🔌 15-Tool Embodied MCP Bridge** | Official `/agy-customizations` plugin (`v2/plugins/ghostnshell-agy-bridge/`) with `< 50ms` native Rust lifecycle hooks and priority-leased agent puppeteering (`Autonomous < Scheduled < Antigravity(TTL) < UserGrab`). |
+
+---
+
+## Verification & Automated Test Suites
+
+Every layer of the monorepo is covered by deterministic unit, stress, parity, hygiene, and visual screenshot tests:
+
+```bash
+# 1. Run the unified verification gate across all stacks
+python scripts/dev.py test --scope all
+
+# 2. Or run individual stack suites directly:
+cargo test --manifest-path v2/Cargo.toml --workspace                 # 287 Rust workspace unit & FFI CRUD tests
+cd desktop_electron && npm test                                      # 15 Desktop 1.0 parity & CRUD recovery suites
+cd v2/apps/desktop && npm test                                       # Desktop 2.0 95-RPC contract, stress & modular CRUD tests
+cd v2/apps/shell_ui_rig && npm test                                  # Shell UI Rig solver, tray, talk bar & Zero-Border tests
+./gradlew :app:testDebugUnitTest :app:recordRoborazziDebug           # 327 Android 1.0 unit + Pixel 8 Roborazzi screenshot tests
+cd v2/apps/android && ./gradlew :app:testDebugUnitTest :app:recordRoborazziDebug  # 49 Android 2.0 unit + Pixel 8 Roborazzi tests
+python -m pytest tools/uap v2/tests -v                               # Python UAP, v2 E2E & visual gallery integrity tests
+python scripts/oss/verify_hygiene.py --strict                        # Zero-PII, Zero-Host-Path, Zero-Mock-Key & Zero-Border gate
+```
+
+---
+
+## Repository Layout
+
+```text
+Start-GhostShell.bat              1-click Windows & Android interactive launcher
+install-and-run.ps1               PowerShell auto-installer, Rust/Node bootstrapper & ADB phone installer
+scripts/
+  dev.py                          Unified cross-platform CLI (doctor, install, run, android, check, test, screenshots)
+  visual/                         Headless Electron Retina 2x capture runner & WebP/GIF gallery optimizer
+  oss/                            Strict hygiene scanner, reproducible Rust builder & 4-tier OSS release verifier
+assets/
+  characters/                     16 shipped original companion sprite & 24fps strip bundles
+  textures/                       Materiality maps (#1 Thermoptic Weave & #4 Satin Damascus)
+  brand/                          Canonical vector mark (ghostshell-mark.svg) & exo-hood SVGs
+  recipes/eat_popcorn/            Non-destructive prop overlay recipe assets
+  PROVENANCE.json                 Machine-readable SHA-256 & CC-BY-4.0 asset provenance
+docs/media/screenshots/           Verified Retina WebP screenshots, live GIFs & SHA-256 manifest.json
+packs/schema/                     JSON Schema for Bring-Your-Own (BYO) community character packs
+desktop_electron/                 GhostShell 1.0 Electron desktop app, casings & 15 parity test suites
+app/                              GhostShell 1.0 Android Jetpack Compose app, overlay & Roborazzi tests
+v2/
+  crates/                         10-crate Rust 2.0 engine (core, spatial, anim, catalog, ai, swarm, ui, lab, persistence, ffi)
+  apps/desktop/                   GhostShell 2.0 Electron Control Hub & modular Desktop Overlay
+  apps/android/                   GhostShell 2.0 Android app with zero-copy JNI DirectByteBuffer & Roborazzi tests
+  apps/apple_hal/                 C-ABI header & macOS/iOS Metal/SwiftUI integration contract (coming soon)
+  apps/shell_ui_rig/              Standalone canonical 2.0 Shell UI Rig workbench (127.0.0.1 loopback)
+  plugins/ghostnshell-agy-bridge/ Official 15-tool MCP server & <50ms lifecycle hooks
+  pipelines/                      Zero-dependency Python PNG/GIF89a/24fps/Atlas/VectorRig SDK
+  tests/                          Live end-to-end Rust/RPC/MCP & visual gallery verification suites
+tools/uap/                        37-action Universal Animation Pipeline & 16-invariant test suite
+dataflow.md                       Authoritative dual-stack architecture & dataflow specification
+```
+
+---
+
+## Shipped Original Companions & Bring-Your-Own (BYO) Packs
+
+GhostShell ships **16 original IP-clean companion directories** in `assets/characters/` (`ghostshell`, `ghostshell_ghost`, `antigravity`, `antigravity_ta_24fps`, `antigravity_witch_24fps`, `aria`, `cyra`, `hot_ta`, `ignis`, `kaori`, `knight`, `orbi_navy`, `orbi_pink`, `pip`, `vesper`, `viper`) plus **2 procedural vector rigs** (`cosmic_singularity`, `custom_holo_core`).
+
+To install a custom or community BYO pack, place a directory containing a `manifest.json` manifest (validated against [`packs/schema/ghostshell-pack.schema.json`](packs/schema/ghostshell-pack.schema.json)) inside `packs/<shell_id>/`.
+
+---
+
+## Contributing & Security
+
+- Please read [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, architectural invariants (Zero Borders Policy, 5-crate Rust runtime ceiling, 1:1 Desktop/Android parity), and PR verification gates.
+- Please review [SECURITY.md](SECURITY.md) for security invariants and private vulnerability disclosure.
+- Community interactions are governed by our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+---
+
+## License
+
+- **Source Code**: Licensed under the [MIT License](LICENSE) © 2026 Set0ri.
+- **Original Artwork, Sprites & Brand Assets**: Licensed under [CC-BY-4.0](LICENSE-ASSETS.md) © 2026 Set0ri (see [`assets/PROVENANCE.json`](assets/PROVENANCE.json)).

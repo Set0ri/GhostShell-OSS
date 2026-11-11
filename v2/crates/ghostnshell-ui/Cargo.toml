@@ -1,0 +1,13 @@
+[package]
+name = "ghostnshell-ui"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+ghostnshell-core = { path = "../ghostnshell-core" }
+ghostnshell-spatial = { path = "../ghostnshell-spatial" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+parking_lot = { workspace = true }

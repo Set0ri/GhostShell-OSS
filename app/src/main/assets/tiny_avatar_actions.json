@@ -1,0 +1,282 @@
+[
+  {
+    "name": "Stand",
+    "type": "Stay",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [{"imageIndex": 1, "velocityX": 0, "velocityY": 0, "duration": 250}]
+  },
+  {
+    "name": "Walk",
+    "type": "Move",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 2, "velocityX": -2, "velocityY": 0, "duration": 6},
+      {"imageIndex": 3, "velocityX": -2, "velocityY": 0, "duration": 6}
+    ]
+  },
+  {
+    "name": "Run",
+    "type": "Move",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 2, "velocityX": -4, "velocityY": 0, "duration": 3},
+      {"imageIndex": 3, "velocityX": -4, "velocityY": 0, "duration": 3}
+    ]
+  },
+  {
+    "name": "Dash",
+    "type": "Move",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 2, "velocityX": -8, "velocityY": 0, "duration": 2},
+      {"imageIndex": 3, "velocityX": -8, "velocityY": 0, "duration": 2}
+    ]
+  },
+  {
+    "name": "Sit",
+    "type": "Stay",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [{"imageIndex": 11, "velocityX": 0, "velocityY": 0, "duration": 250}]
+  },
+  {
+    "name": "SitAndLookUp",
+    "type": "Stay",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [{"imageIndex": 48, "velocityX": 0, "velocityY": 0, "duration": 250}]
+  },
+  {
+    "name": "SitAndLookAtMouse",
+    "type": "Stay",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 48, "velocityX": 0, "velocityY": 0, "duration": 125},
+      {"imageIndex": 11, "velocityX": 0, "velocityY": 0, "duration": 125}
+    ]
+  },
+  {
+    "name": "SitAndSpinHeadAction",
+    "type": "Animate",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 16, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 28, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 17, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 29, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 29, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 17, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 28, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 16, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 27, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 15, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 26, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 26, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 15, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 27, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 16, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 28, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 17, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 29, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 29, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 17, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 28, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 16, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 27, "velocityX": 0, "velocityY": 0, "duration": 5}, {"imageIndex": 15, "velocityX": 0, "velocityY": 0, "duration": 5}
+    ]
+  },
+  {
+    "name": "SitWithLegsUp",
+    "type": "Stay",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [{"imageIndex": 30, "velocityX": 0, "velocityY": 16, "duration": 250}]
+  },
+  {
+    "name": "SitWithLegsDown",
+    "type": "Stay",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [{"imageIndex": 31, "velocityX": 0, "velocityY": 16, "duration": 250}]
+  },
+  {
+    "name": "SitAndDangleLegs",
+    "type": "Stay",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 31, "velocityX": 0, "velocityY": 16, "duration": 5},
+      {"imageIndex": 32, "velocityX": 0, "velocityY": 16, "duration": 15},
+      {"imageIndex": 31, "velocityX": 0, "velocityY": 16, "duration": 5},
+      {"imageIndex": 33, "velocityX": 0, "velocityY": 16, "duration": 15}
+    ]
+  },
+  {
+    "name": "Sprawl",
+    "type": "Stay",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [{"imageIndex": 21, "velocityX": 0, "velocityY": 0, "duration": 250}]
+  },
+  {
+    "name": "Creep",
+    "type": "Move",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 20, "velocityX": 0, "velocityY": 0, "duration": 28},
+      {"imageIndex": 20, "velocityX": -2, "velocityY": 0, "duration": 4},
+      {"imageIndex": 21, "velocityX": -2, "velocityY": 0, "duration": 4},
+      {"imageIndex": 21, "velocityX": -1, "velocityY": 0, "duration": 4},
+      {"imageIndex": 21, "velocityX": 0, "velocityY": 0, "duration": 24}
+    ]
+  },
+  {
+    "name": "GrabCeiling",
+    "type": "Stay",
+    "borderType": "Ceiling",
+    "preferredLocations": ["CEILING"],
+    "frames": [{"imageIndex": 23, "velocityX": 0, "velocityY": -80, "duration": 250}]
+  },
+  {
+    "name": "ClimbCeiling",
+    "type": "Move",
+    "borderType": "Ceiling",
+    "preferredLocations": ["CEILING"],
+    "frames": [
+      {"imageIndex": 25, "velocityX": 0, "velocityY": -80, "duration": 16},
+      {"imageIndex": 25, "velocityX": -1, "velocityY": 0, "duration": 4},
+      {"imageIndex": 23, "velocityX": -1, "velocityY": 0, "duration": 4},
+      {"imageIndex": 24, "velocityX": -1, "velocityY": 0, "duration": 4},
+      {"imageIndex": 24, "velocityX": 0, "velocityY": -80, "duration": 16},
+      {"imageIndex": 24, "velocityX": -2, "velocityY": 0, "duration": 4},
+      {"imageIndex": 23, "velocityX": -2, "velocityY": 0, "duration": 4},
+      {"imageIndex": 25, "velocityX": -2, "velocityY": 0, "duration": 4}
+    ]
+  },
+  {
+    "name": "GrabWall",
+    "type": "Stay",
+    "borderType": "Wall",
+    "preferredLocations": ["LEFT_WALL", "RIGHT_WALL"],
+    "frames": [{"imageIndex": 13, "velocityX": 0, "velocityY": 0, "duration": 250}]
+  },
+  {
+    "name": "ClimbWall",
+    "type": "Move",
+    "borderType": "Wall",
+    "preferredLocations": ["LEFT_WALL", "RIGHT_WALL"],
+    "frames": [
+      {"imageIndex": 14, "velocityX": 0, "velocityY": 0, "duration": 16},
+      {"imageIndex": 14, "velocityX": 0, "velocityY": -1, "duration": 4},
+      {"imageIndex": 12, "velocityX": 0, "velocityY": -1, "duration": 4},
+      {"imageIndex": 13, "velocityX": 0, "velocityY": -1, "duration": 4},
+      {"imageIndex": 13, "velocityX": 0, "velocityY": 0, "duration": 16},
+      {"imageIndex": 13, "velocityX": 0, "velocityY": -2, "duration": 4},
+      {"imageIndex": 12, "velocityX": 0, "velocityY": -2, "duration": 4},
+      {"imageIndex": 14, "velocityX": 0, "velocityY": -2, "duration": 4}
+    ]
+  },
+  {
+    "name": "FallWithIe",
+    "type": "Embedded",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [{"imageIndex": 36, "velocityX": 0, "velocityY": 0, "duration": 250}]
+  },
+  {
+    "name": "WalkWithIe",
+    "type": "Embedded",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 34, "velocityX": -2, "velocityY": 0, "duration": 6},
+      {"imageIndex": 35, "velocityX": -2, "velocityY": 0, "duration": 6},
+      {"imageIndex": 34, "velocityX": -2, "velocityY": 0, "duration": 6},
+      {"imageIndex": 36, "velocityX": -2, "velocityY": 0, "duration": 6}
+    ]
+  },
+  {
+    "name": "RunWithIe",
+    "type": "Embedded",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 34, "velocityX": -8, "velocityY": 0, "duration": 2},
+      {"imageIndex": 35, "velocityX": -8, "velocityY": 0, "duration": 2},
+      {"imageIndex": 34, "velocityX": -8, "velocityY": 0, "duration": 2},
+      {"imageIndex": 36, "velocityX": -8, "velocityY": 0, "duration": 2}
+    ]
+  },
+  {
+    "name": "ThrowIe",
+    "type": "Embedded",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [{"imageIndex": 37, "velocityX": 0, "velocityY": 0, "duration": 40}]
+  },
+  {
+    "name": "Jumping",
+    "type": "Embedded",
+    "borderType": "None",
+    "preferredLocations": ["FLOOR", "IN_AIR"],
+    "frames": [{"imageIndex": 22, "velocityX": 0, "velocityY": 0, "duration": 250}]
+  },
+  {
+    "name": "Falling",
+    "type": "Embedded",
+    "borderType": "None",
+    "preferredLocations": ["IN_AIR"],
+    "frames": [{"imageIndex": 4, "velocityX": 0, "velocityY": 0, "duration": 250}]
+  },
+  {
+    "name": "Bouncing",
+    "type": "Animate",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 18, "velocityX": 0, "velocityY": 0, "duration": 4},
+      {"imageIndex": 19, "velocityX": 0, "velocityY": 0, "duration": 4}
+    ]
+  },
+  {
+    "name": "Tripping",
+    "type": "Animate",
+    "borderType": "Floor",
+    "preferredLocations": ["FLOOR"],
+    "frames": [
+      {"imageIndex": 19, "velocityX": -8, "velocityY": 0, "duration": 8},
+      {"imageIndex": 18, "velocityX": -4, "velocityY": 0, "duration": 4},
+      {"imageIndex": 20, "velocityX": -2, "velocityY": 0, "duration": 4},
+      {"imageIndex": 20, "velocityX": 0, "velocityY": 0, "duration": 10},
+      {"imageIndex": 19, "velocityX": -4, "velocityY": -24, "duration": 4}
+    ]
+  },
+  {
+    "name": "Pinched",
+    "type": "Embedded",
+    "borderType": "None",
+    "preferredLocations": ["IN_AIR"],
+    "frames": [
+      {"imageIndex": 9, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 7, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 5, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 47, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 6, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 8, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 10, "velocityX": 0, "velocityY": 0, "duration": 5}
+    ]
+  },
+  {
+    "name": "Resisting",
+    "type": "Embedded",
+    "borderType": "None",
+    "preferredLocations": ["IN_AIR"],
+    "frames": [
+      {"imageIndex": 5, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 6, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 5, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 6, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 1, "velocityX": 0, "velocityY": 0, "duration": 50},
+      {"imageIndex": 5, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 6, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 5, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 6, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 5, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 6, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 5, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 6, "velocityX": 0, "velocityY": 0, "duration": 5},
+      {"imageIndex": 1, "velocityX": 0, "velocityY": 0, "duration": 100}
+    ]
+  }
+]

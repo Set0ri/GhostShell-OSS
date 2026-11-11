@@ -1,0 +1,2751 @@
+/**
+ * Shimeji Kinematic Physics & Autonomous Behavior Engine
+ * 1:1 match with Android AvatarSprite.kt, ShimejiPhysicsEngine.py, and ShimejiBehaviorEngine.py
+ * Fully integrated with Shimeji-ee actions.xml and behaviors.xml schema.
+ */
+
+const ActionSchema = (typeof require !== 'undefined')
+  ? require('./shimeji_action_schema.js')
+  : (typeof window !== 'undefined' && window.ShimejiActionSchema ? window.ShimejiActionSchema : null);
+
+const BehaviorArchetypes = (typeof require !== 'undefined')
+  ? require('./behavior_archetypes.js')
+  : (typeof window !== 'undefined' && window.BehaviorArchetypes ? window.BehaviorArchetypes : null);
+
+const DisplayTopology = (typeof require !== 'undefined')
+  ? require('./display_topology.js')
+  : (typeof window !== 'undefined' && window.DisplayTopology ? window.DisplayTopology : null);
+
+const ShimejiState = {
+  IDLE: 'idle',
+  WALK: 'walk',
+  RUN: 'run',
+  JUMP: 'jump',
+  FALL: 'fall',
+  LAND: 'land',
+  CLIMBING_WALL: 'climb',
+  CEILING_CRAWL: 'crawl',
+  SITTING: 'sit',
+  SLEEPING: 'sleep',
+  BALLOON: 'balloon',
+  MEAT_FEAST: 'meat_feast',
+  CHEER: 'cheer'
+};
+
+const REI_SUSTAINED_EVANGELION_ACTIONS = new Set([
+  'eva_entry_plug_boarding',
+  'eva_unit00_launch',
+  'lcl_synchro_calibration',
+  'at_field_barrier',
+  'lance_of_longinus_throw',
+  'special',
+  'meat_feast'
+]);
+
+const REI_SUSTAINED_ACTION_HOLD_MS = 7200;
+const ANTIGRAVITY_WITCH_SUSTAINED_ACTIONS = new Set([
+  'hex_sigil_cast',
+  'zero_g_hover_wand',
+  'holo_cauldron_brew',
+  'cyber_cat_familiar',
+  'antigravity_snap_float',
+  'grand_arcana_ritual',
+  'special',
+  'meat_feast'
+]);
+const ANTIGRAVITY_WITCH_SUSTAINED_ACTION_HOLD_MS = 7200;
+const YOR_FORGER_SUSTAINED_ACTIONS = new Set([
+  'crimson_skirt_tease',
+  'golden_stiletto_twirl',
+  'tipsy_wine_swirl',
+  'thigh_garter_adjust',
+  'thorn_princess_stiletto_dance',
+  'special',
+  'meat_feast'
+]);
+const YOR_FORGER_SUSTAINED_ACTION_HOLD_MS = 7200;
+const LUCY_SUSTAINED_ACTIONS = new Set([
+  'monowire_whip_slash',
+  'quickhack_breach_protocol',
+  'lunar_moon_gaze',
+  'ice_bath_netrun',
+  'arasaka_ice_shatter',
+  'sandevistan_ghost_blur',
+  'moon_rover_holo',
+  'edgerunner_lunar_finale',
+  'special',
+  'meat_feast'
+]);
+const LUCY_SUSTAINED_ACTION_HOLD_MS = 7200;
+const RAVEN_SUSTAINED_ACTIONS = new Set([
+  'floating_leg_cross_lounge',
+  'azarath_soul_levitate',
+  'dark_raven_familiar',
+  'grimoire_tease_read',
+  'shadow_ribbon_beckon',
+  'special',
+  'meat_feast'
+]);
+const RAVEN_SUSTAINED_ACTION_HOLD_MS = 7200;
+const YORUICHI_SUSTAINED_ACTIONS = new Set([
+  'black_cat_morph_tease',
+  'shunko_raijin_aura',
+  'raiju_senkei_thunder_cat',
+  'shunpo_afterimage_tease',
+  'sakura_sake_cup_tease',
+  'shihoin_crest_ritual',
+  'special',
+  'meat_feast'
+]);
+const YORUICHI_SUSTAINED_ACTION_HOLD_MS = 7200;
+const ZERO_TWO_PLUGSUIT_SUSTAINED_ACTIONS = new Set([
+  'jian_wings_embrace',
+  'strelizia_stampede_awakening',
+  'klaxosaur_horn_overdrive',
+  'strelizia_thruster_glide',
+  'honey_jar_drizzle_tease',
+  'xx_storybook_oath',
+  'special',
+  'meat_feast'
+]);
+const ZERO_TWO_PLUGSUIT_SUSTAINED_ACTION_HOLD_MS = 7200;
+const KALLEN_SUSTAINED_ACTIONS = new Set([
+  'guren_cockpit_boarding',
+  'radiant_wave_surger',
+  'guren_seiten_wings',
+  'slash_harken_anchor',
+  'duo_kallen_zero_knight_oath',
+  'duo_kallen_zero_tactical_sortie',
+  'duo_kallen_cc_pizza_tussle',
+  'duo_kallen_cc_crimson_witch_sortie',
+  'trio_black_knights_command',
+  'trio_ashford_pizza_party',
+  'trio_geass_miracle_finale',
+  'special',
+  'meat_feast'
+]);
+const CC_SUSTAINED_ACTIONS = new Set([
+  'pizza_hut_feast_box',
+  'cheese_kun_cuddle',
+  'geass_contract_sigil',
+  'zero_disguise_cape',
+  'thought_elevator_float',
+  'duo_cc_zero_geass_contract',
+  'duo_cc_zero_pizza_banter',
+  'duo_kallen_cc_pizza_tussle',
+  'duo_kallen_cc_crimson_witch_sortie',
+  'trio_black_knights_command',
+  'trio_ashford_pizza_party',
+  'trio_geass_miracle_finale',
+  'special',
+  'meat_feast'
+]);
+const ZERO_LELOUCH_SUSTAINED_ACTIONS = new Set([
+  'geass_absolute_command',
+  'zero_mask_reveal',
+  'shinkiro_cockpit_command',
+  'black_knights_miracle_cape',
+  'checkmate_king_piece',
+  'duo_kallen_zero_knight_oath',
+  'duo_kallen_zero_tactical_sortie',
+  'duo_cc_zero_geass_contract',
+  'duo_cc_zero_pizza_banter',
+  'trio_black_knights_command',
+  'trio_ashford_pizza_party',
+  'trio_geass_miracle_finale',
+  'special',
+  'meat_feast'
+]);
+const CODE_GEASS_SUSTAINED_ACTION_HOLD_MS = 7200;
+const DEFAULT_CUSTOM_ACTION_HOLD_MS = 4500;
+
+class ShimejiPhysicsEngine {
+  static isReiShell(shellOrId) {
+    if (!shellOrId) return false;
+    const raw = typeof shellOrId === 'string'
+      ? shellOrId
+      : (shellOrId.id || shellOrId.assetDir || shellOrId.shellId || '');
+    const norm = String(raw).trim().toLowerCase();
+    return (
+      norm === 'rei_ayanami_24fps' ||
+      norm === 'rei_ayanami_24fps_shimeji' ||
+      norm === 'rei_ayanami' ||
+      norm === 'rei'
+    );
+  }
+
+  static isAntigravityWitchShell(shellOrId) {
+    if (!shellOrId) return false;
+    const raw = typeof shellOrId === 'string'
+      ? shellOrId
+      : (shellOrId.id || shellOrId.assetDir || shellOrId.shellId || '');
+    const norm = String(raw).trim().toLowerCase();
+    return (
+      norm === 'antigravity_witch_24fps' ||
+      norm === 'antigravity_witch_24fps_shimeji' ||
+      norm === 'antigravity_witch' ||
+      norm === 'android_witch' ||
+      norm === 'ag_witch'
+    );
+  }
+
+  static isYorForgerShell(shellOrId) {
+    if (!shellOrId) return false;
+    const raw = typeof shellOrId === 'string'
+      ? shellOrId
+      : (shellOrId.id || shellOrId.assetDir || shellOrId.shellId || '');
+    const norm = String(raw).trim().toLowerCase();
+    return (
+      norm === 'yor_forger_24fps' ||
+      norm === 'yor_forger_24fps_shimeji' ||
+      norm === 'yor_forger' ||
+      norm === 'yor' ||
+      norm === 'thorn_princess'
+    );
+  }
+
+  static isLucyShell(shellOrId) {
+    if (!shellOrId) return false;
+    const raw = typeof shellOrId === 'string'
+      ? shellOrId
+      : (shellOrId.id || shellOrId.assetDir || shellOrId.shellId || '');
+    const norm = String(raw).trim().toLowerCase();
+    return (
+      norm === 'lucy_24fps' ||
+      norm === 'lucy_24fps_shimeji' ||
+      norm === 'lucy_lounge_12fps' ||
+      norm === 'lucy_lounge_12fps_shimeji' ||
+      norm === 'lucy_12fps' ||
+      norm === 'lucy_12fps_shimeji' ||
+      norm === 'lucy_lounge' ||
+      norm === 'lucy' ||
+      norm === 'lucyna' ||
+      norm === 'edgerunner_lucy' ||
+      norm === 'cyberpunk_lucy'
+    );
+  }
+
+  static isRavenShell(shellOrId) {
+    if (!shellOrId) return false;
+    const raw = typeof shellOrId === 'string'
+      ? shellOrId
+      : (shellOrId.id || shellOrId.assetDir || shellOrId.shellId || '');
+    const norm = String(raw).trim().toLowerCase();
+    return (
+      norm === 'raven_24fps' ||
+      norm === 'raven_24fps_shimeji' ||
+      norm === 'raven' ||
+      norm === 'dc_raven' ||
+      norm === 'rachel_roth'
+    );
+  }
+
+  static isKallenShell(shellOrId) {
+    if (!shellOrId) return false;
+    const raw = typeof shellOrId === 'string'
+      ? shellOrId
+      : (shellOrId.id || shellOrId.assetDir || shellOrId.shellId || '');
+    const norm = String(raw).trim().toLowerCase();
+    return (
+      norm === 'kallen_24fps' ||
+      norm === 'kallen_24fps_shimeji' ||
+      norm === 'kallen_kozuki' ||
+      norm === 'kallen_stadtfeld' ||
+      norm === 'kallen' ||
+      norm === 'guren'
+    );
+  }
+
+  static isCcShell(shellOrId) {
+    if (!shellOrId) return false;
+    const raw = typeof shellOrId === 'string'
+      ? shellOrId
+      : (shellOrId.id || shellOrId.assetDir || shellOrId.shellId || '');
+    const norm = String(raw).trim().toLowerCase();
+    return (
+      norm === 'cc_24fps' ||
+      norm === 'cc_24fps_shimeji' ||
+      norm === 'c_c' ||
+      norm === 'cc' ||
+      norm === 'c.c.'
+    );
+  }
+
+  static isZeroLelouchShell(shellOrId) {
+    if (!shellOrId) return false;
+    const raw = typeof shellOrId === 'string'
+      ? shellOrId
+      : (shellOrId.id || shellOrId.assetDir || shellOrId.shellId || '');
+    const norm = String(raw).trim().toLowerCase();
+    return (
+      norm === 'zero_lelouch_24fps' ||
+      norm === 'zero_lelouch_24fps_shimeji' ||
+      norm === 'zero_lelouch' ||
+      norm === 'lelouch' ||
+      norm === 'zero'
+    );
+  }
+
+  static isYoruichiShell(shellOrId) {
+    if (!shellOrId) return false;
+    const raw = typeof shellOrId === 'string'
+      ? shellOrId
+      : (shellOrId.id || shellOrId.assetDir || shellOrId.shellId || '');
+    const norm = String(raw).trim().toLowerCase();
+    return (
+      norm === 'yoruichi_24fps' ||
+      norm === 'yoruichi_24fps_shimeji' ||
+      norm === 'yoruichi' ||
+      norm === 'yoruichi_shihoin' ||
+      norm === 'shihoin'
+    );
+  }
+
+  static isZeroTwoPlugsuitShell(shellOrId) {
+    if (!shellOrId) return false;
+    const raw = typeof shellOrId === 'string'
+      ? shellOrId
+      : (shellOrId.id || shellOrId.assetDir || shellOrId.shellId || '');
+    const norm = String(raw).trim().toLowerCase();
+    return (
+      norm === 'zero_two_plugsuit_12fps' ||
+      norm === 'zero_two_plugsuit_12fps_shimeji' ||
+      norm === 'zero_two_plugsuit' ||
+      norm === 'zero_two_combat_suit' ||
+      norm === 'zero_two_suit' ||
+      norm === 'code_002' ||
+      norm === '002_plugsuit'
+    );
+  }
+
+  static getCustomActionHoldDurationMs(actionName, shellOrId = null) {
+    const normAction = String(actionName || '').trim().toLowerCase();
+    if (!normAction) return DEFAULT_CUSTOM_ACTION_HOLD_MS;
+    if (ShimejiPhysicsEngine.isReiShell(shellOrId) && REI_SUSTAINED_EVANGELION_ACTIONS.has(normAction)) {
+      return REI_SUSTAINED_ACTION_HOLD_MS;
+    }
+    if (ShimejiPhysicsEngine.isAntigravityWitchShell(shellOrId) && ANTIGRAVITY_WITCH_SUSTAINED_ACTIONS.has(normAction)) {
+      return ANTIGRAVITY_WITCH_SUSTAINED_ACTION_HOLD_MS;
+    }
+    if (ShimejiPhysicsEngine.isYorForgerShell(shellOrId) && YOR_FORGER_SUSTAINED_ACTIONS.has(normAction)) {
+      return YOR_FORGER_SUSTAINED_ACTION_HOLD_MS;
+    }
+    if (ShimejiPhysicsEngine.isLucyShell(shellOrId) && LUCY_SUSTAINED_ACTIONS.has(normAction)) {
+      return LUCY_SUSTAINED_ACTION_HOLD_MS;
+    }
+    if (ShimejiPhysicsEngine.isRavenShell(shellOrId) && RAVEN_SUSTAINED_ACTIONS.has(normAction)) {
+      return RAVEN_SUSTAINED_ACTION_HOLD_MS;
+    }
+    if (ShimejiPhysicsEngine.isYoruichiShell(shellOrId) && YORUICHI_SUSTAINED_ACTIONS.has(normAction)) {
+      return YORUICHI_SUSTAINED_ACTION_HOLD_MS;
+    }
+    if (ShimejiPhysicsEngine.isZeroTwoPlugsuitShell(shellOrId) && ZERO_TWO_PLUGSUIT_SUSTAINED_ACTIONS.has(normAction)) {
+      return ZERO_TWO_PLUGSUIT_SUSTAINED_ACTION_HOLD_MS;
+    }
+    if (ShimejiPhysicsEngine.isKallenShell(shellOrId) && KALLEN_SUSTAINED_ACTIONS.has(normAction)) {
+      return CODE_GEASS_SUSTAINED_ACTION_HOLD_MS;
+    }
+    if (ShimejiPhysicsEngine.isCcShell(shellOrId) && CC_SUSTAINED_ACTIONS.has(normAction)) {
+      return CODE_GEASS_SUSTAINED_ACTION_HOLD_MS;
+    }
+    if (ShimejiPhysicsEngine.isZeroLelouchShell(shellOrId) && ZERO_LELOUCH_SUSTAINED_ACTIONS.has(normAction)) {
+      return CODE_GEASS_SUSTAINED_ACTION_HOLD_MS;
+    }
+    return DEFAULT_CUSTOM_ACTION_HOLD_MS;
+  }
+
+  getActionHoldDurationMs(actionName) {
+    return ShimejiPhysicsEngine.getCustomActionHoldDurationMs(
+      actionName,
+      this.shell || this.shellId || this.assetDir
+    );
+  }
+
+  constructor(options = {}) {
+    this.width = options.width || 120;
+    this.height = options.height || 120;
+    this.floorOffset = options.floorOffset !== undefined ? options.floorOffset : 0;
+    this.taskbarAutoHide = Boolean(options.taskbarAutoHide);
+    this.displayTopology = options.displayTopology || null;
+    this.activeMonitorId = null;
+    this.activeMonitorWorkArea = null;
+    this._dragStartMonitorId = null;
+    this.windowHeight = options.windowHeight || (this.displayTopology && this.displayTopology.virtualBounds ? this.displayTopology.virtualBounds.height : (typeof window !== 'undefined' ? window.innerHeight : 1080));
+    this.windowWidth = options.windowWidth || (this.displayTopology && this.displayTopology.virtualBounds ? this.displayTopology.virtualBounds.width : (typeof window !== 'undefined' ? window.innerWidth : 1920));
+    this.floorY = options.floorY !== undefined ? options.floorY : (this.windowHeight - this.height - this.floorOffset);
+    this.ceilingY = options.ceilingY !== undefined ? options.ceilingY : 20;
+    this.leftWallX = options.leftWallX !== undefined ? options.leftWallX : 10;
+    this.rightWallX = options.rightWallX !== undefined ? options.rightWallX : (this.windowWidth - this.width - 10);
+
+    this.x = options.x !== undefined ? options.x : Math.round((this.rightWallX - this.leftWallX) / 2);
+    if (this.displayTopology) {
+      this._refreshMonitorSurfaceBounds();
+    }
+    this.y = options.y !== undefined ? options.y : this.floorY;
+    if (this.displayTopology) {
+      this._refreshMonitorSurfaceBounds();
+    }
+
+    // Behavior Archetype Resolution (resolves character-specific personality)
+    this.shellId = options.characterId || options.shellId || (options.shell ? options.shell.id : null);
+    this.shell = options.shell || null;
+    this.assetDir = (this.shell && this.shell.assetDir) || (this.shellId && this.shellId.replace('_shimeji', '')) || null;
+    this.archetype = options.archetype
+      || (this.shellId && BehaviorArchetypes ? BehaviorArchetypes.getArchetypeForShell(this.shellId) : null);
+
+    // Natural biological speed jitter (±8%) prevents multi-shell lockstep synchronization
+    this.speedJitter = (options.speedJitter !== undefined)
+      ? options.speedJitter
+      : (this.archetype ? (0.94 + Math.random() * 0.12) : 1.0);
+
+    const archWalk = (this.archetype && this.archetype.walkSpeedFactor) ? this.archetype.walkSpeedFactor : 1.0;
+    const archClimb = (this.archetype && this.archetype.climbSpeedFactor) ? this.archetype.climbSpeedFactor : 1.0;
+    const archGrav = (this.archetype && this.archetype.gravityFactor) ? this.archetype.gravityFactor : 1.0;
+
+    this.vx = 0;
+    this.vy = 0;
+    this.gravity = (options.gravity || 0.85) * archGrav;
+    this.groundFriction = options.friction || 0.88;
+    this.bounceFactor = options.bounceFactor || 0.35;
+    this.baseWalkSpeed = (options.walkSpeed || 2.4) * archWalk * this.speedJitter;
+    this.baseClimbSpeed = (options.climbSpeed || 1.8) * archClimb * this.speedJitter;
+    this.paceFactor = (options.paceFactor !== undefined) ? options.paceFactor : 1.0;
+    this.cadenceMode = options.cadenceMode || 'Bal';
+    this.isZenMode = Boolean(options.isZenMode);
+    if (this.cadenceMode === 'Active') {
+      this.paceFactor = 1.5;
+    } else if (this.cadenceMode === 'Chill') {
+      this.paceFactor = 0.35;
+    } else if (this.cadenceMode === 'Mute') {
+      this.paceFactor = 0;
+    } else if (this.isZenMode) {
+      this.paceFactor = 0.20;
+    }
+    this.walkSpeed = this.baseWalkSpeed * this.paceFactor;
+    this.climbSpeed = this.baseClimbSpeed * this.paceFactor;
+
+    this.wallClimbEnabled = options.wallClimbEnabled !== undefined ? options.wallClimbEnabled : true;
+    this.ceilingWalkEnabled = options.ceilingWalkEnabled !== undefined ? options.ceilingWalkEnabled : true;
+    this.wallJumpAcrobaticsEnabled = options.wallJumpAcrobaticsEnabled !== undefined ? options.wallJumpAcrobaticsEnabled : true;
+    this.hasBalloon = options.hasBalloon;
+
+    const isLuffy = this._usesBalloonDrop();
+    this.isDeploymentDrop = Boolean(options.isDeploymentDrop);
+    this.state = options.initialState || options.state || (this.isDeploymentDrop ? (isLuffy ? ShimejiState.BALLOON : ShimejiState.FALL) : ShimejiState.IDLE);
+    this.isFacingRight = true;
+    this.isDragging = false;
+    this.isPinned = false;
+    this.isSnoozed = false;
+    this.isAttentiveHold = false;
+
+    this.stateTimer = 0;
+    // Initial asynchronous phase jitter desynchronizes multi-companion decision cycles
+    const initialPhaseOffset = (options.initialCountdown !== undefined)
+      ? options.initialCountdown
+      : (this.isZenMode ? 20000 : (options.paceFactor === 0.25 ? 12000 : (1500 + Math.random() * 3500)));
+    this.behaviorCountdown = initialPhaseOffset / (this.isZenMode ? 1.0 : (options.paceFactor === 0.25 ? 1.0 : this.paceFactor));
+    this.customActionHoldRemainingMs = 0;
+    this.lastTickTime = performance.now();
+
+    // XML Action & Behavior Schema Execution State
+    if (this.state === ShimejiState.BALLOON) {
+      this.currentActionName = 'Balloon';
+      this.currentFallbackGif = 'balloon.gif';
+      this.vy = options.vy !== undefined ? options.vy : 1.0;
+    } else if (this.state === ShimejiState.FALL) {
+      this.currentActionName = 'Falling';
+      this.currentFallbackGif = 'fall.gif';
+      this.vy = options.vy !== undefined ? options.vy : 1.5;
+    } else {
+      this.currentActionName = 'Stand';
+      this.currentFallbackGif = 'idle.gif';
+    }
+    const schemaActionLookup = (this.currentActionName === 'Balloon') ? 'Falling' : this.currentActionName;
+    this.currentActionDef = ActionSchema ? ActionSchema.getActionDefinition(schemaActionLookup) : null;
+    this.actionQueue = [];
+    this.poseFrameIndex = 0;
+    this.poseTickTimer = 0;
+    this.actionDurationTicks = 0;
+    this.actionMaxDurationTicks = 250;
+    this.currentPoseFrame = 'shime1.png';
+    this.currentAnchor = [64, 128];
+    this.currentBehaviorName = (this.state === ShimejiState.BALLOON || this.state === ShimejiState.FALL) ? 'Fall' : 'StandUp';
+    this._inStartActionDef = false;
+
+    // Mouse drag velocity tracking
+    this.dragHistory = [];
+    this.listeners = {
+      tick: [],
+      stateChange: [],
+      action: [],
+      unpinned: []
+    };
+
+    this.intervalId = null;
+    this.fps = options.fps || 24;
+    this.isRunning = false;
+    this.useExternalHeartbeat = Boolean(options.useExternalHeartbeat);
+    this.isExternallyDriven = false;
+    this.consciousness = options.consciousness || null;
+  }
+
+  attachConsciousness(stream) {
+    this.consciousness = stream || null;
+    return this.consciousness;
+  }
+
+  _usesBalloonDrop() {
+    return (
+      this.assetDir === 'luffy' || this.shellId === 'luffy' || this.shellId === 'luffy_shimeji' ||
+      this.assetDir === 'ignis' || this.shellId === 'ignis' || this.shellId === 'ignis_shimeji' ||
+      this.assetDir === 'draco' || this.shellId === 'draco' || this.shellId === 'draco_shimeji' ||
+      this.assetDir === 'draco_24fps' || this.shellId === 'draco_24fps' || this.shellId === 'draco_24fps_shimeji' ||
+      this.assetDir === 'harry' || this.shellId === 'harry' || this.shellId === 'harry_shimeji' ||
+      this.assetDir === 'kaori' || this.shellId === 'kaori' || this.shellId === 'kaori_shimeji' ||
+      this.assetDir === 'korra' || this.shellId === 'korra' || this.shellId === 'korra_shimeji' ||
+      this.assetDir === 'knight' || this.shellId === 'knight' || this.shellId === 'knight_shimeji' || this.shellId === 'retro_knight' ||
+      this.assetDir === 'antigravity_ta_24fps' || this.shellId === 'antigravity_ta_24fps' || this.shellId === 'antigravity_ta_24fps_shimeji' ||
+      this.assetDir === 'luffy_24fps' || this.shellId === 'luffy_24fps' || this.shellId === 'luffy_24fps_shimeji' ||
+      this.assetDir === 'luffy_gear5_24fps' || this.shellId === 'luffy_gear5_24fps' || this.shellId === 'luffy_gear5_24fps_shimeji' ||
+      this.shellId === 'gear5_luffy_24fps' || this.shellId === 'luffy_gear5' ||
+      this.assetDir === 'rei_ayanami_24fps' || this.shellId === 'rei_ayanami_24fps' || this.shellId === 'rei_ayanami_24fps_shimeji' ||
+      this.shellId === 'rei_ayanami' || this.shellId === 'rei' ||
+      this.assetDir === 'antigravity_witch_24fps' || this.shellId === 'antigravity_witch_24fps' || this.shellId === 'antigravity_witch_24fps_shimeji' ||
+      this.shellId === 'antigravity_witch' || this.shellId === 'android_witch' || this.shellId === 'ag_witch' ||
+      this.assetDir === 'yor_forger_24fps' || this.shellId === 'yor_forger_24fps' || this.shellId === 'yor_forger_24fps_shimeji' ||
+      this.shellId === 'yor_forger' || this.shellId === 'yor' || this.shellId === 'thorn_princess' ||
+      this.assetDir === 'lucy_24fps' || this.shellId === 'lucy_24fps' || this.shellId === 'lucy_24fps_shimeji' ||
+      this.assetDir === 'lucy_lounge_12fps' || this.shellId === 'lucy_lounge_12fps' || this.shellId === 'lucy_lounge_12fps_shimeji' ||
+      this.shellId === 'lucy_12fps' || this.shellId === 'lucy_12fps_shimeji' || this.shellId === 'lucy_lounge' ||
+      this.shellId === 'lucy' || this.shellId === 'lucyna' || this.shellId === 'edgerunner_lucy' || this.shellId === 'cyberpunk_lucy' ||
+      this.assetDir === 'raven_24fps' || this.shellId === 'raven_24fps' || this.shellId === 'raven_24fps_shimeji' ||
+      this.shellId === 'raven' || this.shellId === 'dc_raven' || this.shellId === 'rachel_roth' ||
+      this.assetDir === 'kallen_24fps' || this.shellId === 'kallen_24fps' || this.shellId === 'kallen_24fps_shimeji' ||
+      this.shellId === 'kallen_kozuki' || this.shellId === 'kallen_stadtfeld' || this.shellId === 'kallen' || this.shellId === 'guren' ||
+      this.assetDir === 'cc_24fps' || this.shellId === 'cc_24fps' || this.shellId === 'cc_24fps_shimeji' ||
+      this.shellId === 'c_c' || this.shellId === 'cc' || this.shellId === 'c.c.' ||
+      this.assetDir === 'zero_lelouch_24fps' || this.shellId === 'zero_lelouch_24fps' || this.shellId === 'zero_lelouch_24fps_shimeji' ||
+      this.shellId === 'zero_lelouch' || this.shellId === 'lelouch' || this.shellId === 'zero' ||
+      this.assetDir === 'yoruichi_24fps' || this.shellId === 'yoruichi_24fps' || this.shellId === 'yoruichi_24fps_shimeji' ||
+      this.shellId === 'yoruichi' || this.shellId === 'yoruichi_shihoin' || this.shellId === 'shihoin' ||
+      this.assetDir === 'zero_two_plugsuit_12fps' || this.shellId === 'zero_two_plugsuit_12fps' || this.shellId === 'zero_two_plugsuit_12fps_shimeji' ||
+      this.shellId === 'zero_two_plugsuit' || this.shellId === 'zero_two_combat_suit' || this.shellId === 'zero_two_suit' ||
+      this.shellId === 'code_002' || this.shellId === '002_plugsuit'
+    );
+  }
+
+  hasBalloonCapability() {
+    if (this.hasBalloon !== undefined) return Boolean(this.hasBalloon);
+    const id = String(this.shellId || '').toLowerCase();
+    const dir = String(this.assetDir || '').toLowerCase();
+    const archId = (this.archetype && this.archetype.id) || '';
+    return (
+      this._usesBalloonDrop() ||
+      dir === 'vesper' || id.includes('vesper') ||
+      dir === 'antigravity' || id.includes('antigravity') ||
+      dir === 'sora' || id.includes('sora') ||
+      archId === 'COSMIC_FLOAT' ||
+      Boolean(this.shell && (this.shell.hasBalloon || this.shell.balloonAsset))
+    );
+  }
+
+  hasLandingGif() {
+    const dir = String(this.assetDir || '').toLowerCase();
+    const id = String(this.shellId || '').toLowerCase();
+    const landingDirs = ['luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'lucy_24fps', 'lucy_lounge_12fps', 'raven_24fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'orbi_pink', 'orbi_navy', 'hot_ta', 'antigravity_ta_24fps', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra', 'knight'];
+    return landingDirs.some(d => dir === d || id.includes(d));
+  }
+
+  setDisplayTopology(topology, options = {}) {
+    this.displayTopology = (topology && Array.isArray(topology.monitors) && topology.monitors.length > 0)
+      ? topology
+      : null;
+    if (options.taskbarAutoHide !== undefined) {
+      this.taskbarAutoHide = Boolean(options.taskbarAutoHide);
+    }
+    if (this.displayTopology) {
+      const oldFloorY = this.floorY;
+      this._refreshMonitorSurfaceBounds();
+      this.x = Math.max(this.leftWallX, Math.min(this.rightWallX, this.x));
+      if (!this.isDragging && !this.isPinned) {
+        if (this.y > this.floorY) {
+          this.y = this.floorY;
+        } else if (oldFloorY !== undefined && Math.abs(this.y - oldFloorY) <= 4 && this.floorY > this.y + 8) {
+          this.setState(ShimejiState.FALL);
+          this.vy = Math.max(this.vy, 1.5);
+        }
+      }
+    }
+  }
+
+  _refreshMonitorSurfaceBounds() {
+    if (!this.displayTopology || !DisplayTopology || typeof DisplayTopology.computeSurfaceBoundsForCompanion !== 'function') {
+      return null;
+    }
+    const surface = DisplayTopology.computeSurfaceBoundsForCompanion(
+      this.displayTopology,
+      this.x,
+      this.y,
+      this.width,
+      this.height,
+      {
+        primaryTaskbarOffset: this.floorOffset,
+        taskbarAutoHide: this.taskbarAutoHide
+      }
+    );
+    if (this.displayTopology.virtualBounds) {
+      this.windowWidth = this.displayTopology.virtualBounds.width;
+      this.windowHeight = this.displayTopology.virtualBounds.height;
+    }
+    this.floorY = surface.floorY;
+    this.ceilingY = surface.ceilingY;
+    this.leftWallX = surface.leftWallX;
+    this.rightWallX = surface.rightWallX;
+    this.activeMonitorId = surface.monitor ? surface.monitor.id : null;
+    this.activeMonitorWorkArea = surface.workArea || null;
+    return surface;
+  }
+
+  setBoundaries(bounds) {
+    if (bounds.displayTopology !== undefined) {
+      this.displayTopology = bounds.displayTopology;
+    }
+    if (bounds.taskbarAutoHide !== undefined) {
+      this.taskbarAutoHide = Boolean(bounds.taskbarAutoHide);
+    }
+    if (bounds.windowHeight !== undefined) this.windowHeight = bounds.windowHeight;
+    if (bounds.windowWidth !== undefined) this.windowWidth = bounds.windowWidth;
+    if (bounds.floorOffset !== undefined) this.floorOffset = Math.max(0, Number(bounds.floorOffset) || 0);
+    if (this.displayTopology) {
+      this._refreshMonitorSurfaceBounds();
+      return;
+    }
+    if (bounds.floorY !== undefined) {
+      this.floorY = bounds.floorY;
+    } else if (bounds.windowHeight !== undefined || bounds.floorOffset !== undefined) {
+      this.floorY = this.windowHeight - this.height - this.floorOffset;
+    }
+    if (bounds.ceilingY !== undefined) this.ceilingY = bounds.ceilingY;
+    if (bounds.leftWallX !== undefined) this.leftWallX = bounds.leftWallX;
+    if (bounds.rightWallX !== undefined) this.rightWallX = bounds.rightWallX;
+  }
+
+  setFloorOffset(offset, immediate = false, taskbarAutoHide = undefined) {
+    this.floorOffset = Math.max(0, Number(offset) || 0);
+    if (taskbarAutoHide !== undefined) {
+      this.taskbarAutoHide = Boolean(taskbarAutoHide);
+    }
+    const oldFloorY = this.floorY;
+    if (this.displayTopology) {
+      this._refreshMonitorSurfaceBounds();
+    } else {
+      this.floorY = this.windowHeight - this.height - this.floorOffset;
+    }
+
+    if (immediate) {
+      if (this.y >= oldFloorY - 2 || this.y > this.floorY) {
+        this.y = this.floorY;
+      }
+    }
+  }
+
+  isAtWall() {
+    if (this.x <= 0 || this.x <= this.leftWallX + 2) return true;
+    const rightEdge = (this.windowWidth || 1920) - this.width;
+    if (this.x >= rightEdge - 2 || this.x >= this.rightWallX - 2) return true;
+    return false;
+  }
+
+  getBorderCondition(options = {}) {
+    if (this.y >= this.floorY - 2) return 'Floor';
+    if (this.y <= 0 || this.y <= this.ceilingY + 2) return 'Ceiling';
+
+    const rightEdge = (this.windowWidth || 1920) - this.width;
+    const isLeft = (this.x <= 0 || this.x <= this.leftWallX + 2);
+    const isRight = (this.x >= rightEdge - 2 || this.x >= this.rightWallX - 2);
+
+    if (isLeft || isRight) {
+      const wantsGeneral = (options === 'general' || (typeof options === 'object' && options && options.general));
+      const wantsSpecific = (options === true || options === 'specific' || (typeof options === 'object' && options && options.specific));
+
+      if (wantsGeneral) {
+        return 'Wall';
+      }
+      if (wantsSpecific || this.x <= 0 || this.x >= rightEdge - 2) {
+        return isLeft ? 'LeftWall' : 'RightWall';
+      }
+      // Wall boundary around leftWallX / rightWallX (not past screen edge) defaults to 'Wall' for parity tests
+      return 'Wall';
+    }
+
+    return 'Air';
+  }
+
+  wallJumpOff(options = {}) {
+    const isNearLeft = this.x <= (this.rightWallX - this.leftWallX) / 2;
+    const jumpSpeed = options.jumpSpeed !== undefined ? options.jumpSpeed : 5.5;
+    const jumpForce = options.jumpForce !== undefined ? options.jumpForce : 7.0;
+
+    // Horizontal inward impulse: push away from wall into room
+    this.vx = isNearLeft ? jumpSpeed : -jumpSpeed;
+    this.isFacingRight = (this.vx > 0);
+
+    // Vertical impulse away from wall
+    this.vy = -jumpForce;
+
+    const useBalloon = (options.useBalloon !== undefined) ? options.useBalloon : this.hasBalloonCapability();
+    if (useBalloon) {
+      this.setState(ShimejiState.BALLOON);
+      this.currentFallbackGif = 'balloon.gif';
+      this.currentActionName = 'Balloon';
+    } else {
+      this.setState(ShimejiState.FALL);
+      this.currentFallbackGif = 'fall.gif';
+      this.currentActionName = 'Falling';
+    }
+    return { vx: this.vx, vy: this.vy, state: this.state };
+  }
+
+  ceilingDrop(options = {}) {
+    const isNearLeft = this.x <= (this.rightWallX - this.leftWallX) / 2;
+    const jumpSpeed = options.jumpSpeed !== undefined ? options.jumpSpeed : 3.0;
+    this.vx = options.vx !== undefined ? options.vx : (isNearLeft ? jumpSpeed : -jumpSpeed);
+    this.vy = options.dropVy !== undefined ? options.dropVy : 0.8;
+    this.isFacingRight = (this.vx >= 0);
+
+    const useBalloon = (options.useBalloon !== undefined) ? options.useBalloon : this.hasBalloonCapability();
+    if (useBalloon) {
+      this.setState(ShimejiState.BALLOON);
+      this.currentFallbackGif = 'balloon.gif';
+      this.currentActionName = 'Balloon';
+    } else {
+      this.setState(ShimejiState.FALL);
+      this.currentFallbackGif = 'fall.gif';
+      this.currentActionName = 'Falling';
+    }
+    return { vx: this.vx, vy: this.vy, state: this.state };
+  }
+
+  on(event, callback) {
+    if (this.listeners[event]) {
+      this.listeners[event].push(callback);
+    }
+  }
+
+  _syncActionForState(newState) {
+    if (this._inStartActionDef) return;
+    const hasBalloon = this.hasBalloonCapability();
+    const hasLanding = this.hasLandingGif();
+    const isLuffy = (this.assetDir === 'luffy' || this.shellId === 'luffy' || this.shellId === 'luffy_shimeji');
+    const stateToActionMap = {
+      [ShimejiState.IDLE]: { action: 'Stand', gif: 'idle.gif' },
+      [ShimejiState.WALK]: { action: 'Walk', gif: 'walk.gif' },
+      [ShimejiState.RUN]: { action: 'Run', gif: 'run.gif' },
+      [ShimejiState.SITTING]: { action: 'Sit', gif: 'sit.gif' },
+      [ShimejiState.SLEEPING]: { action: 'Sleep', gif: 'sleep.gif' },
+      [ShimejiState.CLIMBING_WALL]: { action: 'ClimbWall', gif: 'climb.gif' },
+      [ShimejiState.CEILING_CRAWL]: { action: 'ClimbCeiling', gif: 'crawl.gif' },
+      [ShimejiState.FALL]: { action: 'Falling', gif: 'fall.gif' },
+      [ShimejiState.BALLOON]: { action: 'Falling', gif: hasBalloon ? 'balloon.gif' : 'fall.gif' },
+      [ShimejiState.JUMP]: { action: 'Jumping', gif: 'walk.gif' },
+      [ShimejiState.LAND]: { action: 'Landing', gif: hasLanding ? 'landing.gif' : 'idle.gif' },
+      [ShimejiState.CHEER]: { action: 'Cheer', gif: 'cheer.gif' },
+      [ShimejiState.MEAT_FEAST]: { action: 'Cheer', gif: isLuffy ? 'meat.gif' : 'cheer.gif' }
+    };
+    const mapped = stateToActionMap[newState];
+    if (!mapped) return;
+    this.currentFallbackGif = mapped.gif;
+    this.currentActionName = (newState === ShimejiState.BALLOON) ? 'Balloon' : mapped.action;
+    const def = ActionSchema ? ActionSchema.getActionDefinition(mapped.action) : null;
+    if (def) {
+      this.currentActionDef = def;
+      this.poseFrameIndex = 0;
+      this.poseTickTimer = 0;
+      this.actionDurationTicks = 0;
+      if (def.poses && def.poses.length > 0) {
+        const poseSum = def.poses.reduce((acc, p) => acc + (p.duration || 6), 0);
+        this.actionMaxDurationTicks = (def.type === 'Move') ? Math.max(poseSum * 4, 60) : (def.type === 'Stay' ? 250 : poseSum);
+        this.currentPoseFrame = def.poses[0].image;
+        this.currentAnchor = def.poses[0].anchor || [64, 128];
+      } else {
+        this.actionMaxDurationTicks = 250;
+      }
+    } else {
+      this.currentActionDef = null;
+      this.currentPoseFrame = null;
+      this.poseFrameIndex = 0;
+      this.poseTickTimer = 0;
+      this.actionDurationTicks = 0;
+      this.actionMaxDurationTicks = 250;
+    }
+  }
+
+  setState(newState) {
+    if (this.state === newState) {
+      if (!this._inStartActionDef) {
+        this._syncActionForState(newState);
+      }
+      return;
+    }
+    const oldState = this.state;
+    this.state = newState;
+    this.stateTimer = 0;
+    this._syncActionForState(newState);
+    this.listeners.stateChange.forEach(fn => fn(newState, oldState));
+  }
+
+  start() {
+    if (this.intervalId) {
+      clearInterval(this.intervalId);
+      this.intervalId = null;
+    }
+    this.isRunning = true;
+    this.lastTickTime = performance.now();
+    if (this.useExternalHeartbeat) {
+      this.isExternallyDriven = true;
+      this._emitTick();
+      return;
+    }
+    this.isExternallyDriven = false;
+    this._emitTick();
+    const tickMs = Math.max(4, Math.round(1000 / this.fps));
+    this.intervalId = setInterval(() => this.tick(), tickMs);
+  }
+
+  stop() {
+    this.isRunning = false;
+    this.isExternallyDriven = false;
+    if (this.intervalId) {
+      clearInterval(this.intervalId);
+      this.intervalId = null;
+    }
+  }
+
+  setFps(fps) {
+    this.fps = Math.max(12, Math.min(240, Number(fps) || 24));
+    if (this.intervalId && !this.useExternalHeartbeat) {
+      this.start();
+    }
+  }
+
+  setPaceFactor(pace) {
+    this.paceFactor = Math.max(0.1, Math.min(3.0, Number(pace) !== undefined ? Number(pace) : 1.0));
+    this.walkSpeed = this.baseWalkSpeed * this.paceFactor;
+    this.climbSpeed = this.baseClimbSpeed * this.paceFactor;
+  }
+
+  _completeCustomActionHoldToIdle() {
+    this.customActionHoldRemainingMs = 0;
+    this.actionQueue = [];
+    this.currentActionDef = null;
+    this.currentPoseFrame = null;
+    this.currentActionName = 'Stand';
+    this.currentFallbackGif = 'idle.gif';
+    this.currentBehaviorName = 'StandUp';
+    this.vx = 0;
+    if (this.y >= this.floorY - 2) {
+      this.vy = 0;
+    }
+    const effPace = Math.max(0.1, this.paceFactor || 1.0);
+    this.behaviorCountdown = (this.cadenceMode === 'Mute') ? 60000 : (3000 / effPace);
+    this._inStartActionDef = false;
+    this.setState(ShimejiState.IDLE);
+  }
+
+  /**
+   * Immediately halts autonomous/foraging horizontal locomotion and settles ground locomotion
+   * into calm IDLE ('Stand') when the user hovers, presses, or clicks the shell.
+   */
+  haltLocomotionForAttention() {
+    if (this.isDragging || this.isSnoozed) return;
+    this.actionQueue = [];
+    this.vx = 0;
+    const isAirborneAboveFloor = (
+      (this.state === ShimejiState.FALL || this.state === ShimejiState.BALLOON || this.state === ShimejiState.JUMP) &&
+      this.y < this.floorY - 2
+    );
+    if (isAirborneAboveFloor) {
+      // Stop horizontal item-jump lunge immediately; let gravity land cleanly onto floorY
+      if (this.vy < 0) {
+        this.vy = 0;
+      }
+      this._emitTick();
+      return;
+    }
+    if (this.state === ShimejiState.CLIMBING_WALL || this.state === ShimejiState.CEILING_CRAWL) {
+      this.vy = 0;
+      this._emitTick();
+      return;
+    }
+    this.vy = 0;
+    if (!(this.customActionHoldRemainingMs > 0)) {
+      if (
+        this.state === ShimejiState.WALK ||
+        this.state === ShimejiState.RUN ||
+        this.state === ShimejiState.LAND ||
+        this.state === ShimejiState.JUMP
+      ) {
+        this.y = Math.min(this.floorY, Math.max(this.ceilingY, this.y));
+        this.currentActionDef = null;
+        this.currentPoseFrame = null;
+        this.currentActionName = 'Stand';
+        this.currentFallbackGif = 'idle.gif';
+        this.currentBehaviorName = 'StandUp';
+        this._inStartActionDef = false;
+        this.setState(ShimejiState.IDLE);
+      }
+    }
+    this._emitTick();
+  }
+
+  setAttentiveHold(active) {
+    const next = Boolean(active) && !this.isSnoozed && !this.isDragging;
+    if (next && !this.isAttentiveHold) {
+      this.isAttentiveHold = true;
+      this.haltLocomotionForAttention();
+      return;
+    }
+    if (this.isAttentiveHold === next) {
+      if (next) {
+        this.vx = 0;
+      }
+      return;
+    }
+    this.isAttentiveHold = next;
+    if (!next && !this.isSnoozed && !this.isPinned && !this.isDragging && !(this.customActionHoldRemainingMs > 0)) {
+      this.behaviorCountdown = Math.min(this.behaviorCountdown, 900);
+    }
+  }
+
+  getActive24FpsStripAction() {
+    if (this.isDragging) return 'dragged';
+    if (this.state === ShimejiState.MEAT_FEAST) {
+      if (this.currentFallbackGif && this.currentFallbackGif.endsWith('.gif')) {
+        return this.currentFallbackGif.slice(0, -4);
+      }
+      return 'special';
+    }
+    if (this.state === ShimejiState.CHEER && this.currentFallbackGif && this.currentFallbackGif.endsWith('.gif')) {
+      return this.currentFallbackGif.slice(0, -4);
+    }
+    switch (this.state) {
+      case ShimejiState.WALK: return 'walk';
+      case ShimejiState.RUN: return 'run';
+      case ShimejiState.SITTING: return 'sit';
+      case ShimejiState.SLEEPING: return 'sleep';
+      case ShimejiState.CLIMBING_WALL: return 'climb';
+      case ShimejiState.CEILING_CRAWL: return 'ceiling';
+      case ShimejiState.JUMP: return 'jump';
+      case ShimejiState.BALLOON: return 'balloon';
+      case ShimejiState.FALL: return (this._usesBalloonDrop() && this.currentFallbackGif !== 'fall.gif') ? 'balloon' : 'fall';
+      case ShimejiState.LAND: return this.hasLandingGif() ? 'landing' : 'idle';
+      case ShimejiState.IDLE:
+      default:
+        return 'idle';
+    }
+  }
+
+  setCadence(mode) {
+    let normalized = 'Bal';
+    if (mode) {
+      const lower = String(mode).toLowerCase();
+      if (lower === 'active') normalized = 'Active';
+      else if (lower === 'bal' || lower === 'balanced') normalized = 'Bal';
+      else if (lower === 'chill') normalized = 'Chill';
+      else if (lower === 'mute') normalized = 'Mute';
+    }
+    this.cadenceMode = normalized;
+    if (this.cadenceMode === 'Active') {
+      this.setPace(1.5);
+    } else if (this.cadenceMode === 'Chill') {
+      this.setPace(0.35);
+    } else if (this.cadenceMode === 'Mute') {
+      this.paceFactor = 0;
+      this.walkSpeed = 0;
+      this.climbSpeed = 0;
+      this.vx = 0;
+      const isAirborneOrLanding = (
+        this.state === ShimejiState.FALL ||
+        this.state === ShimejiState.BALLOON ||
+        this.state === ShimejiState.LAND
+      );
+      if (!isAirborneOrLanding && !(this.customActionHoldRemainingMs > 0)) {
+        this.vy = 0;
+        this.setState(ShimejiState.IDLE);
+        this.triggerAction('Stand');
+      }
+    } else {
+      this.cadenceMode = 'Bal';
+      this.setPace(1.0);
+    }
+  }
+
+  _startActionDef(def, options = {}) {
+    if (!def) return;
+    this.currentActionDef = def;
+    this.currentActionName = def.name;
+    this.poseFrameIndex = 0;
+    this.poseTickTimer = 0;
+    this.actionDurationTicks = 0;
+
+    // Handle Look and Offset primitives
+    if (def.name === 'Look') {
+      if (options.lookRight !== undefined) {
+        this.isFacingRight = Boolean(options.lookRight);
+      } else {
+        this.isFacingRight = !this.isFacingRight;
+      }
+    }
+    if (def.name === 'Offset') {
+      if (options.x) this.x += options.x;
+      if (options.y) this.y += options.y;
+    }
+
+    if (options.duration) {
+      this.actionMaxDurationTicks = options.duration;
+    } else if (def.poses && def.poses.length > 0) {
+      const poseSum = def.poses.reduce((acc, p) => acc + (p.duration || 6), 0);
+      this.actionMaxDurationTicks = (def.type === 'Move') ? Math.max(poseSum * 4, 60) : (def.type === 'Stay' ? 250 : poseSum);
+    } else {
+      this.actionMaxDurationTicks = 250;
+    }
+
+    if (def.poses && def.poses.length > 0) {
+      this.currentPoseFrame = def.poses[0].image;
+      this.currentAnchor = def.poses[0].anchor || [64, 128];
+    }
+    this.currentFallbackGif = def.fallbackGif || (ActionSchema ? ActionSchema.mapActionToFallbackGif(def.name) : 'idle.gif');
+    if (this._usesBalloonDrop() && (this.currentFallbackGif === 'fall.gif' || def.name === 'Falling' || def.name === 'Fall' || def.name === 'Thrown' || def.name === 'FallFromWall' || def.name === 'FallFromCeiling' || def.name === 'Tripping' || def.name === 'JumpFromLeftEdgeOfIE' || def.name === 'JumpFromRightEdgeOfIE')) {
+      this.currentFallbackGif = 'balloon.gif';
+    }
+
+    // Handle surface snaps for border actions
+    if (def.borderType === 'Ceiling') {
+      this.y = this.ceilingY;
+    } else if (def.borderType === 'Wall') {
+      const distLeft = Math.abs(this.x - this.leftWallX);
+      const distRight = Math.abs(this.rightWallX - this.x);
+      if (distLeft < distRight) {
+        this.x = this.leftWallX;
+        this.isFacingRight = false;
+      } else {
+        this.x = this.rightWallX;
+        this.isFacingRight = true;
+      }
+    } else if (def.borderType === 'Floor' && this.y > this.floorY) {
+      this.y = this.floorY;
+    }
+
+    // Synchronize kinematic physics state to match the action definition
+    this._inStartActionDef = true;
+    try {
+      if (def.name === 'Falling' || def.name === 'Fall' || def.name === 'Tripping' || def.name === 'Thrown') {
+        this.setState(ShimejiState.FALL);
+      } else if (def.name === 'Jumping') {
+        this.vy = -11;
+        this.setState(ShimejiState.JUMP);
+      } else if (def.name === 'Bouncing') {
+        this.vy = -5;
+        this.setState(ShimejiState.JUMP);
+      } else if (def.borderType === 'Ceiling' || def.name.includes('Ceiling') || def.name.includes('IEBottom')) {
+        this.y = this.ceilingY;
+        this.setState(ShimejiState.CEILING_CRAWL);
+      } else if (def.borderType === 'Wall' || def.name.includes('ClimbWall') || def.name === 'GrabWall' || def.name === 'HoldOntoWall' || def.name.includes('IEWall')) {
+        this.setState(ShimejiState.CLIMBING_WALL);
+      } else if (def.name.includes('Run') || def.name.includes('Dash')) {
+        this.setState(ShimejiState.RUN);
+      } else if (def.type === 'Move' || def.name.includes('Walk') || def.name.includes('Creep')) {
+        this.setState(ShimejiState.WALK);
+      } else if (def.name.includes('Sit') || def.name.includes('Sprawl') || def.name.includes('Lie')) {
+        this.setState(ShimejiState.SITTING);
+      } else if (def.name.includes('Cheer') || def.name.includes('Throw') || def.name.includes('PullUp') || def.name.includes('Divide')) {
+        this.setState(ShimejiState.CHEER);
+      } else if (def.name === 'Pinched' || def.name === 'Resisting') {
+        this.setState(ShimejiState.BALLOON);
+      } else if (def.type === 'Stay' || def.name === 'Stand') {
+        this.setState(ShimejiState.IDLE);
+      }
+    } finally {
+      this._inStartActionDef = false;
+    }
+  }
+
+  tick(dtOverrideSec = null) {
+    const now = performance.now();
+    const dt = (typeof dtOverrideSec === 'number' && Number.isFinite(dtOverrideSec) && dtOverrideSec >= 0)
+      ? Math.min(dtOverrideSec, 0.1)
+      : Math.min((now - this.lastTickTime) / 1000, 0.1);
+    this.lastTickTime = now;
+
+    // Frame-rate independent kinematic step multiplier when driven by HeartbeatClock (e.g. 24 Hz Clean / 12 Hz Dormant).
+    // Preserves 1.0x exact per-tick parity for unit tests calling tick() directly without HeartbeatClock.
+    const stepScale = (this.isExternallyDriven && typeof dtOverrideSec === 'number' && Number.isFinite(dtOverrideSec) && dtOverrideSec > 0)
+      ? Math.min(3.0, Math.max(0.4, dt * 60))
+      : 1.0;
+
+    if (this.displayTopology) {
+      this._refreshMonitorSurfaceBounds();
+    }
+
+    if (this.isDragging) {
+      this._emitTick();
+      return;
+    }
+
+    if (this.isPinned) {
+      if (!this.isSnoozed && this.customActionHoldRemainingMs > 0) {
+        this.customActionHoldRemainingMs -= dt * 1000;
+        this.behaviorCountdown = Math.max(0, this.customActionHoldRemainingMs);
+        if (this.customActionHoldRemainingMs <= 0) {
+          this._completeCustomActionHoldToIdle();
+        }
+      }
+      this._emitTick();
+      return;
+    }
+
+    if (this.isAttentiveHold && !this.isSnoozed) {
+      this.vx = 0;
+      const isAirborne = (
+        this.state === ShimejiState.FALL ||
+        this.state === ShimejiState.BALLOON ||
+        this.state === ShimejiState.JUMP
+      );
+      if (!isAirborne) {
+        this.vy = 0;
+        if (this.customActionHoldRemainingMs > 0) {
+          this.customActionHoldRemainingMs -= dt * 1000;
+          this.behaviorCountdown = Math.max(0, this.customActionHoldRemainingMs);
+          if (this.customActionHoldRemainingMs <= 0) {
+            this._completeCustomActionHoldToIdle();
+          }
+        } else if (
+          this.state === ShimejiState.WALK ||
+          this.state === ShimejiState.RUN ||
+          this.state === ShimejiState.LAND
+        ) {
+          this.setState(ShimejiState.IDLE);
+        }
+        this._emitTick();
+        return;
+      }
+    }
+
+    this.stateTimer += dt * 1000;
+
+    // 1. Advance discrete pose frames and velocities from XML Action Definition
+    if (this.currentActionDef && this.currentActionDef.poses && this.currentActionDef.poses.length > 0) {
+      const curPose = this.currentActionDef.poses[this.poseFrameIndex];
+      if (curPose) {
+        this.currentPoseFrame = curPose.image;
+        this.currentAnchor = curPose.anchor || [64, 128];
+
+        // Apply pose velocity vectors if present
+        if (curPose.velocity) {
+          const [pvx, pvy] = curPose.velocity;
+          if (pvx !== 0 && (this.state === ShimejiState.WALK || this.state === ShimejiState.RUN || this.state === ShimejiState.CEILING_CRAWL)) {
+            // In Shimeji XML, negative pvx corresponds to forward velocity
+            const dx = (this.isFacingRight ? -pvx : pvx) * 0.35 * this.paceFactor * stepScale;
+            this.x += dx;
+            if (this.x <= this.leftWallX) {
+              this.x = this.leftWallX;
+              this.isFacingRight = true;
+            } else if (this.x >= this.rightWallX) {
+              this.x = this.rightWallX;
+              this.isFacingRight = false;
+            }
+          }
+          if (pvy !== 0 && this.state === ShimejiState.CLIMBING_WALL) {
+            this.y += pvy * 0.35 * this.paceFactor * stepScale;
+            if (this.y <= this.ceilingY) this.y = this.ceilingY;
+            else if (this.y >= this.floorY) this.y = this.floorY;
+          }
+        }
+
+        // Advance frame tick counter
+        this.poseTickTimer++;
+        const effPace = Math.max(0.1, this.paceFactor || 1.0);
+        const poseDurationTicks = Math.max(1, Math.round((curPose.duration || 6) / effPace));
+        if (this.poseTickTimer >= poseDurationTicks) {
+          this.poseTickTimer = 0;
+          this.poseFrameIndex = (this.poseFrameIndex + 1) % this.currentActionDef.poses.length;
+        }
+      }
+
+      // Advance action duration (do not expire airborne states mid-air before floor touchdown)
+      const isAirborneState = (
+        this.state === ShimejiState.FALL ||
+        this.state === ShimejiState.BALLOON ||
+        this.state === ShimejiState.JUMP
+      );
+      if (!isAirborneState) {
+        this.actionDurationTicks++;
+        if (this.actionDurationTicks >= this.actionMaxDurationTicks) {
+          if (this.actionQueue && this.actionQueue.length > 0) {
+            this._startActionDef(this.actionQueue.shift());
+          } else if (this.currentActionDef.type !== 'Stay') {
+            this.triggerAction('Stand');
+          }
+        }
+      }
+    }
+
+    // 2. State-specific kinematics & collision handling
+    switch (this.state) {
+      case ShimejiState.WALK:
+      case ShimejiState.RUN:
+        const speed = (this.state === ShimejiState.RUN) ? (this.walkSpeed * 1.6) : this.walkSpeed;
+        this.x += (this.isFacingRight ? speed : -speed) * stepScale;
+        // Mid-walk autonomous personality quirk (e.g. Zoro pauses and turns, Luffy dashes)
+        if (this.archetype && Math.random() < ((this.archetype.midWalkTurnChance || 0) * 0.003)) {
+          if (this.archetype.quirk === 'lost_wanderer') {
+            this.isFacingRight = !this.isFacingRight;
+            this.setState(ShimejiState.IDLE);
+            this.behaviorCountdown = (1500 + Math.random() * 2000) / this.paceFactor;
+          } else if (this.archetype.quirk === 'zoomies') {
+            this.triggerAction('Dash');
+          } else if (this.archetype.quirk === 'curious_hop') {
+            this.triggerAction('Bouncing');
+          }
+        }
+
+        if (this.x <= this.leftWallX) {
+          this.x = this.leftWallX;
+          if (this.actionQueue && this.actionQueue.length > 0) {
+            this._startActionDef(this.actionQueue.shift());
+          } else {
+            const climbChance = (this.archetype && this.archetype.wallClimbChance !== undefined)
+              ? this.archetype.wallClimbChance
+              : 1.0;
+            if (this.wallClimbEnabled && (Math.random() < climbChance || !this.archetype)) {
+              this.isFacingRight = false; // face left against the left wall
+              this.setState(ShimejiState.CLIMBING_WALL);
+            } else {
+              this.isFacingRight = true;
+              if (this.archetype && Math.random() < this.archetype.sitChance) {
+                this.setState(ShimejiState.SITTING);
+              } else {
+                this.setState(ShimejiState.WALK);
+              }
+            }
+          }
+        } else if (this.x >= this.rightWallX) {
+          this.x = this.rightWallX;
+          if (this.actionQueue && this.actionQueue.length > 0) {
+            this._startActionDef(this.actionQueue.shift());
+          } else {
+            const climbChance = (this.archetype && this.archetype.wallClimbChance !== undefined)
+              ? this.archetype.wallClimbChance
+              : 1.0;
+            if (this.wallClimbEnabled && (Math.random() < climbChance || !this.archetype)) {
+              this.isFacingRight = true; // face right against the right wall
+              this.setState(ShimejiState.CLIMBING_WALL);
+            } else {
+              this.isFacingRight = false;
+              if (this.archetype && Math.random() < this.archetype.sitChance) {
+                this.setState(ShimejiState.SITTING);
+              } else {
+                this.setState(ShimejiState.WALK);
+              }
+            }
+          }
+        }
+        break;
+
+      case ShimejiState.CLIMBING_WALL:
+        this.y -= this.climbSpeed * stepScale;
+
+        // Autonomous wall jump-off leap while climbing (acrobatics)
+        if (this.wallJumpAcrobaticsEnabled && this.stateTimer > 2000 && Math.random() < 0.015) {
+          this.wallJumpOff();
+          break;
+        }
+
+        if (this.y <= this.ceilingY || this.y <= 0) {
+          this.y = Math.max(0, this.ceilingY);
+          if (this.actionQueue && this.actionQueue.length > 0) {
+            this._startActionDef(this.actionQueue.shift());
+          } else if (this.ceilingWalkEnabled) {
+            this.isFacingRight = (this.x <= this.leftWallX + 50); // face inward into room
+            this.setState(ShimejiState.CEILING_CRAWL);
+            this.currentFallbackGif = 'crawl.gif';
+            this.currentActionName = 'ClimbCeiling';
+          } else {
+            this.wallJumpOff();
+          }
+        }
+        break;
+
+      case ShimejiState.CEILING_CRAWL:
+        this.x += (this.isFacingRight ? this.walkSpeed : -this.walkSpeed) * stepScale;
+        const maxCrawlTime = (this.archetype && this.archetype.id === 'COSMIC_FLOAT') ? 10000 : 6000;
+        const reachedEdge = (this.x <= this.leftWallX || this.x >= this.rightWallX);
+        const crawlExpired = this.stateTimer > maxCrawlTime;
+        const randomCeilingDrop = (this.stateTimer > 2500 && Math.random() < 0.012);
+
+        if (reachedEdge || crawlExpired || randomCeilingDrop) {
+          this.ceilingDrop();
+        }
+        break;
+
+      case ShimejiState.FALL:
+      case ShimejiState.BALLOON:
+      case ShimejiState.JUMP:
+        // Airborne dynamics (semi-implicit Euler in canonical 60Hz velocity units)
+        const effectiveGravity = (this.state === ShimejiState.BALLOON) ? (this.gravity * 0.28) : this.gravity;
+        this.vy += effectiveGravity * stepScale;
+        if (this.state === ShimejiState.BALLOON) {
+          // Smooth, floaty, comical weightless balloon terminal velocity clamp
+          this.vy = Math.min(this.vy, 3.8);
+        }
+        this.x += this.vx * stepScale;
+        this.y += this.vy * stepScale;
+
+        // When reaching jump apex and moving downward, transition to falling/balloon state
+        if (this.state === ShimejiState.JUMP && this.vy > 1.2) {
+          const isLuffy = this._usesBalloonDrop();
+          this.currentFallbackGif = isLuffy ? 'balloon.gif' : 'fall.gif';
+          this.setState(isLuffy ? ShimejiState.BALLOON : ShimejiState.FALL);
+        }
+
+        // Balloon deflation before touchdown:
+        // For Luffy (or companions floating in BALLOON state), use balloon for most of the way down,
+        // then deflate into FALL state when approaching within ~140px above floor!
+        const deflateThreshold = Math.max(this.ceilingY + 40, this.floorY - 140);
+        if (this.state === ShimejiState.BALLOON && this.y >= deflateThreshold) {
+          this.currentFallbackGif = 'fall.gif';
+          this.currentActionName = 'Falling';
+          this.isDeploymentDrop = false;
+          this.setState(ShimejiState.FALL);
+        }
+
+        // Wall collisions in air
+        if (this.x <= this.leftWallX) {
+          this.x = this.leftWallX;
+          const grabWallIdx = this.actionQueue ? this.actionQueue.findIndex(a => a.name === 'GrabWall' || a.name === 'HoldOntoWall') : -1;
+          if (grabWallIdx !== -1) {
+            const grabDef = this.actionQueue.splice(grabWallIdx, 1)[0];
+            this._startActionDef(grabDef);
+          } else {
+            this.vx = -this.vx * this.bounceFactor;
+          }
+        } else if (this.x >= this.rightWallX) {
+          this.x = this.rightWallX;
+          const grabWallIdx = this.actionQueue ? this.actionQueue.findIndex(a => a.name === 'GrabWall' || a.name === 'HoldOntoWall') : -1;
+          if (grabWallIdx !== -1) {
+            const grabDef = this.actionQueue.splice(grabWallIdx, 1)[0];
+            this._startActionDef(grabDef);
+          } else {
+            this.vx = -this.vx * this.bounceFactor;
+          }
+        }
+
+        // Floor collision
+        if (this.y >= this.floorY) {
+          this.y = this.floorY;
+          if (this.isAttentiveHold && !this.isSnoozed) {
+            this.vy = 0;
+            this.vx = 0;
+            this.actionQueue = [];
+            this.currentFallbackGif = 'idle.gif';
+            this.currentActionName = 'Stand';
+            this.setState(ShimejiState.IDLE);
+          } else if (this.actionQueue && this.actionQueue.length > 0) {
+            // Immediate transition from Falling to Bouncing / Land in sequence
+            this.vy = 0;
+            this.vx = 0;
+            this._startActionDef(this.actionQueue.shift());
+          } else if (Math.abs(this.vy) > 3.0) {
+            this.vy = -this.vy * this.bounceFactor;
+            this.currentFallbackGif = this.hasLandingGif() ? 'landing.gif' : 'idle.gif';
+            this.currentActionName = 'Landing';
+            this.setState(ShimejiState.LAND);
+          } else {
+            this.vy = 0;
+            this.vx = 0;
+            this.currentFallbackGif = this.hasLandingGif() ? 'landing.gif' : 'idle.gif';
+            this.currentActionName = 'Landing';
+            this.setState(ShimejiState.LAND);
+          }
+        }
+        break;
+
+      case ShimejiState.LAND:
+        if (this.stateTimer > 350) {
+          this.currentFallbackGif = 'idle.gif';
+          this.currentActionName = 'Stand';
+          this.setState(ShimejiState.IDLE);
+        }
+        break;
+
+      case ShimejiState.IDLE:
+      case ShimejiState.SITTING:
+      case ShimejiState.SLEEPING:
+      case ShimejiState.MEAT_FEAST:
+      case ShimejiState.CHEER:
+        // Friction on ground
+        this.vx *= this.groundFriction;
+        this.x += this.vx;
+        break;
+    }
+
+    // Taskbar interaction: dynamic floor kinematics across all ground states
+    const isGroundState = (
+      this.state === ShimejiState.IDLE ||
+      this.state === ShimejiState.WALK ||
+      this.state === ShimejiState.RUN ||
+      this.state === ShimejiState.SITTING ||
+      this.state === ShimejiState.SLEEPING ||
+      this.state === ShimejiState.MEAT_FEAST ||
+      this.state === ShimejiState.CHEER ||
+      this.state === ShimejiState.LAND
+    );
+
+    if (isGroundState) {
+      if (this.y > this.floorY) {
+        // Smooth elevator lift onto the rising taskbar
+        const liftDelta = Math.max(3, Math.ceil((this.y - this.floorY) * 0.28));
+        this.y = Math.max(this.floorY, this.y - liftDelta);
+      } else if (this.y < this.floorY) {
+        // If walking/idling on floor and taskbar retracted leaving shell > 18px above floor:
+        if (this.cadenceMode !== 'Mute' && this.floorY - this.y > 18 && (this.state === ShimejiState.IDLE || this.state === ShimejiState.WALK || this.state === ShimejiState.RUN) && (!this.currentActionDef || this.currentActionDef.borderType === 'Floor')) {
+          this.setState(ShimejiState.FALL);
+          this.vy = 1.0;
+        } else if (this.state === ShimejiState.IDLE || this.state === ShimejiState.SITTING || this.state === ShimejiState.SLEEPING || this.state === ShimejiState.MEAT_FEAST || this.state === ShimejiState.CHEER) {
+          // Smooth step-down descent
+          this.y = Math.min(this.floorY, this.y + 4);
+        }
+      }
+    }
+
+    // 3. Autonomous behavior decider matching behaviors.xml border conditions
+    if (!this.isSnoozed && this.customActionHoldRemainingMs > 0) {
+      this.customActionHoldRemainingMs -= dt * 1000;
+      this.behaviorCountdown = Math.max(0, this.customActionHoldRemainingMs);
+      if (this.customActionHoldRemainingMs <= 0) {
+        this._completeCustomActionHoldToIdle();
+      }
+    } else if (this.cadenceMode === 'Mute') {
+      this.vx = 0;
+      const isAirborneOrLanding = (
+        this.state === ShimejiState.FALL ||
+        this.state === ShimejiState.BALLOON ||
+        this.state === ShimejiState.LAND
+      );
+      if (!isAirborneOrLanding) {
+        this.vy = 0;
+        if (this.state !== ShimejiState.IDLE && this.state !== ShimejiState.SITTING && !this.isDragging) {
+          this.setState(ShimejiState.IDLE);
+        }
+      }
+    } else if (!this.isSnoozed && this.state !== ShimejiState.CLIMBING_WALL && this.state !== ShimejiState.CEILING_CRAWL && this.state !== ShimejiState.BALLOON && this.state !== ShimejiState.FALL) {
+      this.behaviorCountdown -= dt * 1000;
+      if (this.behaviorCountdown <= 0) {
+        this._decideAutonomousBehavior();
+      }
+    }
+
+    this._emitTick();
+  }
+
+  _decideAutonomousBehavior() {
+    if (this.cadenceMode === 'Mute') {
+      this.behaviorCountdown = 60000;
+      return;
+    }
+    let minDwell = 3000;
+    let maxDwell = 8000;
+    if (this.cadenceMode === 'Active') {
+      minDwell = 1200;
+      maxDwell = 3500;
+    } else if (this.cadenceMode === 'Chill' || this.isZenMode) {
+      minDwell = 15000;
+      maxDwell = 35000;
+    } else if (this.cadenceMode === 'Bal') {
+      minDwell = 4000;
+      maxDwell = 9000;
+    } else if (this.archetype && Array.isArray(this.archetype.dwellTimeRange)) {
+      minDwell = this.archetype.dwellTimeRange[0];
+      maxDwell = this.archetype.dwellTimeRange[1];
+    }
+    const dwellBase = minDwell + Math.random() * (maxDwell - minDwell);
+    const effPace = Math.max(0.1, this.paceFactor);
+    this.behaviorCountdown = dwellBase / effPace;
+
+    const border = this.getBorderCondition(true);
+
+    // Mode-specific action bias
+    if (this.cadenceMode === 'Chill') {
+      const chillRoll = Math.random();
+      if (chillRoll < 0.60) {
+        this.setState(ShimejiState.SITTING);
+        this.triggerAction('Sit');
+      } else if (chillRoll < 0.85) {
+        this.setState(ShimejiState.IDLE);
+        this.triggerAction('Stand');
+      } else {
+        this.isFacingRight = Math.random() > 0.5;
+        this.setState(ShimejiState.WALK);
+      }
+      return;
+    }
+
+    if (this.cadenceMode === 'Active') {
+      const activeRoll = Math.random();
+      if (activeRoll < 0.40) {
+        this.isFacingRight = Math.random() > 0.5;
+        this.setState(ShimejiState.RUN);
+        this.triggerAction('Run');
+      } else if (activeRoll < 0.65) {
+        this.isFacingRight = Math.random() > 0.5;
+        this.setState(ShimejiState.WALK);
+        this.triggerAction('Walk');
+      } else if (activeRoll < 0.85) {
+        this.triggerAction('jump');
+      } else {
+        this.setState(ShimejiState.CHEER);
+        this.triggerAction('Cheer');
+      }
+      return;
+    }
+
+    // 0. Character-specific progressive solo actions on Floor (Draco, Harry, Ignis)
+    if (border === 'Floor' && !this.isZenMode && this.cadenceMode !== 'Chill') {
+      const soloActions = this.getCharacterSoloActions();
+      if (soloActions.length > 0 && Math.random() < 0.28) {
+        const chosenSolo = this.triggerRandomCharacterSoloAction();
+        if (chosenSolo) {
+          if (typeof this.onAutonomousSoloAction === 'function') {
+            this.onAutonomousSoloAction(chosenSolo);
+          }
+          return;
+        }
+      }
+    }
+
+    // 0b. Stream-of-Consciousness Boltzmann Utility Sampler when attached on Floor
+    if (this.consciousness && typeof this.consciousness.sampleBehavior === 'function' && border === 'Floor' && !this.isZenMode) {
+      this.consciousness.updateLocation({
+        x: this.x,
+        y: this.y,
+        vx: this.vx,
+        vy: this.vy,
+        borderCondition: 'floor',
+        state: this.state,
+        isFacingRight: this.isFacingRight,
+        isPinned: this.isPinned,
+        isSnoozed: this.isSnoozed
+      });
+      const basePool = [
+        { action: 'walk', weight: 0.34 },
+        { action: 'sit', weight: 0.24 },
+        { action: 'idle', weight: 0.18 },
+        { action: 'jump', weight: 0.10 },
+        { action: 'cheer', weight: 0.08 }
+      ];
+      if (this.wallClimbEnabled) {
+        basePool.push({ action: 'climb', weight: 0.06 });
+      }
+      const sampled = this.consciousness.sampleBehavior({
+        borderCondition: 'floor',
+        candidates: basePool
+      });
+      if (sampled && sampled.action) {
+        if (sampled.action === 'walk') {
+          const slotX = this.consciousness.swarmDirective && this.consciousness.swarmDirective.slotX;
+          if (typeof slotX === 'number' && Math.abs(slotX - this.x) > 120) {
+            this.isFacingRight = slotX > this.x;
+          } else {
+            this.isFacingRight = Math.random() > 0.5;
+          }
+          this.setState(ShimejiState.WALK);
+          return;
+        }
+        if (sampled.action === 'sit') {
+          this.setState(ShimejiState.SITTING);
+          return;
+        }
+        if (sampled.action === 'idle') {
+          this.setState(ShimejiState.IDLE);
+          return;
+        }
+        if (sampled.action === 'jump') {
+          this.triggerAction('jump');
+          return;
+        }
+        if (sampled.action === 'cheer') {
+          this.setState(ShimejiState.CHEER);
+          return;
+        }
+        if (sampled.action === 'climb' && this.wallClimbEnabled) {
+          this.triggerAction('climb');
+          return;
+        }
+      }
+    }
+
+    // 1. Behavior Archetype decision if available
+    if ((this.archetype || this.isZenMode) && BehaviorArchetypes && typeof BehaviorArchetypes.decideAutonomousAction === 'function') {
+      const decision = BehaviorArchetypes.decideAutonomousAction(
+        this.archetype,
+        border,
+        this.currentActionName,
+        this.isZenMode,
+        { wallClimbEnabled: this.wallClimbEnabled, ceilingWalkEnabled: this.ceilingWalkEnabled }
+      );
+      if (decision) {
+        if (decision.isFacingRight !== undefined) {
+          this.isFacingRight = decision.isFacingRight;
+        }
+        if (decision.type === 'climb') {
+          if (this.wallClimbEnabled) {
+            this.setState(ShimejiState.CLIMBING_WALL);
+            this.currentFallbackGif = 'climb.gif';
+            this.currentActionName = 'ClimbWall';
+          } else {
+            this.setState(ShimejiState.WALK);
+          }
+          return;
+        } else if (decision.type === 'crawl') {
+          if (this.ceilingWalkEnabled) {
+            this.setState(ShimejiState.CEILING_CRAWL);
+            this.currentFallbackGif = 'crawl.gif';
+            this.currentActionName = 'ClimbCeiling';
+          } else {
+            this.wallJumpOff();
+          }
+          return;
+        } else if (decision.type === 'wall_jump') {
+          this.wallJumpOff();
+          return;
+        } else if (decision.type === 'ceiling_drop') {
+          this.ceilingDrop();
+          return;
+        } else if (decision.type === 'jump') {
+          this.triggerAction('jump');
+          return;
+        } else if (decision.type === 'dash') {
+          this.triggerAction(decision.action || 'Dash');
+          return;
+        } else if (decision.type === 'cheer') {
+          this.setState(ShimejiState.CHEER);
+          return;
+        } else if (decision.type === 'sleep') {
+          this.triggerAction('sleep');
+          return;
+        } else if (decision.type === 'sit') {
+          if (decision.action && decision.action !== 'Sit') {
+            this.triggerAction(decision.action);
+          } else {
+            this.setState(ShimejiState.SITTING);
+          }
+          return;
+        } else if (decision.type === 'walk') {
+          this.setState(ShimejiState.WALK);
+          return;
+        } else if (decision.type === 'fall') {
+          const hasBalloon = this.hasBalloonCapability();
+          this.setState(hasBalloon ? ShimejiState.BALLOON : ShimejiState.FALL);
+          this.currentFallbackGif = hasBalloon ? 'balloon.gif' : 'fall.gif';
+          return;
+        }
+      }
+    }
+
+    if (ActionSchema && typeof ActionSchema.selectNextBehavior === 'function') {
+      const schemaBorder = (border === 'LeftWall' || border === 'RightWall') ? 'Wall' : border;
+      const selected = ActionSchema.selectNextBehavior(schemaBorder, this.currentBehaviorName);
+      if (selected) {
+        this.currentBehaviorName = selected.name;
+        if (selected.name.includes('Left')) {
+          this.isFacingRight = false;
+        } else if (selected.name.includes('Right')) {
+          this.isFacingRight = true;
+        } else if (border === 'Floor' && Math.random() > 0.5) {
+          this.isFacingRight = !this.isFacingRight;
+        }
+        this.triggerAction(selected.action || selected.name);
+        return;
+      }
+    }
+
+    const roll = Math.random();
+    if (roll < 0.45) {
+      this.isFacingRight = Math.random() > 0.5;
+      this.setState(ShimejiState.WALK);
+    } else if (roll < 0.70) {
+      this.setState(ShimejiState.IDLE);
+    } else if (roll < 0.85) {
+      this.setState(ShimejiState.SITTING);
+    } else if (roll < 0.95) {
+      this.triggerAction('jump');
+    } else {
+      this.setState(ShimejiState.CHEER);
+    }
+  }
+
+  _emitTick() {
+    const data = {
+      x: Math.round(this.x),
+      y: Math.round(this.y),
+      vx: this.vx,
+      vy: this.vy,
+      state: this.state,
+      actionName: this.currentActionName,
+      behaviorName: this.currentBehaviorName,
+      poseFrame: this.currentPoseFrame,
+      anchor: this.currentAnchor,
+      fallbackGif: (this._usesBalloonDrop() && this.state === ShimejiState.BALLOON) ? 'balloon.gif' : this.currentFallbackGif,
+      borderCondition: this.getBorderCondition(),
+      isFacingRight: this.isFacingRight,
+      isDragging: this.isDragging,
+      isPinned: this.isPinned,
+      isSnoozed: this.isSnoozed,
+      cadenceMode: this.cadenceMode
+    };
+    this.listeners.tick.forEach(fn => fn(data));
+  }
+
+  startDrag(clientX, clientY) {
+    if (this.displayTopology) {
+      this._refreshMonitorSurfaceBounds();
+      this._dragStartMonitorId = this.activeMonitorId;
+    } else {
+      this._dragStartMonitorId = null;
+    }
+    this.isDragging = true;
+    this.customActionHoldRemainingMs = 0;
+    this.triggerAction('Pinched');
+    this.setState(ShimejiState.BALLOON);
+    this.dragHistory = [{ x: clientX, y: clientY, t: performance.now() }];
+  }
+
+  dragTo(clientX, clientY) {
+    if (!this.isDragging) return;
+    this.x = clientX - (this.width / 2);
+    this.y = clientY - (this.height / 2);
+
+    if (this.displayTopology) {
+      this._refreshMonitorSurfaceBounds();
+      const vb = this.displayTopology.virtualBounds;
+      if (vb && vb.width > 0 && vb.height > 0) {
+        this.x = Math.max(0, Math.min(vb.width - this.width, this.x));
+        this.y = Math.max(-Math.round(this.height * 0.35), Math.min(vb.height - Math.round(this.height * 0.25), this.y));
+      }
+    }
+
+    const now = performance.now();
+    this.dragHistory.push({ x: clientX, y: clientY, t: now });
+    if (this.dragHistory.length > 5) this.dragHistory.shift();
+
+    this._emitTick();
+  }
+
+  endDrag() {
+    if (!this.isDragging) return;
+    this.isDragging = false;
+
+    if (this.displayTopology) {
+      this._refreshMonitorSurfaceBounds();
+      if (
+        this.isPinned &&
+        this._dragStartMonitorId !== null &&
+        this.activeMonitorId !== null &&
+        this._dragStartMonitorId !== this.activeMonitorId
+      ) {
+        this.isPinned = false;
+        if (Array.isArray(this.listeners.unpinned)) {
+          this.listeners.unpinned.forEach(fn => fn({ monitorId: this.activeMonitorId }));
+        }
+      }
+      this.x = Math.max(this.leftWallX, Math.min(this.rightWallX, this.x));
+      if (this.y > this.floorY) {
+        this.y = this.floorY;
+      }
+    }
+    this._dragStartMonitorId = null;
+
+    let releaseVx = 0;
+    let releaseVy = 0;
+
+    if (this.dragHistory.length >= 2) {
+      const first = this.dragHistory[0];
+      const last = this.dragHistory[this.dragHistory.length - 1];
+      const dt = (last.t - first.t) / 1000;
+      if (dt > 0.01) {
+        releaseVx = Math.max(-16, Math.min(16, (last.x - first.x) / dt * 0.05));
+        releaseVy = Math.max(-18, Math.min(16, (last.y - first.y) / dt * 0.05));
+      }
+    }
+
+    this.vx = releaseVx;
+    this.vy = releaseVy;
+    this.triggerAction('Thrown');
+    if (this._usesBalloonDrop()) {
+      this.currentFallbackGif = 'balloon.gif';
+    } else {
+      this.currentFallbackGif = 'fall.gif';
+    }
+  }
+
+  triggerAction(action, options = {}) {
+    this.customActionHoldRemainingMs = 0;
+    if (this.isSnoozed && action !== 'sleep' && action !== 'snooze' && action !== 'pin') {
+      this.isSnoozed = false;
+    }
+    this.currentActionName = action;
+    let startedFromSchema = false;
+    // 1. If XML Action Definition is available in ActionSchema, start it
+    if (ActionSchema) {
+      const schemaDef = ActionSchema.getActionDefinition(action);
+      if (schemaDef) {
+        startedFromSchema = true;
+        if (schemaDef.type === ActionSchema.ACTION_TYPES.SEQUENCE) {
+          const chain = ActionSchema.resolveActionChain(action);
+          if (chain.length > 0) {
+            this.actionQueue = chain.slice(1);
+            this._startActionDef(chain[0], options);
+          }
+        } else {
+          this.actionQueue = [];
+          this._startActionDef(schemaDef, options);
+        }
+      }
+    }
+
+    // 2. Kinematic state routing
+    this._inStartActionDef = startedFromSchema;
+    try {
+      switch (action) {
+        case 'jump':
+        case 'Jumping':
+        case 'Bouncing':
+          this.vy = -11;
+          this.vx = (Math.random() - 0.5) * 6;
+          this.setState(ShimejiState.JUMP);
+          if (!startedFromSchema) this.currentFallbackGif = 'walk.gif';
+          break;
+
+        case 'climb':
+        case 'ClimbWall':
+        case 'ClimbWallFast':
+        case 'ClimbHalfwayAlongWall':
+        case 'ClimbAlongWall':
+        case 'GrabWall':
+        case 'HoldOntoWall':
+        case 'GrabWorkAreaBottomLeftWall':
+        case 'GrabWorkAreaBottomRightWall':
+        case 'WalkAndGrabBottomLeftWall':
+        case 'WalkAndGrabBottomRightWall':
+          // Snap to nearest wall
+          const distLeft = Math.abs(this.x - this.leftWallX);
+          const distRight = Math.abs(this.rightWallX - this.x);
+          if (distLeft < distRight) {
+            this.x = this.leftWallX;
+            this.isFacingRight = false;
+          } else {
+            this.x = this.rightWallX;
+            this.isFacingRight = true;
+          }
+          this.setState(ShimejiState.CLIMBING_WALL);
+          if (!startedFromSchema) this.currentFallbackGif = 'climb.gif';
+          break;
+
+        case 'crawl':
+        case 'GrabCeiling':
+        case 'ClimbCeiling':
+        case 'HoldOntoCeiling':
+        case 'ClimbAlongCeiling':
+        case 'JumpFromBottomOfIE':
+          this.y = this.ceilingY;
+          this.isFacingRight = (this.x < (this.rightWallX - this.leftWallX) / 2);
+          this.setState(ShimejiState.CEILING_CRAWL);
+          if (!startedFromSchema) this.currentFallbackGif = 'crawl.gif';
+          break;
+
+        case 'sleep':
+        case 'snooze':
+          this.isSnoozed = !this.isSnoozed;
+          this.setState(this.isSnoozed ? ShimejiState.SLEEPING : ShimejiState.IDLE);
+          if (!startedFromSchema) this.currentFallbackGif = this.isSnoozed ? 'sleep.gif' : 'idle.gif';
+          break;
+
+        case 'sit':
+        case 'resting':
+        case 'Sit':
+        case 'SitDown':
+        case 'SitAndLookUp':
+        case 'SitAndLookAtMouse':
+        case 'SitAndFaceMouse':
+        case 'SitAndSpinHead':
+        case 'SitAndSpinHeadAction':
+        case 'SitWithLegsUp':
+        case 'SitWithLegsDown':
+        case 'SitWhileDanglingLegs':
+        case 'SitAndDangleLegs':
+        case 'Sprawl':
+        case 'LieDown':
+          this.setState(ShimejiState.SITTING);
+          if (!startedFromSchema) this.currentFallbackGif = 'sit.gif';
+          break;
+
+        case 'meat_feast':
+        case 'meat':
+        case 'special': {
+          const shellRef = this.shell || this.shellId || this.assetDir;
+          const isRei = ShimejiPhysicsEngine.isReiShell(shellRef);
+          const isWitch = ShimejiPhysicsEngine.isAntigravityWitchShell(shellRef);
+          const isYor = ShimejiPhysicsEngine.isYorForgerShell(shellRef);
+          const isRaven = ShimejiPhysicsEngine.isRavenShell(shellRef);
+          const isLucy = typeof ShimejiPhysicsEngine.isLucyShell === 'function' && ShimejiPhysicsEngine.isLucyShell(shellRef);
+          const isKallen = ShimejiPhysicsEngine.isKallenShell(shellRef);
+          const isCc = ShimejiPhysicsEngine.isCcShell(shellRef);
+          const isZero = ShimejiPhysicsEngine.isZeroLelouchShell(shellRef);
+          if (isRei || isWitch || isYor || isRaven || isLucy || isKallen || isCc || isZero) {
+            this.vx = 0;
+            this.actionQueue = [];
+            this.currentActionDef = null;
+            this.currentPoseFrame = null;
+            this.currentFallbackGif = (action === 'special')
+              ? (isZero
+                  ? 'geass_absolute_command.gif'
+                  : (isCc
+                      ? 'cheese_kun_cuddle.gif'
+                      : (isKallen
+                          ? 'guren_cockpit_boarding.gif'
+                          : (isLucy
+                              ? 'lunar_moon_gaze.gif'
+                              : (isRaven
+                                  ? 'azarath_soul_levitate.gif'
+                                  : (isYor
+                                      ? 'thorn_princess_stiletto_dance.gif'
+                                      : (isWitch ? 'zero_g_hover_wand.gif' : 'eva_entry_plug_boarding.gif')))))))
+              : `${action}.gif`;
+            this.currentActionName = action;
+            const holdMs = this.getActionHoldDurationMs(action);
+            this.customActionHoldRemainingMs = holdMs;
+            this.behaviorCountdown = holdMs;
+            const prevMeatState = this.state;
+            this._inStartActionDef = true;
+            this.setState(ShimejiState.MEAT_FEAST);
+            if (prevMeatState === ShimejiState.MEAT_FEAST) {
+              this.listeners.stateChange.forEach(fn => fn(ShimejiState.MEAT_FEAST, prevMeatState));
+            }
+          } else {
+            this.setState(ShimejiState.MEAT_FEAST);
+          }
+          break;
+        }
+
+        case 'Pinched':
+        case 'Resisting':
+        case 'Dragged':
+        case 'FallWithIe':
+          this.setState(ShimejiState.MEAT_FEAST);
+          break;
+
+        case 'expelliarmus':
+        case 'serpensortia':
+        case 'pout_sneer':
+        case 'potions_brew':
+        case 'broom_flight':
+        case 'origami_crane':
+        case 'green_apple':
+        case 'malfoy_badge':
+        case 'golden_snitch':
+        case 'expecto_patronum':
+        case 'firebolt_flight':
+        case 'hedwig_post':
+        case 'marauders_map':
+        case 'treacle_tart':
+        case 'koi_spirit_summon':
+        case 'paper_lantern':
+        case 'kitsune_mask':
+        case 'taiyaki_treat':
+        case 'sensu_fan_dance':
+        case 'koi_cloud_ride':
+        case 'shamisen_riff':
+        case 'ramen_slurp':
+        case 'omikuji_fortune':
+        case 'twin_koi_vortex':
+        case 'hanabi_sparkler':
+        case 'origami_koi_flock':
+        case 'kitsune_fire_tails':
+        case 'torii_ripple_leap':
+        case 'four_elements':
+        case 'water_vortex':
+        case 'fire_daggers':
+        case 'earth_boulder_toss':
+        case 'air_scooter':
+        case 'sea_prune_noodles':
+        case 'spirit_portal':
+        case 'raava_avatar_spiral':
+        case 'protego_shield':
+        case 'lumos_maxima':
+        case 'wingardium_leviosa':
+        case 'rictusempra_charm':
+        case 'glacius_freeze':
+        case 'incendio_dragonfire':
+        case 'slytherin_tea_sip':
+        case 'spellbook_study':
+        case 'white_ferret_bounce':
+        case 'silver_mirror_primp':
+        case 'shield_guard':
+        case 'halberd_thrust':
+        case 'royal_salute':
+        case 'campfire_rest':
+        case 'zero_g_singularity':
+        case 'overall_strap_tease':
+        case 'blown_kiss_heart':
+        case 'tsundere_hmph_pout':
+        case 'chalkboard_pointer_tease':
+        case 'desk_lean_beckon':
+        case 'ponytail_tie_charm':
+        case 'antigravity_leg_cross':
+        case 'espresso_boba_sip':
+        case 'secret_love_note':
+        case 'halo_spin_overload':
+        case 'cyber_collar_whisper':
+        case 'a_plus_star_stamp':
+        case 'gear_5_transform':
+        case 'gomu_gomu_pistol':
+        case 'gomu_gomu_gatling':
+        case 'conquerors_haki':
+        case 'straw_hat_tip':
+        case 'drums_of_liberation':
+        case 'bajrang_dawn_punch':
+        case 'pirate_banquet_toast':
+        case 'eva_entry_plug_boarding':
+        case 'eva_unit00_launch':
+        case 'at_field_barrier':
+        case 'lance_of_longinus_throw':
+        case 'lcl_synchro_calibration':
+        case 'gendos_glasses_memory':
+        case 'rei_warm_smile':
+        case 'moonlight_zero_g_float':
+        case 'blow_hex_kiss':
+        case 'teasing_beckon_sway':
+        case 'hex_sigil_cast':
+        case 'zero_g_hover_wand':
+        case 'holo_cauldron_brew':
+        case 'cyber_cat_familiar':
+        case 'antigravity_snap_float':
+        case 'flirty_hair_flip':
+        case 'android_overheat_blush':
+        case 'grand_arcana_ritual':
+        case 'velvet_blown_kiss':
+        case 'come_hither_beckon':
+        case 'crimson_skirt_tease':
+        case 'golden_stiletto_twirl':
+        case 'tipsy_wine_swirl':
+        case 'halter_strap_tease':
+        case 'sidelock_hair_twirl':
+        case 'thigh_garter_adjust':
+        case 'flustered_shy_blush':
+        case 'thorn_princess_stiletto_dance':
+        case 'shadow_blown_kiss':
+        case 'seductive_cape_tease':
+        case 'come_hither_finger_curl':
+        case 'over_shoulder_arch_wink':
+        case 'floating_leg_cross_lounge':
+        case 'azarath_soul_levitate':
+        case 'dark_raven_familiar':
+        case 'grimoire_tease_read':
+        case 'shadow_ribbon_beckon':
+        case 'trigon_empathetic_blush':
+        case 'seductive_beckon_wink':
+        case 'blown_thunder_kiss':
+        case 'cat_stretch_arch':
+        case 'ponytail_swish_charm':
+        case 'black_cat_morph_tease':
+        case 'shunko_raijin_aura':
+        case 'raiju_senkei_thunder_cat':
+        case 'shunpo_afterimage_tease':
+        case 'sakura_sake_cup_tease':
+        case 'shihoin_crest_ritual':
+        case 'darling_beckon_wink':
+        case 'honey_lollipop_kiss':
+        case 'pistil_cockpit_arch':
+        case 'horn_tap_hair_sway':
+        case 'jian_wings_embrace':
+        case 'strelizia_stampede_awakening':
+        case 'klaxosaur_horn_overdrive':
+        case 'strelizia_thruster_glide':
+        case 'honey_jar_drizzle_tease':
+        case 'xx_storybook_oath':
+        case 'monowire_whip_slash':
+        case 'quickhack_breach_protocol':
+        case 'lunar_moon_gaze':
+        case 'ice_bath_netrun':
+        case 'arasaka_ice_shatter':
+        case 'holo_smoke_exhale':
+        case 'flirty_visor_wink':
+        case 'sandevistan_ghost_blur':
+        case 'moon_rover_holo':
+        case 'edgerunner_lunar_finale':
+        case 'guren_cockpit_boarding':
+        case 'radiant_wave_surger':
+        case 'guren_seiten_wings':
+        case 'slash_harken_anchor':
+        case 'black_knights_salute':
+        case 'ashford_tsundere_blush':
+        case 'knife_cqc_stance':
+        case 'victory_peace_wink':
+        case 'pizza_hut_feast_box':
+        case 'cheese_kun_cuddle':
+        case 'geass_contract_sigil':
+        case 'zero_disguise_cape':
+        case 'thought_elevator_float':
+        case 'immortal_witch_tease':
+        case 'akasha_sword_prayer':
+        case 'empress_hair_sway':
+        case 'geass_absolute_command':
+        case 'zero_mask_reveal':
+        case 'shinkiro_cockpit_command':
+        case 'black_knights_miracle_cape':
+        case 'checkmate_king_piece':
+        case 'absolute_defense_shield':
+        case 'theatrical_zero_laugh':
+        case 'ashford_strategist_tea':
+        case 'duo_kallen_zero_knight_oath':
+        case 'duo_kallen_zero_tactical_sortie':
+        case 'duo_cc_zero_geass_contract':
+        case 'duo_cc_zero_pizza_banter':
+        case 'duo_kallen_cc_pizza_tussle':
+        case 'duo_kallen_cc_crimson_witch_sortie':
+        case 'trio_black_knights_command':
+        case 'trio_ashford_pizza_party':
+        case 'trio_geass_miracle_finale':
+        case 'couple_bump':
+        case 'couple_flirt':
+        case 'couple_scarf':
+        case 'couple_ask_ball':
+        case 'couple_dance':
+        case 'couple_sit_together':
+        case 'couple_cuddle':
+        case 'couple_kiss': {
+          this.vx = 0;
+          this.actionQueue = [];
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.currentFallbackGif = `${action}.gif`;
+          this.currentActionName = action;
+          const holdMs = this.getActionHoldDurationMs(action);
+          this.customActionHoldRemainingMs = holdMs;
+          this.behaviorCountdown = holdMs;
+          const prevState = this.state;
+          this._inStartActionDef = true;
+          this.setState(ShimejiState.CHEER);
+          if (prevState === ShimejiState.CHEER) {
+            this.listeners.stateChange.forEach(fn => fn(ShimejiState.CHEER, prevState));
+          }
+          break;
+        }
+
+        case 'cheer':
+        case 'ThrowIe':
+        case 'RunWithIe':
+        case 'PullUpShimeji':
+        case 'PullUpShimeji1':
+        case 'PullUpShimeji2':
+        case 'PullUp':
+        case 'Divide1':
+        case 'SplitIntoTwo':
+        case 'Divided':
+          this.setState(ShimejiState.CHEER);
+          if (!startedFromSchema) this.currentFallbackGif = 'cheer.gif';
+          break;
+
+        case 'walk':
+        case 'Walk':
+        case 'Creep':
+        case 'WalkWithIe':
+        case 'WalkAlongWorkAreaFloor':
+        case 'CrawlAlongWorkAreaFloor':
+        case 'WalkLeftAlongFloorAndSit':
+        case 'WalkRightAlongFloorAndSit':
+          this.setState(ShimejiState.WALK);
+          if (!startedFromSchema) this.currentFallbackGif = 'walk.gif';
+          break;
+
+        case 'run':
+        case 'Run':
+        case 'Dash':
+        case 'RunAlongWorkAreaFloor':
+        case 'WalkLeftAndSit':
+        case 'WalkRightAndSit':
+        case 'ChaseMouse':
+          this.setState(ShimejiState.RUN);
+          if (!startedFromSchema) this.currentFallbackGif = 'run.gif';
+          break;
+
+        case 'walk_left':
+          this.isFacingRight = false;
+          this.setState(ShimejiState.WALK);
+          this.currentFallbackGif = 'walk.gif';
+          break;
+
+        case 'walk_right':
+          this.isFacingRight = true;
+          this.setState(ShimejiState.WALK);
+          this.currentFallbackGif = 'walk.gif';
+          break;
+
+        case 'wall_jump_off':
+        case 'wall_jump':
+        case 'jump_off_wall':
+        case 'JumpFromWall':
+          this.wallJumpOff(options);
+          break;
+
+        case 'ceiling_drop':
+        case 'drop_from_ceiling':
+          this.ceilingDrop(options);
+          break;
+
+        case 'fall':
+        case 'Falling':
+        case 'Fall':
+        case 'FallFromWall':
+        case 'FallFromCeiling':
+        case 'Tripping':
+        case 'Thrown':
+          this.setState(ShimejiState.FALL);
+          if (this._usesBalloonDrop()) {
+            this.currentFallbackGif = 'balloon.gif';
+          } else {
+            this.currentFallbackGif = 'fall.gif';
+          }
+          break;
+
+        case 'balloon':
+          this.setState(ShimejiState.BALLOON);
+          this.currentFallbackGif = this._usesBalloonDrop() ? 'balloon.gif' : 'fall.gif';
+          break;
+
+        case 'center':
+          if (this.displayTopology && DisplayTopology && typeof DisplayTopology.resolveMonitorForCompanion === 'function') {
+            this._refreshMonitorSurfaceBounds();
+            const mon = DisplayTopology.resolveMonitorForCompanion(this.displayTopology, this.x, this.y, this.width, this.height);
+            const wa = (mon && (mon.localWorkArea || mon.localBounds)) || null;
+            if (wa) {
+              this.x = Math.round(wa.x + (wa.width - this.width) / 2);
+              this._refreshMonitorSurfaceBounds();
+            } else {
+              this.x = Math.round((this.leftWallX + this.rightWallX) / 2);
+            }
+          } else {
+            this.x = Math.round((this.rightWallX - this.leftWallX) / 2);
+          }
+          this.y = this.floorY;
+          this.vx = 0;
+          this.vy = 0;
+          this.setState(ShimejiState.IDLE);
+          this.currentFallbackGif = 'idle.gif';
+          break;
+
+        case 'pin':
+          this.isPinned = !this.isPinned;
+          this.vx = 0;
+          this.vy = 0;
+          if (this.isPinned) {
+            this.setState(ShimejiState.IDLE);
+            this.currentFallbackGif = 'idle.gif';
+          }
+          break;
+
+        case 'idle':
+        case 'stand':
+        case 'Stand':
+        case 'StandUp':
+        default:
+          this.vx = 0;
+          if (!startedFromSchema) {
+            this.setState(ShimejiState.IDLE);
+            this.currentFallbackGif = 'idle.gif';
+          }
+          break;
+      }
+    } finally {
+      if (!startedFromSchema) {
+        this.currentActionName = action;
+      }
+      this._inStartActionDef = false;
+      if (this.listeners && this.listeners.action) {
+        this.listeners.action.forEach(fn => fn(action, options));
+      }
+    }
+  }
+
+  setPace(factor) {
+    this.paceFactor = Math.max(0, Math.min(5.0, Number(factor) !== undefined ? Number(factor) : 0));
+    this.walkSpeed = this.baseWalkSpeed * this.paceFactor;
+    this.climbSpeed = this.baseClimbSpeed * this.paceFactor;
+  }
+
+  setZenMode(enabled) {
+    this.isZenMode = Boolean(enabled);
+    if (this.isZenMode) {
+      this.setPace(0.20);
+      this.triggerAction('SitAndDangleLegs');
+    } else {
+      this.setPace(1.0);
+    }
+  }
+
+  getCharacterSoloActions() {
+    const id = String(this.shellId || '').toLowerCase();
+    const dir = String(this.assetDir || '').toLowerCase();
+    if (
+      dir === 'rei_ayanami_24fps' ||
+      id === 'rei_ayanami_24fps' ||
+      id === 'rei_ayanami_24fps_shimeji' ||
+      id === 'rei_ayanami' ||
+      id === 'rei'
+    ) {
+      return [
+        'eva_entry_plug_boarding',
+        'eva_unit00_launch',
+        'at_field_barrier',
+        'lance_of_longinus_throw',
+        'lcl_synchro_calibration',
+        'gendos_glasses_memory',
+        'rei_warm_smile',
+        'moonlight_zero_g_float'
+      ];
+    }
+    if (
+      dir === 'antigravity_witch_24fps' ||
+      id === 'antigravity_witch_24fps' ||
+      id === 'antigravity_witch_24fps_shimeji' ||
+      id === 'antigravity_witch' ||
+      id === 'android_witch' ||
+      id === 'ag_witch'
+    ) {
+      return [
+        'blow_hex_kiss',
+        'teasing_beckon_sway',
+        'hex_sigil_cast',
+        'zero_g_hover_wand',
+        'holo_cauldron_brew',
+        'cyber_cat_familiar',
+        'antigravity_snap_float',
+        'flirty_hair_flip',
+        'android_overheat_blush',
+        'grand_arcana_ritual'
+      ];
+    }
+    if (
+      dir === 'lucy_24fps' ||
+      dir === 'lucy_lounge_12fps' ||
+      id === 'lucy_24fps' ||
+      id === 'lucy_24fps_shimeji' ||
+      id === 'lucy_lounge_12fps' ||
+      id === 'lucy_lounge_12fps_shimeji' ||
+      id === 'lucy_12fps' ||
+      id === 'lucy_12fps_shimeji' ||
+      id === 'lucy_lounge' ||
+      id === 'lucy' ||
+      id === 'lucyna' ||
+      id === 'edgerunner_lucy' ||
+      id === 'cyberpunk_lucy'
+    ) {
+      return [
+        'monowire_whip_slash',
+        'quickhack_breach_protocol',
+        'lunar_moon_gaze',
+        'ice_bath_netrun',
+        'arasaka_ice_shatter',
+        'holo_smoke_exhale',
+        'flirty_visor_wink',
+        'sandevistan_ghost_blur',
+        'moon_rover_holo',
+        'edgerunner_lunar_finale'
+      ];
+    }
+    if (
+      dir === 'yor_forger_24fps' ||
+      id === 'yor_forger_24fps' ||
+      id === 'yor_forger_24fps_shimeji' ||
+      id === 'yor_forger' ||
+      id === 'yor' ||
+      id === 'thorn_princess'
+    ) {
+      return [
+        'velvet_blown_kiss',
+        'come_hither_beckon',
+        'crimson_skirt_tease',
+        'golden_stiletto_twirl',
+        'tipsy_wine_swirl',
+        'halter_strap_tease',
+        'sidelock_hair_twirl',
+        'thigh_garter_adjust',
+        'flustered_shy_blush',
+        'thorn_princess_stiletto_dance'
+      ];
+    }
+    if (
+      dir === 'raven_24fps' ||
+      id === 'raven_24fps' ||
+      id === 'raven_24fps_shimeji' ||
+      id === 'raven' ||
+      id === 'dc_raven' ||
+      id === 'rachel_roth'
+    ) {
+      return [
+        'shadow_blown_kiss',
+        'seductive_cape_tease',
+        'come_hither_finger_curl',
+        'over_shoulder_arch_wink',
+        'floating_leg_cross_lounge',
+        'azarath_soul_levitate',
+        'dark_raven_familiar',
+        'grimoire_tease_read',
+        'shadow_ribbon_beckon',
+        'trigon_empathetic_blush'
+      ];
+    }
+    if (
+      dir === 'yoruichi_24fps' ||
+      id === 'yoruichi_24fps' ||
+      id === 'yoruichi_24fps_shimeji' ||
+      id === 'yoruichi' ||
+      id === 'yoruichi_shihoin' ||
+      id === 'shihoin'
+    ) {
+      return [
+        'seductive_beckon_wink',
+        'blown_thunder_kiss',
+        'cat_stretch_arch',
+        'ponytail_swish_charm',
+        'black_cat_morph_tease',
+        'shunko_raijin_aura',
+        'raiju_senkei_thunder_cat',
+        'shunpo_afterimage_tease',
+        'sakura_sake_cup_tease',
+        'shihoin_crest_ritual'
+      ];
+    }
+    if (
+      dir === 'zero_two_plugsuit_12fps' ||
+      id === 'zero_two_plugsuit_12fps' ||
+      id === 'zero_two_plugsuit_12fps_shimeji' ||
+      id === 'zero_two_plugsuit' ||
+      id === 'zero_two_combat_suit' ||
+      id === 'zero_two_suit' ||
+      id === 'code_002' ||
+      id === '002_plugsuit'
+    ) {
+      return [
+        'darling_beckon_wink',
+        'honey_lollipop_kiss',
+        'pistil_cockpit_arch',
+        'horn_tap_hair_sway',
+        'jian_wings_embrace',
+        'strelizia_stampede_awakening',
+        'klaxosaur_horn_overdrive',
+        'strelizia_thruster_glide',
+        'honey_jar_drizzle_tease',
+        'xx_storybook_oath'
+      ];
+    }
+    if (
+      dir === 'kallen_24fps' ||
+      id === 'kallen_24fps' ||
+      id === 'kallen_24fps_shimeji' ||
+      id === 'kallen_kozuki' ||
+      id === 'kallen_stadtfeld' ||
+      id === 'kallen' ||
+      id === 'guren'
+    ) {
+      return [
+        'guren_cockpit_boarding',
+        'radiant_wave_surger',
+        'guren_seiten_wings',
+        'slash_harken_anchor',
+        'black_knights_salute',
+        'ashford_tsundere_blush',
+        'knife_cqc_stance',
+        'victory_peace_wink'
+      ];
+    }
+    if (
+      dir === 'cc_24fps' ||
+      id === 'cc_24fps' ||
+      id === 'cc_24fps_shimeji' ||
+      id === 'c_c' ||
+      id === 'cc' ||
+      id === 'c.c.'
+    ) {
+      return [
+        'pizza_hut_feast_box',
+        'cheese_kun_cuddle',
+        'geass_contract_sigil',
+        'zero_disguise_cape',
+        'thought_elevator_float',
+        'immortal_witch_tease',
+        'akasha_sword_prayer',
+        'empress_hair_sway'
+      ];
+    }
+    if (
+      dir === 'zero_lelouch_24fps' ||
+      id === 'zero_lelouch_24fps' ||
+      id === 'zero_lelouch_24fps_shimeji' ||
+      id === 'zero_lelouch' ||
+      id === 'lelouch' ||
+      id === 'zero'
+    ) {
+      return [
+        'geass_absolute_command',
+        'zero_mask_reveal',
+        'shinkiro_cockpit_command',
+        'black_knights_miracle_cape',
+        'checkmate_king_piece',
+        'absolute_defense_shield',
+        'theatrical_zero_laugh',
+        'ashford_strategist_tea'
+      ];
+    }
+    if (
+      dir === 'luffy_24fps' ||
+      dir === 'luffy_gear5_24fps' ||
+      id === 'luffy_24fps' ||
+      id === 'luffy_24fps_shimeji' ||
+      id.includes('luffy_gear5') ||
+      id.includes('gear5_luffy')
+    ) {
+      return [
+        'gear_5_transform',
+        'gomu_gomu_pistol',
+        'gomu_gomu_gatling',
+        'conquerors_haki',
+        'straw_hat_tip',
+        'drums_of_liberation',
+        'bajrang_dawn_punch',
+        'pirate_banquet_toast'
+      ];
+    }
+    if (id.includes('antigravity_ta') || dir === 'antigravity_ta_24fps') {
+      return [
+        'zero_g_singularity',
+        'overall_strap_tease',
+        'blown_kiss_heart',
+        'tsundere_hmph_pout',
+        'chalkboard_pointer_tease',
+        'desk_lean_beckon',
+        'ponytail_tie_charm',
+        'antigravity_leg_cross',
+        'espresso_boba_sip',
+        'secret_love_note',
+        'halo_spin_overload',
+        'cyber_collar_whisper',
+        'a_plus_star_stamp'
+      ];
+    }
+    if (id.includes('draco_24fps') || dir === 'draco_24fps') {
+      return [
+        'pout_sneer',
+        'potions_brew',
+        'broom_flight',
+        'origami_crane',
+        'green_apple',
+        'malfoy_badge',
+        'protego_shield',
+        'lumos_maxima',
+        'wingardium_leviosa',
+        'rictusempra_charm',
+        'glacius_freeze',
+        'incendio_dragonfire',
+        'slytherin_tea_sip',
+        'spellbook_study',
+        'white_ferret_bounce',
+        'silver_mirror_primp'
+      ];
+    }
+    if (id.includes('draco') || dir === 'draco') {
+      return [
+        'pout_sneer',
+        'potions_brew',
+        'broom_flight',
+        'origami_crane',
+        'green_apple',
+        'malfoy_badge'
+      ];
+    }
+    if (id.includes('harry') || dir === 'harry') {
+      return [
+        'golden_snitch',
+        'expecto_patronum',
+        'firebolt_flight',
+        'hedwig_post',
+        'marauders_map',
+        'treacle_tart'
+      ];
+    }
+    if (id.includes('kaori') || dir === 'kaori') {
+      return [
+        'koi_spirit_summon',
+        'paper_lantern',
+        'kitsune_mask',
+        'taiyaki_treat',
+        'sensu_fan_dance',
+        'koi_cloud_ride',
+        'shamisen_riff',
+        'ramen_slurp',
+        'omikuji_fortune',
+        'twin_koi_vortex',
+        'hanabi_sparkler',
+        'origami_koi_flock',
+        'kitsune_fire_tails',
+        'torii_ripple_leap'
+      ];
+    }
+    if (id.includes('korra') || dir === 'korra') {
+      return [
+        'four_elements',
+        'water_vortex',
+        'fire_daggers',
+        'earth_boulder_toss',
+        'air_scooter',
+        'sea_prune_noodles',
+        'spirit_portal',
+        'raava_avatar_spiral'
+      ];
+    }
+    if (id.includes('knight') || dir === 'knight') {
+      return [
+        'shield_guard',
+        'halberd_thrust',
+        'royal_salute',
+        'campfire_rest'
+      ];
+    }
+    if (id.includes('ignis') || dir === 'ignis') {
+      return ['special', 'meat_feast'];
+    }
+    return [];
+  }
+
+  getCharacterGroupActions() {
+    const id = (this.shellId || '').toLowerCase();
+    const dir = (this.assetDir || '').toLowerCase();
+    if (
+      dir === 'kallen_24fps' ||
+      id === 'kallen_24fps' ||
+      id === 'kallen_24fps_shimeji' ||
+      id.includes('kallen') ||
+      id === 'guren'
+    ) {
+      return [
+        'duo_kallen_zero_knight_oath',
+        'duo_kallen_zero_tactical_sortie',
+        'duo_kallen_cc_pizza_tussle',
+        'duo_kallen_cc_crimson_witch_sortie',
+        'trio_black_knights_command',
+        'trio_ashford_pizza_party',
+        'trio_geass_miracle_finale'
+      ];
+    }
+    if (
+      dir === 'cc_24fps' ||
+      id === 'cc_24fps' ||
+      id === 'cc_24fps_shimeji' ||
+      id === 'c_c' ||
+      id === 'cc' ||
+      id === 'c.c.'
+    ) {
+      return [
+        'duo_cc_zero_geass_contract',
+        'duo_cc_zero_pizza_banter',
+        'duo_kallen_cc_pizza_tussle',
+        'duo_kallen_cc_crimson_witch_sortie',
+        'trio_black_knights_command',
+        'trio_ashford_pizza_party',
+        'trio_geass_miracle_finale'
+      ];
+    }
+    if (
+      dir === 'zero_lelouch_24fps' ||
+      id === 'zero_lelouch_24fps' ||
+      id === 'zero_lelouch_24fps_shimeji' ||
+      id === 'zero_lelouch' ||
+      id === 'lelouch' ||
+      id === 'zero'
+    ) {
+      return [
+        'duo_kallen_zero_knight_oath',
+        'duo_kallen_zero_tactical_sortie',
+        'duo_cc_zero_geass_contract',
+        'duo_cc_zero_pizza_banter',
+        'trio_black_knights_command',
+        'trio_ashford_pizza_party',
+        'trio_geass_miracle_finale'
+      ];
+    }
+    if (id.includes('draco') || dir === 'draco' || dir === 'draco_24fps' || id.includes('harry') || dir === 'harry') {
+      return [
+        'couple_bump',
+        'couple_flirt',
+        'couple_scarf',
+        'couple_ask_ball',
+        'couple_dance',
+        'couple_sit_together',
+        'couple_cuddle',
+        'couple_kiss'
+      ];
+    }
+    return [];
+  }
+
+  triggerRandomCharacterSoloAction() {
+    const soloActions = this.getCharacterSoloActions();
+    if (!soloActions || soloActions.length === 0) return null;
+    if (this._soloActionIndex === undefined) {
+      this._soloActionIndex = 0;
+    }
+    const chosen = soloActions[this._soloActionIndex % soloActions.length];
+    this._soloActionIndex = (this._soloActionIndex + 1) % soloActions.length;
+    this.triggerAction(chosen);
+    return chosen;
+  }
+
+  launchThrown(vx, vy) {
+    this.vx = vx !== undefined ? vx : (this.isFacingRight ? 12 : -12);
+    this.vy = vy !== undefined ? vy : -14;
+    if (this.archetype && this.archetype.id === 'COSMIC_FLOAT') {
+      this.setState(ShimejiState.BALLOON);
+    } else {
+      this.triggerAction('Thrown');
+    }
+  }
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    ShimejiPhysicsEngine,
+    ShimejiState,
+    REI_SUSTAINED_EVANGELION_ACTIONS,
+    REI_SUSTAINED_ACTION_HOLD_MS,
+    ANTIGRAVITY_WITCH_SUSTAINED_ACTIONS,
+    ANTIGRAVITY_WITCH_SUSTAINED_ACTION_HOLD_MS,
+    YOR_FORGER_SUSTAINED_ACTIONS,
+    YOR_FORGER_SUSTAINED_ACTION_HOLD_MS,
+    RAVEN_SUSTAINED_ACTIONS,
+    RAVEN_SUSTAINED_ACTION_HOLD_MS,
+    YORUICHI_SUSTAINED_ACTIONS,
+    YORUICHI_SUSTAINED_ACTION_HOLD_MS,
+    ZERO_TWO_PLUGSUIT_SUSTAINED_ACTIONS,
+    ZERO_TWO_PLUGSUIT_SUSTAINED_ACTION_HOLD_MS
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.ShimejiPhysicsEngine = ShimejiPhysicsEngine;
+  window.ShimejiState = ShimejiState;
+}
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.ShimejiPhysicsEngine = ShimejiPhysicsEngine;
+  globalThis.ShimejiState = ShimejiState;
+}

@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "asset_count": 20,
+  "total_bytes": 1984952,
+  "assets": [
+    {
+      "file": "comp_chat_bubble_and_unread.webp",
+      "format": "webp",
+      "width": 1360,
+      "height": 622,
+      "bytes": 22102,
+      "rgb_stddev": 18.37,
+      "sha256": "853706dd2e60d4f3f7f462814c8dc491f1e31c8b939aae990045cc56cc041705"
+    },
+    {
+      "file": "comp_multi_shell_squad.webp",
+      "format": "webp",
+      "width": 1560,
+      "height": 986,
+      "bytes": 26020,
+      "rgb_stddev": 15.14,
+      "sha256": "9cda8bd2544271f37a82d01d0f4ab4ed0cffd82c868e2314c1ff5476b4a13c3e"
+    },
+    {
+      "file": "comp_single_shell_glance.webp",
+      "format": "webp",
+      "width": 1040,
+      "height": 630,
+      "bytes": 11930,
+      "rgb_stddev": 16.32,
+      "sha256": "0be16a5bdead6848723c1d0d3cd5dda5126dc241fc5d437dfa9d4eec68d73017"
+    },
+    {
+      "file": "comp_tray_closed.webp",
+      "format": "webp",
+      "width": 1040,
+      "height": 630,
+      "bytes": 12976,
+      "rgb_stddev": 17.05,
+      "sha256": "fed47f6e4ac7f0888d179f7754592f5b9b74c37cae5c3ef63a85d8c6497fbd98"
+    },
+    {
+      "file": "comp_tray_open.webp",
+      "format": "webp",
+      "width": 1120,
+      "height": 630,
+      "bytes": 18156,
+      "rgb_stddev": 21.67,
+      "sha256": "bd86a2f3d6c95c24e40c123fa3601c7d24a3aa6585cb432dd62574e035d4865b"
+    },
+    {
+      "file": "comp_whisper_input.webp",
+      "format": "webp",
+      "width": 1120,
+      "height": 763,
+      "bytes": 19192,
+      "rgb_stddev": 20.03,
+      "sha256": "5478279f0971f0c33d888a67b2e38b996bf699576737b40ef3846301033b7d1f"
+    },
+    {
+      "file": "desktop_v1_casings_and_studio.webp",
+      "format": "webp",
+      "width": 1520,
+      "height": 998,
+      "bytes": 86096,
+      "rgb_stddev": 62.22,
+      "sha256": "b7380869ebb8d2da42399b8b755fdf8d7a55e8399392ae05b801a33844f35df0"
+    },
+    {
+      "file": "desktop_v2_ai_and_budget.webp",
+      "format": "webp",
+      "width": 1560,
+      "height": 1016,
+      "bytes": 86934,
+      "rgb_stddev": 30.35,
+      "sha256": "466aebe54b850e05656f9e1c8f69b9e518b406ffa4147bb500904177141c07e4"
+    },
+    {
+      "file": "desktop_v2_hub_home.webp",
+      "format": "webp",
+      "width": 1560,
+      "height": 1016,
+      "bytes": 92566,
+      "rgb_stddev": 30.65,
+      "sha256": "eb414e84afcd7b853dc0078d742b06f5890459c43c20e7356658337d38f6a2e8"
+    },
+    {
+      "file": "desktop_v2_settings_cascade.webp",
+      "format": "webp",
+      "width": 1560,
+      "height": 1016,
+      "bytes": 108542,
+      "rgb_stddev": 29.75,
+      "sha256": "b935990fca716e047065d5c9764ee2df462ba278977ab26e4d969c5048a356cc"
+    },
+    {
+      "file": "live_multi_shell_squad.gif",
+      "format": "gif",
+      "frames": 14,
+      "width": 880,
+      "height": 352,
+      "bytes": 559027,
+      "rgb_stddev": 15.48,
+      "sha256": "0fd6cedf7164af2cc1ca1fe9f4f7f68a15b54001d2a2b2404f6332567e5ce30a"
+    },
+    {
+      "file": "live_tray_input_chat_flow.gif",
+      "format": "gif",
+      "frames": 6,
+      "width": 760,
+      "height": 491,
+      "bytes": 348575,
+      "rgb_stddev": 17.42,
+      "sha256": "9af2d34fdfc8c6c5c0802518d8d12c0f307a65b2da1da6e8aca025b8889d77dc"
+    },
+    {
+      "file": "mobile_stage_ime_overlay.webp",
+      "format": "webp",
+      "width": 960,
+      "height": 598,
+      "bytes": 11770,
+      "rgb_stddev": 14.96,
+      "sha256": "9eaa05ffb7b55e4d1c36157edd41b48184ccc91e9e354c8a723022d4ad82b2da"
+    },
+    {
+      "file": "mobile_v1_chat_and_input.webp",
+      "format": "webp",
+      "width": 920,
+      "height": 2047,
+      "bytes": 54338,
+      "rgb_stddev": 28.71,
+      "sha256": "2f2d956941b05158917b81eaa3c56093a3cddc9be3024ec586b987c95cc05bf0"
+    },
+    {
+      "file": "mobile_v1_companion_cards.webp",
+      "format": "webp",
+      "width": 920,
+      "height": 2047,
+      "bytes": 75192,
+      "rgb_stddev": 32.23,
+      "sha256": "db2f406a098d7898eea113dbba740a1ed976b789346fdf7eb171cacb833abf28"
+    },
+    {
+      "file": "mobile_v1_settings.webp",
+      "format": "webp",
+      "width": 920,
+      "height": 2047,
+      "bytes": 85728,
+      "rgb_stddev": 36.21,
+      "sha256": "4e080c96d8286026c1cb8550d8e4767459ddda969f904e23d6bae2ccbb36437d"
+    },
+    {
+      "file": "mobile_v2_chat_and_budget.webp",
+      "format": "webp",
+      "width": 920,
+      "height": 1922,
+      "bytes": 94946,
+      "rgb_stddev": 44.15,
+      "sha256": "086d73bf4e78aca6ed342a653f98bd77ec3de30693565b28852b509f229097b9"
+    },
+    {
+      "file": "mobile_v2_hub_wardrobe.webp",
+      "format": "webp",
+      "width": 920,
+      "height": 1922,
+      "bytes": 98404,
+      "rgb_stddev": 39.42,
+      "sha256": "868f48f1eb3b9da541dcc1ced43cc0d4c8b7f227228a67d2ec3c04eeee963edb"
+    },
+    {
+      "file": "mobile_v2_overlay_tray.webp",
+      "format": "webp",
+      "width": 920,
+      "height": 1922,
+      "bytes": 60990,
+      "rgb_stddev": 31.58,
+      "sha256": "66d7aa085a7dba44a757a4029c8374ae007c756fd81cc4d6fd02981da9d62f05"
+    },
+    {
+      "file": "mobile_v2_settings.webp",
+      "format": "webp",
+      "width": 920,
+      "height": 1922,
+      "bytes": 111468,
+      "rgb_stddev": 45.8,
+      "sha256": "65a7c0ac8ac880654328530f528c58c6f57f5b73f62edebcb468f8ba047be041"
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("io.github.takahirom.roborazzi")
+}
+
+android {
+    namespace = "com.ghostnshell"
+    compileSdk { version = release(36) { minorApiLevel = 1 } }
+
+    defaultConfig {
+        applicationId = "com.ghostnshell"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 200
+        versionName = "2.0.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+    }
+
+    buildTypes {
+        release {
+            isCrunchPngs = false
+            isMinifyEnabled = false
+        }
+        debug {
+            isCrunchPngs = false
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    val mergedAssetsDir = layout.buildDirectory.dir("intermediates/v2_merged_assets").get().asFile
+    val prepareV2Assets = tasks.register<Sync>("prepareV2Assets") {
+        into(mergedAssetsDir)
+        from(rootProject.file("../../../assets")) {
+            // Canonical repository assets: ../../../assets/characters, ../../../assets/recipes, textures, brand
+            include("characters/**", "recipes/**", "textures/**", "brand/**", "PROVENANCE.json")
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        }
+        from("src/main/assets") {
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        }
+    }
+
+    val generatedJniDir = layout.buildDirectory.dir("generated/jniLibs").get().asFile
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDirs("src/main/jniLibs", generatedJniDir)
+            assets.setSrcDirs(listOf(mergedAssetsDir))
+        }
+    }
+
+    tasks.withType<com.android.build.gradle.tasks.MergeSourceSetFolders>().configureEach {
+        dependsOn(prepareV2Assets)
+    }
+
+    tasks.withType<Test>().configureEach {
+        dependsOn(prepareV2Assets)
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+            all {
+                it.maxHeapSize = "2048m"
+                it.testLogging {
+                    events("passed", "skipped", "failed")
+                }
+            }
+        }
+    }
+
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = false
+    }
+}
+
+val buildRustJni = tasks.register<Exec>("buildRustJni") {
+    val rustDir = rootProject.file("../..")
+    val generatedJniPath = layout.buildDirectory.dir("generated/jniLibs").get().asFile.absolutePath
+    workingDir(rustDir)
+    val isWin = org.gradle.internal.os.OperatingSystem.current().isWindows
+    val hasCargoNdk = try {
+        val checkCmd = if (isWin) listOf("cmd", "/c", "where cargo-ndk") else listOf("which", "cargo-ndk")
+        ProcessBuilder(checkCmd).start().waitFor() == 0
+    } catch (_: Exception) {
+        false
+    }
+    onlyIf { hasCargoNdk }
+    if (isWin) {
+        commandLine("cmd", "/c", "cargo ndk -t arm64-v8a -t x86_64 -o \"$generatedJniPath\" build --package ghostnshell-ffi --release")
+    } else {
+        commandLine("cargo", "ndk", "-t", "arm64-v8a", "-t", "x86_64", "-o", generatedJniPath, "build", "--package", "ghostnshell-ffi", "--release")
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(buildRustJni)
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
+    implementation(composeBom)
+    implementation("androidx.core:core-ktx:1.18.0")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.compose.material:material-icons-extended")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.3.0")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.59.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.59.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.59.0")
+}

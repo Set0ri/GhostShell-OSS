@@ -1,0 +1,26 @@
+[package]
+name = "ghostnshell-lab"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+ghostnshell-core = { path = "../ghostnshell-core" }
+ghostnshell-spatial = { path = "../ghostnshell-spatial" }
+ghostnshell-anim = { path = "../ghostnshell-anim" }
+ghostnshell-catalog = { path = "../ghostnshell-catalog" }
+ghostnshell-persistence = { path = "../ghostnshell-persistence" }
+ghostnshell-ai = { path = "../ghostnshell-ai" }
+ghostnshell-ui = { path = "../ghostnshell-ui" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+parking_lot = { workspace = true }
+rayon = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ureq = { workspace = true }
+
+[dev-dependencies]
+ghostnshell-swarm = { path = "../ghostnshell-swarm" }
+

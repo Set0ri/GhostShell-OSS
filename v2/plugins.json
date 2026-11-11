@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "path": ".agents/plugins"
+    }
+  ],
+  "plugins": [
+    {
+      "name": "ghostnshell-agy-bridge",
+      "version": "2.0.0",
+      "path": ".agents/plugins/ghostnshell-agy-bridge",
+      "manifest": ".agents/plugins/ghostnshell-agy-bridge/plugin.json",
+      "enabled": true
+    }
+  ]
+}
+

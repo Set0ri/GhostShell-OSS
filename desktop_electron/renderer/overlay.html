@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="GOOGLE_LIGHT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:; font-src 'self' data:; connect-src 'self' ws: http://127.0.0.1:* http://localhost:* https:; media-src 'self' file: data:;">
+  <title>GhostShell Shimeji Overlay</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/overlay.css">
+</head>
+<body class="overlay-body">
+  <div class="overlay-root" id="overlayRoot">
+    <!-- Layer 1: Dynamic Multi-Companion Swarm Container -->
+    <div id="mascotsContainer"></div>
+
+    <!-- Layer 2 (Crown Zone P1): Floating Speech Bubble & Expanded Chat Message -->
+    <div id="speechBubbleContainer"></div>
+
+    <!-- Layer 3 (Lateral Wing Zone): Collapsible Action Dock & Companion Studio -->
+    <div id="actionDockContainer"></div>
+
+    <!-- Layer 4 (Bottom Stage Zone): Floating Whisper / Chat Input Bar -->
+    <div id="talkBarContainer"></div>
+
+    <!-- Layer 5 (Context Layer): Floating Shimeji Right-Click Context Menu -->
+    <div id="overlayContextMenu" class="shimeji-context-menu" style="display: none;"></div>
+
+    <!-- Layer 6 (System Recall Portal): Magnetic Drag-to-Dismiss Target -->
+    <div id="dragCloseTarget" class="drag-close-target" style="display: none;">
+      <div class="close-icon-circle">
+        <svg class="hud-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.47 5.47a.75.75 0 0 1 1.06 0L12 10.94l5.47-5.47a.75.75 0 1 1 1.06 1.06L13.06 12l5.47 5.47a.75.75 0 1 1-1.06 1.06L12 13.06l-5.47 5.47a.75.75 0 0 1-1.06-1.06L10.94 12 5.47 6.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
+      </div>
+      <span class="close-label">Drop to Recall</span>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/core/env_bridge.js"></script>
+  <script src="js/core/storage_crud.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/core/sprite_strip_ticker.js"></script>
+  <script src="js/core/character_card_store.js"></script>
+  <script src="js/core/heartbeat_clock.js"></script>
+  <script src="js/core/consciousness_stream.js"></script>
+  <script src="js/core/resource_governor.js"></script>
+  <script src="js/sensory/permission_gate.js"></script>
+  <script src="js/sensory/sensory_modality_registry.js"></script>
+  <script src="js/world/world_ai_director.js"></script>
+  <script src="js/physics/display_topology.js"></script>
+  <script src="js/physics/shimeji_action_schema.js"></script>
+  <script src="js/physics/behavior_archetypes.js"></script>
+  <script src="js/physics/shimeji_engine.js"></script>
+  <script src="js/ai/true_ai_engine.js"></script>
+  <script src="js/components/hud_icons.js"></script>
+  <script src="js/components/action_dock.js"></script>
+  <script src="js/components/speech_bubble.js"></script>
+  <script src="js/components/talk_bar.js"></script>
+  <script src="js/components/overlay_context_menu.js"></script>
+  <script src="js/lighting/companion_lighting.js"></script>
+  <script src="js/items/item_spawner.js"></script>
+  <script src="js/overlay_app.js"></script>
+</body>
+</html>

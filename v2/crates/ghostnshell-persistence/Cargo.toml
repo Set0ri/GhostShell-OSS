@@ -1,0 +1,13 @@
+[package]
+name = "ghostnshell-persistence"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+ghostnshell-core = { path = "../ghostnshell-core" }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+parking_lot = { workspace = true }

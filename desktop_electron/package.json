@@ -1,0 +1,25 @@
+{
+  "name": "ghostshell-electron",
+  "version": "1.0.0",
+  "description": "GhostShell Digitally Embodied AI Companion & Multi-Shell Swarm Desktop Interface",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/run_all.js",
+    "test:parity": "node tests/test_electron_parity.js",
+    "test-run": "electron . --test-run",
+    "screenshots": "electron ../scripts/visual/electron_capture_runner.js --stack=v1"
+  },
+  "keywords": [
+    "ghostshell",
+    "desktop-pet",
+    "shimeji",
+    "gemini",
+    "embodied-ai"
+  ],
+  "author": "Set0ri",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "35.7.5"
+  }
+}

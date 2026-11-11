@@ -1,0 +1,143 @@
+[
+  {
+    "name": "StandUp",
+    "conditionType": "ON_FLOOR",
+    "actionsSequence": ["Stand"],
+    "nextBehaviors": [
+      {"behaviorName": "SitDown", "weight": 100},
+      {"behaviorName": "WalkAlongWorkAreaFloor", "weight": 100}
+    ]
+  },
+  {
+    "name": "SitDown",
+    "conditionType": "ON_FLOOR",
+    "actionsSequence": ["Sit"],
+    "nextBehaviors": [
+      {"behaviorName": "SitWhileDanglingLegs", "weight": 100},
+      {"behaviorName": "LieDown", "weight": 100},
+      {"behaviorName": "StandUp", "weight": 100}
+    ]
+  },
+  {
+    "name": "SitWhileDanglingLegs",
+    "conditionType": "ON_FLOOR",
+    "actionsSequence": ["SitWithLegsUp", "SitWithLegsDown", "SitAndDangleLegs"],
+    "nextBehaviors": [
+      {"behaviorName": "StandUp", "weight": 100},
+      {"behaviorName": "SitDown", "weight": 100}
+    ]
+  },
+  {
+    "name": "LieDown",
+    "conditionType": "ON_FLOOR",
+    "actionsSequence": ["Sprawl"],
+    "nextBehaviors": [
+      {"behaviorName": "SitDown", "weight": 100},
+      {"behaviorName": "CrawlAlongWorkAreaFloor", "weight": 100}
+    ]
+  },
+  {
+    "name": "WalkAlongWorkAreaFloor",
+    "conditionType": "ON_FLOOR",
+    "actionsSequence": ["Walk"],
+    "nextBehaviors": [
+      {"behaviorName": "StandUp", "weight": 100},
+      {"behaviorName": "SitDown", "weight": 50},
+      {"behaviorName": "WalkAndGrabBottomLeftWall", "weight": 20},
+      {"behaviorName": "WalkAndGrabBottomRightWall", "weight": 20}
+    ]
+  },
+  {
+    "name": "RunAlongWorkAreaFloor",
+    "conditionType": "ON_FLOOR",
+    "actionsSequence": ["Run"],
+    "nextBehaviors": [
+      {"behaviorName": "StandUp", "weight": 100},
+      {"behaviorName": "SitDown", "weight": 50}
+    ]
+  },
+  {
+    "name": "CrawlAlongWorkAreaFloor",
+    "conditionType": "ON_FLOOR",
+    "actionsSequence": ["Creep"],
+    "nextBehaviors": [
+      {"behaviorName": "LieDown", "weight": 100}
+    ]
+  },
+  {
+    "name": "ClimbAlongWall",
+    "conditionType": "ON_WALL",
+    "actionsSequence": ["ClimbWall"],
+    "nextBehaviors": [
+      {"behaviorName": "ClimbAlongCeiling", "weight": 100},
+      {"behaviorName": "FallFromWall", "weight": 30}
+    ]
+  },
+  {
+    "name": "ClimbAlongCeiling",
+    "conditionType": "ON_CEILING",
+    "actionsSequence": ["ClimbCeiling"],
+    "nextBehaviors": [
+      {"behaviorName": "FallFromCeiling", "weight": 100}
+    ]
+  },
+  {
+    "name": "HoldOntoWall",
+    "conditionType": "ON_WALL",
+    "actionsSequence": ["GrabWall"],
+    "nextBehaviors": [
+      {"behaviorName": "ClimbAlongWall", "weight": 100},
+      {"behaviorName": "FallFromWall", "weight": 100}
+    ]
+  },
+  {
+    "name": "FallFromWall",
+    "conditionType": "ALWAYS",
+    "actionsSequence": ["Falling", "Bouncing"],
+    "nextBehaviors": [
+      {"behaviorName": "StandUp", "weight": 100}
+    ]
+  },
+  {
+    "name": "HoldOntoCeiling",
+    "conditionType": "ON_CEILING",
+    "actionsSequence": ["GrabCeiling"],
+    "nextBehaviors": [
+      {"behaviorName": "ClimbAlongCeiling", "weight": 100},
+      {"behaviorName": "FallFromCeiling", "weight": 100}
+    ]
+  },
+  {
+    "name": "FallFromCeiling",
+    "conditionType": "ALWAYS",
+    "actionsSequence": ["Falling", "Bouncing"],
+    "nextBehaviors": [
+      {"behaviorName": "StandUp", "weight": 100}
+    ]
+  },
+  {
+    "name": "WalkAndGrabBottomLeftWall",
+    "conditionType": "ON_FLOOR",
+    "actionsSequence": ["Walk"],
+    "nextBehaviors": [
+      {"behaviorName": "HoldOntoWall", "weight": 100}
+    ]
+  },
+  {
+    "name": "WalkAndGrabBottomRightWall",
+    "conditionType": "ON_FLOOR",
+    "actionsSequence": ["Walk"],
+    "nextBehaviors": [
+      {"behaviorName": "HoldOntoWall", "weight": 100}
+    ]
+  },
+  {
+    "name": "SitAndSpinHead",
+    "conditionType": "ON_FLOOR",
+    "actionsSequence": ["SitAndSpinHeadAction"],
+    "nextBehaviors": [
+      {"behaviorName": "StandUp", "weight": 100},
+      {"behaviorName": "SitDown", "weight": 100}
+    ]
+  }
+]

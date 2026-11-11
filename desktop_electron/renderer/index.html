@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="GOOGLE_LIGHT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:; font-src 'self' data:; connect-src 'self' ws: http://127.0.0.1:* http://localhost:* https:; media-src 'self' file: data:;">
+  <title>GhostShell Desktop</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="window-frame" id="windowFrame">
+    <!-- Subtle Liquid-Glass Ambient Background Glow Orbs -->
+    <div class="window-ambient-glow" aria-hidden="true">
+      <div class="ambient-orb ambient-orb-1"></div>
+      <div class="ambient-orb ambient-orb-2"></div>
+      <div class="ambient-orb ambient-orb-3"></div>
+    </div>
+
+    <!-- Full-Height Flush Frame-Integrated Left Navigation Rail (60px closed by default <-> 204px expanded) -->
+    <nav class="bottom-nav-bar left-rail collapsed" id="bottomNavBar" aria-label="Primary Navigation"></nav>
+
+    <!-- Main Right-Hand Modal Workspace Column (Non-Fixed Header Scrolls Out of View Inside #viewportStack) -->
+    <div class="workspace-frame-main" id="workspaceFrameMain">
+      <!-- Zone 1 Bespoke Sanctuary Backdrop: #1 Thermoptic Acoustic Twill + Optical Micro-Grain -->
+      <div class="workspace-material-weave" aria-hidden="true"></div>
+      <div class="workspace-optical-grain" aria-hidden="true"></div>
+
+      <!-- Unobtrusive 10px Top Bezel Window Drag Strip (Zero Visual Chrome) -->
+      <div class="window-drag-strip" id="windowDragStrip" aria-hidden="true"></div>
+
+      <!-- Single-Scroll Main Spatial Stage (Strictly 1 Vertical Scrollbar; Header Scrolls Away With Page) -->
+      <main class="viewport-stack single-scroll mist-scroll" id="viewportStack">
+        <!-- In-Flow Non-Fixed Top Controls [ Deploy Crew  Theme  Minimize  Close ] (Scrolls Out of View When Scrolling) -->
+        <header class="header-bar" id="headerBar"></header>
+
+        <!-- Deploy Workspace (Single Pedestal OR Live Swarm Stage + Choose your shell(s)) -->
+        <section class="tab-pane active" id="tab-stage">
+          <div class="stage-hero-box" id="stageHeroBox"></div>
+          <div class="wardrobe-section" id="wardrobeSection"></div>
+        </section>
+
+        <!-- Chat Workspace -->
+        <section class="tab-pane" id="tab-chat">
+          <div class="chat-container" id="chatContainer"></div>
+        </section>
+
+        <!-- Profile Workspace (Pure Single-Column Global Identity & Shell Cards List) -->
+        <section class="tab-pane" id="tab-profile">
+          <div class="profile-container" id="profileContainer"></div>
+        </section>
+
+        <!-- Inline Full-Page Single-Column Character Card Workspace (No Popup Modal, No Nested Scrollbars) -->
+        <section class="tab-pane" id="tab-charcard">
+          <div class="charcard-container" id="charCardContainer"></div>
+        </section>
+
+        <!-- Settings Workspace (Pure Single-Column + Embedded Search) -->
+        <section class="tab-pane" id="tab-settings">
+          <div class="settings-container" id="settingsContainer"></div>
+        </section>
+
+        <!-- Labs Workspace (Pure Single-Column Internal Drives, Sampler, Telemetry & Inline Log) -->
+        <section class="tab-pane" id="tab-labs">
+          <div class="labs-container" id="labsContainer"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Main Dashboard Right-Click Context Menu -->
+  <div id="dashboardContextMenu" class="dashboard-context-menu" style="display: none;"></div>
+
+  <!-- Scripts -->
+  <script src="js/core/env_bridge.js"></script>
+  <script src="js/core/storage_crud.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/core/sprite_strip_ticker.js"></script>
+  <script src="js/core/character_card_store.js"></script>
+  <script src="js/core/heartbeat_clock.js"></script>
+  <script src="js/core/resource_governor.js"></script>
+  <script src="js/core/consciousness_stream.js"></script>
+  <script src="js/sensory/permission_gate.js"></script>
+  <script src="js/sensory/sensory_modality_registry.js"></script>
+  <script src="js/world/world_ai_director.js"></script>
+  <script src="js/physics/display_topology.js"></script>
+  <script src="js/physics/shimeji_action_schema.js"></script>
+  <script src="js/physics/behavior_archetypes.js"></script>
+  <script src="js/physics/shimeji_engine.js"></script>
+  <script src="js/physics/stage_swarm_sandbox.js"></script>
+  <script src="js/components/hud_icons.js"></script>
+  <script src="js/components/dossier_modal.js"></script>
+  <script src="js/components/header.js"></script>
+  <script src="js/components/stage.js"></script>
+  <script src="js/components/wardrobe.js"></script>
+  <script src="js/components/build_studio.js"></script>
+  <script src="js/components/chat.js"></script>
+  <script src="js/components/profile.js"></script>
+  <script src="js/components/labs.js"></script>
+  <script src="js/components/settings.js"></script>
+  <script src="js/components/nav.js"></script>
+  <script src="js/components/dashboard_context_menu.js"></script>
+  <script src="js/components/tutorial_intro_svg.js"></script>
+  <script src="js/components/window_resizer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

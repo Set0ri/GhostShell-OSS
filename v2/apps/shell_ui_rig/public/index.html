@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>GhostNShell 2.0 — Shell UI Feel &amp; Motion Rig</title>
+    <link rel="stylesheet" href="./css/tokens_and_motion.css" />
+    <link rel="stylesheet" href="./css/shell_chrome.css" />
+    <link rel="stylesheet" href="./css/rig_workbench.css" />
+  </head>
+  <body>
+    <div class="rig-root-shell">
+      <!-- Minimal Top Pill Bar (Desktop / Mobile / IME / Unread / Blur / Theme / Feel Lab / [H] Pure Stage) -->
+      <div id="rigTopBarMount"></div>
+
+      <!-- Responsive Stage Frame (Full-Screen Desktop OR Mobile Portrait/Landscape Bezel) -->
+      <main id="rigViewportFrame" class="rig-viewport-frame" data-viewport-mode="desktop">
+        <!-- Mobile Status Bar & Dynamic Island -->
+        <div class="rig-mobile-status-bar">
+          <span>9:41</span>
+          <div class="rig-dynamic-island"></div>
+          <span>5G &middot; 100%</span>
+        </div>
+
+        <!-- Companion Interactive Stage -->
+        <div id="rigStageCanvas" class="rig-stage-canvas">
+          <!-- Cohesive Architectural Studio Backdrop (clean floor zone + realistic upper workspace for 48px blur testing) -->
+          <div class="stage-ambient-backdrop" aria-hidden="true">
+            <div class="ambient-studio-grid"></div>
+            <div class="ambient-horizon-glow"></div>
+
+            <div class="ambient-studio-workspace">
+              <div class="studio-win-bar">
+                <div class="studio-win-lights">
+                  <span class="sw-dot"></span>
+                  <span class="sw-dot"></span>
+                  <span class="sw-dot"></span>
+                </div>
+                <span class="studio-win-tab">ghostnshell-studio / shell_stage.ts</span>
+                <span class="studio-win-status">Workspace Backdrop</span>
+              </div>
+
+              <div class="studio-win-body">
+                <div class="studio-sidebar">
+                  <span class="ss-item w-70 active"></span>
+                  <span class="ss-item w-56"></span>
+                  <span class="ss-item w-80"></span>
+                  <span class="ss-item w-64"></span>
+                  <span class="ss-item w-48"></span>
+                </div>
+
+                <div class="studio-editor">
+                  <div class="se-block">
+                    <span class="se-line w-38 accent"></span>
+                    <span class="se-line w-74"></span>
+                    <span class="se-line w-62"></span>
+                    <span class="se-line w-82 muted"></span>
+                  </div>
+                  <div class="se-block">
+                    <span class="se-line w-46 teal"></span>
+                    <span class="se-line w-68"></span>
+                    <span class="se-line w-54 muted"></span>
+                  </div>
+                  <div class="studio-subcards">
+                    <div class="studio-mini-card">
+                      <span class="smc-label"></span>
+                      <span class="smc-bar teal"></span>
+                    </div>
+                    <div class="studio-mini-card">
+                      <span class="smc-label"></span>
+                      <span class="smc-bar indigo"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="ambient-floor-horizon"></div>
+          </div>
+        </div>
+
+        <!-- Floating Shell UI Layer (Speech, Hover, 3-Button Tray / Expanded Tray, Talk Bar, Context Menu) -->
+        <div id="rigChromeLayer" class="rig-chrome-layer"></div>
+
+        <!-- Optional Safe-Box & Solver Geometry Debug Layer -->
+        <div id="rigDebugLayer" class="rig-debug-layer" style="display:none;"></div>
+
+        <!-- Bottom Drag-to-Dismiss Circular X Target -->
+        <div id="rigDropDismissTarget" class="rig-drop-dismiss-zone" role="img" aria-label="Release to dismiss companion">
+          <svg class="rig-drop-dismiss-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </div>
+
+        <!-- Simulated Desktop Taskbar Floor (Clean Gesture Legend + Safe Bottom Boundary) -->
+        <div class="rig-desktop-taskbar">
+          <div class="taskbar-left">
+            <div class="taskbar-app-dots">
+              <span class="taskbar-app-pill active"></span>
+              <span class="taskbar-app-pill"></span>
+              <span class="taskbar-app-pill"></span>
+            </div>
+            <span>Desktop Floor</span>
+          </div>
+          <div class="taskbar-gesture-hints">
+            <span><strong>Hover</strong> Glance</span>
+            <span>&middot;</span>
+            <span><strong>Click</strong> 3-Button Tray</span>
+            <span>&middot;</span>
+            <span><strong>Grab</strong> Pick Up / Toss</span>
+            <span>&middot;</span>
+            <span><strong>Right-Click</strong> Menu</span>
+            <span>&middot;</span>
+            <span><strong>H</strong> Pure Stage</span>
+          </div>
+          <span>48px Blur &middot; Matte Paper</span>
+        </div>
+
+        <!-- Simulated Mobile Soft Keyboard (IME) -->
+        <div id="rigMobileKeyboard" class="rig-mobile-keyboard" aria-label="Simulated Mobile Keyboard">
+          <div class="ime-row">
+            <span class="ime-key">Q</span><span class="ime-key">W</span><span class="ime-key">E</span><span class="ime-key">R</span><span class="ime-key">T</span>
+            <span class="ime-key">Y</span><span class="ime-key">U</span><span class="ime-key">I</span><span class="ime-key">O</span><span class="ime-key">P</span>
+          </div>
+          <div class="ime-row">
+            <span class="ime-key">A</span><span class="ime-key">S</span><span class="ime-key">D</span><span class="ime-key">F</span><span class="ime-key">G</span>
+            <span class="ime-key">H</span><span class="ime-key">J</span><span class="ime-key">K</span><span class="ime-key">L</span>
+          </div>
+          <div class="ime-row">
+            <span class="ime-key">@</span>
+            <span class="ime-key wide">Mobile IME Safe-Bottom Lift</span>
+            <span class="ime-key">/</span>
+          </div>
+        </div>
+
+        <div class="rig-mobile-home-pill"></div>
+      </main>
+
+      <!-- Collapsible Right-Side Feel & Motion Lab Drawer -->
+      <div id="rigDrawerMount"></div>
+
+      <!-- Non-intrusive Toast Feedback -->
+      <div id="rigToastStack" class="rig-toast-stack"></div>
+    </div>
+
+    <script type="module" src="./js/stage_app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,88 @@
+name: CI Desktop (1.0 & 2.0)
+
+on:
+  push:
+    branches: [main, master, "release/**"]
+    paths:
+      - "desktop_electron/**"
+      - "v2/apps/desktop/**"
+      - "v2/apps/shell_ui_rig/**"
+      - "v2/crates/**"
+      - "v2/plugins/**"
+      - "assets/**"
+      - "app/src/main/java/**"
+      - "scripts/oss/cargo_reproducible.py"
+      - "dataflow.md"
+      - ".github/workflows/ci-desktop.yml"
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "desktop_electron/**"
+      - "v2/apps/desktop/**"
+      - "v2/apps/shell_ui_rig/**"
+      - "v2/crates/**"
+      - "v2/plugins/**"
+      - "assets/**"
+      - "app/src/main/java/**"
+      - "scripts/oss/cargo_reproducible.py"
+      - "dataflow.md"
+      - ".github/workflows/ci-desktop.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop-test:
+    name: Desktop 1.0 Parity & 2.0 Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            desktop_electron/package-lock.json
+            v2/apps/desktop/package-lock.json
+            v2/apps/shell_ui_rig/package-lock.json
+
+      - name: Install Dependencies (Desktop 1.0)
+        working-directory: desktop_electron
+        run: npm ci --no-audit
+
+      - name: Run Desktop 1.0 Automated Parity & Contract Suites
+        working-directory: desktop_electron
+        run: npm test
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Rust Host Bridge
+        run: python scripts/oss/cargo_reproducible.py --manifest-path v2/Cargo.toml --build-release-bin host_bridge --verify-binaries v2/target/release
+
+      - name: Install Dependencies (Desktop 2.0)
+        working-directory: v2/apps/desktop
+        run: npm ci --no-audit
+
+      - name: Run Desktop 2.0 RPC Contract & Smoke Tests
+        working-directory: v2/apps/desktop
+        run: npm test
+
+      - name: Install Dependencies (Shell UI Rig)
+        working-directory: v2/apps/shell_ui_rig
+        run: npm ci --no-audit
+
+      - name: Run Shell UI Rig Contract Suite
+        run: node v2/apps/shell_ui_rig/test_rig.mjs

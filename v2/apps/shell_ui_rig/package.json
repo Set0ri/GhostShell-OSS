@@ -1,0 +1,18 @@
+{
+  "name": "@ghostnshell/shell-ui-rig",
+  "version": "2.0.0",
+  "private": true,
+  "description": "GhostNShell 2.0 Interactive Shell UI Feel, Motion & Edge-Case Iteration Rig (Desktop + Mobile)",
+  "main": "electron_rig_main.js",
+  "scripts": {
+    "start": "node server.js",
+    "electron": "electron .",
+    "test": "node test_rig.mjs",
+    "screenshots": "electron ../../../scripts/visual/electron_capture_runner.js --stack=rig"
+  },
+  "author": "Set0ri",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "35.7.5"
+  }
+}

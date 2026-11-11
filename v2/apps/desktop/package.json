@@ -1,0 +1,17 @@
+{
+  "name": "ghostnshell-desktop-v2",
+  "version": "2.0.0",
+  "description": "GhostNShell 2.0 Liquid-Glass Desktop Host & Multi-Shell Overlay driven by Native Rust SharedGhostEngine",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "node smoke_test.js",
+    "test": "node smoke_test.js && node tests/test_rpc_client_stress.js && node tests/test_qol_modular_crud.js",
+    "screenshots": "electron ../../../scripts/visual/electron_capture_runner.js --stack=v2"
+  },
+  "author": "Set0ri",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "35.7.5"
+  }
+}

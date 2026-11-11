@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ghostshell.dev/packs/schema/ghostshell-pack.schema.json",
+  "title": "GhostShell Declarative BYO Character Pack Manifest (v1)",
+  "description": "Strict declarative schema for sandboxed Bring-Your-Own (BYO) companion packs. Only manifest.json plus validated .png and .gif sprite files are permitted; executable, script, SVG, HTML, symlink, and path-traversal entries are rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pack",
+    "slug",
+    "name"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Supported BYO pack schema version (must be 1)."
+    },
+    "pack": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "not": {
+        "const": "builtin"
+      },
+      "description": "Windows-safe pack namespace (never 'builtin', zero colons or path separators)."
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "description": "Windows-safe character slug identifier."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 120,
+      "default": "Community Creator"
+    },
+    "license": {
+      "type": "string",
+      "maxLength": 64,
+      "default": "Custom / Local BYO"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "default": "2026-01-01"
+    },
+    "category": {
+      "type": "string",
+      "maxLength": 64,
+      "default": "BYO Pack"
+    },
+    "default_archetype": {
+      "type": "string",
+      "maxLength": 64,
+      "default": "STOIC_WANDERER"
+    },
+    "special_action_name": {
+      "type": "string",
+      "maxLength": 64,
+      "default": "Special"
+    },
+    "bio": {
+      "type": "string",
+      "maxLength": 2000,
+      "default": ""
+    },
+    "quote": {
+      "type": "string",
+      "maxLength": 500,
+      "default": "Ready to roll!"
+    },
+    "personality_prompt": {
+      "type": "string",
+      "maxLength": 4000,
+      "default": ""
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "bg_color", "accent_color", "text_color"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "bg_color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "accent_color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "text_color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      }
+    },
+    "role_tags": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+      },
+      "description": "Optional swarm role tags (e.g. rival_duelist_a, rival_duelist_b, couple_partner_a, couple_partner_b, squad_vanguard)."
+    },
+    "sprites": {
+      "type": "object",
+      "maxProperties": 256,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(?![/\\\\])(?!.*\\.\\.)[A-Za-z0-9_./-]+\\.(png|gif)$"
+      },
+      "description": "Action name to relative .png or .gif sprite path within the pack."
+    },
+    "checksums": {
+      "type": "object",
+      "maxProperties": 1024,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{64}$"
+      },
+      "description": "Optional map of relative asset path -> lowercase hex SHA-256 digest."
+    }
+  }
+}

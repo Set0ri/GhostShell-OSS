@@ -1,0 +1,97 @@
+{
+  "activePresetId": "butter_default",
+  "presets": [
+    {
+      "id": "butter_default",
+      "name": "Butter Default (24 FPS)",
+      "builtIn": true,
+      "updatedAt": "2026-11-03T11:20:00.000Z",
+      "tokens": {
+        "shellScale": 1,
+        "uiScale": 1,
+        "notifScale": 1,
+        "shellFps": 24,
+        "chatFreqSec": 25,
+        "enterMs": 220,
+        "exitMs": 150,
+        "morphMs": 260,
+        "staggerMs": 28,
+        "springOvershoot": 1.32,
+        "hoverDwellMs": 140,
+        "dragThresholdPx": 5,
+        "glassBlurPx": 48,
+        "surfaceAlpha": 0.8,
+        "simulatedLatencyMs": 550
+      }
+    },
+    {
+      "id": "anime_on_twos",
+      "name": "Anime On-Twos (12 FPS)",
+      "builtIn": true,
+      "updatedAt": "2026-11-03T11:20:00.000Z",
+      "tokens": {
+        "shellScale": 1,
+        "uiScale": 1,
+        "notifScale": 1,
+        "shellFps": 12,
+        "chatFreqSec": 25,
+        "enterMs": 200,
+        "exitMs": 140,
+        "morphMs": 240,
+        "staggerMs": 24,
+        "springOvershoot": 1.28,
+        "hoverDwellMs": 140,
+        "dragThresholdPx": 5,
+        "glassBlurPx": 48,
+        "surfaceAlpha": 0.8,
+        "simulatedLatencyMs": 500
+      }
+    },
+    {
+      "id": "snappy_tactile",
+      "name": "Snappy Pro (120ms · 30 FPS)",
+      "builtIn": true,
+      "updatedAt": "2026-11-03T11:20:00.000Z",
+      "tokens": {
+        "shellScale": 1,
+        "uiScale": 0.94,
+        "notifScale": 0.95,
+        "shellFps": 30,
+        "chatFreqSec": 25,
+        "enterMs": 135,
+        "exitMs": 95,
+        "morphMs": 165,
+        "staggerMs": 16,
+        "springOvershoot": 1.15,
+        "hoverDwellMs": 110,
+        "dragThresholdPx": 5,
+        "glassBlurPx": 44,
+        "surfaceAlpha": 0.84,
+        "simulatedLatencyMs": 420
+      }
+    },
+    {
+      "id": "playful_spring",
+      "name": "Playful Elastic Spring",
+      "builtIn": true,
+      "updatedAt": "2026-11-02T21:18:00.000Z",
+      "tokens": {
+        "shellScale": 1.15,
+        "uiScale": 1.04,
+        "notifScale": 1.05,
+        "shellFps": 24,
+        "chatFreqSec": 8,
+        "enterMs": 310,
+        "exitMs": 180,
+        "morphMs": 340,
+        "staggerMs": 38,
+        "springOvershoot": 1.62,
+        "hoverDwellMs": 160,
+        "dragThresholdPx": 6,
+        "glassBlurPx": 52,
+        "surfaceAlpha": 0.78,
+        "simulatedLatencyMs": 750
+      }
+    }
+  ]
+}
