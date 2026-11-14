@@ -35,7 +35,7 @@ const QUICK_PROMPTS = [
 ];
 
 const termState = {
-  targetShellId: 'luffy_24fps',
+  targetShellId: 'elastic_captain',
   selectedModel: 'Default',
   messages: [],
   attachments: [],

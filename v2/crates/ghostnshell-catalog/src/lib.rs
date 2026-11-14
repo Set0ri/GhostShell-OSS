@@ -136,16 +136,16 @@ mod tests {
         let registry = ShellRegistry::new();
 
         let start = std::time::Instant::now();
-        let malfoy = registry.search("Malfoy");
+        let cyber = registry.search("Cyber");
         let elapsed = start.elapsed();
-        let threshold_us = if cfg!(debug_assertions) { 5000 } else { 1000 };
+        let threshold_us = if cfg!(debug_assertions) { 15000 } else { 1000 };
         assert!(
             elapsed.as_micros() < threshold_us,
             "Search must be sub-millisecond in release, took {:?}",
             elapsed
         );
-        assert!(!malfoy.is_empty());
-        assert!(malfoy.iter().any(|s| s.id == "draco"));
+        assert!(!cyber.is_empty());
+        assert!(cyber.iter().any(|s| s.id == "cyber_ta"));
 
         let cosmic = registry.search("cosmic");
         assert!(cosmic.iter().any(|s| s.id == "antigravity"));

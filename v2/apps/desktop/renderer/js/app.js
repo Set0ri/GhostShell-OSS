@@ -253,7 +253,7 @@ async function toggleDeploy() {
     showToast(list.length === 1 ? 'Companion recalled' : `${list.length} companions recalled`);
   } else {
     await callRpc('engine.spawn_companion', { shell_id: 'ghostshell' }).catch(async () => {
-      await callRpc('engine.spawn_companion', { shell_id: 'draco_24fps' });
+      await callRpc('engine.spawn_companion', { shell_id: 'serpent_duelist' });
     });
     if (window.ghostHost?.toggleOverlay) {
       const st = await window.ghostHost.getOverlayState?.();

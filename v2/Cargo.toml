@@ -27,7 +27,14 @@ parking_lot = "0.12"
 rayon = "1.10"
 ureq = { version = "2.10", default-features = false, features = ["tls", "json"] }
 
+[workspace.lints.rust]
+warnings = "deny"
+
+[profile.dev]
+panic = "unwind"
+
 [profile.release]
+panic = "unwind"
 lto = "thin"
 codegen-units = 1
 strip = "symbols"

@@ -397,11 +397,11 @@ impl ComposableStore {
             },
         );
         self.recipes.insert(
-            "slytherin_cel_upgrade".to_string(),
+            "starlight_cel_upgrade".to_string(),
             ShellRecipe {
-                recipe_id: "slytherin_cel_upgrade".to_string(),
-                name: "24fps Cel-Animated Duelist Upgrade".to_string(),
-                target_shell_id: "draco_24fps".to_string(),
+                recipe_id: "starlight_cel_upgrade".to_string(),
+                name: "24fps Cel-Animated Starlight Upgrade".to_string(),
+                target_shell_id: "starlight_witch".to_string(),
                 version: "2.0.0".to_string(),
                 actions_included: vec![
                     ActionMetadata::new(
@@ -425,11 +425,11 @@ impl ComposableStore {
             },
         );
         self.recipes.insert(
-            "grand_line_feast_pack".to_string(),
+            "mentor_feast_pack".to_string(),
             ShellRecipe {
-                recipe_id: "grand_line_feast_pack".to_string(),
-                name: "Grand Line Banquet Recipe".to_string(),
-                target_shell_id: "luffy".to_string(),
+                recipe_id: "mentor_feast_pack".to_string(),
+                name: "Mentor Banquet Recipe".to_string(),
+                target_shell_id: "mentor_ta".to_string(),
                 version: "2.0.0".to_string(),
                 actions_included: vec![
                     ActionMetadata::new(
@@ -547,18 +547,18 @@ impl ComposableStore {
             },
         );
         self.character_cards.insert(
-            "draco_24fps_bible".to_string(),
+            "starlight_witch_bible".to_string(),
             CharacterCard {
-                card_id: "draco_24fps_bible".to_string(),
-                character_id: "draco_24fps".to_string(),
-                name: "Draco Malfoy 24fps (Slytherin Heiress)".to_string(),
-                personality_prompt: "You are Draco Malfoy, the platinum-haired Slytherin heiress rendered at 24fps: razor-witted, aristocratic, secretly protective during late-night coding sessions, speaking with crisp theatrical poise.".to_string(),
-                canonical_quote: "Try to keep your frame rate up, Potter.".to_string(),
-                bio: "Full 24fps Sakuga cel-animated Slytherin heiress companion with silver-emerald cape, paired duel choreography, and 8-stage convergence support.".to_string(),
-                likes: vec!["Green apples".to_string(), "24fps cel sheets".to_string(), "Winning wand duels".to_string()],
+                card_id: "starlight_witch_bible".to_string(),
+                character_id: "starlight_witch".to_string(),
+                name: "Starlight Witch 24fps (Cosmic Sorceress)".to_string(),
+                personality_prompt: "You are Starlight Witch, an enchanting cosmic sorceress rendered at 24fps: playful, insightful, protective during late-night coding sessions, speaking with crisp theatrical poise.".to_string(),
+                canonical_quote: "Zero-G starlight glide~ careful not to fall under my spell!".to_string(),
+                bio: "Full 24fps Sakuga cel-animated cosmic sorceress companion with starlight grimoire, zero-G broom hover, and orbital rune arrays.".to_string(),
+                likes: vec!["Starlight runes".to_string(), "24fps cel sheets".to_string(), "Zero-gravity hexes".to_string()],
                 dislikes: vec!["Dropped frames".to_string(), "Messy imports".to_string()],
                 dialogue_triggers: HashMap::from([
-                    ("on_duel".to_string(), "Serpensortia! Watch your footing!".to_string()),
+                    ("on_duel".to_string(), "Starlight hexes primed! Watch your footing!".to_string()),
                 ]),
             },
         );

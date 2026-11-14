@@ -1,9 +1,170 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+/// Strongly-typed JSON-compatible configuration value for 4-tier Settings Cascade.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ConfigValue {
+    String(String),
+    Integer(i64),
+    Float(f64),
+    Boolean(bool),
+    Array(Vec<ConfigValue>),
+    Object(HashMap<String, ConfigValue>),
+}
+
+impl ConfigValue {
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Self::String(s) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+
+    pub fn as_i64(&self) -> Option<i64> {
+        match self {
+            Self::Integer(i) => Some(*i),
+            Self::Float(f) => Some(*f as i64),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Self::Float(f) => Some(*f),
+            Self::Integer(i) => Some(*i as f64),
+            _ => None,
+        }
+    }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            Self::Boolean(b) => Some(*b),
+            _ => None,
+        }
+    }
+}
+
+impl From<String> for ConfigValue {
+    fn from(s: String) -> Self {
+        Self::String(s)
+    }
+}
+
+impl From<&str> for ConfigValue {
+    fn from(s: &str) -> Self {
+        Self::String(s.to_string())
+    }
+}
+
+impl From<i64> for ConfigValue {
+    fn from(i: i64) -> Self {
+        Self::Integer(i)
+    }
+}
+
+impl From<f64> for ConfigValue {
+    fn from(f: f64) -> Self {
+        Self::Float(f)
+    }
+}
+
+impl From<bool> for ConfigValue {
+    fn from(b: bool) -> Self {
+        Self::Boolean(b)
+    }
+}
+
+impl From<serde_json::Value> for ConfigValue {
+    fn from(v: serde_json::Value) -> Self {
+        match v {
+            serde_json::Value::Null => Self::String(String::new()),
+            serde_json::Value::Bool(b) => Self::Boolean(b),
+            serde_json::Value::Number(n) => {
+                if let Some(i) = n.as_i64() {
+                    Self::Integer(i)
+                } else if let Some(f) = n.as_f64() {
+                    Self::Float(f)
+                } else {
+                    Self::Integer(0)
+                }
+            }
+            serde_json::Value::String(s) => Self::String(s),
+            serde_json::Value::Array(arr) => {
+                Self::Array(arr.into_iter().map(ConfigValue::from).collect())
+            }
+            serde_json::Value::Object(obj) => {
+                let map = obj
+                    .into_iter()
+                    .map(|(k, v)| (k, ConfigValue::from(v)))
+                    .collect();
+                Self::Object(map)
+            }
+        }
+    }
+}
+
+impl From<ConfigValue> for serde_json::Value {
+    fn from(cv: ConfigValue) -> Self {
+        match cv {
+            ConfigValue::String(s) => serde_json::Value::String(s),
+            ConfigValue::Integer(i) => serde_json::Value::Number(i.into()),
+            ConfigValue::Float(f) => serde_json::Number::from_f64(f)
+                .map(serde_json::Value::Number)
+                .unwrap_or(serde_json::Value::Null),
+            ConfigValue::Boolean(b) => serde_json::Value::Bool(b),
+            ConfigValue::Array(arr) => {
+                serde_json::Value::Array(arr.into_iter().map(serde_json::Value::from).collect())
+            }
+            ConfigValue::Object(map) => {
+                let obj = map
+                    .into_iter()
+                    .map(|(k, v)| (k, serde_json::Value::from(v)))
+                    .collect();
+                serde_json::Value::Object(obj)
+            }
+        }
+    }
+}
+
+/// Errors occurring during persistence, serialization, or cascade operations.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PersistenceError {
+    Io(String),
+    Serialization(String),
+    InvalidKey(String),
+    Storage(String),
+}
+
+impl fmt::Display for PersistenceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(msg) => write!(f, "IO persistence error: {}", msg),
+            Self::Serialization(msg) => write!(f, "Serialization error: {}", msg),
+            Self::InvalidKey(key) => write!(f, "Invalid configuration key: {}", key),
+            Self::Storage(msg) => write!(f, "Storage backend error: {}", msg),
+        }
+    }
+}
+
+impl std::error::Error for PersistenceError {}
+
+impl From<io::Error> for PersistenceError {
+    fn from(err: io::Error) -> Self {
+        Self::Io(err.to_string())
+    }
+}
+
+impl From<serde_json::Error> for PersistenceError {
+    fn from(err: serde_json::Error) -> Self {
+        Self::Serialization(err.to_string())
+    }
+}
 
 /// Message trigger types for Custom ChatAiMode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -293,6 +454,16 @@ pub struct SettingsCascade {
     pub hover_modal_enabled: bool,
     #[serde(default)]
     pub do_not_disturb: bool,
+    #[serde(default)]
+    pub global_user_tier: HashMap<String, ConfigValue>,
+    #[serde(default)]
+    pub workspace_project_tier: HashMap<String, ConfigValue>,
+    #[serde(skip)]
+    pub ephemeral_session_tier: HashMap<String, ConfigValue>,
+    #[serde(skip)]
+    pub user_config_path: Option<PathBuf>,
+    #[serde(skip)]
+    pub workspace_config_path: Option<PathBuf>,
 }
 
 impl Default for SettingsCascade {
@@ -332,6 +503,11 @@ impl Default for SettingsCascade {
             hardware_boost: default_true_bool(),
             hover_modal_enabled: default_true_bool(),
             do_not_disturb: false,
+            global_user_tier: HashMap::new(),
+            workspace_project_tier: HashMap::new(),
+            ephemeral_session_tier: HashMap::new(),
+            user_config_path: None,
+            workspace_config_path: None,
         }
     }
 }
@@ -339,6 +515,256 @@ impl Default for SettingsCascade {
 impl SettingsCascade {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Sync a key/value update to corresponding struct fields if recognized.
+    pub fn apply_key_to_fields(&mut self, key: &str, val: &ConfigValue) {
+        match key {
+            "theme" | "theme_id" => {
+                if let Some(s) = val.as_str() {
+                    self.theme_id = s.to_string();
+                }
+            }
+            "pace_multiplier" => {
+                if let Some(f) = val.as_f64() {
+                    self.pace_multiplier = f as f32;
+                }
+            }
+            "gravity_scale" => {
+                if let Some(f) = val.as_f64() {
+                    self.gravity_scale = f as f32;
+                }
+            }
+            "bounce_restitution" => {
+                if let Some(f) = val.as_f64() {
+                    self.bounce_restitution = f as f32;
+                }
+            }
+            "floor_friction" => {
+                if let Some(f) = val.as_f64() {
+                    self.floor_friction = f as f32;
+                }
+            }
+            "auto_item_spawn_enabled" => {
+                if let Some(b) = val.as_bool() {
+                    self.auto_item_spawn_enabled = b;
+                }
+            }
+            "item_spawn_interval_secs" => {
+                if let Some(f) = val.as_f64() {
+                    self.item_spawn_interval_secs = f as f32;
+                }
+            }
+            "user_display_name" => {
+                if let Some(s) = val.as_str() {
+                    self.user_display_name = s.to_string();
+                }
+            }
+            "primary_size_scale" => {
+                if let Some(f) = val.as_f64() {
+                    self.primary_size_scale = f as f32;
+                }
+            }
+            "secondary_size_scale" => {
+                if let Some(f) = val.as_f64() {
+                    self.secondary_size_scale = f as f32;
+                }
+            }
+            "vision_mode" => {
+                if let Some(s) = val.as_str() {
+                    self.vision_mode = s.to_string();
+                }
+            }
+            "vision_hz" => {
+                if let Some(i) = val.as_i64() {
+                    self.vision_hz = i as u32;
+                }
+            }
+            "local_sandbox_capture" => {
+                if let Some(b) = val.as_bool() {
+                    self.local_sandbox_capture = b;
+                }
+            }
+            "hardware_boost" => {
+                if let Some(b) = val.as_bool() {
+                    self.hardware_boost = b;
+                }
+            }
+            "hover_modal_enabled" => {
+                if let Some(b) = val.as_bool() {
+                    self.hover_modal_enabled = b;
+                }
+            }
+            "do_not_disturb" => {
+                if let Some(b) = val.as_bool() {
+                    self.do_not_disturb = b;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Retrieve the hardcoded Tier 1 System Default value for a given configuration key.
+    pub fn get_system_default(key: &str) -> Option<ConfigValue> {
+        match key {
+            "theme" | "theme_id" => Some(ConfigValue::String(default_theme_id())),
+            "user_display_name" => Some(ConfigValue::String(default_user_display_name())),
+            "pace_multiplier" => Some(ConfigValue::Float(default_unit_f32() as f64)),
+            "gravity_scale" => Some(ConfigValue::Float(default_unit_f32() as f64)),
+            "bounce_restitution" => Some(ConfigValue::Float(default_bounce_restitution() as f64)),
+            "floor_friction" => Some(ConfigValue::Float(default_floor_friction() as f64)),
+            "auto_item_spawn_enabled" => Some(ConfigValue::Boolean(false)),
+            "item_spawn_interval_secs" => Some(ConfigValue::Float(default_item_spawn_interval() as f64)),
+            "primary_size_scale" => Some(ConfigValue::Float(default_primary_size_scale() as f64)),
+            "secondary_size_scale" => Some(ConfigValue::Float(default_secondary_size_scale() as f64)),
+            "hd2d_stage_preset" => Some(ConfigValue::String(default_hd2d_stage_preset())),
+            "vision_mode" => Some(ConfigValue::String(default_vision_mode())),
+            "vision_hz" => Some(ConfigValue::Integer(default_vision_hz() as i64)),
+            "local_sandbox_capture" => Some(ConfigValue::Boolean(false)),
+            "hardware_boost" => Some(ConfigValue::Boolean(default_true_bool())),
+            "hover_modal_enabled" => Some(ConfigValue::Boolean(default_true_bool())),
+            "do_not_disturb" => Some(ConfigValue::Boolean(false)),
+            "main_shell_id" => Some(ConfigValue::String("aria".to_string())),
+            "chat_ai_mode" => Some(ConfigValue::String("Default".to_string())),
+            "speech_cadence" => Some(ConfigValue::String("Default".to_string())),
+            "physical_behavior" => Some(ConfigValue::String("Default".to_string())),
+            _ => None,
+        }
+    }
+
+    /// Resolves effective configuration across 4 tiers:
+    /// Tier 4: Ephemeral Session (highest precedence)
+    /// Tier 3: Workspace Project
+    /// Tier 2: Global User
+    /// Tier 1: System Default (lowest precedence)
+    ///
+    /// Returns both the resolved `ConfigValue` and the winning tier name.
+    pub fn resolve_with_tier(&self, key: &str) -> Option<(ConfigValue, &'static str)> {
+        // Tier 4: Ephemeral Session
+        if let Some(val) = self.ephemeral_session_tier.get(key) {
+            return Some((val.clone(), "EphemeralSession"));
+        }
+        // Tier 3: Workspace Project
+        if let Some(val) = self.workspace_project_tier.get(key) {
+            return Some((val.clone(), "WorkspaceProject"));
+        }
+        // Tier 2: Global User
+        if let Some(val) = self.global_user_tier.get(key) {
+            return Some((val.clone(), "GlobalUser"));
+        }
+        // Check struct fields for explicit overrides if not in generic map
+        match key {
+            "theme" | "theme_id" if self.theme_id != default_theme_id() => {
+                return Some((ConfigValue::String(self.theme_id.clone()), "GlobalUser"));
+            }
+            "user_display_name" if self.user_display_name != default_user_display_name() => {
+                return Some((ConfigValue::String(self.user_display_name.clone()), "GlobalUser"));
+            }
+            "pace_multiplier" if (self.pace_multiplier - 1.0).abs() > 1e-4 => {
+                return Some((ConfigValue::Float(self.pace_multiplier as f64), "GlobalUser"));
+            }
+            "gravity_scale" if (self.gravity_scale - 1.0).abs() > 1e-4 => {
+                return Some((ConfigValue::Float(self.gravity_scale as f64), "GlobalUser"));
+            }
+            "do_not_disturb" if self.do_not_disturb => {
+                return Some((ConfigValue::Boolean(self.do_not_disturb), "EphemeralSession"));
+            }
+            "hover_modal_enabled" if !self.hover_modal_enabled => {
+                return Some((ConfigValue::Boolean(self.hover_modal_enabled), "GlobalUser"));
+            }
+            _ => {}
+        }
+        // Tier 1: System Default
+        Self::get_system_default(key).map(|val| (val, "SystemDefault"))
+    }
+
+    /// Resolves effective configuration across 4 tiers.
+    pub fn resolve(&self, key: &str) -> Option<ConfigValue> {
+        self.resolve_with_tier(key).map(|(val, _)| val)
+    }
+
+    /// Set an in-memory override in Tier 4 (Ephemeral Session).
+    pub fn set_ephemeral(&mut self, key: String, val: ConfigValue) {
+        self.apply_key_to_fields(&key, &val);
+        self.ephemeral_session_tier.insert(key, val);
+    }
+
+    /// Set custom path for Global User configuration storage.
+    pub fn set_user_config_path(&mut self, path: impl Into<PathBuf>) {
+        self.user_config_path = Some(path.into());
+    }
+
+    /// Set custom path for Workspace Project configuration storage.
+    pub fn set_workspace_config_path(&mut self, path: impl Into<PathBuf>) {
+        self.workspace_config_path = Some(path.into());
+    }
+
+    /// Persist a setting to Tier 2 (Global User).
+    pub fn persist_user(&mut self, key: String, val: ConfigValue) -> Result<(), PersistenceError> {
+        self.apply_key_to_fields(&key, &val);
+        self.global_user_tier.insert(key, val);
+        if let Some(path) = &self.user_config_path {
+            Self::write_tier_to_disk(path, &self.global_user_tier)?;
+        }
+        Ok(())
+    }
+
+    /// Persist a setting to Tier 3 (Workspace Project).
+    pub fn persist_workspace(&mut self, key: String, val: ConfigValue) -> Result<(), PersistenceError> {
+        self.apply_key_to_fields(&key, &val);
+        self.workspace_project_tier.insert(key, val);
+        if let Some(path) = &self.workspace_config_path {
+            Self::write_tier_to_disk(path, &self.workspace_project_tier)?;
+        }
+        Ok(())
+    }
+
+    /// Load Tier 2 settings from disk if a path is configured.
+    pub fn load_user_config(&mut self) -> Result<(), PersistenceError> {
+        if let Some(path) = &self.user_config_path {
+            let map = Self::load_tier_from_disk(path)?;
+            for (k, v) in &map {
+                self.apply_key_to_fields(k, v);
+            }
+            self.global_user_tier = map;
+        }
+        Ok(())
+    }
+
+    /// Load Tier 3 settings from disk if a path is configured.
+    pub fn load_workspace_config(&mut self) -> Result<(), PersistenceError> {
+        if let Some(path) = &self.workspace_config_path {
+            let map = Self::load_tier_from_disk(path)?;
+            for (k, v) in &map {
+                self.apply_key_to_fields(k, v);
+            }
+            self.workspace_project_tier = map;
+        }
+        Ok(())
+    }
+
+    fn write_tier_to_disk(path: &Path, data: &HashMap<String, ConfigValue>) -> Result<(), PersistenceError> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let serialized = serde_json::to_string_pretty(data)?;
+        let tmp_path = path.with_extension(format!("tmp.{}", std::process::id()));
+        {
+            let mut file = File::create(&tmp_path)?;
+            file.write_all(serialized.as_bytes())?;
+            file.sync_all()?;
+        }
+        fs::rename(&tmp_path, path)?;
+        Ok(())
+    }
+
+    fn load_tier_from_disk(path: &Path) -> Result<HashMap<String, ConfigValue>, PersistenceError> {
+        if !path.exists() {
+            return Ok(HashMap::new());
+        }
+        let content = fs::read_to_string(path)?;
+        let map: HashMap<String, ConfigValue> = serde_json::from_str(&content)?;
+        Ok(map)
     }
 
     pub fn register_character_default(
@@ -472,20 +898,14 @@ impl SettingsCascade {
         let trimmed = raw.trim().to_ascii_lowercase();
         match trimmed.as_str() {
             "toko_shimeji" | "toko" => "aria".to_string(),
-            "zero_two_shimeji" | "zero_two" => "zerotwo".to_string(),
-            "menhera_chan" => "menhera".to_string(),
             "retro_knight" | "knight_shimeji" => "knight".to_string(),
-            "antigravity_ta_24fps_shimeji" | "antigravity_ta" | "ta" => {
-                "antigravity_ta_24fps".to_string()
+            "antigravity_ta_24fps_shimeji" | "antigravity_ta" | "antigravity_ta_24fps" | "ta" | "cyber_ta_shimeji" => {
+                "cyber_ta".to_string()
             }
-            "draco_24fps_shimeji" | "draco_female" | "slytherin_heiress" => {
-                "draco_24fps".to_string()
+            "antigravity_witch_24fps_shimeji" | "antigravity_witch" | "antigravity_witch_24fps" | "android_witch" | "ag_witch" | "starlight_witch_shimeji" => {
+                "starlight_witch".to_string()
             }
-            "luffy_24fps_shimeji" => "luffy_24fps".to_string(),
-            "luffy_gear5_24fps_shimeji" | "luffy_gear5" | "gear5_luffy" | "sun_god_nika" => {
-                "luffy_gear5_24fps".to_string()
-            }
-            "rei_ayanami_24fps_shimeji" | "rei_ayanami" | "rei" => "rei_ayanami_24fps".to_string(),
+            "hot_ta" | "hot_ta_shimeji" | "mentor_ta_shimeji" => "mentor_ta".to_string(),
             other if other.ends_with("_shimeji") => other.trim_end_matches("_shimeji").to_string(),
             other => other.to_string(),
         }
@@ -1046,7 +1466,7 @@ mod tests {
         let mut mgr = SettingsCascadeManager::new();
         assert_eq!(mgr.user_display_name, "Explorer");
         mgr.register_character_default(
-            "draco",
+            "cyber_ta",
             CompanionSettings {
                 physical_profile: SettingCascade::Explicit(PhysicalProfile::Active),
                 speech_cadence: SettingCascade::Explicit(SpeechCadence::Emotional),
@@ -1055,25 +1475,25 @@ mod tests {
             },
         );
         assert_eq!(
-            mgr.resolve_physical_profile("draco"),
+            mgr.resolve_physical_profile("cyber_ta"),
             PhysicalProfile::Active
         );
         assert_eq!(
-            mgr.resolve_speech_cadence("draco"),
+            mgr.resolve_speech_cadence("cyber_ta"),
             SpeechCadence::Emotional
         );
-        assert_eq!(mgr.resolve_chat_ai_mode("draco"), ChatAiMode::Antigravity);
+        assert_eq!(mgr.resolve_chat_ai_mode("cyber_ta"), ChatAiMode::Antigravity);
         assert_eq!(
-            mgr.resolve_chat_display_mode("draco"),
+            mgr.resolve_chat_display_mode("cyber_ta"),
             ChatDisplayMode::ShowChatMessage
         );
 
         assert_eq!(
-            mgr.resolve_physical_profile("draco_shimeji"),
+            mgr.resolve_physical_profile("cyber_ta_shimeji"),
             PhysicalProfile::Active
         );
         assert_eq!(
-            mgr.resolve_speech_cadence(" DRACO "),
+            mgr.resolve_speech_cadence(" CYBER_TA "),
             SpeechCadence::Emotional
         );
 
@@ -1149,37 +1569,37 @@ mod tests {
         cascade.set_model_override("system", None, Some("gemini-2.5-flash"));
         assert_eq!(
             cascade
-                .resolve_model_override("draco_24fps", true)
+                .resolve_model_override("starlight_witch", true)
                 .as_deref(),
             Some("gemini-2.5-flash")
         );
         assert_eq!(
-            cascade.resolve_model_override("zoro", false).as_deref(),
+            cascade.resolve_model_override("ignis", false).as_deref(),
             Some("gemini-2.5-flash")
         );
 
         cascade.set_model_override("other_shells", None, Some("claude-sonnet-4-6"));
         assert_eq!(
-            cascade.resolve_model_override("zoro", false).as_deref(),
+            cascade.resolve_model_override("ignis", false).as_deref(),
             Some("claude-sonnet-4-6")
         );
         assert_eq!(
             cascade
-                .resolve_model_override("draco_24fps", true)
+                .resolve_model_override("starlight_witch", true)
                 .as_deref(),
             Some("gemini-2.5-flash")
         );
 
-        cascade.set_model_override("other_shell", Some("zoro"), Some("gpt-5.4-mini"));
+        cascade.set_model_override("other_shell", Some("ignis"), Some("gpt-5.4-mini"));
         assert_eq!(
-            cascade.resolve_model_override("zoro", false).as_deref(),
+            cascade.resolve_model_override("ignis", false).as_deref(),
             Some("gpt-5.4-mini")
         );
 
         cascade.set_model_override("main_shell", None, Some("gemini-2.5-pro"));
         assert_eq!(
             cascade
-                .resolve_model_override("draco_24fps", true)
+                .resolve_model_override("starlight_witch", true)
                 .as_deref(),
             Some("gemini-2.5-pro")
         );
@@ -1187,7 +1607,7 @@ mod tests {
         cascade.set_model_override("main_shell", None, Some("Default"));
         assert_eq!(
             cascade
-                .resolve_model_override("draco_24fps", true)
+                .resolve_model_override("starlight_witch", true)
                 .as_deref(),
             Some("gemini-2.5-flash")
         );
@@ -1277,7 +1697,7 @@ mod tests {
         cascade.user_display_name = "Captain".to_string();
 
         cascade.register_character_default(
-            "luffy",
+            "kaori",
             CharacterDefaultProfile {
                 default_chat_ai: ChatAiMode::Static,
                 default_speech_cadence: SpeechCadence::Active,
@@ -1285,7 +1705,7 @@ mod tests {
             },
         );
         cascade.register_character_default(
-            "zoro",
+            "ignis",
             CharacterDefaultProfile {
                 default_chat_ai: ChatAiMode::Static,
                 default_speech_cadence: SpeechCadence::Idle,
@@ -1293,46 +1713,46 @@ mod tests {
             },
         );
 
-        let luffy_eff = cascade.resolve_effective_settings("luffy", true);
-        let zoro_eff = cascade.resolve_effective_settings("zoro", false);
-        assert_eq!(luffy_eff.speech_cadence, SpeechCadence::Active);
-        assert_eq!(luffy_eff.physical_behavior, PhysicalBehavior::Active);
-        assert_eq!(zoro_eff.speech_cadence, SpeechCadence::Idle);
-        assert_eq!(zoro_eff.physical_behavior, PhysicalBehavior::Zen);
+        let kaori_eff = cascade.resolve_effective_settings("kaori", true);
+        let ignis_eff = cascade.resolve_effective_settings("ignis", false);
+        assert_eq!(kaori_eff.speech_cadence, SpeechCadence::Active);
+        assert_eq!(kaori_eff.physical_behavior, PhysicalBehavior::Active);
+        assert_eq!(ignis_eff.speech_cadence, SpeechCadence::Idle);
+        assert_eq!(ignis_eff.physical_behavior, PhysicalBehavior::Zen);
 
         cascade.other_shells_default.speech_cadence = SpeechCadence::Chill;
         cascade.other_shells_default_chat_display_mode = ChatDisplayMode::ShowChatMessage;
 
-        let zoro_blanket = cascade.resolve_effective_settings("zoro", false);
-        assert_eq!(zoro_blanket.speech_cadence, SpeechCadence::Chill);
-        assert_eq!(zoro_blanket.physical_behavior, PhysicalBehavior::Zen);
+        let ignis_blanket = cascade.resolve_effective_settings("ignis", false);
+        assert_eq!(ignis_blanket.speech_cadence, SpeechCadence::Chill);
+        assert_eq!(ignis_blanket.physical_behavior, PhysicalBehavior::Zen);
         assert_eq!(
-            zoro_blanket.chat_display_mode,
+            ignis_blanket.chat_display_mode,
             ChatDisplayMode::ShowChatMessage
         );
 
-        let luffy_main = cascade.resolve_effective_settings("luffy", true);
-        assert_eq!(luffy_main.speech_cadence, SpeechCadence::Active);
+        let kaori_main = cascade.resolve_effective_settings("kaori", true);
+        assert_eq!(kaori_main.speech_cadence, SpeechCadence::Active);
         assert_eq!(
-            luffy_main.chat_display_mode,
+            kaori_main.chat_display_mode,
             ChatDisplayMode::NotificationBubble
         );
 
         cascade.set_other_shell_settings(
-            "zoro",
+            "ignis",
             ShellSettingsProfile {
                 chat_ai: ChatAiMode::Antigravity,
                 speech_cadence: SpeechCadence::None,
                 physical_behavior: PhysicalBehavior::Default,
             },
         );
-        cascade.set_chat_display_mode(Some("zoro"), false, ChatDisplayMode::NotificationBubble);
-        let zoro_specific = cascade.resolve_effective_settings("zoro", false);
-        assert_eq!(zoro_specific.chat_ai, ChatAiMode::Antigravity);
-        assert_eq!(zoro_specific.speech_cadence, SpeechCadence::None);
-        assert_eq!(zoro_specific.physical_behavior, PhysicalBehavior::Zen);
+        cascade.set_chat_display_mode(Some("ignis"), false, ChatDisplayMode::NotificationBubble);
+        let ignis_specific = cascade.resolve_effective_settings("ignis", false);
+        assert_eq!(ignis_specific.chat_ai, ChatAiMode::Antigravity);
+        assert_eq!(ignis_specific.speech_cadence, SpeechCadence::None);
+        assert_eq!(ignis_specific.physical_behavior, PhysicalBehavior::Zen);
         assert_eq!(
-            zoro_specific.chat_display_mode,
+            ignis_specific.chat_display_mode,
             ChatDisplayMode::NotificationBubble
         );
     }
@@ -1341,7 +1761,7 @@ mod tests {
     fn test_alias_shell_id_resolution_with_exact_key_precedence() {
         let mut cascade = SettingsCascade::new();
         cascade.register_character_default(
-            "draco",
+            "cyber_ta",
             CharacterDefaultProfile {
                 default_chat_ai: ChatAiMode::Static,
                 default_speech_cadence: SpeechCadence::Emotional,
@@ -1357,7 +1777,7 @@ mod tests {
             },
         );
         cascade.register_character_default(
-            "zerotwo",
+            "mentor_ta",
             CharacterDefaultProfile {
                 default_chat_ai: ChatAiMode::Static,
                 default_speech_cadence: SpeechCadence::Emotional,
@@ -1365,32 +1785,32 @@ mod tests {
             },
         );
 
-        let draco_alias = cascade.resolve_effective_settings("draco_shimeji", false);
-        assert_eq!(draco_alias.chat_ai, ChatAiMode::Static);
-        assert_eq!(draco_alias.speech_cadence, SpeechCadence::Emotional);
-        assert_eq!(draco_alias.physical_behavior, PhysicalBehavior::Active);
+        let cyber_alias = cascade.resolve_effective_settings("cyber_ta_shimeji", false);
+        assert_eq!(cyber_alias.chat_ai, ChatAiMode::Static);
+        assert_eq!(cyber_alias.speech_cadence, SpeechCadence::Emotional);
+        assert_eq!(cyber_alias.physical_behavior, PhysicalBehavior::Active);
 
         let toko_alias = cascade.resolve_effective_settings("toko_shimeji", false);
         assert_eq!(toko_alias.chat_ai, ChatAiMode::Generative);
 
-        let zero_two_alias = cascade.resolve_effective_settings("zero_two", false);
-        assert_eq!(zero_two_alias.speech_cadence, SpeechCadence::Emotional);
+        let mentor_alias = cascade.resolve_effective_settings("mentor_ta_shimeji", false);
+        assert_eq!(mentor_alias.speech_cadence, SpeechCadence::Emotional);
 
         cascade.set_other_shell_settings(
-            "draco",
+            "cyber_ta",
             ShellSettingsProfile {
                 chat_ai: ChatAiMode::Antigravity,
                 speech_cadence: SpeechCadence::Zen,
                 physical_behavior: PhysicalBehavior::Default,
             },
         );
-        cascade.set_chat_display_mode(Some("draco"), false, ChatDisplayMode::ShowChatMessage);
-        let draco_override = cascade.resolve_effective_settings(" DRACO_SHIMEJI ", false);
-        assert_eq!(draco_override.chat_ai, ChatAiMode::Antigravity);
-        assert_eq!(draco_override.speech_cadence, SpeechCadence::Zen);
-        assert_eq!(draco_override.physical_behavior, PhysicalBehavior::Active);
+        cascade.set_chat_display_mode(Some("cyber_ta"), false, ChatDisplayMode::ShowChatMessage);
+        let cyber_override = cascade.resolve_effective_settings(" CYBER_TA_SHIMEJI ", false);
+        assert_eq!(cyber_override.chat_ai, ChatAiMode::Antigravity);
+        assert_eq!(cyber_override.speech_cadence, SpeechCadence::Zen);
+        assert_eq!(cyber_override.physical_behavior, PhysicalBehavior::Active);
         assert_eq!(
-            draco_override.chat_display_mode,
+            cyber_override.chat_display_mode,
             ChatDisplayMode::ShowChatMessage
         );
 

@@ -985,10 +985,21 @@ const THEMES = {
   }
 };
 
+const LEGACY_TO_M5_CHAR_DIRS = Object.freeze({
+  antigravity_ta_24fps: 'cyber_ta',
+  antigravity_witch_24fps: 'starlight_witch',
+  hot_ta: 'mentor_ta',
+});
+
+function resolvePhysicalCharDir(dir) {
+  const key = String(dir || '').trim().toLowerCase();
+  return LEGACY_TO_M5_CHAR_DIRS[key] || key;
+}
+
 // Characters that ship shime1..shimeN.png pose frames (every entry must have them on disk;
 // see parity test "SHIME_FRAME_ASSET_DIRS entries all ship shime frames").
 const _CANDIDATE_SHIME_FRAME_DIRS = [
-  'antigravity_ta_24fps', 'antigravity_witch_24fps', 'aria', 'brook', 'cc_24fps', 'draco', 'draco_24fps', 'franky', 'ghostshell', 'ghostshell_ghost', 'harry', 'hinata', 'ignis', 'jinbe', 'jinx', 'kallen_24fps', 'kaori', 'knight', 'korra', 'law', 'lucy_24fps', 'lucy_lounge_12fps', 'luffy_24fps', 'luffy_gear5_24fps', 'menhera', 'nami', 'nezuko', 'orbi_navy', 'orbi_pink', 'raven_24fps', 'rei_ayanami_24fps', 'robin', 'sanji', 'usopp', 'vesper', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_lelouch_24fps', 'zero_two_plugsuit_12fps', 'zoro'
+  'cyber_ta', 'starlight_witch', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'aria', 'brook', 'cc_24fps', 'draco', 'draco_24fps', 'franky', 'ghostshell', 'ghostshell_ghost', 'harry', 'hinata', 'ignis', 'jinbe', 'jinx', 'kallen_24fps', 'kaori', 'knight', 'korra', 'law', 'lucy_24fps', 'lucy_lounge_12fps', 'luffy_24fps', 'luffy_gear5_24fps', 'menhera', 'nami', 'nezuko', 'orbi_navy', 'orbi_pink', 'raven_24fps', 'rei_ayanami_24fps', 'robin', 'sanji', 'usopp', 'vesper', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_lelouch_24fps', 'zero_two_plugsuit_12fps', 'zoro'
 ];
 const SHIME_FRAME_ASSET_DIRS = new Set((() => {
   if (typeof require === 'function' && typeof __dirname === 'string') {
@@ -1006,7 +1017,7 @@ const SHIME_FRAME_ASSET_DIRS = new Set((() => {
 const findShell = findCompanion;
 
 const SHIPPED_CORE_ASSET_DIRS = new Set([
-  'antigravity', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'aria', 'cyra',
+  'antigravity', 'cyber_ta', 'starlight_witch', 'mentor_ta', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'aria', 'cyra',
   'ghostshell', 'ghostshell_ghost', 'hot_ta', 'ignis', 'kaori', 'knight',
   'orbi_navy', 'orbi_pink', 'pip', 'vesper', 'viper'
 ]);
@@ -1018,7 +1029,7 @@ const AVAILABLE_ASSET_DIRS = new Set((() => {
       const path = require('path');
       const repoRoot = path.join(__dirname, '..', '..', '..');
       const found = new Set(SHIPPED_CORE_ASSET_DIRS);
-      for (const rel of ['assets/characters', 'packs']) {
+      for (const rel of ['assets/characters', 'packs', 'packs/local_imported']) {
         const root = path.join(repoRoot, rel);
         if (fs.existsSync(root)) {
           for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
@@ -1036,19 +1047,24 @@ function isCompanionAssetAvailable(shellOrId) {
   const shell = (shellOrId && typeof shellOrId === 'object') ? shellOrId : findCompanion(shellOrId);
   if (!shell) return false;
   if (shell.id === 'toko_shimeji') return true;
-  const dir = String(shell.assetDir || '').trim().toLowerCase();
-  if (!dir) return false;
-  if (AVAILABLE_ASSET_DIRS.has(dir)) return true;
+  const rawDir = String(shell.assetDir || '').trim().toLowerCase();
+  if (!rawDir) return false;
+  const dir = resolvePhysicalCharDir(rawDir);
+  if (AVAILABLE_ASSET_DIRS.has(rawDir) || AVAILABLE_ASSET_DIRS.has(dir)) return true;
   if (typeof require === 'function' && typeof __dirname === 'string') {
     try {
       const fs = require('fs');
       const path = require('path');
       const repoRoot = path.join(__dirname, '..', '..', '..');
       if (
+        fs.existsSync(path.join(repoRoot, 'assets', 'characters', rawDir)) ||
         fs.existsSync(path.join(repoRoot, 'assets', 'characters', dir)) ||
+        fs.existsSync(path.join(repoRoot, 'packs', rawDir)) ||
         fs.existsSync(path.join(repoRoot, 'packs', dir)) ||
+        fs.existsSync(path.join(repoRoot, 'packs', 'local_imported', dir)) ||
         fs.existsSync(path.join(repoRoot, 'packs', String(shell.id || '').toLowerCase()))
       ) {
+        AVAILABLE_ASSET_DIRS.add(rawDir);
         AVAILABLE_ASSET_DIRS.add(dir);
         return true;
       }
@@ -1076,40 +1092,41 @@ function setAvailableAssetDirs(dirs) {
 }
 
 function hasShimeFrames(assetDir) {
-  return Boolean(assetDir && SHIME_FRAME_ASSET_DIRS.has(assetDir));
+  if (!assetDir) return false;
+  return SHIME_FRAME_ASSET_DIRS.has(assetDir) || SHIME_FRAME_ASSET_DIRS.has(resolvePhysicalCharDir(assetDir));
 }
 
 // Shimeji-frame characters whose Walk/Run play curated walk.gif/run.gif from the
 // strip locomotion pipeline (tools/build_strip_locomotion.py) instead of stepping
 // shime1/2/1/3. Other actions keep using their shime pose frames.
 const LOCOMOTION_GIF_ASSET_DIRS = new Set([
-  'antigravity_ta_24fps', 'antigravity_witch_24fps', 'brook', 'cc_24fps', 'draco', 'draco_24fps', 'franky', 'ghostshell', 'ghostshell_ghost', 'harry', 'hinata', 'ignis', 'jinbe', 'jinx', 'kallen_24fps', 'kaori', 'knight', 'korra', 'law', 'lucy_24fps', 'lucy_lounge_12fps', 'luffy_24fps', 'luffy_gear5_24fps', 'menhera',
+  'cyber_ta', 'starlight_witch', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'brook', 'cc_24fps', 'draco', 'draco_24fps', 'franky', 'ghostshell', 'ghostshell_ghost', 'harry', 'hinata', 'ignis', 'jinbe', 'jinx', 'kallen_24fps', 'kaori', 'knight', 'korra', 'law', 'lucy_24fps', 'lucy_lounge_12fps', 'luffy_24fps', 'luffy_gear5_24fps', 'menhera',
   'nami', 'nezuko', 'raven_24fps', 'rei_ayanami_24fps', 'robin', 'sanji', 'usopp', 'vesper', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_lelouch_24fps', 'zero_two_plugsuit_12fps', 'zoro'
 ]);
 const LOCOMOTION_GIFS = new Set(['walk.gif', 'run.gif']);
 
 function usesLocomotionGif(assetDir, fallbackGif) {
-  return Boolean(assetDir && LOCOMOTION_GIF_ASSET_DIRS.has(assetDir) && LOCOMOTION_GIFS.has(fallbackGif));
+  return Boolean(assetDir && (LOCOMOTION_GIF_ASSET_DIRS.has(assetDir) || LOCOMOTION_GIF_ASSET_DIRS.has(resolvePhysicalCharDir(assetDir))) && LOCOMOTION_GIFS.has(fallbackGif));
 }
 
 // True 24fps/12fps/8-12fps companions whose every action (idle, sit, climb, ceiling, jump, dragged, cheer, etc.)
 // ships a dedicated full-sequence GIF and should play those GIFs instead of static shime1..48 PNGs.
 const FULL_24FPS_GIF_ASSET_DIRS = new Set([
-  'antigravity_ta_24fps', 'antigravity_witch_24fps', 'cc_24fps', 'draco_24fps', 'ghostshell', 'ghostshell_ghost', 'kallen_24fps', 'knight', 'lucy_24fps', 'lucy_lounge_12fps', 'luffy_24fps', 'luffy_gear5_24fps', 'raven_24fps', 'rei_ayanami_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_lelouch_24fps', 'zero_two_plugsuit_12fps'
+  'cyber_ta', 'starlight_witch', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'cc_24fps', 'draco_24fps', 'ghostshell', 'ghostshell_ghost', 'kallen_24fps', 'knight', 'lucy_24fps', 'lucy_lounge_12fps', 'luffy_24fps', 'luffy_gear5_24fps', 'raven_24fps', 'rei_ayanami_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_lelouch_24fps', 'zero_two_plugsuit_12fps'
 ]);
 
 function usesFull24FpsGifs(assetDir) {
-  return Boolean(assetDir && FULL_24FPS_GIF_ASSET_DIRS.has(assetDir));
+  return Boolean(assetDir && (FULL_24FPS_GIF_ASSET_DIRS.has(assetDir) || FULL_24FPS_GIF_ASSET_DIRS.has(resolvePhysicalCharDir(assetDir))));
 }
 
 // Companions whose every action renders directly from lossless PNG sprite strips
 // (`sheets/<action>_strip.png` & segmented `sheets/<action>_strip_part1..3.png`).
 const FULL_24FPS_STRIP_ASSET_DIRS = new Set([
-  'antigravity_ta_24fps', 'antigravity_witch_24fps', 'cc_24fps', 'ghostshell', 'ghostshell_ghost', 'kallen_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'luffy_24fps', 'luffy_gear5_24fps', 'raven_24fps', 'rei_ayanami_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_lelouch_24fps', 'zero_two_plugsuit_12fps'
+  'cyber_ta', 'starlight_witch', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'cc_24fps', 'ghostshell', 'ghostshell_ghost', 'kallen_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'luffy_24fps', 'luffy_gear5_24fps', 'raven_24fps', 'rei_ayanami_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_lelouch_24fps', 'zero_two_plugsuit_12fps'
 ]);
 
 function uses24FpsSpriteStrips(assetDir) {
-  return Boolean(assetDir && FULL_24FPS_STRIP_ASSET_DIRS.has(assetDir));
+  return Boolean(assetDir && (FULL_24FPS_STRIP_ASSET_DIRS.has(assetDir) || FULL_24FPS_STRIP_ASSET_DIRS.has(resolvePhysicalCharDir(assetDir))));
 }
 
 // Companions whose PNG sprite strips are uniform 1x12 @ exact 12.00 FPS (`steps(12, end)` -> 109.090909%).

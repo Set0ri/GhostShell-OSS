@@ -205,6 +205,26 @@ impl PricingTable {
         Some(in_cost + out_cost)
     }
 
+    /// Calculate exact nano-USD cost using checked ceiling division arithmetic.
+    pub fn calculate_cost_nano(
+        &self,
+        model_id: &str,
+        input_tokens: u64,
+        output_tokens: u64,
+    ) -> Result<u128, BudgetError> {
+        let normalized = model_id.trim_start_matches("models/");
+        let rate = self
+            .rates
+            .get(model_id)
+            .or_else(|| self.rates.get(normalized))
+            .ok_or(BudgetError::InvalidAmount)?;
+        let in_rate_nano = (rate.input_per_m * NANO_USD_PER_USD as f64).round() as u64;
+        let out_rate_nano = (rate.output_per_m * NANO_USD_PER_USD as f64).round() as u64;
+        let in_cost = div_ceil_nano_usd(input_tokens, in_rate_nano)?;
+        let out_cost = div_ceil_nano_usd(output_tokens, out_rate_nano)?;
+        in_cost.checked_add(out_cost).ok_or(BudgetError::Overflow)
+    }
+
     /// Retrieve rate for a model.
     pub fn get_rate(&self, model_id: &str) -> Option<&ModelPricingRate> {
         let normalized = model_id.trim_start_matches("models/");
@@ -228,21 +248,269 @@ pub struct BudgetLedgerState {
     pub fallback_invocations: u64,
 }
 
-/// State of budget engine under mutex.
-struct BudgetInner {
-    hard_cap_usd: f64,
-    current_spend_usd: f64,
-    reservation_counter: u64,
-    active_reservations: HashMap<u64, SpendReservation>,
-    fallback_invocations: u64,
+pub const NANO_USD_PER_USD: u128 = 1_000_000_000;
+pub const TOKENS_PER_MILLION: u128 = 1_000_000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ReservationId(pub u64);
+
+impl fmt::Display for ReservationId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "res_{}", self.0)
+    }
 }
 
-/// Atomic Hard USD Budget Engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ReservationStatus {
+    Active,
+    PendingReconciliation,
+    Committed,
+    Refunded,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BudgetError {
+    CapExceeded {
+        cap_nano: u128,
+        current_spent_nano: u128,
+        requested_nano: u128,
+    },
+    ReservationNotFound(ReservationId),
+    AlreadyCommitted(ReservationId),
+    AlreadySettled(ReservationId),
+    Overflow,
+    InvalidAmount,
+}
+
+impl fmt::Display for BudgetError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CapExceeded {
+                cap_nano,
+                current_spent_nano,
+                requested_nano,
+            } => {
+                write!(
+                    f,
+                    "Hard nano-USD budget cap {} exceeded: spent {}, requested {}",
+                    cap_nano, current_spent_nano, requested_nano
+                )
+            }
+            Self::ReservationNotFound(id) => write!(f, "Reservation {} not found", id),
+            Self::AlreadyCommitted(id) => write!(f, "Reservation {} already committed", id),
+            Self::AlreadySettled(id) => write!(f, "Reservation {} already settled", id),
+            Self::Overflow => write!(f, "Arithmetic overflow in budget calculation"),
+            Self::InvalidAmount => write!(f, "Invalid amount for budget operation"),
+        }
+    }
+}
+
+impl std::error::Error for BudgetError {}
+
+/// Checked arithmetic for nano-USD token economics with ceiling division.
+pub fn div_ceil_nano_usd(tokens: u64, rate_nano_per_m: u64) -> Result<u128, BudgetError> {
+    let product = (tokens as u128)
+        .checked_mul(rate_nano_per_m as u128)
+        .ok_or(BudgetError::Overflow)?;
+    Ok(product.div_ceil(TOKENS_PER_MILLION))
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReservationRecord {
+    pub id: ReservationId,
+    pub session_id: String,
+    pub provider: String,
+    pub model: String,
+    pub reserved_nano: u128,
+    pub committed_nano: u128,
+    pub status: ReservationStatus,
+    pub timestamp_secs: u64,
+}
+
+/// Unified Single-Lock Budget Ledger with checked u128 nano-USD arithmetic.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UnifiedBudgetLedger {
+    pub hard_cap_nano: u128,
+    pub current_spent_nano: u128,
+    pub active_reserved_nano: u128,
+    pub reservation_seq: u64,
+    pub reservations: HashMap<ReservationId, ReservationRecord>,
+    pub fallback_invocations: u64,
+}
+
+impl UnifiedBudgetLedger {
+    pub fn new(hard_cap_nano: u128) -> Self {
+        Self {
+            hard_cap_nano,
+            current_spent_nano: 0,
+            active_reserved_nano: 0,
+            reservation_seq: 0,
+            reservations: HashMap::new(),
+            fallback_invocations: 0,
+        }
+    }
+
+    pub fn hard_cap_nano(&self) -> u128 {
+        self.hard_cap_nano
+    }
+
+    pub fn set_hard_cap_nano(&mut self, new_cap: u128) {
+        self.hard_cap_nano = new_cap;
+    }
+
+    pub fn current_spent_nano(&self) -> u128 {
+        self.current_spent_nano
+    }
+
+    pub fn fallback_invocations(&self) -> u64 {
+        self.fallback_invocations
+    }
+
+    /// Sum of all active or pending-reconciliation reservations (O(1)).
+    pub fn total_reserved_nano(&self) -> u128 {
+        self.active_reserved_nano
+    }
+
+    pub fn remaining_budget_nano(&self) -> u128 {
+        self.hard_cap_nano.saturating_sub(
+            self.current_spent_nano
+                .saturating_add(self.active_reserved_nano),
+        )
+    }
+
+    pub fn reserve(
+        &mut self,
+        session_id: &str,
+        max_cost_nano: u128,
+    ) -> Result<ReservationId, BudgetError> {
+        let total_res = self.active_reserved_nano;
+        let projected = self
+            .current_spent_nano
+            .checked_add(total_res)
+            .and_then(|sum| sum.checked_add(max_cost_nano))
+            .ok_or(BudgetError::Overflow)?;
+
+        if projected > self.hard_cap_nano {
+            self.fallback_invocations += 1;
+            return Err(BudgetError::CapExceeded {
+                cap_nano: self.hard_cap_nano,
+                current_spent_nano: self.current_spent_nano,
+                requested_nano: max_cost_nano,
+            });
+        }
+
+        self.reservation_seq += 1;
+        let id = ReservationId(self.reservation_seq);
+        let record = ReservationRecord {
+            id,
+            session_id: session_id.to_string(),
+            provider: String::new(),
+            model: String::new(),
+            reserved_nano: max_cost_nano,
+            committed_nano: 0,
+            status: ReservationStatus::Active,
+            timestamp_secs: 0,
+        };
+        self.active_reserved_nano = self.active_reserved_nano.saturating_add(max_cost_nano);
+        self.reservations.insert(id, record);
+        Ok(id)
+    }
+
+    pub fn commit(
+        &mut self,
+        res_id: ReservationId,
+        actual_cost_nano: u128,
+    ) -> Result<(), BudgetError> {
+        let record = self
+            .reservations
+            .get_mut(&res_id)
+            .ok_or(BudgetError::ReservationNotFound(res_id))?;
+
+        if record.status == ReservationStatus::Committed {
+            return Err(BudgetError::AlreadyCommitted(res_id));
+        }
+        if record.status == ReservationStatus::Refunded {
+            return Err(BudgetError::AlreadySettled(res_id));
+        }
+
+        let reserved = record.reserved_nano;
+        record.status = ReservationStatus::Committed;
+        record.committed_nano = actual_cost_nano;
+        record.reserved_nano = 0;
+        self.active_reserved_nano = self.active_reserved_nano.saturating_sub(reserved);
+
+        let remaining_reserved = self.active_reserved_nano;
+        let max_commit = reserved.max(
+            self.hard_cap_nano
+                .saturating_sub(self.current_spent_nano)
+                .saturating_sub(remaining_reserved),
+        );
+        let bounded = actual_cost_nano.min(max_commit);
+        if actual_cost_nano > bounded {
+            self.fallback_invocations += 1;
+        }
+        self.current_spent_nano = self.current_spent_nano.saturating_add(bounded);
+        Ok(())
+    }
+
+    /// Transitions an active reservation to `PendingReconciliation` on provider timeout / failure.
+    /// Retains the C_max reservation against the active budget cap.
+    pub fn reconcile_timeout(&mut self, res_id: ReservationId) -> Result<(), BudgetError> {
+        let record = self
+            .reservations
+            .get_mut(&res_id)
+            .ok_or(BudgetError::ReservationNotFound(res_id))?;
+
+        if record.status == ReservationStatus::Committed {
+            return Err(BudgetError::AlreadyCommitted(res_id));
+        }
+        if record.status == ReservationStatus::Refunded {
+            return Err(BudgetError::AlreadySettled(res_id));
+        }
+
+        record.status = ReservationStatus::PendingReconciliation;
+        Ok(())
+    }
+
+    /// Settle a pending or active reservation: commit actual cost if Some, or refund if None.
+    pub fn reconcile_settle(
+        &mut self,
+        res_id: ReservationId,
+        actual_cost_nano: Option<u128>,
+    ) -> Result<(), BudgetError> {
+        match actual_cost_nano {
+            Some(actual) => self.commit(res_id, actual),
+            None => {
+                let record = self
+                    .reservations
+                    .get_mut(&res_id)
+                    .ok_or(BudgetError::ReservationNotFound(res_id))?;
+                if record.status == ReservationStatus::Committed {
+                    return Err(BudgetError::AlreadyCommitted(res_id));
+                }
+                if record.status == ReservationStatus::Refunded {
+                    return Err(BudgetError::AlreadySettled(res_id));
+                }
+                let reserved = record.reserved_nano;
+                record.status = ReservationStatus::Refunded;
+                record.reserved_nano = 0;
+                self.active_reserved_nano = self.active_reserved_nano.saturating_sub(reserved);
+                Ok(())
+            }
+        }
+    }
+
+    pub fn refund(&mut self, res_id: ReservationId) -> Result<(), BudgetError> {
+        self.reconcile_settle(res_id, None)
+    }
+}
+
+/// Atomic Hard USD Budget Engine wrapping `UnifiedBudgetLedger` with checked nano-USD math.
 ///
 /// Guarantees ZERO paid token overshoot even under highly concurrent
 /// asynchronous queries across multiple companion shells.
 pub struct AtomicBudgetEngine {
-    inner: Mutex<BudgetInner>,
+    pub ledger_lock: Mutex<UnifiedBudgetLedger>,
     pub pricing_table: PricingTable,
 }
 
@@ -254,18 +522,13 @@ impl Default for AtomicBudgetEngine {
 
 impl AtomicBudgetEngine {
     pub fn new(hard_cap_usd: f64) -> Self {
+        let cap_nano = if hard_cap_usd.is_finite() && hard_cap_usd > 0.0 {
+            (hard_cap_usd * NANO_USD_PER_USD as f64).round() as u128
+        } else {
+            0
+        };
         Self {
-            inner: Mutex::new(BudgetInner {
-                hard_cap_usd: if hard_cap_usd.is_finite() {
-                    hard_cap_usd.max(0.0)
-                } else {
-                    0.0
-                },
-                current_spend_usd: 0.0,
-                reservation_counter: 0,
-                active_reservations: HashMap::new(),
-                fallback_invocations: 0,
-            }),
+            ledger_lock: Mutex::new(UnifiedBudgetLedger::new(cap_nano)),
             pricing_table: PricingTable::new(),
         }
     }
@@ -273,52 +536,37 @@ impl AtomicBudgetEngine {
     /// Set or update the hard budget cap in USD.
     pub fn set_hard_cap_usd(&self, new_cap: f64) {
         if new_cap.is_finite() {
-            let mut guard = self.inner.lock();
-            guard.hard_cap_usd = new_cap.max(0.0);
+            let cap_nano = (new_cap.max(0.0) * NANO_USD_PER_USD as f64).round() as u128;
+            self.ledger_lock.lock().set_hard_cap_nano(cap_nano);
         }
     }
 
     /// Get current hard budget cap in USD.
     pub fn hard_cap_usd(&self) -> f64 {
-        self.inner.lock().hard_cap_usd
+        self.ledger_lock.lock().hard_cap_nano() as f64 / NANO_USD_PER_USD as f64
     }
 
     /// Get total committed USD spend.
     pub fn current_spend_usd(&self) -> f64 {
-        self.inner.lock().current_spend_usd
+        self.ledger_lock.lock().current_spent_nano() as f64 / NANO_USD_PER_USD as f64
     }
 
     /// Get total currently reserved USD.
     pub fn total_reserved_usd(&self) -> f64 {
-        let guard = self.inner.lock();
-        guard
-            .active_reservations
-            .values()
-            .map(|r| r.reserved_usd)
-            .sum()
+        self.ledger_lock.lock().total_reserved_nano() as f64 / NANO_USD_PER_USD as f64
     }
 
     /// Remaining available budget before hitting hard cap.
     pub fn remaining_budget_usd(&self) -> f64 {
-        let guard = self.inner.lock();
-        let total_res: f64 = guard
-            .active_reservations
-            .values()
-            .map(|r| r.reserved_usd)
-            .sum();
-        (guard.hard_cap_usd - (guard.current_spend_usd + total_res)).max(0.0)
+        self.ledger_lock.lock().remaining_budget_nano() as f64 / NANO_USD_PER_USD as f64
     }
 
     /// Get count of fallback invocations triggered due to budget exhaustion.
     pub fn fallback_invocations(&self) -> u64 {
-        self.inner.lock().fallback_invocations
+        self.ledger_lock.lock().fallback_invocations()
     }
 
     /// Phase 1: Two-Phase Spend Reservation ($C_max lock).
-    ///
-    /// Evaluates `CurrentSpend + TotalReserved + Estimated <= HardCap`.
-    /// If it exceeds, immediately rejects with `BudgetExceededError` without mutating state.
-    /// If within budget, locks $C_max in `active_reservations`.
     pub fn reserve_spend(
         &self,
         estimated_usd: f64,
@@ -326,91 +574,158 @@ impl AtomicBudgetEngine {
         model: &str,
         timestamp_secs: u64,
     ) -> Result<SpendReservation, BudgetExceededError> {
-        let mut guard = self.inner.lock();
-        let total_reserved: f64 = guard
-            .active_reservations
-            .values()
-            .map(|r| r.reserved_usd)
-            .sum();
+        let mut guard = self.ledger_lock.lock();
+        let total_reserved_nano = guard.total_reserved_nano();
+        let total_reserved_usd = total_reserved_nano as f64 / NANO_USD_PER_USD as f64;
+        let hard_cap_usd = guard.hard_cap_nano as f64 / NANO_USD_PER_USD as f64;
+        let current_spend_usd = guard.current_spent_nano as f64 / NANO_USD_PER_USD as f64;
+
         if !estimated_usd.is_finite() || estimated_usd < 0.0 {
             guard.fallback_invocations += 1;
             return Err(BudgetExceededError {
-                hard_cap_usd: guard.hard_cap_usd,
-                current_spend_usd: guard.current_spend_usd,
-                active_reservations_usd: total_reserved,
+                hard_cap_usd,
+                current_spend_usd,
+                active_reservations_usd: total_reserved_usd,
                 requested_usd: estimated_usd,
                 message: "Requested USD spend must be finite and non-negative.".to_string(),
             });
         }
-        let projected = guard.current_spend_usd + total_reserved + estimated_usd;
 
-        if projected > guard.hard_cap_usd {
+        let estimated_nano = (estimated_usd * NANO_USD_PER_USD as f64).round() as u128;
+        let projected = guard
+            .current_spent_nano
+            .checked_add(total_reserved_nano)
+            .and_then(|s| s.checked_add(estimated_nano));
+
+        if projected.is_none() || projected.unwrap() > guard.hard_cap_nano {
             guard.fallback_invocations += 1;
             return Err(BudgetExceededError {
-                hard_cap_usd: guard.hard_cap_usd,
-                current_spend_usd: guard.current_spend_usd,
-                active_reservations_usd: total_reserved,
+                hard_cap_usd,
+                current_spend_usd,
+                active_reservations_usd: total_reserved_usd,
                 requested_usd: estimated_usd,
                 message: format!(
                     "Hard USD Budget Cap of ${:.2} reached. Current spend: ${:.4}, Reserved: ${:.4}, Requested: ${:.4}.",
-                    guard.hard_cap_usd, guard.current_spend_usd, total_reserved, estimated_usd
+                    hard_cap_usd, current_spend_usd, total_reserved_usd, estimated_usd
                 ),
             });
         }
 
-        guard.reservation_counter += 1;
-        let res = SpendReservation {
-            reservation_id: guard.reservation_counter,
+        guard.reservation_seq += 1;
+        let id = ReservationId(guard.reservation_seq);
+        let record = ReservationRecord {
+            id,
+            session_id: format!("{}_{}", provider, model),
+            provider: provider.to_string(),
+            model: model.to_string(),
+            reserved_nano: estimated_nano,
+            committed_nano: 0,
+            status: ReservationStatus::Active,
+            timestamp_secs,
+        };
+        guard.active_reserved_nano = guard.active_reserved_nano.saturating_add(estimated_nano);
+        guard.reservations.insert(id, record);
+
+        Ok(SpendReservation {
+            reservation_id: id.0,
             reserved_usd: estimated_usd,
             provider: provider.to_string(),
             model: model.to_string(),
             timestamp_secs,
-        };
-        guard
-            .active_reservations
-            .insert(res.reservation_id, res.clone());
-        Ok(res)
+        })
     }
 
     /// Phase 2: Commit actual spend.
-    ///
-    /// Removes reservation, commits `actual_usd` to `current_spend_usd` (clamping any
-    /// unreserved overage so `current_spend_usd` never silently overshoots `hard_cap_usd`),
-    /// and automatically refunds any unused remainder `(reserved_usd - actual_usd)`.
     pub fn commit_spend(&self, reservation_id: u64, actual_usd: f64) -> Result<(), String> {
-        let mut guard = self.inner.lock();
-        if let Some(res) = guard.active_reservations.remove(&reservation_id) {
-            let sanitized = if actual_usd.is_finite() {
-                actual_usd.max(0.0)
-            } else {
-                res.reserved_usd
-            };
-            let remaining_reserved: f64 = guard
-                .active_reservations
-                .values()
-                .map(|r| r.reserved_usd)
-                .sum();
-            let max_allowed = res
-                .reserved_usd
-                .max((guard.hard_cap_usd - guard.current_spend_usd - remaining_reserved).max(0.0));
-            let bounded = sanitized.min(max_allowed);
-            if sanitized > bounded + 1e-12 {
-                guard.fallback_invocations += 1;
-            }
-            guard.current_spend_usd += bounded;
-            Ok(())
-        } else {
-            Err(format!(
+        let mut guard = self.ledger_lock.lock();
+        let res_id = ReservationId(reservation_id);
+        let record = guard
+            .reservations
+            .get_mut(&res_id)
+            .ok_or_else(|| format!("Unknown or already committed reservation ID {}", reservation_id))?;
+
+        if record.status != ReservationStatus::Active
+            && record.status != ReservationStatus::PendingReconciliation
+        {
+            return Err(format!(
                 "Unknown or already committed reservation ID {}",
                 reservation_id
-            ))
+            ));
         }
+
+        let reserved_nano = record.reserved_nano;
+        let actual_nano = if actual_usd.is_finite() && actual_usd >= 0.0 {
+            (actual_usd * NANO_USD_PER_USD as f64).round() as u128
+        } else {
+            reserved_nano
+        };
+
+        record.status = ReservationStatus::Committed;
+        record.committed_nano = actual_nano;
+        record.reserved_nano = 0;
+        guard.active_reserved_nano = guard.active_reserved_nano.saturating_sub(reserved_nano);
+
+        let remaining_reserved = guard.active_reserved_nano;
+        let max_allowed = reserved_nano.max(
+            guard
+                .hard_cap_nano
+                .saturating_sub(guard.current_spent_nano)
+                .saturating_sub(remaining_reserved),
+        );
+        let bounded = actual_nano.min(max_allowed);
+        if actual_nano > bounded {
+            guard.fallback_invocations += 1;
+        }
+        guard.current_spent_nano = guard.current_spent_nano.saturating_add(bounded);
+        Ok(())
     }
 
-    /// Refund a reservation completely (e.g. on network failure or cancelled request).
+    /// Refund a reservation completely.
     pub fn refund_reservation(&self, reservation_id: u64) -> bool {
-        let mut guard = self.inner.lock();
-        guard.active_reservations.remove(&reservation_id).is_some()
+        let mut guard = self.ledger_lock.lock();
+        let res_id = ReservationId(reservation_id);
+        if let Some(record) = guard.reservations.get_mut(&res_id) {
+            if record.status == ReservationStatus::Active
+                || record.status == ReservationStatus::PendingReconciliation
+            {
+                let reserved = record.reserved_nano;
+                record.status = ReservationStatus::Refunded;
+                record.reserved_nano = 0;
+                guard.active_reserved_nano = guard.active_reserved_nano.saturating_sub(reserved);
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn reserve_nano(
+        &self,
+        session_id: &str,
+        max_cost_nano: u128,
+    ) -> Result<ReservationId, BudgetError> {
+        self.ledger_lock.lock().reserve(session_id, max_cost_nano)
+    }
+
+    pub fn commit_nano(
+        &self,
+        res_id: ReservationId,
+        actual_cost_nano: u128,
+    ) -> Result<(), BudgetError> {
+        self.ledger_lock.lock().commit(res_id, actual_cost_nano)
+    }
+
+    pub fn reconcile_timeout(&self, res_id: ReservationId) -> Result<(), BudgetError> {
+        self.ledger_lock.lock().reconcile_timeout(res_id)
+    }
+
+    pub fn reconcile_settle(
+        &self,
+        res_id: ReservationId,
+        actual_cost_nano: Option<u128>,
+    ) -> Result<(), BudgetError> {
+        self.ledger_lock
+            .lock()
+            .reconcile_settle(res_id, actual_cost_nano)
     }
 
     /// Convenience wrapper: executes a two-phase spend reservation.
@@ -435,41 +750,48 @@ impl AtomicBudgetEngine {
 
     /// Export durable ledger state for persistence across process restarts.
     pub fn export_state(&self) -> BudgetLedgerState {
-        let guard = self.inner.lock();
+        let guard = self.ledger_lock.lock();
         BudgetLedgerState {
-            hard_cap_usd: guard.hard_cap_usd,
-            current_spend_usd: guard.current_spend_usd,
-            reservation_counter: guard.reservation_counter,
+            hard_cap_usd: guard.hard_cap_nano as f64 / NANO_USD_PER_USD as f64,
+            current_spend_usd: guard.current_spent_nano as f64 / NANO_USD_PER_USD as f64,
+            reservation_counter: guard.reservation_seq,
             fallback_invocations: guard.fallback_invocations,
         }
     }
 
     /// Import durable ledger state on startup.
     pub fn import_state(&self, state: BudgetLedgerState) {
-        let mut guard = self.inner.lock();
+        let mut guard = self.ledger_lock.lock();
         if state.hard_cap_usd.is_finite() {
-            guard.hard_cap_usd = state.hard_cap_usd.max(0.0);
+            guard.hard_cap_nano =
+                (state.hard_cap_usd.max(0.0) * NANO_USD_PER_USD as f64).round() as u128;
         }
         if state.current_spend_usd.is_finite() {
-            guard.current_spend_usd = state.current_spend_usd.max(0.0);
+            guard.current_spent_nano =
+                (state.current_spend_usd.max(0.0) * NANO_USD_PER_USD as f64).round() as u128;
         }
-        guard.reservation_counter = state.reservation_counter;
+        guard.reservation_seq = state.reservation_counter;
         guard.fallback_invocations = state.fallback_invocations;
     }
 
     /// Generate snapshot of all active reservations as WAL escrow entries.
     pub fn export_escrow_entries(&self) -> Vec<BudgetEscrowEntry> {
-        let guard = self.inner.lock();
+        let guard = self.ledger_lock.lock();
         guard
-            .active_reservations
+            .reservations
             .values()
+            .filter(|r| {
+                r.status == ReservationStatus::Active
+                    || r.status == ReservationStatus::PendingReconciliation
+            })
             .map(|r| BudgetEscrowEntry {
-                reservation_id: r.reservation_id,
+                reservation_id: r.id.0,
                 provider: r.provider.clone(),
                 model: r.model.clone(),
-                reserved_usd: r.reserved_usd,
-                committed_usd: 0.0,
-                is_settled: false,
+                reserved_usd: r.reserved_nano as f64 / NANO_USD_PER_USD as f64,
+                committed_usd: r.committed_nano as f64 / NANO_USD_PER_USD as f64,
+                is_settled: r.status == ReservationStatus::Committed
+                    || r.status == ReservationStatus::Refunded,
             })
             .collect()
     }
@@ -529,5 +851,58 @@ mod tests {
             .unwrap();
         let expected = (1000.0 / 1e6 * 0.075) + (500.0 / 1e6 * 0.30);
         assert!((cost - expected).abs() < 1e-8);
+    }
+
+    #[test]
+    fn test_div_ceil_nano_usd_arithmetic_and_overflow() {
+        // 1,000,000 tokens at $0.15/1M (150_000_000 nano-USD) -> exactly 150_000_000 nano-USD
+        let cost = div_ceil_nano_usd(1_000_000, 150_000_000).unwrap();
+        assert_eq!(cost, 150_000_000);
+
+        // 1 token at 1 nano-USD per 1M -> ceil(1/1M) = 1 nano-USD
+        let min_cost = div_ceil_nano_usd(1, 1).unwrap();
+        assert_eq!(min_cost, 1);
+
+        // Ceiling division test: 3 tokens at 100 nano-USD/1M = 300 / 1_000_000 -> 1 nano-USD
+        let ceil_cost = div_ceil_nano_usd(3, 100).unwrap();
+        assert_eq!(ceil_cost, 1);
+
+        // Large u64 tokens calculation without overflow
+        let max_cost = div_ceil_nano_usd(u64::MAX, u64::MAX).unwrap();
+        assert!(max_cost > 0);
+    }
+
+    #[test]
+    fn test_unified_budget_ledger_lifecycle_and_timeout_reconciliation() {
+        // Cap of 100_000_000 nano-USD ($0.10)
+        let mut ledger = UnifiedBudgetLedger::new(100_000_000);
+
+        // Reserve 40_000_000 nano-USD ($0.04)
+        let r1 = ledger.reserve("session_alpha", 40_000_000).unwrap();
+        assert_eq!(ledger.total_reserved_nano(), 40_000_000);
+        assert_eq!(ledger.remaining_budget_nano(), 60_000_000);
+
+        // Provider timeout occurs -> hold C_max in pending reconciliation
+        ledger.reconcile_timeout(r1).unwrap();
+        // Crucial verification: timeout reservation STILL holds C_max against cap!
+        assert_eq!(ledger.total_reserved_nano(), 40_000_000);
+        assert_eq!(ledger.remaining_budget_nano(), 60_000_000);
+
+        // Settle reconciliation with actual cost of 32_000_000 nano-USD
+        ledger.reconcile_settle(r1, Some(32_000_000)).unwrap();
+        assert_eq!(ledger.current_spent_nano(), 32_000_000);
+        assert_eq!(ledger.total_reserved_nano(), 0);
+        assert_eq!(ledger.remaining_budget_nano(), 68_000_000);
+
+        // Reserve another call that exceeds remaining cap
+        let over_err = ledger.reserve("session_beta", 70_000_000);
+        assert!(matches!(over_err, Err(BudgetError::CapExceeded { .. })));
+
+        // Reserve and cancel/refund with None
+        let r2 = ledger.reserve("session_gamma", 20_000_000).unwrap();
+        assert_eq!(ledger.total_reserved_nano(), 20_000_000);
+        ledger.reconcile_settle(r2, None).unwrap();
+        assert_eq!(ledger.total_reserved_nano(), 0);
+        assert_eq!(ledger.current_spent_nano(), 32_000_000);
     }
 }

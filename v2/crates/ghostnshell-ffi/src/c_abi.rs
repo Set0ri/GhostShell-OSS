@@ -377,19 +377,19 @@ pub unsafe extern "C" fn ghostnshell_budget_refund(
 // Milestone M4: Swarm Behaviors C-ABI
 // =========================================================================
 
-/// Trigger synchronized paired duel between Harry & Draco.
+/// Trigger synchronized paired duel between rivals.
 #[no_mangle]
 pub unsafe extern "C" fn ghostnshell_swarm_trigger_duel(
     engine: *mut SharedGhostEngine,
-    harry_id: u32,
-    draco_id: u32,
+    actor_id: u32,
+    partner_id: u32,
     action_ptr: *const std::os::raw::c_char,
 ) -> i32 {
     if let Some(engine) = engine.as_mut() {
         if !action_ptr.is_null() {
             let action = std::ffi::CStr::from_ptr(action_ptr).to_string_lossy();
             if engine
-                .trigger_harry_draco_duel(harry_id, draco_id, &action)
+                .trigger_wand_duel(actor_id, partner_id, &action)
                 .is_some()
             {
                 return 1;
@@ -399,15 +399,15 @@ pub unsafe extern "C" fn ghostnshell_swarm_trigger_duel(
     0
 }
 
-/// Advance Harry & Draco couple stage (returns stage index 0..7).
+/// Advance rival couple stage (returns stage index 0..7).
 #[no_mangle]
 pub unsafe extern "C" fn ghostnshell_swarm_advance_couple_stage(
     engine: *mut SharedGhostEngine,
-    harry_id: u32,
-    draco_id: u32,
+    actor_id: u32,
+    partner_id: u32,
 ) -> i32 {
     if let Some(engine) = engine.as_mut() {
-        let (idx, _name) = engine.advance_harry_draco_couple_stage(harry_id, draco_id);
+        let (idx, _name) = engine.advance_rival_couple_stage(actor_id, partner_id);
         idx as i32
     } else {
         0

@@ -11,12 +11,16 @@ This authoritative architecture document specifies the end-to-end dataflow, stat
 
 ```mermaid
 flowchart TB
-    subgraph CanonicalAssets["Shared Canonical Asset Tree (/assets/)"]
-        CHARS["characters/ (16 Core Companions)\nghostshell, ghostshell_ghost, aria, kaori,\nvesper, ignis, orbi_pink/navy, pip, cyra, viper,\nhot_ta, antigravity, 24fps strips, knight"]
+    subgraph CanonicalAssets["Shared Canonical Asset Tree (/assets/ & /packs/)"]
+        CHARS["assets/characters/ (18 Tier-A CC-BY-4.0 Core Shells)\nghostshell, ghostshell_ghost, aria, kaori, vesper, ignis,\norbi_pink/navy, pip, cyra, viper, mentor_ta, antigravity,\ncyber_ta, starlight_witch, knight, cosmic_singularity, custom_holo_core\n+ packs/local_imported/ (50 Tier-B Ported Shells)"]
         TEXTURES["textures/\n#1 Thermoptic Weave\n#4 Satin Damascus Titanium"]
         BRAND["brand/final_exo_hood/\nMaster SVGs & Colorways"]
         RECIPES["recipes/eat_popcorn/\nDynamic Prop Overlays"]
         PROV["PROVENANCE.json\nCC-BY-4.0 Attribution & Hashes"]
+    end
+
+    subgraph Workbench["Live Browser Workbench (http://127.0.0.1:4173)"]
+        RIG_SERVER["v2/apps/shell_ui_rig/server.js\nProxy to host_bridge + Progressive M1-M6 Checkpoints"]
     end
 
     subgraph Stack1["GhostShell 1.0 Production Stack"]
@@ -523,16 +527,19 @@ fun calculateVisualMetrics(bitmap: Bitmap): VisualMetrics {
 
 ---
 
-## 4. Shared Canonical Asset & BYO Pack Architecture
+## 4. Shared Canonical Asset & Two-Tier BYO Pack Architecture
 
-GhostShell eliminates redundant asset duplicates across Desktop and Android by establishing a single canonical `/assets/` directory at the repository root.
+GhostShell eliminates redundant asset duplicates across Desktop and Android by establishing a single canonical `/assets/` directory at the repository root alongside a two-tier shell architecture:
+
+- **Tier A (Public Repo `assets/characters/<clean_slug>/`)**: 18 verified first-party original/procedural CC-BY-4.0 shells (`antigravity`, `aria`, `cyber_ta`, `cyra`, `ghostshell`, `ghostshell_ghost`, `ignis`, `kaori`, `knight`, `mentor_ta`, `orbi_navy`, `orbi_pink`, `pip`, `starlight_witch`, `vesper`, `viper`, plus 2 procedural shells `cosmic_singularity`, `custom_holo_core`). Each has clean IDs, a `shell.toml` manifest, backward-compatibility alias in `normalize_shell_id`, and CC-BY-4.0 attribution in `PROVENANCE.json`.
+- **Tier B (Local Migration CLI & Gitignored Runtime Pack)**: `tools/migrate_local_shells.py` ports all 50 remaining shells with 100% cleaned-up, IP-clean canonical names & `shell.toml` manifests (0 raw franchise names, 0 `_24fps`/`_12fps` suffixes) into the gitignored `packs/local_imported/` runtime pack mounted by `assets.rs`. All 68 cleaned shells run locally on Desktop & Android while `GhostShell-oss-release` Git stays 100% clean under `verify_hygiene.py --strict` (< 105 MB).
 
 ### 4.1 Canonical Root `/assets/` Directory Layout & Provenance
 
 ```
 assets/
-├── characters/                # Exact 16 Physical Core Companion Directories
-│   ├── ghostshell/            # Primary mech shell (strips, GIFs, 1K portrait, hook.json)
+├── characters/                # 16 Physical Core First-Party CC-BY-4.0 Directories (+2 Procedural)
+│   ├── ghostshell/            # Primary mech shell (strips, GIFs, 1K portrait, hook.json, shell.toml)
 │   ├── ghostshell_ghost/      # Unbound spirit pilot companion (deploy/eject morph partner)
 │   ├── aria/                  # Aria companion
 │   ├── kaori/                 # Kaori companion
@@ -543,10 +550,10 @@ assets/
 │   ├── pip/                   # Pip companion
 │   ├── cyra/                  # Cyra companion
 │   ├── viper/                 # Viper companion
-│   ├── hot_ta/                # Hot TA companion
+│   ├── mentor_ta/             # Mentor TA companion (cleaned from hot_ta)
 │   ├── antigravity/           # Antigravity companion
-│   ├── antigravity_ta_24fps/  # 24fps cinema strip companion
-│   ├── antigravity_witch_24fps/# 24fps witch cinema strip companion
+│   ├── cyber_ta/              # Cyber TA companion (cleaned from antigravity_ta_24fps)
+│   ├── starlight_witch/       # Starlight Witch companion (cleaned from antigravity_witch_24fps)
 │   └── knight/                # Knight companion
 ├── textures/                  # Materiality Texture Maps
 │   ├── satin_damascus.jpg     # Material #4 Satin Damascus Titanium map
@@ -558,7 +565,7 @@ assets/
 └── PROVENANCE.json            # CC-BY-4.0 Licensing Manifest, Author Set0ri & SHA-256 Hashes
 ```
 
-#### Core Companion Roster Specification (Exact 16 Core Shells)
+#### Core Companion Roster Specification (Tier-A CC-BY-4.0 Shells)
 
 | Slug | Canonical Name | Behavioral Archetype | Delivery Formats | Visual Architecture & Persona |
 |---|---|---|---|---|
@@ -573,11 +580,13 @@ assets/
 | `pip` | **Pip** | `TimidCurious` | Multi-pose PNGs, GIFs | Petite wisp companion that peeks shyly from behind window borders and cowers on drag. |
 | `cyra` | **Cyra** | `DynamicRusher` | Multi-pose PNGs, GIFs | Cyberpunk vanguard warrior woman with bronze skin, platinum braid, and cyan cyber-arm. |
 | `viper` | **Viper** | `AloofConfident` | Multi-pose PNGs, GIFs | Tactical covert operative with venom-green optics, silenced sidearm, and stealth crawl. |
-| `hot_ta` | **Hot TA** | `Hyperactive` | Multi-pose PNGs, GIFs | Playful teaching assistant with cute glasses, clipboards, and enthusiastic grading stamps. |
+| `mentor_ta` | **Mentor TA** | `Hyperactive` | Multi-pose PNGs, GIFs | Academic mentor teaching assistant with glasses, clipboards, and grading stamps. |
 | `antigravity` | **Antigravity** | `CosmicFloat` | 24fps strips, GIFs, 1K portrait | Zero-G floating companion with floating orbital halo and starlight particle mist. |
-| `antigravity_ta_24fps` | **Cyber TA 24fps** | `AloofConfident` | 34x24fps horizontal strips | True 24fps Cyberpunk teaching assistant in dark cargo overalls and cyber sneakers. |
-| `antigravity_witch_24fps`| **Witch TA 24fps** | `ChibiCelebrator` | 24fps horizontal strips | 24fps magical academia witch with floating star wand and spellbook floating glide. |
+| `cyber_ta` | **Cyber TA** | `AloofConfident` | 34x24fps horizontal strips | True 24fps Cyberpunk teaching assistant in dark cargo overalls and cyber sneakers. |
+| `starlight_witch` | **Starlight Witch** | `ChibiCelebrator` | 24fps horizontal strips | 24fps magical academia witch with floating star wand and spellbook floating glide. |
 | `knight` | **Retro Knight** | `StoicWanderer` | Multi-pose PNGs, vector rig | Pixelated chivalric knight with silver plate armor, kite shield, and dignified salute. |
+| `cosmic_singularity` | **Cosmic Core** | `CosmicFloat` | Procedural Vector Rig | Parametric procedural energy singularity with orbital accretion rings. |
+| `custom_holo_core` | **Holo Core** | `MethodicalNavigator` | Procedural Vector Rig | Parametric holographic prism core with reactive vector nodes. |
 
 - **Open Source Licensing**: Code is licensed under MIT; assets are licensed under CC-BY-4.0.
 - **Provenance Manifest (`/assets/PROVENANCE.json`)**: Details asset origin, licensing, author (`Set0ri`), and cryptographic SHA-256 hashes across all tracked bitmaps, strips, and vector files.
@@ -697,10 +706,27 @@ pub enum PackImportError {
 - **Checksum Verification**: Validates file integrity against computed SHA-256 hashes before unpacking.
 
 ---
-## 5. Single Authoritative Tick, `PerformanceConfig` & Observer Mode
+## 5. Single Authoritative Tick, SPSC Triple-Buffer Datapath & Observer Mode
 
-To guarantee butter-smooth physics with zero double-integration when both the transparent desktop overlay (`overlay.html`) and Control Hub (`index.html`) are open simultaneously:
+To guarantee butter-smooth physics with zero double-integration and tear-free lockless rendering between Rust engine and platform hosts:
 
+### 5.1 SPSC Triple-Buffer Datapath & JNI Concurrency Hardening (`ghostnshell-ffi`, `NativeEngine.kt`)
+1. **DirectByteBuffer Endianness & Isolation**:
+   - `NativeEngine.kt` allocates `DirectByteBuffer` with `.order(ByteOrder.nativeOrder())` (preventing Big-Endian JVM corruption) and never exposes or slices the raw buffer outside the consumer lease.
+2. **Pre-Try Consumer Lease & RAII Guard**:
+   - In Kotlin, consumer leases are acquired before `try`:
+     ```kotlin
+     val slot = nativeBeginSnapshotRead(h)
+     if (slot !in 0..2) throw IllegalStateException("Snapshot lease rejected: $slot")
+     try { /* read exclusively [slot * 16384 .. (slot + 1) * 16384) */ } finally { nativeEndSnapshotRead(h) }
+     ```
+   - In `jni_bindings.rs`, `nativeBeginSnapshotRead` acquires `consumer_leased.compare_exchange(false, true, Acquire, Relaxed)` wrapped in a scoped RAII `LeaseAcquireGuard` whose `Drop` executes `entry.poisoned.store(true, SeqCst)` FIRST and `entry.consumer_leased.store(false, Release)` SECOND.
+3. **Producer State & Tear-Free Destruction**:
+   - `ProducerState` is guarded by `producer_lock: parking_lot::Mutex<ProducerState>`. `nativeDestroy` (asserted on `MainLooper` with `consumer_leased == false`) executes `prod.pool.take()` under `producer_lock`, cleanly releasing memory without use-after-free (UAF).
+4. **`host_bridge` HTTP Supervisor & Auth**:
+   - Generates 64-hex CSPRNG bearer token (`GHOSTSHELL_BRIDGE_TOKEN`), binds loopback `127.0.0.1:<port>` emitted to stderr, caps concurrency (`MAX_CONCURRENT_HTTP = 8`), enforces 10s timeouts, 16 MiB payload caps, and loopback `Host`/`Origin` validation.
+
+### 5.2 Authoritative Overlay Tick & Performance Modes
 1. **Overlay Presence Broadcast (`v2/apps/desktop/main.js` & `preload.js`)**:
    - `main.js` tracks `overlayWindow` lifecycle (`show`, `hide`, `closed`) and broadcasts both `ghost:overlay-status` and `ghost:overlay-state` (`{ active, overlayActive, visible, workArea }`) to Control Hub renderers via `ghostHost.onOverlayStatus(...)` / `ghostHost.onOverlayState(...)`, also queryable via `ghostHost.getOverlayState()` and `ghostHost.getHalInfo()`.
 2. **Authoritative Overlay Tick & Fixed-Timestep Physics Accumulator (`v2/apps/desktop/renderer/js/overlay_runtime.js`)**:
@@ -754,20 +780,38 @@ stateDiagram-v2
 ### 7.1 Five Unified Runtime Formats (`crates/ghostnshell-anim/` & `pipelines/ghostnshell_pipeline/`)
 1. **`Gif` (`gif_pipeline.py`)**: Animated GIF89a with transparent disposal, float-preserving delay dithering, and `<stem>.hook.json` sidecar emission.
 2. **`Strip1xN` (`strip_1xn_pipeline.py`)**: Horizontal sprite sheet ($N \times 256\text{px}$) with deterministic foot ground-anchor alignment at $Y = 236\text{px}$ and `<stem>.hook.json` sidecar emission.
-3. **`Cel24Fps` (`cel_24fps_pipeline.py`)**: High-fluidity 24-frame cel animations (`draco_24fps`, `antigravity_ta_24fps`, `korra`) with `<stem>_24fps.hook.json` sidecar emission.
+3. **`Cel24Fps` (`cel_24fps_pipeline.py`)**: High-fluidity 24-frame cel animations (`cyber_ta`, `starlight_witch`, `mentor_ta`) with `<stem>_24fps.hook.json` sidecar emission.
    - **Exact `24.000 fps` GIF89a Error-Diffusion Dithering (`formats.py::dither_gif_delays_cs`)**: Because GIF89a stores frame delays in $10\text{ms}$ centiseconds, naive rounding of $41.667\text{ms}$ yields $4\text{cs}$ ($25.0\text{fps}$). `GifPipeline.save` preserves fractional float delays (`1000.0 / 24.0 = 41.6667ms`) and passes `delays_ms` into `dither_gif_delays_cs(delays_ms)`, emitting the repeating 6-frame cadence `[4, 4, 4, 4, 4, 5]cs` (`[40, 40, 40, 40, 40, 50]ms` = $250\text{ms}$ per 6 frames = **exact `24.000 fps`** with zero cumulative drift), while sub-millisecond strip metadata retains `[41, 42, 42]ms` ($125\text{ms}$ per 3 frames = `24.000 fps`).
-4. **`Atlas6x6` (`atlas_6x6_pipeline.py`)**: $6 \times 6$ packed 36-frame grid (`menhera`) with `visual_hook` metadata embedded in `<stem>.json`.
+4. **`Atlas6x6` (`atlas_6x6_pipeline.py`)**: $6 \times 6$ packed 36-frame grid with `visual_hook` metadata embedded in `<stem>.json`.
 5. **`VectorRig` (`vector_rig_pipeline.py`)**: Zero-bitmap parametric `rig.json` skeletal/orbital/humanoid nodes rendered live on `<canvas class="companion-rig-canvas">` (`cosmic_singularity`, `custom_holo_core`, and humanoid `vector_knight` preset).
 
-### 7.2 Dual-Directory 50-Shell Asset Resolution & Non-Destructive Prop Overlays
-- `platform_hal.js` and `host_runtime.rs` resolve sprites across canonical `assets/characters/` and user-installed `packs/` (with reciprocal resolution for 1.0 and 2.0 hosts, classic `shime1..48.png` multi-pose frame stepping for Shimeji shells, procedural vector rigs for `cosmic_singularity` and `custom_holo_core`, and isolated `<userData>/studio_shells` bundles for custom Studio uploads).
+### 7.2 Studio Pipeline, Secondary Motion & Mandatory Base-Animation Rule (`ghostnshell-anim`)
+GhostShell 2.0 incorporates the deterministic sprite synthesis core directly into `v2/crates/ghostnshell-anim/src/` (feature `studio-pipeline`, exposed via `studio.*` JSON-RPC):
+1. **Calibration Grid & Prompt Synthesis (`prompt_builder.rs`)**:
+   - Emits ComfyUI/LLM prompts featuring the `[4x4_GREEN_GRID_LOCK]` `#00FF00/#00BC00/#009800` RGBA boundary lock with 4-view turnaround generation and loopback endpoint protection (`LoopbackEndpointGuard` binding literal `127.0.0.1:<port>`, zero redirects, zero proxy traversal).
+2. **18-Joint Pose Mapper (`pose_mapper.rs`)**:
+   - 2-pass Chamfer/EDT medial-axis ridge + silhouette landmark solver constructing `SpriteSkeleton2D` (`Crown..AnkleR`) with independent planted-sole pins locked to `FLOOR_Y = 236`.
+3. **Similarity MLS & 5-Zone Harmonic Secondary Motion (`secondary_motion.rs`)**:
+   - Similarity Moving Least Squares (MLS) with 5-zone harmonic deformation:
+     - *Zone 1 (Head)*: Pure SE(2) rigid rotation around Neck anchor (0% shear).
+     - *Zone 2 (Thorax)*: Harmonic breathing lift and sternal compression.
+     - *Zone 3 (Shoulders/Arms)*: Natural counter-pendulum angular swings.
+     - *Zone 4 (Leg IK)*: Planted-sole locking with exactly `0.00px` floor drift.
+     - *Zone 5 (Hair/Hem)*: Traveling wave harmonic ripple with rigid prop buoys.
+   - Premultiplied alpha bilinear interpolation (`premul_remap_rgba`) prevents dark alpha edge fringes.
+4. **Mandatory Base-Animation Rule (`DualTrackShowcase`)**:
+   - In accordance with the AGENTS.md base-animation rule, whenever secondary-motion transforms are showcased, previewed, or compared in UI screens or demonstration videos, the raw base zero-motion animation MUST be displayed alongside the transformed version.
+   - `DualTrackShowcase` cryptographically verifies SHA-256 bit-identity of `raw_base_cels` against unmodified input cels before rendering.
+
+### 7.3 Dual-Directory 68-Shell Asset Resolution & Non-Destructive Prop Overlays
+- `platform_hal.js` and `host_runtime.rs` resolve sprites across canonical `assets/characters/` (18 Tier-A clean shells) and user-installed `packs/local_imported/` (50 Tier-B shells), with reciprocal resolution for 1.0 and 2.0 hosts.
 - **Bidirectional Reciprocal Candidate Lookups (`SpriteAssetRenderer.kt` & `rpc_client.js`)**:
-  - Automatically resolves base character queries (`luffy`, `draco`, `antigravity`, `rei_ayanami`) to their 24fps cinema strip directories (`luffy_24fps`, `draco_24fps`, `antigravity_ta_24fps`, `antigravity_witch_24fps`, `rei_ayanami_24fps`), and reciprocal fallbacks from 24fps requests to base/canonical directories.
-  - Normalizes canonical aliases (`toko` / `toko_shimeji` -> `aria`, `zero_two` -> `zerotwo`, `menhera_chan` -> `menhera`, `retro_knight` -> `knight`, `draco_female` / `slytherin_heiress` -> `draco_24fps`, `rei` -> `rei_ayanami_24fps`, `ta` -> `antigravity_ta_24fps`, `gear5_luffy` -> `luffy_gear5_24fps`) and strips `_shimeji` suffixes cleanly across Desktop and Android.
+   - Automatically maps queries (`cyber_ta`, `starlight_witch`, `mentor_ta`, `antigravity`) to their 24fps cinema strip directories and fallback poses.
+   - Normalizes canonical aliases (`toko` / `toko_shimeji` -> `aria`, `retro_knight` -> `knight`, `antigravity_ta_24fps` -> `cyber_ta`, `antigravity_witch_24fps` -> `starlight_witch`, `hot_ta` -> `mentor_ta`).
 - Generic action recipes such as `eat_popcorn` (`assets/recipes/eat_popcorn/`) render on a dedicated `<div class="companion-prop-overlay">` layer on top of the character's base sprite so installing/playing a generic prop recipe never overwrites the character's identity appearance.
 - Every action carries an optional JSON-extensible **`ActionVisualHook`** (`action_id`, `aura_state`, `aura_color_override`, `spring_impulse`, `contact_shadow_scale`, `emit_particles`, `sound_tag`, `shader_preset`), persisted in `.hook.json` / `rig.json` / `recipe.json` and rendered as dynamic floor contact shadows (`scaleX(contact_shadow_scale)`), spring scale transforms, and ambient radial auras (`aura_color_override`) when `lighting_enabled === true`.
 
-### 7.3 24fps Horizontal Strip Stepping Architecture (`overlay_runtime.js` & `tokens.css`)
+### 7.4 24fps Horizontal Strip Stepping Architecture (`overlay_runtime.js` & `tokens.css`)
 - **Lossless Subpixel-Zero Stepping Math**:
   - Horizontal cinema strips consist of $N = 24$ square frames side-by-side ($6144 \times 256\text{px}$, aspect ratio $24:1$).
   - Containers enforce `aspect-ratio: 1 / 1;` with `object-fit: cover !important;`. The height is scaled to match the box height $W$, while width scales to $24W$.
@@ -804,8 +848,8 @@ stateDiagram-v2
   | Tier | Radius Band | Engine & Swarm Semantics |
   |---|---|---|
   | `Immediate` | $0 - 48\text{px}$ | Mid-walk bump recoil (`collision.rs`), contested coin/meat scuffles (`foraging.rs`), melee touch |
-  | `Near` | $48 - 160\text{px}$ | Paired choreography: Female Draco & Harry wand duels (`duels.rs`) + 8 converging romantic stages (`romance.rs`), Luffy + crew interactions |
-  | `Mid` | $160 - 320\text{px}$ | Conversational greeting triggers, `{{char}}` / `{{user}}` / `{{target}}` macro dialogue, Straw Hat 10-crew rally (`subsets.rs`) |
+  | `Near` | $48 - 160\text{px}$ | Paired choreography: Rival wand duels (`duels.rs`) + 8 converging romantic stages (`romance.rs`), social pair interactions |
+  | `Mid` | $160 - 320\text{px}$ | Conversational greeting triggers, `{{char}}` / `{{user}}` / `{{target}}` macro dialogue, squad rally formation (`subsets.rs`) |
   | `Far` | $320 - 640\text{px}$ | Gaze tracking, item foraging dash acquisition, ambient awareness |
 - **`SafeLinearRegex` & `SafeLinearRegexKt` (`crates/ghostnshell-swarm/src/macro_engine.rs` & `SwarmRulesAndMacros.kt`)**: Zero-backtracking $O(|P| \cdot |S|)$ Thompson NFA (`<= 512` byte pattern cap, `<= 1024` NFA states, empty-pattern rejection, `\b`/`\B` word boundaries, scoped `(?i)` case folding, precomputed 8-flag `u128` epsilon-closure bitsets `eps_u128` + 4-slot thread-local MRU front-cache in Rust, and matching JSON-RPC `-32602` invalid-pattern rejection across Rust and Kotlin) powering `RuleTarget::Pattern` (`scope: "pattern"`, exposed in both `swarm_studio.js` and `SwarmBehaviorScreen.kt`), `BehaviorTrigger::MessageMatches`, and `BehaviorTrigger::CompanionPatternNear` without ReDoS risk.
 - **Mid-Walk Bump Collision & Facing Synchronization (`crates/ghostnshell-swarm/src/collision.rs`, `engine.rs`, `SwarmSimEngine.kt`)**:
@@ -820,9 +864,15 @@ stateDiagram-v2
 1. **4-Level Settings Cascade (`crates/ghostnshell-lab/src/settings_cascade.rs` & `ghostnshell-persistence`)**:
    - Auto-saves `System -> Character Programmed Defaults (50 canonical shells + shimeji aliases) -> Blanket other_shells_default (tier: "other_shells") -> Main Shell (tier: "main_shell") / Per-Shell other_shells[id] (tier: "other_shell")`, plus persisted `user_display_name` (normalizing blank strings to `"Explorer"` across `{{user}}` / `{{user_name}}` / `{user_name}` macros) and `PhysicalBehavior::Random(seed)` (`{"Random": seed}`).
    - **Chat AI Modes**: `Static`, `Generative` (Local Gemma `Q4_K_M`, including `onboarding.update` `verify_file` streaming SHA-256 verification -> `VerifiedReady` / `ChecksumMismatch` clearing `weights_path`), `API` (`Gemini`, `Claude`, `OpenRouter`, `ChatGPT`), `Antigravity`, or `Custom { initial, follow_up }`.
-2. **Dynamic `/models` Pricing, Vision Payloads & Two-Phase Atomic Settlement (`budget.rs`, `model_hub.rs`, `host_runtime.rs`)**:
-   - Extracts live per-model `input_price_per_m` / `output_price_per_m` from provider `/models` endpoints (including `endpoint_override`) and updates `PricingTable` in integer **nano-USD** ($10^{-9}\text{ USD}$).
-   - Pre-reserves worst-case `max_tokens` cost via `AtomicU64` CAS before network dispatch; streams arbitrarily large base64 vision payloads over `curl --data-binary @-` stdin (`Gemini` `inlineData` with `thought` part filtering, `Claude` `image` source blocks with `thinking` block skip and non-image attachment stale-screenshot-leak isolation, `OpenRouter`/`ChatGPT` `image_url` data URIs); settles actual provider `usage` / `usageMetadata` token counts (`settled_usd`, clamped to `hard_cap_usd`), or refunds the reservation to `0.0` on HTTP errors (`4xx`/`5xx`) and falls back to zero-cost Local Gemma / Static dialogue.
+2. **Crash-Consistent Ping-Pong Nano-USD WAL & Two-Phase Settlement (`ghostnshell-ai`, `ghostnshell-persistence`)**:
+   - Single `ledger_lock: parking_lot::Mutex<LedgerCore>` serializes admissions, terminal records, and non-destructive ping-pong epoch compaction:
+     - `ckpt_0`/`wal_0` for even epochs ($2, 4, \dots$).
+     - `ckpt_1`/`wal_1` for odd epochs ($1, 3, \dots$).
+     - `b"GINV"` invalidation sentinel written to target epoch before compaction begins, finalized with atomic file sync.
+     - Frame format: `24 + len` dual-CRC32 framing `[magic:4][seq:8][len:4][header_crc32:4][payload:len][payload_crc32:4]`.
+   - Dynamic `/models` pricing table in integer **nano-USD** ($10^{-9}\text{ USD}$) with checked `u128` arithmetic (`div_ceil(1_000_000)`).
+   - Pre-reserves worst-case `C_max` cost via atomic CAS before network dispatch; streams base64 vision payloads; settles actual provider token counts (`settled_usd`, clamped to hard cap).
+   - Network timeouts and unlisted HTTP responses transition to **`PENDING_RECONCILIATION`**, holding reserved `C_max` against the budget cap until reconciled or user-cleared (never auto-refunding unconfirmed post-connect writes).
 3. **Multimodal Sensory Pipeline (`multimodal_ooda.js` + `overlay_runtime.js` + `main.js` + `host_runtime.rs`)**:
    - **Voice Mic**: Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) reporting `ui.multimodal` (`mic_toggle`, `mic_set`, `mic_transcribed` | `mic_transcribe`) with word-boundary command routing (`jump`, `sit`, `dance`, `popcorn`, `center`, `sleep`, or freeform `ai.chat`).
    - **Visual & Recording Inputs**: Base64 photo/file attachment (`attach_file`), `desktopCapturer` full-screen screenshot via `ghostHost.captureScreenshot()` (`screenshot` | `capture_screenshot`), `MediaRecorder` WebM / Android 16px-aligned `MediaCodec` H.264 MP4 clip (`screen_recording` | `record_screen`), and live screen-share frame sampling (`live_screenshare` | `screenshare_frame`) — all synchronized into `MultimodalHub` and `ai.chat`.
@@ -834,7 +884,7 @@ stateDiagram-v2
 
 ---
 
-## 7. Official `/agy-customizations` Plugin & 15-Tool Live MCP Bridge
+## 10. Official `/agy-customizations` Plugin & 15-Tool Live MCP Bridge
 
 - **Manifest Synchronization**: `v2/plugins.json` and `v2/.agents/plugins.json` register `ghostnshell-agy-bridge`.
 - **5 Fast Offline-Safe Hook Groups (`v2/plugins/ghostnshell-agy-bridge/hooks.json` & `bridge.js`)**:
@@ -855,16 +905,16 @@ stateDiagram-v2
 | View 1: Onboarding | `onboarding.get_state`, `onboarding.update` (`toggle_opt_in`, `start_download`, `cancel_download`, `verify_file`, `verify_ready`, `remove`) |
 | View 2 & 3: Catalog & Store | `catalog.list_shells`, `catalog.resolve_asset`, `catalog.update_personality`, `catalog.get_store`, `catalog.apply_generic_action`, `catalog.apply_shell_recipe`, `catalog.apply_behavior_pack`, `catalog.apply_character_card` |
 | View 4: AI Hub, Chat & Budget | `ai.get_hub_state`, `ai.set_key`, `ai.remove_key`, `ai.fetch_models`, `ai.select_model`, `ai.chat` / `talk_bar.send` (`@mention` & `/vision, /cheer, /snooze, /zen, /clear`), `chat.get_history`, `chat.clear_history`, `budget.set_hard_cap`, `budget.execute_query`, `budget.query_provider_usage` |
-| View 5: Swarm & Custom Studio | `swarm.get_state` / `swarm.get_status` (incl. canonicalized `scuffle_leaderboard` & sorted `leaderboard` separating solo `items_foraged` from contested scuffle `wins`/`losses` with zero split alias keys), `swarm.trigger_duel`, `swarm.advance_couple_stage`, `swarm.spawn_luffy_pair`, `swarm.spawn_straw_hats`, `swarm.trigger_bump`, `swarm.trigger_playful_toss`, `swarm.add_custom_rule` / `swarm.create_rule`, `swarm.remove_custom_rule`, `swarm.substitute_macro`, `swarm.set_character_name`, `swarm.get_character_name`, `swarm.set_personality` |
+| View 5: Swarm & Custom Studio | `swarm.get_state` / `swarm.get_status` (incl. canonicalized `scuffle_leaderboard` & sorted `leaderboard` separating solo `items_foraged` from contested scuffle `wins`/`losses` with zero split alias keys), `swarm.trigger_duel`, `swarm.advance_couple_stage`, `swarm.trigger_bump`, `swarm.trigger_playful_toss`, `swarm.add_custom_rule` / `swarm.create_rule`, `swarm.remove_custom_rule`, `swarm.substitute_macro`, `swarm.set_character_name`, `swarm.get_character_name`, `swarm.set_personality` |
 | View 6: Settings Cascade & Sliders | `settings.get_cascade`, `settings.update_cascade` / `settings.update` (`primary_size_scale` `0.01..2.50`, `secondary_size_scale` `0.01..2.50`, `per_shell_size_scales`, `shell_size_scale` + string/bool `reset_shell_size` with scoped instance-override invalidation & transient overlay `localScaleOverrides` auto-clearing, `pace_multiplier` `0.25..2.00`, `gravity_scale` `0.50..3.00`, `bounce_restitution` `0.10..0.95`, `floor_friction` `0.70..0.99`, `auto_item_spawn_enabled`, `item_spawn_interval_secs` `5..60`, `user_focus_priorities`, `per_shell_lighting_overrides`, `shell_lighting_id` + `shell_lighting_enabled` + string/bool `reset_shell_lighting`, `theme_id` across 8 Liquid-Glass themes, `hd2d_stage_preset`, `vision_mode`, `vision_hz`, `local_sandbox_capture`, `hardware_boost`) |
-| Overlay UI & Multimodal | `ui.pointer_down`, `ui.pointer_move`, `ui.pointer_up` (including `"cancelled": true` zero-fling release), `ui.bubble_click`, `ui.push_message`, `ui.companion_control` (`set_action`, `transform_gear5`, `set_scale` / `set_size`, `pin`, `snooze`, `wake`, `tickle`, `drop_item`, `toggle_lighting` / `toggle_shell_lighting`, `dismiss`, `center`), `ui.multimodal` |
-| View 7: Lab, GenUI, Studio & MCP | `lab.get_telemetry`, `lab.toggle_bounding_boxes` (supports optional idempotent `"enabled": bool` + returns boolean `bounding_boxes_enabled` & structured `bounding_boxes`), `lab.log_error`, `genui.query`, `genui.predownload`, `mcp.client_call`, `mcp.inbound_call`, `studio.get_state`, `studio.reset`, `studio.step1` .. `studio.step4`, `studio.compile`, `checkpoint.save`, `checkpoint.status`, `checkpoint.resume` |
+| Overlay UI & Multimodal | `ui.pointer_down`, `ui.pointer_move`, `ui.pointer_up` (including `"cancelled": true` zero-fling release), `ui.bubble_click`, `ui.push_message`, `ui.companion_control` (`set_action`, `set_scale` / `set_size`, `pin`, `snooze`, `wake`, `tickle`, `drop_item`, `toggle_lighting` / `toggle_shell_lighting`, `dismiss`, `center`), `ui.multimodal` |
+| View 7: Lab, GenUI, Studio & MCP | `lab.get_telemetry`, `lab.toggle_bounding_boxes` (supports optional idempotent `"enabled": bool` + returns boolean `bounding_boxes_enabled` & structured `bounding_boxes`), `lab.log_error`, `genui.query`, `genui.predownload`, `mcp.client_call`, `mcp.inbound_call`, `studio.build_prompt`, `studio.map_pose`, `studio.preview_secondary_motion`, `studio.get_state`, `studio.reset`, `studio.step1` .. `studio.step4`, `studio.compile`, `checkpoint.save`, `checkpoint.status`, `checkpoint.resume` |
 
 > Exhaustive GhostShell v1-to-v2 feature inventory (Systems 1–70): see [V1_COMPLETE_FEATURE_MAP_AND_PARITY.md](v2/docs/V1_COMPLETE_FEATURE_MAP_AND_PARITY.md).
 
 ---
 
-## 12. Android 2.0 Host (`v2/v2/apps/android/`) & Live Non-Mocked E2E Verification (`v2/tests/`)
+## 12. Android 2.0 Host (`v2/apps/android/`) & Live Non-Mocked E2E Verification (`v2/tests/`)
 
 1. **Modularized Android Subpackages & Packaged NDK `.so` Binaries (`v2/apps/android/app/src/main/`)**:
    - `jniLibs/{arm64-v8a,x86_64}/libghostnshell_ffi.so`: Cross-compiled Rust NDK shared libraries (`EM_AARCH64` & `EM_X86_64`, `> 2 MB` each, verified in `test_wave4_parity_e2e.py` and `test_v1_full_parity_e2e.py` for HEAD symbols `Invalid SafeLinearRegex pattern:`, `VerifiedReady`, `pomodoro_timer`, `widget_ids`, `luffy_gear5_24fps`, `rei_ayanami_24fps`, and `transform_gear5`) packaged inside `app-debug.apk` and bridged via `NativeEngine.kt` (`createWithDir`, `spawnWithShell`, zero-copy 64-byte `DirectByteBuffer` snapshots, JSON-RPC `executeRpcMap`, and `SharedPreferences` + Rust state durability).
@@ -981,5 +1031,35 @@ To eliminate monolith contention while strictly preserving the 10-crate workspac
 ### 15.4 1-Click Launchers & Deterministic Visual Gallery Pipeline
 - **Launchers**: `Start-GhostShell.bat` + `install-and-run.ps1` (1-click interactive & CLI launcher for Windows 2.0, 1.0, Shell UI Rig, and ADB Android deployment) and `scripts/dev.py` (`doctor`, `install`, `run`, `android`, `check`, `test`, `screenshots`).
 - **Visual Regression & Gallery (`scripts/visual/` & `docs/media/screenshots/`)**: `electron_capture_runner.js` renders deterministic `2x` Retina scenes and multi-frame GIF sequences across `2.0`, `shell_ui_rig`, and `1.0` while asserting live `getComputedStyle` Zero-Border (`0px`) and image decode invariants; Android `1.0` (`GhostShellMobileScreenshotTest.kt`) and `2.0` (`GhostNShellVisualScreenshotTest.kt`) render `Pixel 8` Compose & mobile overlay views via `Roborazzi` + `Robolectric` Native Graphics; `optimize_and_verify.py` and `v2/tests/test_visual_gallery.py` enforce SHA-256 manifest integrity, pixel stddev entropy, and `< 5 MiB` total gallery footprint.
+
+---
+
+## 16. Progressive Unified Live Workbench & Component Test Server (`v2/apps/shell_ui_rig/`)
+
+GhostShell 2.0 provides an integrated browser test rig and live workbench (`http://127.0.0.1:4173`) enabling progressive subsystem testing, component isolation, and full-integration verification:
+- **Single-Command Launch**: `python scripts/dev.py serve [--port 4173] [--bridge-port 0]` or `Start-GhostShell.bat --serve`.
+  - Spawns Rust `host_bridge` with server-confined 256-bit CSPRNG bearer token (`GHOSTSHELL_BRIDGE_TOKEN`).
+  - Proxies `/api/rpc` to `host_bridge` and mounts `/api/bridge-assets/...` across Tier-A and Tier-B packs.
+- **Progressive Checkpoint Panels**:
+  - *M1 Engine & RPC Console*: Live health, 120Hz semi-implicit Euler physics stepping (`dt = 8.33ms`), 64-byte POD state table, JSON-RPC 2.0 interactive console.
+  - *M2 Animation & Studio Lab*: Format tester, pose mapper, and mandatory side-by-side **Raw Base Zero-Motion (SHA-256 verified) vs 5-Zone Secondary Motion**.
+  - *M3 Cascade, Ledger & Safety Lab*: 4-tier Settings Cascade live provenance, ping-pong dual-CRC32 WAL inspector, `SafeLinearRegex` Thompson NFA tester.
+  - *M4 Isolated Component Gallery*: Interactive gallery for L1–L5 companion chrome, 8 Control Hub screens across all 8 Liquid-Glass themes (`border: none !important;`, 24dp blur).
+  - *M5 68-Shell Catalog Explorer*: Real-time browser for all 18 Tier-A CC-BY-4.0 shells + 50 Tier-B locally migrated shells, `shell.toml` manifest inspector, 1-click stage spawn.
+  - *M6 Integrated Multi-Shell Runtime*: Live multi-shell stage (120Hz physics, 160px spatial grid, treat scattering, pair emotes, OODA ticks, 64B POD binary snapshot inspector).
+
+---
+
+## 17. Broadcast-Grade Demonstration Video Compositor Architecture (`tools/demo_video/`)
+
+GhostShell 2.0 includes a deterministic, broadcast-quality video rendering suite (`tools/demo_video/`) generating 1080p60 `.mp4` and `.gif` captures:
+- **Dynamic FFmpeg Discovery**: Zero hardcoded paths; dynamically searches `PATH`, WinGet LocalAppData packages, and standard installation roots via `ffmpeg_utils.py`.
+- **Pure NumPy/SciPy Audio DSP**: `audio_synth.py` synthesizes 48kHz stereo electronic soundtrack (supersaw chords, sub-bass, FM bells, UI foley clicks) with soft-limiting.
+- **Elevated Liquid-Glass Compositor**: `liquid_glass.py` renders zero-border 24dp Gaussian blur surfaces, ambient drop shadows, radial blooms, and contact shadows using Pillow + NumPy.
+- **Three Canonical Demonstration Captures (gitignored `demo_output/*.mp4` + tracked compact previews in `docs/media/demos/*.gif`)**:
+  1. *Video 1: Single-Shell Core Lifecycle* (16.0s, 960 frames): Awakening, window title-bar sitting with harmonic spring physics, zero-border vertical pill tray (`LIVE · SHARED WITH YOUR SHELL`), inline Whisper chat, snooze drift.
+  2. *Video 2: Multi-Shell Swarm & Social Dynamics* (20.0s, 1200 frames): Multi-spawn, 160px spatial hash locomotion, treat foraging dash, pair emotes (wand duel, hex kiss), 16-shell synchronized parade.
+  3. *Video 3: Side-by-Side Base vs Transformed Animation* (16.0s, 960 frames): Strictly enforces AGENTS.md Rule 3 / Plan v3.5 invariant by displaying unmodified raw base zero-motion animation (with cryptographic SHA-256 verification badge) directly alongside 5-zone secondary-motion transformed animation.
+
 
 

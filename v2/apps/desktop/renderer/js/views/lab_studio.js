@@ -23,7 +23,7 @@ import {
   registerResolvedShellBundle,
   showToast,
 } from '../rpc_client.js';
-import { SHIMEJI_37_BENCH_ACTIONS } from '../shimeji_catalog.js';
+import { SHIMEJI_37_BENCH_ACTIONS, isElasticGear5Shell } from '../shimeji_catalog.js';
 import { triggerGear5Transform } from '../shell_ui_wings.js';
 
 let lastGenUiResult = null;
@@ -418,8 +418,8 @@ export async function renderLabStudioView(container) {
       const snaps = await callRpc('engine.get_snapshots', {}).catch(() => ({ companions: [] }));
       const comps = snaps?.companions || [];
       if (actionId === 'gear_5_transform') {
-        const luffyComps = comps.filter((c) => String(c.shell_id || '').includes('luffy'));
-        const targets = luffyComps.length > 0 ? luffyComps : [comps[0] || { id: 1, shell_id: 'luffy_24fps' }];
+        const luffyComps = comps.filter((c) => isElasticGear5Shell(c.shell_id));
+        const targets = luffyComps.length > 0 ? luffyComps : [comps[0] || { id: 1, shell_id: 'elastic_captain' }];
         for (const tc of targets) {
           await triggerGear5Transform(tc.id, tc.shell_id, callRpc);
         }

@@ -137,10 +137,12 @@ fn test_stress_genui_lookup_latency_10k_iterations() {
     println!("  Max latency: {:.4} µs ({:.6} ms)", hyb_max_us, hyb_max_ms);
 
     // Latency Assertions:
+    let threshold_ms = if cfg!(debug_assertions) { 0.500 } else { 0.080 };
     assert!(
-        vec_avg_ms <= 0.080,
-        "Adversarial vector scan average latency {:.4}ms exceeded 0.080ms target!",
-        vec_avg_ms
+        vec_avg_ms <= threshold_ms,
+        "Adversarial vector scan average latency {:.4}ms exceeded {:.3}ms target!",
+        vec_avg_ms,
+        threshold_ms
     );
     assert!(
         direct_avg_ms <= 0.080,

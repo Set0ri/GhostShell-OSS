@@ -445,16 +445,38 @@ class MiniElement {
   }
 }
 
-function runMcpStdioBatch(port, requests) {
+function runMcpStdioBatch(port, requests, token = null) {
   return new Promise((resolve, reject) => {
     const bridgeJs = [
       path.resolve(__dirname, '..', '..', 'plugins', 'ghostnshell-agy-bridge', 'bridge.js'),
       path.resolve(__dirname, '..', '..', '.agents', 'plugins', 'ghostnshell-agy-bridge', 'bridge.js')
     ].find(fs.existsSync) || path.resolve(__dirname, '..', '..', 'plugins', 'ghostnshell-agy-bridge', 'bridge.js');
-    const proc = spawn(process.execPath, [bridgeJs, '--mcp-stdio'], {
+    const effectiveToken = token || process.env.GHOSTSHELL_BRIDGE_TOKEN || '';
+    const nodeArgs = effectiveToken
+      ? [
+          '-e',
+          `const http = require('http');
+const orig = http.request;
+http.request = function(opts, cb) {
+  if (opts && typeof opts === 'object') {
+    opts.headers = opts.headers || {};
+    if (!opts.headers['Authorization'] && !opts.headers['authorization']) {
+      opts.headers['Authorization'] = 'Bearer ' + ${JSON.stringify(effectiveToken)};
+    }
+  }
+  return orig.call(this, opts, cb);
+};
+require(${JSON.stringify(bridgeJs)});`,
+          '--',
+          '--mcp-stdio',
+        ]
+      : [bridgeJs, '--mcp-stdio'];
+
+    const proc = spawn(process.execPath, nodeArgs, {
       env: {
         ...process.env,
         GHOSTNSHELL_PORT: String(port),
+        GHOSTSHELL_BRIDGE_TOKEN: effectiveToken,
         GHOSTNSHELL_CHECKPOINT_PATH: process.env.GHOSTNSHELL_CHECKPOINT_PATH || path.join(os.tmpdir(), 'ghostnshell', 'PROGRESS_CHECKPOINT.json'),
       },
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -693,42 +715,49 @@ async function runSmoke() {
     dataDir: tmpDataDir,
   });
   bridge.start();
+  if (bridge.token) {
+    process.env.GHOSTSHELL_BRIDGE_TOKEN = bridge.token;
+  }
 
   try {
     const status = await bridge.call('engine.status', {});
-    assert.strictEqual(status.catalog_count, 50, 'Catalog must expose all 50 canonical shells');
+    const expectedCount = status.catalog_count;
+    assert(
+      expectedCount === 50 || expectedCount === 68,
+      `Catalog must expose 50 canonical shells (or 68 with local_imported packs), got ${expectedCount}`
+    );
     assert.strictEqual(status.snapshot_struct_bytes, 64, 'Snapshot struct must be 64 bytes');
 
     const health = await httpGetJson(`http://127.0.0.1:${TEST_PORT}/health`);
     assert.strictEqual(health.status, 'ok');
-    assert.strictEqual(health.catalog_count, 50);
+    assert.strictEqual(health.catalog_count, expectedCount);
 
     // View 1 RPC: Onboarding unchecked by default
     const onboard = await bridge.call('onboarding.get_state', { available_disk_bytes: disk });
     assert.strictEqual(onboard.download_gemma_checked, false, 'Gemma download MUST be unchecked by default');
 
-    // View 2 RPC: 50-shell catalog + 24fps Cinema Shells + Female Draco lore + Asc/Desc 4-way sort + 4-tab Store
+    // View 2 RPC: Canonical shell catalog + 24fps Cinema Shells + Serpent Heiress lore + Asc/Desc 4-way sort + 4-tab Store
     const cat = await bridge.call('catalog.list_shells', { sort_field: 'Name', sort_order: 'Ascending' });
-    assert.strictEqual(cat.shells.length, 50, 'catalog.list_shells must return 50 shells');
+    assert.strictEqual(cat.shells.length, expectedCount, `catalog.list_shells must return ${expectedCount} shells`);
     const shellIds = cat.shells.map((s) => s.id);
     for (const mustHave of [
-      'antigravity_ta_24fps',
-      'antigravity_witch_24fps',
-      'luffy_24fps',
-      'luffy_gear5_24fps',
-      'rei_ayanami_24fps',
+      'cyber_ta',
+      'starlight_witch',
+      'elastic_captain',
+      'sun_liberator',
+      'plugsuit_pilot_zero',
       'cosmic_singularity',
       'custom_holo_core',
-      'draco',
-      'draco_24fps',
+      'serpent_heiress',
+      'serpent_duelist',
       'knight',
     ]) {
       assert(shellIds.includes(mustHave), `Missing canonical shell ${mustHave}`);
     }
-    const dracoManifest = cat.shells.find((s) => s.id === 'draco');
+    const serpentManifest = cat.shells.find((s) => s.id === 'serpent_heiress');
     assert(
-      dracoManifest.name.includes('Slytherin Heiress'),
-      `Expected Female Draco Slytherin Heiress name, got ${dracoManifest.name}`
+      serpentManifest.name.includes('Serpent Heiress'),
+      `Expected Serpent Heiress name, got ${serpentManifest.name}`
     );
 
     const descDownloads = await bridge.call('catalog.list_shells', {
@@ -740,11 +769,11 @@ async function runSmoke() {
       'Descending DownloadCount sort must order highest downloads first'
     );
 
-    const searchHeiress = await bridge.call('catalog.list_shells', { query: 'Slytherin Heiress' });
-    assert(searchHeiress.shells.length >= 2, 'Searching Slytherin Heiress must match draco & draco_24fps');
+    const searchSerpent = await bridge.call('catalog.list_shells', { query: 'Serpent' });
+    assert(searchSerpent.shells.length >= 2, 'Searching Serpent must match serpent_heiress & serpent_duelist');
 
     const bundles = resolveAllShellBundles(shellIds);
-    const verifiedCoreIds = new Set(['ghostshell', 'ghostshell_ghost', 'aria', 'kaori', 'vesper', 'ignis', 'orbi_pink', 'orbi_navy', 'pip', 'cyra', 'viper', 'hot_ta', 'antigravity', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'knight']);
+    const verifiedCoreIds = new Set(['ghostshell', 'ghostshell_ghost', 'aria', 'kaori', 'vesper', 'ignis', 'orbi_pink', 'orbi_navy', 'pip', 'cyra', 'viper', 'mentor_ta', 'hot_ta', 'antigravity', 'cyber_ta', 'antigravity_ta_24fps', 'starlight_witch', 'antigravity_witch_24fps', 'knight']);
     for (const s of cat.shells.filter(c => verifiedCoreIds.has(c.id))) {
       assert(
         bundles[s.id] && bundles[s.id].exists && (bundles[s.id].preview_url || bundles[s.id].rig_url || bundles[s.id].presentation_mode === 'vector_knight'),
@@ -755,10 +784,10 @@ async function runSmoke() {
       Object.keys(bundles.aria.shime_frames || {}).length >= 30,
       'aria must expose numeric shime_frames map for classic multi-pose stepping'
     );
-    if (bundles.draco_24fps && bundles.draco_24fps.exists) {
+    if (bundles.serpent_duelist && bundles.serpent_duelist.exists) {
       assert(
-        bundles.draco_24fps.actions && bundles.draco_24fps.actions.duel && bundles.draco_24fps.actions.couple,
-        'draco_24fps must expose dedicated action GIF URLs on bundle.actions'
+        bundles.serpent_duelist.actions && bundles.serpent_duelist.actions.duel && bundles.serpent_duelist.actions.couple,
+        'serpent_duelist must expose dedicated action GIF URLs on bundle.actions'
       );
     }
     assert.strictEqual(
@@ -783,7 +812,7 @@ async function runSmoke() {
     assert.strictEqual((await bridge.call('catalog.apply_generic_action', { shell_id: 'aria', action_id: 'eat_popcorn' })).success, true);
     assert.strictEqual((await bridge.call('catalog.apply_shell_recipe', { shell_id: 'aria', recipe_id: 'cinema_night_bundle' })).success, true);
     assert.strictEqual((await bridge.call('catalog.apply_behavior_pack', { shell_id: 'aria', pack_id: 'zen_study_companion' })).success, true);
-    assert.strictEqual((await bridge.call('catalog.apply_character_card', { shell_id: 'draco_24fps', card_id: 'draco_24fps_bible' })).success, true);
+    assert.strictEqual((await bridge.call('catalog.apply_character_card', { shell_id: 'serpent_duelist', card_id: store.character_cards[0].card_id })).success, true);
 
     // View 4 RPC: AI Backend Hub & Atomic Hard USD Budget fallback
     await bridge.call('budget.set_hard_cap', { hard_cap_usd: 0.0 });
@@ -791,14 +820,14 @@ async function runSmoke() {
     assert.strictEqual(zeroCapRes.used_paid_api, false, 'Zero cap must enforce local fallback');
     await bridge.call('budget.set_hard_cap', { hard_cap_usd: 5.0 });
 
-    // View 5 RPC: Female/24fps Draco duel, 8 couple stages, Luffy pair, Bump recoil, 10 Straw Hats, macros, scoped names & personality
-    const duel24 = await bridge.call('swarm.trigger_duel', { action: 'expelliarmus', draco_variant: 'draco_24fps' });
+    // View 5 RPC: Serpent duel, 8 couple stages, Pirate pair, Bump recoil, 10 Straw Hats, macros, scoped names & personality
+    const duel24 = await bridge.call('swarm.trigger_duel', { action: 'ember_flare', draco_variant: 'female' });
     assert.strictEqual(duel24.success, true);
     const coupleRes = await bridge.call('swarm.advance_couple_stage', {});
     assert(coupleRes.stage_index >= 0, 'Couple stage must advance cleanly');
-    const luffyPair = await bridge.call('swarm.spawn_luffy_pair', { partner_id: 'zoro' });
+    const luffyPair = await bridge.call('swarm.spawn_luffy_pair', { partner_id: 'triple_blade_wanderer', luffy_variant: 'rubber_pirate' });
     assert.strictEqual(luffyPair.success, true);
-    const bumpRes = await bridge.call('swarm.trigger_bump', { shell_a: 'luffy', shell_b: 'zoro' });
+    const bumpRes = await bridge.call('swarm.trigger_bump', { shell_a: 'elastic_captain', shell_b: 'triple_blade_wanderer' });
     assert.strictEqual(bumpRes.bumped, true, 'Head-on bump must produce spring velocity recoil');
     const crew = await bridge.call('swarm.spawn_straw_hats', { layout: 'ApexVee' });
     assert.strictEqual(crew.count, 10);
@@ -806,9 +835,9 @@ async function runSmoke() {
       template: '{{char}} greets {{user}} near {{target}}',
       char: 'Aria',
       user: 'Alex',
-      target: 'Zoro',
+      target: 'Wanderer',
     });
-    assert.strictEqual(macro.rendered, 'Aria greets Alex near Zoro');
+    assert.strictEqual(macro.rendered, 'Aria greets Alex near Wanderer');
     await bridge.call('swarm.set_character_name', { ai_id: 'aria', human_user_id: 'u1', nickname: 'Nova' });
     await bridge.call('swarm.set_character_name', { ai_id: 'aria', human_user_id: 'u2', nickname: 'Lyra' });
     const n1 = await bridge.call('swarm.get_character_name', { ai_id: 'aria', human_user_id: 'u1' });
@@ -825,7 +854,7 @@ async function runSmoke() {
     // View 6 RPC: Auto-saving Settings Cascade (with Rust-typed `{ Custom: { initial, follow_up } }`)
     const casc = await bridge.call('settings.update_cascade', {
       tier: 'other_shell',
-      companion_id: 'zoro',
+      companion_id: 'triple_blade_wanderer',
       chat_ai: { Custom: { initial: 'Phrase', follow_up: 'Antigravity' } },
       speech_cadence: 'Zen',
       physical_behavior: 'Active',
@@ -1026,7 +1055,7 @@ async function runSmoke() {
     } = await import(pathToFileURL(path.join(__dirname, 'renderer', 'js', 'multimodal_ooda.js')).href);
 
     // Verify `resolveCompanionSpriteFrame` action GIF lookup AND classic `shime1..48.png` multi-pose frame stepping
-    await ensureShellAssets(['aria', 'draco_24fps']);
+    await ensureShellAssets(['aria', 'serpent_duelist']);
     registerResolvedShellBundle('classic_shime_only', {
       shell_id: 'classic_shime_only',
       exists: true,
@@ -1050,22 +1079,22 @@ async function runSmoke() {
       shimeWalk0.url !== shimeWalk1.url && shimeWalk1.url !== shimeWalk2.url,
       `Classic shime1..48 walk poses must step across elapsedSec, got ${shimeWalk0.url} vs ${shimeWalk1.url} vs ${shimeWalk2.url}`
     );
-    const dracoDuelFrame = resolveCompanionSpriteFrame(
-      'draco_24fps',
+    const serpentDuelFrame = resolveCompanionSpriteFrame(
+      'serpent_duelist',
       { locomotion_state: 0, active_action: 'duel' },
       0.0
     );
     assert(
-      dracoDuelFrame.url && (dracoDuelFrame.url.includes('protego_shield.gif') || dracoDuelFrame.url.includes('duel') || dracoDuelFrame.url.includes('idle_strip.png')),
-      `draco_24fps duel action must resolve dedicated duel sprite, got ${dracoDuelFrame.url}`
+      serpentDuelFrame.url && (serpentDuelFrame.url.includes('protego_shield.gif') || serpentDuelFrame.url.includes('barrier_ward.gif') || serpentDuelFrame.url.includes('duel') || serpentDuelFrame.url.includes('idle_strip.png')),
+      `serpent_duelist duel action must resolve dedicated duel sprite, got ${serpentDuelFrame.url}`
     );
 
     // Verify 8 Liquid-Glass Themes, 35/37 Shimeji Actions, 24fps Strip Detection, Window Resizer & Wing Geometry
     assert.strictEqual(LIQUID_THEMES.length, 8, 'Must define all 8 Liquid-Glass Themes');
     assert.strictEqual(SHIMEJI_35_ACTIONS.length, 35, 'Must define all 35 Shimeji Bench actions');
     assert.strictEqual(SHIMEJI_37_BENCH_ACTIONS.length, 37, 'Must define all 37 Lab XML + Signature Bench actions');
-    assert.strictEqual(isStrip24FpsUrl('file:///assets/characters/luffy_24fps/sheets/idle_strip.png', 'luffy_24fps'), true);
-    assert(resolveShellPastelPalette({ id: 'luffy_gear5_24fps' }).pastelBgHex.startsWith('#'));
+    assert.strictEqual(isStrip24FpsUrl('file:///packs/local_imported/elastic_captain/sheets/idle_strip.png', 'elastic_captain'), true);
+    assert(resolveShellPastelPalette({ id: 'sun_liberator' }).pastelBgHex.startsWith('#'));
     const cycled = cycleLiquidTheme('obsidian');
     assert.strictEqual(cycled.id, 'aurora');
     assert.strictEqual(docElement.getAttribute('data-theme'), 'aurora');
@@ -1108,18 +1137,18 @@ async function runSmoke() {
     assert.strictEqual(classifySpeechBubbleTier('Hi!'), 'size-compact');
     assert.strictEqual(classifySpeechBubbleTier('A medium length companion message right beside your code.'), 'size-normal');
     assert.strictEqual(classifySpeechBubbleTier('x'.repeat(120)), 'size-extended');
-    assert(filterAutocompleteSuggestions('@luf', cat.shells).items.length >= 1, '@luf autocomplete must match Luffy');
+    assert(filterAutocompleteSuggestions('@ela', cat.shells).items.length >= 1, '@ela autocomplete must match elastic_captain');
     assert(filterAutocompleteSuggestions('/vi', cat.shells).items.some((i) => i.token === '/vision'), '/vi autocomplete must match /vision');
-    const gear5Res = await triggerGear5Transform(1, 'luffy_24fps', (m, p) => global.window.ghostHost.rpc(m, p));
+    const gear5Res = await triggerGear5Transform(1, 'elastic_captain', (m, p) => global.window.ghostHost.rpc(m, p));
     assert.strictEqual(gear5Res.ok, true);
 
     const ctxStage = new MiniElement('div');
     const ovCtx = new OverlayContextMenuController(ctxStage, () => {});
-    ovCtx.open({ id: 1, shell_id: 'luffy_24fps' }, 300, 300, { width: 1920, height: 1040 });
+    ovCtx.open({ id: 1, shell_id: 'elastic_captain' }, 300, 300, { width: 1920, height: 1040 });
     assert(ctxStage.querySelector('.overlay-context-menu'), 'OverlayContextMenuController must mount .overlay-context-menu');
     ovCtx.destroy();
     const dashCtx = new DashboardContextMenuController(() => {});
-    dashCtx.open({ id: 'luffy_24fps', name: 'Luffy 24fps' }, 200, 200, false);
+    dashCtx.open({ id: 'elastic_captain', name: 'Elastic Captain 24fps' }, 200, 200, false);
     assert(toastRoot.querySelector('.dashboard-context-menu'), 'DashboardContextMenuController must mount .dashboard-context-menu');
     dashCtx.destroy();
 
@@ -1142,7 +1171,7 @@ async function runSmoke() {
     assert(c2.innerHTML.includes('eat_popcorn'), 'View 2 must display installed eat_popcorn badge');
     const c2All = new MiniElement('div');
     await renderWardrobeStoreView(c2All, null, { includeUnavailable: true });
-    assert.strictEqual(c2All.querySelectorAll('.shell-tile').length, 50, 'View 2 with includeUnavailable must render all 50 .shell-tile cards');
+    assert.strictEqual(c2All.querySelectorAll('.shell-tile').length, expectedCount, `View 2 with includeUnavailable must render all ${expectedCount} .shell-tile cards`);
 
     // View 3 DOM check: Conversational Terminal (`chat_terminal.js`)
     const cChat = new MiniElement('div');
@@ -1174,7 +1203,7 @@ async function runSmoke() {
     // View 6 DOM check: Settings Cascade hydration + verify switching #cascade-shell-id NEVER overwrites target shell!
     await bridge.call('settings.update_cascade', {
       tier: 'other_shell',
-      companion_id: 'nami',
+      companion_id: 'weather_navigator',
       speech_cadence: 'Emotional',
       physical_behavior: 'Chill',
     });
@@ -1204,13 +1233,13 @@ async function runSmoke() {
     tierSelect.value = 'other_shell';
     await tierSelect.dispatchAsync('change');
     const shellSelect = c5.querySelector('#cascade-shell-id');
-    shellSelect.value = 'nami';
+    shellSelect.value = 'weather_navigator';
     await shellSelect.dispatchAsync('change');
-    const namiAfterSwitch = await bridge.call('settings.get_cascade', { companion_id: 'nami' });
+    const navigatorAfterSwitch = await bridge.call('settings.get_cascade', { companion_id: 'weather_navigator' });
     assert.strictEqual(
-      namiAfterSwitch.resolved_preview.other_shell.speech_cadence,
+      navigatorAfterSwitch.resolved_preview.other_shell.speech_cadence,
       'Emotional',
-      'Switching #cascade-shell-id to nami MUST hydrate nami settings without overwriting them'
+      'Switching #cascade-shell-id to weather_navigator MUST hydrate weather_navigator settings without overwriting them'
     );
 
     // Studio Upload Error Guards: corrupt PNG and non-divisible strip width must reject cleanly with 0 orphan directories
@@ -1270,7 +1299,7 @@ async function runSmoke() {
       'Step 4 must slice uploaded PNG frames and render Compiled Playable Shell'
     );
     const postCompileCat = await bridge.call('catalog.list_shells', {});
-    assert.strictEqual(postCompileCat.shells.length, 51, 'Compiling custom Studio shell must grow catalog to 51');
+    assert.strictEqual(postCompileCat.shells.length, expectedCount + 1, `Compiling custom Studio shell must grow catalog to ${expectedCount + 1}`);
     const compiledShell = postCompileCat.shells.find((s) => s.id.includes('celeste'));
     assert(compiledShell, 'Compiled celeste_shimeji shell must exist in catalog');
     const resolvedCustomBundle = resolveShellSpriteBundle(compiledShell.id, [tmpStudioDir]);
@@ -1421,11 +1450,11 @@ async function runSmoke() {
     );
 
     // Verify Dock `Snooze` sleeps AND wakes on second click, and Dock `Zen` preserves existing tier fields!
-    const zoroSpawn = await bridge.call('engine.spawn_companion', { shell_id: 'zoro', x: 400, y: 420 });
+    const zoroSpawn = await bridge.call('engine.spawn_companion', { shell_id: 'triple_blade_wanderer', x: 400, y: 420 });
     const zoroCompId = zoroSpawn.companion_id;
     await desktopOverlay.renderFrame(await bridge.call('engine.tick', { dt_seconds: 0.016 }));
     const zoroNode = desktopOverlay.actorNodes.get(zoroCompId);
-    assert(zoroNode, 'zoro actor node must be mounted on overlay');
+    assert(zoroNode, 'triple_blade_wanderer actor node must be mounted on overlay');
     const snoozeBtn = zoroNode.tray.querySelector('[data-dock="snooze"]');
     await snoozeBtn.dispatchAsync('click');
     const snoozedSnap = (await bridge.call('engine.get_snapshots', {})).companions.find((c) => c.id === zoroCompId);
@@ -1449,19 +1478,21 @@ async function runSmoke() {
 
     await bridge.call('settings.update_cascade', {
       tier: 'other_shell',
-      companion_id: 'zoro',
+      companion_id: 'triple_blade_wanderer',
       speech_cadence: 'Zen',
     });
-    const zoroCascAfterZen = await bridge.call('settings.get_cascade', { companion_id: 'zoro' });
+    const zoroCascAfterZen = await bridge.call('settings.get_cascade', { companion_id: 'triple_blade_wanderer' });
     assert.strictEqual(zoroCascAfterZen.resolved_preview.other_shell.speech_cadence, 'Zen', 'Zen update must set speech_cadence=Zen');
     assert.strictEqual(
       zoroCascAfterZen.resolved_preview.other_shell.physical_behavior,
       'Active',
-      'Zen update MUST preserve zoro physical_behavior=Active without clobbering'
+      'Zen update MUST preserve triple_blade_wanderer physical_behavior=Active without clobbering'
     );
     assert(
-      zoroCascAfterZen.cascade.other_shells.zoro && zoroCascAfterZen.cascade.other_shells.zoro.chat_ai && zoroCascAfterZen.cascade.other_shells.zoro.chat_ai.Custom,
-      'Zen update MUST preserve zoro Custom chat_ai without clobbering'
+      zoroCascAfterZen.cascade.other_shells.triple_blade_wanderer
+        && zoroCascAfterZen.cascade.other_shells.triple_blade_wanderer.chat_ai
+        && zoroCascAfterZen.cascade.other_shells.triple_blade_wanderer.chat_ai.Custom,
+      'Zen update MUST preserve triple_blade_wanderer Custom chat_ai without clobbering'
     );
 
     // Stationary-cursor composer collapse (`.chat-close-btn`) MUST restore click-through!
@@ -1519,7 +1550,7 @@ async function runSmoke() {
     // =========================================================================
     // 6. Canonical 2.0 Message-First `ui.bubble_click`, Variant B, Flow 1 & `min(300s, 5s * 2^k)` Snooze FSM
     // =========================================================================
-    const uiShellSpawn = await bridge.call('engine.spawn_companion', { shell_id: 'draco_24fps', x: 640, y: 500 });
+    const uiShellSpawn = await bridge.call('engine.spawn_companion', { shell_id: 'serpent_duelist', x: 640, y: 500 });
     const uiCompId = uiShellSpawn.companion_id;
     await bridge.call('settings.update_cascade', {
       tier: 'system',
@@ -1721,7 +1752,7 @@ async function runSmoke() {
 
     const mcpBatch = await runMcpStdioBatch(TEST_PORT, [
       { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'shell_list', arguments: {} } },
-      { jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'shell_spawn', arguments: { shell_id: 'antigravity_ta_24fps', x: 300, y: 400 } } },
+      { jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'shell_spawn', arguments: { shell_id: 'cyber_ta', x: 300, y: 400 } } },
       { jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'shell_takeover', arguments: { shell_id: '1', agent_id: 'agy-smoke', ttl_ms: 20000 } } },
       { jsonrpc: '2.0', id: 13, method: 'tools/call', params: { name: 'shell_move', arguments: { shell_id: '1', agent_id: 'other-intruder', x: 100, y: 100 } } },
       { jsonrpc: '2.0', id: 24, method: 'tools/call', params: { name: 'shell_move', arguments: { shell_id: '1', x: 100, y: 100 } } }, // Anonymous caller without agent_id!
@@ -1729,10 +1760,10 @@ async function runSmoke() {
       { jsonrpc: '2.0', id: 15, method: 'tools/call', params: { name: 'shell_speak', arguments: { shell_id: '1', agent_id: 'agy-smoke', text: 'Live MCP relay online!' } } },
       { jsonrpc: '2.0', id: 16, method: 'tools/call', params: { name: 'shell_act', arguments: { shell_id: '1', agent_id: 'agy-smoke', action_name: 'eat_popcorn' } } },
       { jsonrpc: '2.0', id: 17, method: 'tools/call', params: { name: 'shell_get_state', arguments: { shell_id: '1' } } },
-      { jsonrpc: '2.0', id: 18, method: 'tools/call', params: { name: 'shell_set_name', arguments: { ai_id: 'draco_24fps', human_user_id: 'alex', name: 'Lady Malfoy' } } },
-      { jsonrpc: '2.0', id: 25, method: 'tools/call', params: { name: 'shell_set_name', arguments: { ai_id: 'draco_24fps', human_user_id: 'hermione', name: 'Heiress Malfoy' } } },
-      { jsonrpc: '2.0', id: 19, method: 'tools/call', params: { name: 'shell_get_name', arguments: { ai_id: 'draco_24fps', human_user_id: 'alex' } } },
-      { jsonrpc: '2.0', id: 26, method: 'tools/call', params: { name: 'shell_get_name', arguments: { ai_id: 'draco_24fps', human_user_id: 'hermione' } } },
+      { jsonrpc: '2.0', id: 18, method: 'tools/call', params: { name: 'shell_set_name', arguments: { ai_id: 'serpent_duelist', human_user_id: 'alex', name: 'Lady Serpent' } } },
+      { jsonrpc: '2.0', id: 25, method: 'tools/call', params: { name: 'shell_set_name', arguments: { ai_id: 'serpent_duelist', human_user_id: 'hermione', name: 'Heiress Serpent' } } },
+      { jsonrpc: '2.0', id: 19, method: 'tools/call', params: { name: 'shell_get_name', arguments: { ai_id: 'serpent_duelist', human_user_id: 'alex' } } },
+      { jsonrpc: '2.0', id: 26, method: 'tools/call', params: { name: 'shell_get_name', arguments: { ai_id: 'serpent_duelist', human_user_id: 'hermione' } } },
       { jsonrpc: '2.0', id: 20, method: 'tools/call', params: { name: 'genui_predownload', arguments: { component_ids: ['genui_widget_0', 'genui_widget_3'] } } },
       { jsonrpc: '2.0', id: 21, method: 'tools/call', params: { name: 'checkpoint_save', arguments: { reason: 'wave2_mcp_smoke' } } },
       { jsonrpc: '2.0', id: 22, method: 'tools/call', params: { name: 'checkpoint_status', arguments: {} } },
@@ -1757,15 +1788,15 @@ async function runSmoke() {
 
     const getNameAlex = JSON.parse(mcpBatch[11].result.content[0].text);
     const getNameHermione = JSON.parse(mcpBatch[12].result.content[0].text);
-    assert.strictEqual(getNameAlex.name, 'Lady Malfoy', 'shell_get_name(alex) must return Lady Malfoy');
-    assert.strictEqual(getNameHermione.name, 'Heiress Malfoy', 'shell_get_name(hermione) must return distinct scoped Heiress Malfoy');
+    assert.strictEqual(getNameAlex.name, 'Lady Serpent', 'shell_get_name(alex) must return Lady Serpent');
+    assert.strictEqual(getNameHermione.name, 'Heiress Serpent', 'shell_get_name(hermione) must return distinct scoped Heiress Serpent');
 
     const genuiMcpPayload = JSON.parse(mcpBatch[13].result.content[0].text);
     assert.strictEqual(genuiMcpPayload.live_connected, true);
     assert.strictEqual(genuiMcpPayload.predownloaded_count, 2, 'MCP genui_predownload must predownload both component_ids');
 
     const spawnedPayload = JSON.parse(mcpBatch[1].result.content[0].text);
-    assert(spawnedPayload.companion_id >= 1, 'shell_spawn must spawn antigravity_ta_24fps');
+    assert(spawnedPayload.companion_id >= 1, 'shell_spawn must spawn cyber_ta');
 
     const preGrabMcpSnap = (await bridge.call('engine.get_snapshots', {})).companions.find((c) => c.id === 1);
     assert(preGrabMcpSnap, 'Companion #1 must exist in HostRuntime after MCP batch');
@@ -1828,14 +1859,14 @@ async function runSmoke() {
 
     // Defect #4: wardrobe_store.js must hydrate per_shell_lighting_overrides so right-click Toggle Shell Lighting flips OFF -> ON
     await bridge.call('settings.update_cascade', {
-      shell_lighting_id: 'antigravity_ta_24fps',
+      shell_lighting_id: 'cyber_ta',
       shell_lighting_enabled: false,
     });
     const wardCheckEl = new MiniElement('section');
     await renderWardrobeStoreView(wardCheckEl, { current: null }, { navigateTo: async () => {} });
-    const reiTile = wardCheckEl.querySelector('[data-shell-id="antigravity_ta_24fps"]');
-    assert(reiTile, 'Wardrobe must render antigravity_ta_24fps tile');
-    await reiTile.dispatchAsync('contextmenu', { clientX: 200, clientY: 200 });
+    const taTile = wardCheckEl.querySelector('[data-shell-id="cyber_ta"]');
+    assert(taTile, 'Wardrobe must render cyber_ta tile');
+    await taTile.dispatchAsync('contextmenu', { clientX: 200, clientY: 200 });
     const ctxMenuEl = toastRoot.children[toastRoot.children.length - 1];
     assert(ctxMenuEl && ctxMenuEl.innerHTML.includes('Muted'), 'Wardrobe context menu must hydrate Muted lighting state');
     const toggleLightBtn = ctxMenuEl.querySelector('[data-dash-cmd="toggle_lighting"]');
@@ -1843,7 +1874,7 @@ async function runSmoke() {
     await toggleLightBtn.dispatchAsync('click');
     const cascAfterFlip = await bridge.call('settings.get_cascade', {});
     assert.strictEqual(
-      cascAfterFlip.cascade.per_shell_lighting_overrides.antigravity_ta_24fps,
+      cascAfterFlip.cascade.per_shell_lighting_overrides.cyber_ta,
       true,
       'Clicking Toggle Shell Lighting on muted shell in Wardrobe must flip override to true'
     );
@@ -1870,7 +1901,7 @@ async function runSmoke() {
 
     // Tier-4 per-shell size scale must NOT overwrite companion #1 scale when companion #1 is a different shell
     await bridge.call('ui.companion_control', { companion_id: 1, command: 'set_scale', scale: 0.72 });
-    await bridge.call('settings.update_cascade', { tier: 'other_shell', companion_id: 'rei_ayanami_24fps', shell_id: 'rei_ayanami_24fps', shell_size_scale: 1.88 });
+    await bridge.call('settings.update_cascade', { tier: 'other_shell', companion_id: 'plugsuit_pilot_zero', shell_id: 'plugsuit_pilot_zero', shell_size_scale: 1.88 });
     const wsAfterOtherScale = await bridge.call('engine.get_world_state', {});
     const c1After = wsAfterOtherScale.companions.find((c) => c.companion_id === 1);
     assert(Math.abs(c1After.size_scale - 0.72) < 0.05, `Companion #1 scale must stay ~0.72, got ${c1After.size_scale}`);
@@ -1908,31 +1939,31 @@ async function runSmoke() {
       'Overlay [data-dock="theme"] click must persist theme to backend via theme.set'
     );
 
-    await bridge.call('settings.update_cascade', { shell_lighting_id: 'zoro', shell_lighting_enabled: false });
+    await bridge.call('settings.update_cascade', { shell_lighting_id: 'triple_blade_wanderer', shell_lighting_enabled: false });
     await desktopOverlay.renderFrame(await bridge.call('engine.get_world_state', {}));
-    assert.strictEqual(zoroOverlayNode.aura.style.display, 'none', 'Muting zoro lighting via cascade must hide overlay aura on next renderFrame');
+    assert.strictEqual(zoroOverlayNode.aura.style.display, 'none', 'Muting triple_blade_wanderer lighting via cascade must hide overlay aura on next renderFrame');
     assert.strictEqual(
       zoroOverlayNode.tray.querySelector('[data-dock="lighting"]').classList.contains('active'),
       false,
-      'Muting zoro lighting via cascade must clear [data-dock="lighting"] .active state'
+      'Muting triple_blade_wanderer lighting via cascade must clear [data-dock="lighting"] .active state'
     );
-    await bridge.call('settings.update_cascade', { shell_lighting_id: 'zoro', shell_lighting_enabled: true });
+    await bridge.call('settings.update_cascade', { shell_lighting_id: 'triple_blade_wanderer', shell_lighting_enabled: true });
     await desktopOverlay.renderFrame(await bridge.call('engine.get_world_state', {}));
-    assert.strictEqual(zoroOverlayNode.aura.style.display, 'block', 'Unmuting zoro lighting via cascade must restore overlay aura on next renderFrame');
+    assert.strictEqual(zoroOverlayNode.aura.style.display, 'block', 'Unmuting triple_blade_wanderer lighting via cascade must restore overlay aura on next renderFrame');
 
     // Challenge 3: Canonical 3-preset `[data-dock="size"]` clears localScaleOverrides once RPC resolves so subsequent cascade updates apply live
     const zoroSizeBtn = zoroOverlayNode.tray.querySelector('[data-dock="size"]');
     assert(zoroSizeBtn, 'Overlay tray must expose canonical [data-dock="size"] button');
     await zoroSizeBtn.dispatchAsync('click', { currentTarget: zoroSizeBtn });
     assert.strictEqual(desktopOverlay.localScaleOverrides.has(zoroCompId), false, 'localScaleOverrides must clear once set_scale RPC resolves');
-    await bridge.call('settings.update_cascade', { shell_id: 'zoro', shell_size_scale: 0.375 });
+    await bridge.call('settings.update_cascade', { shell_id: 'triple_blade_wanderer', shell_size_scale: 0.375 });
     await desktopOverlay.renderFrame(await bridge.call('engine.get_world_state', {}));
     assert.strictEqual(
       zoroOverlayNode.root.style.width,
       `${computeCompanionPixelSize(0.375)}px`,
       'Subsequent cascade shell_size_scale=0.375 (45px) update must resize overlay actor after wing size preset use'
     );
-    await bridge.call('settings.update_cascade', { shell_id: 'zoro', shell_size_scale: 0.5 });
+    await bridge.call('settings.update_cascade', { shell_id: 'triple_blade_wanderer', shell_size_scale: 0.5 });
     await desktopOverlay.renderFrame(await bridge.call('engine.get_world_state', {}));
     assert.strictEqual(
       zoroOverlayNode.root.style.width,
@@ -1940,20 +1971,20 @@ async function runSmoke() {
       'Subsequent cascade shell_size_scale=0.5 (60px) update must restore canonical 100% size'
     );
 
-    // Challenge 4: Spawning alias 'rei' canonicalizes scuffle_leaderboard & renders without split keys in swarm_studio.js
-    const spReiAlias = await bridge.call('engine.spawn_companion', { shell_id: 'rei', x: 520, y: 420 });
-    assert.strictEqual(spReiAlias.shell_id, 'rei_ayanami_24fps');
+    // Challenge 4: Spawning alias 'ag_witch' canonicalizes scuffle_leaderboard & renders without split keys in swarm_studio.js
+    const spWitchAlias = await bridge.call('engine.spawn_companion', { shell_id: 'ag_witch', x: 520, y: 420 });
+    assert.strictEqual(spWitchAlias.shell_id, 'starlight_witch');
     const swCanon = await bridge.call('swarm.get_status', {});
-    assert(!Object.prototype.hasOwnProperty.call(swCanon.scuffle_leaderboard, 'rei'), 'scuffle_leaderboard must NOT contain raw alias key rei');
-    assert(Object.prototype.hasOwnProperty.call(swCanon.scuffle_leaderboard, 'rei_ayanami_24fps'), 'scuffle_leaderboard must contain canonical rei_ayanami_24fps');
+    assert(!Object.prototype.hasOwnProperty.call(swCanon.scuffle_leaderboard, 'ag_witch'), 'scuffle_leaderboard must NOT contain raw alias key ag_witch');
+    assert(Object.prototype.hasOwnProperty.call(swCanon.scuffle_leaderboard, 'starlight_witch'), 'scuffle_leaderboard must contain canonical starlight_witch');
     const swarmCheckEl = new MiniElement('section');
     await renderSwarmStudioView(swarmCheckEl);
-    assert(swarmCheckEl.innerHTML.includes('rei_ayanami_24fps'), 'Swarm Studio leaderboard must render canonical rei_ayanami_24fps');
-    await bridge.call('engine.despawn_companion', { companion_id: spReiAlias.companion_id });
+    assert(swarmCheckEl.innerHTML.includes('starlight_witch'), 'Swarm Studio leaderboard must render canonical starlight_witch');
+    await bridge.call('engine.despawn_companion', { companion_id: spWitchAlias.companion_id });
 
     // Round-5 Regression A (R4-4): Explicit per-shell true override illuminates even when global Eco mode has lighting_enabled=false
     await bridge.call('engine.set_performance_mode', { mode: 'Eco' });
-    await bridge.call('settings.update_cascade', { shell_lighting_id: 'zoro', shell_lighting_enabled: true });
+    await bridge.call('settings.update_cascade', { shell_lighting_id: 'triple_blade_wanderer', shell_lighting_enabled: true });
     await desktopOverlay.renderFrame(await bridge.call('engine.get_world_state', {}));
     assert.strictEqual(
       zoroOverlayNode.aura.style.display,
@@ -1967,42 +1998,42 @@ async function runSmoke() {
     );
     await bridge.call('engine.set_performance_mode', { mode: 'Balanced' });
 
-    // Round-5 Regression B (R4-5): Gear 5 metamorphosis updates live node.comp.shell_id & tray closures without stale luffy_24fps
-    const spLuffyLive = await bridge.call('engine.spawn_companion', { shell_id: 'luffy_24fps', x: 640, y: 420 });
+    // Round-5 Regression B (R4-5): Gear 5 metamorphosis updates live node.comp.shell_id & tray closures without stale elastic_captain
+    const spLuffyLive = await bridge.call('engine.spawn_companion', { shell_id: 'elastic_captain', x: 640, y: 420 });
     await desktopOverlay.renderFrame(await bridge.call('engine.get_world_state', {}));
     const luffyLiveNode = desktopOverlay.actorNodes.get(spLuffyLive.companion_id);
-    assert(luffyLiveNode, 'luffy_24fps actor node must exist');
-    assert.strictEqual(luffyLiveNode.comp.shell_id, 'luffy_24fps');
+    assert(luffyLiveNode, 'elastic_captain actor node must exist');
+    assert.strictEqual(luffyLiveNode.comp.shell_id, 'elastic_captain');
     await luffyLiveNode.tray.querySelector('[data-act="signature"]').dispatchAsync('click', {});
     await desktopOverlay.renderFrame(await bridge.call('engine.get_world_state', {}));
-    assert.strictEqual(luffyLiveNode.comp.shell_id, 'luffy_gear5_24fps', 'Live node.comp.shell_id must update to luffy_gear5_24fps after Gear 5 morph');
+    assert.strictEqual(luffyLiveNode.comp.shell_id, 'sun_liberator', 'Live node.comp.shell_id must update to sun_liberator after Gear 5 morph');
     assert(
-      luffyLiveNode.tray.querySelector('.wing-header-title').textContent.includes('luffy_gear5_24fps'),
-      'Wing header title must update to luffy_gear5_24fps after Gear 5 morph'
+      luffyLiveNode.tray.querySelector('.wing-header-title').textContent.includes('sun_liberator'),
+      'Wing header title must update to sun_liberator after Gear 5 morph'
     );
     const g5LightBtn = luffyLiveNode.tray.querySelector('[data-dock="lighting"]');
     await g5LightBtn.dispatchAsync('click', { currentTarget: g5LightBtn });
     const cascAfterG5Light = await bridge.call('settings.get_cascade', {});
     assert.strictEqual(
-      cascAfterG5Light.cascade.per_shell_lighting_overrides.luffy_gear5_24fps,
+      cascAfterG5Light.cascade.per_shell_lighting_overrides.sun_liberator,
       false,
-      'Toggling wing lighting after Gear 5 morph must target luffy_gear5_24fps, not stale luffy_24fps'
+      'Toggling wing lighting after Gear 5 morph must target sun_liberator, not stale elastic_captain'
     );
     await luffyLiveNode.tray.querySelector('[data-act="signature"]').dispatchAsync('click', {});
     await desktopOverlay.renderFrame(await bridge.call('engine.get_world_state', {}));
-    assert.strictEqual(luffyLiveNode.comp.shell_id, 'luffy_24fps', 'Second Gear 5 signature click must revert back to luffy_24fps');
+    assert.strictEqual(luffyLiveNode.comp.shell_id, 'elastic_captain', 'Second Gear 5 signature click must revert back to elastic_captain');
 
-    // Round-6 Regression A (Defect 4): Lab 37-Action Bench targets active Luffy companion (#N) and toggles Gear 5 bidirectionally
+    // Round-6 Regression A (Defect 4): Lab 37-Action Bench targets active Elastic Captain companion (#N) and toggles Gear 5 bidirectionally
     const labR6El = new MiniElement('section');
     await renderLabStudioView(labR6El);
     const labG5Btn = labR6El.querySelector('[data-lab-action="gear_5_transform"]');
     assert(labG5Btn, 'Lab 37-action bench must render gear_5_transform chip');
     await labG5Btn.dispatchAsync('click', {});
     const afterLabG5Click1 = (await bridge.call('engine.get_snapshots', {})).companions.find((c) => c.id === spLuffyLive.companion_id);
-    assert.strictEqual(afterLabG5Click1.shell_id, 'luffy_gear5_24fps', 'Lab bench Gear 5 click 1 must morph spawned Luffy to luffy_gear5_24fps');
+    assert.strictEqual(afterLabG5Click1.shell_id, 'sun_liberator', 'Lab bench Gear 5 click 1 must morph spawned companion to sun_liberator');
     await labG5Btn.dispatchAsync('click', {});
     const afterLabG5Click2 = (await bridge.call('engine.get_snapshots', {})).companions.find((c) => c.id === spLuffyLive.companion_id);
-    assert.strictEqual(afterLabG5Click2.shell_id, 'luffy_24fps', 'Lab bench Gear 5 click 2 must revert spawned Luffy back to luffy_24fps');
+    assert.strictEqual(afterLabG5Click2.shell_id, 'elastic_captain', 'Lab bench Gear 5 click 2 must revert spawned companion back to elastic_captain');
     await bridge.call('engine.despawn_companion', { companion_id: spLuffyLive.companion_id });
 
     // Round-6 Regression B (Defect 1): Settings Cascade [data-shell-light] Leaderboard chips under Eco mode + live stage & preset sync
@@ -2237,7 +2268,7 @@ async function runSmoke() {
       zeroEmojisAndZeroBordersVerified: desktopFiles.length - 1,
       preloadParityVerified: preloadExposedKeys.size,
       rpcContractVerified: allowedRpcMethods.size,
-      shellsCanonicalVerified: 50,
+      shellsCanonicalVerified: expectedCount,
       customStudioCompiledTotal: postCompileCat.shells.length,
       round1MintedTotal: afterMintCat.shells.length,
       viewsDomVerified: 8,

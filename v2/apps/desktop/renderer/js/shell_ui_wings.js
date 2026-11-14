@@ -5,7 +5,7 @@
 
 import { icon } from './icons.js';
 import { escapeHtml } from './rpc_client.js';
-import { SLASH_COMMANDS, getCharacterSignatureAction } from './shimeji_catalog.js';
+import { SLASH_COMMANDS, getCharacterSignatureAction, isElasticGear5Shell } from './shimeji_catalog.js';
 
 export const BASE_COMPANION_PX = 120;
 
@@ -727,7 +727,13 @@ export function classifySpeechBubbleTier(text) {
 
 export async function triggerGear5Transform(companionId, currentShellId, callRpcFn) {
   const sig = getCharacterSignatureAction(currentShellId);
-  const targetShellId = sig.targetShellId || (String(currentShellId).includes('gear5') ? 'luffy_24fps' : 'luffy_gear5_24fps');
+  const targetShellId = sig.targetShellId || (() => {
+    const norm = String(currentShellId || '').toLowerCase();
+    if (norm.includes('gear5') || norm.includes('luffy')) {
+      return norm.includes('gear5') ? 'luffy_24fps' : 'luffy_gear5_24fps';
+    }
+    return norm.includes('sun_liberator') ? 'elastic_captain' : 'sun_liberator';
+  })();
 
   try {
     const res = await callRpcFn('ui.companion_control', {
@@ -746,7 +752,7 @@ export async function triggerGear5Transform(companionId, currentShellId, callRpc
       const snaps = await callRpcFn('engine.get_snapshots', {});
       const cur = (snaps?.companions || []).find((c) => c.id === companionId);
       if (cur) {
-        const isLuffy = String(cur.shell_id || '').includes('luffy');
+        const isLuffy = isElasticGear5Shell(cur.shell_id);
         const isGhost = String(cur.shell_id || '').includes('ghostshell');
         if (isLuffy || isGhost) {
           const spawned = await callRpcFn('engine.spawn_companion', {
@@ -893,7 +899,7 @@ export class OverlayContextMenuController {
     }
 
     const sig = getCharacterSignatureAction(comp.shell_id);
-    const isLuffy = String(comp.shell_id || '').includes('luffy');
+    const isLuffy = isElasticGear5Shell(comp.shell_id);
     const isSnoozed = Boolean(comp.is_snoozed);
     const hoverEnabled = options.hoverModalEnabled !== false;
     const dndEnabled = Boolean(options.doNotDisturb);

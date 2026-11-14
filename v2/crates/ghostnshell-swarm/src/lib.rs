@@ -14,13 +14,14 @@ pub use collision::{
 pub use custom_rules::{
     BehaviorAction, BehaviorTrigger, CustomBehaviorEngine, CustomBehaviorRule, RuleTarget,
 };
-pub use duels::{DuelPair, DuelResult, HarryDracoDuelEngine, RivalDuelEngine};
+pub use duels::{DuelPair, DuelResult, HarryDracoDuelEngine, RivalDuelEngine, WandDuelEngine};
 pub use foraging::{CompetitiveForagingEngine, ScuffleOutcome, SwarmForagingCompanion};
 pub use foveated::{FoveatedPerceptionSystem, SwarmFoveatedTier, SwarmNeighbor};
 pub use macro_engine::{RegexCompileError, SafeLinearMacroEngine, SafeLinearRegex};
 pub use names::{NameScopeKey, PersistentAiNamesService};
 pub use romance::{
     CoupleProgressionEngine, CoupleProgressionState, CoupleStage, HarryDracoRomanceEngine,
+    RivalryRomanceEngine,
 };
 pub use subsets::{
     CharacterSubsetEngine, FormationLayout, FormationSlot, SquadAssemblyEngine, STRAW_HAT_CREW,

@@ -2794,6 +2794,146 @@ impl HostRuntime {
                 )
             }
 
+            "budget.status" => {
+                let guard = rt.engine.budget_engine.ledger_lock.lock();
+                let spent_nano = guard.current_spent_nano();
+                let reserved_nano = guard.total_reserved_nano();
+                let cap_nano = guard.hard_cap_nano();
+                let remaining_nano = guard.remaining_budget_nano();
+                drop(guard);
+
+                let hard_cap_usd = rt.engine.get_hard_budget_cap();
+                let current_spend_usd = rt.engine.get_current_budget_spend();
+                let remaining_usd = rt.engine.budget_engine.remaining_budget_usd();
+
+                rpc_ok(
+                    id,
+                    json!({
+                        "spent_nano": spent_nano,
+                        "reserved_nano": reserved_nano,
+                        "cap_nano": cap_nano,
+                        "remaining_nano": remaining_nano,
+                        "spent_usd": current_spend_usd,
+                        "cap_usd": hard_cap_usd,
+                        "remaining_usd": remaining_usd,
+                        "currency": "nano-USD",
+                    }),
+                )
+            }
+
+            "budget.reserve" => {
+                let session = params
+                    .get("session")
+                    .or_else(|| params.get("session_id"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("session_default");
+                let max_tokens = params
+                    .get("max_tokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(2048);
+
+                let rate_nano_per_m = 150_000_000u64;
+                let max_cost_nano = match ghostnshell_ai::div_ceil_nano_usd(max_tokens, rate_nano_per_m) {
+                    Ok(cost) => cost,
+                    Err(e) => {
+                        return Some(rpc_typed_err(
+                            id,
+                            RpcErrorCode::InvalidParams,
+                            format!("Overflow in token budget calculation: {}", e),
+                        ));
+                    }
+                };
+
+                match rt.engine.budget_engine.reserve_nano(session, max_cost_nano) {
+                    Ok(res_id) => {
+                        rpc_ok(
+                            id,
+                            json!({
+                                "reservation_id": res_id.to_string(),
+                                "session": session,
+                                "max_tokens": max_tokens,
+                                "reserved_nano": max_cost_nano,
+                                "status": "active",
+                            }),
+                        )
+                    }
+                    Err(e) => {
+                        rpc_typed_err(
+                            id,
+                            RpcErrorCode::InvalidRequest,
+                            format!("Budget reservation failed: {}", e),
+                        )
+                    }
+                }
+            }
+
+            "budget.commit" => {
+                let res_id_str = params
+                    .get("reservation_id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
+                let actual_tokens = params
+                    .get("actual_tokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
+
+                if res_id_str.is_empty() {
+                    return Some(rpc_typed_err(
+                        id,
+                        RpcErrorCode::InvalidParams,
+                        "reservation_id is required",
+                    ));
+                }
+
+                let num_part = res_id_str.trim_start_matches("res_");
+                let res_num = match num_part.parse::<u64>() {
+                    Ok(n) => n,
+                    Err(_) => {
+                        return Some(rpc_typed_err(
+                            id,
+                            RpcErrorCode::InvalidParams,
+                            "invalid reservation_id format",
+                        ));
+                    }
+                };
+
+                let res_id = ghostnshell_ai::ReservationId(res_num);
+                let rate_nano_per_m = 150_000_000u64;
+                let actual_cost_nano = match ghostnshell_ai::div_ceil_nano_usd(actual_tokens, rate_nano_per_m) {
+                    Ok(cost) => cost,
+                    Err(e) => {
+                        return Some(rpc_typed_err(
+                            id,
+                            RpcErrorCode::InvalidParams,
+                            format!("Overflow in actual token cost calculation: {}", e),
+                        ));
+                    }
+                };
+
+                match rt.engine.budget_engine.commit_nano(res_id, actual_cost_nano) {
+                    Ok(()) => {
+                        rt.save_persisted_state();
+
+                        rpc_ok(
+                            id,
+                            json!({
+                                "ok": true,
+                                "reservation_id": res_id_str,
+                                "actual_tokens": actual_tokens,
+                                "committed_nano": actual_cost_nano,
+                            }),
+                        )
+                    }
+                    Err(e) => {
+                        rpc_typed_err(
+                            id,
+                            RpcErrorCode::InvalidRequest,
+                            format!("Budget commit failed: {}", e),
+                        )
+                    }
+                }
+            }
+
             "budget.set_hard_cap" => {
                 let Some(cap) = params.get("hard_cap_usd").and_then(|v| v.as_f64()) else {
                     return Some(rpc_typed_err(

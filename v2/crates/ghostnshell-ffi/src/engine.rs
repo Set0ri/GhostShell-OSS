@@ -24,8 +24,8 @@ use ghostnshell_spatial::items::{CollectibleItem, ItemState, ItemType};
 use ghostnshell_swarm::{
     BehaviorAction, BumpCollisionEngine, CharacterSubsetEngine, CoupleProgressionState,
     CoupleStage, CustomBehaviorEngine, CustomBehaviorRule, DuelResult, FormationLayout,
-    FormationSlot, FoveatedPerceptionSystem, HarryDracoDuelEngine, HarryDracoRomanceEngine,
-    PersistentAiNamesService, SafeLinearMacroEngine, SquadAssemblyEngine, SwarmFoveatedTier,
+    FormationSlot, FoveatedPerceptionSystem, PersistentAiNamesService, RivalryRomanceEngine,
+    SafeLinearMacroEngine, SquadAssemblyEngine, SwarmFoveatedTier, WandDuelEngine,
     DEFAULT_RECOIL_DAMPING, VANGUARD_SQUAD,
 };
 use ghostnshell_ui::{
@@ -72,13 +72,13 @@ pub struct SharedGhostEngine {
     pub local_gemma: std::sync::Arc<LocalGemmaManager>,
     pub budget_engine: AtomicBudgetEngine,
     // Swarm Behaviors & Macro Engine (M4)
-    pub duel_engine: HarryDracoDuelEngine,
+    pub duel_engine: WandDuelEngine,
     pub romance_state: CoupleProgressionState,
     pub foraging_stats: ForagingStatsManager,
     pub persisted_names: PersistentAiNamesService,
     pub custom_behavior_engine: CustomBehaviorEngine,
-    pub active_harry_id: Option<u32>,
-    pub active_draco_id: Option<u32>,
+    pub active_rival_a_id: Option<u32>,
+    pub active_rival_b_id: Option<u32>,
     pub active_speeches: HashMap<u32, (String, f32)>,
     pub active_actions: HashMap<u32, (String, f32)>,
     pub pair_dialogue_cooldowns: HashMap<(u32, u32), f32>,
@@ -100,6 +100,12 @@ pub struct SharedGhostEngine {
     // Pinned fixed-address 256-slot contiguous snapshot buffer for zero-copy host export
     pub snapshot_buffer: Box<[CompanionStateSnapshot; MAX_SNAPSHOT_SLOTS]>,
     pub snapshot_count: usize,
+    // High-Frequency SPSC Triple-Buffer Datapath (Approved Protocol)
+    pub buffer_pool: std::sync::Arc<crate::triple_buffer::PinnedBufferPool>,
+    pub producer_lock:
+        std::sync::Arc<parking_lot::Mutex<crate::triple_buffer::ProducerState>>,
+    pub producer_idx: usize,
+    pub is_poisoned: bool,
     // v1 Parity: per-companion runtime scale, pin/snooze locks & autonomous sky-drop spawner
     pub companion_scales: HashMap<u32, f32>,
     pub pinned_companions: std::collections::HashSet<u32>,
@@ -119,6 +125,11 @@ impl SharedGhostEngine {
             min_y: 0.0,
             max_y: h as f32,
         };
+
+        let buffer_pool = crate::triple_buffer::PinnedBufferPool::new();
+        let producer_lock = std::sync::Arc::new(parking_lot::Mutex::new(
+            crate::triple_buffer::ProducerState::new(buffer_pool.clone()),
+        ));
 
         let mut engine = Self {
             width: w,
@@ -145,13 +156,13 @@ impl SharedGhostEngine {
             ai_hub: std::sync::Arc::new(DynamicAiModelHub::new()),
             local_gemma: std::sync::Arc::new(LocalGemmaManager::default()),
             budget_engine: AtomicBudgetEngine::new(1.00),
-            duel_engine: HarryDracoDuelEngine::new(),
+            duel_engine: WandDuelEngine::new(),
             romance_state: CoupleProgressionState::default(),
             foraging_stats: ForagingStatsManager::new(),
             persisted_names: PersistentAiNamesService::new(),
             custom_behavior_engine: CustomBehaviorEngine::new(),
-            active_harry_id: None,
-            active_draco_id: None,
+            active_rival_a_id: None,
+            active_rival_b_id: None,
             active_speeches: HashMap::new(),
             active_actions: HashMap::new(),
             pair_dialogue_cooldowns: HashMap::new(),
@@ -170,6 +181,10 @@ impl SharedGhostEngine {
             inbound_mcp: InboundMcpServer::new(),
             snapshot_buffer: Box::new([CompanionStateSnapshot::default(); MAX_SNAPSHOT_SLOTS]),
             snapshot_count: 0,
+            buffer_pool,
+            producer_lock,
+            producer_idx: 1,
+            is_poisoned: false,
             companion_scales: HashMap::new(),
             pinned_companions: std::collections::HashSet::new(),
             snoozed_companions: std::collections::HashSet::new(),
@@ -227,112 +242,112 @@ impl SharedGhostEngine {
                 SpeechCadence::Chill,
                 PhysicalBehavior::Balanced,
             ),
-            "antigravity_ta_24fps" => (
+            "cyber_ta" => (
                 ChatAiMode::Antigravity,
                 SpeechCadence::Active,
                 PhysicalBehavior::Balanced,
             ),
-            "draco" | "draco_24fps" => (
+            "serpent_heiress" | "serpent_duelist" => (
                 ChatAiMode::Static,
                 SpeechCadence::Emotional,
                 PhysicalBehavior::Active,
             ),
-            "harry" => (
+            "lightning_wizard" => (
                 ChatAiMode::Static,
                 SpeechCadence::Chill,
                 PhysicalBehavior::Active,
             ),
-            "luffy" | "luffy_24fps" => (
+            "rubber_pirate" | "elastic_captain" => (
                 ChatAiMode::Static,
                 SpeechCadence::Active,
                 PhysicalBehavior::Active,
             ),
-            "luffy_gear5_24fps" => (
+            "sun_liberator" => (
                 ChatAiMode::Generative,
                 SpeechCadence::Emotional,
                 PhysicalBehavior::Active,
             ),
-            "rei_ayanami_24fps" => (
+            "plugsuit_pilot_zero" => (
                 ChatAiMode::Generative,
                 SpeechCadence::Zen,
                 PhysicalBehavior::Zen,
             ),
-            "zoro" => (
+            "triple_blade_wanderer" => (
                 ChatAiMode::Static,
                 SpeechCadence::Idle,
                 PhysicalBehavior::Zen,
             ),
-            "robin" => (
+            "flora_archaeologist" => (
                 ChatAiMode::Generative,
                 SpeechCadence::Zen,
                 PhysicalBehavior::Chill,
             ),
-            "chopper" => (
+            "candy_reindeer" => (
                 ChatAiMode::Static,
                 SpeechCadence::Emotional,
                 PhysicalBehavior::Emotional,
             ),
-            "nami" => (
+            "weather_navigator" => (
                 ChatAiMode::Static,
                 SpeechCadence::Active,
                 PhysicalBehavior::Balanced,
             ),
-            "sanji" => (
+            "flame_chef" => (
                 ChatAiMode::Static,
                 SpeechCadence::Emotional,
                 PhysicalBehavior::Active,
             ),
-            "usopp" => (
+            "slingshot_inventor" => (
                 ChatAiMode::Static,
                 SpeechCadence::Emotional,
                 PhysicalBehavior::Chill,
             ),
-            "franky" => (
+            "iron_shipwright" => (
                 ChatAiMode::Static,
                 SpeechCadence::Active,
                 PhysicalBehavior::Emotional,
             ),
-            "brook" => (
+            "soul_bard" => (
                 ChatAiMode::Static,
                 SpeechCadence::Chill,
                 PhysicalBehavior::Balanced,
             ),
-            "jinbe" => (
+            "ocean_helmsman" => (
                 ChatAiMode::Static,
                 SpeechCadence::Zen,
                 PhysicalBehavior::Zen,
             ),
-            "law" => (
+            "room_surgeon" => (
                 ChatAiMode::Static,
                 SpeechCadence::Idle,
                 PhysicalBehavior::Chill,
             ),
-            "gojo" => (
+            "limitless_sorcerer" => (
                 ChatAiMode::Generative,
                 SpeechCadence::Chill,
                 PhysicalBehavior::Active,
             ),
-            "jinx" => (
+            "chaos_cannon" => (
                 ChatAiMode::Static,
                 SpeechCadence::Emotional,
                 PhysicalBehavior::Active,
             ),
-            "vi" => (
+            "impact_brawler" => (
                 ChatAiMode::Static,
                 SpeechCadence::Chill,
                 PhysicalBehavior::Active,
             ),
-            "korra" => (
+            "elemental_avatar" => (
                 ChatAiMode::Static,
                 SpeechCadence::Active,
                 PhysicalBehavior::Active,
             ),
-            "antigravity_witch_24fps" => (
+            "starlight_witch" => (
                 ChatAiMode::Generative,
                 SpeechCadence::Chill,
                 PhysicalBehavior::Balanced,
             ),
-            "lisa" => (
+            "spotlight_dancer" => (
                 ChatAiMode::Static,
                 SpeechCadence::Emotional,
                 PhysicalBehavior::Active,
@@ -342,7 +357,7 @@ impl SharedGhostEngine {
                 SpeechCadence::Chill,
                 PhysicalBehavior::Emotional,
             ),
-            "caitlyn" => (
+            "hex_sheriff" => (
                 ChatAiMode::Generative,
                 SpeechCadence::Zen,
                 PhysicalBehavior::Balanced,
@@ -352,7 +367,7 @@ impl SharedGhostEngine {
                 SpeechCadence::Idle,
                 PhysicalBehavior::Balanced,
             ),
-            "hot_ta" => (
+            "mentor_ta" => (
                 ChatAiMode::Generative,
                 SpeechCadence::Active,
                 PhysicalBehavior::Chill,
@@ -362,12 +377,12 @@ impl SharedGhostEngine {
                 SpeechCadence::Zen,
                 PhysicalBehavior::Balanced,
             ),
-            "ekko" => (
+            "chronobreak_scout" => (
                 ChatAiMode::Generative,
                 SpeechCadence::Active,
                 PhysicalBehavior::Active,
             ),
-            "mel" => (
+            "gilded_counselor" => (
                 ChatAiMode::Generative,
                 SpeechCadence::Zen,
                 PhysicalBehavior::Chill,
@@ -377,7 +392,7 @@ impl SharedGhostEngine {
                 SpeechCadence::Chill,
                 PhysicalBehavior::Zen,
             ),
-            "roz" => (
+            "forest_automaton" => (
                 ChatAiMode::Static,
                 SpeechCadence::Zen,
                 PhysicalBehavior::Chill,
@@ -387,17 +402,17 @@ impl SharedGhostEngine {
                 SpeechCadence::Zen,
                 PhysicalBehavior::Zen,
             ),
-            "hinata" => (
+            "gentle_fist_maiden" => (
                 ChatAiMode::Static,
                 SpeechCadence::Idle,
                 PhysicalBehavior::Chill,
             ),
-            "nezuko" => (
+            "bamboo_maiden" => (
                 ChatAiMode::Static,
                 SpeechCadence::Chill,
                 PhysicalBehavior::Emotional,
             ),
-            "zerotwo" => (
+            "horned_darling" => (
                 ChatAiMode::Static,
                 SpeechCadence::Emotional,
                 PhysicalBehavior::Active,
@@ -427,7 +442,7 @@ impl SharedGhostEngine {
                 SpeechCadence::Emotional,
                 PhysicalBehavior::Balanced,
             ),
-            "sora" => (
+            "key_wanderer" => (
                 ChatAiMode::Static,
                 SpeechCadence::Active,
                 PhysicalBehavior::Balanced,
@@ -437,12 +452,12 @@ impl SharedGhostEngine {
                 SpeechCadence::Idle,
                 PhysicalBehavior::Active,
             ),
-            "jennie" => (
+            "ruby_fashionista" => (
                 ChatAiMode::Static,
                 SpeechCadence::Chill,
                 PhysicalBehavior::Chill,
             ),
-            "menhera" => (
+            "hoodie_cutie" => (
                 ChatAiMode::Static,
                 SpeechCadence::Emotional,
                 PhysicalBehavior::Chill,
@@ -578,10 +593,10 @@ impl SharedGhostEngine {
         self.inbound_mcp.register_shell(shell_id, x, y);
 
         let lower = shell_id.to_ascii_lowercase();
-        if lower == "harry" {
-            self.active_harry_id = Some(id);
-        } else if lower.starts_with("draco") {
-            self.active_draco_id = Some(id);
+        if lower == "scarlet_duelist" || lower == "kaori" || lower == "lightning_wizard" {
+            self.active_rival_a_id = Some(id);
+        } else if lower == "serpent_heiress" || lower == "serpent_duelist" || lower == "vesper" {
+            self.active_rival_b_id = Some(id);
         }
 
         self.spatial_grid_dirty = true;
@@ -603,18 +618,24 @@ impl SharedGhostEngine {
         self.companion_scales.remove(&id);
         self.pinned_companions.remove(&id);
         self.snoozed_companions.remove(&id);
-        if self.active_harry_id == Some(id) {
-            self.active_harry_id = self
+        if self.active_rival_a_id == Some(id) {
+            self.active_rival_a_id = self
                 .companion_shell_ids
                 .iter()
-                .find(|(_, s)| s.eq_ignore_ascii_case("harry"))
+                .find(|(_, s)| {
+                    let l = s.to_ascii_lowercase();
+                    l == "scarlet_duelist" || l == "kaori" || l == "lightning_wizard"
+                })
                 .map(|(&cid, _)| cid);
         }
-        if self.active_draco_id == Some(id) {
-            self.active_draco_id = self
+        if self.active_rival_b_id == Some(id) {
+            self.active_rival_b_id = self
                 .companion_shell_ids
                 .iter()
-                .find(|(_, s)| s.to_ascii_lowercase().starts_with("draco"))
+                .find(|(_, s)| {
+                    let l = s.to_ascii_lowercase();
+                    l == "serpent_heiress" || l == "serpent_duelist" || l == "vesper"
+                })
                 .map(|(&cid, _)| cid);
         }
         let active_shells: Vec<String> = self.companion_shell_ids.values().cloned().collect();
@@ -744,12 +765,12 @@ impl SharedGhostEngine {
         clamped
     }
 
-    /// Live bidirectional Gear 5 runtime metamorphosis (`luffy_24fps` <-> `luffy_gear5_24fps`).
+    /// Live bidirectional runtime metamorphosis (`elastic_captain` <-> `sun_liberator`).
     pub fn transform_gear5(&mut self, id: u32) -> Option<String> {
         let current = self.companion_shell_ids.get(&id)?.clone();
         let next_shell = match current.as_str() {
-            "luffy_24fps" | "luffy" => "luffy_gear5_24fps".to_string(),
-            "luffy_gear5_24fps" => "luffy_24fps".to_string(),
+            "elastic_captain" | "rubber_pirate" => "sun_liberator".to_string(),
+            "sun_liberator" => "elastic_captain".to_string(),
             _ => return None,
         };
         self.companion_shell_ids.insert(id, next_shell.clone());
@@ -777,10 +798,10 @@ impl SharedGhostEngine {
             snap.set_locomotion_state(LocomotionState::Jump);
         }
         self.apply_action_visual_hook(id, "gear_5_transform");
-        let line = if next_shell == "luffy_gear5_24fps" {
-            "Ahahaha! Look—my heartbeat sounds super funny! GEAR 5!".to_string()
+        let line = if next_shell == "sun_liberator" {
+            "The rhythm of liberation is soaring! Full power unlocked!".to_string()
         } else {
-            "Phew—shishishi! Back to base form! Anyone got meat?".to_string()
+            "Phew! Back to base form! Ready for the next adventure!".to_string()
         };
         self.active_speeches.insert(id, (line, 5.5));
         self.sync_snapshot_buffer();
@@ -1009,6 +1030,9 @@ impl SharedGhostEngine {
     /// Fixed-timestep tick integrating physics, boundaries, foraging steering, spatial lookups,
     /// item contests, and live swarm interactions.
     pub fn tick(&mut self, dt_seconds: f32) {
+        if self.is_poisoned {
+            return;
+        }
         if !dt_seconds.is_finite() || dt_seconds <= 0.0 {
             return;
         }
@@ -1464,8 +1488,8 @@ impl SharedGhostEngine {
             }
         }
 
-        // 5. Live Harry & Draco synchronized wand duels + 8-stage 2D proximity romance
-        if let (Some(hid), Some(did)) = (self.active_harry_id, self.active_draco_id) {
+        // 5. Live synchronized rival wand duels + 8-stage 2D proximity romance
+        if let (Some(hid), Some(did)) = (self.active_rival_a_id, self.active_rival_b_id) {
             let mut h_idx = None;
             let mut d_idx = None;
             for (idx, c) in self.companions.iter().enumerate() {
@@ -1490,7 +1514,7 @@ impl SharedGhostEngine {
 
                     // 5a-1: Reactive counter-spell co-trigger when either casts a duel spell in Social tier
                     let mut triggered_duel: Option<(u32, u32, DuelResult, bool)> = None;
-                    let reactive_cd_key = (pair_min, "harry_draco_duel_reactive".to_string());
+                    let reactive_cd_key = (pair_min, "rival_duel_reactive".to_string());
                     if pair_dist <= SwarmFoveatedTier::SOCIAL_MAX
                         && !self.rule_cooldowns.contains_key(&reactive_cd_key)
                     {
@@ -1523,7 +1547,7 @@ impl SharedGhostEngine {
                     }
 
                     // 5a-2: Autonomous periodic friendly duel / duo banter in Social range
-                    let auto_cd_key = (pair_min, "harry_draco_duel_auto".to_string());
+                    let auto_cd_key = (pair_min, "rival_duel_auto".to_string());
                     if triggered_duel.is_none()
                         && pair_dist <= SwarmFoveatedTier::SOCIAL_MAX
                         && self.elapsed_seconds >= 8.5
@@ -1585,7 +1609,7 @@ impl SharedGhostEngine {
                         let hy = self.companions[hi].y;
                         let mut dx = self.companions[di].x;
                         let dy = self.companions[di].y;
-                        if let Some((stage_idx, _)) = HarryDracoRomanceEngine::tick_autonomous_2d(
+                        if let Some((stage_idx, _)) = RivalryRomanceEngine::tick_autonomous_2d(
                             &mut self.romance_state,
                             dt_seconds,
                             &mut hx,
@@ -1611,14 +1635,14 @@ impl SharedGhostEngine {
                                 e.insert(16.0);
                                 let stage = CoupleStage::from_index(stage_idx);
                                 let (h_line, d_line) = match stage_idx % 8 {
-                                    0 => ("Watch where you're strolling, Malfoy!", "Hmph! Maybe keep your eyes forward, Potter."),
-                                    1 => ("Need a hand with that potions scroll?", "As if I'd need Gryffindor notes... well, maybe one glance."),
+                                    0 => ("Watch where you're strolling!", "Hmph! Maybe keep your eyes forward on the screen."),
+                                    1 => ("Need a hand with that spell scroll?", "As if I'd need extra notes... well, maybe one glance."),
                                     2 => ("Caught you smiling over there.", "I was merely admiring the desktop wallpaper!"),
-                                    3 => ("Care for a quick friendly duel?", "Keep up if you can, Scarhead!"),
-                                    4 => ("Brought an extra cup of Earl Grey.", "...Surprisingly thoughtful of you, Harry."),
+                                    3 => ("Care for a quick friendly duel?", "Keep up if you can!"),
+                                    4 => ("Brought an extra cup of Earl Grey.", "...Surprisingly thoughtful of you."),
                                     5 => ("Quiet evening out here on the taskbar.", "Don't ruin the starlight by talking too loud."),
-                                    6 => ("Always got your back, Draco.", "And I suppose I've got yours too."),
-                                    _ => (stage.name(), "Right beside you, Potter."),
+                                    6 => ("Always got your back.", "And I suppose I've got yours too."),
+                                    _ => (stage.name(), "Right beside you."),
                                 };
                                 self.active_speeches.insert(hid, (h_line.to_string(), 4.5));
                                 self.active_speeches.insert(did, (d_line.to_string(), 4.5));
@@ -1629,7 +1653,7 @@ impl SharedGhostEngine {
             }
         }
 
-        // 5b. Live Luffy + Straw Hat crewmate proximity dialogue & 10-crew auto-formation
+        // 5b. Live elastic captain + crewmate proximity dialogue & 10-crew auto-formation
         if self.companion_shell_ids.len() >= 2 {
             let luffy_entry = self
                 .companion_shell_ids
@@ -1830,11 +1854,11 @@ impl SharedGhostEngine {
                         {
                             continue;
                         }
-                        // Skip Harry & Draco pair so romance/duel choreography stays uninterrupted
-                        if (Some(a.companion_id) == self.active_harry_id
-                            && Some(b.companion_id) == self.active_draco_id)
-                            || (Some(b.companion_id) == self.active_harry_id
-                                && Some(a.companion_id) == self.active_draco_id)
+                        // Skip rival pair so romance/duel choreography stays uninterrupted
+                        if (Some(a.companion_id) == self.active_rival_a_id
+                            && Some(b.companion_id) == self.active_rival_b_id)
+                            || (Some(b.companion_id) == self.active_rival_a_id
+                                && Some(a.companion_id) == self.active_rival_b_id)
                         {
                             continue;
                         }
@@ -2089,73 +2113,73 @@ impl SharedGhostEngine {
                     continue;
                 };
                 let lines: &[&str] = match shell_id.as_str() {
-                    "luffy" | "luffy_24fps" => &[
-                        "Shishishi! Did someone say meat?!",
-                        "Nice horizon on this desktop — let's set sail!",
+                    "elastic_captain" | "rubber_pirate" => &[
+                        "Adventure calls! The horizon on this desktop looks wide open!",
+                        "Nice horizon on this desktop — let's set sail for great work!",
                         "Hey, don't forget to stretch your shoulders!",
                     ],
-                    "luffy_gear5_24fps" => &[
-                        "Ahahaha! My heartbeat sounds like drums today!",
-                        "Everything feels bouncy from down here!",
+                    "sun_liberator" => &[
+                        "The rhythm of creation is soaring today!",
+                        "Everything feels bouncy and full of energy down here!",
                     ],
-                    "zoro" => &[
+                    "triple_blade_wanderer" => &[
                         "Wait... wasn't this window on the other side a second ago?",
-                        "Three-sword focus. Keep cutting through that task list.",
+                        "Three-blade focus. Keep cutting through that task list.",
                         "*yawns* Wake me if an actual challenge shows up.",
                     ],
-                    "sanji" => &[
+                    "flame_chef" => &[
                         "Time for a proper espresso break — chef's orders.",
-                        "Keep your posture sharp; great work deserves style.",
+                        "Keep your posture sharp; great work deserves style and fine taste.",
                     ],
-                    "nami" => &[
-                        "Forecast looks clear — smooth sailing on your workspace!",
-                        "Every clean commit is basically treasure in the vault.",
+                    "weather_navigator" => &[
+                        "Forecast looks clear — smooth sailing across your workspace!",
+                        "Every clean commit is basically treasure in the chart vault.",
                     ],
-                    "chopper" => &[
-                        "Doctor check-in! Have you had some water recently?",
-                        "Hehe, don't praise me, it won't make me happy, you jerk~!",
+                    "candy_reindeer" => &[
+                        "Health check-in! Have you had some water recently?",
+                        "Hehe, don't praise me too much, it won't make me blush~!",
                     ],
-                    "robin" => &[
+                    "flora_archaeologist" => &[
                         "Fascinating... every workspace tells its own quiet history.",
                         "Take your time. Good ideas bloom when unhurried.",
                     ],
-                    "franky" => &[
-                        "SUUUPER productive vibes today! Ow!",
+                    "cola_cyborg" => &[
+                        "SUPER productive vibes today! All systems full throttle!",
                         "Need an extra boost of cola-powered momentum?!",
                     ],
-                    "brook" => &[
-                        "Yohohoho! Mind if I hum a quiet tune while you work?",
-                        "My eyes would be glued to that screen — if I had eyes! Yohoho!",
+                    "soul_bard" => &[
+                        "A gentle melody for your desktop! Mind if I play a tune while you work?",
+                        "Music harmonizes the mind. Keep that smooth cadence going!",
                     ],
-                    "jinbe" => &[
+                    "ocean_paladin" => &[
                         "Steady helm, steady breath. You are making fine progress.",
                         "No storm lasts forever — take it one wave at a time.",
                     ],
-                    "harry" => &[
-                        "Lumos! Just keeping the corners of your desktop bright.",
-                        "Quiet patrol so far — no stray hexes in sight.",
+                    "scarlet_duelist" => &[
+                        "Illuminating the screen! Keeping the corners of your desktop bright.",
+                        "Quiet patrol so far — no stray bugs in sight.",
                     ],
-                    "draco" | "draco_24fps" => &[
+                    "serpent_heiress" | "serpent_duelist" => &[
                         "Honestly, at least keep your tabs organized.",
                         "Hmph. I suppose your workflow is... passable today.",
                     ],
-                    "rei_ayanami_24fps" => &[
+                    "plugsuit_pilot_zero" => &[
                         "All quiet here. I'll stay right beside your cursor.",
-                        "Synchronization steady. Take a slow breath.",
+                        "Synchronization steady. Take a slow, deep breath.",
                     ],
-                    "raven" | "raven_24fps" | "dc_raven" | "rachel_roth" => &[
-                        "Azarath Metrion Zinthos... my shadows are right beside your cursor, cutie~",
-                        "Mmm~ I can feel your focus sharpening. Care for herbal tea in the dark?",
+                    "shadow_mystic" => &[
+                        "Calm shadows shield your concentration. Stay centered in the dark.",
+                        "I can feel your focus sharpening. Care for herbal tea during the break?",
                     ],
-                    "yoruichi" | "yoruichi_24fps" | "yoruichi_shihoin" | "shihoin" => &[
-                        "Mrrrow~ Try keeping your eyes on the code instead of me, darling~",
-                        "Too slow! My Shunpo already circled your taskbar twice~",
+                    "flash_goddess" => &[
+                        "Try keeping your eyes on the code instead of me~",
+                        "Too slow! My thunder sprint already circled your taskbar twice~",
                     ],
-                    "zero_two_plugsuit_12fps" | "zero_two_plugsuit" | "zero_two_combat_suit" | "zero_two_suit" | "code_002" | "002_plugsuit" => &[
-                        "Found you, my Darling~! Eyes on the code or on my crimson Pistil suit?",
-                        "Two wings always fly higher than one—hop into Strelizia's cockpit with me~",
+                    "carmine_pilot" | "carmine_sweetheart" | "horned_darling" => &[
+                        "Found you! Eyes on the code or on my flight jacket?",
+                        "Two wings always fly higher than one—let's soar through this sprint together~",
                     ],
-                    "antigravity" | "antigravity_ta_24fps" | "antigravity_witch_24fps" => &[
+                    "cyber_ta" | "starlight_witch" | "mentor_ta" | "antigravity" => &[
                         "Systems humming smoothly — ping me anytime you want help!",
                         "Floating by on quiet watch. You've got great momentum.",
                         "Tip: drop a treat or open Talk whenever you want to chat!",
@@ -2471,21 +2495,21 @@ impl SharedGhostEngine {
     }
 
     // Swarm Behaviors & Macro Engine (M4)
-    pub fn trigger_harry_draco_duel(
+    pub fn trigger_wand_duel(
         &mut self,
-        harry_id: u32,
-        draco_id: u32,
+        actor_id: u32,
+        partner_id: u32,
         action: &str,
     ) -> Option<DuelResult> {
         let (h_x, d_x) = {
             let h = self
                 .companions
                 .iter()
-                .find(|c| c.companion_id == harry_id)?;
+                .find(|c| c.companion_id == actor_id)?;
             let d = self
                 .companions
                 .iter()
-                .find(|c| c.companion_id == draco_id)?;
+                .find(|c| c.companion_id == partner_id)?;
             (h.x, d.x)
         };
 
@@ -2494,7 +2518,7 @@ impl SharedGhostEngine {
         if let Some(h) = self
             .companions
             .iter_mut()
-            .find(|c| c.companion_id == harry_id)
+            .find(|c| c.companion_id == actor_id)
         {
             h.set_facing_left(result.actor_facing_left);
             h.set_locomotion_state(LocomotionState::DuelCasting);
@@ -2502,7 +2526,7 @@ impl SharedGhostEngine {
         if let Some(d) = self
             .companions
             .iter_mut()
-            .find(|c| c.companion_id == draco_id)
+            .find(|c| c.companion_id == partner_id)
         {
             d.set_facing_left(result.partner_facing_left);
             d.set_locomotion_state(LocomotionState::DuelCasting);
@@ -2511,18 +2535,18 @@ impl SharedGhostEngine {
         Some(result)
     }
 
-    pub fn advance_harry_draco_couple_stage(
+    pub fn advance_rival_couple_stage(
         &mut self,
-        harry_id: u32,
-        draco_id: u32,
+        actor_id: u32,
+        partner_id: u32,
     ) -> (usize, &'static str) {
         let mut h_x = 0.0f32;
         let mut d_x = 0.0f32;
         let mut found_both = false;
 
-        if let Some(h) = self.companions.iter().find(|c| c.companion_id == harry_id) {
+        if let Some(h) = self.companions.iter().find(|c| c.companion_id == actor_id) {
             h_x = h.x;
-            if let Some(d) = self.companions.iter().find(|c| c.companion_id == draco_id) {
+            if let Some(d) = self.companions.iter().find(|c| c.companion_id == partner_id) {
                 d_x = d.x;
                 found_both = true;
             }
@@ -2532,7 +2556,7 @@ impl SharedGhostEngine {
             return (0, CoupleStage::Stage0Bump.name());
         }
 
-        let (next_idx, name) = HarryDracoRomanceEngine::advance_stage(
+        let (next_idx, name) = RivalryRomanceEngine::advance_stage(
             self.romance_state.current_stage_index,
             &mut h_x,
             &mut d_x,
@@ -2544,7 +2568,7 @@ impl SharedGhostEngine {
         if let Some(h) = self
             .companions
             .iter_mut()
-            .find(|c| c.companion_id == harry_id)
+            .find(|c| c.companion_id == actor_id)
         {
             h.x = h_x;
             h.set_facing_left(h_x > d_x);
@@ -2553,7 +2577,7 @@ impl SharedGhostEngine {
         if let Some(d) = self
             .companions
             .iter_mut()
-            .find(|c| c.companion_id == draco_id)
+            .find(|c| c.companion_id == partner_id)
         {
             d.x = d_x;
             d.set_facing_left(d_x > h_x);
@@ -2950,6 +2974,19 @@ impl SharedGhostEngine {
         if prev_count > count {
             self.snapshot_buffer[count..prev_count].fill(CompanionStateSnapshot::default());
         }
+        if !self.is_poisoned {
+            let mut prod = self.producer_lock.lock();
+            let crate::triple_buffer::ProducerState {
+                ref pool,
+                ref mut prod_idx,
+                ref mut seq,
+            } = *prod;
+            if let Some(pool_arc) = pool.as_ref() {
+                pool_arc.produce(prod_idx, &self.companions[..count]);
+                *seq = seq.wrapping_add(1);
+                self.producer_idx = *prod_idx;
+            }
+        }
     }
 
     #[inline]
@@ -3088,36 +3125,36 @@ mod tests {
             "Every canonical catalog shell must have a registered CharacterDefaultProfile"
         );
 
-        let draco = engine.resolve_companion_settings("draco_24fps", false);
-        assert_eq!(draco.speech_cadence, SpeechCadence::Emotional);
-        assert_eq!(draco.physical_behavior, PhysicalBehavior::Active);
+        let heiress = engine.resolve_companion_settings("serpent_duelist", false);
+        assert_eq!(heiress.speech_cadence, SpeechCadence::Emotional);
+        assert_eq!(heiress.physical_behavior, PhysicalBehavior::Active);
 
         // Verify legacy/shimeji aliases resolve to canonical programmed profiles
-        let draco_alias = engine.resolve_companion_settings("draco_shimeji", false);
-        assert_eq!(draco_alias.speech_cadence, SpeechCadence::Emotional);
-        assert_eq!(draco_alias.physical_behavior, PhysicalBehavior::Active);
+        let heiress_alias = engine.resolve_companion_settings("serpent_duelist_shimeji", false);
+        assert_eq!(heiress_alias.speech_cadence, SpeechCadence::Emotional);
+        assert_eq!(heiress_alias.physical_behavior, PhysicalBehavior::Active);
 
         let toko_alias = engine.resolve_companion_settings("toko_shimeji", false);
         assert_eq!(toko_alias.chat_ai, ChatAiMode::Generative);
 
-        let zero_two_alias = engine.resolve_companion_settings("zero_two", false);
-        assert_eq!(zero_two_alias.speech_cadence, SpeechCadence::Emotional);
+        let darling_alias = engine.resolve_companion_settings("horned_darling", false);
+        assert_eq!(darling_alias.speech_cadence, SpeechCadence::Emotional);
 
         let knight_alias = engine.resolve_companion_settings("retro_knight", false);
         assert_eq!(knight_alias.speech_cadence, SpeechCadence::Zen);
         assert_eq!(knight_alias.physical_behavior, PhysicalBehavior::Active);
 
-        let zoro = engine.resolve_companion_settings("zoro", false);
-        assert_eq!(zoro.speech_cadence, SpeechCadence::Idle);
-        assert_eq!(zoro.physical_behavior, PhysicalBehavior::Zen);
+        let wanderer = engine.resolve_companion_settings("triple_blade_wanderer", false);
+        assert_eq!(wanderer.speech_cadence, SpeechCadence::Idle);
+        assert_eq!(wanderer.physical_behavior, PhysicalBehavior::Zen);
 
-        let robin = engine.resolve_companion_settings("robin", false);
-        assert_eq!(robin.speech_cadence, SpeechCadence::Zen);
-        assert_eq!(robin.physical_behavior, PhysicalBehavior::Chill);
+        let flora = engine.resolve_companion_settings("flora_archaeologist", false);
+        assert_eq!(flora.speech_cadence, SpeechCadence::Zen);
+        assert_eq!(flora.physical_behavior, PhysicalBehavior::Chill);
 
-        let chopper = engine.resolve_companion_settings("chopper", false);
-        assert_eq!(chopper.speech_cadence, SpeechCadence::Emotional);
-        assert_eq!(chopper.physical_behavior, PhysicalBehavior::Emotional);
+        let candy = engine.resolve_companion_settings("candy_reindeer", false);
+        assert_eq!(candy.speech_cadence, SpeechCadence::Emotional);
+        assert_eq!(candy.physical_behavior, PhysicalBehavior::Emotional);
 
         let agy = engine.resolve_companion_settings("antigravity", true);
         assert_eq!(agy.chat_ai, ChatAiMode::Generative);
@@ -3128,8 +3165,8 @@ mod tests {
         let tmp_dir = std::env::temp_dir().join(format!("gns_m5_slice_b_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         let mut rt = HostRuntime::with_data_dir(1920, 1080, false, Some(tmp_dir.clone()), None);
-        let draco_cid = rt.spawn_shell("draco", Some(400.0), Some(900.0));
-        let _zoro_cid = rt.spawn_shell("zoro", Some(700.0), Some(900.0));
+        let heiress_cid = rt.spawn_shell("serpent_heiress", Some(400.0), Some(900.0));
+        let _wanderer_cid = rt.spawn_shell("triple_blade_wanderer", Some(700.0), Some(900.0));
 
         // Update user_display_name + blanket other_shells + Random(777) object payload on specific alias
         let upd_raw = dispatch_rpc_mut(
@@ -3154,7 +3191,7 @@ mod tests {
         );
         assert_eq!(
             rt.engine
-                .resolve_companion_settings("zoro", false)
+                .resolve_companion_settings("triple_blade_wanderer", false)
                 .speech_cadence,
             SpeechCadence::Zen
         );
@@ -3166,7 +3203,7 @@ mod tests {
                 "method": "settings.update_cascade",
                 "params": {
                     "tier": "other_shell",
-                    "companion_id": "zoro_shimeji",
+                    "companion_id": "triple_blade_wanderer_shimeji",
                     "physical_behavior": { "Random": 777 }
                 }
             })
@@ -3177,7 +3214,7 @@ mod tests {
         let _: Value = serde_json::from_str(&rand_raw).unwrap();
         assert_eq!(
             rt.engine
-                .resolve_companion_settings("zoro", false)
+                .resolve_companion_settings("triple_blade_wanderer", false)
                 .physical_behavior,
             PhysicalBehavior::Random(777)
         );
@@ -3245,7 +3282,7 @@ mod tests {
                 "id": 3,
                 "method": "ai.chat",
                 "params": {
-                    "companion_id": draco_cid,
+                    "companion_id": heiress_cid,
                     "message": "greet"
                 }
             })
@@ -3280,7 +3317,7 @@ mod tests {
         let tmp_dir = std::env::temp_dir().join(format!("gns_forage_halt_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         let mut rt = HostRuntime::with_data_dir(1920, 1080, false, Some(tmp_dir.clone()), None);
-        let cid = rt.spawn_shell("yoruichi_24fps", Some(320.0), Some(1080.0));
+        let cid = rt.spawn_shell("flash_goddess", Some(320.0), Some(1080.0));
         if let Some(snap) = rt
             .engine
             .companions

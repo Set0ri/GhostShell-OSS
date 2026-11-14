@@ -6,12 +6,15 @@ pub mod wal;
 pub use ring_buffer::{EngineEvent, SpmcRingBuffer};
 pub use settings_cascade::{
     normalize_model_override, CharacterDefaultProfile, ChatAiMode, ChatDisplayMode,
-    CompanionSettings, DebouncedSettingsStore, EffectiveSettings, MessageTrigger, PhysicalBehavior,
-    PhysicalProfile, SettingCascade, SettingsCascade, SettingsCascadeManager, ShellSettingsProfile,
-    SpeechCadence, SystemSettings,
+    CompanionSettings, ConfigValue, DebouncedSettingsStore, EffectiveSettings, MessageTrigger,
+    PersistenceError, PhysicalBehavior, PhysicalProfile, SettingCascade, SettingsCascade,
+    SettingsCascadeManager, ShellSettingsProfile, SpeechCadence, SystemSettings,
 };
 pub use stats::{CompanionForagingStats, ForagingStatsManager};
-pub use wal::{calculate_crc32, BudgetEscrowEntry, CheckpointPayload, CheckpointWal};
+pub use wal::{
+    calculate_crc32, BudgetEscrowEntry, CheckpointPayload, CheckpointWal, PingPongWalManager,
+    LEGACY_WAL_MAGIC, WAL_INVALIDATION_SENTINEL, WAL_MAGIC,
+};
 
 #[cfg(test)]
 mod tests {
@@ -51,19 +54,19 @@ mod tests {
     fn test_settings_cascade_three_tier_resolution() {
         let mut manager = SettingsCascadeManager::new();
         manager.system_physical_profile = PhysicalProfile::Balanced;
-        manager.main_shell_id = Some("harry".to_string());
+        manager.main_shell_id = Some("kaori".to_string());
         manager.main_shell_settings.physical_profile =
             SettingCascade::Explicit(PhysicalProfile::Active);
 
         // Main shell inherits main_shell_settings
         assert_eq!(
-            manager.resolve_physical_profile("harry"),
+            manager.resolve_physical_profile("kaori"),
             PhysicalProfile::Active
         );
 
         // Other shell defaults to system_physical_profile
         assert_eq!(
-            manager.resolve_physical_profile("zoro"),
+            manager.resolve_physical_profile("ignis"),
             PhysicalProfile::Balanced
         );
 
@@ -74,10 +77,10 @@ mod tests {
         };
         manager
             .per_companion_overrides
-            .insert("zoro".to_string(), custom);
+            .insert("ignis".to_string(), custom);
 
         assert_eq!(
-            manager.resolve_physical_profile("zoro"),
+            manager.resolve_physical_profile("ignis"),
             PhysicalProfile::Zen
         );
     }
@@ -85,22 +88,22 @@ mod tests {
     #[test]
     fn test_foraging_stats_and_leaderboard() {
         let mut manager = ForagingStatsManager::new();
-        manager.record_claim("luffy", "meat");
-        manager.record_claim("luffy", "meat");
-        manager.record_claim("draco", "coin");
+        manager.record_claim("cyber_ta", "meat");
+        manager.record_claim("cyber_ta", "meat");
+        manager.record_claim("mentor_ta", "coin");
 
-        manager.record_scuffle("luffy", &["draco"]);
+        manager.record_scuffle("cyber_ta", &["mentor_ta"]);
 
         assert_eq!(manager.global_total_items, 3);
         assert_eq!(manager.global_fights, 1);
 
         let lb_items = manager.get_leaderboard_by_items();
-        assert_eq!(lb_items[0].companion_id, "luffy");
+        assert_eq!(lb_items[0].companion_id, "cyber_ta");
         assert_eq!(lb_items[0].total_items, 2);
         assert_eq!(lb_items[0].fights_won, 1);
 
         let lb_fights = manager.get_leaderboard_by_fights();
-        assert_eq!(lb_fights[0].companion_id, "luffy");
+        assert_eq!(lb_fights[0].companion_id, "cyber_ta");
     }
 
     #[test]
@@ -158,6 +161,114 @@ mod tests {
         );
 
         // Cleanup
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_four_tier_storage_cascade_resolution() {
+        let temp_dir = std::env::temp_dir().join("ghostnshell_cascade_test");
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = std::fs::create_dir_all(&temp_dir);
+
+        let user_path = temp_dir.join("user_config.json");
+        let ws_path = temp_dir.join("project.json");
+
+        let mut cascade = SettingsCascade::new();
+        cascade.set_user_config_path(&user_path);
+        cascade.set_workspace_config_path(&ws_path);
+
+        // Tier 1: SystemDefault
+        let (val1, tier1) = cascade.resolve_with_tier("theme_id").unwrap();
+        assert_eq!(val1.as_str().unwrap(), "google_light");
+        assert_eq!(tier1, "SystemDefault");
+
+        // Tier 2: GlobalUser
+        cascade
+            .persist_user("theme_id".to_string(), ConfigValue::String("cyberpunk".to_string()))
+            .unwrap();
+        let (val2, tier2) = cascade.resolve_with_tier("theme_id").unwrap();
+        assert_eq!(val2.as_str().unwrap(), "cyberpunk");
+        assert_eq!(tier2, "GlobalUser");
+
+        // Tier 3: WorkspaceProject overrides Tier 2
+        cascade
+            .persist_workspace("theme_id".to_string(), ConfigValue::String("neon_noir".to_string()))
+            .unwrap();
+        let (val3, tier3) = cascade.resolve_with_tier("theme_id").unwrap();
+        assert_eq!(val3.as_str().unwrap(), "neon_noir");
+        assert_eq!(tier3, "WorkspaceProject");
+
+        // Tier 4: EphemeralSession overrides Tier 3
+        cascade.set_ephemeral("theme_id".to_string(), ConfigValue::String("vaporwave".to_string()));
+        let (val4, tier4) = cascade.resolve_with_tier("theme_id").unwrap();
+        assert_eq!(val4.as_str().unwrap(), "vaporwave");
+        assert_eq!(tier4, "EphemeralSession");
+
+        // Check persistence roundtrip from disk
+        let mut loaded = SettingsCascade::new();
+        loaded.set_user_config_path(&user_path);
+        loaded.set_workspace_config_path(&ws_path);
+        loaded.load_user_config().unwrap();
+        loaded.load_workspace_config().unwrap();
+
+        // Workspace project should win over user config on disk
+        let (val_disk, tier_disk) = loaded.resolve_with_tier("theme_id").unwrap();
+        assert_eq!(val_disk.as_str().unwrap(), "neon_noir");
+        assert_eq!(tier_disk, "WorkspaceProject");
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_ping_pong_wal_parity_epochs_and_atomic_compaction() {
+        let temp_dir = std::env::temp_dir().join("ghostnshell_ping_pong_test");
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = std::fs::create_dir_all(&temp_dir);
+
+        let mut pp = PingPongWalManager::new(&temp_dir).expect("Genesis bootstrap should succeed");
+        assert_eq!(pp.current_epoch, 0);
+        assert_eq!(pp.current_seq, 0);
+
+        // Append to even epoch (wal_0)
+        let p1 = CheckpointPayload {
+            latest_git_commit_sha: "epoch0_commit1".to_string(),
+            completed_milestones: vec!["M1".to_string()],
+            ..Default::default()
+        };
+        let s1 = pp.append(&p1).unwrap();
+        assert_eq!(s1, 1);
+        assert!(pp.active_wal_path().ends_with("wal_0.wal"));
+
+        // Append second frame
+        let p2 = CheckpointPayload {
+            latest_git_commit_sha: "epoch0_commit2".to_string(),
+            completed_milestones: vec!["M1".to_string(), "M2".to_string()],
+            ..Default::default()
+        };
+        let s2 = pp.append(&p2).unwrap();
+        assert_eq!(s2, 2);
+
+        // Trigger compaction: writes ckpt_1.json, invalidates wal_1, truncates wal_1, flips to epoch 1
+        pp.checkpoint_and_compact().unwrap();
+        assert_eq!(pp.current_epoch, 1);
+        assert!(pp.active_wal_path().ends_with("wal_1.wal"));
+        assert!(pp.active_checkpoint_path().ends_with("ckpt_1.json"));
+
+        // Append in odd epoch (wal_1)
+        let p3 = CheckpointPayload {
+            latest_git_commit_sha: "epoch1_commit3".to_string(),
+            completed_milestones: vec!["M1".to_string(), "M2".to_string(), "M3".to_string()],
+            ..Default::default()
+        };
+        let s3 = pp.append(&p3).unwrap();
+        assert_eq!(s3, 3);
+
+        // Crash recovery rehydration test
+        let rehydrated = PingPongWalManager::new(&temp_dir).unwrap();
+        assert_eq!(rehydrated.current_epoch, 1);
+        assert_eq!(rehydrated.current_seq, 3);
+        assert_eq!(rehydrated.current_checkpoint.latest_git_commit_sha, "epoch1_commit3");
+
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

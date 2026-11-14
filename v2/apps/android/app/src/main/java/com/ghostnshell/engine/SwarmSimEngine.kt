@@ -156,7 +156,7 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
     private var autoItemAccumSec: Float = 0f
     private var autoItemSeq: Int = 5000
     val directSnapshotBuffer: ByteBuffer =
-        ByteBuffer.allocateDirect(256 * 64).order(ByteOrder.LITTLE_ENDIAN)
+        ByteBuffer.allocateDirect(256 * 64).order(ByteOrder.nativeOrder())
 
     fun groundY(): Float = max(120f, screenHeight.toFloat() - 72f)
 

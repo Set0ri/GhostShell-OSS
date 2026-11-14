@@ -36,7 +36,7 @@ const viewState = {
   query: '',
   sortField: 'DownloadCount',
   sortOrder: 'Descending',
-  selectedShellForRecipe: 'draco_24fps',
+  selectedShellForRecipe: 'serpent_duelist',
   spotlightShellId: null,
   activeStoreTab: 'generic_actions',
   shellLightingOff: new Set(),

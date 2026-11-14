@@ -16,3 +16,6 @@ ghostnshell-persistence = { path = "../ghostnshell-persistence" }
 ureq = { workspace = true }
 
 [dev-dependencies]
+
+[lints]
+workspace = true

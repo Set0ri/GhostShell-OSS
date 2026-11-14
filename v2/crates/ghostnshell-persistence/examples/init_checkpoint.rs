@@ -16,6 +16,7 @@ fn main() {
 
     let payload = CheckpointPayload {
         checkpoint_seq: 1,
+        epoch: 0,
         timestamp_utc: "2026-10-26T23:00:00Z".to_string(),
         latest_git_commit_sha: "afebf371466e020120b59a6889923353dab26213".to_string(),
         completed_milestones: vec!["M1 (Rust Shared Engine & Performance Modes)".to_string()],

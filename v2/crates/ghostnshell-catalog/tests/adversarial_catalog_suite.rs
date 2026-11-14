@@ -67,25 +67,25 @@ fn test_adversarial_sort_preserves_count_and_invariants() {
 fn test_adversarial_store_multiple_custom_actions_no_corruption() {
     let store = ComposableStore::new();
     let mut registry = ShellRegistry::new();
-    let draco = registry.get_mut("draco").expect("Draco must exist");
+    let shell = registry.get_mut("cyber_ta").expect("Cyber TA must exist");
 
     // Apply multiple generic actions
     assert!(store
-        .apply_generic_action_to_shell(draco, "eat_popcorn")
+        .apply_generic_action_to_shell(shell, "eat_popcorn")
         .is_ok());
     assert!(store
-        .apply_generic_action_to_shell(draco, "wand_duel")
+        .apply_generic_action_to_shell(shell, "wand_duel")
         .is_ok());
     assert!(store
-        .apply_generic_action_to_shell(draco, "foraging_scuffle")
+        .apply_generic_action_to_shell(shell, "foraging_scuffle")
         .is_ok());
 
     // Re-applying same action is idempotent
     assert!(store
-        .apply_generic_action_to_shell(draco, "eat_popcorn")
+        .apply_generic_action_to_shell(shell, "eat_popcorn")
         .is_ok());
     assert_eq!(
-        draco
+        shell
             .installed_recipes
             .iter()
             .filter(|&r| r == "eat_popcorn")
@@ -95,6 +95,6 @@ fn test_adversarial_store_multiple_custom_actions_no_corruption() {
 
     // Non-existent action returns Err
     assert!(store
-        .apply_generic_action_to_shell(draco, "non_existent_recipe_action")
+        .apply_generic_action_to_shell(shell, "non_existent_recipe_action")
         .is_err());
 }

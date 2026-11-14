@@ -16,7 +16,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 import {
@@ -718,9 +718,209 @@ async function runAll() {
     }).then((r) => r.json());
     assert.equal(chatResp.ok, true);
     assert.ok(chatResp.data.reply.length > 5);
+
+    // M2 Workbench Status Assertion
+    const wbStatus = await fetch(`${base}/api/workbench/status`).then((r) => r.json());
+    assert.equal(wbStatus.ok, true, 'Workbench status endpoint must return ok: true');
+    assert.equal(wbStatus.data.service, 'ghostnshell-workbench');
+    assert.ok(wbStatus.data.milestone === 'M6' || wbStatus.data.milestone === 'M2', 'Milestone should be M6 or M2');
+    assert.ok(Array.isArray(wbStatus.data.available_panels));
+    assert.ok(wbStatus.data.available_panels.includes('m2_anim_studio'));
+
+    // M2 Studio JSON-RPC 2.0: studio.build_prompt
+    const rpcPrompt = await fetch(`${base}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 101,
+        method: 'studio.build_prompt',
+        params: { turnaround: true, action: 'walk', style: 'cyberpunk anime' },
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcPrompt.jsonrpc, '2.0');
+    assert.equal(rpcPrompt.id, 101);
+    assert.ok(rpcPrompt.result.prompt.includes('[4x4_GREEN_GRID_LOCK]'), 'studio.build_prompt must inject [4x4_GREEN_GRID_LOCK]');
+    assert.equal(rpcPrompt.result.fps, 24);
+
+    // M2 Studio JSON-RPC 2.0: studio.map_pose
+    const rpcPose = await fetch(`${base}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 102,
+        method: 'studio.map_pose',
+        params: { width: 256, height: 256 },
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcPose.jsonrpc, '2.0');
+    assert.equal(rpcPose.id, 102);
+    assert.equal(rpcPose.result.planted_y, 236.0, 'studio.map_pose planted_y must be exactly 236.0');
+    assert.equal(rpcPose.result.drift_error_px, 0.0, 'studio.map_pose drift_error_px must be 0.00px');
+    const joints = rpcPose.result.joints || {};
+    assert.ok(joints.Crown && joints.Head && joints.Neck && (joints.Chest || joints.Thorax) && (joints.Root || joints.Pelvis), 'SpriteSkeleton2D core joints required');
+    assert.ok(joints.AnkleL && joints.AnkleR, 'SpriteSkeleton2D ankles required');
+
+    // M2 Studio JSON-RPC 2.0: studio.preview_secondary_motion (MANDATORY DUAL-TRACK BIT IDENTITY)
+    const testCels = ['frame_0_test_data', 'frame_1_test_data', 'frame_2_test_data', 'frame_3_test_data'];
+    const rpcSec = await fetch(`${base}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 103,
+        method: 'studio.preview_secondary_motion',
+        params: { cels: testCels },
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcSec.jsonrpc, '2.0');
+    assert.equal(rpcSec.id, 103);
+    assert.equal(typeof rpcSec.result.raw_base_sha256, 'string');
+    assert.equal(rpcSec.result.raw_base_sha256.length, 64, 'SHA-256 must be 64-char hex string');
+    assert.deepEqual(rpcSec.result.raw_base_cels, testCels, 'Track A raw_base_cels must be bit-identical to inputs');
+    assert.equal(rpcSec.result.sole_drift_px, 0.00, 'sole_drift_px must be strictly 0.00px');
+    assert.ok(rpcSec.result.zones_active.includes('Head_SE2'));
+
+    // M3 JSON-RPC 2.0: settings.get & settings.set (4-tier cascade)
+    const rpcSetGet = await fetch(`${base}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 201,
+        method: 'settings.get',
+        params: { key: 'theme_id' },
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcSetGet.jsonrpc, '2.0');
+    assert.equal(rpcSetGet.id, 201);
+    assert.ok(rpcSetGet.result && rpcSetGet.result.key === 'theme_id');
+    assert.ok(rpcSetGet.result.tier);
+
+    const rpcSetSet = await fetch(`${base}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 202,
+        method: 'settings.set',
+        params: { key: 'theme_id', tier: 'ephemeral', value: 'obsidian' },
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcSetSet.jsonrpc, '2.0');
+    assert.equal(rpcSetSet.result.ok, true);
+
+    // M3 JSON-RPC 2.0: budget.status, budget.reserve, budget.commit (nano-USD economics)
+    const rpcBudgetStat = await fetch(`${base}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 203,
+        method: 'budget.status',
+        params: {},
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcBudgetStat.result.currency, 'nano-USD');
+    assert.ok(rpcBudgetStat.result.cap_nano > 0);
+
+    const rpcBudgetReserve = await fetch(`${base}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 204,
+        method: 'budget.reserve',
+        params: { session: 'sess_m3_test', max_tokens: 4096 },
+      }),
+    }).then((r) => r.json());
+    assert.ok(rpcBudgetReserve.result.reservation_id);
+    assert.ok(rpcBudgetReserve.result.reserved_nano > 0);
+
+    const rpcBudgetCommit = await fetch(`${base}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 205,
+        method: 'budget.commit',
+        params: { reservation_id: rpcBudgetReserve.result.reservation_id, actual_tokens: 2000 },
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcBudgetCommit.result.ok, true);
+    assert.ok(rpcBudgetCommit.result.committed_nano > 0);
+
+    // M3 JSON-RPC 2.0: regex.test (SafeLinearRegex Thompson NFA)
+    const rpcRegex = await fetch(`${base}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 206,
+        method: 'regex.test',
+        params: { pattern: '(a+)+$', input: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaa!' },
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcRegex.result.matched, false);
+    assert.equal(rpcRegex.result.linear, true);
+
+    // Clean slugs & alias backwards compatibility
+    const assetsResp = await fetch(`${base}/api/assets`).then((r) => r.json());
+    assert.equal(assetsResp.ok, true);
+    const shells = assetsResp.data.shells || {};
+    assert.ok(shells.cyber_ta, 'Featured shells must include clean slug cyber_ta');
+    assert.ok(shells.starlight_witch, 'Featured shells must include clean slug starlight_witch');
+    assert.ok(shells.antigravity_ta_24fps, 'Legacy alias antigravity_ta_24fps must resolve via SHELL_ALIASES');
+    assert.ok(shells.luffy_24fps, 'Legacy alias luffy_24fps must resolve via SHELL_ALIASES');
+
+    // Chat with clean slug
+    const cleanChatResp = await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shellId: 'cyber_ta', message: 'Greetings mentor!', latencyMs: 10 }),
+    }).then((r) => r.json());
+    assert.equal(cleanChatResp.ok, true);
+    assert.ok(cleanChatResp.data.reply.length > 5);
+
+    // Bridge Assets endpoint traversal protection
+    const bridgeTravResp = await fetch(`${base}/api/bridge-assets/characters/..%2F..%2FCargo.toml`);
+    assert.ok(bridgeTravResp.status === 403 || bridgeTravResp.status === 404, 'Path traversal on bridge-assets must be blocked');
   } finally {
     await srv.closeRig();
   }
+
+  // 6. Workbench Mode Bar & M2 Lab Static Verification
+  const indexHtmlM2 = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  assert.ok(indexHtmlM2.includes('id="workbenchModeBar"'), 'index.html must include #workbenchModeBar');
+  assert.ok(indexHtmlM2.includes('data-mode="m2_anim_studio"'), 'index.html must include data-mode="m2_anim_studio"');
+  assert.ok(indexHtmlM2.includes('id="workbenchM2Mount"'), 'index.html must include #workbenchM2Mount');
+  assert.ok(indexHtmlM2.includes('workbench_m2.js'), 'index.html must load workbench_m2.js');
+
+  const workbenchM2Src = fs.readFileSync(path.join(__dirname, 'public', 'workbench_m2.js'), 'utf8');
+  assert.ok(workbenchM2Src.includes('computeSha256Hex'), 'workbench_m2.js must implement computeSha256Hex');
+  assert.ok(workbenchM2Src.includes('SHA-256 BIT IDENTICAL'), 'workbench_m2.js must enforce SHA-256 Bit-Identical Base rule');
+  assert.ok(workbenchM2Src.includes('5-ZONE SECONDARY MOTION'), 'workbench_m2.js must render 5-Zone Secondary Motion');
+  assert.ok(workbenchM2Src.includes('0.00px Planted Sole Drift'), 'workbench_m2.js must verify 0.00px sole drift');
+  assert.ok(workbenchM2Src.includes('FLOOR_Y = 236'), 'workbench_m2.js must reference FLOOR_Y = 236 planted sole pins');
+  assert.ok(workbenchM2Src.includes('[4x4_GREEN_GRID_LOCK]'), 'workbench_m2.js must preview 4x4 green grid lock canvas');
+
+  // M3 Settings Cascade & AI Economics Static Verification
+  assert.ok(indexHtmlM2.includes('data-mode="m3_ledger"'), 'index.html must include data-mode="m3_ledger"');
+  assert.ok(indexHtmlM2.includes('id="workbenchM3Mount"'), 'index.html must include #workbenchM3Mount');
+  assert.ok(indexHtmlM2.includes('workbench_m3.js'), 'index.html must load workbench_m3.js');
+
+  const workbenchM3Src = fs.readFileSync(path.join(__dirname, 'public', 'workbench_m3.js'), 'utf8');
+  assert.ok(workbenchM3Src.includes('SETTINGS_TEST_KEYS'), 'workbench_m3.js must define SETTINGS_TEST_KEYS');
+  assert.ok(workbenchM3Src.includes('REDOS_BENCHMARKS'), 'workbench_m3.js must define REDOS_BENCHMARKS');
+  assert.ok(workbenchM3Src.includes('WorkbenchM3Lab'), 'workbench_m3.js must implement WorkbenchM3Lab');
+  assert.ok(workbenchM3Src.includes('EphemeralSession'), 'workbench_m3.js must model EphemeralSession tier');
+  assert.ok(workbenchM3Src.includes('WorkspaceProject'), 'workbench_m3.js must model WorkspaceProject tier');
+  assert.ok(workbenchM3Src.includes('GlobalUser'), 'workbench_m3.js must model GlobalUser tier');
+  assert.ok(workbenchM3Src.includes('SystemDefault'), 'workbench_m3.js must model SystemDefault tier');
+  assert.ok(workbenchM3Src.includes('nano-USD'), 'workbench_m3.js must display nano-USD budget meters');
+  assert.ok(workbenchM3Src.includes('GWAL') && workbenchM3Src.includes('GINV'), 'workbench_m3.js must reference dual-CRC32 GWAL and GINV sentinels');
+  assert.ok(workbenchM3Src.includes('O(N) THOMPSON NFA'), 'workbench_m3.js must verify O(N) Thompson NFA linearity');
 
   // 6. Static Zero-Border & Zero-Raw-Emoji Audit across `public/`
   const cssDir = path.join(__dirname, 'public', 'css');
@@ -842,7 +1042,440 @@ async function runAll() {
   };
   walkFiles(path.join(__dirname, 'public'));
 
-  console.log('SHELL_UI_RIG_TESTS_PASSED: 100% (FSM + 108-Case Spatial Matrix + Kinematics + CRUD + Zero-Borders)');
+  // 7. Milestone M4 Isolated Component Gallery & Rig Integration Static Verification
+  assert.ok(indexHtmlM2.includes('data-mode="m4_components"'), 'index.html must include data-mode="m4_components"');
+  assert.ok(indexHtmlM2.includes('id="workbenchM4Mount"'), 'index.html must include #workbenchM4Mount');
+  assert.ok(indexHtmlM2.includes('workbench_m4.js'), 'index.html must load workbench_m4.js');
+
+  const workbenchM4Src = fs.readFileSync(path.join(__dirname, 'public', 'workbench_m4.js'), 'utf8');
+  assert.ok(workbenchM4Src.includes('AUDITED_M4_COMPONENTS'), 'workbench_m4.js must define AUDITED_M4_COMPONENTS');
+  assert.ok(workbenchM4Src.includes('CANONICAL_THEMES'), 'workbench_m4.js must define CANONICAL_THEMES');
+  assert.ok(workbenchM4Src.includes('WorkbenchM4Gallery'), 'workbench_m4.js must implement WorkbenchM4Gallery');
+  assert.ok(workbenchM4Src.includes('sanitizeSpeechText'), 'workbench_m4.js must export sanitizeSpeechText');
+  assert.ok(workbenchM4Src.includes('auditZeroBorders'), 'workbench_m4.js must export auditZeroBorders');
+  assert.ok(workbenchM4Src.includes('l1a_notif') && workbenchM4Src.includes('l1b_snooze'), 'workbench_m4.js must audit L1a & L1b');
+  assert.ok(workbenchM4Src.includes('l2_speech') && workbenchM4Src.includes('l3_hover'), 'workbench_m4.js must audit L2 & L3');
+  assert.ok(workbenchM4Src.includes('l4_wing') && workbenchM4Src.includes('l5_composer'), 'workbench_m4.js must audit L4/L6 & L5');
+  assert.ok(workbenchM4Src.includes('hub_wardrobe') && workbenchM4Src.includes('hub_chat'), 'workbench_m4.js must audit Hub screens');
+
+  // Verify speech sanitizer behavior
+  const { sanitizeSpeechText: testSanitizer } = await import('./public/workbench_m4.js');
+  assert.equal(
+    testSanitizer('<thought>deliberating on intent</thought>Hello master!'),
+    'Hello master!',
+    'sanitizeSpeechText must strip complete <thought> tags'
+  );
+  assert.equal(
+    testSanitizer('<think>reasoning step</think>All systems ready.'),
+    'All systems ready.',
+    'sanitizeSpeechText must strip complete <think> tags'
+  );
+  assert.equal(
+    testSanitizer('Incoming message... <thought>incomplete stream...'),
+    'Incoming message...',
+    'sanitizeSpeechText must strip trailing unclosed <thought> tags'
+  );
+  assert.equal(
+    testSanitizer('[gemini]: [OODA Stage 2] [Desktop Screenshot: 1.png] Clean dialogue.'),
+    'Clean dialogue.',
+    'sanitizeSpeechText must strip telemetry and provider prefixes'
+  );
+
+  // Verify Zero-Border audit behavior on clean container
+  const { auditZeroBorders: testAudit } = await import('./public/workbench_m4.js');
+  const mockCleanEl = {
+    tagName: 'DIV',
+    className: 'm4-card',
+    style: { border: 'none' },
+    querySelectorAll: () => [],
+  };
+  const auditRes = testAudit(mockCleanEl);
+  assert.equal(auditRes.passed, true, 'auditZeroBorders must pass on clean zero-border elements');
+  assert.equal(auditRes.violations.length, 0);
+
+  // Verify all 8 themes are defined in tokens_and_motion.css
+  const tokensCssUpdated = fs.readFileSync(path.join(cssDir, 'tokens_and_motion.css'), 'utf8');
+  for (const th of ['obsidian', 'google_light', 'aurora', 'sakura', 'solaris', 'cyber', 'catppuccin', 'dark_glass']) {
+    assert.ok(tokensCssUpdated.includes(`[data-theme="${th}"]`), `tokens_and_motion.css must define theme ${th}`);
+  }
+
+  // ===========================================================================
+  // 8. Milestone M5 68-Shell Catalog Explorer & Asset Proxy Integration Tests
+  // ===========================================================================
+  console.log('[Test Rig] Running Section 8: Milestone M5 68-Shell Catalog Explorer & Asset Proxy...');
+
+  // 8.1 Static HTML and Module Verification
+  const indexHtmlM5 = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  assert.ok(indexHtmlM5.includes('data-mode="m5_catalog"'), 'index.html must include data-mode="m5_catalog"');
+  assert.ok(indexHtmlM5.includes('id="workbenchM5Mount"'), 'index.html must include #workbenchM5Mount');
+  assert.ok(indexHtmlM5.includes('workbench_m5.js'), 'index.html must load workbench_m5.js');
+  assert.equal(
+    indexHtmlM5.includes('class="mode-tab-btn is-disabled" data-mode="m5_catalog"'),
+    false,
+    'm5_catalog tab must not be disabled'
+  );
+
+  // 8.2 workbench_m5.js Static Policy Audit
+  const workbenchM5Path = path.join(__dirname, 'public', 'workbench_m5.js');
+  assert.ok(fs.existsSync(workbenchM5Path), 'workbench_m5.js must exist in public/');
+  const workbenchM5Src = fs.readFileSync(workbenchM5Path, 'utf8');
+
+  // Verify Zero Borders
+  assert.ok(workbenchM5Src.includes('border: none !important;'), 'workbench_m5.js must enforce border: none !important;');
+  const illegalBorderM5 = workbenchM5Src.match(/border\s*:\s*[1-9][0-9]*px\s+solid/i);
+  assert.equal(illegalBorderM5, null, 'Illegal visible border prohibited in workbench_m5.js');
+
+  // Verify Zero Raw Emojis
+  assert.equal(emojiRegex.test(workbenchM5Src), false, 'Raw Unicode emojis prohibited in workbench_m5.js');
+
+  // Verify Ground Anchor Line Y=236 and 1-Click Spawn
+  assert.ok(workbenchM5Src.includes('236'), 'workbench_m5.js must reference FLOOR_Y = 236 planted sole anchor');
+  assert.ok(workbenchM5Src.includes('spawnCompanion'), 'workbench_m5.js must implement 1-click stage spawn via spawnCompanion');
+  assert.ok(workbenchM5Src.includes('TIER_A_CORE_SHELLS'), 'workbench_m5.js must export TIER_A_CORE_SHELLS');
+  assert.ok(workbenchM5Src.includes('TIER_B_CANONICAL_SHELLS'), 'workbench_m5.js must export TIER_B_CANONICAL_SHELLS');
+  assert.ok(workbenchM5Src.includes('ALL_68_SHELLS'), 'workbench_m5.js must export ALL_68_SHELLS');
+
+  // 8.3 Pure Deterministic Catalog Unit Tests
+  const {
+    TIER_A_CORE_SHELLS: testTierA,
+    TIER_B_CANONICAL_SHELLS: testTierB,
+    ALL_68_SHELLS: testAll68,
+    filterShells: testFilter,
+    validateShellManifest: testValidate,
+    getTurnaroundCels: testTurnaround,
+  } = await import('./public/workbench_m5.js');
+
+  assert.equal(testTierA.length, 18, 'TIER_A_CORE_SHELLS must contain exactly 18 CC-BY-4.0 shells');
+  assert.equal(testTierB.length, 50, 'TIER_B_CANONICAL_SHELLS must contain exactly 50 local imported shells');
+  assert.equal(testAll68.length, 68, 'ALL_68_SHELLS must contain exactly 68 total shells');
+
+  // Verify manifest validation on every Tier A shell
+  for (const shell of testTierA) {
+    const valRes = testValidate(shell);
+    assert.equal(valRes.valid, true, `Tier A shell ${shell.id} manifest must be valid: ${valRes.errors.join(', ')}`);
+    assert.equal(shell.ground_anchor_y, 236, `${shell.id} must anchor at Y=236`);
+    assert.equal(shell.license, 'CC-BY-4.0', `${shell.id} must be licensed CC-BY-4.0`);
+    assert.equal(shell.author, 'Set0ri', `${shell.id} author must be Set0ri`);
+  }
+
+  // Verify search filter behavior
+  const ghostMatch = testFilter(testAll68, { query: 'ghostshell' });
+  assert.ok(ghostMatch.length >= 2, 'Search for ghostshell should match ghostshell and ghostshell_ghost');
+
+  const tierAMatch = testFilter(testAll68, { category: 'tier_a' });
+  assert.equal(tierAMatch.length, 18, 'Tier A category filter must return exactly 18 shells');
+
+  const tierBMatch = testFilter(testAll68, { category: 'tier_b' });
+  assert.equal(tierBMatch.length, 50, 'Tier B category filter must return exactly 50 shells');
+
+  // Verify turnaround angle cels
+  const frontTurn = testTurnaround(testTierA[0], 0);
+  assert.equal(frontTurn.angle, 'front');
+  assert.equal(frontTurn.degree, 0);
+  const rightTurn = testTurnaround(testTierA[0], 1);
+  assert.equal(rightTurn.angle, 'right');
+  assert.equal(rightTurn.degree, 90);
+
+  // 8.4 Live HTTP Server Tests (/api/catalog & /api/bridge-assets security)
+  const srvM5 = createRigServer({ enableWatch: false });
+  await new Promise((resolve) => srvM5.listen(0, '127.0.0.1', resolve));
+  try {
+    const portM5 = srvM5.address().port;
+    const baseM5 = `http://127.0.0.1:${portM5}`;
+
+    // Test /api/catalog
+    const catalogResp = await fetch(`${baseM5}/api/catalog`).then((r) => r.json());
+    assert.equal(catalogResp.ok, true, '/api/catalog must return ok: true');
+    assert.equal(catalogResp.data.total_count, 68, 'Catalog total_count must equal 68');
+    assert.equal(catalogResp.data.tier_a_count, 18, 'Catalog tier_a_count must equal 18');
+    assert.equal(catalogResp.data.tier_b_count, 50, 'Catalog tier_b_count must equal 50');
+
+    // Test bridge-assets path traversal security
+    const travAttempt1 = await fetch(`${baseM5}/api/bridge-assets/characters/..%2F..%2FCargo.toml`);
+    assert.ok(travAttempt1.status === 403 || travAttempt1.status === 404, 'Traversal with .. must be blocked');
+
+    const travAttempt2 = await fetch(`${baseM5}/api/bridge-assets/packs/..%2F..%2Fpackage.json`);
+    assert.ok(travAttempt2.status === 403 || travAttempt2.status === 404, 'Packs traversal must be blocked');
+
+    const travAttempt3 = await fetch(`${baseM5}/api/bridge-assets/local_imported/..%2F..%2Fserver.js`);
+    assert.ok(travAttempt3.status === 403 || travAttempt3.status === 404, 'local_imported traversal must be blocked');
+  } finally {
+    await srvM5.closeRig();
+  }
+
+  // ---------------------------------------------------------------------------
+  // SECTION 9: Milestone M6 Full Integrated Multi-Shell Runtime Integration Tests
+  // ---------------------------------------------------------------------------
+  console.log('[Test Rig] Running Section 9: Milestone M6 Full Integrated Multi-Shell Runtime...');
+
+  const publicDir = path.join(__dirname, 'public');
+
+  // 9.1 Static HTML and Module Verification
+  const indexHtmlPath = path.join(publicDir, 'index.html');
+  const indexHtmlContent = fs.readFileSync(indexHtmlPath, 'utf8');
+  assert.ok(
+    indexHtmlContent.includes('data-mode="m6_runtime"'),
+    'index.html must include data-mode="m6_runtime"'
+  );
+  assert.ok(
+    !indexHtmlContent.includes('class="mode-tab-btn is-disabled" data-mode="m6_runtime"'),
+    'data-mode="m6_runtime" must NOT have is-disabled class'
+  );
+  assert.ok(
+    indexHtmlContent.includes('id="workbenchM6Mount"'),
+    'index.html must contain #workbenchM6Mount container'
+  );
+  assert.ok(
+    indexHtmlContent.includes('src="./workbench_m6.js"'),
+    'index.html must import ./workbench_m6.js module'
+  );
+
+  // 9.2 Static Policy Audit (Zero Borders, Zero Raw Emojis, Zero Hardcoded Host Paths)
+  const m6JsPath = path.join(publicDir, 'workbench_m6.js');
+  const m6JsContent = fs.readFileSync(m6JsPath, 'utf8');
+  const rawEmojiRegex = /[\u{1F300}-\u{1FAFF}]/u;
+  assert.equal(
+    rawEmojiRegex.test(m6JsContent),
+    false,
+    'workbench_m6.js must contain zero raw Unicode emojis'
+  );
+  const hostPathRegex = /[A-Za-z]:[\\/][Uu]sers[\\/]/;
+  assert.equal(
+    hostPathRegex.test(m6JsContent),
+    false,
+    'workbench_m6.js must contain zero hardcoded host machine paths'
+  );
+
+  // 9.3 Pure Deterministic Swarm & Snapshot Unit Tests
+  const {
+    SWARM_PRESET_SCENARIOS,
+    FOVEATED_TIERS,
+    PAIR_EMOTES,
+    TREAT_TYPES,
+    COUPLE_STAGES,
+    classifyFoveatedDistance,
+    computeSpatialHashCell,
+    encode64ByteSnapshot,
+    decode64ByteSnapshot,
+    formatHexDump64B,
+  } = await import(pathToFileURL(m6JsPath).href);
+
+  // Presets
+  assert.ok(SWARM_PRESET_SCENARIOS.solo, 'Preset solo must be defined');
+  assert.ok(SWARM_PRESET_SCENARIOS.duo, 'Preset duo must be defined');
+  assert.ok(SWARM_PRESET_SCENARIOS.trio, 'Preset trio must be defined');
+  assert.ok(SWARM_PRESET_SCENARIOS.squad_6, 'Preset squad_6 must be defined');
+  assert.ok(SWARM_PRESET_SCENARIOS.parade_14, 'Preset parade_14 must be defined');
+  assert.ok(SWARM_PRESET_SCENARIOS.parade_14.shells.length >= 14, 'parade_14 must contain at least 14 shells');
+
+  // Foveated classification
+  assert.equal(classifyFoveatedDistance(20.0), 'contact');
+  assert.equal(classifyFoveatedDistance(48.0), 'contact');
+  assert.equal(classifyFoveatedDistance(48.1), 'near');
+  assert.equal(classifyFoveatedDistance(160.0), 'near');
+  assert.equal(classifyFoveatedDistance(160.1), 'social');
+  assert.equal(classifyFoveatedDistance(320.0), 'social');
+  assert.equal(classifyFoveatedDistance(320.1), 'peripheral');
+  assert.equal(classifyFoveatedDistance(640.0), 'peripheral');
+  assert.equal(classifyFoveatedDistance(640.1), null);
+
+  // Spatial Hash Key calculation
+  const cell1 = computeSpatialHashCell(0, 0, 160.0);
+  assert.equal(cell1.key, '0:0');
+  assert.equal(cell1.cx, 0);
+  assert.equal(cell1.cy, 0);
+
+  const cell2 = computeSpatialHashCell(350, 480, 160.0);
+  assert.equal(cell2.key, '2:3');
+  assert.equal(cell2.cx, 2);
+  assert.equal(cell2.cy, 3);
+
+  // 64-Byte POD CompanionStateSnapshot Encode/Decode Roundtrip
+  const testFields = {
+    companion_id: 42,
+    x: 123.45,
+    y: 236.0,
+    vx: 18.25,
+    vy: -5.5,
+    scale_x: 1.0,
+    scale_y: 1.0,
+    rotation: 0.1234,
+    state_flags: 7,
+    locomotion_state: 2,
+    facing_left: 1,
+    is_dragging: 0,
+    is_grounded: 1,
+    is_climbing: 0,
+    current_action_id: 3,
+    current_frame: 10,
+    total_frames: 24,
+    screen_width: 1920,
+    screen_height: 1080,
+    aura_intensity: 0.85,
+    contact_shadow_y: 236.0,
+    contact_shadow_opacity: 0.5,
+  };
+
+  const encodedBuf = encode64ByteSnapshot(testFields);
+  assert.equal(encodedBuf.byteLength, 64, 'Encoded snapshot must be exactly 64 bytes');
+
+  const decoded = decode64ByteSnapshot(encodedBuf);
+  assert.equal(decoded.companion_id, 42);
+  assert.equal(Math.round(decoded.x), 123);
+  assert.equal(Math.round(decoded.y), 236);
+  assert.equal(decoded.locomotion_state, 2);
+  assert.equal(decoded.facing_left, 1);
+  assert.equal(decoded.is_grounded, 1);
+  assert.equal(decoded.screen_width, 1920);
+  assert.equal(decoded.screen_height, 1080);
+
+  // Hex dump output
+  const hexDump = formatHexDump64B(new Uint8Array(encodedBuf));
+  assert.ok(hexDump.includes('0000:'), 'Hex dump must contain line offset 0000:');
+  assert.ok(hexDump.includes('0030:'), 'Hex dump must contain line offset 0030:');
+
+  // 9.4 Live HTTP Server RPC Tests
+  const srvM6 = createRigServer({ enableWatch: false });
+  await new Promise((resolve) => srvM6.listen(0, '127.0.0.1', resolve));
+  try {
+    const portM6 = srvM6.address().port;
+    const baseM6 = `http://127.0.0.1:${portM6}`;
+
+    // Test /api/workbench/status has m6_runtime
+    const wbStatusM6 = await fetch(`${baseM6}/api/workbench/status`).then((r) => r.json());
+    assert.equal(wbStatusM6.ok, true);
+    assert.ok(
+      wbStatusM6.data.available_panels.includes('m6_runtime'),
+      'available_panels must include m6_runtime'
+    );
+    assert.equal(wbStatusM6.data.milestone, 'M6');
+
+    // Test engine.status
+    const rpcStatus = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 601, method: 'engine.status', params: {} }),
+    }).then((r) => r.json());
+    assert.equal(rpcStatus.jsonrpc, '2.0');
+    assert.equal(rpcStatus.result.physics_hz, 120);
+
+    // Test engine.tick
+    const rpcTick = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 602, method: 'engine.tick', params: { dt: 1.0 / 120.0 } }),
+    }).then((r) => r.json());
+    assert.equal(rpcTick.jsonrpc, '2.0');
+    assert.ok(rpcTick.result.snapshot_buffer_bytes >= 128);
+
+    // Test engine.get_snapshots
+    const rpcSnaps = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 603, method: 'engine.get_snapshots', params: {} }),
+    }).then((r) => r.json());
+    assert.equal(rpcSnaps.jsonrpc, '2.0');
+    assert.ok(rpcSnaps.result.snapshot_count >= 2);
+    assert.equal(rpcSnaps.result.raw_snapshot_bytes.length, 64 * rpcSnaps.result.snapshot_count);
+
+    // Decode first snapshot from raw_snapshot_bytes
+    const snap1Bytes = rpcSnaps.result.raw_snapshot_bytes.slice(0, 64);
+    const snap1 = decode64ByteSnapshot(snap1Bytes);
+    assert.ok(snap1.companion_id > 0);
+    assert.ok(snap1.x >= 0);
+
+    // Test engine.get_world_state
+    const rpcWorld = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 604, method: 'engine.get_world_state', params: {} }),
+    }).then((r) => r.json());
+    assert.equal(rpcWorld.jsonrpc, '2.0');
+    assert.equal(rpcWorld.result.spatial_grid.cell_size, 160.0);
+
+    // Test engine.spawn_companion & despawn_companion
+    const rpcSpawn = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 605,
+        method: 'engine.spawn_companion',
+        params: { shell_id: 'mentor_ta', x: 650.0, y: 236.0 },
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcSpawn.jsonrpc, '2.0');
+    assert.equal(rpcSpawn.result.status, 'spawned');
+    const spawnedId = rpcSpawn.result.companion_id;
+
+    const rpcDespawn = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 606,
+        method: 'engine.despawn_companion',
+        params: { companion_id: spawnedId },
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcDespawn.jsonrpc, '2.0');
+    assert.equal(rpcDespawn.result.status, 'despawned');
+
+    // Test engine.spawn_item
+    const rpcItem = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 607,
+        method: 'engine.spawn_item',
+        params: { item_type: 'coin', x: 720.0, y: 236.0 },
+      }),
+    }).then((r) => r.json());
+    assert.equal(rpcItem.jsonrpc, '2.0');
+    assert.equal(rpcItem.result.status, 'spawned');
+
+    // Test swarm.get_status
+    const rpcSwarmStatus = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 608, method: 'swarm.get_status', params: {} }),
+    }).then((r) => r.json());
+    assert.equal(rpcSwarmStatus.jsonrpc, '2.0');
+    assert.ok(rpcSwarmStatus.result.romance_state);
+
+    // Test swarm.trigger_duel
+    const rpcDuel = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 609, method: 'swarm.trigger_duel', params: {} }),
+    }).then((r) => r.json());
+    assert.equal(rpcDuel.jsonrpc, '2.0');
+    assert.equal(rpcDuel.result.status, 'started');
+
+    // Test swarm.advance_couple_stage
+    const rpcRomance = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 610, method: 'swarm.advance_couple_stage', params: {} }),
+    }).then((r) => r.json());
+    assert.equal(rpcRomance.jsonrpc, '2.0');
+    assert.equal(rpcRomance.result.success, true);
+
+    // Test ai.vision_ooda
+    const rpcOoda = await fetch(`${baseM6}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 611, method: 'ai.vision_ooda', params: {} }),
+    }).then((r) => r.json());
+    assert.equal(rpcOoda.jsonrpc, '2.0');
+    assert.equal(rpcOoda.result.success, true);
+    assert.equal(rpcOoda.result.phase, 'Decide');
+  } finally {
+    await srvM6.closeRig();
+  }
+
+  console.log('SHELL_UI_RIG_TESTS_PASSED: 100% (FSM + 108-Case Spatial Matrix + Kinematics + CRUD + Zero-Borders + M4 UI Gallery + M5 Catalog + M6 Multi-Shell Runtime)');
 }
 
 runAll().catch((err) => {

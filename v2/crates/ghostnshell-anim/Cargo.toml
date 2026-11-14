@@ -9,4 +9,11 @@ license.workspace = true
 serde = { workspace = true }
 serde_json = { workspace = true }
 
+[features]
+default = ["studio-pipeline"]
+studio-pipeline = []
+
 [dev-dependencies]
+
+[lints]
+workspace = true

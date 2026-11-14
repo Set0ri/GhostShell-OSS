@@ -260,6 +260,50 @@ impl HostRuntime {
             // =====================================================================
             // View 4: Swarm, Foveated Awareness & Custom Behavior Studio
             // =====================================================================
+            "regex.test" => {
+                let pattern = params.get("pattern").and_then(|v| v.as_str()).unwrap_or("").trim();
+                let input = params.get("input").and_then(|v| v.as_str()).unwrap_or("");
+
+                if pattern.is_empty() {
+                    return Some(rpc_typed_err(
+                        id,
+                        RpcErrorCode::InvalidParams,
+                        "pattern is required",
+                    ));
+                }
+
+                let t0 = std::time::Instant::now();
+                match ghostnshell_swarm::SafeLinearRegex::compile(pattern) {
+                    Ok(re) => {
+                        let matched = re.is_match(input);
+                        let duration_us = t0.elapsed().as_micros() as u64;
+
+                        let debug_str = format!("{:?}", re);
+                        let state_variants = ["Accept", "Split", "AnchorStart", "AnchorEnd", "WordBoundary", "Any", "Lit", "Class"];
+                        let states: usize = state_variants.iter().map(|name| debug_str.matches(name).count()).sum();
+
+                        rpc_ok(
+                            id,
+                            json!({
+                                "matched": matched,
+                                "states": states,
+                                "duration_us": duration_us,
+                                "linear": true,
+                                "pattern": pattern,
+                                "algorithm": "Thompson NFA (O(|P|*|S|))",
+                            }),
+                        )
+                    }
+                    Err(e) => {
+                        rpc_typed_err(
+                            id,
+                            RpcErrorCode::InvalidParams,
+                            format!("RegexCompileError: {}", e),
+                        )
+                    }
+                }
+            }
+
             "swarm.get_state" | "swarm.get_status" => {
                 let companions = rt.serialize_companions(now_secs);
                 let scuffle_board = rt.build_normalized_scuffle_board();
@@ -296,14 +340,14 @@ impl HostRuntime {
                     .and_then(|v| v.as_str())
                     .unwrap_or("expelliarmus");
                 let draco_shell = match params.get("draco_variant").and_then(|v| v.as_str()) {
-                    Some("draco_24fps") | Some("female") => "draco_24fps",
-                    _ => "draco",
+                    Some("draco_24fps") | Some("female") => "serpent_duelist",
+                    _ => "serpent_heiress",
                 };
-                let harry_id = rt.find_or_spawn_shell("harry", 360.0);
+                let harry_id = rt.find_or_spawn_shell("scarlet_duelist", 360.0);
                 let draco_id = rt.find_or_spawn_shell(draco_shell, 680.0);
                 if let Some(res) = rt
                     .engine
-                    .trigger_harry_draco_duel(harry_id, draco_id, action)
+                    .trigger_wand_duel(harry_id, draco_id, action)
                 {
                     rt.engine.active_speeches.remove(&harry_id);
                     rt.engine.active_speeches.remove(&draco_id);
@@ -340,14 +384,14 @@ impl HostRuntime {
 
             "swarm.advance_couple_stage" => {
                 let draco_shell = match params.get("draco_variant").and_then(|v| v.as_str()) {
-                    Some("draco_24fps") | Some("female") => "draco_24fps",
-                    _ => "draco",
+                    Some("draco_24fps") | Some("female") => "serpent_duelist",
+                    _ => "serpent_heiress",
                 };
-                let harry_id = rt.find_or_spawn_shell("harry", 360.0);
+                let harry_id = rt.find_or_spawn_shell("scarlet_duelist", 360.0);
                 let draco_id = rt.find_or_spawn_shell(draco_shell, 680.0);
                 let (stage_idx, stage_name) = rt
                     .engine
-                    .advance_harry_draco_couple_stage(harry_id, draco_id);
+                    .advance_rival_couple_stage(harry_id, draco_id);
                 rt.companion_actions
                     .insert(harry_id, (stage_name.to_string(), now_secs + 4.5));
                 rt.companion_actions

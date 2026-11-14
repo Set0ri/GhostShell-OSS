@@ -176,12 +176,12 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
 
     // 10,000 query stress test
     let query_pool = [
-        "draco",
-        "harry",
-        "straw hat",
-        "luffy",
-        "slytherin",
-        "gryffindor",
+        "cyber",
+        "starlight",
+        "adventures",
+        "rubber",
+        "mentor",
+        "witch",
         "zaun",
         "piltover",
         "android",
@@ -217,10 +217,10 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
     for i in 0..query_count {
         let q = query_pool[i % query_pool.len()];
         let results = registry.search(q);
-        if q == "draco" {
+        if q == "cyber" {
             assert!(results
                 .iter()
-                .any(|s| s.id == "draco" || s.id == "draco_24fps"));
+                .any(|s| s.id == "cyber_ta"));
         } else if q == "non_existent_companion_query_xyz" {
             assert!(results.is_empty());
         } else if q.trim().is_empty() {
@@ -392,8 +392,8 @@ fn test_challenge_3_composable_store_and_error_handling() {
     assert!(registry.get("completely_fictional_shell_xyz").is_none());
 
     // 3. Application of non-existent recipes against valid shell
-    let harry = registry.get_mut("harry").expect("Harry must exist");
-    let err_result = store.apply_generic_action_to_shell(harry, "invalid_non_existent_recipe");
+    let kaori = registry.get_mut("kaori").expect("Kaori must exist");
+    let err_result = store.apply_generic_action_to_shell(kaori, "invalid_non_existent_recipe");
     assert!(
         err_result.is_err(),
         "Expected error when applying non-existent action recipe"
@@ -455,7 +455,7 @@ fn test_challenge_3_composable_store_and_error_handling() {
     assert_eq!(v2_target.installed_recipes.len(), 3);
 
     // 6. Cross-shell isolation test: other shells should not have the actions installed
-    let draco = registry.get("draco").expect("Draco must exist");
-    assert!(!draco.actions.contains_key("eat_popcorn"));
-    assert!(!draco.installed_recipes.contains(&"eat_popcorn".to_string()));
+    let cyber = registry.get("cyber_ta").expect("Cyber TA must exist");
+    assert!(!cyber.actions.contains_key("eat_popcorn"));
+    assert!(!cyber.installed_recipes.contains(&"eat_popcorn".to_string()));
 }

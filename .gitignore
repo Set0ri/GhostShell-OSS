@@ -57,3 +57,10 @@ Thumbs.db
 PROGRESS_CHECKPOINT.json
 desktop_settings.json
 artifacts/uap_runs/
+
+# Demo video outputs & temporary frames (M6)
+demo_output/
+**/demo_output/
+tools/demo_video/output/
+**/tools/demo_video/output/
+

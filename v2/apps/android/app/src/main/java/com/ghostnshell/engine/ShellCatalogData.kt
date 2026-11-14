@@ -122,8 +122,9 @@ object ShellCatalogData {
             trimmed == "zero_two_shimeji" || trimmed == "zero_two" -> "zerotwo"
             trimmed == "menhera_chan" -> "menhera"
             trimmed == "retro_knight" || trimmed == "knight_shimeji" -> "knight"
-            trimmed == "antigravity_ta_24fps_shimeji" || trimmed == "antigravity_ta" || trimmed == "ta" -> "antigravity_ta_24fps"
-            trimmed == "antigravity_witch_24fps_shimeji" || trimmed == "antigravity_witch" || trimmed == "android_witch" || trimmed == "ag_witch" -> "antigravity_witch_24fps"
+            trimmed == "antigravity_ta_24fps_shimeji" || trimmed == "antigravity_ta" || trimmed == "ta" || trimmed == "cyber_ta" -> "cyber_ta"
+            trimmed == "antigravity_witch_24fps_shimeji" || trimmed == "antigravity_witch" || trimmed == "android_witch" || trimmed == "ag_witch" || trimmed == "starlight_witch" -> "starlight_witch"
+            trimmed == "hot_ta" || trimmed == "mentor_ta" -> "mentor_ta"
             trimmed == "draco_24fps_shimeji" || trimmed == "draco_female" || trimmed == "slytherin_heiress" -> "draco_24fps"
             trimmed == "luffy_24fps_shimeji" -> "luffy_24fps"
             trimmed == "luffy_gear5_24fps_shimeji" || trimmed == "gear5_luffy" || trimmed == "luffy_gear5" || trimmed == "sun_god_nika" -> "luffy_gear5_24fps"
@@ -248,9 +249,9 @@ object ShellCatalogData {
     }
 
     val SHIPPED_CORE_18_IDS: Set<String> = setOf(
-        "ghostshell", "ghostshell_ghost", "antigravity", "antigravity_ta_24fps",
-        "antigravity_witch_24fps", "aria", "cosmic_singularity", "custom_holo_core",
-        "cyra", "hot_ta", "ignis", "kaori", "knight", "orbi_navy",
+        "ghostshell", "ghostshell_ghost", "antigravity", "cyber_ta",
+        "starlight_witch", "aria", "cosmic_singularity", "custom_holo_core",
+        "cyra", "mentor_ta", "ignis", "kaori", "knight", "orbi_navy",
         "orbi_pink", "pip", "vesper", "viper"
     )
 

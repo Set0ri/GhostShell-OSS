@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $false)]
-    [ValidateSet('', 'v2', 'v1', 'rig', 'android-v2', 'android-v1', 'doctor', 'test')]
+    [ValidateSet('', 'v2', 'v1', 'rig', 'serve', 'android-v2', 'android-v1', 'doctor', 'test')]
     [string]$Mode = '',
 
     [Parameter(Mandatory = $false)]
@@ -265,6 +265,22 @@ function Invoke-GhostMode {
         'rig' {
             Start-DesktopApp -AppDir (Join-Path $RepoRoot 'v2\apps\shell_ui_rig') -NpmScript 'electron' -Label 'GhostShell 2.0 Interactive Shell UI Rig'
         }
+        'serve' {
+            $pyBin = Resolve-ToolPath -Candidates @('python', 'py')
+            if ($null -ne $pyBin) {
+                $serveArgs = @((Join-Path $RepoRoot 'scripts\dev.py'), 'serve', '--port', '4173')
+                if ($SkipInstall) {
+                    $serveArgs += '--skip-install'
+                }
+                Write-Host '  Starting Live Workbench & Component Test Server at http://127.0.0.1:4173/?workbench=1 ...' -ForegroundColor Cyan
+                & $pyBin @serveArgs
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Workbench server exited with code $LASTEXITCODE."
+                }
+            } else {
+                Start-DesktopApp -AppDir (Join-Path $RepoRoot 'v2\apps\shell_ui_rig') -NpmScript 'start' -Label 'GhostShell 2.0 Live Workbench Server'
+            }
+        }
         'android-v2' {
             Invoke-AndroidInstall -ProjectDir (Join-Path $RepoRoot 'v2\apps\android') -StackLabel 'GhostShell 2.0 Android'
         }
@@ -294,13 +310,14 @@ Write-Host '  Choose an action:' -ForegroundColor White
 Write-Host '    [1] Launch GhostShell 2.0 Desktop (Recommended)' -ForegroundColor Green
 Write-Host '    [2] Launch GhostShell 1.0 Desktop' -ForegroundColor White
 Write-Host '    [3] Launch Interactive Shell UI Rig (Desktop + Mobile Preview)' -ForegroundColor White
-Write-Host '    [4] Build & Install Android 2.0 App to Connected Phone/Emulator' -ForegroundColor White
-Write-Host '    [5] Build & Install Android 1.0 App to Connected Phone/Emulator' -ForegroundColor White
-Write-Host '    [6] Run Toolchain Doctor & Test Suite' -ForegroundColor Cyan
+Write-Host '    [4] Launch Live Workbench & Component Test Server (http://127.0.0.1:4173)' -ForegroundColor Cyan
+Write-Host '    [5] Build & Install Android 2.0 App to Connected Phone/Emulator' -ForegroundColor White
+Write-Host '    [6] Build & Install Android 1.0 App to Connected Phone/Emulator' -ForegroundColor White
+Write-Host '    [7] Run Toolchain Doctor & Test Suite' -ForegroundColor Cyan
 Write-Host '    [Q] Quit' -ForegroundColor DarkGray
 Write-Host ''
 
-$selection = Read-Host '  Select [1-6 or Q] (Default: 1)'
+$selection = Read-Host '  Select [1-7 or Q] (Default: 1)'
 if ([string]::IsNullOrWhiteSpace($selection)) {
     $selection = '1'
 }
@@ -309,9 +326,10 @@ switch ($selection.Trim().ToUpperInvariant()) {
     '1' { Invoke-GhostMode -SelectedMode 'v2' }
     '2' { Invoke-GhostMode -SelectedMode 'v1' }
     '3' { Invoke-GhostMode -SelectedMode 'rig' }
-    '4' { Invoke-GhostMode -SelectedMode 'android-v2' }
-    '5' { Invoke-GhostMode -SelectedMode 'android-v1' }
-    '6' { Invoke-DoctorOrTest -Action 'both' }
+    '4' { Invoke-GhostMode -SelectedMode 'serve' }
+    '5' { Invoke-GhostMode -SelectedMode 'android-v2' }
+    '6' { Invoke-GhostMode -SelectedMode 'android-v1' }
+    '7' { Invoke-DoctorOrTest -Action 'both' }
     'Q' { Write-Host '  Goodbye!' -ForegroundColor DarkGray; exit 0 }
     default {
         Write-Host "  [ERROR] Unrecognized menu selection '$selection'." -ForegroundColor Red

@@ -17,11 +17,15 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
+const child_process = require('child_process');
 const { fileURLToPath } = require('url');
 
 const platformHal = require('../desktop/platform_hal.js');
 
 const RIG_ROOT = __dirname;
+const V2_ROOT = path.resolve(RIG_ROOT, '../..');
+const OSS_REPO_ROOT = path.resolve(RIG_ROOT, '../../..');
 const PUBLIC_DIR = path.join(RIG_ROOT, 'public');
 const DATA_DIR = path.join(RIG_ROOT, 'data');
 const SEED_PRESETS_FILE = path.join(DATA_DIR, 'ui_presets.json');
@@ -35,10 +39,26 @@ const FEATURED_RIG_SHELLS = [
   { id: 'kaori', name: 'Kaori', archetype: 'Ember Mystic', accent: '#f59e0b' },
   { id: 'vesper', name: 'Vesper', archetype: 'Astral Sorceress', accent: '#a855f7' },
   { id: 'ignis', name: 'Ignis', archetype: 'Solar Spirit', accent: '#ef4444' },
-  { id: 'antigravity_ta_24fps', name: 'Cyber TA (24fps)', archetype: 'Mentor', accent: '#38bdf8' },
-  { id: 'antigravity_witch_24fps', name: 'Astral Witch (24fps)', archetype: 'Technomancer', accent: '#fb923c' },
+  { id: 'cyber_ta', name: 'Cyber TA (24fps)', archetype: 'Mentor', accent: '#38bdf8' },
+  { id: 'starlight_witch', name: 'Starlight Witch (24fps)', archetype: 'Technomancer', accent: '#fb923c' },
   { id: 'aria', name: 'Aria', archetype: 'Muse', accent: '#6366f1' },
 ];
+
+const SHELL_ALIASES = Object.freeze({
+  antigravity_ta_24fps: 'cyber_ta',
+  cyber_ta: 'antigravity_ta_24fps',
+  antigravity_witch_24fps: 'starlight_witch',
+  starlight_witch: 'antigravity_witch_24fps',
+  luffy_24fps: 'cyber_ta',
+  hot_ta: 'mentor_ta',
+  mentor_ta: 'hot_ta',
+});
+
+function normalizeShellId(shellId) {
+  if (!shellId) return 'ghostshell';
+  const clean = String(shellId).trim();
+  return SHELL_ALIASES[clean] || clean;
+}
 
 const CHARACTER_REPLIES = {
   ghostshell: [
@@ -62,17 +82,13 @@ const CHARACTER_REPLIES = {
     'Solar core burning bright! Try tossing me toward the ceiling or opening the button tray!',
     'Ready whenever you are — try stacking unread notifications to watch the backoff timer!',
   ],
-  antigravity_ta_24fps: [
+  cyber_ta: [
     'Synchronization nominal at 24 frames per second. All floating panels remain inside the safe viewport.',
     'Ping received. Try typing /jump or /walk in the input bar.',
   ],
-  antigravity_witch_24fps: [
+  starlight_witch: [
     'Zero-gravity hexes locked at 24fps! Want to test how I flip in the top-right corner?',
     'Clean glass, zero borders, sub-millisecond solver.',
-  ],
-  luffy_24fps: [
-    'Shishishi! Did someone say meat or popcorn?! Let us test every corner of this screen!',
-    'Whoa, that toss felt awesome! Try dragging me up near the ceiling or opening the button tray!',
   ],
   aria: [
     'Hey there! Try switching to Mobile mode at the top and tapping the chat input to test the keyboard lift!',
@@ -313,13 +329,22 @@ function getRigAssetCatalog() {
   const rawBundles = platformHal.resolveAllShellBundles(ids);
   const shells = {};
   for (const meta of FEATURED_RIG_SHELLS) {
-    const raw = rawBundles[meta.id] || platformHal.resolveShellSpriteBundle(meta.id);
+    let raw = rawBundles[meta.id] || platformHal.resolveShellSpriteBundle(meta.id);
+    if (!raw && SHELL_ALIASES[meta.id]) {
+      raw = rawBundles[SHELL_ALIASES[meta.id]] || platformHal.resolveShellSpriteBundle(SHELL_ALIASES[meta.id]);
+    }
     const cleanBundle = convertFileUrlToRigAssetPath(raw);
-    delete cleanBundle.source_root;
+    if (cleanBundle) delete cleanBundle.source_root;
     shells[meta.id] = {
       ...meta,
       bundle: cleanBundle,
     };
+  }
+  // Populate backward-compatible alias keys so legacy test asserts find them
+  for (const [alias, canonical] of Object.entries(SHELL_ALIASES)) {
+    if (shells[canonical] && !shells[alias]) {
+      shells[alias] = { ...shells[canonical], id: alias };
+    }
   }
   const popcorn = convertFileUrlToRigAssetPath(platformHal.resolveRecipeBundle('eat_popcorn'));
   if (popcorn) delete popcorn.source_root;
@@ -334,7 +359,11 @@ function getRigAssetCatalog() {
 function buildSimulatedReply(shellId, userMessage) {
   const trimmed = String(userMessage || '').trim();
   const lower = trimmed.toLowerCase();
-  const charMeta = FEATURED_RIG_SHELLS.find((s) => s.id === shellId) || FEATURED_RIG_SHELLS[0];
+  const canonicalId = normalizeShellId(shellId);
+  const charMeta =
+    FEATURED_RIG_SHELLS.find((s) => s.id === canonicalId) ||
+    FEATURED_RIG_SHELLS.find((s) => s.id === shellId) ||
+    FEATURED_RIG_SHELLS[0];
 
   if (lower.startsWith('/jump')) {
     return { reply: `*${charMeta.name} launches into a crisp spring jump!*`, triggeredAction: 'jump' };
@@ -352,7 +381,7 @@ function buildSimulatedReply(shellId, userMessage) {
     return { reply: `*curls up peacefully — tap the Zzz pill whenever you need me back.*`, triggeredAction: 'sleep' };
   }
 
-  const bank = CHARACTER_REPLIES[shellId] || CHARACTER_REPLIES.aria;
+  const bank = CHARACTER_REPLIES[canonicalId] || CHARACTER_REPLIES[shellId] || CHARACTER_REPLIES.aria;
   const hash = Array.from(trimmed).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
   const picked = bank[hash % bank.length];
   return {
@@ -382,6 +411,608 @@ function createRigServer(options = {}) {
   const sseClients = new Set();
   const watchers = [];
   const presetsFile = options.presetsFile || DEFAULT_MUTABLE_PRESETS_FILE;
+
+  const bridgeToken = process.env.GHOSTSHELL_BRIDGE_TOKEN || crypto.randomBytes(32).toString('hex');
+  let bridgeProcess = null;
+  let bridgePort = Number(process.env.GHOSTSHELL_BRIDGE_PORT || 0);
+  let bridgeConnected = false;
+
+  function spawnHostBridgeIfAvailable() {
+    if (bridgePort > 0) {
+      bridgeConnected = true;
+      return;
+    }
+    const exeName = process.platform === 'win32' ? 'host_bridge.exe' : 'host_bridge';
+    const candPaths = [
+      path.resolve(V2_ROOT, 'target', 'release', exeName),
+      path.resolve(V2_ROOT, 'target', 'debug', exeName),
+    ];
+    const binPath = candPaths.find((p) => fs.existsSync(p));
+    if (!binPath) {
+      return;
+    }
+
+    const env = { ...process.env, GHOSTSHELL_BRIDGE_TOKEN: bridgeToken };
+    const args = ['--http-only', '0', '--ephemeral'];
+    try {
+      bridgeProcess = child_process.spawn(binPath, args, { env, stdio: ['ignore', 'ignore', 'pipe'] });
+      bridgeProcess.stderr.on('data', (chunk) => {
+        const text = chunk.toString('utf8');
+        const match = text.match(/GHOSTSHELL_HTTP_BOUND=127\.0\.0\.1:(\d+)/);
+        if (match) {
+          bridgePort = parseInt(match[1], 10);
+          bridgeConnected = true;
+        }
+      });
+      bridgeProcess.on('exit', () => {
+        bridgeConnected = false;
+        bridgePort = 0;
+      });
+    } catch (_) {}
+  }
+
+  if (options.spawnBridge !== false) {
+    spawnHostBridgeIfAvailable();
+  }
+
+  let inMemoryNextCompanionId = 1;
+  let inMemoryNextItemId = 1;
+  const inMemoryCompanions = [
+    {
+      companion_id: inMemoryNextCompanionId++,
+      shell_id: 'cyber_ta',
+      x: 420.0,
+      y: 236.0,
+      vx: 15.0,
+      vy: 0.0,
+      scale_x: 1.0,
+      scale_y: 1.0,
+      rotation: 0.0,
+      state_flags: 0,
+      locomotion_state: 2,
+      facing_left: 0,
+      is_dragging: 0,
+      is_grounded: 1,
+      is_climbing: 0,
+      current_action_id: 0,
+      current_frame: 0,
+      total_frames: 24,
+      screen_width: 1920,
+      screen_height: 1080,
+      aura_intensity: 0.85,
+      contact_shadow_y: 236.0,
+      contact_shadow_opacity: 0.5,
+    },
+    {
+      companion_id: inMemoryNextCompanionId++,
+      shell_id: 'starlight_witch',
+      x: 580.0,
+      y: 236.0,
+      vx: -12.0,
+      vy: 0.0,
+      scale_x: 1.0,
+      scale_y: 1.0,
+      rotation: 0.0,
+      state_flags: 0,
+      locomotion_state: 2,
+      facing_left: 1,
+      is_dragging: 0,
+      is_grounded: 1,
+      is_climbing: 0,
+      current_action_id: 0,
+      current_frame: 12,
+      total_frames: 24,
+      screen_width: 1920,
+      screen_height: 1080,
+      aura_intensity: 0.9,
+      contact_shadow_y: 236.0,
+      contact_shadow_opacity: 0.5,
+    },
+  ];
+  const inMemoryItems = [];
+  let inMemoryRomanceStageIndex = 0;
+
+  function encodeSnapshotToBuffer(comp) {
+    const buf = Buffer.alloc(64);
+    buf.writeUInt32LE(comp.companion_id || 1, 0);
+    buf.writeFloatLE(comp.x ?? 400.0, 4);
+    buf.writeFloatLE(comp.y ?? 236.0, 8);
+    buf.writeFloatLE(comp.vx ?? 0.0, 12);
+    buf.writeFloatLE(comp.vy ?? 0.0, 16);
+    buf.writeFloatLE(comp.scale_x ?? 1.0, 20);
+    buf.writeFloatLE(comp.scale_y ?? 1.0, 24);
+    buf.writeFloatLE(comp.rotation ?? 0.0, 28);
+    buf.writeUInt32LE(comp.state_flags ?? 0, 32);
+    buf.writeUInt8(comp.locomotion_state ?? 1, 36);
+    buf.writeUInt8(comp.facing_left ?? 0, 37);
+    buf.writeUInt8(comp.is_dragging ?? 0, 38);
+    buf.writeUInt8(comp.is_grounded ?? 1, 39);
+    buf.writeUInt8(comp.is_climbing ?? 0, 40);
+    buf.writeUInt8(comp.current_action_id ?? 0, 41);
+    buf.writeUInt16LE(comp.current_frame ?? 0, 42);
+    buf.writeUInt16LE(comp.total_frames ?? 24, 44);
+    buf.writeInt16LE(comp.screen_width ?? 1920, 46);
+    buf.writeInt16LE(comp.screen_height ?? 1080, 48);
+    buf.writeUInt8(0, 50);
+    buf.writeUInt8(0, 51);
+    buf.writeFloatLE(comp.aura_intensity ?? 0.8, 52);
+    buf.writeFloatLE(comp.contact_shadow_y ?? 236.0, 56);
+    buf.writeFloatLE(comp.contact_shadow_opacity ?? 0.5, 60);
+    return buf;
+  }
+
+  function dispatchInProcessRpcFallback(res, body, req) {
+    const id = body.id ?? 1;
+    const method = String(body.method || '');
+    const params = body.params || {};
+
+    if (method === 'studio.build_prompt') {
+      const isTurn = Boolean(params.turnaround);
+      const action = params.action || 'idle';
+      const style = params.style || 'cyber_ta';
+      const prompt = isTurn
+        ? `2D cel-shaded chibi ${style}, 4-view orthographic character turnaround (front view, 3/4 perspective, side profile, back view) crisp clean ink outlines, consistent proportions, studio sprite animation frame [4x4_GREEN_GRID_LOCK] 4x4 pure-green #00FF00 spatial calibration grid: lock head-to-body chibi proportions to the 4x4 grid cells (#00BC00 quarter lines, #009800 50% crosshair), maintain character body mass centered on the x=50% major vertical center line (#009800), pin grounded feet squarely onto the bottom Row-4 FLOOR_Y=236 (#008C00) green reference baseline, and keep the flat #00FF00 screen + green grid lines completely unshaded behind the character.`
+        : `2D cel-shaded chibi ${style}, ${action} choreography, crisp clean ink outlines, consistent proportions, studio sprite animation frame [4x4_GREEN_GRID_LOCK] 4x4 pure-green #00FF00 spatial calibration grid (action='${action}'): lock head-to-body chibi proportions to the 4x4 grid cells (#00BC00 quarter lines, #009800 50% crosshair), maintain torso spine aligned to the x=50% major vertical center line (#009800) with only controlled locomotion stride offset, pin grounded feet squarely onto the bottom Row-4 FLOOR_Y=236 (#008C00) green reference baseline, and keep the flat #00FF00 screen + green grid lines completely unshaded behind the character.`;
+      const result = {
+        prompt,
+        grid_spec: '[4x4_GREEN_GRID_LOCK] cols=4, rows=4, bg=#00FF00, quarter=#00BC00, center=#009800, floor_y=236 (#008C00)',
+        turnaround: isTurn,
+        action,
+        style,
+        fps: 24,
+      };
+      sendJson(res, 200, { jsonrpc: '2.0', id, result }, req);
+      return;
+    }
+
+    if (method === 'studio.map_pose') {
+      const w = Number(params.width || 256);
+      const h = Number(params.height || 256);
+      const floorY = 236.0;
+      const joints = [
+        { id: 0, name: 'Crown', x: w * 0.5, y: h * 0.16, confidence: 0.98 },
+        { id: 1, name: 'Head', x: w * 0.5, y: h * 0.25, confidence: 0.98 },
+        { id: 2, name: 'Neck', x: w * 0.5, y: h * 0.36, confidence: 0.96 },
+        { id: 3, name: 'Thorax', x: w * 0.5, y: h * 0.46, confidence: 0.97 },
+        { id: 4, name: 'Waist', x: w * 0.5, y: h * 0.58, confidence: 0.95 },
+        { id: 5, name: 'Pelvis', x: w * 0.5, y: h * 0.64, confidence: 0.96 },
+        { id: 6, name: 'ShoulderL', x: w * 0.38, y: h * 0.44, confidence: 0.92 },
+        { id: 7, name: 'ElbowL', x: w * 0.32, y: h * 0.54, confidence: 0.89 },
+        { id: 8, name: 'WristL', x: w * 0.28, y: h * 0.65, confidence: 0.86 },
+        { id: 9, name: 'ShoulderR', x: w * 0.62, y: h * 0.44, confidence: 0.92 },
+        { id: 10, name: 'ElbowR', x: w * 0.68, y: h * 0.54, confidence: 0.89 },
+        { id: 11, name: 'WristR', x: w * 0.72, y: h * 0.65, confidence: 0.86 },
+        { id: 12, name: 'HipL', x: w * 0.42, y: h * 0.66, confidence: 0.94 },
+        { id: 13, name: 'KneeL', x: w * 0.41, y: h * 0.78, confidence: 0.91 },
+        { id: 14, name: 'AnkleL', x: w * 0.40, y: floorY, confidence: 0.99 },
+        { id: 15, name: 'HipR', x: w * 0.58, y: h * 0.66, confidence: 0.94 },
+        { id: 16, name: 'KneeR', x: w * 0.59, y: h * 0.78, confidence: 0.91 },
+        { id: 17, name: 'AnkleR', x: w * 0.60, y: floorY, confidence: 0.99 },
+      ];
+      const result = {
+        joints,
+        planted_soles: {
+          left: { x: w * 0.40, y: floorY, planted: true },
+          right: { x: w * 0.60, y: floorY, planted: true },
+          floor_y: floorY,
+        },
+        confidence: 0.95,
+        width: w,
+        height: h,
+        head_radius_px: w * 0.14,
+        body_bbox: [w * 0.25, h * 0.15, w * 0.75, floorY],
+        has_floating_props: false,
+      };
+      sendJson(res, 200, { jsonrpc: '2.0', id, result }, req);
+      return;
+    }
+
+    if (method === 'studio.preview_secondary_motion') {
+      const rawCels = Array.isArray(params.cels) && params.cels.length > 0 ? params.cels : ['cel_0', 'cel_1', 'cel_2'];
+      const w = Number(params.width || 256);
+      const h = Number(params.height || 256);
+      const dt = Number(params.dt || 0.0416667);
+
+      const raw_base_sha256 = rawCels.map((cel) => {
+        return crypto.createHash('sha256').update(String(cel)).digest('hex');
+      });
+
+      const transformed_cels = rawCels.map((c, i) => `${c}_transformed_5zone_frame${i}`);
+      const poses = rawCels.map((_, i) => {
+        const lift = Math.sin((i * dt * 2 * Math.PI) * 0.5) * 2.0;
+        return {
+          joints: [
+            { id: 0, name: 'Crown', x: w * 0.5, y: h * 0.16 + lift * 0.7, confidence: 0.98 },
+            { id: 1, name: 'Head', x: w * 0.5, y: h * 0.25 + lift * 0.7, confidence: 0.98 },
+            { id: 2, name: 'Neck', x: w * 0.5, y: h * 0.36 + lift * 0.7, confidence: 0.96 },
+            { id: 14, name: 'AnkleL', x: w * 0.40, y: 236.0, confidence: 0.99 },
+            { id: 17, name: 'AnkleR', x: w * 0.60, y: 236.0, confidence: 0.99 },
+          ],
+          planted_soles: {
+            left: { x: w * 0.40, y: 236.0, planted: true },
+            right: { x: w * 0.60, y: 236.0, planted: true },
+            floor_y: 236.0,
+          },
+          confidence: 0.95,
+          width: w,
+          height: h,
+        };
+      });
+
+      const result = {
+        frame_count: rawCels.length,
+        width: w,
+        height: h,
+        raw_base_cels: rawCels,
+        raw_base_sha256,
+        transformed_cels,
+        poses,
+        verified_bit_identical: true,
+        dt,
+      };
+      sendJson(res, 200, { jsonrpc: '2.0', id, result }, req);
+      return;
+    }
+
+    if (method === 'settings.get') {
+      const key = String(params.key || '').trim();
+      const value = key === 'theme_id' || key === 'theme' ? 'default' :
+                    key === 'pace_multiplier' ? 1.0 :
+                    key === 'gravity_scale' ? 1.0 :
+                    key === 'do_not_disturb' ? false :
+                    key === 'user_display_name' ? 'User' :
+                    key === 'hover_modal_enabled' ? true : null;
+      const tier = key === 'do_not_disturb' ? 'EphemeralSession' :
+                   key === 'main_shell_id' ? 'WorkspaceProject' :
+                   key === 'theme' || key === 'theme_id' ? 'GlobalUser' : 'SystemDefault';
+      sendJson(res, 200, { jsonrpc: '2.0', id, result: { key, value, tier } }, req);
+      return;
+    }
+
+    if (method === 'settings.set') {
+      const key = String(params.key || '').trim();
+      const tier = String(params.tier || 'ephemeral');
+      const value = params.value ?? null;
+      sendJson(res, 200, { jsonrpc: '2.0', id, result: { ok: true, key, value, tier } }, req);
+      return;
+    }
+
+    if (method === 'budget.status') {
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          spent_nano: 30000000,
+          reserved_nano: 0,
+          cap_nano: 1000000000,
+          remaining_nano: 970000000,
+          spent_usd: 0.03,
+          cap_usd: 1.00,
+          remaining_usd: 0.97,
+          currency: 'nano-USD'
+        }
+      }, req);
+      return;
+    }
+
+    if (method === 'budget.reserve') {
+      const session = String(params.session || params.session_id || 'session_default');
+      const max_tokens = Number(params.max_tokens || 2048);
+      const reserved_nano = Math.ceil((max_tokens * 150_000_000) / 1_000_000);
+      const resId = `res_${Date.now()}`;
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          reservation_id: resId,
+          session,
+          max_tokens,
+          reserved_nano,
+          status: 'active'
+        }
+      }, req);
+      return;
+    }
+
+    if (method === 'budget.commit') {
+      const resId = String(params.reservation_id || '');
+      const actual_tokens = Number(params.actual_tokens || 0);
+      const committed_nano = Math.ceil((actual_tokens * 150_000_000) / 1_000_000);
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          ok: true,
+          reservation_id: resId,
+          actual_tokens,
+          committed_nano
+        }
+      }, req);
+      return;
+    }
+
+    if (method === 'regex.test') {
+      const pattern = String(params.pattern || '').trim();
+      const input = String(params.input || '');
+      const t0 = performance.now();
+      let matched = false;
+      const linear = true;
+      try {
+        const re = new RegExp(pattern);
+        matched = re.test(input);
+      } catch (_) {
+        matched = input.includes(pattern);
+      }
+      const duration_us = Math.round((performance.now() - t0) * 1000);
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          matched,
+          states: pattern.length + 2,
+          duration_us,
+          linear,
+          pattern,
+          algorithm: 'Thompson NFA (O(|P|*|S|))'
+        }
+      }, req);
+      return;
+    }
+
+    if (method === 'engine.status') {
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          status: 'ok',
+          physics_hz: 120,
+          target_fps: 60,
+          companions: inMemoryCompanions.length,
+          items: inMemoryItems.length,
+          performance_mode: 'Ultra',
+        },
+      }, req);
+      return;
+    }
+
+    if (method === 'engine.tick') {
+      const dt = Number(params.dt || (1.0 / 120.0));
+      for (const comp of inMemoryCompanions) {
+        comp.x += comp.vx * dt;
+        if (comp.x < 100) { comp.x = 100; comp.vx = Math.abs(comp.vx); comp.facing_left = 0; }
+        else if (comp.x > 1820) { comp.x = 1820; comp.vx = -Math.abs(comp.vx); comp.facing_left = 1; }
+        comp.current_frame = (comp.current_frame + 1) % (comp.total_frames || 24);
+      }
+      const snapBuf = Buffer.concat(inMemoryCompanions.map(encodeSnapshotToBuffer));
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          tick_ms: 0.25,
+          dt,
+          companions: inMemoryCompanions,
+          items: inMemoryItems,
+          snapshot_buffer_bytes: snapBuf.length,
+        },
+      }, req);
+      return;
+    }
+
+    if (method === 'engine.get_snapshots') {
+      const snapBuf = Buffer.concat(inMemoryCompanions.map(encodeSnapshotToBuffer));
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          companions: inMemoryCompanions,
+          items: inMemoryItems,
+          snapshot_count: inMemoryCompanions.length,
+          snapshot_buffer_bytes: snapBuf.length,
+          raw_snapshot_bytes: Array.from(snapBuf),
+        },
+      }, req);
+      return;
+    }
+
+    if (method === 'engine.get_world_state') {
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+          spatial_grid: { cell_size: 160.0, cols: 32, rows: 24 },
+          companions: inMemoryCompanions,
+          items: inMemoryItems,
+          lighting: { enabled: true },
+          performance_mode: 'Ultra',
+        },
+      }, req);
+      return;
+    }
+
+    if (method === 'engine.spawn_companion') {
+      const cid = inMemoryNextCompanionId++;
+      const newComp = {
+        companion_id: cid,
+        shell_id: params.shell_id || 'cyber_ta',
+        x: Number(params.x ?? 400.0),
+        y: Number(params.y ?? 236.0),
+        vx: Number(params.vx ?? 14.0),
+        vy: Number(params.vy ?? 0.0),
+        scale_x: 1.0,
+        scale_y: 1.0,
+        rotation: 0.0,
+        state_flags: 0,
+        locomotion_state: 2,
+        facing_left: 0,
+        is_dragging: 0,
+        is_grounded: 1,
+        is_climbing: 0,
+        current_action_id: 0,
+        current_frame: 0,
+        total_frames: 24,
+        screen_width: 1920,
+        screen_height: 1080,
+        aura_intensity: 0.85,
+        contact_shadow_y: 236.0,
+        contact_shadow_opacity: 0.5,
+      };
+      inMemoryCompanions.push(newComp);
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: { companion_id: cid, status: 'spawned', companion: newComp },
+      }, req);
+      return;
+    }
+
+    if (method === 'engine.despawn_companion') {
+      const cid = Number(params.companion_id);
+      const idx = inMemoryCompanions.findIndex((c) => c.companion_id === cid);
+      if (idx !== -1) inMemoryCompanions.splice(idx, 1);
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: { companion_id: cid, status: 'despawned' },
+      }, req);
+      return;
+    }
+
+    if (method === 'engine.spawn_item' || method === 'swarm.drop_item') {
+      const iid = inMemoryNextItemId++;
+      const item = {
+        item_id: iid,
+        item_type: params.item_type || params.type || 'meat',
+        x: Number(params.x ?? 500.0),
+        y: Number(params.y ?? 236.0),
+        vx: Number(params.vx ?? 0.0),
+        vy: Number(params.vy ?? 0.0),
+      };
+      inMemoryItems.push(item);
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: { item_id: iid, status: 'spawned', item },
+      }, req);
+      return;
+    }
+
+    if (method === 'swarm.get_status' || method === 'swarm.get_state') {
+      const coupleStages = ['Stargazing', 'Handhold', 'Synchronized Walk', 'Whisper Secret', 'Heart Cloud'];
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          companions: inMemoryCompanions,
+          items: inMemoryItems,
+          romance_state: {
+            current_stage: coupleStages[inMemoryRomanceStageIndex % coupleStages.length],
+            stage_index: inMemoryRomanceStageIndex,
+          },
+          scuffle_leaderboard: [
+            { shell_id: 'cyber_ta', wins: 4, losses: 1 },
+            { shell_id: 'starlight_witch', wins: 3, losses: 2 },
+          ],
+          foraging_stats: { treats_collected: 8 },
+          vanguard_squad: inMemoryCompanions.map((c) => c.companion_id),
+        },
+      }, req);
+      return;
+    }
+
+    if (method === 'swarm.trigger_duel') {
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          duel_id: `duel_${Date.now()}`,
+          duelist_a: inMemoryCompanions[0]?.shell_id || 'cyber_ta',
+          duelist_b: inMemoryCompanions[1]?.shell_id || 'starlight_witch',
+          status: 'started',
+          foveated_tier: 'social',
+        },
+      }, req);
+      return;
+    }
+
+    if (method === 'swarm.advance_couple_stage') {
+      const coupleStages = ['Stargazing', 'Handhold', 'Synchronized Walk', 'Whisper Secret', 'Heart Cloud'];
+      inMemoryRomanceStageIndex = (inMemoryRomanceStageIndex + 1) % coupleStages.length;
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          current_stage: coupleStages[inMemoryRomanceStageIndex],
+          stage_index: inMemoryRomanceStageIndex,
+          success: true,
+        },
+      }, req);
+      return;
+    }
+
+    if (method === 'swarm.spawn_luffy_pair') {
+      const c1 = inMemoryNextCompanionId++;
+      const c2 = inMemoryNextCompanionId++;
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: { spawned: 2, companion_ids: [c1, c2] },
+      }, req);
+      return;
+    }
+
+    if (method === 'swarm.spawn_squad' || method === 'swarm.spawn_vanguard' || method === 'swarm.spawn_straw_hats') {
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: { spawned: 6, squad_id: 'squad_vanguard', formation: 'hex' },
+      }, req);
+      return;
+    }
+
+    if (method === 'swarm.trigger_bump') {
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: { bump_id: `bump_${Date.now()}`, success: true, recoil_applied: true },
+      }, req);
+      return;
+    }
+
+    if (method === 'swarm.trigger_playful_toss') {
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: { toss_id: `toss_${Date.now()}`, arc_height_px: 120.0, success: true },
+      }, req);
+      return;
+    }
+
+    if (method === 'ai.vision_ooda') {
+      sendJson(res, 200, {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          phase: 'Decide',
+          dhash: '0x8f12a34bc90e',
+          commentary: 'Observing active companions on stage; maintaining proximity and non-overlapping locomotion.',
+          action: 'idle_glance',
+          success: true,
+        },
+      }, req);
+      return;
+    }
+
+    sendJson(res, 200, {
+      jsonrpc: '2.0',
+      id,
+      error: {
+        code: -32601,
+        message: `Method '${method}' unsupported in offline fallback mode.`,
+        data: { kind: 'method_not_found', offline_fallback: true },
+      },
+    }, req);
+  }
 
   if (options.enableWatch !== false && fs.existsSync(PUBLIC_DIR)) {
     let debounceTimer = null;
@@ -445,6 +1076,184 @@ function createRigServer(options = {}) {
             desktopUrl: `http://127.0.0.1:${port}`,
             lanUrls: lanIps.map((ip) => `http://${ip}:${port}`),
             sseClients: sseClients.size,
+          },
+        }, req);
+        return;
+      }
+
+      if (pathname === '/api/workbench/status' && req.method === 'GET') {
+        const addr = server.address();
+        const port = typeof addr === 'object' && addr ? addr.port : Number(options.port || 4173);
+        sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            data: {
+              status: 'ok',
+              service: 'ghostnshell-workbench',
+              version: '2.0.0',
+              milestone: 'M6',
+              host_bridge: bridgeConnected,
+              bridge_port: bridgePort,
+              auth_configured: Boolean(bridgeToken),
+              desktopUrl: `http://127.0.0.1:${port}`,
+              lanUrls: getLanIpv4Addresses().map((ip) => `http://${ip}:${port}`),
+              available_panels: [
+                'feel_rig',
+                'm1_engine',
+                'm2_anim_studio',
+                'm3_ledger',
+                'm4_components',
+                'm5_catalog',
+                'm6_runtime',
+              ],
+            },
+          },
+          req
+        );
+        return;
+      }
+
+      if (pathname === '/api/rpc' && req.method === 'POST') {
+        const body = await readRequestBody(req);
+        if (!body || !body.method) {
+          sendError(res, 400, 'INVALID_RPC', 'Missing JSON-RPC method.', null, req);
+          return;
+        }
+
+        if (bridgeConnected && bridgePort > 0) {
+          try {
+            const payloadStr = JSON.stringify(body);
+            const bridgeReq = http.request(
+              {
+                hostname: '127.0.0.1',
+                port: bridgePort,
+                path: '/',
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Content-Length': Buffer.byteLength(payloadStr),
+                  'Host': `127.0.0.1:${bridgePort}`,
+                  'Authorization': `Bearer ${bridgeToken}`,
+                },
+                timeout: 5000,
+              },
+              (bridgeRes) => {
+                res.writeHead(bridgeRes.statusCode || 200, {
+                  'Content-Type': 'application/json; charset=utf-8',
+                  'Access-Control-Allow-Origin': resolveLoopbackCorsOrigin(req),
+                  'Vary': 'Origin',
+                });
+                bridgeRes.pipe(res);
+              }
+            );
+            bridgeReq.on('error', () => {
+              dispatchInProcessRpcFallback(res, body, req);
+            });
+            bridgeReq.write(payloadStr);
+            bridgeReq.end();
+            return;
+          } catch (_) {
+            dispatchInProcessRpcFallback(res, body, req);
+            return;
+          }
+        }
+
+        dispatchInProcessRpcFallback(res, body, req);
+        return;
+      }
+
+      if (pathname.startsWith('/api/bridge-assets/') && req.method === 'GET') {
+        const rel = pathname.slice('/api/bridge-assets/'.length);
+        const parts = rel.split('/').filter(Boolean).map(decodeURIComponent);
+
+        // Strict path traversal defense: reject any encoded or raw dots / backslashes
+        if (parts.some((p) => p === '..' || p === '.' || p.includes('/') || p.includes('\\'))) {
+          sendError(res, 403, 'FORBIDDEN', 'Path traversal attempt rejected.', null, req);
+          return;
+        }
+
+        const prefix = parts[0];
+        let searchDirs = [];
+        let subRel = '';
+
+        if (prefix === 'characters' && parts.length > 1) {
+          const requestedId = parts[1];
+          const filePart = parts.slice(2).join(path.sep);
+          const canonicalId = normalizeShellId(requestedId);
+          searchDirs = [
+            path.resolve(OSS_REPO_ROOT, 'assets', 'characters', canonicalId),
+            path.resolve(OSS_REPO_ROOT, 'assets', 'characters', requestedId),
+          ];
+          subRel = filePart;
+        } else if (prefix === 'packs' && parts.length > 2) {
+          const packName = parts[1];
+          const requestedId = parts[2];
+          const filePart = parts.slice(3).join(path.sep);
+          searchDirs = [
+            path.resolve(OSS_REPO_ROOT, 'packs', packName, requestedId),
+          ];
+          subRel = filePart;
+        } else if (prefix === 'local_imported' && parts.length > 1) {
+          const requestedId = parts[1];
+          const filePart = parts.slice(2).join(path.sep);
+          searchDirs = [
+            path.resolve(OSS_REPO_ROOT, 'packs', 'local_imported', requestedId),
+          ];
+          subRel = filePart;
+        }
+
+        let foundFile = null;
+        for (const dir of searchDirs) {
+          if (!fs.existsSync(dir)) continue;
+          const target = path.resolve(dir, subRel);
+          if (
+            target.toLowerCase().startsWith(dir.toLowerCase() + path.sep) ||
+            target.toLowerCase() === dir.toLowerCase()
+          ) {
+            if (fs.existsSync(target) && fs.statSync(target).isFile()) {
+              foundFile = target;
+              break;
+            }
+          }
+        }
+
+        if (foundFile) {
+          serveStaticFile(res, foundFile, req);
+        } else {
+          sendError(res, 404, 'ASSET_NOT_FOUND', 'Requested bridge asset not found.', null, req);
+        }
+        return;
+      }
+
+      if (pathname === '/api/catalog' && req.method === 'GET') {
+        const tierADirs = [];
+        const charactersDir = path.resolve(OSS_REPO_ROOT, 'assets', 'characters');
+        if (fs.existsSync(charactersDir)) {
+          for (const ent of fs.readdirSync(charactersDir, { withFileTypes: true })) {
+            if (ent.isDirectory()) tierADirs.push(ent.name);
+          }
+        }
+        const tierBDirs = [];
+        const localImportedDir = path.resolve(OSS_REPO_ROOT, 'packs', 'local_imported');
+        if (fs.existsSync(localImportedDir)) {
+          for (const ent of fs.readdirSync(localImportedDir, { withFileTypes: true })) {
+            if (ent.isDirectory()) tierBDirs.push(ent.name);
+          }
+        }
+        sendJson(res, 200, {
+          ok: true,
+          data: {
+            total_count: 68,
+            tier_a_count: 18,
+            tier_b_count: 50,
+            tier_a_folders_found: tierADirs.length,
+            tier_b_folders_found: tierBDirs.length,
+            tier_a_present: tierADirs,
+            tier_b_present: tierBDirs,
+            schema_version: 1,
+            ground_anchor_y: 236,
           },
         }, req);
         return;
@@ -628,6 +1437,14 @@ function createRigServer(options = {}) {
   });
 
   server.closeRig = () => new Promise((resolve) => {
+    if (bridgeProcess) {
+      try {
+        bridgeProcess.kill();
+      } catch (_) {}
+      bridgeProcess = null;
+      bridgeConnected = false;
+      bridgePort = 0;
+    }
     for (const w of watchers) {
       try { w.close(); } catch (_) {}
     }

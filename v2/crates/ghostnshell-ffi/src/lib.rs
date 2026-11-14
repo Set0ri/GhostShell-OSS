@@ -5,6 +5,7 @@ pub mod engine;
 pub mod host_runtime;
 pub mod jni_bindings;
 pub mod napi_bindings;
+pub mod triple_buffer;
 pub mod wasm_bindings;
 
 pub use c_abi::*;
@@ -404,15 +405,15 @@ mod tests {
         for required_id in [
             "ghostshell",
             "ghostshell_ghost",
-            "antigravity_ta_24fps",
-            "antigravity_witch_24fps",
+            "cyber_ta",
+            "starlight_witch",
             "cosmic_singularity",
             "custom_holo_core",
-            "draco",
-            "draco_24fps",
-            "luffy_24fps",
-            "luffy_gear5_24fps",
-            "rei_ayanami_24fps",
+            "serpent_heiress",
+            "serpent_duelist",
+            "elastic_captain",
+            "sun_liberator",
+            "plugsuit_pilot_zero",
         ] {
             assert!(
                 engine.catalog.get(required_id).is_some(),
@@ -421,20 +422,20 @@ mod tests {
             );
         }
 
-        for draco_id in ["draco", "draco_24fps"] {
-            let draco = engine.catalog.get(draco_id).unwrap();
+        for heiress_id in ["serpent_heiress", "serpent_duelist"] {
+            let heiress = engine.catalog.get(heiress_id).unwrap();
             assert!(
-                draco.name.contains("Slytherin Heiress"),
-                "{} name '{}' missing Slytherin Heiress",
-                draco_id,
-                draco.name
+                heiress.name.contains("Sorceress"),
+                "{} name '{}' missing Sorceress",
+                heiress_id,
+                heiress.name
             );
-            assert!(!draco.likes.is_empty(), "{} missing likes", draco_id);
-            assert!(!draco.dislikes.is_empty(), "{} missing dislikes", draco_id);
+            assert!(!heiress.likes.is_empty(), "{} missing likes", heiress_id);
+            assert!(!heiress.dislikes.is_empty(), "{} missing dislikes", heiress_id);
             assert!(
-                !draco.dialogue_triggers.is_empty(),
+                !heiress.dialogue_triggers.is_empty(),
                 "{} missing dialogue_triggers",
-                draco_id
+                heiress_id
             );
         }
 
@@ -449,7 +450,7 @@ mod tests {
             None
         ));
         assert!(crate::host_runtime::has_direct_shell_assets(
-            "antigravity_witch_24fps",
+            "starlight_witch",
             None
         ));
         assert!(crate::host_runtime::has_direct_shell_assets(
@@ -879,8 +880,8 @@ mod tests {
             c.system.default_physical_behavior =
                 ghostnshell_lab::settings_cascade::PhysicalBehavior::Idle;
         });
-        duel_engine.spawn_companion_with_shell(1, "harry", 360.0, 1080.0);
-        duel_engine.spawn_companion_with_shell(2, "draco_24fps", 640.0, 1080.0); // 280px Social range
+        duel_engine.spawn_companion_with_shell(1, "scarlet_duelist", 360.0, 1080.0);
+        duel_engine.spawn_companion_with_shell(2, "serpent_duelist", 640.0, 1080.0); // 280px Social range
         duel_engine.apply_action_visual_hook(1, "stupefy");
         duel_engine.tick(1.0 / 60.0);
 

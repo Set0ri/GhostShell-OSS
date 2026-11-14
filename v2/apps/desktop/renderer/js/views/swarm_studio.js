@@ -18,9 +18,9 @@ import { callRpc, escapeHtml, showToast } from '../rpc_client.js';
 
 let macroPreviewText = '';
 const swarmUiState = {
-  dracoVariant: 'draco_24fps',
-  luffyPartner: 'zoro',
-  editorShellId: 'draco_24fps',
+  dracoVariant: 'female',
+  luffyPartner: 'triple_blade_wanderer',
+  editorShellId: 'serpent_duelist',
   editorUserId: 'user',
 };
 
@@ -71,17 +71,17 @@ export async function renderSwarmStudioView(container) {
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
           <label style="font-size:12px;color:var(--text-secondary);white-space:nowrap;">Draco Variant:</label>
           <select id="draco-variant-select" class="glass-select">
-            <option value="draco_24fps" ${swarmUiState.dracoVariant === 'draco_24fps' ? 'selected' : ''}>Draco Malfoy (Slytherin Heiress · draco_24fps · CEL_24FPS)</option>
-            <option value="draco" ${swarmUiState.dracoVariant === 'draco' ? 'selected' : ''}>Classic Draco (draco · Pixel Strip)</option>
+            <option value="female" ${swarmUiState.dracoVariant === 'female' ? 'selected' : ''}>Serpent Duelist (serpent_duelist &middot; CEL_24FPS)</option>
+            <option value="classic" ${swarmUiState.dracoVariant === 'classic' ? 'selected' : ''}>Serpent Heiress (serpent_heiress &middot; Pixel Strip)</option>
           </select>
         </div>
 
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-          <button class="btn btn-primary btn-duel" data-spell="expelliarmus">${icon('zap', 14)} Expelliarmus</button>
-          <button class="btn btn-duel" data-spell="sectumsempra">Sectumsempra</button>
-          <button class="btn btn-duel" data-spell="protego">Protego</button>
-          <button class="btn btn-duel" data-spell="stupefy">Stupefy</button>
-          <button class="btn btn-duel" data-spell="serpensortia">Serpensortia</button>
+          <button class="btn btn-primary btn-duel" data-spell="ember_flare">${icon('zap', 14)} Ember Flare</button>
+          <button class="btn btn-duel" data-spell="astral_ward">Astral Ward</button>
+          <button class="btn btn-duel" data-spell="mystic_pulse">Mystic Pulse</button>
+          <button class="btn btn-duel" data-spell="pyro_burst">Pyro Burst</button>
+          <button class="btn btn-duel" data-spell="koi_talisman">Koi Talisman</button>
           <button class="btn" id="btn-couple-advance">${icon('heart', 14)} Advance Couple Stage</button>
         </div>
 
@@ -93,8 +93,8 @@ export async function renderSwarmStudioView(container) {
         </div>
         <div style="display:flex;gap:8px;margin-bottom:10px;">
           <select id="luffy-partner-select" class="glass-select">
-            ${['zoro', 'nami', 'usopp', 'sanji', 'chopper', 'robin', 'franky', 'brook', 'jinbe', 'aria', 'draco_24fps'].map((pid) => `
-              <option value="${pid}" ${swarmUiState.luffyPartner === pid ? 'selected' : ''}>Luffy + ${pid}</option>
+            ${['triple_blade_wanderer', 'weather_navigator', 'slingshot_marksman', 'flame_chef', 'blossom_medic', 'relic_scholar', 'cyborg_shipwright', 'soul_minstrel', 'tide_helmsman', 'aria', 'serpent_duelist'].map((pid) => `
+              <option value="${pid}" ${swarmUiState.luffyPartner === pid ? 'selected' : ''}>Captain + ${pid}</option>
             `).join('')}
           </select>
           <button class="btn btn-primary" id="btn-spawn-luffy-pair">${icon('users', 14)} Spawn Luffy Pair</button>
@@ -149,7 +149,7 @@ export async function renderSwarmStudioView(container) {
           </select>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-          <input id="rule-target-ids" class="glass-input" placeholder="Target ID(s) or Regex, e.g. ^(draco|harry).*$" value="harry,draco_24fps" />
+          <input id="rule-target-ids" class="glass-input" placeholder="Target ID(s) or Regex, e.g. ^(serpent|scarlet).*$" value="scarlet_duelist,serpent_duelist" />
           <select id="rule-tier" class="glass-select">
             <option value="Contact">Trigger: Contact (&le; 48px)</option>
             <option value="Near" selected>Trigger: Near (&le; 160px)</option>
@@ -289,14 +289,15 @@ export async function renderSwarmStudioView(container) {
   container.querySelector('#btn-spawn-luffy-pair').addEventListener('click', async () => {
     const res = await callRpc('swarm.spawn_luffy_pair', {
       partner_id: swarmUiState.luffyPartner,
+      luffy_variant: 'rubber_pirate',
     });
-    showToast(`Luffy + ${res.partner_shell}: "${res.luffy_dialogue}"`);
+    showToast(`Elastic Captain + ${res.partner_shell}: "${res.luffy_dialogue}"`);
     await renderSwarmStudioView(container);
   });
 
   container.querySelector('#btn-trigger-bump').addEventListener('click', async () => {
     const res = await callRpc('swarm.trigger_bump', {
-      shell_a: 'luffy',
+      shell_a: 'elastic_captain',
       shell_b: swarmUiState.luffyPartner,
     });
     showToast(`Bump Collision Recoil: vxA=${Number(res.post_vx_a).toFixed(1)}, vxB=${Number(res.post_vx_b).toFixed(1)}`);

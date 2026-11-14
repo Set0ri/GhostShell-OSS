@@ -217,6 +217,7 @@ impl RivalDuelEngine {
 
 /// Backwards-compatible alias for existing tests and call sites.
 pub type HarryDracoDuelEngine = RivalDuelEngine;
+pub type WandDuelEngine = RivalDuelEngine;
 
 /// Result of a triggered paired duel.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -24,3 +24,6 @@ ureq = { workspace = true }
 [dev-dependencies]
 ghostnshell-swarm = { path = "../ghostnshell-swarm" }
 
+[lints]
+workspace = true
+

@@ -78,10 +78,15 @@ object NativeEngine {
 
     private val nextHandleId = AtomicLong(10_000L)
     private val managedRuntimes = ConcurrentHashMap<Long, AndroidHostRuntime>()
+    private val nativeBuffers = ConcurrentHashMap<Long, ByteBuffer>()
+    private val bufferHandles = ConcurrentHashMap<Int, Long>()
     private val rpcCounter = AtomicLong(1L)
 
     @Volatile
     private var sharedHandle: Long = 0L
+
+    @Volatile
+    private var directBuffer: ByteBuffer? = null
 
     private fun useNative(handle: Long): Boolean =
         isJniLoaded && !forceManagedRuntime && !managedRuntimes.containsKey(handle)
@@ -89,6 +94,8 @@ object NativeEngine {
     @JvmStatic external fun nativeCreate(width: Int, height: Int): Long
     @JvmStatic external fun nativeCreateWithDir(width: Int, height: Int, dataDir: String): Long
     @JvmStatic external fun nativeDestroy(handle: Long)
+    @JvmStatic external fun nativeBeginSnapshotRead(handle: Long): Int
+    @JvmStatic external fun nativeEndSnapshotRead(handle: Long)
     @JvmStatic external fun nativeTick(handle: Long, dt: Float)
     @JvmStatic external fun nativeGetDirectBuffer(handle: Long): ByteBuffer?
     @JvmStatic external fun nativeSpawnCompanion(handle: Long, id: Int, x: Float, y: Float)
@@ -159,9 +166,16 @@ object NativeEngine {
         if (removed != null) {
             removed.saveState()
         } else if (useNative(handle)) {
+            check(Looper.myLooper() == Looper.getMainLooper()) {
+                "NativeEngine.destroy must be called exclusively from Main Looper"
+            }
+            nativeBuffers.remove(handle)?.let { bufferHandles.remove(System.identityHashCode(it)) }
             runCatching { nativeDestroy(handle) }
         }
-        if (sharedHandle == handle) sharedHandle = 0L
+        if (sharedHandle == handle) {
+            sharedHandle = 0L
+            directBuffer = null
+        }
     }
 
     fun tick(handle: Long, dt: Float) {
@@ -173,7 +187,13 @@ object NativeEngine {
     fun getDirectBuffer(handle: Long): ByteBuffer? {
         val rt = managedRuntimes[handle]
         if (rt != null) return rt.sim.directSnapshotBuffer
-        return if (useNative(handle)) runCatching { nativeGetDirectBuffer(handle) }.getOrNull() else null
+        if (!useNative(handle)) return null
+        nativeBuffers[handle]?.let { return it }
+        val buf = runCatching { nativeGetDirectBuffer(handle) }.getOrNull() ?: return null
+        buf.order(ByteOrder.nativeOrder())
+        nativeBuffers[handle] = buf
+        bufferHandles[System.identityHashCode(buf)] = handle
+        return buf
     }
 
     fun spawnCompanion(handle: Long, id: Int, x: Float, y: Float, shellId: String = "aria") {
@@ -339,13 +359,48 @@ object NativeEngine {
         }
     }
 
+    fun readSnapshotsZeroCopy(maxCompanions: Int = 256): List<CompanionSnapshot> {
+        check(Looper.myLooper() == Looper.getMainLooper()) {
+            "NativeEngine.readSnapshotsZeroCopy must be called exclusively from Main Looper"
+        }
+        val handle = sharedHandle
+        if (handle == 0L) return emptyList()
+        val buf = directBuffer ?: getDirectBuffer(handle)?.also { directBuffer = it } ?: return emptyList()
+        return parseSnapshotsFromBuffer(buf, handle, maxCompanions)
+    }
+
     fun readSnapshotsZeroCopy(directBuffer: ByteBuffer?, maxCompanions: Int = 256): List<CompanionSnapshot> {
-        if (directBuffer == null) return emptyList()
-        val buf = directBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
-        val count = min(buf.capacity() / SNAPSHOT_STRIDE_BYTES, maxCompanions)
+        check(Looper.myLooper() == Looper.getMainLooper()) {
+            "NativeEngine.readSnapshotsZeroCopy must be called exclusively from Main Looper"
+        }
+        val handle = sharedHandle
+        val buf = directBuffer ?: (if (handle != 0L) (this.directBuffer ?: getDirectBuffer(handle)?.also { this.directBuffer = it }) else null) ?: return emptyList()
+        return parseSnapshotsFromBuffer(buf, handle, maxCompanions)
+    }
+
+    private fun parseSnapshotsFromBuffer(buf: ByteBuffer, handle: Long, maxCompanions: Int): List<CompanionSnapshot> {
+        val effectiveHandle = if (handle != 0L) handle else (bufferHandles[System.identityHashCode(buf)] ?: 0L)
+        if (effectiveHandle != 0L && useNative(effectiveHandle)) {
+            val slot = nativeBeginSnapshotRead(effectiveHandle)
+            if (slot !in 0..2) {
+                throw IllegalStateException("Snapshot lease rejected: $slot")
+            }
+            try {
+                return readSnapshotsSlot(buf, slot * 16384, maxCompanions)
+            } finally {
+                nativeEndSnapshotRead(effectiveHandle)
+            }
+        }
+        return readSnapshotsSlot(buf, 0, maxCompanions)
+    }
+
+    private fun readSnapshotsSlot(buf: ByteBuffer, bufferBaseOffset: Int, maxCompanions: Int): List<CompanionSnapshot> {
+        val count = min(256, maxCompanions)
+        val capacity = buf.capacity()
         val out = ArrayList<CompanionSnapshot>(count)
         for (i in 0 until count) {
-            val base = i * SNAPSHOT_STRIDE_BYTES
+            val base = bufferBaseOffset + (i * SNAPSHOT_STRIDE_BYTES)
+            if (base + SNAPSHOT_STRIDE_BYTES > capacity) break
             val id = buf.getInt(base + 0)
             if (id == 0) continue
             out.add(
@@ -376,5 +431,16 @@ object NativeEngine {
             )
         }
         return out
+    }
+
+    fun close() {
+        check(Looper.myLooper() == Looper.getMainLooper()) {
+            "NativeEngine.close must be called exclusively from Main Looper"
+        }
+        if (sharedHandle != 0L) {
+            destroy(sharedHandle)
+            sharedHandle = 0L
+            directBuffer = null
+        }
     }
 }

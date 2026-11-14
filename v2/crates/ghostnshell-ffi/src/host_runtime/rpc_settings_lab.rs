@@ -1083,6 +1083,75 @@ impl HostRuntime {
             // =====================================================================
             // View 5: Consolidated Auto-Saving Settings Cascade
             // =====================================================================
+            "settings.get" => {
+                let key = params.get("key").and_then(|v| v.as_str()).unwrap_or("").trim();
+                if key.is_empty() {
+                    return Some(rpc_typed_err(
+                        id,
+                        RpcErrorCode::InvalidParams,
+                        "key is required",
+                    ));
+                }
+
+                let (val, tier) = match rt.engine.settings_store.cascade.resolve_with_tier(key) {
+                    Some((v, t)) => (serde_json::Value::from(v), t),
+                    None => (serde_json::Value::Null, "SystemDefault"),
+                };
+
+                rpc_ok(
+                    id,
+                    json!({
+                        "key": key,
+                        "value": val,
+                        "tier": tier,
+                    }),
+                )
+            }
+
+            "settings.set" => {
+                let key = params.get("key").and_then(|v| v.as_str()).unwrap_or("").trim();
+                let tier = params.get("tier").and_then(|v| v.as_str()).unwrap_or("ephemeral");
+                let value_raw = params.get("value").cloned().unwrap_or(serde_json::Value::Null);
+
+                if key.is_empty() {
+                    return Some(rpc_typed_err(
+                        id,
+                        RpcErrorCode::InvalidParams,
+                        "key is required",
+                    ));
+                }
+
+                let config_val = ghostnshell_persistence::ConfigValue::from(value_raw.clone());
+                rt.engine.settings_store.update_cascade(|c| {
+                    match tier.to_ascii_lowercase().as_str() {
+                        "user" | "globaluser" | "global_user" => {
+                            let _ = c.persist_user(key.to_string(), config_val);
+                        }
+                        "workspace" | "workspaceproject" | "workspace_project" => {
+                            let _ = c.persist_workspace(key.to_string(), config_val);
+                        }
+                        _ => {
+                            c.set_ephemeral(key.to_string(), config_val);
+                        }
+                    }
+                });
+
+                if let Some(path) = rt.engine.settings_store.storage_path.clone() {
+                    let _ = rt.engine.settings_store.flush_atomic_to_path(&path);
+                }
+                rt.save_persisted_state();
+
+                rpc_ok(
+                    id,
+                    json!({
+                        "ok": true,
+                        "key": key,
+                        "value": value_raw,
+                        "tier": tier,
+                    }),
+                )
+            }
+
             "settings.get_cascade" => {
                 let main_id = rt.canonicalize_shell_id(
                     params

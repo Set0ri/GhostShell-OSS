@@ -73,6 +73,16 @@ export const FULL_24FPS_STRIP_SHELLS = new Set([
   'antigravity_ta_24fps',
   'antigravity_witch_24fps',
   'draco_24fps',
+  'cyber_ta',
+  'starlight_witch',
+  'serpent_duelist',
+  'elastic_captain',
+  'sun_liberator',
+  'shadow_mystic',
+  'plugsuit_pilot_zero',
+  'thorn_assassin',
+  'prism_netrunner',
+  'flash_goddess',
   'ghostshell',
   'ghostshell_ghost',
   'luffy_24fps',
@@ -101,6 +111,17 @@ export function isStrip24FpsUrl(url, shellId = '') {
   return false;
 }
 
+export function isElasticGear5Shell(shellId) {
+  const norm = String(shellId || '').toLowerCase();
+  return (
+    norm.includes('luffy')
+    || norm.includes('elastic_captain')
+    || norm.includes('rubber_pirate')
+    || norm.includes('sun_liberator')
+    || norm.includes('gear5')
+  );
+}
+
 export function getCharacterSignatureAction(shellId) {
   const norm = String(shellId || '').trim().toLowerCase().replace(/_shimeji$/, '');
   if (norm === 'ghostshell') {
@@ -109,13 +130,16 @@ export function getCharacterSignatureAction(shellId) {
   if (norm === 'ghostshell_ghost') {
     return { actionId: 'deploy_into_shell', label: 'Deploy Into Mech!', key: 'E', isGear5Morph: true, targetShellId: 'ghostshell' };
   }
-  if (norm === 'luffy_24fps') {
-    return { actionId: 'gear_5_transform', label: 'Gear 5 Sun God!', key: 'G', isGear5Morph: true, targetShellId: 'luffy_gear5_24fps' };
+
+  if (norm === 'luffy_24fps' || norm === 'elastic_captain' || norm === 'rubber_pirate') {
+    const targetShellId = norm === 'luffy_24fps' ? 'luffy_gear5_24fps' : 'sun_liberator';
+    return { actionId: 'gear_5_transform', label: 'Gear 5 Sun God!', key: 'G', isGear5Morph: true, targetShellId };
   }
-  if (norm === 'luffy_gear5_24fps') {
-    return { actionId: 'gear_5_transform', label: 'Revert to Base Luffy', key: 'G', isGear5Morph: true, targetShellId: 'luffy_24fps' };
+  if (norm === 'luffy_gear5_24fps' || norm === 'sun_liberator') {
+    const targetShellId = norm === 'luffy_gear5_24fps' ? 'luffy_24fps' : 'elastic_captain';
+    return { actionId: 'gear_5_transform', label: 'Revert to Base Form', key: 'G', isGear5Morph: true, targetShellId };
   }
-  if (norm === 'rei_ayanami_24fps') {
+  if (norm === 'rei_ayanami_24fps' || norm === 'plugsuit_pilot_zero') {
     return { actionId: 'eva_entry_plug_boarding', label: 'Entry Plug Boarding', key: 'E', isGear5Morph: false };
   }
   if (norm === 'yor_forger_24fps' || norm === 'yor_forger' || norm === 'yor' || norm === 'thorn_princess') {
@@ -162,6 +186,16 @@ const PASTEL_PALETTES_BY_ID = Object.freeze({
   draco_24fps: { pastel: '#d1fae5', accent: '#059669' },
   harry: { pastel: '#fef2f2', accent: '#b91c1c' },
   zoro: { pastel: '#ecfdf5', accent: '#16a34a' },
+  rubber_pirate: { pastel: '#fff1f2', accent: '#ef4444' },
+  elastic_captain: { pastel: '#ffe4e6', accent: '#dc2626' },
+  sun_liberator: { pastel: '#f5f3ff', accent: '#a855f7' },
+  plugsuit_pilot_zero: { pastel: '#eff6ff', accent: '#38bdf8' },
+  cyber_ta: { pastel: '#e0e7ff', accent: '#4f46e5' },
+  starlight_witch: { pastel: '#eef2ff', accent: '#6366f1' },
+  serpent_heiress: { pastel: '#ecfdf5', accent: '#10b981' },
+  serpent_duelist: { pastel: '#d1fae5', accent: '#059669' },
+  crimson_mage: { pastel: '#fef2f2', accent: '#b91c1c' },
+  triple_blade_wanderer: { pastel: '#ecfdf5', accent: '#16a34a' },
   nami: { pastel: '#fff7ed', accent: '#f97316' },
   usopp: { pastel: '#fefce8', accent: '#ca8a04' },
   sanji: { pastel: '#fef9c3', accent: '#eab308' },

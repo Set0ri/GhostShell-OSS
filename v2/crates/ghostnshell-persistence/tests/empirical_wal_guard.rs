@@ -19,6 +19,7 @@ fn test_empirical_checkpoint_wal_oversized_record_guard() {
     // Step 1: Write a valid baseline checkpoint frame (seq 1)
     let valid_payload = CheckpointPayload {
         checkpoint_seq: 1,
+        epoch: 0,
         timestamp_utc: "2026-10-26T23:00:00Z".to_string(),
         latest_git_commit_sha: "valid_commit_base_sha".to_string(),
         completed_milestones: vec!["M1".to_string()],

@@ -39,6 +39,15 @@ const SHELL_DIR_ALIASES = Object.freeze({
   code_002: 'zero_two_plugsuit_12fps',
   '002_plugsuit': 'zero_two_plugsuit_12fps',
   menhera: 'menhera_chan',
+  antigravity_ta_24fps: 'cyber_ta',
+  antigravity_witch_24fps: 'starlight_witch',
+  hot_ta: 'mentor_ta',
+  draco: 'serpent_heiress',
+  draco_24fps: 'serpent_duelist',
+  luffy_24fps: 'elastic_captain',
+  luffy_gear5_24fps: 'sun_liberator',
+  rei_ayanami_24fps: 'plugsuit_pilot_zero',
+  zoro: 'triple_blade_wanderer',
 });
 
 const ANDROID_PRIMARY_SHELL_IDS = new Set();
@@ -53,6 +62,15 @@ const FULL_24FPS_STRIP_SHELL_IDS = new Set([
   'yor_forger_24fps',
   'lucy_24fps',
   'yoruichi_24fps',
+  'cyber_ta',
+  'starlight_witch',
+  'elastic_captain',
+  'sun_liberator',
+  'shadow_mystic',
+  'plugsuit_pilot_zero',
+  'thorn_assassin',
+  'prism_netrunner',
+  'flash_goddess',
 ]);
 
 const SHELL_PRESENTATION_MODES = Object.freeze({
@@ -66,6 +84,16 @@ const SHELL_PRESENTATION_MODES = Object.freeze({
   yor_forger_24fps: 'cel_24fps',
   lucy_24fps: 'cel_24fps',
   yoruichi_24fps: 'cel_24fps',
+  serpent_duelist: 'cel_24fps',
+  cyber_ta: 'cel_24fps',
+  starlight_witch: 'cel_24fps',
+  elastic_captain: 'cel_24fps',
+  sun_liberator: 'cel_24fps',
+  shadow_mystic: 'cel_24fps',
+  plugsuit_pilot_zero: 'cel_24fps',
+  thorn_assassin: 'cel_24fps',
+  prism_netrunner: 'cel_24fps',
+  flash_goddess: 'cel_24fps',
   cosmic_singularity: 'vector_rig',
   custom_holo_core: 'vector_rig',
   vector_knight: 'vector_rig',
@@ -354,9 +382,13 @@ function locateCharacterDirectories(normalizedShellId, extraRoots = []) {
     pushIfDir(name, path.join(V2_CHARACTERS_DIR, name), 'v2');
   }
   // Authoritative character assets live in `assets/characters` (`CANONICAL_CHARACTERS_DIR`),
-  // with fallback to v2 character assets.
+  // locally imported Tier-B packs in `packs/local_imported`, and v2 character assets.
   for (const name of names) {
     pushIfDir(name, path.join(CANONICAL_CHARACTERS_DIR, name), 'canonical');
+  }
+  const localImportedPacksDir = path.resolve(CANONICAL_CHARACTERS_DIR, '..', '..', 'packs', 'local_imported');
+  for (const name of names) {
+    pushIfDir(name, path.join(localImportedPacksDir, name), 'local_imported');
   }
 
   if (matches.length > 0) {
@@ -985,6 +1017,10 @@ class HostBridgeProcess {
     this.dataDir = options.dataDir || null;
     this.settingsPath = options.settingsPath || null;
     this.ephemeral = Boolean(options.ephemeral);
+    this.token = options.token || process.env.GHOSTSHELL_BRIDGE_TOKEN || null;
+    if (!this.token && this.httpPort > 0) {
+      this.token = crypto.randomBytes(32).toString('hex');
+    }
     this.proc = null;
     this.nextId = 1;
     this.pending = new Map();
@@ -1012,10 +1048,20 @@ class HostBridgeProcess {
       args.push('--settings-path', this.settingsPath);
     }
 
+    if (!this.token && this.httpPort > 0) {
+      this.token = crypto.randomBytes(32).toString('hex');
+    }
+
+    const env = { ...process.env };
+    if (this.token) {
+      env.GHOSTSHELL_BRIDGE_TOKEN = this.token;
+    }
+
     this.proc = spawn(this.binaryPath, args, {
       cwd: GHOST_V2_ROOT,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
+      env,
     });
 
     this.proc.stdout.setEncoding('utf8');

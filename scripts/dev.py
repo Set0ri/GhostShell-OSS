@@ -8,6 +8,7 @@ Subcommands:
   - doctor      Inspect local Node, Electron, Rust/Cargo, Python, and Android/ADB toolchains.
   - install     Install desktop/rig npm dependencies (and optionally build Rust `host_bridge`).
   - run         Launch Desktop 2.0 (`v2`), Desktop 1.0 (`v1`), or Interactive Shell UI Rig (`rig`).
+  - serve       Start the Live Progressive Workbench & Component Test Server (`http://127.0.0.1:4173`).
   - android     Run unit tests, assemble APK, or install onto a connected device (`v2` or `v1`).
   - check       Run OSS hygiene gates, static zero-border UI lint, and optional Cargo check.
   - test        Execute test suites (`all|rust|desktop1|desktop2|rig|python|visual`).
@@ -19,6 +20,7 @@ from __future__ import annotations
 import argparse
 import os
 import platform
+import secrets
 import shutil
 import subprocess
 import sys
@@ -264,6 +266,45 @@ def cmd_run(args: argparse.Namespace) -> int:
     return run_step([npm_bin, "run", "electron"], cwd=SHELL_RIG_DIR, label="Launching GhostShell 2.0 Shell UI Rig")
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    node_bin = resolve_executable("node")
+    if not node_bin:
+        print("[ERROR] 'node' was not found on PATH.", file=sys.stderr)
+        return 1
+
+    if not args.skip_install:
+        if resolve_executable("npm"):
+            rc = ensure_npm_installed(SHELL_RIG_DIR, force_ci=False)
+            if rc != 0:
+                return rc
+        if resolve_executable("cargo"):
+            rc = ensure_host_bridge_built()
+            if rc != 0:
+                return rc
+
+    env = os.environ.copy()
+    env["HOST"] = "127.0.0.1"
+    env["PORT"] = str(args.port)
+    env["GHOSTSHELL_BRIDGE_PORT"] = str(args.bridge_port)
+    if args.ephemeral:
+        env["GHOSTSHELL_EPHEMERAL"] = "1"
+    if not env.get("GHOSTSHELL_BRIDGE_TOKEN", "").strip():
+        env["GHOSTSHELL_BRIDGE_TOKEN"] = secrets.token_hex(32)
+
+    print("========================================================================================")
+    print(" GhostShell 2.0 — Progressive Workbench & Component Test Server")
+    print(f" URL            : http://127.0.0.1:{args.port}/?workbench=1")
+    print(f" Bridge Port    : {'ephemeral (loopback 127.0.0.1)' if args.bridge_port == 0 else args.bridge_port}")
+    print(" Press Ctrl+C to stop.")
+    print("========================================================================================")
+    try:
+        proc = subprocess.run([node_bin, "server.js"], cwd=SHELL_RIG_DIR, env=env, check=False)
+        return int(proc.returncode)
+    except KeyboardInterrupt:
+        print("\n[INFO] Workbench server stopped cleanly.")
+        return 0
+
+
 def cmd_android(args: argparse.Namespace) -> int:
     stack: AndroidStack = args.stack
     action: AndroidAction = args.action
@@ -483,6 +524,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--target", choices=["v2", "v1", "rig"], default="v2")
     p_run.add_argument("--skip-install", action="store_true", help="Skip automatic npm ci / host_bridge build checks.")
     p_run.set_defaults(func=cmd_run)
+
+    p_srv = sub.add_parser(
+        "serve",
+        help="Start the Progressive Workbench & Component Test Server on 127.0.0.1.",
+    )
+    p_srv.add_argument("--port", type=int, default=4173, help="Loopback HTTP port (default: 4173).")
+    p_srv.add_argument(
+        "--bridge-port",
+        type=int,
+        default=0,
+        help="Native host_bridge loopback HTTP port (default: 0 ephemeral).",
+    )
+    p_srv.add_argument("--ephemeral", action="store_true", help="Run native host_bridge in ephemeral memory mode.")
+    p_srv.add_argument("--skip-install", action="store_true", help="Skip automatic npm / Rust build checks.")
+    p_srv.set_defaults(func=cmd_serve)
 
     p_and = sub.add_parser("android", help="Test, assemble, or install Android 2.0 / 1.0 apps.")
     p_and.add_argument("--stack", choices=["v2", "v1"], default="v2")

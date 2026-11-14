@@ -7,6 +7,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -17,6 +18,178 @@ use serde_json::{json, Value};
 use ghostnshell_ffi::host_runtime::{
     dispatch_rpc, resolve_character_asset_file, resolve_character_preview_sprite, HostRuntime,
 };
+
+const MAX_CONCURRENT_HTTP: usize = 8;
+const MAX_HTTP_HEADER_LINES: usize = 64;
+const MAX_HTTP_HEADER_BYTES: usize = 8192;
+const MAX_HTTP_BODY_BYTES: usize = 16 * 1024 * 1024;
+const HTTP_IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+static ACTIVE_HTTP_CONNS: AtomicUsize = AtomicUsize::new(0);
+
+struct HttpConnGuard;
+
+impl Drop for HttpConnGuard {
+    fn drop(&mut self) {
+        ACTIVE_HTTP_CONNS.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+fn try_acquire_http_slot() -> Option<HttpConnGuard> {
+    let mut current = ACTIVE_HTTP_CONNS.load(Ordering::Acquire);
+    loop {
+        if current >= MAX_CONCURRENT_HTTP {
+            return None;
+        }
+        match ACTIVE_HTTP_CONNS.compare_exchange_weak(
+            current,
+            current + 1,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => return Some(HttpConnGuard),
+            Err(observed) => current = observed,
+        }
+    }
+}
+
+fn send_http_response(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
+    let header = format!(
+        "HTTP/1.1 {}\r\nContent-Type: {}\r\nX-Content-Type-Options: nosniff\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        status,
+        content_type,
+        body.len()
+    );
+    let _ = stream.write_all(header.as_bytes());
+    if !body.is_empty() {
+        let _ = stream.write_all(body);
+    }
+    let _ = stream.flush();
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+    if !status.starts_with('2') {
+        // Briefly drain buffered unread body bytes on error responses so Winsock
+        // does not issue TCP RST (10054) before the client reads the HTTP error status.
+        let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(25)));
+        let mut discard = [0u8; 4096];
+        let mut drained = 0usize;
+        while drained < 65_536 {
+            match stream.read(&mut discard) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => drained += n,
+            }
+        }
+    }
+}
+
+fn send_http_json(stream: &mut TcpStream, status: &str, json_body: &str) {
+    send_http_response(stream, status, "application/json", json_body.as_bytes());
+}
+
+fn read_line_bounded<R: BufRead>(reader: &mut R, max_bytes: usize) -> std::io::Result<Option<String>> {
+    let mut buf = Vec::new();
+    let read = reader
+        .by_ref()
+        .take((max_bytes + 1) as u64)
+        .read_until(b'\n', &mut buf)?;
+    if read == 0 {
+        return Ok(None);
+    }
+    if buf.len() > max_bytes {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "HTTP header line exceeded size cap",
+        ));
+    }
+    Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
+}
+
+fn is_valid_port_str(port_str: &str) -> bool {
+    !port_str.is_empty()
+        && port_str.bytes().all(|b| b.is_ascii_digit())
+        && port_str.parse::<u16>().is_ok()
+}
+
+fn is_allowed_loopback_host(host: Option<&str>) -> bool {
+    let Some(raw) = host else {
+        return false;
+    };
+    let h = raw.trim();
+    if h.is_empty() {
+        return false;
+    }
+    if let Some(rest) = h.strip_prefix('[') {
+        let Some((addr, after)) = rest.split_once(']') else {
+            return false;
+        };
+        if addr != "::1" {
+            return false;
+        }
+        if after.is_empty() {
+            return true;
+        }
+        return after
+            .strip_prefix(':')
+            .is_some_and(is_valid_port_str);
+    }
+    let (name, port_opt) = match h.rsplit_once(':') {
+        Some((n, p)) => (n, Some(p)),
+        None => (h, None),
+    };
+    if let Some(port_str) = port_opt {
+        if !is_valid_port_str(port_str) {
+            return false;
+        }
+    }
+    name.eq_ignore_ascii_case("localhost") || name == "127.0.0.1"
+}
+
+fn is_allowed_loopback_origin(origin: &str) -> bool {
+    let trimmed = origin.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("null") {
+        return false;
+    }
+    let authority = if trimmed.len() >= 7 && trimmed[..7].eq_ignore_ascii_case("http://") {
+        &trimmed[7..]
+    } else if trimmed.len() >= 8 && trimmed[..8].eq_ignore_ascii_case("https://") {
+        &trimmed[8..]
+    } else {
+        return false;
+    };
+    if authority.contains(['/', '?', '#', '@']) {
+        return false;
+    }
+    is_allowed_loopback_host(Some(authority))
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    let max_len = a.len().max(b.len());
+    let mut diff = a.len() ^ b.len();
+    for i in 0..max_len {
+        let x = a.get(i).copied().unwrap_or(0);
+        let y = b.get(i).copied().unwrap_or(0);
+        diff |= (x ^ y) as usize;
+    }
+    diff == 0
+}
+
+fn percent_decode_lossy(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hi = (bytes[i + 1] as char).to_digit(16);
+            let lo = (bytes[i + 2] as char).to_digit(16);
+            if let (Some(h), Some(l)) = (hi, lo) {
+                out.push(((h << 4) | l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
 
 fn mime_for_asset(path: &std::path::Path) -> &'static str {
     match path
@@ -35,49 +208,175 @@ fn mime_for_asset(path: &std::path::Path) -> &'static str {
     }
 }
 
-fn handle_http_client(mut stream: TcpStream, runtime: Arc<Mutex<HostRuntime>>) {
-    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
-    let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(5)));
+fn handle_http_client(
+    mut stream: TcpStream,
+    runtime: Arc<Mutex<HostRuntime>>,
+    bridge_token: Option<Arc<str>>,
+    _conn_guard: HttpConnGuard,
+) {
+    let _ = stream.set_read_timeout(Some(HTTP_IO_TIMEOUT));
+    let _ = stream.set_write_timeout(Some(HTTP_IO_TIMEOUT));
 
     let mut reader = BufReader::new(match stream.try_clone() {
         Ok(s) => s,
         Err(_) => return,
     });
 
-    let mut request_line = String::new();
-    if reader.read_line(&mut request_line).is_err() || request_line.is_empty() {
-        return;
-    }
+    let request_line = match read_line_bounded(&mut reader, 4096) {
+        Ok(Some(line)) => line,
+        Ok(None) => return,
+        Err(_) => {
+            send_http_json(
+                &mut stream,
+                "414 URI Too Long",
+                "{\"error\":\"Request line too large\"}",
+            );
+            return;
+        }
+    };
 
     let parts: Vec<&str> = request_line.split_whitespace().collect();
-    let http_method = parts.first().copied().unwrap_or("GET");
-    let raw_path = parts.get(1).copied().unwrap_or("/");
-    let clean_path = raw_path
-        .split('?')
-        .next()
-        .unwrap_or(raw_path)
-        .replace("%20", " ");
+    if parts.len() != 3 {
+        send_http_json(
+            &mut stream,
+            "400 Bad Request",
+            "{\"error\":\"Malformed HTTP request line\"}",
+        );
+        return;
+    }
+    let http_method = parts[0];
+    let raw_path = parts[1];
+    let raw_no_query = raw_path.split('?').next().unwrap_or(raw_path);
+    let clean_path = percent_decode_lossy(raw_no_query);
 
-    let mut content_length: usize = 0;
+    let mut header_lines = 0usize;
+    let mut header_bytes = request_line.len();
+    let mut content_length: Option<usize> = None;
+    let mut host_header: Option<String> = None;
+    let mut origin_header: Option<String> = None;
+    let mut auth_bearer: Option<String> = None;
+    let mut custom_token: Option<String> = None;
+
     loop {
-        let mut line = String::new();
-        if reader.read_line(&mut line).is_err() {
-            break;
+        let line = match read_line_bounded(&mut reader, MAX_HTTP_HEADER_BYTES) {
+            Ok(Some(l)) => l,
+            Ok(None) => break,
+            Err(_) => {
+                send_http_json(
+                    &mut stream,
+                    "431 Request Header Fields Too Large",
+                    "{\"error\":\"Header line too large\"}",
+                );
+                return;
+            }
+        };
+        header_bytes = header_bytes.saturating_add(line.len());
+        if header_bytes > MAX_HTTP_HEADER_BYTES {
+            send_http_json(
+                &mut stream,
+                "431 Request Header Fields Too Large",
+                "{\"error\":\"Headers exceeded 8192 bytes\"}",
+            );
+            return;
         }
         let trimmed = line.trim();
         if trimmed.is_empty() {
             break;
         }
-        if let Some((k, v)) = trimmed.split_once(':') {
-            if k.eq_ignore_ascii_case("content-length") {
-                content_length = v.trim().parse::<usize>().unwrap_or(0).min(8 * 1024 * 1024);
+        header_lines += 1;
+        if header_lines > MAX_HTTP_HEADER_LINES {
+            send_http_json(
+                &mut stream,
+                "431 Request Header Fields Too Large",
+                "{\"error\":\"Too many header lines\"}",
+            );
+            return;
+        }
+        let Some((k, v)) = trimmed.split_once(':') else {
+            send_http_json(
+                &mut stream,
+                "400 Bad Request",
+                "{\"error\":\"Malformed HTTP header\"}",
+            );
+            return;
+        };
+        let key = k.trim();
+        let val = v.trim();
+
+        if key.eq_ignore_ascii_case("transfer-encoding") {
+            send_http_json(
+                &mut stream,
+                "400 Bad Request",
+                "{\"error\":\"Transfer-Encoding is not supported\"}",
+            );
+            return;
+        } else if key.eq_ignore_ascii_case("content-length") {
+            if val.is_empty() || !val.bytes().all(|b| b.is_ascii_digit()) {
+                send_http_json(
+                    &mut stream,
+                    "400 Bad Request",
+                    "{\"error\":\"Invalid Content-Length\"}",
+                );
+                return;
             }
+            let Ok(parsed_len) = val.parse::<usize>() else {
+                send_http_json(
+                    &mut stream,
+                    "413 Payload Too Large",
+                    "{\"error\":\"Content-Length overflow\"}",
+                );
+                return;
+            };
+            if let Some(prev) = content_length {
+                if prev != parsed_len {
+                    send_http_json(
+                        &mut stream,
+                        "400 Bad Request",
+                        "{\"error\":\"Conflicting Content-Length headers\"}",
+                    );
+                    return;
+                }
+            }
+            content_length = Some(parsed_len);
+        } else if key.eq_ignore_ascii_case("host") {
+            host_header = Some(val.to_string());
+        } else if key.eq_ignore_ascii_case("origin") {
+            origin_header = Some(val.to_string());
+        } else if key.eq_ignore_ascii_case("authorization") {
+            if let Some((scheme, creds)) = val.split_once(char::is_whitespace) {
+                if scheme.eq_ignore_ascii_case("bearer") {
+                    auth_bearer = Some(creds.trim().to_string());
+                }
+            }
+        } else if key.eq_ignore_ascii_case("x-ghostshell-token") {
+            custom_token = Some(val.to_string());
+        }
+    }
+
+    if !is_allowed_loopback_host(host_header.as_deref()) {
+        send_http_json(
+            &mut stream,
+            "403 Forbidden",
+            "{\"error\":\"Invalid or non-loopback Host header\"}",
+        );
+        return;
+    }
+
+    if let Some(len) = content_length {
+        if len > MAX_HTTP_BODY_BYTES {
+            send_http_json(
+                &mut stream,
+                "413 Payload Too Large",
+                "{\"error\":\"Request body exceeded 16 MiB cap\"}",
+            );
+            return;
         }
     }
 
     if http_method.eq_ignore_ascii_case("OPTIONS") {
-        let resp = "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let resp = "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         let _ = stream.write_all(resp.as_bytes());
+        let _ = stream.flush();
         return;
     }
 
@@ -88,14 +387,10 @@ fn handle_http_client(mut stream: TcpStream, runtime: Arc<Mutex<HostRuntime>>) {
             "version": "2.0.0",
             "catalog_count": rt.engine.catalog.len(),
             "companions": rt.engine.companions.len(),
+            "auth_required": true,
         })
         .to_string();
-        let resp = format!(
-            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-            body.len(),
-            body
-        );
-        let _ = stream.write_all(resp.as_bytes());
+        send_http_json(&mut stream, "200 OK", &body);
         return;
     }
 
@@ -104,14 +399,8 @@ fn handle_http_client(mut stream: TcpStream, runtime: Arc<Mutex<HostRuntime>>) {
             .strip_prefix("/assets/characters/")
             .unwrap_or("")
             .trim_matches('/');
-        if rel.is_empty() || rel.contains("..") {
-            let err_body = "{\"error\":\"Invalid asset path\"}";
-            let resp = format!(
-                "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                err_body.len(),
-                err_body
-            );
-            let _ = stream.write_all(resp.as_bytes());
+        if rel.is_empty() || rel.contains("..") || rel.contains('\\') || rel.contains('\0') {
+            send_http_json(&mut stream, "400 Bad Request", "{\"error\":\"Invalid asset path\"}");
             return;
         }
         let (shell_id, file_part) = match rel.split_once('/') {
@@ -130,39 +419,88 @@ fn handle_http_client(mut stream: TcpStream, runtime: Arc<Mutex<HostRuntime>>) {
             if let Ok(bytes) = std::fs::read(&asset_path) {
                 let mime = mime_for_asset(&asset_path);
                 let header = format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: public, max-age=3600\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: public, max-age=3600\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                     mime,
                     bytes.len()
                 );
                 let _ = stream.write_all(header.as_bytes());
                 let _ = stream.write_all(&bytes);
+                let _ = stream.flush();
                 return;
             }
         }
 
-        let err_body = "{\"error\":\"Character sprite not found\"}";
-        let resp = format!(
-            "HTTP/1.1 404 Not Found\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-            err_body.len(),
-            err_body
+        send_http_json(
+            &mut stream,
+            "404 Not Found",
+            "{\"error\":\"Character sprite not found\"}",
         );
-        let _ = stream.write_all(resp.as_bytes());
         return;
     }
 
-    let mut body_buf = vec![0u8; content_length];
-    if content_length > 0 && reader.read_exact(&mut body_buf).is_err() {
+    if !http_method.eq_ignore_ascii_case("POST") {
+        let status = if http_method.eq_ignore_ascii_case("GET") {
+            "404 Not Found"
+        } else {
+            "405 Method Not Allowed"
+        };
+        send_http_json(&mut stream, status, "{\"error\":\"Unsupported HTTP method or route\"}");
+        return;
+    }
+
+    if let Some(ref origin) = origin_header {
+        if !is_allowed_loopback_origin(origin) {
+            send_http_json(
+                &mut stream,
+                "403 Forbidden",
+                "{\"error\":\"Cross-origin RPC POST rejected\"}",
+            );
+            return;
+        }
+    }
+
+    let Some(ref expected_token) = bridge_token else {
+        send_http_json(
+            &mut stream,
+            "401 Unauthorized",
+            "{\"error\":\"GHOSTSHELL_BRIDGE_TOKEN not configured\"}",
+        );
+        return;
+    };
+
+    let token_valid = match (auth_bearer.as_deref(), custom_token.as_deref()) {
+        (Some(b), Some(c)) => {
+            constant_time_eq(b.as_bytes(), expected_token.as_bytes())
+                && constant_time_eq(c.as_bytes(), expected_token.as_bytes())
+        }
+        (Some(b), None) => constant_time_eq(b.as_bytes(), expected_token.as_bytes()),
+        (None, Some(c)) => constant_time_eq(c.as_bytes(), expected_token.as_bytes()),
+        (None, None) => false,
+    };
+
+    if !token_valid {
+        send_http_json(
+            &mut stream,
+            "401 Unauthorized",
+            "{\"error\":\"Invalid or missing bearer token\"}",
+        );
+        return;
+    }
+
+    let body_len = content_length.unwrap_or(0);
+    let mut body_buf = vec![0u8; body_len];
+    if body_len > 0 && reader.read_exact(&mut body_buf).is_err() {
+        send_http_json(
+            &mut stream,
+            "400 Bad Request",
+            "{\"error\":\"Incomplete HTTP request body\"}",
+        );
         return;
     }
 
     let raw_body = String::from_utf8_lossy(&body_buf);
     let reply = dispatch_rpc(&raw_body, &runtime).unwrap_or_else(|| "{}".to_string());
-    let resp = format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-        reply.len(),
-        reply
-    );
-    let _ = stream.write_all(resp.as_bytes());
+    send_http_json(&mut stream, "200 OK", &reply);
 }
 
 fn read_checkpoint_raw(explicit_override: Option<&str>) -> Option<String> {
@@ -524,6 +862,7 @@ fn main() {
     let mut cli_data_dir: Option<PathBuf> = None;
     let mut cli_settings_path: Option<PathBuf> = None;
     let mut ephemeral = false;
+    let mut cli_bridge_token: Option<String> = None;
 
     let mut i = 0;
     while i < args.len() {
@@ -539,6 +878,14 @@ fn main() {
                 if let Some(p) = args.get(i + 1) {
                     http_port = p.parse::<u16>().ok();
                     i += 1;
+                }
+            }
+            "--token" => {
+                if let Some(tok) = args.get(i + 1) {
+                    if !tok.trim().is_empty() && !tok.starts_with("--") {
+                        cli_bridge_token = Some(tok.trim().to_string());
+                        i += 1;
+                    }
                 }
             }
             "--width" => {
@@ -613,17 +960,44 @@ fn main() {
         cli_settings_path,
     )));
 
+    let bridge_token: Option<Arc<str>> = cli_bridge_token
+        .or_else(|| {
+            std::env::var("GHOSTSHELL_BRIDGE_TOKEN")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        })
+        .map(Arc::<str>::from);
+
     let http_handle = if let Some(port) = http_port {
-        if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) {
-            let rt_clone = Arc::clone(&runtime);
-            Some(std::thread::spawn(move || {
-                for stream in listener.incoming().flatten() {
-                    let rt_conn = Arc::clone(&rt_clone);
-                    std::thread::spawn(move || handle_http_client(stream, rt_conn));
+        match TcpListener::bind(("127.0.0.1", port)) {
+            Ok(listener) => {
+                if let Ok(local_addr) = listener.local_addr() {
+                    let mut err = std::io::stderr().lock();
+                    let _ = writeln!(err, "GHOSTSHELL_HTTP_BOUND=127.0.0.1:{}", local_addr.port());
+                    let _ = err.flush();
                 }
-            }))
-        } else {
-            None
+                let rt_clone = Arc::clone(&runtime);
+                let tok_clone = bridge_token.clone();
+                Some(std::thread::spawn(move || {
+                    for mut stream in listener.incoming().flatten() {
+                        let Some(guard) = try_acquire_http_slot() else {
+                            send_http_json(
+                                &mut stream,
+                                "503 Service Unavailable",
+                                "{\"error\":\"Too many concurrent HTTP connections\"}",
+                            );
+                            continue;
+                        };
+                        let rt_conn = Arc::clone(&rt_clone);
+                        let tok_conn = tok_clone.clone();
+                        std::thread::spawn(move || {
+                            handle_http_client(stream, rt_conn, tok_conn, guard);
+                        });
+                    }
+                }))
+            }
+            Err(_) => None,
         }
     } else {
         None
@@ -836,5 +1210,118 @@ mod tests {
         append_hook_telemetry_line(Some(&tmp_dir.to_string_lossy()), b"{\"ignored\":true}\n");
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    fn send_raw_http_over_loopback(
+        runtime: &Arc<Mutex<HostRuntime>>,
+        token: Option<&str>,
+        raw_request: &[u8],
+    ) -> String {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let rt_clone = Arc::clone(runtime);
+        let tok_arc = token.map(Arc::<str>::from);
+        let server_thread = std::thread::spawn(move || {
+            if let Ok((stream, _)) = listener.accept() {
+                if let Some(guard) = try_acquire_http_slot() {
+                    handle_http_client(stream, rt_clone, tok_arc, guard);
+                }
+            }
+        });
+        let mut client = TcpStream::connect(addr).unwrap();
+        client.write_all(raw_request).unwrap();
+        client.flush().unwrap();
+        let mut response = String::new();
+        let _ = client.read_to_string(&mut response);
+        let _ = server_thread.join();
+        response
+    }
+
+    #[test]
+    fn test_http_loopback_guards_and_bearer_auth() {
+        assert!(is_allowed_loopback_host(Some("127.0.0.1")));
+        assert!(is_allowed_loopback_host(Some("127.0.0.1:4173")));
+        assert!(is_allowed_loopback_host(Some("localhost:8080")));
+        assert!(is_allowed_loopback_host(Some("[::1]:9000")));
+        assert!(!is_allowed_loopback_host(None));
+        assert!(!is_allowed_loopback_host(Some("evil.example:80")));
+        assert!(!is_allowed_loopback_host(Some("127.0.0.1.evil.example:80")));
+
+        assert!(is_allowed_loopback_origin("http://127.0.0.1:4173"));
+        assert!(is_allowed_loopback_origin("http://localhost:4173"));
+        assert!(is_allowed_loopback_origin("https://[::1]:8443"));
+        assert!(!is_allowed_loopback_origin("null"));
+        assert!(!is_allowed_loopback_origin("https://evil.example"));
+        assert!(!is_allowed_loopback_origin("http://localhost.evil.example"));
+        assert!(!is_allowed_loopback_origin("http://127.0.0.1@evil.example"));
+
+        assert!(constant_time_eq(b"secret-abc", b"secret-abc"));
+        assert!(!constant_time_eq(b"secret-abc", b"secret-abd"));
+        assert!(!constant_time_eq(b"secret-abc", b"secret-ab"));
+
+        let runtime = Arc::new(Mutex::new(HostRuntime::with_data_dir(
+            1280, 720, false, None, None,
+        )));
+
+        // 1. Bad Host rejected with 403
+        let bad_host = send_raw_http_over_loopback(
+            &runtime,
+            Some("tok-123"),
+            b"GET /health HTTP/1.1\r\nHost: evil.example\r\n\r\n",
+        );
+        assert!(bad_host.starts_with("HTTP/1.1 403 Forbidden"));
+        assert!(!bad_host.contains("Access-Control-Allow-Origin: *"));
+
+        // 2. Transfer-Encoding smuggling attempt rejected with 400
+        let te_smuggle = send_raw_http_over_loopback(
+            &runtime,
+            Some("tok-123"),
+            b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+        );
+        assert!(te_smuggle.starts_with("HTTP/1.1 400 Bad Request"));
+
+        // 3. Conflicting duplicate Content-Length rejected with 400
+        let dup_cl = send_raw_http_over_loopback(
+            &runtime,
+            Some("tok-123"),
+            b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\nContent-Length: 5\r\n\r\n{}",
+        );
+        assert!(dup_cl.starts_with("HTTP/1.1 400 Bad Request"));
+
+        // 4. Oversized body (> 16 MiB) rejected with 413
+        let big_cl = send_raw_http_over_loopback(
+            &runtime,
+            Some("tok-123"),
+            b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 16777217\r\n\r\n",
+        );
+        assert!(big_cl.starts_with("HTTP/1.1 413 Payload Too Large"));
+
+        // 5. Cross-origin POST rejected with 403
+        let bad_origin = send_raw_http_over_loopback(
+            &runtime,
+            Some("tok-123"),
+            b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: https://evil.example\r\nAuthorization: Bearer tok-123\r\nContent-Length: 2\r\n\r\n{}",
+        );
+        assert!(bad_origin.starts_with("HTTP/1.1 403 Forbidden"));
+
+        // 6. Missing or wrong token rejected with 401
+        let unauth = send_raw_http_over_loopback(
+            &runtime,
+            Some("tok-123"),
+            b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer wrong\r\nContent-Length: 2\r\n\r\n{}",
+        );
+        assert!(unauth.starts_with("HTTP/1.1 401 Unauthorized"));
+
+        // 7. Valid bearer token + loopback Origin succeeds with 200 and no wildcard CORS
+        let rpc_body = b"{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"engine.get_snapshots\"}";
+        let ok_req = format!(
+            "POST / HTTP/1.1\r\nHost: 127.0.0.1:4173\r\nOrigin: http://127.0.0.1:4173\r\nAuthorization: Bearer tok-123\r\nContent-Length: {}\r\n\r\n{}",
+            rpc_body.len(),
+            std::str::from_utf8(rpc_body).unwrap()
+        );
+        let ok_resp = send_raw_http_over_loopback(&runtime, Some("tok-123"), ok_req.as_bytes());
+        assert!(ok_resp.starts_with("HTTP/1.1 200 OK"));
+        assert!(!ok_resp.contains("Access-Control-Allow-Origin: *"));
+        assert!(ok_resp.contains("\"id\":7"));
     }
 }

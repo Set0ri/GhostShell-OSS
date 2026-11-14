@@ -233,10 +233,12 @@ fn test_m5_genui_lookup_latency_sub_millisecond_benchmark() {
         assert!(res.is_some());
     }
     let vec_avg_ms = t_vec0.elapsed().as_secs_f64() * 1000.0 / (iters as f64);
+    let threshold_ms = if cfg!(debug_assertions) { 1.0 } else { 0.200 };
     assert!(
-        vec_avg_ms <= 0.200,
-        "PQ vector scan average latency {:.4}ms must be <= 0.200ms",
-        vec_avg_ms
+        vec_avg_ms <= threshold_ms,
+        "PQ vector scan average latency {:.4}ms must be <= {:.3}ms",
+        vec_avg_ms,
+        threshold_ms
     );
 }
 

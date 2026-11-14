@@ -16,7 +16,7 @@ path = "src/bin/host_bridge.rs"
 ghostnshell-core = { path = "../ghostnshell-core" }
 ghostnshell-spatial = { path = "../ghostnshell-spatial" }
 ghostnshell-persistence = { path = "../ghostnshell-persistence" }
-ghostnshell-anim = { path = "../ghostnshell-anim" }
+ghostnshell-anim = { path = "../ghostnshell-anim", features = ["studio-pipeline"] }
 ghostnshell-catalog = { path = "../ghostnshell-catalog" }
 ghostnshell-ai = { path = "../ghostnshell-ai" }
 ghostnshell-swarm = { path = "../ghostnshell-swarm" }
@@ -43,3 +43,6 @@ libc = "0.2"
 default = ["c_abi"]
 c_abi = []
 node_bindings = ["dep:napi", "dep:napi-derive"]
+
+[lints]
+workspace = true

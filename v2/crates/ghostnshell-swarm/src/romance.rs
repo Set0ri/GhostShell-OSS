@@ -193,3 +193,4 @@ impl CoupleProgressionEngine {
 
 /// Backwards-compatible alias for existing tests and call sites.
 pub type HarryDracoRomanceEngine = CoupleProgressionEngine;
+pub type RivalryRomanceEngine = CoupleProgressionEngine;

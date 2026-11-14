@@ -20,23 +20,41 @@ from pathlib import Path
 
 from live_harness import GHOST_V2_ROOT, LiveHostBridge
 
-WAL_MAGIC = 0x57534E47  # 'GNSW' little-endian
+GWAL_MAGIC = 0x4C415747  # 'GWAL' little-endian
+LEGACY_WAL_MAGIC = 0x57534E47  # 'GNSW' little-endian
+WAL_MAGIC = LEGACY_WAL_MAGIC
 
 
 def read_wal_frames(wal_path: Path) -> list[tuple[int, int, dict]]:
-    """Parse all valid 20-byte header + CRC32-verified frames from a binary `checkpoint.wal`."""
+    """Parse all valid header + CRC32-verified frames from a binary `checkpoint.wal`."""
     raw = wal_path.read_bytes()
     offset = 0
     frames: list[tuple[int, int, dict]] = []
     while offset + 20 <= len(raw):
-        magic, length, crc32_val, seq = struct.unpack("<3IQ", raw[offset : offset + 20])
-        if magic != WAL_MAGIC or length == 0 or offset + 20 + length > len(raw):
+        magic = struct.unpack("<I", raw[offset : offset + 4])[0]
+        if magic == GWAL_MAGIC:
+            magic, seq, length, hdr_crc = struct.unpack("<IQII", raw[offset : offset + 20])
+            if (zlib.crc32(raw[offset : offset + 16]) & 0xFFFFFFFF) != hdr_crc:
+                break
+            if offset + 24 + length > len(raw):
+                break
+            payload_bytes = raw[offset + 20 : offset + 20 + length]
+            payload_crc = struct.unpack("<I", raw[offset + 20 + length : offset + 24 + length])[0]
+            if (zlib.crc32(payload_bytes) & 0xFFFFFFFF) != payload_crc:
+                break
+            frames.append((seq, payload_crc, json.loads(payload_bytes.decode("utf-8"))))
+            offset += 24 + length
+        elif magic == LEGACY_WAL_MAGIC:
+            magic, length, crc32_val, seq = struct.unpack("<3IQ", raw[offset : offset + 20])
+            if length == 0 or offset + 20 + length > len(raw):
+                break
+            payload_bytes = raw[offset + 20 : offset + 20 + length]
+            if (zlib.crc32(payload_bytes) & 0xFFFFFFFF) != crc32_val:
+                break
+            frames.append((seq, crc32_val, json.loads(payload_bytes.decode("utf-8"))))
+            offset += 20 + length
+        else:
             break
-        payload_bytes = raw[offset + 20 : offset + 20 + length]
-        if (zlib.crc32(payload_bytes) & 0xFFFFFFFF) != crc32_val:
-            break
-        frames.append((seq, crc32_val, json.loads(payload_bytes.decode("utf-8"))))
-        offset += 20 + length
     return frames
 
 
@@ -144,16 +162,31 @@ class TestOnDiskDurablePersistenceArtifacts(unittest.TestCase):
             frames = []
             while offset < len(raw):
                 self.assertLessEqual(offset + 20, len(raw), "Torn WAL frame header in checkpoint.wal")
-                magic, length, crc32_val, seq = struct.unpack("<3IQ", raw[offset : offset + 20])
-                self.assertEqual(magic, WAL_MAGIC)
-                self.assertGreater(length, 0)
-                self.assertLessEqual(offset + 20 + length, len(raw), "Torn WAL frame payload in checkpoint.wal")
-                payload_bytes = raw[offset + 20 : offset + 20 + length]
-                self.assertEqual(zlib.crc32(payload_bytes) & 0xFFFFFFFF, crc32_val, f"CRC32 mismatch at seq={seq}")
-                payload = json.loads(payload_bytes.decode("utf-8"))
-                self.assertEqual(payload["checkpoint_seq"], seq)
-                frames.append((seq, payload))
-                offset += 20 + length
+                magic = struct.unpack("<I", raw[offset : offset + 4])[0]
+                if magic == GWAL_MAGIC:
+                    magic, seq, length, hdr_crc = struct.unpack("<IQII", raw[offset : offset + 20])
+                    self.assertEqual(zlib.crc32(raw[offset : offset + 16]) & 0xFFFFFFFF, hdr_crc)
+                    self.assertGreater(length, 0)
+                    self.assertLessEqual(offset + 24 + length, len(raw), "Torn WAL frame payload in checkpoint.wal")
+                    payload_bytes = raw[offset + 20 : offset + 20 + length]
+                    payload_crc = struct.unpack("<I", raw[offset + 20 + length : offset + 24 + length])[0]
+                    self.assertEqual(zlib.crc32(payload_bytes) & 0xFFFFFFFF, payload_crc, f"CRC32 mismatch at seq={seq}")
+                    payload = json.loads(payload_bytes.decode("utf-8"))
+                    self.assertEqual(payload["checkpoint_seq"], seq)
+                    frames.append((seq, payload))
+                    offset += 24 + length
+                elif magic == LEGACY_WAL_MAGIC:
+                    magic, length, crc32_val, seq = struct.unpack("<3IQ", raw[offset : offset + 20])
+                    self.assertGreater(length, 0)
+                    self.assertLessEqual(offset + 20 + length, len(raw), "Torn WAL frame payload in checkpoint.wal")
+                    payload_bytes = raw[offset + 20 : offset + 20 + length]
+                    self.assertEqual(zlib.crc32(payload_bytes) & 0xFFFFFFFF, crc32_val, f"CRC32 mismatch at seq={seq}")
+                    payload = json.loads(payload_bytes.decode("utf-8"))
+                    self.assertEqual(payload["checkpoint_seq"], seq)
+                    frames.append((seq, payload))
+                    offset += 20 + length
+                else:
+                    self.fail(f"Unknown WAL magic: {magic:#x}")
 
             cp_json = json.loads(json_path.read_text(encoding="utf-8"))
             self.assertEqual(frames[-1][0], cp_json["checkpoint_seq"])

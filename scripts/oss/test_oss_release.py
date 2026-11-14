@@ -44,22 +44,22 @@ def bold(text: str) -> str: return color(text, "1")
 
 # Constants & Configuration
 EXPECTED_CORE_SHELLS = [
+    "antigravity",
+    "aria",
+    "cyber_ta",
+    "cyra",
     "ghostshell",
     "ghostshell_ghost",
-    "aria",
-    "kaori",
-    "vesper",
     "ignis",
-    "orbi_pink",
-    "orbi_navy",
-    "pip",
-    "cyra",
-    "viper",
-    "hot_ta",
-    "antigravity",
-    "antigravity_ta_24fps",
-    "antigravity_witch_24fps",
+    "kaori",
     "knight",
+    "mentor_ta",
+    "orbi_navy",
+    "orbi_pink",
+    "pip",
+    "starlight_witch",
+    "vesper",
+    "viper",
 ]
 
 BLOCKED_FRANCHISE_SLUGS = [
@@ -141,6 +141,7 @@ MAX_TOTAL_REPO_BYTES = 105 * 1024 * 1024  # 105.0 MB
 IGNORED_SCAN_DIRS = {
     ".git", "node_modules", "target", "build", ".gradle", ".kotlin",
     ".pytest_cache", ".gemini", "dist", "__pycache__", ".idea",
+    "demo_output", "output", "local_imported",
 }
 
 SCANNABLE_EXTENSIONS = {

@@ -80,6 +80,7 @@ python scripts/dev.py install                     # Install npm packages + compi
 python scripts/dev.py run --target v2             # Launch GhostShell 2.0 Desktop Control Hub & Overlay
 python scripts/dev.py run --target v1             # Launch GhostShell 1.0 Desktop Hub & Casings
 python scripts/dev.py run --target rig            # Launch Standalone 2.0 Shell UI Rig Workbench
+python scripts/dev.py serve --port 4173           # Launch Progressive Live Component Workbench (http://127.0.0.1:4173/?workbench=1)
 python scripts/dev.py check                       # Run strict OSS hygiene, Zero-Border lint & Cargo checks
 python scripts/dev.py test --scope all            # Run Rust + Desktop 1.0/2.0 + Rig + Python UAP/v2 + Visual tests
 python scripts/dev.py screenshots --update        # Re-capture Retina WebP & GIF gallery from live apps
@@ -102,6 +103,15 @@ Every screenshot and GIF below is captured directly from the live **GhostShell**
 | :---: | :---: |
 | <img src="docs/media/screenshots/live_tray_input_chat_flow.gif" width="410" alt="Animated flow from hover glance to closed tray, open satellite tray, whisper input, and chat reply" /> | <img src="docs/media/screenshots/live_multi_shell_squad.gif" width="450" alt="Animated multi-shell squad walking, cheering, and foraging dropped snacks on desktop floor" /> |
 | *Hover Glance → Closed 3-Button Spine → Outward Satellite Tray → Whisper Input → Speech Reply* | *5-companion squad roaming the desktop floor with Living Light contact shadows & dropped treats* |
+
+### 1b. GhostShell 2.0 Core Architecture Demos (M6 1080p60 Showcase)
+
+Generated deterministically by [`tools/demo_video/`](tools/demo_video/) directly from the GhostShell `2.0` Rust physics, 160px spatial hash, Liquid-Glass compositor, and Studio animation pipeline (always keeping raw unmodified Base Zero-Motion visible alongside transformed animation):
+
+| 1. Single-Shell Core Lifecycle | 2. Multi-Shell Swarm & Social Dynamics | 3. Base Zero-Motion vs 5-Zone Secondary Motion |
+| :---: | :---: | :---: |
+| <img src="docs/media/demos/video1_single_shell_lifecycle.gif" width="290" alt="GhostShell 2.0 single-shell awakening, window title-bar perch, borderless Liquid-Glass tray and inline Whisper chat" /> | <img src="docs/media/demos/video2_multi_shell_swarm.gif" width="290" alt="GhostShell 2.0 multi-shell swarm 160px spatial hash locomotion, foraging scuffles, rival emotes and parade" /> | <img src="docs/media/demos/video3_base_vs_transformed_animation.gif" width="290" alt="GhostShell 2.0 mandatory side-by-side raw unmodified Base Zero-Motion with SHA-256 verification badge vs 5-zone Secondary Motion" /> |
+| *Awakening, window title-bar perch, borderless Liquid-Glass tray & inline Whisper chat.* | *`160px` spatial hash locomotion, treat foraging scuffles, rival emotes & synchronized parade.* | *Mandatory raw unmodified base animation (`SHA-256` verified) side-by-side with 5-zone harmonic secondary motion.* |
 
 ---
 
@@ -206,6 +216,7 @@ assets/
   recipes/eat_popcorn/            Non-destructive prop overlay recipe assets
   PROVENANCE.json                 Machine-readable SHA-256 & CC-BY-4.0 asset provenance
 docs/media/screenshots/           Verified Retina WebP screenshots, live GIFs & SHA-256 manifest.json
+docs/media/demos/                 Compact M6 2.0 architecture GIFs (single-shell, swarm, base vs secondary motion)
 packs/schema/                     JSON Schema for Bring-Your-Own (BYO) community character packs
 desktop_electron/                 GhostShell 1.0 Electron desktop app, casings & 15 parity test suites
 app/                              GhostShell 1.0 Android Jetpack Compose app, overlay & Roborazzi tests
@@ -219,6 +230,7 @@ v2/
   pipelines/                      Zero-dependency Python PNG/GIF89a/24fps/Atlas/VectorRig SDK
   tests/                          Live end-to-end Rust/RPC/MCP & visual gallery verification suites
 tools/uap/                        37-action Universal Animation Pipeline & 16-invariant test suite
+tools/demo_video/                 Deterministic M6 compositor producing 1080p60 MP4 + preview GIF demos
 dataflow.md                       Authoritative dual-stack architecture & dataflow specification
 ```
 
@@ -226,9 +238,9 @@ dataflow.md                       Authoritative dual-stack architecture & datafl
 
 ## Shipped Original Companions & Bring-Your-Own (BYO) Packs
 
-GhostShell ships **16 original IP-clean companion directories** in `assets/characters/` (`ghostshell`, `ghostshell_ghost`, `antigravity`, `antigravity_ta_24fps`, `antigravity_witch_24fps`, `aria`, `cyra`, `hot_ta`, `ignis`, `kaori`, `knight`, `orbi_navy`, `orbi_pink`, `pip`, `vesper`, `viper`) plus **2 procedural vector rigs** (`cosmic_singularity`, `custom_holo_core`).
+GhostShell ships **16 original IP-clean companion directories** in `assets/characters/` (`ghostshell`, `ghostshell_ghost`, `antigravity`, `aria`, `cyber_ta`, `cyra`, `ignis`, `kaori`, `knight`, `mentor_ta`, `orbi_navy`, `orbi_pink`, `pip`, `starlight_witch`, `vesper`, `viper`) plus **2 procedural vector rigs** (`cosmic_singularity`, `custom_holo_core`).
 
-To install a custom or community BYO pack, place a directory containing a `manifest.json` manifest (validated against [`packs/schema/ghostshell-pack.schema.json`](packs/schema/ghostshell-pack.schema.json)) inside `packs/<shell_id>/`.
+To install a custom or community BYO pack, place a directory containing a `manifest.json` manifest (validated against [`packs/schema/ghostshell-pack.schema.json`](packs/schema/ghostshell-pack.schema.json)) inside `packs/<shell_id>/`. You can also import local personal sprite packs into gitignored `packs/local_imported/` using `python tools/migrate_local_shells.py --source <path>`.
 
 ---
 

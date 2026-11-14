@@ -2,6 +2,15 @@ pub mod format;
 pub mod living_light;
 pub mod pipeline_sdk;
 
+#[cfg(feature = "studio-pipeline")]
+pub mod prompt_builder;
+#[cfg(feature = "studio-pipeline")]
+pub mod pose_mapper;
+#[cfg(feature = "studio-pipeline")]
+pub mod secondary_motion;
+#[cfg(feature = "studio-pipeline")]
+pub mod dual_track;
+
 pub use format::{
     AnimationFormat, AnimationSource, Atlas6x6Source, BoneId, BoneTransform, Cel24fpsSource,
     FrameData, GifAnimationSource, RigKeyframe, Strip1xNSource, UvRect, VectorRigSource,
@@ -13,6 +22,31 @@ pub use living_light::{
 };
 
 pub use pipeline_sdk::{ContentBoundingBox, DecodedSpriteBuffer, PipelineSdk};
+
+#[cfg(feature = "studio-pipeline")]
+pub use prompt_builder::{
+    build_studio_prompt, build_studio_prompt_detailed, compose_frame_over_4x4_green_grid,
+    render_4x4_green_screen_canvas, LoopbackEndpointGuard, LoopbackGuardError, CANONICAL_FLOOR_Y,
+    COLOR_BG_GREEN, COLOR_CENTER_GREEN, COLOR_FLOOR_GREEN, COLOR_QUARTER_GREEN, GRID_SPEC_STRING,
+};
+
+#[cfg(feature = "studio-pipeline")]
+pub use pose_mapper::{
+    estimate_sprite_skeleton, synthesize_default_skeleton, Joint2D, PlantedSole, PlantedSoles,
+    PoseMapperError, SpriteSkeleton2D, JOINT_COUNT, JOINT_NAMES,
+};
+
+#[cfg(feature = "studio-pipeline")]
+pub use secondary_motion::{
+    apply_5zone_secondary_motion, compute_mls_skeletal_prior_flow, transform_skeleton_pose,
+    FluidHarmonicMotionSpec, SecondaryMotionError,
+};
+
+#[cfg(feature = "studio-pipeline")]
+pub use dual_track::{
+    build_dual_track_showcase, compute_sha256_hex, try_decode_cel, DualTrackError,
+    DualTrackShowcase,
+};
 
 #[cfg(test)]
 mod tests {

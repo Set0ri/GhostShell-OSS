@@ -1278,3 +1278,112 @@ fn test_catalog_pack_crud_roundtrip_and_missing_pack_error() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn test_m2_studio_pipeline_rpc_methods() {
+    let mut rt = HostRuntime::new(1280, 720, false);
+
+    // 1. studio.build_prompt (action and turnaround)
+    let prompt_resp: Value = serde_json::from_str(
+        &dispatch_rpc_mut(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 101,
+                "method": "studio.build_prompt",
+                "params": {
+                    "action": "walk",
+                    "style": "cyber_ta",
+                    "turnaround": false
+                }
+            })
+            .to_string(),
+            &mut rt,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(prompt_resp["id"], 101);
+    let prompt_str = prompt_resp["result"]["prompt"].as_str().unwrap();
+    assert!(prompt_str.contains("[4x4_GREEN_GRID_LOCK]"));
+    assert!(prompt_str.contains("FLOOR_Y=236"));
+    assert_eq!(prompt_resp["result"]["fps"], 24);
+
+    // 2. studio.map_pose
+    let w = 64u32;
+    let h = 64u32;
+    let mut raw_bytes = vec![0u8; (w * h * 4) as usize];
+    for y in 10..60 {
+        for x in 20..44 {
+            let idx = (y * w + x) as usize * 4;
+            raw_bytes[idx] = 255;
+            raw_bytes[idx + 1] = 200;
+            raw_bytes[idx + 2] = 180;
+            raw_bytes[idx + 3] = 255;
+        }
+    }
+    let hex_str: String = raw_bytes.iter().map(|b| format!("{:02x}", b)).collect();
+
+    let pose_resp: Value = serde_json::from_str(
+        &dispatch_rpc_mut(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 102,
+                "method": "studio.map_pose",
+                "params": {
+                    "image_rgba": hex_str,
+                    "width": w,
+                    "height": h
+                }
+            })
+            .to_string(),
+            &mut rt,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(pose_resp["id"], 102);
+    let joints_list = pose_resp["result"]["joints_list"].as_array().unwrap();
+    assert_eq!(joints_list.len(), 18);
+    let joints = pose_resp["result"]["joints"].as_object().unwrap();
+    assert!(joints.contains_key("Crown"));
+    assert!(joints.contains_key("AnkleL"));
+    let expected_floor_y = (236.0 / 256.0) * (h as f64);
+    assert_eq!(pose_resp["result"]["planted_y"], expected_floor_y);
+    let soles = &pose_resp["result"]["planted_soles"];
+    assert!(soles["left"]["planted"].as_bool().unwrap());
+    assert!(soles["right"]["planted"].as_bool().unwrap());
+
+    // 3. studio.preview_secondary_motion (enforcing DualTrackShowcase and SHA-256 bit-identity)
+    let cels = vec![
+        "cel_base_0".to_string(),
+        "cel_base_1".to_string(),
+        "cel_base_2".to_string(),
+    ];
+    let motion_resp: Value = serde_json::from_str(
+        &dispatch_rpc_mut(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 103,
+                "method": "studio.preview_secondary_motion",
+                "params": {
+                    "cels": cels,
+                    "width": w,
+                    "height": h,
+                    "dt": 0.0416667
+                }
+            })
+            .to_string(),
+            &mut rt,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(motion_resp["id"], 103);
+    let res = &motion_resp["result"];
+    assert_eq!(res["frame_count"], 3);
+    assert_eq!(res["verified_bit_identical"], true);
+    assert_eq!(res["raw_base_cels"].as_array().unwrap().len(), 3);
+    assert_eq!(res["raw_base_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(res["raw_base_sha256_list"].as_array().unwrap().len(), 3);
+    assert_eq!(res["transformed_cels"].as_array().unwrap().len(), 3);
+}

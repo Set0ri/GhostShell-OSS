@@ -10912,7 +10912,9 @@ runTest('Verify antigravity_ta_24fps_shimeji catalog, Cyberpunk 77 outfit invari
 });
 
 runTest('Verify all 34 actions x (1x24 6144x256 strip + 3x8 2048x256 third-strips + 24 frames + GIF) across Desktop & Android', () => {
-  const canonicalTa = path.join(__dirname, '..', '..', 'assets', 'characters', 'antigravity_ta_24fps');
+  const canonicalTa = fs.existsSync(path.join(__dirname, '..', '..', 'assets', 'characters', 'cyber_ta'))
+    ? path.join(__dirname, '..', '..', 'assets', 'characters', 'cyber_ta')
+    : path.join(__dirname, '..', '..', 'assets', 'characters', 'antigravity_ta_24fps');
   const assetRoots = fs.existsSync(canonicalTa) ? [canonicalTa] : [
     path.join(__dirname, '..', 'assets', 'characters', 'antigravity_ta_24fps'),
     path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'antigravity_ta_24fps')
@@ -10923,7 +10925,10 @@ runTest('Verify all 34 actions x (1x24 6144x256 strip + 3x8 2048x256 third-strip
   for (const rootDir of assetRoots) {
     if (!fs.existsSync(rootDir)) continue;
     assert.ok(fs.existsSync(rootDir), `Asset directory must exist: ${rootDir}`);
-    assert.ok(fs.existsSync(path.join(rootDir, 'Antigravity_ta_24fps_shell_1k.png')), '1K showcase sheet must exist');
+    assert.ok(
+      fs.existsSync(path.join(rootDir, 'Cyber_ta_shell_1k.png')) || fs.existsSync(path.join(rootDir, 'Antigravity_ta_24fps_shell_1k.png')),
+      '1K showcase sheet must exist'
+    );
     assert.ok(fs.existsSync(path.join(rootDir, 'spritesheet.png')), 'spritesheet.png must exist');
     assert.ok(fs.existsSync(path.join(rootDir, 'sheet.png')), 'sheet.png must exist');
     assert.ok(fs.existsSync(path.join(rootDir, 'preview.png')), 'preview.png must exist');
@@ -12059,10 +12064,12 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
     'special', 'meat_feast'
   ];
 
-  // Verify 31 GIFs & 31 strips exist in canonical assets/characters/antigravity_witch_24fps
-  const witchAssetDir = fs.existsSync(path.join(__dirname, '..', '..', 'assets', 'characters', 'antigravity_witch_24fps'))
-    ? path.join(__dirname, '..', '..', 'assets', 'characters', 'antigravity_witch_24fps')
-    : path.join(__dirname, '..', 'assets', 'characters', 'antigravity_witch_24fps');
+  // Verify 31 GIFs & 31 strips exist in canonical assets/characters/starlight_witch (or legacy antigravity_witch_24fps)
+  const witchAssetDir = fs.existsSync(path.join(__dirname, '..', '..', 'assets', 'characters', 'starlight_witch'))
+    ? path.join(__dirname, '..', '..', 'assets', 'characters', 'starlight_witch')
+    : fs.existsSync(path.join(__dirname, '..', '..', 'assets', 'characters', 'antigravity_witch_24fps'))
+      ? path.join(__dirname, '..', '..', 'assets', 'characters', 'antigravity_witch_24fps')
+      : path.join(__dirname, '..', 'assets', 'characters', 'antigravity_witch_24fps');
   const core21 = [
     'idle', 'walk', 'run', 'dash', 'sit', 'meat', 'meat_feast', 'sleep',
     'jump', 'fall', 'landing', 'climb', 'crawl', 'ceiling', 'peek',
@@ -12227,7 +12234,9 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
   }
 
   // Verify validation_summary.json and Zero-Border frame viewer exist in both Electron and Android character dirs
-  const canonicalWitch = path.join(__dirname, '..', '..', 'assets', 'characters', 'antigravity_witch_24fps');
+  const canonicalWitch = fs.existsSync(path.join(__dirname, '..', '..', 'assets', 'characters', 'starlight_witch'))
+    ? path.join(__dirname, '..', '..', 'assets', 'characters', 'starlight_witch')
+    : path.join(__dirname, '..', '..', 'assets', 'characters', 'antigravity_witch_24fps');
   const witchAssetDirs = fs.existsSync(canonicalWitch) ? [canonicalWitch] : [
     path.join(__dirname, '..', 'assets', 'characters', 'antigravity_witch_24fps'),
     path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'antigravity_witch_24fps')

@@ -408,6 +408,7 @@ impl HostRuntime {
         let active_shells: Vec<String> = self.companion_shells.values().cloned().collect();
         let payload = CheckpointPayload {
             checkpoint_seq: seq,
+            epoch: 0,
             timestamp_utc: format!("epoch_ms:{}", ts_ms),
             latest_git_commit_sha: "m9_wave1".to_string(),
             completed_milestones: vec!["M9_WAVE1".to_string()],

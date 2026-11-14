@@ -28,6 +28,7 @@ import {
   cycleLiquidTheme,
   getCharacterSignatureAction,
   getStoredLiquidTheme,
+  isElasticGear5Shell,
   normalizeLiquidThemeId,
   renderProceduralVectorRig,
 } from './shimeji_catalog.js';
@@ -685,7 +686,7 @@ export class OverlayStageController {
         });
       }
     } else if (cmd === 'meat_feast') {
-      const isLuffy = String(comp.shell_id || '').includes('luffy');
+      const isLuffy = isElasticGear5Shell(comp.shell_id);
       if (!isLuffy) {
         this.popcornActiveUntil.set(comp.id, Date.now() + 4500);
       }

@@ -11,18 +11,18 @@ fn test_adversarial_catalog_search_extreme_inputs() {
     assert!(results.is_empty());
 
     // Null bytes in search query
-    let null_query = "harry\0\0potter";
+    let null_query = "cyber\0\0ta";
     let results_null = registry.search(null_query);
     // Should not panic, can return matches or empty
     assert!(results_null.is_empty());
 
     // Substring partial match case-insensitivity
-    let draco_lower = registry.search("draco");
-    let draco_upper = registry.search("DRACO");
-    let draco_mixed = registry.search("dRaCo");
-    assert_eq!(draco_lower.len(), draco_upper.len());
-    assert_eq!(draco_lower.len(), draco_mixed.len());
-    assert!(!draco_lower.is_empty());
+    let cyber_lower = registry.search("cyber");
+    let cyber_upper = registry.search("CYBER");
+    let cyber_mixed = registry.search("CyBeR");
+    assert_eq!(cyber_lower.len(), cyber_upper.len());
+    assert_eq!(cyber_lower.len(), cyber_mixed.len());
+    assert!(!cyber_lower.is_empty());
 }
 
 /// 2. Multi-Field Sorting Stability Invariant
@@ -79,7 +79,7 @@ fn test_adversarial_store_serialization_roundtrip() {
 
     // Apply generic action from deserialized store to shell
     let mut registry = ShellRegistry::new();
-    let shell = registry.get_mut("harry").unwrap();
+    let shell = registry.get_mut("cyber_ta").unwrap();
     assert!(deserialized
         .apply_generic_action_to_shell(shell, "eat_popcorn")
         .is_ok());

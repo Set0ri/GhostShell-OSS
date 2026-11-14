@@ -224,24 +224,39 @@ impl NodeGhostEngine {
     // =========================================================================
 
     #[napi]
-    pub fn trigger_harry_draco_duel(
+    pub fn trigger_wand_duel(
         &mut self,
-        harry_id: u32,
-        draco_id: u32,
+        actor_id: u32,
+        partner_id: u32,
         action: String,
     ) -> Option<String> {
         let res = self
             .inner
-            .trigger_harry_draco_duel(harry_id, draco_id, &action)?;
+            .trigger_wand_duel(actor_id, partner_id, &action)?;
         serde_json::to_string(&res).ok()
     }
 
     #[napi]
-    pub fn advance_harry_draco_couple_stage(&mut self, harry_id: u32, draco_id: u32) -> u32 {
+    pub fn trigger_harry_draco_duel(
+        &mut self,
+        actor_id: u32,
+        partner_id: u32,
+        action: String,
+    ) -> Option<String> {
+        self.trigger_wand_duel(actor_id, partner_id, action)
+    }
+
+    #[napi]
+    pub fn advance_rival_couple_stage(&mut self, actor_id: u32, partner_id: u32) -> u32 {
         let (idx, _) = self
             .inner
-            .advance_harry_draco_couple_stage(harry_id, draco_id);
+            .advance_rival_couple_stage(actor_id, partner_id);
         idx as u32
+    }
+
+    #[napi]
+    pub fn advance_harry_draco_couple_stage(&mut self, actor_id: u32, partner_id: u32) -> u32 {
+        self.advance_rival_couple_stage(actor_id, partner_id)
     }
 
     #[napi]

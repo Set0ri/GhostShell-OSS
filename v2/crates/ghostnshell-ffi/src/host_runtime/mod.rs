@@ -11,6 +11,7 @@ pub mod rpc_onboarding_catalog;
 pub mod rpc_overlay_ui;
 pub mod rpc_settings_lab;
 pub mod rpc_swarm;
+pub mod studio;
 #[cfg(test)]
 mod tests;
 
@@ -610,7 +611,8 @@ pub fn handle_method_mut(id: Value, method: &str, params: &Value, rt: &mut HostR
     // Opportunistically flush debounced settings if due
     let _ = rt.engine.settings_store.flush_if_due(Instant::now());
 
-    rt.handle_onboarding_catalog_rpc(&id, method, params, now_secs)
+    rt.handle_studio_rpc(&id, method, params, now_secs)
+        .or_else(|| rt.handle_onboarding_catalog_rpc(&id, method, params, now_secs))
         .or_else(|| rt.handle_ai_budget_rpc(&id, method, params, now_secs))
         .or_else(|| rt.handle_swarm_rpc(&id, method, params, now_secs))
         .or_else(|| rt.handle_settings_lab_rpc(&id, method, params, now_secs))

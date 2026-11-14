@@ -71,6 +71,7 @@ pub fn candidate_character_asset_roots(data_dir: Option<&Path>) -> Vec<PathBuf> 
     for base in base_dirs {
         let candidates = [
             base.join("assets").join("characters"),
+            base.join("packs").join("local_imported"),
             base.join("v2").join("assets").join("characters"),
             base.join("desktop_electron")
                 .join("assets")
@@ -114,6 +115,13 @@ pub fn candidate_byo_pack_dirs(shell_id: &str, data_dir: Option<&Path>) -> Vec<P
     let mut matches = Vec::new();
     let needle = format!("__{slug}_");
     for pr in pack_roots {
+        let local_imported = pr.join("local_imported");
+        if local_imported.is_dir() {
+            let direct = local_imported.join(&slug);
+            if direct.is_dir() {
+                matches.push(direct);
+            }
+        }
         if let Ok(entries) = fs::read_dir(&pr) {
             for e in entries.flatten() {
                 let p = e.path();
@@ -149,12 +157,12 @@ pub fn has_direct_shell_assets(shell_id: &str, data_dir: Option<&Path>) -> bool 
 
 fn fallback_asset_folder_aliases(shell_id: &str) -> Vec<&str> {
     match shell_id {
-        "draco_24fps" => vec!["draco_24fps", "draco", "kaori"],
-        "draco" => vec!["draco", "kaori"],
-        "luffy_24fps" => vec!["luffy_24fps", "luffy", "ghostshell"],
-        "luffy_gear5_24fps" => vec!["luffy_gear5_24fps", "luffy_24fps", "luffy", "ghostshell"],
-        "luffy" => vec!["luffy", "ghostshell"],
-        "rei_ayanami_24fps" => vec!["rei_ayanami_24fps", "aria"],
+        "cyber_ta" => vec!["cyber_ta", "antigravity_ta_24fps", "ghostshell"],
+        "starlight_witch" => vec!["starlight_witch", "antigravity_witch_24fps", "aria"],
+        "mentor_ta" => vec!["mentor_ta", "hot_ta", "kaori"],
+        "antigravity_ta_24fps" => vec!["cyber_ta", "antigravity_ta_24fps", "ghostshell"],
+        "antigravity_witch_24fps" => vec!["starlight_witch", "antigravity_witch_24fps", "aria"],
+        "hot_ta" => vec!["mentor_ta", "hot_ta", "kaori"],
         "cosmic_singularity" => vec!["cosmic_singularity", "antigravity"],
         "custom_holo_core" => vec!["custom_holo_core", "aria"],
         other => vec![other, "custom_holo_core", "aria"],

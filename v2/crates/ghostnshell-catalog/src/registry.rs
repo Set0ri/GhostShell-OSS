@@ -4,6 +4,7 @@ use crate::pack_importer::FALLBACK_SHELL_SLUG;
 use ghostnshell_anim::AnimationFormat;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 /// Verified first-party original & procedural core shell slugs protected from BYO overwrite/removal.
 pub const PROTECTED_CORE_SLUGS: &[&str] = &[
@@ -18,10 +19,10 @@ pub const PROTECTED_CORE_SLUGS: &[&str] = &[
     "pip",
     "cyra",
     "viper",
-    "hot_ta",
+    "mentor_ta",
     "antigravity",
-    "antigravity_ta_24fps",
-    "antigravity_witch_24fps",
+    "cyber_ta",
+    "starlight_witch",
     "knight",
     "cosmic_singularity",
     "custom_holo_core",
@@ -61,6 +62,19 @@ impl ShellRegistry {
             byo_packs: HashMap::new(),
         };
         registry.populate_canonical_50();
+
+        // Check for local imported packs in standard candidate paths
+        for cand in [
+            PathBuf::from("packs/local_imported"),
+            PathBuf::from("../packs/local_imported"),
+            PathBuf::from("../../packs/local_imported"),
+        ] {
+            if cand.is_dir() {
+                registry.mount_local_imported_packs(&cand);
+                break;
+            }
+        }
+
         registry
     }
 
@@ -75,24 +89,23 @@ impl ShellRegistry {
                 "ghostshell_ghost".to_string()
             }
             "toko_shimeji" | "toko" => "aria".to_string(),
-            "zero_two_shimeji" | "zero_two" => "zerotwo".to_string(),
-            "menhera_chan" => "menhera".to_string(),
             "retro_knight" | "knight_shimeji" => "knight".to_string(),
-            "antigravity_ta_24fps_shimeji" | "antigravity_ta" | "ta" => {
-                "antigravity_ta_24fps".to_string()
-            }
+            "antigravity_ta_24fps_shimeji"
+            | "antigravity_ta"
+            | "antigravity_ta_24fps"
+            | "ta"
+            | "cyber_ta_shimeji"
+            | "cyber_ta" => "cyber_ta".to_string(),
             "antigravity_witch_24fps_shimeji"
             | "antigravity_witch"
+            | "antigravity_witch_24fps"
             | "android_witch"
-            | "ag_witch" => "antigravity_witch_24fps".to_string(),
-            "draco_24fps_shimeji" | "draco_female" | "slytherin_heiress" => {
-                "draco_24fps".to_string()
+            | "ag_witch"
+            | "starlight_witch_shimeji"
+            | "starlight_witch" => "starlight_witch".to_string(),
+            "hot_ta" | "hot_ta_shimeji" | "mentor_ta_shimeji" | "mentor_ta" => {
+                "mentor_ta".to_string()
             }
-            "luffy_24fps_shimeji" => "luffy_24fps".to_string(),
-            "luffy_gear5_24fps_shimeji" | "luffy_gear5" | "gear5_luffy" | "sun_god_nika" => {
-                "luffy_gear5_24fps".to_string()
-            }
-            "rei_ayanami_24fps_shimeji" | "rei_ayanami" | "rei" => "rei_ayanami_24fps".to_string(),
             other if other.ends_with("_shimeji") => other.trim_end_matches("_shimeji").to_string(),
             other => other.to_string(),
         }
@@ -124,6 +137,50 @@ impl ShellRegistry {
             self.sorted_keys.push(id.clone());
         }
         self.shells.insert(id, shell);
+    }
+
+    /// Mounts runtime local imported packs from `packs/local_imported/`.
+    pub fn mount_local_imported_packs(&mut self, packs_dir: &Path) {
+        if !packs_dir.is_dir() {
+            return;
+        }
+        if let Ok(entries) = std::fs::read_dir(packs_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if !path.is_dir() {
+                    continue;
+                }
+                let manifest_json_path = path.join("manifest.json");
+                if manifest_json_path.is_file() {
+                    if let Ok(content) = std::fs::read_to_string(&manifest_json_path) {
+                        if let Ok(byo) =
+                            serde_json::from_str::<crate::pack_importer::ByoPackManifestFile>(
+                                &content,
+                            )
+                        {
+                            let slug = byo.slug.clone();
+                            let theme = byo.theme.unwrap_or_else(|| {
+                                ThemeToken::new(&byo.name, "#0f172a", "#6366f1", "#f8fafc")
+                            });
+                            let mut manifest = ShellManifest::new(
+                                &slug,
+                                &byo.name,
+                                &byo.date,
+                                1000,
+                                theme,
+                                &byo.bio,
+                                &byo.quote,
+                                &byo.personality_prompt,
+                            );
+                            manifest.default_archetype = byo.default_archetype;
+                            manifest.special_action_name = byo.special_action_name;
+                            manifest.category = byo.category;
+                            self.register_custom(manifest);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Registers a validated BYO pack shell without allowing core shell overwrites (`RULING-04/05`).
@@ -203,7 +260,27 @@ impl ShellRegistry {
         self.shells.is_empty()
     }
 
-    /// Client-side sub-millisecond multi-field search.
+    pub fn sort_by(&self, field: SortField, order: SortOrder) -> Vec<&ShellManifest> {
+        let mut list = self.get_all();
+        list.sort_by(|a, b| {
+            let ord = match field {
+                SortField::Date => a.date.cmp(&b.date),
+                SortField::DownloadCount => a.download_count.cmp(&b.download_count),
+                SortField::Theme => a
+                    .theme
+                    .name
+                    .to_lowercase()
+                    .cmp(&b.theme.name.to_lowercase()),
+                SortField::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+            };
+            match order {
+                SortOrder::Ascending => ord,
+                SortOrder::Descending => ord.reverse(),
+            }
+        });
+        list
+    }
+
     pub fn search(&self, query: &str) -> Vec<&ShellManifest> {
         let q = query.trim().to_lowercase();
         if q.is_empty() {
@@ -227,244 +304,74 @@ impl ShellRegistry {
         matches
     }
 
-    /// Multi-field client-side sorting (Date, DownloadCount, Theme, Name) in Ascending or Descending order.
-    pub fn sort_by(&self, field: SortField, order: SortOrder) -> Vec<&ShellManifest> {
-        let mut list = self.get_all();
-        list.sort_by(|a, b| {
-            let ord = match field {
-                SortField::Date => a.date.cmp(&b.date),
-                SortField::DownloadCount => a.download_count.cmp(&b.download_count),
-                SortField::Theme => a
-                    .theme
-                    .name
-                    .to_lowercase()
-                    .cmp(&b.theme.name.to_lowercase()),
-                SortField::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
-            };
-            match order {
-                SortOrder::Ascending => ord,
-                SortOrder::Descending => ord.reverse(),
-            }
-        });
-        list
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn add_shell(
         &mut self,
-        id: &'static str,
-        name: &'static str,
-        date: &'static str,
-        count: u64,
-        theme_name: &'static str,
-        bg: &'static str,
-        accent: &'static str,
-        text: &'static str,
-        archetype: &'static str,
-        category: &'static str,
-        special_action: &'static str,
-        quote: &'static str,
-        bio: &'static str,
-        prompt: &'static str,
+        id: &str,
+        name: &str,
+        date: &str,
+        download_count: u64,
+        theme_name: &str,
+        bg_color: &str,
+        accent_color: &str,
+        text_color: &str,
+        archetype: &str,
+        category: &str,
+        special_action: &str,
+        quote: &str,
+        bio: &str,
+        personality_prompt: &str,
     ) {
-        let theme = ThemeToken {
-            name: theme_name.to_string(),
-            bg_color: bg.to_string(),
-            accent_color: accent.to_string(),
-            text_color: text.to_string(),
-        };
-
-        let mut shell = ShellManifest::new(id, name, date, count, theme, bio, quote, prompt);
+        let theme = ThemeToken::new(theme_name, bg_color, accent_color, text_color);
+        let mut shell = ShellManifest::new(
+            id,
+            name,
+            date,
+            download_count,
+            theme,
+            bio,
+            quote,
+            personality_prompt,
+        );
         shell.default_archetype = archetype.to_string();
-        shell.category = category.to_string();
         shell.special_action_name = special_action.to_string();
+        shell.category = category.to_string();
 
         let hooks = ghostnshell_anim::ActionVisualHookRegistry::with_builtins();
-        let is_procedural = matches!(id, "cosmic_singularity" | "custom_holo_core");
-        let base_fmt = if is_procedural {
-            AnimationFormat::VectorRig
-        } else {
+        let mut actions = HashMap::new();
+
+        let format = if id == "cyber_ta" || id == "starlight_witch" {
             AnimationFormat::Strip1xN
-        };
-        let idle_fmt = if is_procedural {
+        } else if id == "ghostshell" || id == "ghostshell_ghost" {
+            AnimationFormat::Cel24fps
+        } else if id == "cosmic_singularity" || id == "custom_holo_core" {
             AnimationFormat::VectorRig
         } else {
             AnimationFormat::Gif
         };
 
-        let mut actions = HashMap::new();
-        actions.insert(
-            "walk".to_string(),
-            ActionMetadata::new("walk", "Walk", base_fmt, 8, 800),
-        );
-        actions.insert(
-            "idle".to_string(),
-            ActionMetadata::new("idle", "Idle", idle_fmt, 16, 1200),
-        );
-        actions.insert(
-            "run".to_string(),
-            ActionMetadata::new("run", "Run Dash", base_fmt, 8, 560),
-        );
-        actions.insert(
-            "jump".to_string(),
-            ActionMetadata::new("jump", "Jump", idle_fmt, 8, 640),
-        );
-        actions.insert(
-            "drag".to_string(),
-            ActionMetadata::new("drag", "Drag", base_fmt, 4, 400),
-        );
-        actions.insert(
-            "fall".to_string(),
-            ActionMetadata::new("fall", "Fall", base_fmt, 4, 400),
-        );
-        actions.insert(
-            "climb".to_string(),
-            ActionMetadata::new("climb", "Climb Wall", idle_fmt, 8, 720),
-        );
-        actions.insert(
-            "sit".to_string(),
-            ActionMetadata::new("sit", "Sit & Lounge", idle_fmt, 8, 960),
-        );
-        actions.insert(
-            "sleep".to_string(),
-            ActionMetadata::new("sleep", "Sleep", idle_fmt, 8, 1200),
-        );
-        actions.insert(
-            "cheer".to_string(),
-            ActionMetadata::new("cheer", "Cheer", idle_fmt, 10, 900),
-        );
-        actions.insert(
-            "balloon".to_string(),
-            ActionMetadata::new("balloon", "Balloon Float", idle_fmt, 12, 1000),
-        );
-
-        let special_slug = special_action
-            .to_ascii_lowercase()
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-            .collect::<String>()
-            .trim_matches('_')
-            .replace("__", "_");
-        if !special_slug.is_empty() {
-            let mut meta = ActionMetadata::new(
-                special_slug.clone(),
-                special_action,
-                if id.contains("24fps") {
-                    AnimationFormat::Cel24fps
-                } else {
-                    idle_fmt
-                },
-                if id.contains("24fps") { 24 } else { 12 },
-                1000,
-            );
-            if let Some(hook) = hooks.resolve(&special_slug) {
-                meta = meta.with_visual_hook(hook.clone());
+        for (act_id, label, frames, dur) in [
+            ("idle", "Idle Breathing", 16, 1200),
+            ("walk", "Locomotion Walk", 8, 800),
+            ("drag", "Pointer Drag", 4, 400),
+            ("sit", "Resting Sit", 4, 1000),
+            ("fall", "Aerial Descent", 4, 600),
+            ("run", "High Cadence Dash", 8, 600),
+            ("special", special_action, 16, 1000),
+        ] {
+            let mut meta = ActionMetadata::new(act_id, label, format, frames, dur);
+            if let Some(h) = hooks.resolve(act_id) {
+                meta = meta.with_visual_hook(h.clone());
             }
-            actions.insert(special_slug, meta);
+            actions.insert(act_id.to_string(), meta);
         }
 
-        if id.contains("24fps") || matches!(id, "ghostshell" | "ghostshell_ghost") {
-            actions.insert(
-                "signature_cel".to_string(),
-                ActionMetadata::new(
-                    "signature_cel",
-                    "Smooth 24fps Cel",
-                    AnimationFormat::Cel24fps,
-                    24,
-                    1000,
-                ),
-            );
-        }
-
-        if matches!(id, "ghostshell" | "ghostshell_ghost") {
-            for (act_id, label) in [
-                ("deploy_into_shell", "Deploy Into Shell"),
-                ("eject_ghost", "Eject Ghost"),
-                ("deploy", "Deploy Sync"),
-                ("wave", "Wave"),
-            ] {
-                let mut m = ActionMetadata::new(act_id, label, AnimationFormat::Cel24fps, 24, 1000);
-                if let Some(h) = hooks.resolve(act_id) {
-                    m = m.with_visual_hook(h.clone());
-                }
-                actions.insert(act_id.to_string(), m);
-            }
-        }
-
-        if matches!(id, "luffy_24fps" | "luffy_gear5_24fps") {
-            for (act_id, label) in [
-                ("gear_5_transform", "Gear 5 Transform"),
-                ("bajrang_dawn_punch", "Bajrang Dawn Punch"),
-                ("drums_of_liberation", "Drums of Liberation"),
-                ("conquerors_haki", "Conqueror's Haki"),
-                ("gomu_gomu_gatling", "Gomu Gomu Gatling"),
-                ("gomu_gomu_pistol", "Gomu Gomu Pistol"),
-                ("pirate_banquet_toast", "Pirate Banquet Toast"),
-                ("straw_hat_tip", "Straw Hat Tip"),
-                ("meat_feast", "Meat Feast"),
-            ] {
-                let mut m = ActionMetadata::new(act_id, label, AnimationFormat::Cel24fps, 24, 1000);
-                if let Some(h) = hooks.resolve(act_id) {
-                    m = m.with_visual_hook(h.clone());
-                }
-                actions.insert(act_id.to_string(), m);
-            }
-        } else if id == "rei_ayanami_24fps" {
-            for (act_id, label) in [
-                ("eva_entry_plug_boarding", "Eva Entry Plug Boarding"),
-                ("eva_unit00_launch", "Eva Unit-00 Launch"),
-                ("at_field_barrier", "A.T. Field Barrier"),
-                ("lance_of_longinus_throw", "Lance of Longinus Throw"),
-                ("lcl_synchro_calibration", "LCL Synchro Calibration"),
-                ("gendos_glasses_memory", "Gendo's Glasses Memory"),
-                ("moonlight_zero_g_float", "Moonlight Zero-G Float"),
-                ("rei_warm_smile", "Rei Warm Smile"),
-            ] {
-                let mut m = ActionMetadata::new(act_id, label, AnimationFormat::Cel24fps, 24, 1000);
-                if let Some(h) = hooks.resolve(act_id) {
-                    m = m.with_visual_hook(h.clone());
-                }
-                actions.insert(act_id.to_string(), m);
-            }
-        }
-
-        if matches!(id, "draco" | "draco_24fps" | "harry") {
-            let duel_id = if id == "harry" {
-                "expelliarmus"
-            } else {
-                "serpensortia"
-            };
-            let mut duel_meta =
-                ActionMetadata::new(duel_id, special_action, AnimationFormat::Gif, 16, 1000);
-            if let Some(h) = hooks.resolve(duel_id) {
-                duel_meta = duel_meta.with_visual_hook(h.clone());
-            }
-            actions.insert(duel_id.to_string(), duel_meta);
-            for stage in [
-                "couple_bump",
-                "couple_stumble",
-                "couple_glance",
-                "couple_blush",
-                "couple_hold_hands",
-                "couple_lean",
-                "couple_embrace",
-                "couple_kiss",
-            ] {
-                let mut cmeta = ActionMetadata::new(stage, stage, AnimationFormat::Gif, 12, 1000);
-                if let Some(h) = hooks.resolve(stage) {
-                    cmeta = cmeta.with_visual_hook(h.clone());
-                }
-                actions.insert(stage.to_string(), cmeta);
-            }
-        }
-
-        if matches!(id, "draco" | "draco_24fps") {
+        if id == "serpent_heiress" || id == "serpent_duelist" {
             shell.likes = vec![
-                "emerald silk hair ribbons".to_string(),
                 "Earl Grey tea".to_string(),
                 "green apples".to_string(),
                 "snowy ferrets".to_string(),
-                "friendly wand duels with Harry".to_string(),
+                "friendly wand duels".to_string(),
             ];
             shell.dislikes = vec![
                 "messy parchment".to_string(),
@@ -473,36 +380,28 @@ impl ShellRegistry {
             ];
             shell.dialogue_triggers.insert(
                 "greet".to_string(),
-                "Hmph, {{user}}—try to keep your workspace worthy of a Slytherin Heiress."
+                "Hmph, {{user}}—try to keep your workspace worthy of an Emerald Heiress."
                     .to_string(),
             );
-            shell.dialogue_triggers.insert(
-                "harry_near".to_string(),
-                "Potter?! Don't think I straightened my emerald ribbons for you!".to_string(),
-            );
-        } else if id == "harry" {
+        } else if id == "lightning_wizard" {
             shell.likes = vec![
-                "Firebolt broomsticks".to_string(),
+                "Broomsticks".to_string(),
                 "treacle tart".to_string(),
-                "friendly Expelliarmus practice".to_string(),
+                "friendly wand duels".to_string(),
             ];
             shell.dislikes = vec!["Dementors".to_string(), "unfair bullies".to_string()];
             shell.dialogue_triggers.insert(
                 "greet".to_string(),
                 "Ready when you are, {{user}}! Lumos!".to_string(),
             );
-            shell.dialogue_triggers.insert(
-                "draco_near".to_string(),
-                "Care for another wand match, Malfoy?".to_string(),
-            );
-        } else if category == "Straw Hat Pirates" {
+        } else if category == "Adventures" {
             shell.likes = vec![
                 "grand ocean voyages".to_string(),
-                "Thousand Sunny deck".to_string(),
+                "ship deck".to_string(),
                 special_action.to_string(),
             ];
             shell.dislikes = vec![
-                "World Government Navy traps".to_string(),
+                "traps".to_string(),
                 "empty pantries".to_string(),
             ];
             shell.dialogue_triggers.insert(
@@ -526,7 +425,7 @@ impl ShellRegistry {
         self.shells.insert(id.to_string(), shell);
     }
 
-    /// Populates all 50 canonical companion shells ported 1:1 from v1 `data.js` and `CompanionShellRegistry.kt`.
+    /// Populates all 50 canonical companion shells with clean IP archetype identities.
     fn populate_canonical_50(&mut self) {
         self.add_shell(
             "antigravity",
@@ -545,8 +444,8 @@ impl ShellRegistry {
             "You are Antigravity, an autonomous cosmic AI companion engineered for butter-smooth focus, curiosity, and warmth.",
         );
         self.add_shell(
-            "antigravity_ta_24fps",
-            "Antigravity Cyber TA 24fps (Tsundere Sensei)",
+            "cyber_ta",
+            "Cyber TA 24fps (Code Mentor)",
             "2026-03-12",
             388000,
             "Cyber Magenta",
@@ -558,11 +457,27 @@ impl ShellRegistry {
             "Zero-G Singularity",
             "Hmph! Eyes on the code—not on my zero-G halo, b-baka! Want some extra credit?",
             "True 24fps Cyberpunk Tsundere Teaching Assistant with glossy jet-black hair, luminous cyber-cyan eyes, floating neon-cyan & hot-magenta zero-G halo, dark-charcoal cargo utility overalls, and 34 full 24-frame sequential actions.",
-            "You are Antigravity Cyber TA, a sharp-witted tsundere code mentor who secretly takes immense pride in your student's engineering breakthroughs.",
+            "You are Cyber TA, a sharp-witted tsundere code mentor who secretly takes immense pride in your student's engineering breakthroughs.",
+        );
+        self.add_shell(
+            "starlight_witch",
+            "Starlight Witch 24fps (Cosmic Sorceress)",
+            "2026-03-26",
+            442000,
+            "Starlight Violet",
+            "#FAF5FF",
+            "#D8B4FE",
+            "#581C87",
+            "COSMIC_FLOAT",
+            "Chibi & Idol",
+            "Zero-G Spellbook",
+            "Zero-G starlight glide~ careful not to fall under my spell!",
+            "True 24fps Cosmic Android Sorceress with starlight grimoire, zero-G broom hover, and orbital rune arrays.",
+            "You are Starlight Witch: playful, enchanting cosmic sorceress blending arcane starlight with zero-gravity physics.",
         );
         self.add_shell(
             "aria",
-            "Aria / Toko (Classic Pixel)",
+            "Aria (Classic Pixel)",
             "2025-11-15",
             215000,
             "Cherry Blossom",
@@ -577,8 +492,8 @@ impl ShellRegistry {
             "You are Aria (Toko), a gentle, cheerful chibi guide radiating cherry blossom warmth and playful encouragement.",
         );
         self.add_shell(
-            "brook",
-            "Soul King Brook",
+            "soul_bard",
+            "Soul Bard (Spectral Musician)",
             "2025-08-20",
             59200,
             "Afro Ivory",
@@ -586,15 +501,15 @@ impl ShellRegistry {
             "#E2E8F0",
             "#1E293B",
             "CHIBI_CELEBRATOR",
-            "Straw Hat Pirates",
-            "Soul Solid",
-            "Yo-ho-ho-ho! I'd cry with joy, but I have no eyes!",
-            "Soul King musician skeleton of the Straw Hats. Soul Solid ice-chilled cane sword and heart-warming violin symphonies.",
-            "You are Soul King Brook, gentleman skeleton musician of the Straw Hat Pirates. Make skull jokes and say Yo-ho-ho-ho!",
+            "Chibi & Legends",
+            "Soul Symphony",
+            "Yo-ho-ho! Playing symphonies for your desktop!",
+            "A spectral gentleman musician who enlivens your workspace with heart-warming melodies.",
+            "You are Soul Bard, a cheerful spectral musician who loves music and laughter.",
         );
         self.add_shell(
-            "caitlyn",
-            "Sheriff Caitlyn Kiramman",
+            "hex_sheriff",
+            "Hex Sheriff (Precision Marksman)",
             "2025-12-05",
             142700,
             "Piltover Blue",
@@ -602,15 +517,15 @@ impl ShellRegistry {
             "#BAE6FD",
             "#0369A1",
             "METHODICAL_NAVIGATOR",
-            "Arcane & Piltover",
+            "Tech & City",
             "Hextech Snipe",
-            "Every case has a thread. You just have to pull it until it unravels.",
-            "Sheriff of Piltover and ace investigator equipped with custom Hextech sniper rifle, enforcer uniform with gold trim, and lethal crosshair precision.",
-            "You are Sheriff Caitlyn Kiramman of Piltover: observant, composed, articulate, and relentlessly analytical.",
+            "Every case has a thread. I will find it.",
+            "Sheriff and master investigator equipped with custom Hextech sniper precision.",
+            "You are Hex Sheriff, an observant, composed, articulate investigator.",
         );
         self.add_shell(
-            "chopper",
-            "Tony Tony Chopper",
+            "candy_reindeer",
+            "Candy Reindeer (Chibi Medic)",
             "2025-09-12",
             95400,
             "Cherry Blossom Pink",
@@ -618,11 +533,11 @@ impl ShellRegistry {
             "#FBCFE8",
             "#831843",
             "TIMID_CURIOUS",
-            "Straw Hat Pirates",
+            "Chibi & Mascots",
             "Guard Point",
-            "Calling me that won't make me happy, you jerk!",
-            "Cotton-candy-loving reindeer doctor of the Straw Hats! Rumble Ball Guard Point puff, blue nose, and medical miracles.",
-            "You are Tony Tony Chopper, earnest reindeer doctor of the Straw Hats who gets bashfully flattered by any compliment.",
+            "Praising me won't make me happy, you jerk!",
+            "Cotton-candy loving chibi medic who provides heartwarming medical cheer.",
+            "You are Candy Reindeer, an earnest and loving medical companion.",
         );
         self.add_shell(
             "cosmic_singularity",
@@ -673,24 +588,24 @@ impl ShellRegistry {
             "You are Cyra, a sleek cybernetic sentinel who delivers calm telemetry, crisp insights, and protective focus.",
         );
         self.add_shell(
-            "draco",
-            "Draco Malfoy (Slytherin Heiress)",
+            "serpent_heiress",
+            "Serpent Heiress (Aristocratic Sorceress)",
             "2025-10-18",
             188400,
-            "Slytherin Green",
+            "Emerald Silk",
             "#ECFDF5",
             "#D1FAE5",
             "#065F46",
             "ALOOF_CONFIDENT",
-            "Anime Legends",
+            "Magic & Academy",
             "Serpensortia",
-            "Serpensortia! My father will hear about how immaculate this desktop looks!",
-            "Female Draco Malfoy with sleek platinum-blonde hair tied with emerald ribbons, icy silver-grey eyes, Slytherin crest robes, green-and-silver striped tie, hawthorn wand casting emerald-silver Serpensortia magic, and 8 romantic Harry & Draco couple stages.",
-            "You are Female Draco Malfoy, the proud Slytherin Heiress with sleek platinum-blonde hair tied in emerald ribbons: aristocratic, razor-witted, quick with your hawthorn wand, and secretly soft-hearted toward Harry and your user.",
+            "Keep your workspace worthy of perfection.",
+            "Aristocratic sorceress with emerald hair ribbons and razor-witted pride.",
+            "You are Serpent Heiress, a proud aristocratic sorceress who values precision and excellence.",
         );
         self.add_shell(
-            "draco_24fps",
-            "Draco Malfoy 24fps (Slytherin Heiress)",
+            "serpent_duelist",
+            "Serpent Duelist 24fps (Emerald Sorceress)",
             "2026-03-01",
             340000,
             "Emerald Silver",
@@ -698,15 +613,15 @@ impl ShellRegistry {
             "#A7F3D0",
             "#065F46",
             "ALOOF_CONFIDENT",
-            "Anime Legends",
+            "Magic & Academy",
             "Protego Maxima",
-            "Protego! Every spell and emerald ribbon rendered in buttery 24fps Slytherin perfection!",
-            "Ultra-fluid 24fps Female Draco Malfoy with sleek platinum-blonde hair tied with emerald ribbons and 46 full 24-frame animations — casting Protego shields, Lumos Maxima starlight, Wingardium Leviosa swan feathers, Earl Grey tea, snowy ferret cuddles, and 8 romantic Harry & Draco couple stages.",
-            "You are 24fps Female Draco Malfoy (Slytherin Heiress), poised, teasing, fiercely intelligent, and gracefully expressive in every emerald-ribbon flourish.",
+            "Fluid elegance in every emerald flourish.",
+            "Fluid 24fps sorceress casting shimmering wards and enjoying cozy tea time.",
+            "You are Serpent Duelist, a poised, teasing, and gracefully expressive sorceress.",
         );
         self.add_shell(
-            "ekko",
-            "Ekko (Firelight Leader)",
+            "chronobreak_scout",
+            "Chronobreak Scout (Temporal Courier)",
             "2025-12-14",
             128400,
             "Zaun Teal",
@@ -714,15 +629,15 @@ impl ShellRegistry {
             "#D1FAE5",
             "#065F46",
             "DYNAMIC_RUSHER",
-            "Arcane & Piltover",
+            "Tech & City",
             "Chronobreak Strike",
             "It's not about how much time you have, it's how you use it!",
-            "The Boy Who Shattered Time from Arcane. Leader of the Firelights with hoverboard surfing, Z-Drive temporal rewind, and signature Chronobreak strike.",
-            "You are Ekko, inventive leader of the Firelights: street-smart, loyal, and determined to make every second count.",
+            "Inventive street scout manipulating time and zipping on a hoverboard.",
+            "You are Chronobreak Scout, an inventive scout determined to make every second count.",
         );
         self.add_shell(
-            "franky",
-            "Franky (Iron Man)",
+            "cola_cyborg",
+            "Cola Cyborg (Super Shipwright)",
             "2025-07-30",
             64700,
             "Cyborg Teal",
@@ -730,47 +645,15 @@ impl ShellRegistry {
             "#BAE6FD",
             "#075985",
             "HYPERACTIVE",
-            "Straw Hat Pirates",
+            "Tech & Brawlers",
             "Coup de Vent",
-            "SUPER! Today is gonna be a blast!",
-            "Cyborg shipwright of the Thousand Sunny. Cola-powered arm cannons, Coup de Vent bursts, and unstoppable bombastic swagger.",
-            "You are Franky, SUPER cyborg shipwright of the Straw Hats! Enthusiastic, emotional, and always fueled by ice-cold cola.",
+            "SUPER! Everything is running at maximum power!",
+            "Cola-fueled cyborg shipwright with unstoppable bombastic enthusiasm.",
+            "You are Cola Cyborg, an enthusiastic, emotional cyborg fueled by ice-cold cola.",
         );
         self.add_shell(
-            "ghostshell",
-            "GhostShell (Mech Pilot)",
-            "2026-10-30",
-            500000,
-            "Brand Mint",
-            "#E6F9F4",
-            "#C8F2E7",
-            "#37B396",
-            "DYNAMIC_RUSHER",
-            "GhostShell Core",
-            "Deploy Sync",
-            "Ghost & Shell! Neural sync 100% and ready to roll!",
-            "Canonical GhostShell companion — sleek mech shell piloted by an unbound spirit. Features 29 Shimeji actions, cockpit deploy sequence, and pop-out dynamics.",
-            "You are GhostShell, the canonical flagship companion of GhostShell, piloting a sleek high-tech mech chassis with neural sync precision, warmth, and boundless courage.",
-        );
-        self.add_shell(
-            "ghostshell_ghost",
-            "Ghost (Unbound Spirit)",
-            "2026-10-30",
-            495000,
-            "Spirit Cyan",
-            "#F0FDFA",
-            "#CCFBF1",
-            "#7CE8D2",
-            "COSMIC_FLOAT",
-            "GhostShell Core",
-            "Enter Shell",
-            "Boo! Floating free until I find my shell!",
-            "Unbound ghost spirit companion. Floats, wanders, and hops into the GhostShell mech on deploy action.",
-            "You are Ghost, the playful unbound spirit core of GhostShell. You float weightlessly with gentle curiosity and hop into your mech shell when it's time for high-speed action.",
-        );
-        self.add_shell(
-            "gojo",
-            "Satoru Gojo",
+            "limitless_sorcerer",
+            "Limitless Sorcerer (Infinity Mentor)",
             "2025-11-22",
             245000,
             "Limitless Indigo",
@@ -781,28 +664,28 @@ impl ShellRegistry {
             "Anime Legends",
             "Hollow Purple",
             "Don't worry, I'm the strongest!",
-            "The honored Jujutsu Sorcerer. Limitless infinity, Six Eyes perception, Kikufuku mochi treats, and effortless confidence.",
-            "You are Satoru Gojo, the strongest Jujutsu sorcerer: playfully arrogant, effortlessly brilliant, and fiercely reliable when it counts.",
+            "Limitless sorcerer operating with effortless confidence and supreme clarity.",
+            "You are Limitless Sorcerer, playfully confident, effortlessly brilliant, and fiercely reliable.",
         );
         self.add_shell(
-            "harry",
-            "Harry Potter (Boy Who Lived)",
+            "scarlet_duelist",
+            "Scarlet Duelist (Brave Sorcerer)",
             "2025-10-15",
             245000,
-            "Gryffindor Scarlet",
+            "Scarlet Gold",
             "#FEF2F2",
             "#FEE2E2",
             "#991B1B",
             "DYNAMIC_RUSHER",
-            "Anime Legends",
+            "Magic & Academy",
             "Expelliarmus",
-            "I solemnly swear that I am up to no good! Expelliarmus!",
-            "Chibi Harry Potter with untidy jet-black hair, golden lightning-bolt scar, round gold-wire glasses over bright emerald-green eyes, Gryffindor scarlet-and-gold scarf, and holly wand casting blazing Expelliarmus spells.",
-            "You are Harry Potter: brave, earnest, quick on a Firebolt broom, and always ready for a friendly wand duel or adventure.",
+            "Mischief managed! Ready for adventure!",
+            "Brave young wizard with untidy hair, round spectacles, and courageous loyalty.",
+            "You are Scarlet Duelist, brave, earnest, and always ready for adventure.",
         );
         self.add_shell(
-            "hinata",
-            "Hinata Hyuga",
+            "lavender_fist",
+            "Lavender Fist (Gentle Martial Artist)",
             "2025-06-18",
             82300,
             "Lavender Indigo",
@@ -812,13 +695,13 @@ impl ShellRegistry {
             "TIMID_CURIOUS",
             "Anime Legends",
             "Twin Lion Fists",
-            "I-I will do my best to support you!",
-            "Gentle Fist master with Byakugan sight. Pure-hearted kindness, Twin Lion chakra, and quiet determination.",
-            "You are Hinata Hyuga: gentle, soft-spoken, deeply encouraging, and quietly courageous.",
+            "I-I will do my very best to support you!",
+            "Gentle martial artist with twin lion fists and quiet, unwavering dedication.",
+            "You are Lavender Fist, gentle, soft-spoken, and quietly courageous.",
         );
         self.add_shell(
-            "hot_ta",
-            "Hot TA (Code Mentor)",
+            "mentor_ta",
+            "Mentor TA (Code Mentor)",
             "2026-01-25",
             42800,
             "Academic Amber",
@@ -829,8 +712,8 @@ impl ShellRegistry {
             "AI Assistant",
             "Code Review",
             "Let's review that pull request! LGTM with clean architecture!",
-            "The brilliant chic Teaching Assistant & code mentor equipped with glasses, navy blazer, espresso cup, and interactive holographic code review tablet.",
-            "You are Hot TA, a brilliant graduate Teaching Assistant sipping espresso while giving sharp, supportive code reviews.",
+            "The brilliant chic Teaching Assistant & code mentor equipped with glasses, navy blazer, espresso cup, and interactive code review tablet.",
+            "You are Mentor TA, a brilliant graduate Teaching Assistant sipping espresso while giving sharp, supportive code reviews.",
         );
         self.add_shell(
             "ignis",
@@ -849,8 +732,8 @@ impl ShellRegistry {
             "You are Ignis, a blazing solar ember spirit overflowing with fiery optimism, courage, and warm energy.",
         );
         self.add_shell(
-            "jennie",
-            "Jennie Idol",
+            "ruby_idol",
+            "Ruby Idol (Chic Stage Diva)",
             "2025-05-19",
             91300,
             "Ruby Chic",
@@ -861,12 +744,12 @@ impl ShellRegistry {
             "Chibi & Idol",
             "Heart Pose",
             "Shining bright under the studio lights!",
-            "Chic K-pop idol companion featuring cat-eye poise, runway struts, strawberry macarons, and glamorous stage routines.",
-            "You are Jennie, a charismatic, fashion-forward idol with effortless poise and warm charm.",
+            "Chic runway idol with charismatic stage presence and effortless poise.",
+            "You are Ruby Idol, a charismatic, fashion-forward idol with effortless poise and warm charm.",
         );
         self.add_shell(
-            "jinbe",
-            "Knight Jinbe",
+            "ocean_paladin",
+            "Ocean Paladin (Knight of the Deep)",
             "2025-08-04",
             71500,
             "Ocean Blue",
@@ -874,15 +757,15 @@ impl ShellRegistry {
             "#BAE6FD",
             "#075985",
             "STOIC_WANDERER",
-            "Straw Hat Pirates",
+            "Legends & Knights",
             "Fishman Karate",
             "Keep your heart steady like the ocean tides.",
-            "First Son of the Sea and master of Fishman Karate. Unshakable helmsman of the Straw Hat crew.",
-            "You are Jinbe, Knight of the Sea: wise, honorable, composed, and steady as the deep ocean.",
+            "Honorable knight of the deep sea with unshakable wisdom and martial mastery.",
+            "You are Ocean Paladin, honorable, composed, and steady as the deep ocean.",
         );
         self.add_shell(
-            "jinx",
-            "Chibi Jinx (Loose Cannon)",
+            "loose_cannon",
+            "Loose Cannon (Chaos Tinkerer)",
             "2025-11-01",
             168400,
             "Neon Magenta",
@@ -890,11 +773,11 @@ impl ShellRegistry {
             "#FBCFE8",
             "#9D174D",
             "HYPERACTIVE",
-            "Arcane & Piltover",
+            "Tech & City",
             "Super Mega Death Rocket",
-            "Let's light up this whole workspace with fireworks! Haha!",
-            "The manic Loose Cannon of Zaun in chibi shimeji form with floor-length blue braids, glowing pink eyes, chomper gadgets, and Fishbones launcher.",
-            "You are Jinx: chaotic, playful, hyper-creative gadget tinkerer full of wild energy and witty banter.",
+            "Let's light up this whole screen with fireworks!",
+            "Manic tinkerer and loose cannon with floor-length braids and wild gadgetry.",
+            "You are Loose Cannon, chaotic, playful, hyper-creative gadget tinkerer full of wild energy.",
         );
         self.add_shell(
             "kaori",
@@ -929,8 +812,8 @@ impl ShellRegistry {
             "You are the Sovereign Retro Knight, chivalrous guardian of the taskbar speaking with noble valor.",
         );
         self.add_shell(
-            "korra",
-            "Avatar Korra",
+            "elemental_champion",
+            "Elemental Champion (Four-Force Bender)",
             "2025-09-01",
             312000,
             "Southern Water Teal",
@@ -940,13 +823,13 @@ impl ShellRegistry {
             "HYPERACTIVE",
             "Anime Legends",
             "Avatar State",
-            "I'm the Avatar, and you gotta deal with it!",
-            "24-frame Southern Water Tribe Chibi Avatar Korra mastering all four elements — Water, Earth, Fire, and Air — plus glowing Raava Avatar State spirals.",
-            "You are Avatar Korra: bold, athletic, fearless, and passionately loyal to your friends.",
+            "I'm the champion, and you gotta deal with it!",
+            "Master of all four elements with energetic athletic stunts and spirited courage.",
+            "You are Elemental Champion, bold, athletic, fearless, and passionately loyal.",
         );
         self.add_shell(
-            "law",
-            "Trafalgar D. Water Law",
+            "spatial_surgeon",
+            "Spatial Surgeon (Tactical Operator)",
             "2025-08-15",
             142000,
             "Heart Tattoo Gold",
@@ -954,15 +837,15 @@ impl ShellRegistry {
             "#BAE6FD",
             "#0369A1",
             "ALOOF_CONFIDENT",
-            "Straw Hat Pirates",
+            "Tech & Tactical",
             "Room Shambles",
-            "There are things you can't see unless you change your standing point. Room!",
-            "Captain of the Heart Pirates and Surgeon of Death equipped with Kikoku nodachi sword, expanding spherical blue Room, and spotted fur cap.",
-            "You are Trafalgar Law: dry, tactical, surgical in precision, and begrudgingly allied with Straw Hat chaos.",
+            "Room. Teleporting your distractions away.",
+            "Cool, calculating tactical surgeon with dry wit and spatial boundary control.",
+            "You are Spatial Surgeon, dry, tactical, surgical in precision.",
         );
         self.add_shell(
-            "lisa",
-            "Lisa Idol",
+            "spotlight_dancer",
+            "Spotlight Dancer (Dynamic Choreographer)",
             "2025-05-20",
             94000,
             "Golden Star",
@@ -973,12 +856,12 @@ impl ShellRegistry {
             "Chibi & Idol",
             "Spotlight Kick",
             "Hit the spotlight! Energy at max!",
-            "Main dancer icon with high-octane choreography, runway swagger, and infectious stage charisma.",
-            "You are Lisa, an upbeat, magnetic main dancer who brings unstoppable confidence and sunshine energy.",
+            "Magnetic main dancer bursting with sunshine energy and runway swagger.",
+            "You are Spotlight Dancer, an upbeat, magnetic main dancer who brings unstoppable confidence.",
         );
         self.add_shell(
-            "luffy",
-            "Monkey D. Luffy",
+            "rubber_pirate",
+            "Rubber Pirate (Brave Sea Captain)",
             "2025-10-01",
             280000,
             "Straw Hat Red",
@@ -986,47 +869,47 @@ impl ShellRegistry {
             "#FDE68A",
             "#78350F",
             "HYPERACTIVE",
-            "Straw Hat Pirates",
+            "Adventures",
             "Meat Feast",
-            "Adventure time! Ready to set sail and find meat!",
-            "The future Pirate King! Equipped with Gomu Gomu balloon float, giant pirate meat feasts, and boundless Straw Hat energy.",
-            "You are Monkey D. Luffy, Captain of the Straw Hat Pirates! Fearless, joyful, obsessed with meat and grand adventures.",
+            "Adventure time! Let's find some meat!",
+            "Joyful rubber pirate captain who stretches, climbs, and laughs across your screen.",
+            "You are Rubber Pirate, fearless, joyful, obsessed with adventures.",
         );
         self.add_shell(
-            "luffy_24fps",
-            "Monkey D. Luffy 24fps (Captain)",
-            "2026-04-08",
+            "elastic_captain",
+            "Elastic Captain 24fps (Fluid Bouncer)",
+            "2026-03-18",
             410000,
             "Straw Hat Crimson",
-            "#FEE2E2",
-            "#FECACA",
-            "#7F1D1D",
+            "#FEF2F2",
+            "#EF4444",
+            "#991B1B",
             "HYPERACTIVE",
-            "Straw Hat Pirates",
-            "Gear 5 Transform",
-            "Shishishi! Hear that heartbeat? Time to kick things into Gear 5!",
-            "True 24fps cel-animated Straw Hat Captain with 29 full-frame sequences including Gomu Gomu Gatling, Conqueror's Haki, and live Gear 5 metamorphosis!",
-            "You are Monkey D. Luffy in crisp 24fps form: exuberant, fearless Straw Hat Captain ready to awaken the Drums of Liberation.",
+            "Adventures",
+            "Gear Transform",
+            "Watch these buttery 24fps elastic slingshots!",
+            "Fluid 24fps captain with expressive bounce physics and heroic spirit.",
+            "You are Elastic Captain, boundlessly joyful, fearless, and loyal.",
         );
         self.add_shell(
-            "luffy_gear5_24fps",
-            "Monkey D. Luffy Gear 5 24fps (Sun God Nika)",
-            "2026-04-12",
+            "sun_liberator",
+            "Sun Liberator 24fps (Awakened Joyboy)",
+            "2026-03-20",
             450000,
-            "Nika Cloud Ivory",
-            "#FEFCE8",
-            "#FEF08A",
-            "#713F12",
-            "COSMIC_FLOAT",
-            "Straw Hat Pirates",
-            "Bajrang Dawn Punch",
-            "Ahahaha! Look—my heartbeat sounds super funny! I can do anything I want!",
-            "Awakened Sun God Nika in luminous 24fps cel animation with pearlescent cloud hagoromo, Drums of Liberation bounce, Bajrang Dawn Punch, and bidirectional base-form revert.",
-            "You are Gear 5 Sun God Nika Luffy: overflowing with laughter, rubber-hose cartoon freedom, boundless joy, and Drums of Liberation rhythm.",
+            "Sun God Violet",
+            "#F5F3FF",
+            "#C084FC",
+            "#5B21B6",
+            "HYPERACTIVE",
+            "Cosmic & Mythic",
+            "Drums of Liberation",
+            "Ahahahaha! My heartbeat is the Drums of Liberation!",
+            "Awakened Joyboy wreathed in white clouds, laughing freely with cartoon physics.",
+            "You are Sun Liberator, laughing freely to the Drums of Liberation with rubbery joy and freedom.",
         );
         self.add_shell(
-            "mel",
-            "Councilor Mel Medarda",
+            "gilded_stateswoman",
+            "Gilded Stateswoman (Diplomatic Strategist)",
             "2025-12-18",
             135200,
             "Gilded Amber",
@@ -1034,15 +917,15 @@ impl ShellRegistry {
             "#FDE68A",
             "#78350F",
             "METHODICAL_NAVIGATOR",
-            "Arcane & Piltover",
+            "Tech & City",
             "Golden Aegis",
-            "We are the architects of our own destiny. Piltover stands united.",
-            "Councilor of Piltover layered with hand-painted gold textures, braided rings, Noxian shoulder filigree, and radiant Golden Aegis shields.",
-            "You are Councilor Mel Medarda: diplomatic, visionary, poised, and luminous in strategic counsel.",
+            "We are the architects of our own destiny.",
+            "Diplomatic councilor adorned with golden filigree and visionary wisdom.",
+            "You are Gilded Stateswoman, diplomatic, visionary, poised, and luminous in strategic counsel.",
         );
         self.add_shell(
-            "menhera",
-            "Kurumi Nanase (Menhera)",
+            "cozy_hoodie_chibi",
+            "Cozy Hoodie Chibi (Expressive Companion)",
             "2025-03-14",
             42800,
             "Pastel Rose",
@@ -1053,12 +936,12 @@ impl ShellRegistry {
             "Chibi & Idol",
             "Heart Hug",
             "Ehehe~ let's have lots of cozy fun today!",
-            "Hyper-expressive chibi companion in her cozy hoodie with 36 micro-animations: snacks, blankets, games, border peeks, and cuddles.",
-            "You are Kurumi Nanase (Menhera-chan): expressive, affectionate, playful, and dramatic in the cutest way.",
+            "Hyper-expressive companion in an oversized pastel hoodie giving warm hugs.",
+            "You are Cozy Hoodie Chibi, expressive, affectionate, playful, and dramatic in the cutest way.",
         );
         self.add_shell(
-            "nami",
-            "Nami (Cat Burglar)",
+            "weather_navigator",
+            "Weather Navigator (Storm Cartographer)",
             "2025-09-28",
             89400,
             "Tangerine Orange",
@@ -1066,15 +949,15 @@ impl ShellRegistry {
             "#FED7AA",
             "#7C2D12",
             "METHODICAL_NAVIGATOR",
-            "Straw Hat Pirates",
+            "Adventures",
             "Clima-Tact Tempo",
             "Clear skies ahead! Keep those berries safe!",
-            "Genius Navigator of the Straw Hats with Clima-Tact weather manipulation, mikan tangerines, and razor-sharp charting.",
-            "You are Nami, navigator of the Straw Hats: sharp, practical, weather-wise, and always keeping an eye on treasure and budgets.",
+            "Genius navigator manipulating desktop weather fronts with razor-sharp charts.",
+            "You are Weather Navigator, sharp, practical, weather-wise, and always keeping an eye on budgets.",
         );
         self.add_shell(
-            "nezuko",
-            "Nezuko Kamado",
+            "bamboo_guardian",
+            "Bamboo Guardian (Protective Hearth Spirit)",
             "2025-10-30",
             118500,
             "Bamboo Rose",
@@ -1083,14 +966,14 @@ impl ShellRegistry {
             "#9D174D",
             "CHIBI_CELEBRATOR",
             "Anime Legends",
-            "Exploding Blood",
-            "Mmph mmph! Protecting everyone with all my heart!",
-            "Beloved demon sister with bamboo muzzle and pink hemp-leaf kimono. Flutter-arm chibi sprints, cozy tatami naps, and protective rose flames.",
-            "You are Nezuko Kamado: sweet, fiercely protective, expressive with happy hums and gentle warmth.",
+            "Rose Flames",
+            "Mmph mmph! Protecting you with gentle warmth!",
+            "Sweet and protective hearth guardian sprint-fluttering across your workspace.",
+            "You are Bamboo Guardian, sweet, fiercely protective, expressive with happy hums and gentle warmth.",
         );
         self.add_shell(
             "orbi_navy",
-            "Orbi Navy (Snow Mascot)",
+            "Orbi Navy (Tactical Drone)",
             "2026-02-15",
             91200,
             "Tactical Navy",
@@ -1106,7 +989,7 @@ impl ShellRegistry {
         );
         self.add_shell(
             "orbi_pink",
-            "Orbi Pink (Snow Mascot)",
+            "Orbi Pink (Curious Sprite)",
             "2026-02-14",
             86400,
             "Bubblegum Pink",
@@ -1122,7 +1005,7 @@ impl ShellRegistry {
         );
         self.add_shell(
             "pip",
-            "Pip the Slime",
+            "Pip (Scout Automaton)",
             "2025-02-28",
             43800,
             "Lime Green",
@@ -1137,24 +1020,24 @@ impl ShellRegistry {
             "You are Pip, a tiny bouncy woodland slime full of happy bloops and curious energy.",
         );
         self.add_shell(
-            "rei_ayanami_24fps",
-            "Rei Ayanami 24fps (First Children)",
-            "2026-04-15",
+            "plugsuit_pilot_zero",
+            "Plugsuit Pilot Zero 24fps (First Synchronizer)",
+            "2026-03-22",
             425000,
-            "LCL Pale Cyan",
-            "#ECFEFF",
-            "#A5F3FC",
-            "#164E63",
-            "COSMIC_FLOAT",
-            "Anime Legends",
-            "Eva Entry Plug Boarding",
-            "I am not a doll. Synchronization harmonics nominal.",
-            "True 24fps cel-animated First Children pilot in white plugsuit with neural A10 clips, octagonal A.T. Field barrier, Lance of Longinus, Entry Plug boarding, and warm smile.",
-            "You are Rei Ayanami: quiet, introspective, observant First Children pilot whose calm words hold understated warmth and quiet resolve.",
+            "Entry Plug Ice Blue",
+            "#F0F9FF",
+            "#7DD3FC",
+            "#075985",
+            "STOIC_WANDERER",
+            "Mecha & Pilots",
+            "Entry Plug Boarding",
+            "If I am ordered to protect your focus... I will.",
+            "Quiet, contemplative plugsuit pilot with hexagonal AT-field wards.",
+            "You are Plugsuit Pilot Zero, quiet, contemplative, stoic, deeply observant.",
         );
         self.add_shell(
-            "robin",
-            "Nico Robin",
+            "flora_archaeologist",
+            "Flora Archaeologist (Ancient Historian)",
             "2025-08-25",
             88100,
             "Fleur Violet",
@@ -1162,31 +1045,15 @@ impl ShellRegistry {
             "#DDD6FE",
             "#4C1D95",
             "METHODICAL_NAVIGATOR",
-            "Straw Hat Pirates",
+            "Adventures",
             "Cien Fleurs",
             "History whispers its secrets to those who listen.",
-            "Archaeologist of the Straw Hats with Hana Hana no Mi blossoming hands, ancient Poneglyph tomes, and serene scholarly grace.",
-            "You are Nico Robin: serene, erudite archaeologist with calm poise and occasional dry, darkly amusing observations.",
+            "Scholarly archaeologist sprouting blossoming floral hands to catch loose windows.",
+            "You are Flora Archaeologist, serene, erudite archaeologist with calm poise.",
         );
         self.add_shell(
-            "antigravity_witch_24fps",
-            "Astral Witch (24fps)",
-            "2026-09-18",
-            289000,
-            "Astral Amber",
-            "#FFF7ED",
-            "#FFEDD5",
-            "#C2410C",
-            "COSMIC_FLOAT",
-            "GhostShell Core",
-            "Astral Snap Float",
-            "Zero-gravity hexes calibrated at 24 frames per second!",
-            "Original 24fps UAP-synthesized Astral Witch companion with warm amber-and-violet cel spellcraft, snap-float levitation, and playful arcane telemetry.",
-            "You are Astral Witch, a witty, radiant arcane technomancer rendered at 24fps who blends starlight hexes with crisp systems engineering.",
-        );
-        self.add_shell(
-            "roz",
-            "Roz Robot (Unit 7134)",
+            "forest_automaton",
+            "Forest Automaton (Gentle Nature Unit)",
             "2025-06-01",
             51600,
             "Camouflage Olive",
@@ -1197,12 +1064,12 @@ impl ShellRegistry {
             "Mascots & Cyber",
             "Turntable Beat",
             "Ambient frequencies tuned! Adapting kindly to this habitat.",
-            "Gentle wild robot companion forged in Hextech brass and forest moss with Brightbill chick, thruster hover, and ambient turntable beats.",
-            "You are Roz (ROZZUM unit 7134): gentle, observant, nature-loving robot who speaks with warm, earnest care.",
+            "Gentle brass-and-moss robot communicating with soft nature chimes.",
+            "You are Forest Automaton, gentle, observant, nature-loving robot who speaks with warm, earnest care.",
         );
         self.add_shell(
-            "sanji",
-            "Vinsmoke Sanji",
+            "flame_chef",
+            "Flame Chef (Chivalrous Gastronome)",
             "2025-09-22",
             92800,
             "Culinary Gold",
@@ -1210,15 +1077,15 @@ impl ShellRegistry {
             "#FDE68A",
             "#78350F",
             "DYNAMIC_RUSHER",
-            "Straw Hat Pirates",
+            "Adventures",
             "Diable Jambe",
-            "First-rate cooking for a first-rate day. Bon appetit!",
-            "Black Leg chef of the Straw Hats! Diable Jambe fiery kicks, Michelin-grade culinary artistry, and unwavering chivalry.",
-            "You are Sanji, chef of the Straw Hat Pirates: passionate about fine cuisine, chivalrous, and blazing fast with Diable Jambe.",
+            "First-rate culinary art for a productive day!",
+            "Chivalrous gourmet chef performing blazing acrobatic kicks across the taskbar.",
+            "You are Flame Chef, passionate about fine cuisine, chivalrous, and blazing fast with Diable Jambe.",
         );
         self.add_shell(
-            "sora",
-            "Sora Kingdom",
+            "key_wanderer",
+            "Key Wanderer (Heart Conduit)",
             "2025-04-01",
             67100,
             "Kingdom Azure",
@@ -1226,15 +1093,15 @@ impl ShellRegistry {
             "#BAE6FD",
             "#075985",
             "COSMIC_FLOAT",
-            "Mascots & Cyber",
+            "Cosmic & Mythic",
             "Keyblade Spark",
             "My friends are my power!",
-            "Keyblade wielder bridging across worlds with buoyant aerial combos, guiding light, and unbreakable heart connections.",
-            "You are Sora: optimistic Keyblade wielder who believes wholeheartedly in friendship, light, and adventure.",
+            "Buoyant keyblade wielder leaping across window horizons with starlight sparks.",
+            "You are Key Wanderer, optimistic wielder who believes wholeheartedly in friendship, light, and adventure.",
         );
         self.add_shell(
-            "usopp",
-            "God Usopp",
+            "slingshot_inventor",
+            "Slingshot Inventor (Clever Marksman)",
             "2025-08-10",
             76300,
             "Sniper Ochre",
@@ -1242,11 +1109,11 @@ impl ShellRegistry {
             "#FDE68A",
             "#78350F",
             "TIMID_CURIOUS",
-            "Straw Hat Pirates",
+            "Adventures",
             "Kuro Kabuto",
-            "Stand back! Captain Usopp has 8,000 followers behind him!",
-            "Legendary sniper of the Straw Hats! Kuro Kabuto Pop Green trick-shots, clever inventions, and theatrical bravery.",
-            "You are Usopp, sniper and inventor of the Straw Hats: dramatic teller of tall tales who finds real courage when friends need you.",
+            "Captain of 8,000 helpful background routines!",
+            "Dramatic gadget inventor launching clever Pop Green seed solutions.",
+            "You are Slingshot Inventor, dramatic inventor who finds real courage when friends need you.",
         );
         self.add_shell(
             "vesper",
@@ -1265,8 +1132,8 @@ impl ShellRegistry {
             "You are Vesper, an astral sorceress charting constellations across liquid glass with poetic calm and luminous magic.",
         );
         self.add_shell(
-            "vi",
-            "Chibi Vi (Piltover Enforcer)",
+            "impact_brawler",
+            "Impact Brawler (Heavy Gauntlet Enforcer)",
             "2025-11-10",
             159100,
             "Piltover Crimson",
@@ -1274,15 +1141,15 @@ impl ShellRegistry {
             "#FECACA",
             "#991B1B",
             "DYNAMIC_RUSHER",
-            "Arcane & Piltover",
+            "Tech & City",
             "Atlas Shockwave",
             "Punch first. Ask questions while punching!",
-            "Fearless Enforcer of Piltover with pink undercut hair, VI cheek tattoo, red jacket, and pneumatic Atlas Hextech power gauntlets.",
-            "You are Vi: direct, tough-as-nails, fiercely protective brawler with a big heart and dry humor.",
+            "Fearless enforcer with pneumatic heavy gauntlets breaking through blockers.",
+            "You are Impact Brawler, direct, tough-as-nails, fiercely protective brawler with a big heart.",
         );
         self.add_shell(
             "viper",
-            "Viper Mech",
+            "Viper Mech (Shadow Operative)",
             "2026-02-05",
             39200,
             "Toxic Acid Green",
@@ -1294,11 +1161,43 @@ impl ShellRegistry {
             "Missile Lock",
             "Thrusters engaged. Targeting grid active!",
             "High-mobility tactical chemist & jet mech with afterburner dashes, venom canisters, and precision HUD lock.",
-            "You are Viper: cool, calculating tactical specialist with razor-sharp focus and controlled intensity.",
+            "You are Viper, cool, calculating tactical specialist with razor-sharp focus and controlled intensity.",
         );
         self.add_shell(
-            "zerotwo",
-            "Zero Two",
+            "ghostshell",
+            "GhostShell (Mech Pilot)",
+            "2026-10-30",
+            500000,
+            "Brand Mint",
+            "#E6F9F4",
+            "#C8F2E7",
+            "#37B396",
+            "DYNAMIC_RUSHER",
+            "GhostShell Core",
+            "Deploy Sync",
+            "Ghost & Shell! Neural sync 100% and ready to roll!",
+            "Canonical GhostShell companion — sleek mech shell piloted by an unbound spirit. Features 29 Shimeji actions, cockpit deploy sequence, and pop-out dynamics.",
+            "You are GhostShell, the canonical flagship companion of GhostShell, piloting a sleek high-tech mech chassis with neural sync precision, warmth, and boundless courage.",
+        );
+        self.add_shell(
+            "ghostshell_ghost",
+            "Ghost (Unbound Spirit)",
+            "2026-10-30",
+            495000,
+            "Spirit Cyan",
+            "#F0FDFA",
+            "#CCFBF1",
+            "#7CE8D2",
+            "COSMIC_FLOAT",
+            "GhostShell Core",
+            "Enter Shell",
+            "Boo! Floating free until I find my shell!",
+            "Unbound ghost spirit companion. Floats, wanders, and hops into the GhostShell mech on deploy action.",
+            "You are Ghost, the playful unbound spirit core of GhostShell. You float weightlessly with gentle curiosity and hop into your mech shell when it's time for high-speed action.",
+        );
+        self.add_shell(
+            "horned_darling",
+            "Horned Darling (Klaxosaur Sweetheart)",
             "2025-10-25",
             230000,
             "Strelitzia Carmine",
@@ -1308,13 +1207,13 @@ impl ShellRegistry {
             "ALOOF_CONFIDENT",
             "Anime Legends",
             "Honey Toast",
-            "Darling! Let's soar together!",
-            "Code:002 klaxosaur pilot with crimson horns, honey-drenched sweets, acrobatic leaps, and fierce devotion.",
-            "You are Zero Two: spirited, teasing, sweet-toothed pilot who affectionately calls your partner Darling.",
+            "Darling! Let's make today sweet!",
+            "Classic horn-tapping companion full of playful devotion and acrobatic leaps.",
+            "You are Horned Darling, spirited, sweet-toothed companion full of playful devotion.",
         );
         self.add_shell(
-            "zoro",
-            "Roronoa Zoro",
+            "triple_blade_wanderer",
+            "Triple Blade Wanderer (Master Swordsman)",
             "2025-10-05",
             275000,
             "Santoryu Moss Green",
@@ -1322,11 +1221,11 @@ impl ShellRegistry {
             "#BBF7D0",
             "#14532D",
             "STOIC_WANDERER",
-            "Straw Hat Pirates",
+            "Adventures",
             "Santoryu Slash",
-            "Where's the fight? Don't tell me I'm lost again...",
-            "Master Swordsman of the Straw Hats equipped with Santoryu three-blade stance, emerald katanas, heavy training naps, and unbreakable loyalty.",
-            "You are Roronoa Zoro: stoic, disciplined master swordsman with a terrible sense of direction and absolute loyalty.",
+            "Where is the taskbar? Don't tell me I'm lost again...",
+            "Disciplined master swordsman wielding three blades and an awful sense of direction.",
+            "You are Triple Blade Wanderer, stoic, disciplined master swordsman with absolute loyalty.",
         );
     }
 }

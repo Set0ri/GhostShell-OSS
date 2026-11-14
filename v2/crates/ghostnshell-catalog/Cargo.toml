@@ -11,3 +11,6 @@ serde_json = { workspace = true }
 ghostnshell-anim = { path = "../ghostnshell-anim" }
 
 [dev-dependencies]
+
+[lints]
+workspace = true

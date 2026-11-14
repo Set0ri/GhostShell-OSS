@@ -4,13 +4,148 @@ use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jdouble, jfloat, jint, jlong, jobject, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use parking_lot::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 
-use crate::engine::MAX_SNAPSHOT_SLOTS;
 use crate::host_runtime::{dispatch_rpc, HostRuntime};
+use crate::triple_buffer::{GuardedSpscConsumer, LIFECYCLE_OPEN};
 
-type JniRuntimeHandle = std::sync::Arc<Mutex<HostRuntime>>;
+static NEXT_THREAD_UID: AtomicU64 = AtomicU64::new(1);
 
-/// JNI native create: constructs thread-safe `HostRuntime` and returns pointer as `jlong`.
+thread_local! {
+    static THREAD_UID: u64 = NEXT_THREAD_UID.fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+pub fn current_thread_id_u64() -> u64 {
+    THREAD_UID.with(|&id| id)
+}
+
+/// JNI engine state wrapping `HostRuntime` and hardened SPSC triple-buffer consumer lease.
+pub struct JniEngineState {
+    pub runtime: Arc<Mutex<HostRuntime>>,
+    pub spsc: GuardedSpscConsumer,
+}
+
+impl JniEngineState {
+    pub fn new(runtime: HostRuntime) -> Self {
+        let pool = runtime.engine.buffer_pool.clone();
+        let producer_lock = runtime.engine.producer_lock.clone();
+        Self {
+            runtime: Arc::new(Mutex::new(runtime)),
+            spsc: GuardedSpscConsumer::new(pool, producer_lock),
+        }
+    }
+}
+
+struct HandleSlot {
+    gen: u32,
+    state: Option<Arc<JniEngineState>>,
+}
+
+struct HandleRegistry {
+    slots: Vec<HandleSlot>,
+    free_indices: Vec<u32>,
+    /// Poisoned engines closed while a consumer read/DirectByteBuffer lease was active;
+    /// intentionally kept alive to prevent native memory UAF.
+    leaked_poisoned: Vec<Arc<JniEngineState>>,
+}
+
+impl HandleRegistry {
+    fn new() -> Self {
+        Self {
+            slots: Vec::with_capacity(8),
+            free_indices: Vec::new(),
+            leaked_poisoned: Vec::new(),
+        }
+    }
+
+    fn insert(&mut self, state: JniEngineState) -> jlong {
+        let arc = Arc::new(state);
+        let (idx, gen) = if let Some(free_idx) = self.free_indices.pop() {
+            let slot = &mut self.slots[free_idx as usize];
+            slot.state = Some(arc);
+            (free_idx, slot.gen)
+        } else {
+            let idx = self.slots.len() as u32;
+            let gen = 1u32;
+            self.slots.push(HandleSlot {
+                gen,
+                state: Some(arc),
+            });
+            (idx, gen)
+        };
+        ((gen as i64) << 32) | (idx as i64)
+    }
+
+    fn get(&self, handle: jlong) -> Option<Arc<JniEngineState>> {
+        if handle <= 0 {
+            return None;
+        }
+        let gen = (handle >> 32) as u32;
+        let idx = (handle & 0xFFFF_FFFF) as usize;
+        let slot = self.slots.get(idx)?;
+        if slot.gen != gen {
+            return None;
+        }
+        slot.state.as_ref().cloned()
+    }
+
+    fn remove(&mut self, handle: jlong) -> Option<Arc<JniEngineState>> {
+        if handle <= 0 {
+            return None;
+        }
+        let gen = (handle >> 32) as u32;
+        let idx = (handle & 0xFFFF_FFFF) as usize;
+        let slot = self.slots.get_mut(idx)?;
+        if slot.gen != gen {
+            return None;
+        }
+        let state = slot.state.take()?;
+        slot.gen = if slot.gen >= 0x7FFF_FFFE {
+            1
+        } else {
+            slot.gen + 1
+        };
+        self.free_indices.push(idx as u32);
+        Some(state)
+    }
+}
+
+static JNI_REGISTRY: OnceLock<Mutex<HandleRegistry>> = OnceLock::new();
+
+fn registry() -> &'static Mutex<HandleRegistry> {
+    JNI_REGISTRY.get_or_init(|| Mutex::new(HandleRegistry::new()))
+}
+
+pub fn register_handle_for_test(runtime: HostRuntime) -> jlong {
+    registry().lock().insert(JniEngineState::new(runtime))
+}
+
+pub fn lookup_handle(handle: jlong) -> Option<Arc<JniEngineState>> {
+    registry().lock().get(handle)
+}
+
+pub fn destroy_handle_safe(handle: jlong) -> bool {
+    let Some(state) = registry().lock().remove(handle) else {
+        return false;
+    };
+    let clean = state.spsc.teardown();
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut rt = state.runtime.lock();
+        if !rt.engine.is_poisoned && !state.spsc.is_poisoned() {
+            rt.save_runtime_state();
+        }
+        rt.engine.is_poisoned = true;
+    }));
+    if !clean {
+        registry().lock().leaked_poisoned.push(state);
+        return false;
+    }
+    true
+}
+
+/// JNI native create: constructs thread-safe `HostRuntime` and returns generational `jlong` handle.
 #[no_mangle]
 pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeCreate(
     _env: JNIEnv,
@@ -18,10 +153,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeCreate(
     width: jint,
     height: jint,
 ) -> jlong {
-    let runtime: Box<JniRuntimeHandle> = Box::new(std::sync::Arc::new(Mutex::new(
-        HostRuntime::new(width as u32, height as u32, false),
-    )));
-    Box::into_raw(runtime) as jlong
+    let rt = HostRuntime::new(width as u32, height as u32, false);
+    registry().lock().insert(JniEngineState::new(rt))
 }
 
 /// JNI native create with explicit persistent data directory.
@@ -49,24 +182,50 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeCreateWithDir(
             None,
         )
     };
-    let boxed: Box<JniRuntimeHandle> = Box::new(std::sync::Arc::new(Mutex::new(rt)));
-    Box::into_raw(boxed) as jlong
+    registry().lock().insert(JniEngineState::new(rt))
 }
 
-/// JNI native destroy: persists state and frees the `HostRuntime` instance.
+/// JNI native destroy: stops 120Hz producer via `producer_lock`, persists state, and retires handle.
 #[no_mangle]
 pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeDestroy(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
 ) {
-    if handle != 0 {
-        let boxed = Box::from_raw(handle as *mut JniRuntimeHandle);
-        {
-            let mut rt = boxed.lock();
-            rt.save_runtime_state();
-        }
-        drop(boxed);
+    let _ = destroy_handle_safe(handle);
+}
+
+/// JNI native begin snapshot read: lock-free SPSC atomic swap protocol with RAII poison-before-release.
+/// Returns active buffer index (0..2) exclusively owned by consumer, or -1 on error/poisoned.
+#[no_mangle]
+pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeBeginSnapshotRead(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jint {
+    let Some(state) = lookup_handle(handle) else {
+        return -1;
+    };
+    if env.exception_check().unwrap_or(true) {
+        state.spsc.poisoned.store(true, Ordering::SeqCst);
+        return -1;
+    }
+    let tid = current_thread_id_u64();
+    state
+        .spsc
+        .begin_read_with_check(tid, || !env.exception_check().unwrap_or(true))
+}
+
+/// JNI native end snapshot read: releases exclusive consumer lease on the active slot.
+#[no_mangle]
+pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeEndSnapshotRead(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) {
+    if let Some(state) = lookup_handle(handle) {
+        let tid = current_thread_id_u64();
+        let _ = state.spsc.end_read(tid);
     }
 }
 
@@ -78,38 +237,42 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeTick(
     handle: jlong,
     dt: jfloat,
 ) {
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         rt.engine.tick(dt);
         rt.drain_ring_events_for_leaderboard();
     }
 }
 
 /// JNI native direct byte buffer: returns a zero-copy `java.nio.DirectByteBuffer`
-/// pointing to the permanently heap-pinned `Box<[CompanionStateSnapshot; 256]>` buffer!
+/// pointing to the permanently heap-pinned 48 KiB (3 x 16,384 bytes) triple buffer pool!
 #[no_mangle]
 pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeGetDirectBuffer(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
 ) -> jobject {
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
-        let ptr = rt.engine.snapshot_buffer.as_mut_ptr() as *mut u8;
-        let len = MAX_SNAPSHOT_SLOTS
-            * std::mem::size_of::<ghostnshell_core::snapshot::CompanionStateSnapshot>();
-        drop(rt);
+    let Some(state) = lookup_handle(handle) else {
+        return std::ptr::null_mut();
+    };
+    if state.spsc.is_poisoned() || state.spsc.lifecycle() != LIFECYCLE_OPEN {
+        return std::ptr::null_mut();
+    }
+    let (ptr, is_poisoned) = {
+        let rt = state.runtime.lock();
+        (
+            rt.engine.buffer_pool.as_ptr() as *mut u8,
+            rt.engine.is_poisoned,
+        )
+    };
+    if is_poisoned || ptr.is_null() {
+        return std::ptr::null_mut();
+    }
+    let len = crate::triple_buffer::TOTAL_POOL_SIZE_BYTES; // 49,152 bytes (48 KiB)
 
-        if ptr.is_null() || len == 0 {
-            return std::ptr::null_mut();
-        }
-
-        match env.new_direct_byte_buffer(ptr, len) {
-            Ok(buf) => buf.into_raw(),
-            Err(_) => std::ptr::null_mut(),
-        }
-    } else {
-        std::ptr::null_mut()
+    match env.new_direct_byte_buffer(ptr, len) {
+        Ok(buf) => buf.into_raw(),
+        Err(_) => std::ptr::null_mut(),
     }
 }
 
@@ -123,8 +286,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeSpawnCompanion(
     x: jfloat,
     y: jfloat,
 ) {
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         let cid = id as u32;
         rt.next_companion_id = rt.next_companion_id.max(cid.saturating_add(1));
         let shell_id = rt
@@ -153,8 +316,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeSpawnCompanionW
         .map(|s| s.into())
         .unwrap_or_default();
     let trimmed = raw_shell.trim();
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         let sid = if trimmed.is_empty() {
             "aria".to_string()
         } else {
@@ -180,8 +343,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeSpawnItem(
     x: jfloat,
     y: jfloat,
 ) {
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         let iid = id as u32;
         rt.next_item_id = rt.next_item_id.max(iid.saturating_add(1));
         rt.engine.spawn_item(iid, item_type as u8, x, y);
@@ -198,8 +361,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeHandleDrag(
     x: jfloat,
     y: jfloat,
 ) {
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         rt.engine.handle_drag(id as u32, x, y);
     }
 }
@@ -214,8 +377,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeReleaseDrag(
     vx: jfloat,
     vy: jfloat,
 ) {
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         rt.engine.release_drag(id as u32, vx, vy);
     }
 }
@@ -228,8 +391,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeSetPerformanceM
     handle: jlong,
     mode: jint,
 ) {
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         rt.custom_perf.preset_lighting_override = None;
         let (perf_mode, canonical_label) = match mode {
             0 => {
@@ -316,8 +479,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeWallJumpOff(
     push_inward_speed: jfloat,
     upward_impulse: jfloat,
 ) {
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         rt.engine
             .wall_jump_off(id as u32, push_inward_speed, upward_impulse);
     }
@@ -340,8 +503,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeExecuteRpc(
                 .unwrap_or(std::ptr::null_mut());
         }
     };
-    let resp = if let Some(arc_mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        dispatch_rpc(&raw_req, arc_mutex).unwrap_or_else(|| {
+    let resp = if let Some(state) = lookup_handle(handle) {
+        dispatch_rpc(&raw_req, &state.runtime).unwrap_or_else(|| {
             "{\"jsonrpc\":\"2.0\",\"id\":null,\"result\":{\"accepted\":true}}".to_string()
         })
     } else {
@@ -371,8 +534,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeSetAction(
     if trimmed.is_empty() {
         return JNI_FALSE;
     }
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         let cid = id as u32;
         if !rt.engine.companions.iter().any(|c| c.companion_id == cid) {
             return JNI_FALSE;
@@ -396,8 +559,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeUserGrabStart(
     id: jint,
     current_time: jdouble,
 ) {
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         rt.engine.user_grab_start(id as u32, current_time);
     }
 }
@@ -410,8 +573,8 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeUserGrabEnd(
     handle: jlong,
     id: jint,
 ) {
-    if let Some(mutex) = (handle as *const JniRuntimeHandle).as_ref() {
-        let mut rt = mutex.lock();
+    if let Some(state) = lookup_handle(handle) {
+        let mut rt = state.runtime.lock();
         rt.engine.user_grab_end(id as u32);
     }
 }
