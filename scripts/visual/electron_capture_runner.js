@@ -594,71 +594,112 @@ async function captureShellUiRigScenes(outDir, manifestEntries) {
     }
 
     // --- SCENE G: Mobile Portrait Stage + Soft Keyboard IME Safe-Bottom Lift (`mobile_stage_ime_overlay`) ---
-    await setPureStage(false, 'obsidian', true);
-    await win.webContents.executeJavaScript(`
-      (() => {
-        const rig = window.__SHELL_RIG__;
-        if (rig.inspector.drawerOpen) {
-          document.getElementById('rigDrawerToggleBtn')?.click();
-        }
-        rig.viewportMode = 'mobile_portrait';
-        rig.viewportFrameEl.dataset.viewportMode = 'mobile_portrait';
-        rig.setImeOpen(true);
-        rig.syncNow();
-      })();
-    `);
-    await sleep(320);
-    const mobileClip = await win.webContents.executeJavaScript(`
-      (() => {
-        const rig = window.__SHELL_RIG__;
-        for (const [cid, ent] of Array.from(rig.entities.entries())) {
-          ent.dom.rootEl?.remove?.();
-          ent.dom.speechHoverView?.destroy?.();
-          ent.dom.railTrayView?.destroy?.();
-          ent.dom.talkBarView?.destroy?.();
-          rig.entities.delete(cid);
-          rig.coordinator.machines.delete(cid);
-        }
-        rig.chromeLayerEl.innerHTML = '';
-        const featured = rig.assetCatalog.featured || [];
-        const m1 = featured.find((s) => s.id === 'ghostshell') || featured[0];
-        const m2 = featured.find((s) => s.id === 'orbi_pink') || featured[1] || m1;
-        const id1 = rig.spawnCompanion(m1, 0.32);
-        const id2 = rig.spawnCompanion(m2, 0.74);
-        const vp = rig.getSafeViewport();
-        const e1 = rig.entities.get(id1);
-        const e2 = rig.entities.get(id2);
-        e1.actor.scale = 0.95;
-        e1.actor.vx = 0;
-        e1.actor.y = vp.safeBottom;
-        e2.actor.scale = 0.92;
-        e2.actor.vx = 0;
-        e2.actor.y = vp.safeBottom;
-        const fsm1 = rig.coordinator.ensure(id1);
-        fsm1.openTalkBar();
-        const fsm2 = rig.coordinator.ensure(id2);
-        fsm2.pushIncomingNotification('Ping!', { manualTrigger: true, nowMs: Date.now() });
-        const inp = e1.dom.talkBarView.inputEl;
-        if (inp) {
-          inp.value = 'Check PR status on mobile';
-          inp.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        rig.syncNow();
-        const frameRect = rig.viewportFrameEl.getBoundingClientRect();
-        return {
-          x: Math.max(0, Math.round(frameRect.left - 16)),
-          y: Math.max(0, Math.round(frameRect.top - 8)),
-          width: Math.min(1360, Math.round(frameRect.width + 32)),
-          height: Math.min(860, Math.round(frameRect.height + 16)),
-        };
-      })();
-    `);
-    await sleep(360);
-    await assertRuntimeVisualInvariants(win, 'mobile_stage_ime_overlay');
-    manifestEntries.push({
-      id: 'mobile_stage_ime_overlay',
-      ...(await capturePng(win, path.join(outDir, 'mobile_stage_ime_overlay.png'), mobileClip)),
+    const mobileWin = new BrowserWindow({
+      width: 412,
+      height: 892,
+      useContentSize: true,
+      show: false,
+      frame: false,
+      backgroundColor: '#0b101d',
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        backgroundThrottling: false,
+      },
     });
+    try {
+      await mobileWin.loadURL(`http://127.0.0.1:${port}/`);
+      await mobileWin.webContents.executeJavaScript(`
+        new Promise((resolve) => {
+          const check = () => {
+            const rig = window.__SHELL_RIG__;
+            if (rig && rig.entities && rig.entities.size >= 1 && rig.assetCatalog?.featured?.length) {
+              resolve(true);
+            } else {
+              setTimeout(check, 60);
+            }
+          };
+          check();
+        });
+      `);
+      await sleep(320);
+      await mobileWin.webContents.executeJavaScript(`
+        (() => {
+          const rig = window.__SHELL_RIG__;
+          document.documentElement.setAttribute('data-theme', 'obsidian');
+          document.documentElement.style.setProperty('--dur-enter', '1ms');
+          document.documentElement.style.setProperty('--dur-exit', '1ms');
+          document.documentElement.style.setProperty('--dur-morph', '1ms');
+          document.documentElement.style.setProperty('--stagger-step', '0ms');
+          if (rig.inspector.drawerOpen) {
+            document.getElementById('rigDrawerToggleBtn')?.click();
+          }
+          if (!rig.inspector.pureStageMode) {
+            document.getElementById('rigPureStageBtn')?.click();
+          }
+          rig.toastStackEl.innerHTML = '';
+          rig.setDoNotDisturb(false, false);
+          rig.setHideChatBubble(false, false);
+          rig.setHoverModalEnabled(true, false);
+          rig.setChatMessageFrequency(0, false);
+          rig.viewportMode = 'mobile_portrait';
+          rig.viewportFrameEl.dataset.viewportMode = 'mobile_portrait';
+          rig.viewportFrameEl.style.width = '100vw';
+          rig.viewportFrameEl.style.height = '100vh';
+          rig.viewportFrameEl.style.maxHeight = 'none';
+          rig.viewportFrameEl.style.margin = '0';
+          rig.viewportFrameEl.style.borderRadius = '0';
+          rig.setImeOpen(true);
+
+          for (const [cid, ent] of Array.from(rig.entities.entries())) {
+            ent.dom.rootEl?.remove?.();
+            ent.dom.speechHoverView?.destroy?.();
+            ent.dom.railTrayView?.destroy?.();
+            ent.dom.talkBarView?.destroy?.();
+            rig.entities.delete(cid);
+            rig.coordinator.machines.delete(cid);
+          }
+          rig.chromeLayerEl.innerHTML = '';
+          const featured = rig.assetCatalog.featured || [];
+          const m1 = featured.find((s) => s.id === 'ghostshell') || featured[0];
+          const m2 = featured.find((s) => s.id === 'orbi_pink') || featured[1] || m1;
+          const id1 = rig.spawnCompanion(m1, 0.32);
+          const id2 = rig.spawnCompanion(m2, 0.74);
+          const vp = rig.getSafeViewport();
+          const e1 = rig.entities.get(id1);
+          const e2 = rig.entities.get(id2);
+          e1.actor.scale = 0.95;
+          e1.actor.vx = 0;
+          e1.actor.y = vp.safeBottom;
+          e2.actor.scale = 0.92;
+          e2.actor.vx = 0;
+          e2.actor.y = vp.safeBottom;
+          const fsm1 = rig.coordinator.ensure(id1);
+          fsm1.openTalkBar();
+          const fsm2 = rig.coordinator.ensure(id2);
+          fsm2.pushIncomingNotification('Ping!', { manualTrigger: true, nowMs: Date.now() });
+          const inp = e1.dom.talkBarView.inputEl;
+          if (inp) {
+            inp.value = 'Check PR status on mobile';
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          rig.syncNow();
+          return new Promise((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
+          });
+        })();
+      `);
+      await sleep(360);
+      await assertRuntimeVisualInvariants(mobileWin, 'mobile_stage_ime_overlay');
+      manifestEntries.push({
+        id: 'mobile_stage_ime_overlay',
+        ...(await capturePng(mobileWin, path.join(outDir, 'mobile_stage_ime_overlay.png'))),
+      });
+    } finally {
+      if (!mobileWin.isDestroyed()) mobileWin.destroy();
+    }
   } finally {
     if (!win.isDestroyed()) win.destroy();
     if (typeof srv.closeRig === 'function') await srv.closeRig();

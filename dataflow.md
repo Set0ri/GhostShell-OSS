@@ -1061,5 +1061,14 @@ GhostShell 2.0 includes a deterministic, broadcast-quality video rendering suite
   2. *Video 2: Multi-Shell Swarm & Social Dynamics* (20.0s, 1200 frames): Multi-spawn, 160px spatial hash locomotion, treat foraging dash, pair emotes (wand duel, hex kiss), 16-shell synchronized parade.
   3. *Video 3: Side-by-Side Base vs Transformed Animation* (16.0s, 960 frames): Strictly enforces AGENTS.md Rule 3 / Plan v3.5 invariant by displaying unmodified raw base zero-motion animation (with cryptographic SHA-256 verification badge) directly alongside 5-zone secondary-motion transformed animation.
 
+---
+
+## 18. GhostShell 2.0 Mobile UI Overhaul (Council Loop Architecture)
+
+- **Unified Navigation (`GhostMobileShellScaffold.kt` & `GhostOverlayService.kt`)**: Consolidates 8 tabs into a 5-tab `FloatingBottomDock` (`Stage`, `Wardrobe`, `Chat`, `Lab`, `Hub`) backed by `HubSubSection`, hiding automatically via `WindowInsets.ime.getBottom(density) > 48.dp`. Tracks deployment through `OverlayPhase` with a `5_000ms` timeout watchdog, `ON_RESUME` reconciliation, `BackHandler` stack navigation, single-owner edge-to-edge insets (`enableEdgeToEdge()`), and reactive `GhostOverlayService.activeFlow`.
+- **WCAG Typography & Formatters (`MobileUiFormatters.kt`, `LiquidGlassTheme.kt`)**: Replaces raw slugs and `_24fps` suffixes with curated companion titles, compact download tiers, and humanized settings labels (`Unread Badge`, `Speech Cloud`, `Silent`, `Max FPS`, `Max Visuals`), validated across all 8 themes and API 29 opacity fallbacks (`effectiveCardColor`, `RadialAuraBackdrop` `0.14f` cap, `>= 4.5:1` contrast).
+- **Bento Wardrobe, Chat & Unified Lab (`WardrobeStoreScreen.kt`, `ChatHistoryScreen.kt`, `LabScreen.kt`, `LabStudioScreen.kt`, `SettingsCascadeScreen.kt`, `DualTrackPreviewCard.kt`)**: Eliminates nested vertical scrolling via a single `LazyVerticalGrid(2)` (`ActiveSquadRibbon`, 1-tap `engine.despawn_companion` recall, inline dossier), adds a two-row Spend Comfort Ring header (`ai.get_hub_state`, `onOpenBudget`) and `44dp+` targets in Chat, embeds `LabScreen(scrollable = false)` with `DualTrackPreviewCard` (`private SecondaryMotionTrackBCanvas`, SHA-256 bit-identical base frame verification), and adopts wrapping `GlassFlowPillGroup` selectors across Cascade.
+
+
 
 

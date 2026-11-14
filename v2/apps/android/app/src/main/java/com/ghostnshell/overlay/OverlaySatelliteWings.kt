@@ -449,10 +449,10 @@ class OverlaySpeechBubbleController(
 
         val contentColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            val padStart = (13 * dp).toInt()
-            val padTop = (10 * dp).toInt()
-            val padEnd = (28 * dp).toInt()
-            val padBottom = (30 * dp).toInt()
+            val padStart = (14 * dp).toInt()
+            val padTop = (12 * dp).toInt()
+            val padEnd = (42 * dp).toInt()
+            val padBottom = (40 * dp).toInt()
             setPadding(padStart, padTop, padEnd, padBottom)
         }
 
@@ -487,13 +487,13 @@ class OverlaySpeechBubbleController(
             setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.CLOSE, Color.rgb(148, 163, 184), (11 * dp).toInt()))
         }
         closeButton = FrameLayout(context).apply {
-            val sz = (20 * dp).toInt()
+            val sz = (36 * dp).toInt()
             layoutParams = FrameLayout.LayoutParams(sz, sz, Gravity.TOP or Gravity.END).apply {
-                topMargin = (6 * dp).toInt()
-                marginEnd = (6 * dp).toInt()
+                topMargin = (4 * dp).toInt()
+                marginEnd = (4 * dp).toInt()
             }
             background = null
-            addView(closeIconView, FrameLayout.LayoutParams((11 * dp).toInt(), (11 * dp).toInt(), Gravity.CENTER))
+            addView(closeIconView, FrameLayout.LayoutParams((12 * dp).toInt(), (12 * dp).toInt(), Gravity.CENTER))
             setOnHoverListener { v, ev ->
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_HOVER_ENTER -> v.background = OverlayVectorIcons.circleBackground(Color.argb(46, 255, 255, 255))
@@ -521,15 +521,15 @@ class OverlaySpeechBubbleController(
         replyButton = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = (23 * dp).toInt()
-            minimumWidth = (23 * dp).toInt()
+            minimumHeight = (32 * dp).toInt()
+            minimumWidth = (36 * dp).toInt()
             background = OverlayVectorIcons.glassCardBackground(Color.argb(42, 255, 255, 255), 999f)
-            val ph = (5 * dp).toInt()
-            val pv = (4 * dp).toInt()
+            val ph = (10 * dp).toInt()
+            val pv = (6 * dp).toInt()
             setPadding(ph, pv, ph, pv)
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                (23 * dp).toInt(),
+                (32 * dp).toInt(),
                 Gravity.BOTTOM or Gravity.END,
             ).apply {
                 bottomMargin = (6 * dp).toInt()

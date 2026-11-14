@@ -193,6 +193,27 @@ def build_gallery(
         entries.append(meta)
         print(f"  [mob ] {dst_name:36s} {meta['width']:4d}x{meta['height']:<4d} {meta['bytes']/1024:6.1f} KB")
 
+    seen_files = {item["file"] for item in entries}
+    for existing in sorted(gallery_dir.iterdir()):
+        if existing.suffix.lower() in {".webp", ".gif"} and existing.name not in seen_files:
+            with Image.open(existing) as im:
+                im.load()
+                w, h = im.size
+                stddev = compute_rgb_stddev(im)
+                n_frames = getattr(im, "n_frames", 1)
+            meta_existing: dict[str, Any] = {
+                "file": existing.name,
+                "format": existing.suffix.lstrip(".").lower(),
+                "width": w,
+                "height": h,
+                "bytes": existing.stat().st_size,
+                "rgb_stddev": round(stddev, 2),
+                "sha256": sha256_file(existing),
+            }
+            if meta_existing["format"] == "gif":
+                meta_existing["frames"] = n_frames
+            entries.append(meta_existing)
+
     entries.sort(key=lambda item: item["file"])
     total_bytes = sum(item["bytes"] for item in entries)
     if total_bytes > MAX_TOTAL_GALLERY_BYTES:

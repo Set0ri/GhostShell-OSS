@@ -66,13 +66,14 @@ import com.ghostnshell.ui.AiHubBudgetScreen
 import com.ghostnshell.ui.ChatHistoryScreen
 import com.ghostnshell.ui.GhostGlassPalette
 import com.ghostnshell.ui.GhostLiquidGlassTheme
+import com.ghostnshell.ui.GhostMobileShellScaffold
+import com.ghostnshell.ui.GhostMobileTab
 import com.ghostnshell.ui.GhostThemeSpec
 import com.ghostnshell.ui.GlassPillButton
 import com.ghostnshell.ui.HD2DStageCatalog
+import com.ghostnshell.ui.HubSubSection
 import com.ghostnshell.ui.LiquidGlassCard
 import com.ghostnshell.ui.LocalGhostTheme
-import com.ghostnshell.ui.SettingsCascadeScreen
-import com.ghostnshell.ui.WardrobeStoreScreen
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
@@ -359,25 +360,23 @@ class GhostNShellVisualScreenshotTest {
         NativeEngine.spawnCompanion(h, 2, 740f, 1960f, "vesper")
 
         composeTestRule.setContent {
-            GhostNShellMobileStudioFrame(
-                themeName = "Obsidian",
-                selectedTabIndex = 2,
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    ShippedOriginalsStageStrip()
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        WardrobeStoreScreen(engineHandle = h)
-                    }
-                }
+            GhostLiquidGlassTheme(themeName = "Obsidian") {
+                GhostMobileShellScaffold(
+                    engineHandle = h,
+                    activeThemeName = "Obsidian",
+                    onThemeChanged = {},
+                    activeTab = GhostMobileTab.WARDROBE,
+                    onSelectTab = {},
+                    hubSubSection = HubSubSection.CASCADE,
+                    onSelectHubSubSection = {},
+                )
             }
         }
 
         composeTestRule.mainClock.advanceTimeBy(300L)
         composeTestRule.waitForIdle()
-        composeTestRule.onNode(hasScrollToKeyAction()).performScrollToKey("ghostshell")
-        composeTestRule.mainClock.advanceTimeBy(250L)
-        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Wardrobe").assertExists()
+        composeTestRule.onNodeWithText("Stage").assertExists()
 
         captureAndAssertRoborazziPng("mobile_v2_hub_wardrobe.png")
     }
@@ -400,20 +399,23 @@ class GhostNShellVisualScreenshotTest {
         )
 
         composeTestRule.setContent {
-            GhostNShellMobileStudioFrame(
-                themeName = "Obsidian",
-                selectedTabIndex = 5,
-            ) {
-                SettingsCascadeScreen(
+            GhostLiquidGlassTheme(themeName = "Obsidian") {
+                GhostMobileShellScaffold(
                     engineHandle = h,
                     activeThemeName = "Obsidian",
+                    onThemeChanged = {},
+                    activeTab = GhostMobileTab.HUB,
+                    onSelectTab = {},
+                    hubSubSection = HubSubSection.CASCADE,
+                    onSelectHubSubSection = {},
                 )
             }
         }
 
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Microphone Voice Dictation").performScrollTo()
+        composeTestRule.onNodeWithText("Download Gemma 2B").performScrollTo()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Hub").assertExists()
 
         captureAndAssertRoborazziPng("mobile_v2_settings.png")
     }
@@ -442,26 +444,16 @@ class GhostNShellVisualScreenshotTest {
         )
 
         composeTestRule.setContent {
-            GhostNShellMobileStudioFrame(
-                themeName = "Obsidian",
-                selectedTabIndex = 1,
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .weight(0.58f)
-                            .fillMaxWidth(),
-                    ) {
-                        ChatHistoryScreen(engineHandle = h)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(0.42f)
-                            .fillMaxWidth(),
-                    ) {
-                        AiHubBudgetScreen(engineHandle = h)
-                    }
-                }
+            GhostLiquidGlassTheme(themeName = "Obsidian") {
+                GhostMobileShellScaffold(
+                    engineHandle = h,
+                    activeThemeName = "Obsidian",
+                    onThemeChanged = {},
+                    activeTab = GhostMobileTab.CHAT,
+                    onSelectTab = {},
+                    hubSubSection = HubSubSection.BUDGET,
+                    onSelectHubSubSection = {},
+                )
             }
         }
 
@@ -471,13 +463,14 @@ class GhostNShellVisualScreenshotTest {
             composeTestRule.mainClock.advanceTimeBy(100L)
             val loadedChat = composeTestRule.onAllNodesWithText("All 14 Rust", substring = true).fetchSemanticsNodes().isNotEmpty() ||
                 composeTestRule.onAllNodesWithText("Check CI status", substring = true).fetchSemanticsNodes().isNotEmpty()
-            val loadedBudget = composeTestRule.onAllNodesWithText("Spent: $2.4000", substring = true).fetchSemanticsNodes().isNotEmpty()
+            val loadedBudget = composeTestRule.onAllNodesWithText("Spent: \$2.40", substring = true).fetchSemanticsNodes().isNotEmpty()
             if (loadedChat && loadedBudget) break
             Thread.sleep(30L)
         }
-        composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        composeTestRule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(1)
         composeTestRule.mainClock.advanceTimeBy(250L)
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Chat").assertExists()
 
         captureAndAssertRoborazziPng("mobile_v2_chat_and_budget.png")
     }
@@ -506,7 +499,7 @@ class GhostNShellVisualScreenshotTest {
             "ui.companion_control",
             mapOf("companion_id" to cid2, "command" to "set_size", "size_scale" to 0.72),
         )
-        NativeEngine.spawnItem(h, 1, 0, 560f, 1730f)
+        NativeEngine.spawnItem(h, 1, 0, 520f, 1520f)
         NativeEngine.tick(h, 1f / 60f)
 
         composeTestRule.setContent {
@@ -582,6 +575,14 @@ class GhostNShellVisualScreenshotTest {
                             showReplyPill = true,
                         )
                         speechBubble.setReplyPillExpanded(true)
+                        speechBubble.configurePlacement(
+                            bubbleLeftPx = (22 * dp).toInt(),
+                            bubbleWidthPx = (232 * dp).toInt(),
+                            mascotCenterXPx = 250f,
+                            showBeak = true,
+                            flippedBelow = false,
+                            showReplyPill = true,
+                        )
                         rootCanvas.addView(
                             speechBubble.root,
                             FrameLayout.LayoutParams(

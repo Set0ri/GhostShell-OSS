@@ -36,6 +36,8 @@ import com.ghostnshell.engine.optStr
 import com.ghostnshell.engine.str
 import com.ghostnshell.sensory.AndroidSensoryController
 import com.ghostnshell.ui.GhostThemeSpec
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.pow
@@ -1449,8 +1451,14 @@ class GhostOverlayService : Service() {
         const val ACTION_ATTACHMENT_READY = "com.ghostnshell.overlay.ACTION_ATTACHMENT_READY"
         const val EXTRA_PICK_ATTACHMENT = "com.ghostnshell.overlay.PICK_ATTACHMENT"
 
-        @Volatile
-        var isActive: Boolean = false
+        private val _activeFlow = MutableStateFlow(false)
+        val activeFlow: StateFlow<Boolean> get() = _activeFlow
+
+        var isActive: Boolean
+            get() = _activeFlow.value
+            set(value) {
+                _activeFlow.value = value
+            }
 
         @Volatile
         internal var activeInstance: GhostOverlayService? = null

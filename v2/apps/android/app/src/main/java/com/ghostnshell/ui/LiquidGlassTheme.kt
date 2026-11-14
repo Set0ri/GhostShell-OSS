@@ -15,8 +15,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -54,9 +58,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.max
 
 /**
  * 8 Canonical Liquid-Glass Themes (`Obsidian`, `GoogleLight`, `Aurora`, `Sakura`, `Solaris`, `Cyber`, `Catppuccin`, `DarkGlass`)
@@ -75,10 +81,22 @@ data class GhostThemeSpec(
     val ambientGlowA: Color,
     val ambientGlowB: Color,
     val isLight: Boolean = false,
-    val textPrimary: Color = Color(0xFFF1F5F9),
-    val textSecondary: Color = Color(0xFF94A3B8),
-    val textMuted: Color = Color(0xFF64748B),
+    val textPrimary: Color = Color(0xFFF8FAFC),
+    val textSecondary: Color = Color(0xFFCBD5E1),
+    val textMuted: Color = Color(0xFFA3B3C6),
 ) {
+    fun effectiveCardColor(
+        elevated: Boolean = false,
+        apiLevel: Int = Build.VERSION.SDK_INT,
+    ): Color {
+        val base = if (elevated) cardElevated else cardTranslucent
+        return if (isLight || apiLevel < Build.VERSION_CODES.S) {
+            base.copy(alpha = max(base.alpha, 0.94f))
+        } else {
+            base
+        }
+    }
+
     companion object {
         val Obsidian = GhostThemeSpec(
             name = "Obsidian",
@@ -95,8 +113,8 @@ data class GhostThemeSpec(
         val GoogleLight = GhostThemeSpec(
             name = "GoogleLight",
             bgDeep = Color(0xFFEEF2F8),
-            cardTranslucent = Color(0xF2FFFFFF),
-            cardElevated = Color(0xFFFFFFFF),
+            cardTranslucent = Color(0xF5FFFFFF),
+            cardElevated = Color(0xFFE8EEF7),
             stageWellSolid = Color(0xFFE2E8F4),
             stageInsetShadowColor = Color(0x1F0F172A),
             accentPrimary = Color(0xFF1A73E8),
@@ -105,8 +123,8 @@ data class GhostThemeSpec(
             ambientGlowB = Color(0x2214B8A6),
             isLight = true,
             textPrimary = Color(0xFF0F172A),
-            textSecondary = Color(0xFF475569),
-            textMuted = Color(0xFF64748B),
+            textSecondary = Color(0xFF334155),
+            textMuted = Color(0xFF475569),
         )
         val Aurora = GhostThemeSpec(
             name = "Aurora",
@@ -294,20 +312,29 @@ fun GhostLiquidGlassTheme(
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
     containerColorOverride: Color? = null,
+    elevated: Boolean = false,
+    cornerRadius: Dp = 22.dp,
+    contentPadding: Dp = 16.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val theme = LocalGhostTheme.current
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(cornerRadius)
     val sheenColors = if (theme.isLight) {
         listOf(Color(0x66FFFFFF), Color(0x18FFFFFF))
     } else {
         listOf(Color(0x1AFFFFFF), Color(0x05FFFFFF))
     }
+    val shadowElevation = when {
+        elevated && theme.isLight -> 14.dp
+        elevated -> 22.dp
+        theme.isLight -> 10.dp
+        else -> 18.dp
+    }
     Surface(
-        modifier = modifier.shadow(elevation = if (theme.isLight) 10.dp else 18.dp, shape = shape, clip = false),
+        modifier = modifier.shadow(elevation = shadowElevation, shape = shape, clip = false),
         shape = shape,
-        color = containerColorOverride ?: theme.cardTranslucent,
-        tonalElevation = 8.dp,
+        color = containerColorOverride ?: theme.effectiveCardColor(elevated = elevated),
+        tonalElevation = if (elevated) 12.dp else 8.dp,
     ) {
         Box {
             Box(
@@ -316,7 +343,7 @@ fun LiquidGlassCard(
                     .liquidGlassBlur(24.dp)
                     .background(Brush.verticalGradient(colors = sheenColors)),
             )
-            Box(modifier = Modifier.padding(16.dp), content = content)
+            Box(modifier = Modifier.padding(contentPadding), content = content)
         }
     }
 }
@@ -393,7 +420,7 @@ fun GlassToggleSwitch(
 ) {
     val theme = LocalGhostTheme.current
     val trackColor by animateColorAsState(
-        targetValue = if (checked) theme.accentPrimary.copy(alpha = 0.88f) else theme.cardElevated,
+        targetValue = if (checked) theme.accentPrimary.copy(alpha = 0.88f) else theme.effectiveCardColor(elevated = true),
         label = "glassSwitchTrack",
     )
     val thumbOffset by animateDpAsState(
@@ -407,26 +434,32 @@ fun GlassToggleSwitch(
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .width(50.dp)
-            .height(28.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(trackColor)
+            .defaultMinSize(minWidth = 50.dp, minHeight = 48.dp)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Switch,
                 onClick = { onCheckedChange(!checked) },
             ),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
-                .size(22.dp)
-                .shadow(elevation = 8.dp, shape = CircleShape, clip = false)
-                .clip(CircleShape)
-                .background(if (checked) Color(0xFFFFFFFF) else theme.textSecondary),
-        )
+                .width(50.dp)
+                .height(28.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(trackColor),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .size(22.dp)
+                    .shadow(elevation = 8.dp, shape = CircleShape, clip = false)
+                    .clip(CircleShape)
+                    .background(if (checked) Color(0xFFFFFFFF) else theme.textSecondary),
+            )
+        }
     }
 }
 
@@ -516,13 +549,15 @@ fun GlassPillButton(
     icon: ImageVector? = null,
     selected: Boolean = false,
     enabled: Boolean = true,
+    compact: Boolean = false,
 ) {
     val theme = LocalGhostTheme.current
+    val cardBase = theme.effectiveCardColor(elevated = true)
     val bg by animateColorAsState(
         targetValue = when {
-            !enabled -> theme.cardElevated.copy(alpha = 0.38f)
+            !enabled -> cardBase.copy(alpha = 0.42f)
             selected -> theme.accentPrimary
-            else -> theme.cardElevated
+            else -> cardBase
         },
         label = "pillBg",
     )
@@ -534,6 +569,7 @@ fun GlassPillButton(
     val shape = RoundedCornerShape(999.dp)
     Surface(
         modifier = modifier
+            .defaultMinSize(minHeight = if (compact) 36.dp else 48.dp)
             .shadow(if (selected) 10.dp else 4.dp, shape, clip = false)
             .clip(shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
@@ -541,7 +577,10 @@ fun GlassPillButton(
         color = bg,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.padding(
+                horizontal = if (compact) 12.dp else 14.dp,
+                vertical = if (compact) 6.dp else 10.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -549,7 +588,14 @@ fun GlassPillButton(
                 Icon(imageVector = icon, contentDescription = text, tint = fg, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
             }
-            Text(text = text, color = fg, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+            Text(
+                text = text,
+                color = fg,
+                fontSize = if (compact) 12.sp else 12.5.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -563,6 +609,7 @@ fun GlassTextField(
     singleLine: Boolean = true,
 ) {
     val theme = LocalGhostTheme.current
+    val container = theme.effectiveCardColor(elevated = true)
     TextField(
         value = value,
         onValueChange = onValueChange,
@@ -570,9 +617,9 @@ fun GlassTextField(
         singleLine = singleLine,
         shape = RoundedCornerShape(14.dp),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = theme.cardElevated,
-            unfocusedContainerColor = theme.cardElevated,
-            disabledContainerColor = theme.cardTranslucent,
+            focusedContainerColor = container,
+            unfocusedContainerColor = container,
+            disabledContainerColor = theme.effectiveCardColor(elevated = false),
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
@@ -582,4 +629,131 @@ fun GlassTextField(
         ),
         modifier = modifier,
     )
+}
+
+/**
+ * Dual-lobe radial ambient aura over [GhostThemeSpec.bgDeep] capped at `0.14f` alpha
+ * so foreground text contrast remains cleanly above WCAG 2.1 AA (4.5:1) across all 8 themes.
+ */
+@Composable
+fun RadialAuraBackdrop(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val theme = LocalGhostTheme.current
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(theme.bgDeep),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val topCenter = Offset(size.width * 0.18f, size.height * 0.14f)
+            val topRadius = max(size.width, size.height) * 0.65f
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(theme.ambientGlowA.copy(alpha = 0.14f), Color.Transparent),
+                    center = topCenter,
+                    radius = topRadius,
+                ),
+            )
+            val bottomCenter = Offset(size.width * 0.85f, size.height * 0.86f)
+            val bottomRadius = max(size.width, size.height) * 0.60f
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(theme.ambientGlowB.copy(alpha = 0.12f), Color.Transparent),
+                    center = bottomCenter,
+                    radius = bottomRadius,
+                ),
+            )
+        }
+        content()
+    }
+}
+
+/**
+ * Borderless segmented selector bar (`Companions` vs `Modular Store`, etc.)
+ * with elevated pill active state and `44.dp` comfortable tap height.
+ */
+@Composable
+fun GlassSegmentedRow(
+    options: List<Pair<String, String>>,
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val theme = LocalGhostTheme.current
+    val outerShape = RoundedCornerShape(18.dp)
+    val pillShape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(4.dp, outerShape, clip = false)
+            .clip(outerShape)
+            .background(theme.effectiveCardColor(elevated = false))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEach { (key, label) ->
+            val selected = key == selectedKey
+            val segBg by animateColorAsState(
+                targetValue = if (selected) theme.accentPrimary else Color.Transparent,
+                label = "segBg_$key",
+            )
+            val segFg = if (selected) {
+                if (theme.isLight) Color.White else Color(0xFF070B14)
+            } else {
+                theme.textSecondary
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 40.dp)
+                    .shadow(if (selected) 6.dp else 0.dp, pillShape, clip = false)
+                    .clip(pillShape)
+                    .background(segBg)
+                    .clickable(role = Role.Button, onClick = { onSelect(key) })
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    color = segFg,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Wrapping multi-row pill selector (`FlowRow`) that replaces horizontally-clipped pill strips
+ * so all options stay visible on narrow portrait viewports.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GlassFlowPillGroup(
+    options: List<Pair<String, String>>,
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = true,
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { (key, label) ->
+            GlassPillButton(
+                text = label,
+                selected = key == selectedKey,
+                onClick = { onSelect(key) },
+                compact = compact,
+            )
+        }
+    }
 }

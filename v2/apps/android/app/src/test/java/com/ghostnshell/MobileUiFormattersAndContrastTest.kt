@@ -1,0 +1,125 @@
+package com.ghostnshell
+
+import com.ghostnshell.engine.ShellCatalogData
+import com.ghostnshell.ui.GhostThemeSpec
+import com.ghostnshell.ui.MobileUiFormatters
+import com.ghostnshell.ui.buildCanonicalFixtureCelBytes
+import com.ghostnshell.ui.sha256Hex
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MobileUiFormattersAndContrastTest {
+
+    @Test
+    fun testAllCanonical50ShellsFormatCleanly() {
+        val shells = ShellCatalogData.createCanonical52()
+        assertEquals("Expected 50 canonical shipped shells", 50, shells.size)
+        for (shell in shells) {
+            val model = MobileUiFormatters.formatShellDisplay(
+                id = shell.id,
+                rawName = shell.name,
+                category = shell.category,
+                downloads = shell.downloadCount,
+            )
+            assertTrue("cleanTitle blank for ${shell.id}", model.cleanTitle.isNotBlank())
+            assertTrue("personaSubtitle blank for ${shell.id}", model.personaSubtitle.isNotBlank())
+            assertTrue("categoryBadge blank for ${shell.id}", model.categoryBadge.isNotBlank())
+            assertTrue("downloadsCompact blank for ${shell.id}", model.downloadsCompact.isNotBlank())
+            assertFalse(
+                "cleanTitle should strip 24fps token for ${shell.id}: '${model.cleanTitle}'",
+                model.cleanTitle.contains("24fps", ignoreCase = true),
+            )
+            assertFalse(
+                "personaSubtitle should strip 24fps token for ${shell.id}: '${model.personaSubtitle}'",
+                model.personaSubtitle.contains("24fps", ignoreCase = true),
+            )
+        }
+
+        val draco = MobileUiFormatters.formatShellDisplay("draco_24fps", "Draco (Female) 24fps", "Anime", 420_000L)
+        assertEquals("Draco Malfoy", draco.cleanTitle)
+        assertEquals("Slytherin Heiress", draco.personaSubtitle)
+        assertEquals("24 FPS", draco.fpsBadge)
+        assertEquals("420K", draco.downloadsCompact)
+
+        val unknown = MobileUiFormatters.formatShellDisplay("custom_ninja_24fps", "", "", 1_500L)
+        assertEquals("Custom Ninja", unknown.cleanTitle)
+        assertEquals("Core", unknown.categoryBadge)
+        assertEquals("1.5K", unknown.downloadsCompact)
+        assertEquals("24 FPS", unknown.fpsBadge)
+    }
+
+    @Test
+    fun testCompactCountsAcrossMagnitudeTiers() {
+        assertEquals("0", MobileUiFormatters.compactCount(0L))
+        assertEquals("950", MobileUiFormatters.compactCount(950L))
+        assertEquals("1.5K", MobileUiFormatters.compactCount(1_500L))
+        assertEquals("10K", MobileUiFormatters.compactCount(10_000L))
+        assertEquals("388K", MobileUiFormatters.compactCount(388_000L))
+        assertEquals("1.3M", MobileUiFormatters.compactCount(1_250_000L))
+        assertEquals("Unread Badge", MobileUiFormatters.humanizeDisplayMode("NotificationBubble"))
+        assertEquals("Max FPS", MobileUiFormatters.humanizePerfMode("HighestPerformance"))
+        assertEquals("Max Visuals", MobileUiFormatters.humanizePerfMode("HighestQuality"))
+    }
+
+    @Test
+    fun testWcagContrastAcrossAll8ThemesAndApi29Fallback() {
+        assertEquals("Expected 8 canonical themes", 8, GhostThemeSpec.ALL_THEMES.size)
+        for (theme in GhostThemeSpec.ALL_THEMES) {
+            val worstGlowBackdrop = MobileUiFormatters.alphaComposite(
+                theme.ambientGlowA.copy(alpha = 0.14f),
+                theme.bgDeep,
+            )
+            val surfaceCases = listOf(
+                "bgDeep" to (androidx.compose.ui.graphics.Color.Transparent to theme.bgDeep),
+                "glowBackdrop" to (androidx.compose.ui.graphics.Color.Transparent to worstGlowBackdrop),
+                "cardTranslucent" to (theme.cardTranslucent to worstGlowBackdrop),
+                "cardElevated" to (theme.cardElevated to worstGlowBackdrop),
+                "api29CardTranslucent" to (theme.effectiveCardColor(elevated = false, apiLevel = 29) to worstGlowBackdrop),
+                "api29CardElevated" to (theme.effectiveCardColor(elevated = true, apiLevel = 29) to worstGlowBackdrop),
+            )
+            for ((label, pair) in surfaceCases) {
+                val (surface, backdrop) = pair
+                val primaryRatio = MobileUiFormatters.computeContrastRatio(theme.textPrimary, surface, backdrop)
+                val secondaryRatio = MobileUiFormatters.computeContrastRatio(theme.textSecondary, surface, backdrop)
+                assertTrue(
+                    "${theme.name} [$label] textPrimary contrast $primaryRatio < 4.5",
+                    primaryRatio >= 4.5,
+                )
+                assertTrue(
+                    "${theme.name} [$label] textSecondary contrast $secondaryRatio < 4.5",
+                    secondaryRatio >= 4.5,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun testDualTrackCanonicalFixtureBitIdentityAndEncapsulation() {
+        val celA = buildCanonicalFixtureCelBytes()
+        val celB = buildCanonicalFixtureCelBytes()
+        val digestA = sha256Hex(celA)
+        val digestB = sha256Hex(celB)
+        assertEquals(64, digestA.length)
+        assertEquals(digestA, digestB)
+
+        val tampered = celA.copyOf()
+        tampered[128] = (tampered[128].toInt() xor 0xFF).toByte()
+        assertNotEquals(digestA, sha256Hex(tampered))
+
+        val dualTrackFile = listOf(
+            File("src/main/java/com/ghostnshell/ui/DualTrackPreviewCard.kt"),
+            File("app/src/main/java/com/ghostnshell/ui/DualTrackPreviewCard.kt"),
+            File("v2/apps/android/app/src/main/java/com/ghostnshell/ui/DualTrackPreviewCard.kt"),
+        ).firstOrNull { it.isFile }
+        assertTrue("DualTrackPreviewCard.kt must exist for encapsulation check", dualTrackFile != null)
+        val src = dualTrackFile!!.readText()
+        assertTrue(
+            "SecondaryMotionTrackBCanvas must stay strictly private inside DualTrackPreviewCard.kt",
+            src.contains("private fun SecondaryMotionTrackBCanvas"),
+        )
+    }
+}

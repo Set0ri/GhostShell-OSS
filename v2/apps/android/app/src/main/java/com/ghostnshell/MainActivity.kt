@@ -9,63 +9,29 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import com.ghostnshell.ui.GhostShellVectorPaths
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.Checkroom
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.ghostnshell.engine.str
 import com.ghostnshell.overlay.GhostOverlayService
 import com.ghostnshell.sensory.AndroidSensoryController
 import com.ghostnshell.sensory.CrashDiagnosticStore
-import com.ghostnshell.ui.AiHubBudgetScreen
-import com.ghostnshell.ui.ChatHistoryScreen
-import com.ghostnshell.ui.GhostGlassPalette
 import com.ghostnshell.ui.GhostLiquidGlassTheme
+import com.ghostnshell.ui.GhostMobileShellScaffold
+import com.ghostnshell.ui.GhostMobileTab
+import com.ghostnshell.ui.GhostShellVectorPaths
 import com.ghostnshell.ui.GhostThemeBus
 import com.ghostnshell.ui.GhostThemeSpec
-import com.ghostnshell.ui.GlassPillButton
-import com.ghostnshell.ui.LabStudioScreen
-import com.ghostnshell.ui.OnboardingScreen
-import com.ghostnshell.ui.SettingsCascadeScreen
-import com.ghostnshell.ui.StageObserverScreen
-import com.ghostnshell.ui.SwarmBehaviorScreen
-import com.ghostnshell.ui.WardrobeStoreScreen
+import com.ghostnshell.ui.HubSubSection
 import java.util.Base64
 
 class MainActivity : ComponentActivity() {
@@ -73,7 +39,8 @@ class MainActivity : ComponentActivity() {
     private var engineHandle: Long = 0L
     private lateinit var sensory: AndroidSensoryController
 
-    private var activeTab by mutableIntStateOf(0)
+    private var activeTab by mutableStateOf(GhostMobileTab.STAGE)
+    private var hubSubSection by mutableStateOf(HubSubSection.CASCADE)
     private var activeThemeName by mutableStateOf("Obsidian")
     private val themeBusListener: (String) -> Unit = { updated ->
         runOnUiThread {
@@ -147,6 +114,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         CrashDiagnosticStore.install(applicationContext)
         val dm = resources.displayMetrics
@@ -167,170 +135,85 @@ class MainActivity : ComponentActivity() {
             contentPickerLauncher.launch("image/*")
         }
 
-        val navTabs = listOf(
-            "Stage" to Icons.Rounded.Layers,
-            "Chat" to Icons.Rounded.ChatBubble,
-            "Wardrobe" to Icons.Rounded.Checkroom,
-            "AI Hub" to Icons.Rounded.Savings,
-            "Swarm" to Icons.Rounded.Groups,
-            "Cascade" to Icons.Rounded.Tune,
-            "Studio" to Icons.Rounded.AutoAwesome,
-            "Onboard" to Icons.Rounded.Memory,
-        )
-
         setContent {
             GhostLiquidGlassTheme(themeName = activeThemeName) {
-                val spec = GhostThemeSpec.byName(activeThemeName)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(spec.bgDeep, spec.ambientGlowA.copy(alpha = 0.22f), spec.bgDeep),
-                            ),
-                        )
-                        .statusBarsPadding(),
-                ) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                GhostShellBrandBadge(modifier = Modifier.size(34.dp))
-                                Column {
-                                    Text(
-                                        text = "GhostShell",
-                                        color = GhostGlassPalette.TextPrimary,
-                                        fontSize = 19.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Text(
-                                        text = "Liquid-Glass Mobile Companion Studio  |  $activeThemeName",
-                                        color = GhostGlassPalette.TextSecondary,
-                                        fontSize = 11.5.sp,
-                                    )
-                                }
-                            }
+                GhostMobileShellScaffold(
+                    engineHandle = engineHandle,
+                    activeThemeName = activeThemeName,
+                    onThemeChanged = { activeThemeName = it },
+                    activeTab = activeTab,
+                    onSelectTab = { activeTab = it },
+                    hubSubSection = hubSubSection,
+                    onSelectHubSubSection = { hubSubSection = it },
+                    onMicTrigger = { cb ->
+                        if (hasMicPermission()) sensory.toggleMicVoice(cb)
+                        else {
+                            pendingAudioForClip = false
+                            pendingMicCallback = cb
+                            audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            navTabs.forEachIndexed { idx, (label, icon) ->
-                                GlassPillButton(
-                                    text = label,
-                                    icon = icon,
-                                    selected = activeTab == idx,
-                                    onClick = { activeTab = idx },
-                                )
-                            }
+                    },
+                    onAttachTrigger = {
+                        pendingContentMode = CONTENT_FOR_STAGE
+                        contentPickerLauncher.launch("image/*")
+                    },
+                    onScreenshotTrigger = {
+                        if (sensory.hasMediaProjection() || sensory.localSandboxCapture) {
+                            sensory.captureScreenshot()
+                        } else {
+                            pendingProjectionForLiveShare = false
+                            sensory.createMediaProjectionIntent()?.let { projectionLauncher.launch(it) } ?: sensory.captureScreenshot()
                         }
-
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            when (activeTab) {
-                                0 -> StageObserverScreen(
-                                    engineHandle = engineHandle,
-                                    activeThemeName = activeThemeName,
-                                    onThemeChanged = { activeThemeName = it },
-                                    onMicTrigger = { cb ->
-                                        if (hasMicPermission()) sensory.toggleMicVoice(cb)
-                                        else {
-                                            pendingAudioForClip = false
-                                            pendingMicCallback = cb
-                                            audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                        }
-                                    },
-                                    onAttachTrigger = {
-                                        pendingContentMode = CONTENT_FOR_STAGE
-                                        contentPickerLauncher.launch("image/*")
-                                    },
-                                    onScreenshotTrigger = {
-                                        if (sensory.hasMediaProjection() || sensory.localSandboxCapture) {
-                                            sensory.captureScreenshot()
-                                        } else {
-                                            pendingProjectionForLiveShare = false
-                                            sensory.createMediaProjectionIntent()?.let { projectionLauncher.launch(it) } ?: sensory.captureScreenshot()
-                                        }
-                                    },
-                                    onClipTrigger = {
-                                        if (hasMicPermission()) sensory.toggleClipCapture()
-                                        else { pendingAudioForClip = true; audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO) }
-                                    },
-                                    onLiveShareTrigger = {
-                                        if (sensory.isLiveSharing || sensory.hasMediaProjection() || sensory.localSandboxCapture) {
-                                            sensory.toggleLiveScreenShare()
-                                        } else {
-                                            pendingProjectionForLiveShare = true
-                                            sensory.createMediaProjectionIntent()?.let { projectionLauncher.launch(it) } ?: sensory.toggleLiveScreenShare()
-                                        }
-                                    },
-                                )
-                                1 -> ChatHistoryScreen(
-                                    engineHandle = engineHandle,
-                                    attachedPhoto = chatAttachedPhoto,
-                                    onRequestPhotoAttach = {
-                                        pendingContentMode = CONTENT_FOR_CHAT
-                                        contentPickerLauncher.launch("image/*")
-                                    },
-                                    onClearAttachedPhoto = { chatAttachedPhoto = null },
-                                    onMicDictate = { cb ->
-                                        if (hasMicPermission()) {
-                                            sensory.onTranscriptOverride = { spoken ->
-                                                cb(spoken)
-                                                sensory.onTranscriptOverride = null
-                                                true
-                                            }
-                                            sensory.toggleMicVoice(cb)
-                                        } else {
-                                            pendingAudioForClip = false
-                                            pendingMicCallback = cb
-                                            audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                        }
-                                    },
-                                    onVisionCaptureTrigger = {
-                                        if (sensory.hasMediaProjection() || sensory.localSandboxCapture) {
-                                            sensory.captureScreenshot()
-                                        } else {
-                                            pendingProjectionForLiveShare = false
-                                            sensory.createMediaProjectionIntent()?.let { projectionLauncher.launch(it) } ?: sensory.captureScreenshot()
-                                        }
-                                    },
-                                )
-                                2 -> WardrobeStoreScreen(engineHandle = engineHandle)
-                                3 -> AiHubBudgetScreen(engineHandle = engineHandle)
-                                4 -> SwarmBehaviorScreen(engineHandle = engineHandle)
-                                5 -> SettingsCascadeScreen(
-                                    engineHandle = engineHandle,
-                                    activeThemeName = activeThemeName,
-                                    onThemeChanged = { activeThemeName = it },
-                                )
-                                6 -> LabStudioScreen(
-                                    engineHandle = engineHandle,
-                                    uploadedSpriteBase64 = studioUploadedSprite,
-                                    onRequestSpriteUpload = {
-                                        pendingContentMode = CONTENT_FOR_STUDIO
-                                        contentPickerLauncher.launch("image/*")
-                                    },
-                                )
-                                else -> OnboardingScreen(
-                                    engineHandle = engineHandle,
-                                    onCompleted = { activeTab = 0 },
-                                )
-                            }
+                    },
+                    onClipTrigger = {
+                        if (hasMicPermission()) sensory.toggleClipCapture()
+                        else {
+                            pendingAudioForClip = true
+                            audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
-                    }
-                }
+                    },
+                    onLiveShareTrigger = {
+                        if (sensory.isLiveSharing || sensory.hasMediaProjection() || sensory.localSandboxCapture) {
+                            sensory.toggleLiveScreenShare()
+                        } else {
+                            pendingProjectionForLiveShare = true
+                            sensory.createMediaProjectionIntent()?.let { projectionLauncher.launch(it) } ?: sensory.toggleLiveScreenShare()
+                        }
+                    },
+                    chatAttachedPhoto = chatAttachedPhoto,
+                    onRequestPhotoAttach = {
+                        pendingContentMode = CONTENT_FOR_CHAT
+                        contentPickerLauncher.launch("image/*")
+                    },
+                    onClearAttachedPhoto = { chatAttachedPhoto = null },
+                    onMicDictate = { cb ->
+                        if (hasMicPermission()) {
+                            sensory.onTranscriptOverride = { spoken ->
+                                cb(spoken)
+                                sensory.onTranscriptOverride = null
+                                true
+                            }
+                            sensory.toggleMicVoice(cb)
+                        } else {
+                            pendingAudioForClip = false
+                            pendingMicCallback = cb
+                            audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
+                    onVisionCaptureTrigger = {
+                        if (sensory.hasMediaProjection() || sensory.localSandboxCapture) {
+                            sensory.captureScreenshot()
+                        } else {
+                            pendingProjectionForLiveShare = false
+                            sensory.createMediaProjectionIntent()?.let { projectionLauncher.launch(it) } ?: sensory.captureScreenshot()
+                        }
+                    },
+                    studioUploadedSprite = studioUploadedSprite,
+                    onRequestSpriteUpload = {
+                        pendingContentMode = CONTENT_FOR_STUDIO
+                        contentPickerLauncher.launch("image/*")
+                    },
+                )
             }
         }
     }

@@ -1,26 +1,26 @@
 package com.ghostnshell.ui
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -46,16 +47,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ghostnshell.NativeEngine
 import com.ghostnshell.engine.arr
 import com.ghostnshell.engine.bool
+import com.ghostnshell.engine.numDouble
 import com.ghostnshell.engine.numLong
+import com.ghostnshell.engine.obj
 import com.ghostnshell.engine.str
 import java.text.SimpleDateFormat
 import java.util.Base64
@@ -66,10 +72,11 @@ import kotlinx.coroutines.launch
 /**
  * Full-Screen Companion Chat Tab (`ChatHistoryScreen.kt`).
  *
+ * - Unified Spend Comfort Ring header (`ai.get_hub_state`) with optional navigation to Budget Hub
  * - Persistent scrollable multi-turn bubble history (`chat.get_history` / `chat.clear_history`)
  * - Inline attached photo previews, `HH:mm` timestamps, and route badges
- * - Quick `@mention` & `/slash` command chips (`/vision`, `/cheer`, `/snooze`, `/zen`, `/clear`)
- * - Borderless circular pill input bar with Photo Attach, Mic dictation, and Blue Send / Red Stop button
+ * - Padded `@mention` & `/slash` LazyRow chips (`/vision`, `/cheer`, `/snooze`, `/zen`, `/clear`)
+ * - Borderless circular pill composer with 44dp+ targets and 48dp Send / Stop button
  */
 @Composable
 fun ChatHistoryScreen(
@@ -79,10 +86,12 @@ fun ChatHistoryScreen(
     onClearAttachedPhoto: () -> Unit = {},
     onMicDictate: ((String) -> Unit) -> Unit = {},
     onVisionCaptureTrigger: (() -> Unit)? = null,
+    onOpenBudget: (() -> Unit)? = null,
 ) {
     val theme = LocalGhostTheme.current
     val scope = rememberCoroutineScope()
     var messages by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var hubState by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     var draftText by remember { mutableStateOf("") }
     var isStreaming by remember { mutableStateOf(false) }
 
@@ -90,12 +99,14 @@ fun ChatHistoryScreen(
         val res = NativeEngine.executeRpcMap(engineHandle, "chat.get_history")
         @Suppress("UNCHECKED_CAST")
         messages = (res.arr("messages") as? List<Map<String, Any?>>).orEmpty()
+        hubState = NativeEngine.executeRpcMap(engineHandle, "ai.get_hub_state")
     }
 
     LaunchedEffect(engineHandle) {
         val res = NativeEngine.executeRpcAsync(engineHandle, "chat.get_history")
         @Suppress("UNCHECKED_CAST")
         messages = (res.arr("messages") as? List<Map<String, Any?>>).orEmpty()
+        hubState = NativeEngine.executeRpcAsync(engineHandle, "ai.get_hub_state")
     }
 
     fun sendMessage(rawMsg: String) {
@@ -118,11 +129,18 @@ fun ChatHistoryScreen(
                 val res = NativeEngine.executeRpcAsync(engineHandle, "chat.get_history")
                 @Suppress("UNCHECKED_CAST")
                 messages = (res.arr("messages") as? List<Map<String, Any?>>).orEmpty()
+                hubState = NativeEngine.executeRpcAsync(engineHandle, "ai.get_hub_state")
             } finally {
                 isStreaming = false
             }
         }
     }
+
+    val budget = hubState.obj("budget").orEmpty()
+    val spend = budget.numDouble("current_spend_usd", 0.0)
+    val hardCap = budget.numDouble("hard_cap_usd", 10.0).coerceAtLeast(0.01)
+    val remaining = budget.numDouble("remaining_usd", (hardCap - spend).coerceAtLeast(0.0))
+    val ratio = budget.numDouble("utilization_ratio", (spend / hardCap).coerceIn(0.0, 1.0)).toFloat().coerceIn(0f, 1f)
 
     Column(
         modifier = Modifier
@@ -130,34 +148,75 @@ fun ChatHistoryScreen(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Header Card
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+        // Unified Header Card + Spend Comfort Ring (2 clean rows to avoid portrait ellipsis)
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Canvas(modifier = Modifier.size(32.dp)) {
+                        drawArc(
+                            color = theme.effectiveCardColor(elevated = true),
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                        drawArc(
+                            color = if (ratio > 0.85f) GhostGlassPalette.AccentRose else theme.accentSecondary,
+                            startAngle = -90f,
+                            sweepAngle = 360f * ratio,
+                            useCenter = false,
+                            style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
+
                     Text(
                         text = "Companion Dialogue (${messages.size} turns)",
-                        color = GhostGlassPalette.TextPrimary,
-                        fontSize = 16.5.sp,
+                        color = theme.textPrimary,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        text = "Supports @mention routing, /vision, /cheer, /snooze, /zen & photo context",
-                        color = GhostGlassPalette.TextSecondary,
-                        fontSize = 11.5.sp,
+
+                    GlassPillButton(
+                        text = "Clear",
+                        icon = Icons.Rounded.DeleteSweep,
+                        compact = true,
+                        onClick = {
+                            NativeEngine.executeRpcMap(engineHandle, "chat.clear_history")
+                            reloadHistory()
+                        },
                     )
                 }
-                GlassPillButton(
-                    text = "Clear",
-                    icon = Icons.Rounded.DeleteSweep,
-                    onClick = {
-                        NativeEngine.executeRpcMap(engineHandle, "chat.clear_history")
-                        reloadHistory()
-                    },
-                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "Spent: \$%.2f / Cap: \$%.2f (\$%.2f left)", spend, hardCap, remaining),
+                        color = theme.accentSecondary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onOpenBudget != null) {
+                        GlassPillButton(
+                            text = "Budget",
+                            icon = Icons.Rounded.Savings,
+                            compact = true,
+                            onClick = onOpenBudget,
+                        )
+                    }
+                }
             }
         }
 
@@ -167,13 +226,13 @@ fun ChatHistoryScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(theme.cardTranslucent),
+                .background(theme.effectiveCardColor(elevated = false)),
         ) {
             if (messages.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text(
                         text = "Start a conversation below, tag @ghostshell or @vesper, or tap /vision to ask about your screen.",
-                        color = GhostGlassPalette.TextSecondary,
+                        color = theme.textSecondary,
                         fontSize = 13.sp,
                     )
                 }
@@ -190,8 +249,8 @@ fun ChatHistoryScreen(
             }
         }
 
-        // Attached Photo Preview Pill + Quick Chips + Borderless Pill Input Bar
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+        // Attached Photo Preview Pill + Padded Quick Chips + Borderless Pill Input Bar
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (attachedPhoto != null) {
                     val thumbBmp = remember(attachedPhoto.second.hashCode()) {
@@ -200,7 +259,7 @@ fun ChatHistoryScreen(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(theme.cardElevated)
+                            .background(theme.effectiveCardColor(elevated = true))
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -213,13 +272,20 @@ fun ChatHistoryScreen(
                                 modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)),
                             )
                         }
-                        Text(text = "Photo attached (${attachedPhoto.first})", color = GhostGlassPalette.TextPrimary, fontSize = 11.5.sp)
+                        Text(
+                            text = "Photo attached (${attachedPhoto.first})",
+                            color = theme.textPrimary,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Remove attachment",
                             tint = GhostGlassPalette.AccentRose,
                             modifier = Modifier
-                                .size(16.dp)
+                                .size(18.dp)
                                 .clickable(role = Role.Button) {
                                     NativeEngine.executeRpcMap(engineHandle, "ui.multimodal", mapOf("action" to "clear_attachments"))
                                     onClearAttachedPhoto()
@@ -228,13 +294,18 @@ fun ChatHistoryScreen(
                     }
                 }
 
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                val quickChips = remember {
+                    listOf("@ghostshell ", "@vesper ", "@aria ", "/vision", "/cheer", "/snooze", "/zen", "/clear")
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    for (chip in listOf("@ghostshell ", "@vesper ", "@aria ", "/vision", "/cheer", "/snooze", "/zen", "/clear")) {
+                    items(quickChips) { chip ->
                         GlassPillButton(
                             text = chip.trim(),
+                            compact = true,
                             onClick = {
                                 if (chip.startsWith("@")) {
                                     draftText = if (draftText.startsWith("@")) draftText else "$chip$draftText"
@@ -250,14 +321,14 @@ fun ChatHistoryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(999.dp))
-                        .background(theme.cardElevated)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .background(theme.effectiveCardColor(elevated = true))
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
                             .clip(CircleShape)
                             .clickable(role = Role.Button, onClick = onRequestPhotoAttach),
                         contentAlignment = Alignment.Center,
@@ -266,7 +337,7 @@ fun ChatHistoryScreen(
                             imageVector = Icons.Rounded.AttachFile,
                             contentDescription = "Attach photo",
                             tint = theme.accentPrimary,
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
 
@@ -275,9 +346,11 @@ fun ChatHistoryScreen(
                         onValueChange = { draftText = it },
                         placeholder = {
                             Text(
-                                text = "Ask anything, @ to mention, / for actions",
-                                color = GhostGlassPalette.TextSecondary,
+                                text = "Message @companion or /vision...",
+                                color = theme.textSecondary,
                                 fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         },
                         singleLine = true,
@@ -288,15 +361,15 @@ fun ChatHistoryScreen(
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
                             disabledIndicatorColor = Color.Transparent,
-                            focusedTextColor = GhostGlassPalette.TextPrimary,
-                            unfocusedTextColor = GhostGlassPalette.TextPrimary,
+                            focusedTextColor = theme.textPrimary,
+                            unfocusedTextColor = theme.textPrimary,
                         ),
                         modifier = Modifier.weight(1f),
                     )
 
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
                             .clip(CircleShape)
                             .clickable(role = Role.Button) {
                                 onMicDictate { spoken ->
@@ -308,15 +381,16 @@ fun ChatHistoryScreen(
                         Icon(
                             imageVector = Icons.Rounded.Mic,
                             contentDescription = "Voice dictation",
-                            tint = GhostGlassPalette.AccentEmerald,
-                            modifier = Modifier.size(19.dp),
+                            tint = theme.accentSecondary,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
 
-                    val sendBg = if (isStreaming) Color(0xFFEA4335) else Color(0xFF1A73E8)
+                    val sendBg = if (isStreaming) Color(0xFFEA4335) else theme.accentPrimary
+                    val sendFg = if (!isStreaming && !theme.isLight) Color(0xFF070B14) else Color.White
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .shadow(6.dp, CircleShape, clip = false)
                             .clip(CircleShape)
                             .background(sendBg)
@@ -332,8 +406,8 @@ fun ChatHistoryScreen(
                         Icon(
                             imageVector = if (isStreaming) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.Send,
                             contentDescription = if (isStreaming) "Stop" else "Send",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
+                            tint = sendFg,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -359,12 +433,12 @@ private fun ChatBubbleItem(msg: Map<String, Any?>) {
     val bubbleBg = if (isUser) {
         theme.accentPrimary
     } else {
-        theme.cardElevated
+        theme.effectiveCardColor(elevated = true)
     }
     val bubbleFg = if (isUser) {
         if (theme.isLight) Color.White else Color(0xFF070B14)
     } else {
-        GhostGlassPalette.TextPrimary
+        theme.textPrimary
     }
 
     Row(
@@ -391,12 +465,12 @@ private fun ChatBubbleItem(msg: Map<String, Any?>) {
                     fontWeight = FontWeight.SemiBold,
                 )
                 if (!isUser && route.isNotEmpty()) {
-                    Text(text = "· $route", color = GhostGlassPalette.TextMuted, fontSize = 10.sp)
+                    Text(text = "· $route", color = theme.textMuted, fontSize = 10.sp)
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = timeStr,
-                    color = if (isUser) bubbleFg.copy(alpha = 0.72f) else GhostGlassPalette.TextMuted,
+                    color = if (isUser) bubbleFg.copy(alpha = 0.72f) else theme.textMuted,
                     fontSize = 10.sp,
                 )
             }
