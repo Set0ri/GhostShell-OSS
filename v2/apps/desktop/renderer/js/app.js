@@ -33,7 +33,7 @@ const tutorialModal = new TutorialIntroSvgModal();
  * `label`/`subtitle` are the human-facing copy; `group` drives sidebar sections.
  */
 export const VIEWS = [
-  { id: 'wardrobe', label: 'Home', subtitle: 'Meet your companions and send them to your desktop.', group: null, iconName: 'grid', render: renderWardrobeStoreView },
+  { id: 'wardrobe', label: 'Home', subtitle: 'Meet your companions and deploy them to your desktop.', group: null, iconName: 'grid', render: renderWardrobeStoreView },
   { id: 'chat', label: 'Chat', subtitle: 'Talk with any companion — attach images or just use your voice.', group: null, iconName: 'messageCircle', render: renderChatTerminalView },
   { id: 'swarm', label: 'Behaviors', subtitle: 'Shape how companions act, interact with each other, and remember you.', group: 'Companions', iconName: 'users', render: renderSwarmStudioView },
   { id: 'overlay', label: 'Desktop stage', subtitle: 'A live window onto the companions running on your desktop.', group: 'Companions', iconName: 'layers', render: renderOverlayControlView },
@@ -121,7 +121,7 @@ function syncHeaderActionButtons() {
     deployBtn.classList.toggle('is-recall', n > 0);
     deployBtn.innerHTML = n > 0
       ? `${icon('power', 14)}<span>Recall</span><span class="deploy-count">${n}</span>`
-      : `${icon('play', 13)}<span>Send to desktop</span>`;
+      : `${icon('rocket', 14)}<span>Deploy</span>`;
   }
 }
 
@@ -135,7 +135,7 @@ function renderLiveStatus(version) {
   const card = document.getElementById('live-status-card');
   if (card) card.classList.toggle('is-live', n > 0);
   if (title) title.textContent = n === 0 ? 'No companions out' : n === 1 ? '1 companion out' : `${n} companions out`;
-  if (sub) sub.textContent = n === 0 ? 'Send one from Home' : `On your desktop · v${version || '2.0'}`;
+  if (sub) sub.textContent = n === 0 ? 'Deploy one from Home' : `On your desktop · v${version || '2.0'}`;
   const brandSub = document.getElementById('brand-shell-count');
   if (brandSub && state.catalogCount) brandSub.textContent = `${state.catalogCount} companions`;
 

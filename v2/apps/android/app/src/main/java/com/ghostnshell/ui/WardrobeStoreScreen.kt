@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -506,8 +507,8 @@ fun WardrobeStoreScreen(engineHandle: Long) {
                         }
 
                         GlassPillButton(
-                            text = if (isSpawned) "On Stage" else "Spawn",
-                            icon = Icons.Rounded.AddCircle,
+                            text = if (isSpawned) "On Stage" else "Deploy",
+                            icon = if (isSpawned) Icons.Rounded.AutoAwesome else Icons.Rounded.RocketLaunch,
                             selected = isSpawned || targetShellId == sid,
                             compact = true,
                             modifier = Modifier.fillMaxWidth(),

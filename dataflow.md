@@ -1076,6 +1076,7 @@ GhostShell 2.0 includes a deterministic, broadcast-quality video rendering suite
 - **Launcher & Icon Parity (`GhostShell-OSS.lnk`, `Start-GhostShell.bat`, `install-and-run.ps1`)**: Defaults to Desktop 2.0 (`desktop_electron`) with `ghostshell.ico` (shortcut, window, tray, patched `electron.exe`) and `100%` (`60px`, `scale: 0.50`) default shell size.
 - **Asset & Kinematics Fixes (`data.js`, `sprite_strip_ticker.js`, `dossier_modal.js`, `settings.js`, `overlay_app.js`, `shimeji_engine.js`)**: Maps legacy dirs via `resolvePhysicalCharDir`, adds `registerElement`, fixes `_bindInlineEvents` strip resolution and empty `companion_name` default, plus `FLOOR_CRAWL`, `LAND`, `FALL`, and `triggerAction({ resetArena })`.
 - **Labs Behavior QA (`#labsQaBenchCard`)**: Bounded live physics arena + Raw Base Animation (`transform: none !important;`) covering directional walk/move/dash, floor crawl, walls, ceiling, high jump, float, and landing.
+- **Unified Deploy Rocket CTA**: Standardized `"Deploy"` + vector rocketship icon across `v2/apps/desktop` (`icons.js`, `wardrobe_store.js`, `app.js`, `shell_ui_wings.js`), `desktop_electron` (`header.js`, `wardrobe.js`), and `v2/apps/android` (`GhostMobileShellScaffold.kt`, `WardrobeStoreScreen.kt`).
 
 
 

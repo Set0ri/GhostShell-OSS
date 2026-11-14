@@ -127,7 +127,7 @@ function renderStoreTabItems(storeData, activeTab) {
         ${field('Card color', '<input id="compose-shell-pastel" class="glass-input" value="#e0f2fe" />')}
         ${field('Accent color', '<input id="compose-shell-accent" class="glass-input" value="#38bdf8" />')}
         <div class="compose-actions">
-          <button class="btn btn-primary" id="btn-mint-composed-shell">${icon('sparkles', 14)} Create &amp; send to desktop</button>
+          <button class="btn btn-primary" id="btn-mint-composed-shell">${icon('rocket', 14)} Create &amp; Deploy</button>
         </div>
       </div>`;
   }
@@ -260,7 +260,7 @@ export async function openDossierModal(shell, activeCompanions = [], onRefresh =
       <div class="profile-footer">
         <button class="btn" id="btn-dossier-preview-special">${icon('sparkles', 14)} Preview ${escapeHtml(sig.label)}</button>
         <button class="btn ${deployedComp ? 'btn-danger' : 'btn-primary'}" id="btn-dossier-spawn">
-          ${deployedComp ? `${icon('power', 14)} Recall` : `${icon('play', 13)} Send to desktop`}
+          ${deployedComp ? `${icon('power', 14)} Recall` : `${icon('rocket', 14)} Deploy`}
         </button>
       </div>
     </div>
@@ -319,7 +319,7 @@ function renderSpotlight(mount, shell, deployedComp) {
     </div>
     <div class="spotlight-actions">
       <button class="btn ${deployedComp ? '' : 'btn-primary'}" data-spot="deploy">
-        ${deployedComp ? `${icon('power', 14)} Recall` : `${icon('play', 13)} Send to desktop`}
+        ${deployedComp ? `${icon('power', 14)} Recall` : `${icon('rocket', 14)} Deploy`}
       </button>
       <button class="btn" data-spot="chat">${icon('messageCircle', 14)} Chat</button>
       <button class="icon-btn" data-spot="profile" title="Profile">${icon('bookOpen', 16)}</button>
@@ -463,7 +463,7 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
                   ? `<canvas class="wardrobe-rig-preview" data-rig-shell="${escapeHtml(shell.id)}" width="96" height="96"></canvas>`
                   : buildSpritePreviewHtml(shell.id, shell.name, fallbackUri, '', idx < 18)}
                 <div class="tile-actions">
-                  <button class="btn btn-primary btn-spawn-shell" data-shell="${escapeHtml(shell.id)}" title="Send to desktop">${icon('play', 12)} Send</button>
+                  <button class="btn btn-primary btn-spawn-shell" data-shell="${escapeHtml(shell.id)}" title="Deploy to desktop">${icon('rocket', 13)} Deploy</button>
                   <button class="icon-btn btn-dossier-shell" data-shell="${escapeHtml(shell.id)}" title="Profile">${icon('bookOpen', 15)}</button>
                   <button class="icon-btn btn-popcorn-shell" data-shell="${escapeHtml(shell.id)}" title="Add popcorn snack">${icon('popcorn', 15)}</button>
                 </div>

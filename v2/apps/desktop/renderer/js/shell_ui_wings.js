@@ -1042,7 +1042,7 @@ export class DashboardContextMenuController {
         <span>${escapeHtml(shell.id)}</span>
       </div>
       <button class="ctx-menu-item" data-dash-cmd="deploy_toggle">
-        <span style="display:inline-flex;align-items:center;gap:7px;">${icon(isDeployed ? 'power' : 'play', 14)} ${isDeployed ? 'Recall Companion' : 'Deploy Companion'}</span>
+        <span style="display:inline-flex;align-items:center;gap:7px;">${icon(isDeployed ? 'power' : 'rocket', 14)} ${isDeployed ? 'Recall Companion' : 'Deploy Companion'}</span>
       </button>
       <button class="ctx-menu-item" data-dash-cmd="toggle_lighting">
         <span style="display:inline-flex;align-items:center;gap:7px;">${icon('sun', 14)} Toggle Shell Lighting (${lightingOff ? 'Muted' : 'ON'})</span>

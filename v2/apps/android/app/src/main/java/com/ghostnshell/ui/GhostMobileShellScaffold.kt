@@ -42,7 +42,7 @@ import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Checkroom
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
@@ -520,7 +520,7 @@ private fun OverlayDeployPill(
         is OverlayPhase.Active -> Icons.Rounded.Stop
         is OverlayPhase.Deploying, is OverlayPhase.Recalling -> Icons.Rounded.Sync
         is OverlayPhase.BlockedPermission, is OverlayPhase.Failed -> Icons.Rounded.Warning
-        is OverlayPhase.Idle -> Icons.Rounded.PlayArrow
+        is OverlayPhase.Idle -> Icons.Rounded.RocketLaunch
     }
     val busy = overlayPhase is OverlayPhase.Deploying || overlayPhase is OverlayPhase.Recalling
     GlassPillButton(

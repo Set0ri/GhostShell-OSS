@@ -5586,6 +5586,19 @@ body.maximized .window-resize-handle {
   background: var(--accent-hover);
 }
 
+.tray-deploy-pill .tray-deploy-rocket {
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.tray-deploy-pill:not(.deployed) .tray-deploy-dot {
+  display: none;
+}
+
+.tray-deploy-pill.deployed .tray-deploy-rocket {
+  display: none;
+}
+
 .tray-deploy-pill .tray-deploy-dot {
   width: 6.5px;
   height: 6.5px;
