@@ -63,6 +63,18 @@ class LabsComponent {
     this.isDocked = false;
     this.lightingEnabled = true;
     this.activeBehavior = 'Stand';
+    this.activeQaBehavior = 'walk_left';
+    this.activeQaGroup = 'all';
+    this.qaHoldMode = true;
+    this.qaSyncOverlay = true;
+    this.qaAutoRunning = false;
+    this.qaEngine = null;
+    this._qaEngineShellId = null;
+    this._qaRafId = null;
+    this._qaAutoTimer = null;
+    this._qaLastTickMs = 0;
+    this._qaLastActorSrc = '';
+    this._qaLastBaseSrc = '';
     this.contactSurface = 'Floor';
     this.coords = { x: 840, y: 720 };
     this.streamOutput = null;
@@ -679,6 +691,7 @@ class LabsComponent {
     this.container.innerHTML = `
       <div class="labs-scroll-stack">
         ${this._renderPageHeaderAndNav(curModeData, isLightingOn)}
+        ${this._renderBehaviorQaBenchSection()}
         ${this._renderTelemetrySection()}
         ${this._renderGovernorAndBudgetSection(curModeData, utilization)}
         ${this._renderSpatialLightingAndItemsSection(isLightingOn)}
@@ -724,6 +737,7 @@ class LabsComponent {
 
   _bindEvents() {
     if (!this.container || typeof this.container.querySelectorAll !== 'function') return;
+    this._bindQaBenchEvents();
 
     const byId = (id) => {
       if (this.container && typeof this.container.querySelector === 'function') {
@@ -1230,11 +1244,784 @@ class LabsComponent {
     }
   }
 
-  _notifyCompanionAction(action) {
+  _notifyCompanionAction(action, options = {}) {
     if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.triggerAction === 'function') {
       const curShell = this.app ? this.app.getCurrentShell() : { id: 'luffy_shimeji' };
-      window.ghostShellApi.triggerAction(curShell.id, action);
+      window.ghostShellApi.triggerAction(curShell.id, action, options);
     }
+  }
+
+  _getQaDataModule() {
+    if (typeof resolvePhysicalCharDir !== 'undefined') {
+      return {
+        resolvePhysicalCharDir,
+        uses24FpsSpriteStrips: (typeof uses24FpsSpriteStrips !== 'undefined') ? uses24FpsSpriteStrips : (() => false),
+        getStripFrameCount: (typeof getStripFrameCount !== 'undefined') ? getStripFrameCount : null,
+        hasShimeFrames: (typeof hasShimeFrames !== 'undefined') ? hasShimeFrames : (() => false)
+      };
+    }
+    if (typeof require !== 'undefined') {
+      try {
+        return require('../data.js');
+      } catch (_e) {}
+    }
+    return {};
+  }
+
+  _getQaPhysicsClass() {
+    if (typeof ShimejiPhysicsEngine !== 'undefined') return ShimejiPhysicsEngine;
+    if (typeof window !== 'undefined' && window.ShimejiPhysicsEngine) return window.ShimejiPhysicsEngine;
+    if (typeof require !== 'undefined') {
+      try {
+        return require('../physics/shimeji_engine.js').ShimejiPhysicsEngine;
+      } catch (_e) {}
+    }
+    return null;
+  }
+
+  _getQaStageProto() {
+    if (this.app && this.app.stage && typeof this.app.stage._getAvatarForState === 'function') {
+      return this.app.stage;
+    }
+    if (typeof StageComponent !== 'undefined' && StageComponent.prototype) {
+      return StageComponent.prototype;
+    }
+    if (typeof require !== 'undefined') {
+      try {
+        const mod = require('./stage.js');
+        if (mod && mod.StageComponent && mod.StageComponent.prototype) {
+          return mod.StageComponent.prototype;
+        }
+      } catch (_e) {}
+    }
+    return null;
+  }
+
+  _getQaCurrentShell() {
+    if (this.app && typeof this.app.getCurrentShell === 'function') {
+      const s = this.app.getCurrentShell();
+      if (s) return s;
+    }
+    return { id: 'ghostshell_shimeji', name: 'GhostShell', shortName: 'GhostShell', assetDir: 'ghostshell' };
+  }
+
+  _getQaBehaviorGroups(shell) {
+    const dataMod = this._getQaDataModule();
+    const curShell = shell || this._getQaCurrentShell();
+    const rawDir = (curShell && curShell.assetDir) ? curShell.assetDir : 'ghostshell';
+    const physDir = (dataMod && typeof dataMod.resolvePhysicalCharDir === 'function')
+      ? dataMod.resolvePhysicalCharDir(rawDir)
+      : rawDir;
+    const EngineCls = this._getQaPhysicsClass();
+    const solos = (EngineCls && typeof EngineCls.getCharacterSoloActions === 'function')
+      ? EngineCls.getCharacterSoloActions(physDir)
+      : [];
+
+    const groups = [
+      {
+        id: 'floor',
+        label: 'Floor Locomotion',
+        actions: [
+          { id: 'walk_left', label: 'Walk Left', surface: 'Floor', hint: 'Faces left + left floor stride' },
+          { id: 'walk_right', label: 'Walk Right', surface: 'Floor', hint: 'Flipped right + right floor stride' },
+          { id: 'move_left', label: 'Move Left', surface: 'Floor', hint: 'Fast sprint left across floor' },
+          { id: 'move_right', label: 'Move Right', surface: 'Floor', hint: 'Fast sprint right across floor' },
+          { id: 'dash_left', label: 'Dash Left', surface: 'Floor', hint: 'Dash sprite + rapid left burst' },
+          { id: 'dash_right', label: 'Dash Right', surface: 'Floor', hint: 'Dash sprite + rapid right burst' },
+          { id: 'crawl_floor_left', label: 'Crawl Floor Left', surface: 'Floor', hint: 'Low crawl sprite moving left' },
+          { id: 'crawl_floor_right', label: 'Crawl Floor Right', surface: 'Floor', hint: 'Low crawl sprite moving right' }
+        ]
+      },
+      {
+        id: 'walls',
+        label: 'Walls & Climb',
+        actions: [
+          { id: 'climb_left_wall', label: 'Climb Left Wall', surface: 'Left Wall', hint: 'Locked to x = leftWallX ascending' },
+          { id: 'climb_right_wall', label: 'Climb Right Wall', surface: 'Right Wall', hint: 'Locked to x = rightWallX ascending' },
+          { id: 'climb_down_left_wall', label: 'Climb Down Left', surface: 'Left Wall', hint: 'Descending along left screen edge' },
+          { id: 'climb_down_right_wall', label: 'Climb Down Right', surface: 'Right Wall', hint: 'Descending along right screen edge' },
+          { id: 'grab_left_wall', label: 'Grab Left Wall', surface: 'Left Wall', hint: 'Cling idle on left edge' },
+          { id: 'grab_right_wall', label: 'Grab Right Wall', surface: 'Right Wall', hint: 'Cling idle on right edge' },
+          { id: 'wall_jump_left', label: 'Wall Jump Left', surface: 'Air', hint: 'Launch diagonally off left wall' },
+          { id: 'wall_jump_right', label: 'Wall Jump Right', surface: 'Air', hint: 'Launch diagonally off right wall' }
+        ]
+      },
+      {
+        id: 'ceiling',
+        label: 'Ceiling',
+        actions: [
+          { id: 'ceiling_crawl_left', label: 'On Ceiling Left', surface: 'Ceiling', hint: 'Locked to y = ceilingY moving left' },
+          { id: 'ceiling_crawl_right', label: 'On Ceiling Right', surface: 'Ceiling', hint: 'Locked to y = ceilingY moving right' },
+          { id: 'hang_ceiling', label: 'Hang Ceiling', surface: 'Ceiling', hint: 'Stationary ceiling cling check' },
+          { id: 'ceiling_drop', label: 'Ceiling Drop', surface: 'Air', hint: 'Detach cleanly into gravity fall' }
+        ]
+      },
+      {
+        id: 'air',
+        label: 'Jumps, Float & Land',
+        actions: [
+          { id: 'jump', label: 'Jump', surface: 'Air', hint: 'Standard upward leap arc' },
+          { id: 'jump_very_high', label: 'Jump Very High', surface: 'Air', hint: 'High-impulse vertical leap' },
+          { id: 'float_down', label: 'Float All the Way Down', surface: 'Air', hint: 'Gentle sway descent from top to floor' },
+          { id: 'fall', label: 'Fall', surface: 'Air', hint: 'Free-fall gravity drop to floor' },
+          { id: 'land', label: 'Land', surface: 'Floor', hint: 'Landing impact frame/GIF on floor' },
+          { id: 'Bouncing', label: 'Bounce', surface: 'Air', hint: 'Spring rebound test' },
+          { id: 'Tripping', label: 'Trip', surface: 'Floor', hint: 'Stumble / trip check' }
+        ]
+      },
+      {
+        id: 'poses',
+        label: 'Poses & Specials',
+        actions: [
+          { id: 'Stand', label: 'Idle / Stand', surface: 'Floor', hint: 'Baseline idle resting loop' },
+          { id: 'Sit', label: 'Sit', surface: 'Floor', hint: 'Seated rest posture' },
+          { id: 'SitAndDangleLegs', label: 'Dangle Legs', surface: 'Floor', hint: 'Edge sit / dangle animation' },
+          { id: 'SitAndLookUp', label: 'Look Up', surface: 'Floor', hint: 'Upward gaze seated pose' },
+          { id: 'Sprawl', label: 'Sprawl', surface: 'Floor', hint: 'Floor lounge / sprawl pose' },
+          { id: 'Pinched', label: 'Pinched / Dragged', surface: 'Air', hint: 'Held suspension check' },
+          { id: 'cheer', label: 'Cheer', surface: 'Floor', hint: 'Emote celebration loop' },
+          { id: 'sleep', label: 'Sleep', surface: 'Floor', hint: 'Deep sleep animation loop' },
+          { id: 'special', label: 'Signature Special', surface: 'Floor', hint: 'Primary character showcase' }
+        ]
+      }
+    ];
+
+    if (Array.isArray(solos) && solos.length > 0) {
+      groups.push({
+        id: 'solo',
+        label: `${curShell.shortName || curShell.name || 'Shell'} Solos (${solos.length})`,
+        actions: solos.map(s => ({
+          id: s.action,
+          label: s.label || s.action,
+          gif: s.gif || '',
+          surface: 'Solo',
+          hint: `Character solo GIF: ${s.gif || s.action}`
+        }))
+      });
+    }
+
+    return groups;
+  }
+
+  _findQaBehaviorDef(behaviorId, shell) {
+    const target = String(behaviorId || 'walk_left');
+    const norm = target.toLowerCase();
+    const groups = this._getQaBehaviorGroups(shell);
+    for (const grp of groups) {
+      for (const act of grp.actions) {
+        if (act.id === target || act.id.toLowerCase() === norm) {
+          return { ...act, groupId: grp.id, groupLabel: grp.label };
+        }
+      }
+    }
+    return { id: target, label: target, groupId: 'custom', groupLabel: 'Custom', surface: 'Floor', hint: target };
+  }
+
+  _getAllQaBehaviorDefs(shell) {
+    const out = [];
+    for (const grp of this._getQaBehaviorGroups(shell)) {
+      for (const act of grp.actions) {
+        out.push({ ...act, groupId: grp.id, groupLabel: grp.label });
+      }
+    }
+    return out;
+  }
+
+  _ensureQaEngine() {
+    const EngineCls = this._getQaPhysicsClass();
+    if (!EngineCls) return null;
+    const curShell = this._getQaCurrentShell();
+    const shellId = (curShell && curShell.id) ? curShell.id : 'ghostshell_shimeji';
+    const dataMod = this._getQaDataModule();
+    const rawDir = (curShell && curShell.assetDir) ? curShell.assetDir : 'ghostshell';
+    const physDir = (dataMod && typeof dataMod.resolvePhysicalCharDir === 'function')
+      ? dataMod.resolvePhysicalCharDir(rawDir)
+      : rawDir;
+
+    if (!this.qaEngine || this._qaEngineShellId !== shellId) {
+      this.qaEngine = new EngineCls({
+        width: 440,
+        height: 220,
+        size: 76,
+        scale: 0.65,
+        floorY: 220 - 76,
+        ceilingY: 0,
+        leftWallX: 0,
+        rightWallX: 440 - 76,
+        hasGravity: true,
+        cadenceMode: 'Active',
+        characterDir: physDir
+      });
+      this._qaEngineShellId = shellId;
+      this.qaEngine.setQaHoldMode(this.qaHoldMode);
+      this.qaEngine.triggerAction(this.activeQaBehavior || 'walk_left', { qaHold: this.qaHoldMode, resetArena: true });
+    } else {
+      this.qaEngine.characterDir = physDir;
+      this.qaEngine.setQaHoldMode(this.qaHoldMode);
+    }
+    return this.qaEngine;
+  }
+
+  _toQaStripUrl(shell, rawUrl) {
+    if (!rawUrl) return '';
+    const stageProto = this._getQaStageProto();
+    if (stageProto && typeof stageProto._toStripUrlIfEnabled === 'function') {
+      return stageProto._toStripUrlIfEnabled(shell, rawUrl);
+    }
+    return rawUrl;
+  }
+
+  _resolveQaBaseSprite(shell, qaDef, engine) {
+    const dataMod = this._getQaDataModule();
+    const rawDir = (shell && shell.assetDir) ? shell.assetDir : 'ghostshell';
+    const physDir = (dataMod && typeof dataMod.resolvePhysicalCharDir === 'function')
+      ? dataMod.resolvePhysicalCharDir(rawDir)
+      : rawDir;
+    const dir = `../../assets/characters/${physDir}`;
+    const stageProto = this._getQaStageProto();
+    const actId = (qaDef && qaDef.id) ? qaDef.id : (this.activeQaBehavior || 'walk_left');
+
+    if (qaDef && qaDef.gif) {
+      return this._toQaStripUrl(shell, `${dir}/${qaDef.gif}`);
+    }
+    if (engine && engine.currentFallbackGif && String(engine.currentFallbackGif).endsWith('.gif') && actId === (qaDef && qaDef.id)) {
+      if (qaDef && qaDef.groupId === 'solo') {
+        return this._toQaStripUrl(shell, `${dir}/${engine.currentFallbackGif}`);
+      }
+    }
+    const norm = actId.toLowerCase();
+    if (norm === 'float_down' || norm === 'float_all_the_way_down' || norm === 'balloon') {
+      const EngineCls = this._getQaPhysicsClass();
+      const canBalloon = (EngineCls && typeof EngineCls.hasBalloonCapability === 'function')
+        ? EngineCls.hasBalloonCapability(physDir)
+        : false;
+      return this._toQaStripUrl(shell, `${dir}/${canBalloon ? 'balloon.gif' : 'fall.gif'}`);
+    }
+    if (norm === 'land' || norm === 'landing') {
+      const EngineCls = this._getQaPhysicsClass();
+      const hasLand = (EngineCls && typeof EngineCls.hasLandingGif === 'function')
+        ? EngineCls.hasLandingGif(physDir)
+        : false;
+      if (hasLand) return this._toQaStripUrl(shell, `${dir}/landing.gif`);
+      return physDir === 'ghostshell' ? `${dir}/shime18.png` : this._toQaStripUrl(shell, `${dir}/idle.gif`);
+    }
+    if (norm === 'crawl_floor_left' || norm === 'crawl_floor_right' || norm === 'crawl_on_floor' || norm === 'crawl_floor' || norm === 'creep') {
+      if (physDir === 'ghostshell' || (dataMod.usesFull24FpsGifs && dataMod.usesFull24FpsGifs(physDir))) {
+        return this._toQaStripUrl(shell, `${dir}/crawl.gif`);
+      }
+      if (dataMod.hasShimeFrames && dataMod.hasShimeFrames(physDir)) {
+        return `${dir}/shime20.png`;
+      }
+    }
+    if (norm === 'pinched' || norm === 'resisting' || norm === 'dragged') {
+      return (physDir === 'ghostshell')
+        ? `${dir}/pinched.png`
+        : this._toQaStripUrl(shell, `${dir}/dragged.gif`);
+    }
+    if (norm === 'tripping') {
+      return (physDir === 'ghostshell') ? `${dir}/trip-1.png` : this._toQaStripUrl(shell, `${dir}/fall.gif`);
+    }
+    if (norm === 'sit' || norm === 'sitting' || norm === 'sitanddanglelegs' || norm === 'sitandlookup' || norm === 'sprawl') {
+      return this._toQaStripUrl(shell, `${dir}/sit.gif`);
+    }
+    if (norm === 'bouncing') {
+      return this._toQaStripUrl(shell, `${dir}/jump.gif`);
+    }
+    if (stageProto && typeof stageProto._getAvatarForState === 'function') {
+      const resolved = stageProto._getAvatarForState(shell, actId);
+      if (resolved) return resolved;
+    }
+    return this._toQaStripUrl(shell, `${dir}/idle.gif`);
+  }
+
+  _resolveQaLiveSprite(shell, engine) {
+    if (!engine) return this._resolveQaBaseSprite(shell, this._findQaBehaviorDef(this.activeQaBehavior, shell), null);
+    const dataMod = this._getQaDataModule();
+    const rawDir = (shell && shell.assetDir) ? shell.assetDir : 'ghostshell';
+    const physDir = (dataMod && typeof dataMod.resolvePhysicalCharDir === 'function')
+      ? dataMod.resolvePhysicalCharDir(rawDir)
+      : rawDir;
+    const dir = `../../assets/characters/${physDir}`;
+    const st = engine.state;
+    const fallbackGif = engine.currentFallbackGif || '';
+
+    if (st === 'land') {
+      const EngineCls = this._getQaPhysicsClass();
+      const hasLand = (EngineCls && typeof EngineCls.hasLandingGif === 'function')
+        ? EngineCls.hasLandingGif(physDir)
+        : false;
+      if (hasLand) return this._toQaStripUrl(shell, `${dir}/landing.gif`);
+      return physDir === 'ghostshell' ? `${dir}/shime18.png` : this._toQaStripUrl(shell, `${dir}/idle.gif`);
+    }
+    if (st === 'balloon') {
+      const EngineCls = this._getQaPhysicsClass();
+      const canBalloon = (EngineCls && typeof EngineCls.hasBalloonCapability === 'function')
+        ? EngineCls.hasBalloonCapability(physDir)
+        : false;
+      return this._toQaStripUrl(shell, `${dir}/${canBalloon ? 'balloon.gif' : 'fall.gif'}`);
+    }
+    if (st === 'floor_crawl') {
+      return this._toQaStripUrl(shell, `${dir}/crawl.gif`);
+    }
+    if (st === 'run' && fallbackGif === 'dash.gif') {
+      return this._toQaStripUrl(shell, `${dir}/dash.gif`);
+    }
+    if (st === 'cheer' && fallbackGif && fallbackGif.endsWith('.gif')) {
+      return this._toQaStripUrl(shell, `${dir}/${fallbackGif}`);
+    }
+    if (st === 'climb') {
+      const stageProto = this._getQaStageProto();
+      if (stageProto && typeof stageProto._getAvatarForState === 'function') {
+        return stageProto._getAvatarForState(shell, 'climb_left_wall');
+      }
+      return this._toQaStripUrl(shell, `${dir}/climb.gif`);
+    }
+    if (st === 'crawl') {
+      const stageProto = this._getQaStageProto();
+      if (stageProto && typeof stageProto._getAvatarForState === 'function') {
+        return stageProto._getAvatarForState(shell, 'ceiling_crawl_left');
+      }
+      return this._toQaStripUrl(shell, `${dir}/ceiling.gif`);
+    }
+    if (st === 'fall') return this._toQaStripUrl(shell, `${dir}/fall.gif`);
+    if (st === 'jump') {
+      const isFull = dataMod && typeof dataMod.usesFull24FpsGifs === 'function' ? dataMod.usesFull24FpsGifs(physDir) : false;
+      return this._toQaStripUrl(shell, isFull ? `${dir}/jump.gif` : `${dir}/walk.gif`);
+    }
+    if (st === 'walk') return this._toQaStripUrl(shell, `${dir}/walk.gif`);
+    if (st === 'run') return this._toQaStripUrl(shell, `${dir}/run.gif`);
+    if (st === 'sit') return this._toQaStripUrl(shell, `${dir}/sit.gif`);
+    if (st === 'sleep') {
+      return this._toQaStripUrl(shell, `${dir}/sleep.gif`);
+    }
+    return this._resolveQaBaseSprite(shell, this._findQaBehaviorDef(this.activeQaBehavior, shell), engine);
+  }
+
+  _syncQaStripImage(imgEl, nextSrc, curShell, lastKeyProp) {
+    if (!imgEl || !nextSrc) return;
+    if (this[lastKeyProp] !== nextSrc) {
+      this[lastKeyProp] = nextSrc;
+      imgEl.src = nextSrc;
+      if (typeof imgEl.removeAttribute === 'function') {
+        imgEl.removeAttribute('data-current-frame');
+      }
+      const dataMod = this._getQaDataModule();
+      const normUrl = String(nextSrc).split('?')[0];
+      const isStrip = normUrl.includes('/sheets/') && normUrl.endsWith('_strip.png');
+      const stripFps = isStrip && typeof dataMod.getStripFrameCount === 'function'
+        ? dataMod.getStripFrameCount(curShell, normUrl)
+        : 0;
+      if (imgEl.classList && typeof imgEl.classList.toggle === 'function') {
+        for (const tier of [24, 12, 10, 8]) {
+          imgEl.classList.toggle(`sprite-strip-${tier}fps`, stripFps === tier);
+          imgEl.classList.remove(`sprite-strip-${tier}fps-alt`);
+        }
+      }
+      if (typeof window !== 'undefined' && typeof window.getSharedSpriteStripTicker === 'function') {
+        const ticker = window.getSharedSpriteStripTicker();
+        if (ticker) {
+          if (stripFps > 0 && typeof ticker.registerElement === 'function') {
+            ticker.registerElement(imgEl, { fps: stripFps });
+          } else if (typeof ticker.releaseElement === 'function') {
+            ticker.releaseElement(imgEl);
+          }
+        }
+      }
+    }
+  }
+
+  _renderBehaviorQaBenchSection() {
+    const curShell = this._getQaCurrentShell();
+    const groups = this._getQaBehaviorGroups(curShell);
+    const engine = this._ensureQaEngine();
+    const curDef = this._findQaBehaviorDef(this.activeQaBehavior, curShell);
+    const baseSrc = this._resolveQaBaseSprite(curShell, curDef, engine);
+    const liveSrc = this._resolveQaLiveSprite(curShell, engine);
+    const filteredGroups = (this.activeQaGroup === 'all')
+      ? groups
+      : groups.filter(g => g.id === this.activeQaGroup);
+
+    const groupTabsHtml = [
+      { id: 'all', label: 'All' },
+      ...groups.map(g => ({ id: g.id, label: g.label }))
+    ].map(tab => `
+      <button type="button" class="labs-qa-group-tab ${this.activeQaGroup === tab.id ? 'active' : ''}" data-qa-group-id="${tab.id}">
+        ${tab.label}
+      </button>
+    `).join('');
+
+    const groupsHtml = filteredGroups.map(grp => `
+      <div class="labs-qa-action-group" data-qa-action-group="${grp.id}">
+        <div class="labs-qa-action-group-title">${grp.label}</div>
+        <div class="labs-qa-action-pills">
+          ${grp.actions.map(act => `
+            <button type="button"
+              class="labs-qa-action-pill ${this.activeQaBehavior === act.id ? 'active' : ''}"
+              data-qa-behavior-id="${act.id}"
+              title="${act.hint || act.label}">
+              <span>${act.label}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    const initX = engine ? Math.round(engine.x) : 180;
+    const initY = engine ? Math.round(engine.y) : 144;
+    const initFacing = engine && engine.isFacingRight ? -1 : 1;
+    const initState = engine ? engine.state : 'walk';
+
+    return `
+      <div class="labs-section-card labs-qa-bench-card" id="labsQaBenchCard" data-labs-category="all bench behaviors">
+        <div class="labs-section-header">
+          <div class="labs-section-title-group">
+            <span class="labs-section-badge">QA TEST BENCH • LIVE BEHAVIOR &amp; ANIMATION LAB</span>
+            <h3>Surface Kinematics &amp; Base Animation Verifier</h3>
+          </div>
+          <div class="labs-qa-header-controls">
+            <button type="button" class="labs-mini-btn" id="btnLabsQaShellPrev" title="Previous Companion">&larr;</button>
+            <span class="labs-qa-shell-badge" id="labsQaShellBadge">${curShell.shortName || curShell.name || 'GhostShell'}</span>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaShellNext" title="Next Companion">&rarr;</button>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaDeployOverlay" title="Deploy shell to Desktop Overlay">Deploy Overlay</button>
+          </div>
+        </div>
+
+        <div class="labs-qa-toolbar">
+          <div class="labs-qa-toolbar-left">
+            <button type="button" class="labs-qa-toggle-btn ${this.qaHoldMode ? 'active' : ''}" id="btnLabsQaHold">
+              ${_labsIcon('activity', 13)} <span>Hold / Loop: ${this.qaHoldMode ? 'ON' : 'OFF'}</span>
+            </button>
+            <button type="button" class="labs-qa-toggle-btn ${this.qaSyncOverlay ? 'active' : ''}" id="btnLabsQaSyncOverlay">
+              ${_labsIcon('globe', 13)} <span>Sync Overlay: ${this.qaSyncOverlay ? 'ON' : 'OFF'}</span>
+            </button>
+          </div>
+          <div class="labs-qa-toolbar-right">
+            <button type="button" class="labs-qa-toggle-btn ${this.qaAutoRunning ? 'active' : ''}" id="btnLabsQaAutoRun">
+              ${_labsIcon('zap', 13)} <span>${this.qaAutoRunning ? 'Stop Cycle' : 'Run All'}</span>
+            </button>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaPrev">Prev</button>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaNext">Next</button>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaReset">Reset Center</button>
+          </div>
+        </div>
+
+        <div class="labs-qa-stage-grid">
+          <div class="labs-qa-panel labs-qa-live-panel">
+            <div class="labs-qa-panel-header">
+              <span>LIVE BOUNDED PHYSICS PREVIEW</span>
+              <span class="labs-qa-selected-pill" id="labsQaSelectedLabel">${curDef.label}</span>
+            </div>
+            <div class="labs-qa-arena" id="labsQaArena">
+              <div class="labs-qa-guide labs-qa-guide-ceiling" id="labsQaGuideCeiling">CEILING</div>
+              <div class="labs-qa-guide labs-qa-guide-left" id="labsQaGuideLeftWall">L</div>
+              <div class="labs-qa-guide labs-qa-guide-right" id="labsQaGuideRightWall">R</div>
+              <div class="labs-qa-guide labs-qa-guide-floor" id="labsQaGuideFloor">FLOOR</div>
+              <div class="labs-qa-actor" id="labsQaActor" style="left:${initX}px; top:${initY}px; width:76px; height:76px;">
+                <img class="labs-qa-actor-img" id="labsQaActorImg" src="${liveSrc}" alt="Live QA Preview" style="transform:scaleX(${initFacing});" />
+              </div>
+            </div>
+            <div class="labs-qa-telem-row">
+              <span class="labs-qa-telem-chip">State: <strong id="labsQaTelemState">${initState}</strong></span>
+              <span class="labs-qa-telem-chip">Pos: <strong id="labsQaTelemPos">${initX}, ${initY}</strong></span>
+              <span class="labs-qa-telem-chip">Vel: <strong id="labsQaTelemVel">0.0, 0.0</strong></span>
+              <span class="labs-qa-telem-chip">Surface: <strong id="labsQaTelemSurface">${curDef.surface || 'Floor'}</strong></span>
+            </div>
+          </div>
+
+          <div class="labs-qa-panel labs-qa-base-panel">
+            <div class="labs-qa-panel-header">
+              <span>RAW BASE ANIMATION (ZERO MOTION / TRANSFORMS)</span>
+              <span class="labs-qa-selected-pill" id="labsQaAssetFile">${String(baseSrc).split('/').pop()}</span>
+            </div>
+            <div class="labs-qa-base-viewport" id="labsQaBaseViewport">
+              <img class="labs-qa-base-img" id="labsQaBaseSpriteImg" src="${baseSrc}" alt="Raw Base Animation" />
+            </div>
+            <div class="labs-qa-telem-row">
+              <span class="labs-qa-telem-chip">Hint: <strong id="labsQaHintText">${curDef.hint || curDef.label}</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="labs-qa-group-tabs" id="labsQaGroupTabs">
+          ${groupTabsHtml}
+        </div>
+
+        <div class="labs-qa-actions-matrix" id="labsQaActionsMatrix">
+          ${groupsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  _bindQaBenchEvents() {
+    if (!this.container || typeof this.container.querySelector !== 'function') return;
+    const bench = this.container.querySelector('#labsQaBenchCard');
+    if (!bench) {
+      this._cleanupQaLoop();
+      return;
+    }
+
+    const byId = (id) => this.container.querySelector(`#${id}`);
+
+    const holdBtn = byId('btnLabsQaHold');
+    if (holdBtn) {
+      holdBtn.addEventListener('click', () => {
+        this.qaHoldMode = !this.qaHoldMode;
+        if (this.qaEngine) this.qaEngine.setQaHoldMode(this.qaHoldMode);
+        holdBtn.classList.toggle('active', this.qaHoldMode);
+        holdBtn.innerHTML = `${_labsIcon('activity', 13)} <span>Hold / Loop: ${this.qaHoldMode ? 'ON' : 'OFF'}</span>`;
+      });
+    }
+
+    const syncBtn = byId('btnLabsQaSyncOverlay');
+    if (syncBtn) {
+      syncBtn.addEventListener('click', () => {
+        this.qaSyncOverlay = !this.qaSyncOverlay;
+        syncBtn.classList.toggle('active', this.qaSyncOverlay);
+        syncBtn.innerHTML = `${_labsIcon('globe', 13)} <span>Sync Overlay: ${this.qaSyncOverlay ? 'ON' : 'OFF'}</span>`;
+      });
+    }
+
+    const autoBtn = byId('btnLabsQaAutoRun');
+    if (autoBtn) {
+      autoBtn.addEventListener('click', () => this.toggleQaAutoRun());
+    }
+
+    const prevBtn = byId('btnLabsQaPrev');
+    if (prevBtn) prevBtn.addEventListener('click', () => this._stepQaBehavior(-1));
+
+    const nextBtn = byId('btnLabsQaNext');
+    if (nextBtn) nextBtn.addEventListener('click', () => this._stepQaBehavior(1));
+
+    const resetBtn = byId('btnLabsQaReset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        this.stopQaAutoRun();
+        const engine = this._ensureQaEngine();
+        if (engine) {
+          engine.x = Math.round((engine.bounds.width - engine.size) * 0.5);
+          engine.y = engine.floorY;
+          engine.vx = 0;
+          engine.vy = 0;
+          engine.triggerAction('Stand', { qaHold: this.qaHoldMode });
+        }
+        this.activeQaBehavior = 'Stand';
+        this._syncQaArenaFrame();
+        if (this.qaSyncOverlay) {
+          this._notifyCompanionAction('Stand', { qaHold: false });
+        }
+      });
+    }
+
+    const shPrev = byId('btnLabsQaShellPrev');
+    if (shPrev && this.app && typeof this.app.cycleShell === 'function') {
+      shPrev.addEventListener('click', () => this.app.cycleShell(-1));
+    }
+
+    const shNext = byId('btnLabsQaShellNext');
+    if (shNext && this.app && typeof this.app.cycleShell === 'function') {
+      shNext.addEventListener('click', () => this.app.cycleShell(1));
+    }
+
+    const deployBtn = byId('btnLabsQaDeployOverlay');
+    if (deployBtn) {
+      deployBtn.addEventListener('click', () => {
+        if (this.app && typeof this.app.toggleCurrentDeployment === 'function') {
+          this.app.toggleCurrentDeployment();
+        } else if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.deployShell === 'function') {
+          const curShell = this._getQaCurrentShell();
+          window.ghostShellApi.deployShell(curShell.id);
+        }
+      });
+    }
+
+    bench.querySelectorAll('[data-qa-group-id]').forEach(tab => {
+      tab.addEventListener('click', () => {
+        this.activeQaGroup = tab.getAttribute('data-qa-group-id') || 'all';
+        this.render();
+      });
+    });
+
+    bench.querySelectorAll('[data-qa-behavior-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const bid = btn.getAttribute('data-qa-behavior-id');
+        if (bid) this.runQaBehavior(bid);
+      });
+    });
+
+    this._lastSyncReset();
+    this._syncQaArenaFrame();
+    this._startQaLoop();
+  }
+
+  _lastSyncReset() {
+    this._qaLastActorSrc = '';
+    this._qaLastBaseSrc = '';
+  }
+
+  _stepQaBehavior(delta) {
+    const curShell = this._getQaCurrentShell();
+    const list = this._getAllQaBehaviorDefs(curShell);
+    if (!list.length) return;
+    const idx = list.findIndex(a => a.id === this.activeQaBehavior);
+    const nextIdx = (idx < 0) ? 0 : (idx + delta + list.length) % list.length;
+    this.runQaBehavior(list[nextIdx].id);
+  }
+
+  runQaBehavior(behaviorId, opts = {}) {
+    const curShell = this._getQaCurrentShell();
+    const def = this._findQaBehaviorDef(behaviorId, curShell);
+    this.activeQaBehavior = def.id;
+    this.activeBehavior = def.id;
+    const engine = this._ensureQaEngine();
+    if (engine) {
+      engine.setQaHoldMode(this.qaHoldMode);
+      engine.triggerAction(def.id, { qaHold: this.qaHoldMode, resetArena: true });
+    }
+    this._appendLog('kinematics', `QA Bench triggered: ${def.label} (${def.id}).`);
+    this._syncQaArenaFrame();
+
+    if (this.container && typeof this.container.querySelectorAll === 'function') {
+      this.container.querySelectorAll('[data-qa-behavior-id]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-qa-behavior-id') === def.id);
+      });
+    }
+
+    if (this.qaSyncOverlay && opts.syncOverlay !== false) {
+      this._notifyCompanionAction(def.id, { qaHold: this.qaHoldMode });
+    }
+    return { behavior: def.id, engineState: engine ? engine.state : null };
+  }
+
+  toggleQaAutoRun() {
+    if (this.qaAutoRunning) {
+      this.stopQaAutoRun();
+    } else {
+      this.qaAutoRunning = true;
+      const autoBtn = (this.container && typeof this.container.querySelector === 'function')
+        ? this.container.querySelector('#btnLabsQaAutoRun')
+        : null;
+      if (autoBtn) {
+        autoBtn.classList.add('active');
+        autoBtn.innerHTML = `${_labsIcon('zap', 13)} <span>Stop Cycle</span>`;
+      }
+      if (typeof setInterval === 'function' && this.container && typeof this.container.querySelector === 'function' && this.container.querySelector('#labsQaArena')) {
+        this._qaAutoTimer = setInterval(() => {
+          this._stepQaBehavior(1);
+        }, 2600);
+      }
+    }
+  }
+
+  stopQaAutoRun() {
+    this.qaAutoRunning = false;
+    if (this._qaAutoTimer) {
+      clearInterval(this._qaAutoTimer);
+      this._qaAutoTimer = null;
+    }
+    const autoBtn = (this.container && typeof this.container.querySelector === 'function')
+      ? this.container.querySelector('#btnLabsQaAutoRun')
+      : null;
+    if (autoBtn) {
+      autoBtn.classList.remove('active');
+      autoBtn.innerHTML = `${_labsIcon('zap', 13)} <span>Run All</span>`;
+    }
+  }
+
+  _syncQaArenaFrame() {
+    if (!this.container || typeof this.container.querySelector !== 'function') return;
+    const arenaEl = this.container.querySelector('#labsQaArena');
+    const actorEl = this.container.querySelector('#labsQaActor');
+    const actorImgEl = this.container.querySelector('#labsQaActorImg');
+    const baseImgEl = this.container.querySelector('#labsQaBaseSpriteImg');
+    if (!arenaEl || !actorEl) return;
+
+    const curShell = this._getQaCurrentShell();
+    const engine = this._ensureQaEngine();
+    const def = this._findQaBehaviorDef(this.activeQaBehavior, curShell);
+    const liveSrc = this._resolveQaLiveSprite(curShell, engine);
+    const baseSrc = this._resolveQaBaseSprite(curShell, def, engine);
+
+    this._syncQaStripImage(actorImgEl, liveSrc, curShell, '_qaLastActorSrc');
+    this._syncQaStripImage(baseImgEl, baseSrc, curShell, '_qaLastBaseSrc');
+
+    if (engine) {
+      actorEl.style.left = `${Math.round(engine.x)}px`;
+      actorEl.style.top = `${Math.round(engine.y)}px`;
+      actorEl.style.width = `${engine.size}px`;
+      actorEl.style.height = `${engine.size}px`;
+      if (actorImgEl) {
+        actorImgEl.style.transform = `scaleX(${engine.isFacingRight ? -1 : 1})`;
+      }
+
+      const st = engine.state;
+      const gFloor = this.container.querySelector('#labsQaGuideFloor');
+      const gLeft = this.container.querySelector('#labsQaGuideLeftWall');
+      const gRight = this.container.querySelector('#labsQaGuideRightWall');
+      const gCeil = this.container.querySelector('#labsQaGuideCeiling');
+      if (gFloor) gFloor.classList.toggle('surface-active', engine.y >= engine.floorY - 2);
+      if (gCeil) gCeil.classList.toggle('surface-active', st === 'crawl' || engine.y <= engine.ceilingY + 2);
+      if (gLeft) gLeft.classList.toggle('surface-active', (st === 'climb' && !engine.isFacingRight) || engine.x <= engine.leftWallX + 2);
+      if (gRight) gRight.classList.toggle('surface-active', (st === 'climb' && engine.isFacingRight) || engine.x >= engine.rightWallX - 2);
+
+      const stEl = this.container.querySelector('#labsQaTelemState');
+      const posEl = this.container.querySelector('#labsQaTelemPos');
+      const velEl = this.container.querySelector('#labsQaTelemVel');
+      const surfEl = this.container.querySelector('#labsQaTelemSurface');
+      const lblEl = this.container.querySelector('#labsQaSelectedLabel');
+      const fileEl = this.container.querySelector('#labsQaAssetFile');
+      const hintEl = this.container.querySelector('#labsQaHintText');
+      if (stEl) stEl.textContent = st;
+      if (posEl) posEl.textContent = `${Math.round(engine.x)}, ${Math.round(engine.y)}`;
+      if (velEl) velEl.textContent = `${Number(engine.vx || 0).toFixed(1)}, ${Number(engine.vy || 0).toFixed(1)}`;
+      if (surfEl) {
+        surfEl.textContent = (st === 'crawl') ? 'Ceiling'
+          : (st === 'climb') ? (engine.isFacingRight ? 'Right Wall' : 'Left Wall')
+            : (engine.y < engine.floorY - 2 ? 'Air' : 'Floor');
+      }
+      if (lblEl) lblEl.textContent = def.label;
+      if (fileEl) fileEl.textContent = String(baseSrc || liveSrc).split('/').pop();
+      if (hintEl) hintEl.textContent = def.hint || def.label;
+    }
+  }
+
+  _startQaLoop() {
+    this._cleanupQaLoop();
+    if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
+    if (!this.container || typeof this.container.querySelector !== 'function' || !this.container.querySelector('#labsQaArena')) return;
+
+    this._qaLastTickMs = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+      ? performance.now()
+      : Date.now();
+
+    const step = (now) => {
+      if (!this.container || !this.container.querySelector('#labsQaArena')) {
+        this._qaRafId = null;
+        return;
+      }
+      const curNow = now || Date.now();
+      const dt = Math.min(0.05, Math.max(0.008, (curNow - this._qaLastTickMs) / 1000));
+      this._qaLastTickMs = curNow;
+      if (this.qaEngine) {
+        this.qaEngine.tick(dt);
+      }
+      this._syncQaArenaFrame();
+      this._qaRafId = window.requestAnimationFrame(step);
+    };
+
+    this._qaRafId = window.requestAnimationFrame(step);
+  }
+
+  _cleanupQaLoop() {
+    if (this._qaRafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(this._qaRafId);
+    }
+    this._qaRafId = null;
+  }
+
+  destroy() {
+    this.stopQaAutoRun();
+    this._cleanupQaLoop();
   }
 }
 

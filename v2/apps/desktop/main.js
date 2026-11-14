@@ -10,9 +10,19 @@
  * tracks live Win32 auto-hide taskbar floor transitions, and captures desktop screenshots.
  */
 
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { app, BrowserWindow, Menu, Tray, desktopCapturer, ipcMain, nativeImage, screen, session } = require('electron');
+
+if (app) {
+  if (typeof app.setName === 'function') {
+    app.setName('GhostShell-OSS v2');
+  }
+  if (process.platform === 'win32' && typeof app.setAppUserModelId === 'function') {
+    app.setAppUserModelId('com.ghostshell.oss.v2');
+  }
+}
 const {
   buildInlineTrayIconDataUrl,
   registerStudioCharacterRoot,
@@ -336,9 +346,13 @@ function createSystemTray() {
     return;
   }
   try {
-    const iconImg = nativeImage.createFromDataURL(buildInlineTrayIconDataUrl(16));
+    const icoPath = path.join(__dirname, 'assets', 'ghostshell.ico');
+    let iconImg = fs.existsSync(icoPath) ? nativeImage.createFromPath(icoPath) : null;
+    if (!iconImg || iconImg.isEmpty()) {
+      iconImg = nativeImage.createFromDataURL(buildInlineTrayIconDataUrl(16));
+    }
     systemTray = new Tray(iconImg);
-    systemTray.setToolTip('GhostShell — AI Companion Harness');
+    systemTray.setToolTip('GhostShell-OSS v2');
 
     const contextMenu = Menu.buildFromTemplate([
       {

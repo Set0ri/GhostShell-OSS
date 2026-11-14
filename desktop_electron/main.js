@@ -7,10 +7,10 @@ const { computeVirtualDesktopTopology } = require('./renderer/js/physics/display
 
 if (app) {
   if (typeof app.setName === 'function') {
-    app.setName('GhostShell');
+    app.setName('GhostShell-OSS');
   }
   if (process.platform === 'win32' && typeof app.setAppUserModelId === 'function') {
-    app.setAppUserModelId('com.ghostshell.desktop');
+    app.setAppUserModelId('com.ghostshell.oss.desktop');
   }
 }
 
@@ -285,6 +285,16 @@ function createMainWindow() {
               }
             `);
             await new Promise(resolve => setTimeout(resolve, 500));
+          }
+          if (process.argv.includes('--select-labs-qa-action')) {
+            const qaIdx = process.argv.indexOf('--select-labs-qa-action');
+            const qaId = process.argv[qaIdx + 1] || 'climb_left_wall';
+            await mainWindow.webContents.executeJavaScript(`
+              if (window.ghostShellApp && window.ghostShellApp.labs && typeof window.ghostShellApp.labs.runQaBehavior === 'function') {
+                window.ghostShellApp.labs.runQaBehavior('${qaId}', { hold: true, scrollIntoView: true });
+              }
+            `);
+            await new Promise(resolve => setTimeout(resolve, 650));
           }
           const img = await mainWindow.webContents.capturePage();
           fs.writeFileSync(outPath, img.toPNG());
@@ -1169,6 +1179,7 @@ function createOverlayWindow() {
     resizable: false,
     movable: false,
     backgroundColor: '#00000000',
+    icon: path.join(__dirname, 'assets', 'ghostshell.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -1256,7 +1267,7 @@ function createTray() {
     }
 
     tray = new Tray(trayIcon);
-    tray.setToolTip('GhostShell');
+    tray.setToolTip('GhostShell-OSS');
 
     const contextMenu = Menu.buildFromTemplate([
       {
@@ -1588,13 +1599,18 @@ ipcMain.handle('recall-shell', async (event, shellId) => {
   return { deployed: false, shellId, deployedShells: Array.from(deployedShells) };
 });
 
-ipcMain.handle('trigger-action', async (event, { shellId, action }) => {
+ipcMain.handle('trigger-action', async (event, { shellId, action, options }) => {
   validateSenderFrame(event);
   console.log(`[GhostShell Electron] Triggering action ${action} for shell: ${shellId}`);
   if (overlayWindow && !overlayWindow.isDestroyed()) {
-    overlayWindow.webContents.send('overlay-message', { type: 'action', shellId, action });
+    overlayWindow.webContents.send('overlay-message', {
+      type: 'action',
+      shellId,
+      action,
+      options: (options && typeof options === 'object') ? options : {}
+    });
   }
-  return { action, timestamp: Date.now() };
+  return { action, options: options || {}, timestamp: Date.now() };
 });
 
 ipcMain.handle('sensory-get-permissions', async (event) => {

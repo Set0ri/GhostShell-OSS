@@ -20,6 +20,7 @@ const ShimejiState = {
   IDLE: 'idle',
   WALK: 'walk',
   RUN: 'run',
+  FLOOR_CRAWL: 'floor_crawl',
   JUMP: 'jump',
   FALL: 'fall',
   LAND: 'land',
@@ -471,6 +472,12 @@ class ShimejiPhysicsEngine {
     this.currentAnchor = [64, 128];
     this.currentBehaviorName = (this.state === ShimejiState.BALLOON || this.state === ShimejiState.FALL) ? 'Fall' : 'StandUp';
     this._inStartActionDef = false;
+    this.qaHoldMode = Boolean(options.qaHoldMode);
+    this._qaRepeatAction = null;
+    this._climbDirection = -1;
+    this._ceilingHoldStill = false;
+    this._floatToFloorMode = false;
+    this._landHoldDurationMs = 350;
 
     // Mouse drag velocity tracking
     this.dragHistory = [];
@@ -492,6 +499,14 @@ class ShimejiPhysicsEngine {
   attachConsciousness(stream) {
     this.consciousness = stream || null;
     return this.consciousness;
+  }
+
+  setQaHoldMode(enabled) {
+    this.qaHoldMode = Boolean(enabled);
+    if (!this.qaHoldMode) {
+      this._qaRepeatAction = null;
+    }
+    return this.qaHoldMode;
   }
 
   _usesBalloonDrop() {
@@ -687,7 +702,7 @@ class ShimejiPhysicsEngine {
     const jumpForce = options.jumpForce !== undefined ? options.jumpForce : 7.0;
 
     // Horizontal inward impulse: push away from wall into room
-    this.vx = isNearLeft ? jumpSpeed : -jumpSpeed;
+    this.vx = options.vx !== undefined ? options.vx : (isNearLeft ? jumpSpeed : -jumpSpeed);
     this.isFacingRight = (this.vx > 0);
 
     // Vertical impulse away from wall
@@ -741,13 +756,14 @@ class ShimejiPhysicsEngine {
       [ShimejiState.IDLE]: { action: 'Stand', gif: 'idle.gif' },
       [ShimejiState.WALK]: { action: 'Walk', gif: 'walk.gif' },
       [ShimejiState.RUN]: { action: 'Run', gif: 'run.gif' },
+      [ShimejiState.FLOOR_CRAWL]: { action: 'Creep', gif: 'crawl.gif' },
       [ShimejiState.SITTING]: { action: 'Sit', gif: 'sit.gif' },
       [ShimejiState.SLEEPING]: { action: 'Sleep', gif: 'sleep.gif' },
       [ShimejiState.CLIMBING_WALL]: { action: 'ClimbWall', gif: 'climb.gif' },
       [ShimejiState.CEILING_CRAWL]: { action: 'ClimbCeiling', gif: 'crawl.gif' },
       [ShimejiState.FALL]: { action: 'Falling', gif: 'fall.gif' },
       [ShimejiState.BALLOON]: { action: 'Falling', gif: hasBalloon ? 'balloon.gif' : 'fall.gif' },
-      [ShimejiState.JUMP]: { action: 'Jumping', gif: 'walk.gif' },
+      [ShimejiState.JUMP]: { action: 'Jumping', gif: 'jump.gif' },
       [ShimejiState.LAND]: { action: 'Landing', gif: hasLanding ? 'landing.gif' : 'idle.gif' },
       [ShimejiState.CHEER]: { action: 'Cheer', gif: 'cheer.gif' },
       [ShimejiState.MEAT_FEAST]: { action: 'Cheer', gif: isLuffy ? 'meat.gif' : 'cheer.gif' }
@@ -1054,7 +1070,11 @@ class ShimejiPhysicsEngine {
         this.setState(ShimejiState.CLIMBING_WALL);
       } else if (def.name.includes('Run') || def.name.includes('Dash')) {
         this.setState(ShimejiState.RUN);
-      } else if (def.type === 'Move' || def.name.includes('Walk') || def.name.includes('Creep')) {
+      } else if (def.name.includes('Creep') || def.name.includes('CrawlAlongWorkAreaFloor')) {
+        this.y = this.floorY;
+        this.setState(ShimejiState.FLOOR_CRAWL);
+        this.currentFallbackGif = 'crawl.gif';
+      } else if (def.type === 'Move' || def.name.includes('Walk')) {
         this.setState(ShimejiState.WALK);
       } else if (def.name.includes('Sit') || def.name.includes('Sprawl') || def.name.includes('Lie')) {
         this.setState(ShimejiState.SITTING);
@@ -1143,22 +1163,32 @@ class ShimejiPhysicsEngine {
         // Apply pose velocity vectors if present
         if (curPose.velocity) {
           const [pvx, pvy] = curPose.velocity;
-          if (pvx !== 0 && (this.state === ShimejiState.WALK || this.state === ShimejiState.RUN || this.state === ShimejiState.CEILING_CRAWL)) {
+          if (pvx !== 0 && (this.state === ShimejiState.WALK || this.state === ShimejiState.RUN || this.state === ShimejiState.FLOOR_CRAWL || this.state === ShimejiState.CEILING_CRAWL)) {
             // In Shimeji XML, negative pvx corresponds to forward velocity
             const dx = (this.isFacingRight ? -pvx : pvx) * 0.35 * this.paceFactor * stepScale;
             this.x += dx;
             if (this.x <= this.leftWallX) {
-              this.x = this.leftWallX;
-              this.isFacingRight = true;
+              if (this.qaHoldMode) {
+                this.x = this.rightWallX;
+              } else {
+                this.x = this.leftWallX;
+                this.isFacingRight = true;
+              }
             } else if (this.x >= this.rightWallX) {
-              this.x = this.rightWallX;
-              this.isFacingRight = false;
+              if (this.qaHoldMode) {
+                this.x = this.leftWallX;
+              } else {
+                this.x = this.rightWallX;
+                this.isFacingRight = false;
+              }
             }
           }
           if (pvy !== 0 && this.state === ShimejiState.CLIMBING_WALL) {
-            this.y += pvy * 0.35 * this.paceFactor * stepScale;
-            if (this.y <= this.ceilingY) this.y = this.ceilingY;
-            else if (this.y >= this.floorY) this.y = this.floorY;
+            if (this._climbDirection !== 0) {
+              this.y += (this._climbDirection > 0 ? Math.abs(pvy) : pvy) * 0.35 * this.paceFactor * stepScale;
+              if (this.y <= this.ceilingY) this.y = this.qaHoldMode && this._climbDirection < 0 ? this.floorY : this.ceilingY;
+              else if (this.y >= this.floorY) this.y = this.qaHoldMode && this._climbDirection > 0 ? Math.max(0, this.ceilingY) : this.floorY;
+            }
           }
         }
 
@@ -1183,6 +1213,8 @@ class ShimejiPhysicsEngine {
         if (this.actionDurationTicks >= this.actionMaxDurationTicks) {
           if (this.actionQueue && this.actionQueue.length > 0) {
             this._startActionDef(this.actionQueue.shift());
+          } else if (this.qaHoldMode) {
+            this.actionDurationTicks = 0;
           } else if (this.currentActionDef.type !== 'Stay') {
             this.triggerAction('Stand');
           }
@@ -1194,10 +1226,12 @@ class ShimejiPhysicsEngine {
     switch (this.state) {
       case ShimejiState.WALK:
       case ShimejiState.RUN:
-        const speed = (this.state === ShimejiState.RUN) ? (this.walkSpeed * 1.6) : this.walkSpeed;
+        const speed = (this.state === ShimejiState.RUN)
+          ? (this.currentFallbackGif === 'dash.gif' ? this.walkSpeed * 2.15 : this.walkSpeed * 1.6)
+          : this.walkSpeed;
         this.x += (this.isFacingRight ? speed : -speed) * stepScale;
         // Mid-walk autonomous personality quirk (e.g. Zoro pauses and turns, Luffy dashes)
-        if (this.archetype && Math.random() < ((this.archetype.midWalkTurnChance || 0) * 0.003)) {
+        if (!this.qaHoldMode && this.archetype && Math.random() < ((this.archetype.midWalkTurnChance || 0) * 0.003)) {
           if (this.archetype.quirk === 'lost_wanderer') {
             this.isFacingRight = !this.isFacingRight;
             this.setState(ShimejiState.IDLE);
@@ -1210,6 +1244,10 @@ class ShimejiPhysicsEngine {
         }
 
         if (this.x <= this.leftWallX) {
+          if (this.qaHoldMode && !this.isFacingRight) {
+            this.x = this.rightWallX;
+            break;
+          }
           this.x = this.leftWallX;
           if (this.actionQueue && this.actionQueue.length > 0) {
             this._startActionDef(this.actionQueue.shift());
@@ -1217,19 +1255,23 @@ class ShimejiPhysicsEngine {
             const climbChance = (this.archetype && this.archetype.wallClimbChance !== undefined)
               ? this.archetype.wallClimbChance
               : 1.0;
-            if (this.wallClimbEnabled && (Math.random() < climbChance || !this.archetype)) {
+            if (!this.qaHoldMode && this.wallClimbEnabled && (Math.random() < climbChance || !this.archetype)) {
               this.isFacingRight = false; // face left against the left wall
               this.setState(ShimejiState.CLIMBING_WALL);
             } else {
               this.isFacingRight = true;
-              if (this.archetype && Math.random() < this.archetype.sitChance) {
+              if (!this.qaHoldMode && this.archetype && Math.random() < this.archetype.sitChance) {
                 this.setState(ShimejiState.SITTING);
-              } else {
+              } else if (this.state !== ShimejiState.RUN) {
                 this.setState(ShimejiState.WALK);
               }
             }
           }
         } else if (this.x >= this.rightWallX) {
+          if (this.qaHoldMode && this.isFacingRight) {
+            this.x = this.leftWallX;
+            break;
+          }
           this.x = this.rightWallX;
           if (this.actionQueue && this.actionQueue.length > 0) {
             this._startActionDef(this.actionQueue.shift());
@@ -1237,14 +1279,14 @@ class ShimejiPhysicsEngine {
             const climbChance = (this.archetype && this.archetype.wallClimbChance !== undefined)
               ? this.archetype.wallClimbChance
               : 1.0;
-            if (this.wallClimbEnabled && (Math.random() < climbChance || !this.archetype)) {
+            if (!this.qaHoldMode && this.wallClimbEnabled && (Math.random() < climbChance || !this.archetype)) {
               this.isFacingRight = true; // face right against the right wall
               this.setState(ShimejiState.CLIMBING_WALL);
             } else {
               this.isFacingRight = false;
-              if (this.archetype && Math.random() < this.archetype.sitChance) {
+              if (!this.qaHoldMode && this.archetype && Math.random() < this.archetype.sitChance) {
                 this.setState(ShimejiState.SITTING);
-              } else {
+              } else if (this.state !== ShimejiState.RUN) {
                 this.setState(ShimejiState.WALK);
               }
             }
@@ -1252,16 +1294,60 @@ class ShimejiPhysicsEngine {
         }
         break;
 
+      case ShimejiState.FLOOR_CRAWL: {
+        this.y = this.floorY;
+        this.vy = 0;
+        const crawlSpeed = Math.max(0.85, this.walkSpeed * 0.58);
+        this.x += (this.isFacingRight ? crawlSpeed : -crawlSpeed) * stepScale;
+        if (this.x <= this.leftWallX) {
+          if (this.qaHoldMode && !this.isFacingRight) {
+            this.x = this.rightWallX;
+          } else {
+            this.x = this.leftWallX;
+            this.isFacingRight = true;
+          }
+        } else if (this.x >= this.rightWallX) {
+          if (this.qaHoldMode && this.isFacingRight) {
+            this.x = this.leftWallX;
+          } else {
+            this.x = this.rightWallX;
+            this.isFacingRight = false;
+          }
+        }
+        break;
+      }
+
       case ShimejiState.CLIMBING_WALL:
+        if (this._climbDirection === 0) {
+          this.vy = 0;
+          break;
+        }
+        if (this._climbDirection > 0) {
+          this.y += this.climbSpeed * stepScale;
+          if (this.y >= this.floorY) {
+            if (this.qaHoldMode) {
+              this.y = Math.max(0, this.ceilingY + 4);
+            } else {
+              this.y = this.floorY;
+              this._climbDirection = -1;
+              this.setState(ShimejiState.IDLE);
+            }
+          }
+          break;
+        }
         this.y -= this.climbSpeed * stepScale;
 
         // Autonomous wall jump-off leap while climbing (acrobatics)
-        if (this.wallJumpAcrobaticsEnabled && this.stateTimer > 2000 && Math.random() < 0.015) {
+        if (!this.qaHoldMode && this.wallJumpAcrobaticsEnabled && this.stateTimer > 2000 && Math.random() < 0.015) {
           this.wallJumpOff();
           break;
         }
 
         if (this.y <= this.ceilingY || this.y <= 0) {
+          if (this.qaHoldMode) {
+            this.y = this.floorY;
+            break;
+          }
           this.y = Math.max(0, this.ceilingY);
           if (this.actionQueue && this.actionQueue.length > 0) {
             this._startActionDef(this.actionQueue.shift());
@@ -1276,8 +1362,24 @@ class ShimejiPhysicsEngine {
         }
         break;
 
-      case ShimejiState.CEILING_CRAWL:
-        this.x += (this.isFacingRight ? this.walkSpeed : -this.walkSpeed) * stepScale;
+      case ShimejiState.CEILING_CRAWL: {
+        this.y = Math.max(0, this.ceilingY);
+        this.vy = 0;
+        if (!this._ceilingHoldStill) {
+          this.x += (this.isFacingRight ? this.walkSpeed : -this.walkSpeed) * stepScale;
+        }
+        if (this.qaHoldMode) {
+          if (!this._ceilingHoldStill) {
+            if (!this.isFacingRight && this.x <= this.leftWallX) {
+              this.x = this.rightWallX;
+            } else if (this.isFacingRight && this.x >= this.rightWallX) {
+              this.x = this.leftWallX;
+            } else {
+              this.x = Math.max(this.leftWallX, Math.min(this.rightWallX, this.x));
+            }
+          }
+          break;
+        }
         const maxCrawlTime = (this.archetype && this.archetype.id === 'COSMIC_FLOAT') ? 10000 : 6000;
         const reachedEdge = (this.x <= this.leftWallX || this.x >= this.rightWallX);
         const crawlExpired = this.stateTimer > maxCrawlTime;
@@ -1287,19 +1389,31 @@ class ShimejiPhysicsEngine {
           this.ceilingDrop();
         }
         break;
+      }
 
       case ShimejiState.FALL:
       case ShimejiState.BALLOON:
-      case ShimejiState.JUMP:
+      case ShimejiState.JUMP: {
         // Airborne dynamics (semi-implicit Euler in canonical 60Hz velocity units)
-        const effectiveGravity = (this.state === ShimejiState.BALLOON) ? (this.gravity * 0.28) : this.gravity;
+        const isFullFloat = Boolean(this._floatToFloorMode && this.state === ShimejiState.BALLOON);
+        const effectiveGravity = isFullFloat
+          ? (this.gravity * 0.14)
+          : ((this.state === ShimejiState.BALLOON) ? (this.gravity * 0.28) : this.gravity);
         this.vy += effectiveGravity * stepScale;
-        if (this.state === ShimejiState.BALLOON) {
+        if (isFullFloat) {
+          this.vy = Math.min(this.vy, 1.85);
+          this.vx = Math.sin(this.stateTimer * 0.004) * 1.15;
+          this.isFacingRight = (this.vx >= 0);
+        } else if (this.state === ShimejiState.BALLOON) {
           // Smooth, floaty, comical weightless balloon terminal velocity clamp
           this.vy = Math.min(this.vy, 3.8);
         }
         this.x += this.vx * stepScale;
         this.y += this.vy * stepScale;
+        if (this.y < this.ceilingY) {
+          this.y = this.ceilingY;
+          if (this.vy < 0) this.vy = 0;
+        }
 
         // When reaching jump apex and moving downward, transition to falling/balloon state
         if (this.state === ShimejiState.JUMP && this.vy > 1.2) {
@@ -1308,11 +1422,9 @@ class ShimejiPhysicsEngine {
           this.setState(isLuffy ? ShimejiState.BALLOON : ShimejiState.FALL);
         }
 
-        // Balloon deflation before touchdown:
-        // For Luffy (or companions floating in BALLOON state), use balloon for most of the way down,
-        // then deflate into FALL state when approaching within ~140px above floor!
+        // Balloon deflation before touchdown (skipped when floating all the way down intentionally)
         const deflateThreshold = Math.max(this.ceilingY + 40, this.floorY - 140);
-        if (this.state === ShimejiState.BALLOON && this.y >= deflateThreshold) {
+        if (!isFullFloat && this.state === ShimejiState.BALLOON && this.y >= deflateThreshold) {
           this.currentFallbackGif = 'fall.gif';
           this.currentActionName = 'Falling';
           this.isDeploymentDrop = false;
@@ -1343,6 +1455,8 @@ class ShimejiPhysicsEngine {
         // Floor collision
         if (this.y >= this.floorY) {
           this.y = this.floorY;
+          const holdLandMs = (this.qaHoldMode || this._floatToFloorMode || this._landHoldDurationMs > 350) ? Math.max(580, this._landHoldDurationMs || 580) : 350;
+          this._floatToFloorMode = false;
           if (this.isAttentiveHold && !this.isSnoozed) {
             this.vy = 0;
             this.vx = 0;
@@ -1357,21 +1471,30 @@ class ShimejiPhysicsEngine {
             this._startActionDef(this.actionQueue.shift());
           } else if (Math.abs(this.vy) > 3.0) {
             this.vy = -this.vy * this.bounceFactor;
+            this._landHoldDurationMs = holdLandMs;
             this.currentFallbackGif = this.hasLandingGif() ? 'landing.gif' : 'idle.gif';
             this.currentActionName = 'Landing';
             this.setState(ShimejiState.LAND);
           } else {
             this.vy = 0;
             this.vx = 0;
+            this._landHoldDurationMs = holdLandMs;
             this.currentFallbackGif = this.hasLandingGif() ? 'landing.gif' : 'idle.gif';
             this.currentActionName = 'Landing';
             this.setState(ShimejiState.LAND);
           }
         }
         break;
+      }
 
       case ShimejiState.LAND:
-        if (this.stateTimer > 350) {
+        if (this.stateTimer > (this._landHoldDurationMs || 350)) {
+          this._landHoldDurationMs = 350;
+          if (this.qaHoldMode && this._qaRepeatAction && ['jump', 'jump_very_high', 'float_down', 'float_all_the_way_down', 'fall', 'land', 'Landing', 'landing', 'wall_jump_left', 'wall_jump_right', 'ceiling_drop', 'drop_from_ceiling', 'Bouncing'].includes(this._qaRepeatAction)) {
+            const repeatAct = this._qaRepeatAction;
+            this.triggerAction(repeatAct, { qaHold: true });
+            break;
+          }
           this.currentFallbackGif = 'idle.gif';
           this.currentActionName = 'Stand';
           this.setState(ShimejiState.IDLE);
@@ -1394,6 +1517,7 @@ class ShimejiPhysicsEngine {
       this.state === ShimejiState.IDLE ||
       this.state === ShimejiState.WALK ||
       this.state === ShimejiState.RUN ||
+      this.state === ShimejiState.FLOOR_CRAWL ||
       this.state === ShimejiState.SITTING ||
       this.state === ShimejiState.SLEEPING ||
       this.state === ShimejiState.MEAT_FEAST ||
@@ -1407,11 +1531,11 @@ class ShimejiPhysicsEngine {
         const liftDelta = Math.max(3, Math.ceil((this.y - this.floorY) * 0.28));
         this.y = Math.max(this.floorY, this.y - liftDelta);
       } else if (this.y < this.floorY) {
-        // If walking/idling on floor and taskbar retracted leaving shell > 18px above floor:
-        if (this.cadenceMode !== 'Mute' && this.floorY - this.y > 18 && (this.state === ShimejiState.IDLE || this.state === ShimejiState.WALK || this.state === ShimejiState.RUN) && (!this.currentActionDef || this.currentActionDef.borderType === 'Floor')) {
+        // If walking/idling/crawling on floor and taskbar retracted leaving shell > 18px above floor:
+        if (!this.qaHoldMode && this.cadenceMode !== 'Mute' && this.floorY - this.y > 18 && (this.state === ShimejiState.IDLE || this.state === ShimejiState.WALK || this.state === ShimejiState.RUN || this.state === ShimejiState.FLOOR_CRAWL) && (!this.currentActionDef || this.currentActionDef.borderType === 'Floor')) {
           this.setState(ShimejiState.FALL);
           this.vy = 1.0;
-        } else if (this.state === ShimejiState.IDLE || this.state === ShimejiState.SITTING || this.state === ShimejiState.SLEEPING || this.state === ShimejiState.MEAT_FEAST || this.state === ShimejiState.CHEER) {
+        } else if (this.state === ShimejiState.IDLE || this.state === ShimejiState.FLOOR_CRAWL || this.state === ShimejiState.SITTING || this.state === ShimejiState.SLEEPING || this.state === ShimejiState.MEAT_FEAST || this.state === ShimejiState.CHEER) {
           // Smooth step-down descent
           this.y = Math.min(this.floorY, this.y + 4);
         }
@@ -1438,7 +1562,7 @@ class ShimejiPhysicsEngine {
           this.setState(ShimejiState.IDLE);
         }
       }
-    } else if (!this.isSnoozed && this.state !== ShimejiState.CLIMBING_WALL && this.state !== ShimejiState.CEILING_CRAWL && this.state !== ShimejiState.BALLOON && this.state !== ShimejiState.FALL) {
+    } else if (!this.isSnoozed && !this.qaHoldMode && this.state !== ShimejiState.CLIMBING_WALL && this.state !== ShimejiState.CEILING_CRAWL && this.state !== ShimejiState.BALLOON && this.state !== ShimejiState.FALL) {
       this.behaviorCountdown -= dt * 1000;
       if (this.behaviorCountdown <= 0) {
         this._decideAutonomousBehavior();
@@ -1789,6 +1913,17 @@ class ShimejiPhysicsEngine {
   }
 
   triggerAction(action, options = {}) {
+    if (options && typeof options.qaHold === 'boolean') {
+      this.qaHoldMode = options.qaHold;
+    }
+    this._qaRepeatAction = this.qaHoldMode ? action : null;
+    if (options && options.resetArena) {
+      this.x = Math.round(this.leftWallX + Math.max(0, (this.rightWallX - this.leftWallX) * 0.5));
+    }
+    this._climbDirection = -1;
+    this._ceilingHoldStill = false;
+    this._floatToFloorMode = false;
+    this._landHoldDurationMs = 350;
     this.customActionHoldRemainingMs = 0;
     if (this.isSnoozed && action !== 'sleep' && action !== 'snooze' && action !== 'pin') {
       this.isSnoozed = false;
@@ -1820,10 +1955,143 @@ class ShimejiPhysicsEngine {
         case 'jump':
         case 'Jumping':
         case 'Bouncing':
-          this.vy = -11;
+          this.y = Math.min(this.floorY, this.y > this.ceilingY + 20 ? this.y : this.floorY);
+          this.vy = (action === 'Bouncing') ? -8.5 : -11;
           this.vx = (Math.random() - 0.5) * 6;
           this.setState(ShimejiState.JUMP);
-          if (!startedFromSchema) this.currentFallbackGif = 'walk.gif';
+          if (!startedFromSchema) this.currentFallbackGif = 'jump.gif';
+          break;
+
+        case 'jump_very_high': {
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.y = this.floorY;
+          const midX = Math.round((this.leftWallX + this.rightWallX) / 2);
+          if (this.x < this.leftWallX + 12 || this.x > this.rightWallX - 12) {
+            this.x = midX;
+          }
+          const span = Math.max(140, this.floorY - this.ceilingY);
+          const g = Math.max(0.3, this.gravity || 0.85);
+          this.vy = -Math.sqrt(2 * g * (span * 0.80));
+          this.vx = this.isFacingRight ? 1.4 : -1.4;
+          this.setState(ShimejiState.JUMP);
+          this.currentFallbackGif = 'jump.gif';
+          break;
+        }
+
+        case 'float_down':
+        case 'float_all_the_way_down': {
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          const spanW = Math.max(40, this.rightWallX - this.leftWallX);
+          const margin = Math.min(28, Math.floor(spanW / 4));
+          this.x = Math.max(this.leftWallX + margin, Math.min(this.rightWallX - margin, this.x));
+          this.y = Math.max(0, this.ceilingY + 4);
+          this.vy = 0.65;
+          this.vx = 0.8;
+          this._floatToFloorMode = true;
+          this.setState(ShimejiState.BALLOON);
+          this.currentFallbackGif = this.hasBalloonCapability() ? 'balloon.gif' : 'fall.gif';
+          break;
+        }
+
+        case 'land':
+        case 'Landing':
+        case 'landing':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          if (options && options.immediateLand) {
+            this.y = this.floorY;
+            this.vy = 0;
+            this.vx = 0;
+            this._landHoldDurationMs = 700;
+            this.setState(ShimejiState.LAND);
+            this.currentFallbackGif = this.hasLandingGif() ? 'landing.gif' : 'idle.gif';
+          } else {
+            this.y = Math.max(this.ceilingY + 8, this.floorY - 72);
+            this.vy = 5.2;
+            this.vx = 0;
+            this._landHoldDurationMs = 700;
+            this.setState(ShimejiState.FALL);
+            this.currentFallbackGif = 'fall.gif';
+          }
+          break;
+
+        case 'climb_left_wall':
+          this.x = this.leftWallX;
+          this.isFacingRight = false;
+          this._climbDirection = -1;
+          if (this.y <= this.ceilingY + 16 || this.y > this.floorY) {
+            this.y = this.floorY;
+          }
+          this.vx = 0;
+          this.vy = 0;
+          this.setState(ShimejiState.CLIMBING_WALL);
+          this.currentFallbackGif = 'climb.gif';
+          break;
+
+        case 'climb_right_wall':
+          this.x = this.rightWallX;
+          this.isFacingRight = true;
+          this._climbDirection = -1;
+          if (this.y <= this.ceilingY + 16 || this.y > this.floorY) {
+            this.y = this.floorY;
+          }
+          this.vx = 0;
+          this.vy = 0;
+          this.setState(ShimejiState.CLIMBING_WALL);
+          this.currentFallbackGif = 'climb.gif';
+          break;
+
+        case 'climb_down_left_wall':
+          this.x = this.leftWallX;
+          this.isFacingRight = false;
+          this._climbDirection = 1;
+          if (this.y >= this.floorY - 16) {
+            this.y = Math.max(0, this.ceilingY + 8);
+          }
+          this.vx = 0;
+          this.vy = 0;
+          this.setState(ShimejiState.CLIMBING_WALL);
+          this.currentFallbackGif = 'climb.gif';
+          break;
+
+        case 'climb_down_right_wall':
+          this.x = this.rightWallX;
+          this.isFacingRight = true;
+          this._climbDirection = 1;
+          if (this.y >= this.floorY - 16) {
+            this.y = Math.max(0, this.ceilingY + 8);
+          }
+          this.vx = 0;
+          this.vy = 0;
+          this.setState(ShimejiState.CLIMBING_WALL);
+          this.currentFallbackGif = 'climb.gif';
+          break;
+
+        case 'grab_left_wall':
+          this.x = this.leftWallX;
+          this.isFacingRight = false;
+          this._climbDirection = 0;
+          this.y = Math.round(this.ceilingY + (this.floorY - this.ceilingY) * 0.45);
+          this.vx = 0;
+          this.vy = 0;
+          this.setState(ShimejiState.CLIMBING_WALL);
+          this.currentFallbackGif = 'climb.gif';
+          break;
+
+        case 'grab_right_wall':
+          this.x = this.rightWallX;
+          this.isFacingRight = true;
+          this._climbDirection = 0;
+          this.y = Math.round(this.ceilingY + (this.floorY - this.ceilingY) * 0.45);
+          this.vx = 0;
+          this.vy = 0;
+          this.setState(ShimejiState.CLIMBING_WALL);
+          this.currentFallbackGif = 'climb.gif';
           break;
 
         case 'climb':
@@ -1851,6 +2119,44 @@ class ShimejiPhysicsEngine {
           if (!startedFromSchema) this.currentFallbackGif = 'climb.gif';
           break;
 
+        case 'ceiling_crawl_left':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.y = Math.max(0, this.ceilingY);
+          this.vy = 0;
+          this.vx = 0;
+          this.isFacingRight = false;
+          this._ceilingHoldStill = false;
+          this.setState(ShimejiState.CEILING_CRAWL);
+          this.currentFallbackGif = 'ceiling.gif';
+          break;
+
+        case 'ceiling_crawl_right':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.y = Math.max(0, this.ceilingY);
+          this.vy = 0;
+          this.vx = 0;
+          this.isFacingRight = true;
+          this._ceilingHoldStill = false;
+          this.setState(ShimejiState.CEILING_CRAWL);
+          this.currentFallbackGif = 'ceiling.gif';
+          break;
+
+        case 'hang_ceiling':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.y = Math.max(0, this.ceilingY);
+          this.vy = 0;
+          this.vx = 0;
+          this._ceilingHoldStill = true;
+          this.setState(ShimejiState.CEILING_CRAWL);
+          this.currentFallbackGif = 'ceiling.gif';
+          break;
+
         case 'crawl':
         case 'GrabCeiling':
         case 'ClimbCeiling':
@@ -1860,7 +2166,7 @@ class ShimejiPhysicsEngine {
           this.y = this.ceilingY;
           this.isFacingRight = (this.x < (this.rightWallX - this.leftWallX) / 2);
           this.setState(ShimejiState.CEILING_CRAWL);
-          if (!startedFromSchema) this.currentFallbackGif = 'crawl.gif';
+          if (!startedFromSchema) this.currentFallbackGif = 'ceiling.gif';
           break;
 
         case 'sleep':
@@ -2158,14 +2464,40 @@ class ShimejiPhysicsEngine {
 
         case 'walk':
         case 'Walk':
-        case 'Creep':
         case 'WalkWithIe':
-        case 'WalkAlongWorkAreaFloor':
-        case 'CrawlAlongWorkAreaFloor':
         case 'WalkLeftAlongFloorAndSit':
         case 'WalkRightAlongFloorAndSit':
           this.setState(ShimejiState.WALK);
           if (!startedFromSchema) this.currentFallbackGif = 'walk.gif';
+          break;
+
+        case 'Creep':
+        case 'CrawlAlongWorkAreaFloor':
+        case 'crawl_floor':
+        case 'crawl_on_floor':
+          this.y = this.floorY;
+          this.vy = 0;
+          this.vx = 0;
+          this.setState(ShimejiState.FLOOR_CRAWL);
+          if (!startedFromSchema) this.currentFallbackGif = 'crawl.gif';
+          break;
+
+        case 'crawl_floor_left':
+          this.y = this.floorY;
+          this.vy = 0;
+          this.vx = 0;
+          this.isFacingRight = false;
+          this.setState(ShimejiState.FLOOR_CRAWL);
+          this.currentFallbackGif = 'crawl.gif';
+          break;
+
+        case 'crawl_floor_right':
+          this.y = this.floorY;
+          this.vy = 0;
+          this.vx = 0;
+          this.isFacingRight = true;
+          this.setState(ShimejiState.FLOOR_CRAWL);
+          this.currentFallbackGif = 'crawl.gif';
           break;
 
         case 'run':
@@ -2179,16 +2511,96 @@ class ShimejiPhysicsEngine {
           if (!startedFromSchema) this.currentFallbackGif = 'run.gif';
           break;
 
+        case 'move_left':
+        case 'run_left':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.y = this.floorY;
+          this.vy = 0;
+          this.vx = 0;
+          this.isFacingRight = false;
+          this.setState(ShimejiState.RUN);
+          this.currentFallbackGif = 'run.gif';
+          break;
+
+        case 'move_right':
+        case 'run_right':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.y = this.floorY;
+          this.vy = 0;
+          this.vx = 0;
+          this.isFacingRight = true;
+          this.setState(ShimejiState.RUN);
+          this.currentFallbackGif = 'run.gif';
+          break;
+
+        case 'dash_left':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.y = this.floorY;
+          this.vy = 0;
+          this.isFacingRight = false;
+          this.vx = -(this.walkSpeed * 2.2);
+          this.setState(ShimejiState.RUN);
+          this.currentFallbackGif = 'dash.gif';
+          break;
+
+        case 'dash_right':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.y = this.floorY;
+          this.vy = 0;
+          this.isFacingRight = true;
+          this.vx = (this.walkSpeed * 2.2);
+          this.setState(ShimejiState.RUN);
+          this.currentFallbackGif = 'dash.gif';
+          break;
+
         case 'walk_left':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.y = this.floorY;
+          this.vy = 0;
+          this.vx = 0;
           this.isFacingRight = false;
           this.setState(ShimejiState.WALK);
           this.currentFallbackGif = 'walk.gif';
           break;
 
         case 'walk_right':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.y = this.floorY;
+          this.vy = 0;
+          this.vx = 0;
           this.isFacingRight = true;
           this.setState(ShimejiState.WALK);
           this.currentFallbackGif = 'walk.gif';
+          break;
+
+        case 'wall_jump_left':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.x = this.leftWallX;
+          this.y = Math.round(this.ceilingY + (this.floorY - this.ceilingY) * 0.42);
+          this.wallJumpOff({ ...options, vx: 6.2, jumpForce: 8.5, useBalloon: false });
+          break;
+
+        case 'wall_jump_right':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.x = this.rightWallX;
+          this.y = Math.round(this.ceilingY + (this.floorY - this.ceilingY) * 0.42);
+          this.wallJumpOff({ ...options, vx: -6.2, jumpForce: 8.5, useBalloon: false });
           break;
 
         case 'wall_jump_off':
@@ -2200,7 +2612,10 @@ class ShimejiPhysicsEngine {
 
         case 'ceiling_drop':
         case 'drop_from_ceiling':
-          this.ceilingDrop(options);
+          if (this.y >= this.floorY - 24) {
+            this.y = Math.max(0, this.ceilingY + 4);
+          }
+          this.ceilingDrop({ ...options, useBalloon: false });
           break;
 
         case 'fall':

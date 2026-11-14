@@ -45,6 +45,9 @@ const usesFull24FpsGifsFunc = (typeof usesFull24FpsGifs !== 'undefined')
 const uses24FpsSpriteStripsFunc = (typeof uses24FpsSpriteStrips !== 'undefined')
   ? uses24FpsSpriteStrips
   : (typeof require !== 'undefined' ? (require('./data.js').uses24FpsSpriteStrips || (() => false)) : () => false);
+const resolvePhysicalCharDirFunc = (typeof resolvePhysicalCharDir !== 'undefined')
+  ? resolvePhysicalCharDir
+  : (typeof require !== 'undefined' ? (require('./data.js').resolvePhysicalCharDir || ((d) => d)) : ((d) => d));
 
 const uses12FpsSpriteStripsFunc = (typeof uses12FpsSpriteStrips !== 'undefined')
   ? uses12FpsSpriteStrips
@@ -201,7 +204,7 @@ const OverlayCharacterCardStoreClass = (typeof CharacterCardStore !== 'undefined
   : (typeof require !== 'undefined' ? (() => { try { return require('./core/character_card_store.js').CharacterCardStore; } catch (_) { return null; } })() : null);
 
 /** Characters shipping a dedicated landing.gif (its squash is baked in, so runtime squash is dampened). */
-const LANDING_GIF_ASSET_DIRS = new Set(['luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'orbi_pink', 'orbi_navy', 'hot_ta', 'antigravity_ta_24fps', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra', 'knight']);
+const LANDING_GIF_ASSET_DIRS = new Set(['luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'orbi_pink', 'orbi_navy', 'hot_ta', 'mentor_ta', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra', 'knight']);
 
 /**
  * Represents a single autonomous desktop companion instance
@@ -550,7 +553,8 @@ class CompanionInstance {
         ticker.releaseElement(this.spriteImg);
       }
       this._lastStripUrl = null;
-      const dir = this.shell.assetDir ? `../../assets/characters/${this.shell.assetDir}` : '';
+      const physDir = this._physAssetDir();
+      const dir = physDir ? `../../assets/characters/${physDir}` : '';
       const idleFallback = dir ? `${dir}/idle.gif` : '';
       const avatarFallback = this.shell.avatar || '';
 
@@ -685,8 +689,13 @@ class CompanionInstance {
     }
   }
 
+  _physAssetDir() {
+    return this.shell && this.shell.assetDir ? resolvePhysicalCharDirFunc(this.shell.assetDir) : '';
+  }
+
   _toStripUrlIfEnabled(srcUrl) {
-    if (!this.shell || !this.shell.assetDir || !uses24FpsSpriteStripsFunc(this.shell.assetDir) || !srcUrl) {
+    const physDir = this._physAssetDir();
+    if (!physDir || !uses24FpsSpriteStripsFunc(physDir) || !srcUrl) {
       return srcUrl;
     }
     const s = String(srcUrl);
@@ -695,7 +704,7 @@ class CompanionInstance {
     }
     if (s.endsWith('.gif')) {
       const actName = s.slice(s.lastIndexOf('/') + 1, -4);
-      return `../../assets/characters/${this.shell.assetDir}/sheets/${actName}_strip.png`;
+      return `../../assets/characters/${physDir}/sheets/${actName}_strip.png`;
     }
     return s;
   }
@@ -751,17 +760,23 @@ class CompanionInstance {
   }
 
   _getSpriteForState(state) {
-    if (!this.shell.assetDir) {
+    const physDir = this._physAssetDir();
+    if (!physDir) {
       return this.shell.avatar || '';
     }
 
-    const dir = `../../assets/characters/${this.shell.assetDir}`;
+    const dir = `../../assets/characters/${physDir}`;
 
     // Curated strip-pipeline walk/run GIFs override shime pose stepping (e.g. Jinx, Nami, Law, Zoro)
+    const runGifName = (this.physics && this.physics.currentFallbackGif === 'dash.gif') ? 'dash.gif' : 'run.gif';
     const effectiveLocoGif = (state === PhysicsState.WALK)
       ? 'walk.gif'
-      : (state === PhysicsState.RUN ? 'run.gif' : ((state !== PhysicsState.MEAT_FEAST && state !== PhysicsState.BALLOON && state !== PhysicsState.LAND && this.physics) ? this.physics.currentFallbackGif : null));
-    if (usesLocomotionGifFunc(this.shell.assetDir, effectiveLocoGif)) {
+      : (state === PhysicsState.RUN
+        ? runGifName
+        : (state === PhysicsState.FLOOR_CRAWL
+          ? 'crawl.gif'
+          : ((state !== PhysicsState.MEAT_FEAST && state !== PhysicsState.BALLOON && state !== PhysicsState.LAND && this.physics) ? this.physics.currentFallbackGif : null)));
+    if (usesLocomotionGifFunc(physDir, effectiveLocoGif)) {
       return this._toStripUrlIfEnabled(`${dir}/${effectiveLocoGif}`);
     }
 
@@ -788,8 +803,14 @@ class CompanionInstance {
     switch (state) {
       case PhysicsState.WALK:
         return this._toStripUrlIfEnabled(`${dir}/walk.gif`);
-      case PhysicsState.RUN:
-        return this._toStripUrlIfEnabled(`${dir}/run.gif`);
+      case PhysicsState.RUN: {
+        const runGif = (this.physics && this.physics.currentFallbackGif === 'dash.gif') ? 'dash.gif' : 'run.gif';
+        return this._toStripUrlIfEnabled(`${dir}/${runGif}`);
+      }
+      case PhysicsState.FLOOR_CRAWL: {
+        const hasShimeFn = typeof hasShimeFramesFunc === 'function' ? hasShimeFramesFunc : (typeof hasShimeFrames === 'function' ? hasShimeFrames : null);
+        return this._toStripUrlIfEnabled((isFull24Fps || hasCrawl) ? `${dir}/crawl.gif` : ((hasShimeFn && hasShimeFn(physDir)) ? `${dir}/shime20.png` : `${dir}/walk.gif`));
+      }
       case PhysicsState.CLIMBING_WALL:
         return this._toStripUrlIfEnabled(hasClimb ? `${dir}/climb.gif` : `${dir}/walk.gif`);
       case PhysicsState.CEILING_CRAWL:
@@ -798,10 +819,10 @@ class CompanionInstance {
       case PhysicsState.BALLOON:
         return this._toStripUrlIfEnabled(hasBalloon ? `${dir}/balloon.gif` : `${dir}/fall.gif`);
       case PhysicsState.FALL:
-        return this._toStripUrlIfEnabled(((this.shell.assetDir === 'luffy' || this.shell.assetDir === 'luffy_24fps' || this.shell.assetDir === 'luffy_gear5_24fps' || this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps' || this.shell.assetDir === 'ignis' || this.shell.assetDir === 'draco' || this.shell.assetDir === 'draco_24fps' || this.shell.assetDir === 'harry' || this.shell.assetDir === 'kaori' || this.shell.assetDir === 'korra' || this.shell.assetDir === 'knight' || this.shell.assetDir === 'antigravity_ta_24fps') && (!this.physics || this.physics.currentFallbackGif !== 'fall.gif')) ? `${dir}/balloon.gif` : `${dir}/fall.gif`);
+        return this._toStripUrlIfEnabled(((physDir === 'luffy' || physDir === 'luffy_24fps' || physDir === 'luffy_gear5_24fps' || physDir === 'rei_ayanami_24fps' || physDir === 'antigravity_witch_24fps' || physDir === 'yor_forger_24fps' || physDir === 'yoruichi_24fps' || physDir === 'zero_two_plugsuit_12fps' || physDir === 'raven_24fps' || physDir === 'lucy_24fps' || physDir === 'lucy_lounge_12fps' || physDir === 'kallen_24fps' || physDir === 'cc_24fps' || physDir === 'zero_lelouch_24fps' || physDir === 'ignis' || physDir === 'draco' || physDir === 'draco_24fps' || physDir === 'harry' || physDir === 'kaori' || physDir === 'korra' || physDir === 'knight' || physDir === 'antigravity_ta_24fps') && (!this.physics || this.physics.currentFallbackGif !== 'fall.gif')) ? `${dir}/balloon.gif` : `${dir}/fall.gif`);
       case PhysicsState.JUMP:
         if (isFull24Fps) return this._toStripUrlIfEnabled(`${dir}/jump.gif`);
-        return this.shell.assetDir === 'antigravity' ? `${dir}/levitate.gif` : `${dir}/walk.gif`;
+        return physDir === 'antigravity' ? `${dir}/levitate.gif` : `${dir}/walk.gif`;
       case 'special':
       case PhysicsState.MEAT_FEAST: {
         const specialMap = {
@@ -882,7 +903,9 @@ class CompanionInstance {
       case PhysicsState.SLEEPING:
         return this._toStripUrlIfEnabled(hasSleep ? `${dir}/sleep.gif` : `${dir}/sit.gif`);
       case PhysicsState.LAND:
-        return this._toStripUrlIfEnabled((this.shell.assetDir === 'luffy' || this.shell.assetDir === 'luffy_24fps' || this.shell.assetDir === 'luffy_gear5_24fps' || this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps' || this.shell.assetDir === 'orbi_pink' || this.shell.assetDir === 'orbi_navy' || this.shell.assetDir === 'hot_ta' || this.shell.assetDir === 'antigravity_ta_24fps' || this.shell.assetDir === 'ekko' || this.shell.assetDir === 'jinx' || this.shell.assetDir === 'vesper' || this.shell.assetDir === 'ignis' || this.shell.assetDir === 'draco' || this.shell.assetDir === 'draco_24fps' || this.shell.assetDir === 'harry' || this.shell.assetDir === 'kaori' || this.shell.assetDir === 'korra' || this.shell.assetDir === 'knight') ? `${dir}/landing.gif` : `${dir}/idle.gif`);
+        return this._toStripUrlIfEnabled(LANDING_GIF_ASSET_DIRS.has(physDir)
+          ? `${dir}/landing.gif`
+          : (physDir === 'ghostshell' ? `${dir}/shime18.png` : `${dir}/idle.gif`));
       case PhysicsState.IDLE:
       default:
         return this._toStripUrlIfEnabled(`${dir}/idle.gif`);
@@ -930,10 +953,14 @@ class CompanionInstance {
               }
             }
           } else if (data.state === PhysicsState.LAND) {
-            const hasLanding = LANDING_GIF_ASSET_DIRS.has(this.shell.assetDir);
+            const physDir = this._physAssetDir();
+            const hasLanding = LANDING_GIF_ASSET_DIRS.has(physDir);
+            const fallbackLand = physDir === 'ghostshell'
+              ? `../../assets/characters/${physDir}/shime18.png`
+              : `../../assets/characters/${physDir}/idle.gif`;
             const landSrc = this._toStripUrlIfEnabled(hasLanding
-              ? `../../assets/characters/${this.shell.assetDir}/landing.gif`
-              : `../../assets/characters/${this.shell.assetDir}/idle.gif`);
+              ? `../../assets/characters/${physDir}/landing.gif`
+              : fallbackLand);
             if (!this.spriteImg.src.endsWith(landSrc.split('/').pop())) {
               this.spriteImg.src = landSrc;
               this._syncStripClass(landSrc);
@@ -941,10 +968,15 @@ class CompanionInstance {
                 this.spriteImg.removeAttribute('data-current-frame');
               }
             }
-          } else if (usesLocomotionGifFunc(this.shell.assetDir, data.fallbackGif) || (data.state === PhysicsState.WALK && usesLocomotionGifFunc(this.shell.assetDir, 'walk.gif')) || (data.state === PhysicsState.RUN && usesLocomotionGifFunc(this.shell.assetDir, 'run.gif'))) {
-            // Curated strip-pipeline walk/run GIF or 24fps strip; only swap src on change so animation stays uninterrupted
-            const locoGif = (data.state === PhysicsState.WALK) ? 'walk.gif' : ((data.state === PhysicsState.RUN) ? 'run.gif' : data.fallbackGif);
-            const locoSrc = this._toStripUrlIfEnabled(`../../assets/characters/${this.shell.assetDir}/${locoGif}`);
+          } else if (usesLocomotionGifFunc(this.shell.assetDir, data.fallbackGif) || (data.state === PhysicsState.WALK && usesLocomotionGifFunc(this.shell.assetDir, 'walk.gif')) || (data.state === PhysicsState.RUN && usesLocomotionGifFunc(this.shell.assetDir, 'run.gif')) || (data.state === PhysicsState.FLOOR_CRAWL && usesLocomotionGifFunc(this.shell.assetDir, 'crawl.gif'))) {
+            // Curated strip-pipeline walk/run/crawl/dash GIF or 24fps strip; only swap src on change so animation stays uninterrupted
+            const physDir = this._physAssetDir();
+            const locoGif = (data.state === PhysicsState.WALK)
+              ? 'walk.gif'
+              : ((data.state === PhysicsState.RUN)
+                ? (data.fallbackGif === 'dash.gif' ? 'dash.gif' : 'run.gif')
+                : ((data.state === PhysicsState.FLOOR_CRAWL) ? 'crawl.gif' : data.fallbackGif));
+            const locoSrc = this._toStripUrlIfEnabled(`../../assets/characters/${physDir}/${locoGif}`);
             const locoFile = locoSrc.split('/').pop();
             if (!this.spriteImg.src.endsWith(`/${locoFile}`)) {
               this.spriteImg.src = locoSrc;
@@ -953,12 +985,13 @@ class CompanionInstance {
                 this.spriteImg.removeAttribute('data-current-frame');
               }
             }
-          } else if (usesFull24FpsGifsFunc(this.shell.assetDir)) {
+          } else if (usesFull24FpsGifsFunc(this._physAssetDir())) {
+            const physDir = this._physAssetDir();
             const customGif = (!data.isDragging && data.fallbackGif && !['idle.gif', 'walk.gif', 'run.gif', 'sit.gif', 'sleep.gif', 'climb.gif', 'crawl.gif', 'ceiling.gif', 'jump.gif', 'fall.gif', 'balloon.gif', 'landing.gif'].includes(data.fallbackGif) && data.state === PhysicsState.CHEER)
-              ? this._toStripUrlIfEnabled(`../../assets/characters/${this.shell.assetDir}/${data.fallbackGif}`)
+              ? this._toStripUrlIfEnabled(`../../assets/characters/${physDir}/${data.fallbackGif}`)
               : null;
             const expectedGif = data.isDragging
-              ? this._toStripUrlIfEnabled(`../../assets/characters/${this.shell.assetDir}/dragged.gif`)
+              ? this._toStripUrlIfEnabled(`../../assets/characters/${physDir}/dragged.gif`)
               : (customGif || this._getSpriteForState(data.state));
             const expectedFilename = expectedGif.split('/').pop();
             if (!this.spriteImg.src.endsWith(`/${expectedFilename}`)) {
@@ -7725,10 +7758,11 @@ class OverlayApp {
         ? this.companionManager.companions.get(msg.shellId)
         : this.companionManager.getActiveCompanion();
       if (targetComp) {
+        const opts = msg.options || {};
         if (typeof this.companionManager.handleCompanionAction === 'function') {
-          this.companionManager.handleCompanionAction(targetComp, msg.action);
+          this.companionManager.handleCompanionAction(targetComp, msg.action, opts);
         } else {
-          targetComp.physics.triggerAction(msg.action);
+          targetComp.physics.triggerAction(msg.action, opts);
         }
       }
     } else if (msg.type === 'scale-updated' && msg.scale !== undefined) {

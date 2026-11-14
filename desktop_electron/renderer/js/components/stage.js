@@ -7,6 +7,22 @@
  */
 
 class StageComponent {
+  _resolveDir(rawDir) {
+    const key = String(rawDir || '').trim().toLowerCase();
+    if (typeof resolvePhysicalCharDir === 'function') {
+      return resolvePhysicalCharDir(key);
+    }
+    if (typeof require !== 'undefined') {
+      try {
+        const mod = require('../data.js');
+        if (mod && typeof mod.resolvePhysicalCharDir === 'function') {
+          return mod.resolvePhysicalCharDir(key);
+        }
+      } catch (_) {}
+    }
+    return key;
+  }
+
   constructor(app) {
     this.app = app;
     this.container = (typeof document !== 'undefined') ? document.getElementById('stageHeroBox') : null;
@@ -680,7 +696,8 @@ class StageComponent {
 
   _getSafeFallbackAvatar(shell) {
     if (shell && shell.assetDir) {
-      return `../../assets/characters/${shell.assetDir}/idle.gif`;
+      const physDir = this._resolveDir(shell.assetDir);
+      return `../../assets/characters/${physDir}/idle.gif`;
     }
     return (shell && shell.avatar) || '../../assets/characters/ghostshell/preview.png';
   }
@@ -804,7 +821,8 @@ class StageComponent {
           const fallback = this._getSafeFallbackAvatar(shell);
           return { url: fallback, is24FpsStrip: false, is12FpsStrip: false };
         }
-        const dir = `../../assets/characters/${shell.assetDir}`;
+        const physDir = this._resolveDir(shell.assetDir);
+        const dir = `../../assets/characters/${physDir}`;
         const usesStrips = (typeof uses24FpsSpriteStrips !== 'undefined')
           ? uses24FpsSpriteStrips(shell.assetDir)
           : (typeof require !== 'undefined' && typeof require('../data.js').uses24FpsSpriteStrips === 'function'
@@ -818,7 +836,10 @@ class StageComponent {
             sit: 'sit',
             climb: 'climb',
             ceiling: 'ceiling',
+            crawl: 'crawl',
+            jump: 'jump',
             fall: 'fall',
+            landing: 'landing',
             cheer: 'cheer'
           };
           const stripAct = stripMap[st] || 'idle';
@@ -840,6 +861,11 @@ class StageComponent {
         } else if (st === 'sit') {
           src = `${dir}/sit.gif`;
         } else if (st === 'ceiling') {
+          const usesFull = (typeof usesFull24FpsGifs !== 'undefined')
+            ? usesFull24FpsGifs(shell.assetDir)
+            : false;
+          src = usesFull ? `${dir}/ceiling.gif` : `${dir}/crawl.gif`;
+        } else if (st === 'crawl') {
           src = `${dir}/crawl.gif`;
         } else if (st === 'climb') {
           src = `${dir}/climb.gif`;
@@ -1051,7 +1077,7 @@ class StageComponent {
       stageMascot.classList.toggle('lighting-disabled', !this._isShellLightingEnabled(curShell));
     }
 
-    this.applyScale(this.app ? this.app.scale : 0.58);
+    this.applyScale(this.app ? this.app.scale : 0.50);
     this._syncSwarmStage();
   }
 
@@ -1080,7 +1106,8 @@ class StageComponent {
         ? require('../data.js').uses24FpsSpriteStrips(shell.assetDir)
         : false);
     if (!usesStrips) return resolvedSrc;
-    const dir = `../../assets/characters/${shell.assetDir}`;
+    const physDir = this._resolveDir(shell.assetDir);
+    const dir = `../../assets/characters/${physDir}`;
     if (resolvedSrc.includes('/sheets/') && resolvedSrc.endsWith('_strip.png')) {
       return resolvedSrc;
     }
@@ -1099,7 +1126,8 @@ class StageComponent {
       return shell.avatar || '../../assets/characters/ghostshell/preview.png';
     }
 
-    const dir = `../../assets/characters/${shell.assetDir}`;
+    const physDir = this._resolveDir(shell.assetDir);
+    const dir = `../../assets/characters/${physDir}`;
 
     const schema = (typeof ShimejiActionSchema !== 'undefined')
       ? ShimejiActionSchema
@@ -1151,10 +1179,24 @@ class StageComponent {
 
     switch (state) {
       case 'walk':
+      case 'walk_left':
+      case 'walk_right':
         return this._toStripUrlIfEnabled(shell, `${dir}/walk.gif`);
       case 'run':
+      case 'run_left':
+      case 'run_right':
+      case 'move_left':
+      case 'move_right':
         if (usesFull24Fps || usesLocoGif('run.gif')) return this._toStripUrlIfEnabled(shell, `${dir}/run.gif`);
         return this._toStripUrlIfEnabled(shell, `${dir}/walk.gif`);
+      case 'dash_left':
+      case 'dash_right':
+        if (usesFull24Fps) return this._toStripUrlIfEnabled(shell, `${dir}/dash.gif`);
+        return this._toStripUrlIfEnabled(shell, usesLocoGif('run.gif') ? `${dir}/run.gif` : `${dir}/walk.gif`);
+      case 'crawl_floor_left':
+      case 'crawl_floor_right':
+      case 'crawl':
+        return this._toStripUrlIfEnabled(shell, `${dir}/crawl.gif`);
       case 'dash':
       case 'sit':
       case 'dragged':
@@ -1165,6 +1207,18 @@ class StageComponent {
       case 'meat_feast':
         if (usesFull24Fps) return this._toStripUrlIfEnabled(shell, `${dir}/${state}.gif`);
         break;
+      case 'land':
+        if (usesFull24Fps && physDir !== 'ghostshell' && physDir !== 'ghostshell_ghost') {
+          return this._toStripUrlIfEnabled(shell, `${dir}/landing.gif`);
+        }
+        return hasShime ? `${dir}/shime18.png` : this._toStripUrlIfEnabled(shell, `${dir}/landing.gif`);
+      case 'float_down':
+        if (physDir === 'ghostshell' || physDir === 'ghostshell_ghost' || physDir === 'mentor_ta') {
+          return this._toStripUrlIfEnabled(shell, `${dir}/fall.gif`);
+        }
+        return this._toStripUrlIfEnabled(shell, `${dir}/balloon.gif`);
+      case 'jump_very_high':
+        return this._toStripUrlIfEnabled(shell, usesFull24Fps ? `${dir}/jump.gif` : `${dir}/walk.gif`);
       case 'meat':
         if (shell.assetDir === 'luffy_24fps' || shell.assetDir === 'luffy_gear5_24fps' || shell.assetDir === 'rei_ayanami_24fps' || shell.assetDir === 'antigravity_witch_24fps' || shell.assetDir === 'yor_forger_24fps' || shell.assetDir === 'yoruichi_24fps' || shell.assetDir === 'zero_two_plugsuit_12fps' || shell.assetDir === 'raven_24fps' || shell.assetDir === 'lucy_24fps' || shell.assetDir === 'lucy_lounge_12fps' || shell.assetDir === 'kallen_24fps' || shell.assetDir === 'cc_24fps' || shell.assetDir === 'zero_lelouch_24fps') {
           return this._toStripUrlIfEnabled(shell, `${dir}/meat.gif`);
@@ -1172,11 +1226,23 @@ class StageComponent {
         if (usesFull24Fps) return this._toStripUrlIfEnabled(shell, `${dir}/meat_feast.gif`);
         break;
       case 'climb':
+      case 'climb_left_wall':
+      case 'climb_right_wall':
+      case 'climb_down_left_wall':
+      case 'climb_down_right_wall':
+      case 'grab_left_wall':
+      case 'grab_right_wall':
         return this._toStripUrlIfEnabled(shell, `${dir}/climb.gif`);
+      case 'wall_jump_left':
+      case 'wall_jump_right':
+        return this._toStripUrlIfEnabled(shell, usesFull24Fps ? `${dir}/jump.gif` : `${dir}/fall.gif`);
       case 'ceiling':
+      case 'ceiling_crawl_left':
+      case 'ceiling_crawl_right':
+      case 'hang_ceiling':
         return this._toStripUrlIfEnabled(shell, usesFull24Fps ? `${dir}/ceiling.gif` : `${dir}/crawl.gif`);
-      case 'crawl':
-        return this._toStripUrlIfEnabled(shell, `${dir}/crawl.gif`);
+      case 'ceiling_drop':
+        return this._toStripUrlIfEnabled(shell, `${dir}/fall.gif`);
       case 'jump':
         if (usesFull24Fps) return this._toStripUrlIfEnabled(shell, `${dir}/jump.gif`);
       // fall through
@@ -1702,7 +1768,7 @@ class StageComponent {
       this.app.header.update();
     }
 
-    this.applyScale(this.app ? this.app.scale : 0.58);
+    this.applyScale(this.app ? this.app.scale : 0.50);
     this._syncSwarmStage();
   }
 

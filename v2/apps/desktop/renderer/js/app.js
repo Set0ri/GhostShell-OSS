@@ -382,7 +382,9 @@ async function bootstrap() {
 
   renderNav();
   const brandIcon = document.getElementById('brand-orb-icon');
-  if (brandIcon) brandIcon.innerHTML = icon('sparkles', 18);
+  if (brandIcon) {
+    brandIcon.innerHTML = '<img src="../assets/ghostshell-mark.svg" width="18" height="18" alt="GhostShell" style="display:block;width:18px;height:18px;object-fit:contain;border-radius:4px;" />';
+  }
 
   wireWindowControls();
   wireHeaderActions();

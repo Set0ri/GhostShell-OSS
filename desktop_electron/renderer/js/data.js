@@ -521,7 +521,7 @@ const EXTENDED_COMPANIONS = [
     deploy_count: '42.8k',
     special_action_name: 'Code Review',
     assetDir: 'hot_ta',
-    avatar: '../../assets/characters/hot_ta/preview.png',
+    avatar: '../../assets/characters/mentor_ta/preview.png',
     quote: "Let's review that pull request! LGTM with sparkles! ✨",
     bio: "The brilliant chic Teaching Assistant & code mentor. Equipped with chic glasses, navy blazer, and interactive holographic code review tablet."
   },
@@ -629,7 +629,7 @@ const EXTENDED_COMPANIONS = [
     deploy_count: '388.0k',
     special_action_name: 'Zero-G Singularity',
     assetDir: 'antigravity_ta_24fps',
-    avatar: '../../assets/characters/antigravity_ta_24fps/preview.png',
+    avatar: '../../assets/characters/cyber_ta/preview.png',
     quote: "Hmph! Eyes on the code—not on my overalls or zero-G halo, b-baka! ...Want some extra credit? 💜⚡💋",
     bio: "True 24fps Cyberpunk 2077 Tsundere Teaching Assistant with glossy jet-black hair (styled in a high ponytail, messy bun, or flowing loose), luminous cyber-cyan eyes, floating neon-cyan & hot-magenta zero-G halo, roomy larger dark-charcoal cargo utility bib overalls over a crisp white crop-top sports bra with bare midriff, chunky cyber sneakers, and 34 full 24-frame (3x8 third-strip) sequential 24fps actions."
   },
@@ -677,7 +677,7 @@ const EXTENDED_COMPANIONS = [
     deploy_count: '480.0k',
     special_action_name: 'Zero-G Hover Wand',
     assetDir: 'antigravity_witch_24fps',
-    avatar: '../../assets/characters/antigravity_witch_24fps/preview.png',
+    avatar: '../../assets/characters/starlight_witch/preview.png',
     quote: "Careful staring like that~ my zero-gravity hexes might pull you right into orbit! 🔮✨🧡",
     bio: "True 24fps Sequential Strip Antigravity Android Witch with hatless dark midnight waves, luminous amber-orange eyes, sleek form-fitting black/navy cyber-bodysuit with glowing orange hex seams and crisp white chest yoke, and 31 full 24-frame actions including Zero-G Hover Wand, Blow Hex Kiss, Holo Cauldron Brew, Cyber-Cat Familiar, and Grand Arcana Ritual!"
   },
@@ -1357,7 +1357,7 @@ function getStaticRestSpriteInfo(shell, assetRoot = ASSET_REL_ROOT) {
   if (!shell || !shell.assetDir) {
     return { url: `${assetRoot}/ghostshell/shime1.png`, needsCanvasFreeze: false };
   }
-  const dir = shell.assetDir;
+  const dir = resolvePhysicalCharDir(shell.assetDir);
   if (hasShimeFrames(dir)) {
     return { url: `${assetRoot}/${dir}/shime1.png`, needsCanvasFreeze: false };
   }
@@ -1383,7 +1383,7 @@ function getHoverIdleSpriteInfo(shell, assetRoot = ASSET_REL_ROOT) {
       is8FpsStrip: false
     };
   }
-  const dir = shell.assetDir;
+  const dir = resolvePhysicalCharDir(shell.assetDir);
   if (uses24FpsSpriteStrips(dir)) {
     const stripFps = getStripFrameCount(shell, 'idle');
     return {
@@ -1418,6 +1418,9 @@ const SHELL_HEAD_TOP_RATIOS = {
   antigravity: 0.109,
   antigravity_ta_24fps: 0.227,
   antigravity_witch_24fps: 0.238,
+  cyber_ta: 0.227,
+  starlight_witch: 0.238,
+  mentor_ta: 0.246,
   aria: 0.078,
   brook: 0.082,
   caitlyn: 0.285,
@@ -1580,6 +1583,8 @@ if (typeof module !== 'undefined') {
     COMPANIONS,
     EXTENDED_COMPANIONS,
     ALL_COMPANIONS,
+    LEGACY_TO_M5_CHAR_DIRS,
+    resolvePhysicalCharDir,
     SHIPPED_CORE_ASSET_DIRS,
     AVAILABLE_ASSET_DIRS,
     isCompanionAssetAvailable,

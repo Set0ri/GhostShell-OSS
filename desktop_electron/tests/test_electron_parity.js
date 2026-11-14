@@ -11074,16 +11074,16 @@ runTest('Verify CSS 24fps strip stepping, Overlay/Stage runtime routing, TrueAI 
     const idleUrl = inst._getSpriteForState(ShimejiState.IDLE);
     const walkUrl = inst._getSpriteForState(ShimejiState.WALK);
     const balloonUrl = inst._getSpriteForState(ShimejiState.BALLOON);
-    assert.ok(idleUrl.endsWith('antigravity_ta_24fps/sheets/idle_strip.png'), `Expected 24fps idle strip, got ${idleUrl}`);
-    assert.ok(walkUrl.endsWith('antigravity_ta_24fps/sheets/walk_strip.png'), `Expected 24fps walk strip, got ${walkUrl}`);
-    assert.ok(balloonUrl.endsWith('antigravity_ta_24fps/sheets/balloon_strip.png'), `Expected 24fps balloon strip, got ${balloonUrl}`);
+    assert.ok(idleUrl.endsWith('cyber_ta/sheets/idle_strip.png'), `Expected 24fps idle strip, got ${idleUrl}`);
+    assert.ok(walkUrl.endsWith('cyber_ta/sheets/walk_strip.png'), `Expected 24fps walk strip, got ${walkUrl}`);
+    assert.ok(balloonUrl.endsWith('cyber_ta/sheets/balloon_strip.png'), `Expected 24fps balloon strip, got ${balloonUrl}`);
     assert.ok(inst.spriteImg.classList.contains('sprite-strip-24fps'), 'Overlay spriteImg must carry sprite-strip-24fps class when playing _strip.png');
 
     for (const act of ANTIGRAVITY_TA_SOLO_ACTIONS) {
       mgr.handleCompanionAction(inst, act);
       assert.strictEqual(inst.physics.currentActionName, act);
       const actUrl = inst._getSpriteForState(ShimejiState.CHEER);
-      assert.ok(actUrl.endsWith(`antigravity_ta_24fps/sheets/${act}_strip.png`), `Expected ${act}_strip.png, got ${actUrl}`);
+      assert.ok(actUrl.endsWith(`cyber_ta/sheets/${act}_strip.png`), `Expected ${act}_strip.png, got ${actUrl}`);
       const quote = inst.getSoloActionQuote(act);
       assert.ok(typeof quote === 'string' && quote.length > 8, `Solo action ${act} must provide character quote`);
     }
@@ -11091,7 +11091,7 @@ runTest('Verify CSS 24fps strip stepping, Overlay/Stage runtime routing, TrueAI 
     // Triggering onerror must gracefully strip sprite-strip-24fps class and fall back to idle.gif
     inst.spriteImg.onerror();
     assert.ok(!inst.spriteImg.classList.contains('sprite-strip-24fps'), 'onerror fallback must remove sprite-strip-24fps class');
-    assert.ok(inst.spriteImg.src.endsWith('antigravity_ta_24fps/idle.gif'), `onerror must fall back to idle.gif, got ${inst.spriteImg.src}`);
+    assert.ok(inst.spriteImg.src.endsWith('cyber_ta/idle.gif'), `onerror must fall back to idle.gif, got ${inst.spriteImg.src}`);
 
     // StageComponent strip routing for Antigravity Cyber TA
     const taShell = findCompanion('antigravity_ta_24fps_shimeji');
@@ -11115,16 +11115,16 @@ runTest('Verify CSS 24fps strip stepping, Overlay/Stage runtime routing, TrueAI 
     });
     stageComp.container = stageDom.stageRoot;
     stageComp.render();
-    assert.ok(stageDom.stageRoot.innerHTML.includes('antigravity_ta_24fps/sheets/idle_strip.png') && stageDom.stageRoot.innerHTML.includes('sprite-strip-24fps'), 'Stage initial render must bind idle_strip.png and sprite-strip-24fps');
+    assert.ok(stageDom.stageRoot.innerHTML.includes('cyber_ta/sheets/idle_strip.png') && stageDom.stageRoot.innerHTML.includes('sprite-strip-24fps'), 'Stage initial render must bind idle_strip.png and sprite-strip-24fps');
     assert.ok(!stageDom.stageRoot.innerHTML.includes('luffy_c0.png'), 'Stage initial render must never reference dead luffy_c0.png fallback');
 
     stageComp.setState('overall_strap_tease');
-    assert.ok(stageDom.stageMascotImg.src.endsWith('antigravity_ta_24fps/sheets/overall_strap_tease_strip.png'), `Stage setState must route to overall_strap_tease_strip.png, got ${stageDom.stageMascotImg.src}`);
+    assert.ok(stageDom.stageMascotImg.src.endsWith('cyber_ta/sheets/overall_strap_tease_strip.png'), `Stage setState must route to overall_strap_tease_strip.png, got ${stageDom.stageMascotImg.src}`);
     assert.ok(stageDom.stageMascotImg.classList.contains('sprite-strip-24fps'), 'Stage mascot img must have sprite-strip-24fps class');
     assert.ok(stageDom.stageMascotImg.classList.contains('sprite-strip-24fps-alt'), 'First strip swap on Stage must toggle sprite-strip-24fps-alt to restart at Frame 0');
 
     stageComp.setState('ponytail_tie_charm');
-    assert.ok(stageDom.stageMascotImg.src.endsWith('antigravity_ta_24fps/sheets/ponytail_tie_charm_strip.png'));
+    assert.ok(stageDom.stageMascotImg.src.endsWith('cyber_ta/sheets/ponytail_tie_charm_strip.png'));
     assert.ok(!stageDom.stageMascotImg.classList.contains('sprite-strip-24fps-alt'), 'Second strip swap on Stage must flip sprite-strip-24fps-alt back to restart at Frame 0');
 
     stageComp.triggerJump();
@@ -11133,7 +11133,7 @@ runTest('Verify CSS 24fps strip stepping, Overlay/Stage runtime routing, TrueAI 
     assert.strictEqual(typeof stageDom.stageMascotImg.onerror, 'function', 'Stage mascot img must bind safe JS onerror fallback');
     stageDom.stageMascotImg.onerror();
     assert.ok(!stageDom.stageMascotImg.classList.contains('sprite-strip-24fps') && !stageDom.stageMascotImg.classList.contains('sprite-strip-24fps-alt'), 'Stage onerror must remove 24fps strip classes');
-    assert.ok(stageDom.stageMascotImg.src.endsWith('antigravity_ta_24fps/idle.gif'), `Stage onerror must fall back to Cyber TA idle.gif, got ${stageDom.stageMascotImg.src}`);
+    assert.ok(stageDom.stageMascotImg.src.endsWith('cyber_ta/idle.gif'), `Stage onerror must fall back to Cyber TA idle.gif, got ${stageDom.stageMascotImg.src}`);
 
     // Verify Overlay _syncStripClass also toggles sprite-strip-24fps-alt across consecutive strip URLs
     inst._syncStripClass(idleUrl);
@@ -12158,11 +12158,11 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
 
     const inst = mgr.deployCompanion('android_witch', { x: 320, y: 500, dropFromTop: false });
     assert.ok(inst && inst.shell.id === 'antigravity_witch_24fps_shimeji');
-    assert.ok(inst.spriteImg.src.endsWith('antigravity_witch_24fps/sheets/idle_strip.png'));
+    assert.ok(inst.spriteImg.src.endsWith('starlight_witch/sheets/idle_strip.png'));
 
     for (const act of witchSoloActions) {
       mgr.handleCompanionAction(inst, act);
-      assert.ok(inst.spriteImg.src.endsWith(`antigravity_witch_24fps/sheets/${act}_strip.png`), `Expected ${act}_strip.png, got ${inst.spriteImg.src}`);
+      assert.ok(inst.spriteImg.src.endsWith(`starlight_witch/sheets/${act}_strip.png`), `Expected ${act}_strip.png, got ${inst.spriteImg.src}`);
       assert.ok(inst.getSoloActionQuote(act), `Missing solo quote for ${act}`);
     }
 
@@ -12171,7 +12171,7 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
     const extendedMenu = ctxMenu.getActionList(inst, { includeCharacterSpecials: true });
     assert.ok(extendedMenu.some(a => a.id === 'zero_g_hover_wand' && a.shortcut === 'W'));
     assert.strictEqual(ctxMenu.dispatchAction('zero_g_hover_wand', inst), true);
-    assert.ok(inst.spriteImg.src.endsWith('antigravity_witch_24fps/sheets/zero_g_hover_wand_strip.png'));
+    assert.ok(inst.spriteImg.src.endsWith('starlight_witch/sheets/zero_g_hover_wand_strip.png'));
 
     const stageMascotImg = makeEl('img');
     global.document.getElementById = (id) => (id === 'stageMascotImg' ? stageMascotImg : makeEl('div'));
@@ -12183,7 +12183,7 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
     });
     assert.deepStrictEqual(stageComp._getCharacterCustomActions(witch), witchSoloActions);
     stageComp.setState('grand_arcana_ritual');
-    assert.ok(stageMascotImg.src.endsWith('antigravity_witch_24fps/sheets/grand_arcana_ritual_strip.png'));
+    assert.ok(stageMascotImg.src.endsWith('starlight_witch/sheets/grand_arcana_ritual_strip.png'));
     assert.ok(stageComp._stageActionHoldTimer, 'Undeployed StageComponent.setState(grand_arcana_ritual) must arm 7.2s auto-return timer');
     stageComp.setState('resting');
     assert.strictEqual(stageComp._stageActionHoldTimer, null);

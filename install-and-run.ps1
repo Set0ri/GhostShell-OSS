@@ -2,11 +2,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $false)]
-    [ValidateSet('', 'v2', 'v1', 'rig', 'serve', 'android-v2', 'android-v1', 'doctor', 'test')]
+    [ValidateSet('', 'desktop', 'v2', 'v1', 'rig', 'serve', 'android-v2', 'android-v1', 'doctor', 'test')]
     [string]$Mode = '',
 
     [Parameter(Mandatory = $false)]
-    [switch]$SkipInstall
+    [switch]$SkipInstall,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$Detached
 )
 
 $ErrorActionPreference = 'Stop'
@@ -80,6 +83,14 @@ function Start-DesktopApp {
     }
 
     Write-Host "  [LAUNCH] Starting $Label..." -ForegroundColor Cyan
+    Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+    if ($Detached) {
+        $electronExe = Join-Path $AppDir 'node_modules\electron\dist\electron.exe'
+        if (Test-Path $electronExe) {
+            Start-Process -FilePath $electronExe -ArgumentList '.' -WorkingDirectory $AppDir -WindowStyle Hidden
+            return
+        }
+    }
     Push-Location $AppDir
     try {
         if ($NpmScript -eq 'start') {
@@ -253,14 +264,17 @@ function Invoke-GhostMode {
     param([Parameter(Mandatory = $true)][string]$SelectedMode)
 
     switch ($SelectedMode) {
+        'desktop' {
+            Start-DesktopApp -AppDir (Join-Path $RepoRoot 'desktop_electron') -NpmScript 'start' -Label 'GhostShell-OSS Desktop'
+        }
         'v2' {
             $ready = Ensure-V2HostBridgeOrFallback
             if ($ready) {
-                Start-DesktopApp -AppDir (Join-Path $RepoRoot 'v2\apps\desktop') -NpmScript 'start' -Label 'GhostShell 2.0 Desktop'
+                Start-DesktopApp -AppDir (Join-Path $RepoRoot 'v2\apps\desktop') -NpmScript 'start' -Label 'GhostShell 2.0 Rust Engine Desktop'
             }
         }
         'v1' {
-            Start-DesktopApp -AppDir (Join-Path $RepoRoot 'desktop_electron') -NpmScript 'start' -Label 'GhostShell 1.0 Desktop'
+            Start-DesktopApp -AppDir (Join-Path $RepoRoot 'desktop_electron') -NpmScript 'start' -Label 'GhostShell-OSS Desktop'
         }
         'rig' {
             Start-DesktopApp -AppDir (Join-Path $RepoRoot 'v2\apps\shell_ui_rig') -NpmScript 'electron' -Label 'GhostShell 2.0 Interactive Shell UI Rig'
@@ -307,8 +321,8 @@ if (-not [string]::IsNullOrWhiteSpace($Mode)) {
 }
 
 Write-Host '  Choose an action:' -ForegroundColor White
-Write-Host '    [1] Launch GhostShell 2.0 Desktop (Recommended)' -ForegroundColor Green
-Write-Host '    [2] Launch GhostShell 1.0 Desktop' -ForegroundColor White
+Write-Host '    [1] Launch GhostShell-OSS Desktop (Recommended - Matches Installed UI)' -ForegroundColor Green
+Write-Host '    [2] Launch GhostShell 2.0 Rust Engine Desktop' -ForegroundColor White
 Write-Host '    [3] Launch Interactive Shell UI Rig (Desktop + Mobile Preview)' -ForegroundColor White
 Write-Host '    [4] Launch Live Workbench & Component Test Server (http://127.0.0.1:4173)' -ForegroundColor Cyan
 Write-Host '    [5] Build & Install Android 2.0 App to Connected Phone/Emulator' -ForegroundColor White
@@ -323,8 +337,8 @@ if ([string]::IsNullOrWhiteSpace($selection)) {
 }
 
 switch ($selection.Trim().ToUpperInvariant()) {
-    '1' { Invoke-GhostMode -SelectedMode 'v2' }
-    '2' { Invoke-GhostMode -SelectedMode 'v1' }
+    '1' { Invoke-GhostMode -SelectedMode 'desktop' }
+    '2' { Invoke-GhostMode -SelectedMode 'v2' }
     '3' { Invoke-GhostMode -SelectedMode 'rig' }
     '4' { Invoke-GhostMode -SelectedMode 'serve' }
     '5' { Invoke-GhostMode -SelectedMode 'android-v2' }

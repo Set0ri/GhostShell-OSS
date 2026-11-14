@@ -88,7 +88,7 @@ class SettingsComponent {
     this.searchQuery = '';
     this.fleetExpanded = false;
     this.settings = {
-      companion_name: 'Luffy',
+      companion_name: '',
       user_name: '',
       user_priorities: 'Master coding & AI architectures',
       mute_level: 'BALANCED',

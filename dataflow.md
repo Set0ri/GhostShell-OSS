@@ -1069,6 +1069,14 @@ GhostShell 2.0 includes a deterministic, broadcast-quality video rendering suite
 - **WCAG Typography & Formatters (`MobileUiFormatters.kt`, `LiquidGlassTheme.kt`)**: Replaces raw slugs and `_24fps` suffixes with curated companion titles, compact download tiers, and humanized settings labels (`Unread Badge`, `Speech Cloud`, `Silent`, `Max FPS`, `Max Visuals`), validated across all 8 themes and API 29 opacity fallbacks (`effectiveCardColor`, `RadialAuraBackdrop` `0.14f` cap, `>= 4.5:1` contrast).
 - **Bento Wardrobe, Chat & Unified Lab (`WardrobeStoreScreen.kt`, `ChatHistoryScreen.kt`, `LabScreen.kt`, `LabStudioScreen.kt`, `SettingsCascadeScreen.kt`, `DualTrackPreviewCard.kt`)**: Eliminates nested vertical scrolling via a single `LazyVerticalGrid(2)` (`ActiveSquadRibbon`, 1-tap `engine.despawn_companion` recall, inline dossier), adds a two-row Spend Comfort Ring header (`ai.get_hub_state`, `onOpenBudget`) and `44dp+` targets in Chat, embeds `LabScreen(scrollable = false)` with `DualTrackPreviewCard` (`private SecondaryMotionTrackBCanvas`, SHA-256 bit-identical base frame verification), and adopts wrapping `GlassFlowPillGroup` selectors across Cascade.
 
+---
+
+## 19. Desktop 2.0 UI Parity, Canonical Icon & Labs QA Bench
+
+- **Launcher & Icon Parity (`GhostShell-OSS.lnk`, `Start-GhostShell.bat`, `install-and-run.ps1`)**: Defaults to Desktop 2.0 (`desktop_electron`) with `ghostshell.ico` (shortcut, window, tray, patched `electron.exe`) and `100%` (`60px`, `scale: 0.50`) default shell size.
+- **Asset & Kinematics Fixes (`data.js`, `sprite_strip_ticker.js`, `dossier_modal.js`, `settings.js`, `overlay_app.js`, `shimeji_engine.js`)**: Maps legacy dirs via `resolvePhysicalCharDir`, adds `registerElement`, fixes `_bindInlineEvents` strip resolution and empty `companion_name` default, plus `FLOOR_CRAWL`, `LAND`, `FALL`, and `triggerAction({ resetArena })`.
+- **Labs Behavior QA (`#labsQaBenchCard`)**: Bounded live physics arena + Raw Base Animation (`transform: none !important;`) covering directional walk/move/dash, floor crawl, walls, ceiling, high jump, float, and landing.
+
 
 
 

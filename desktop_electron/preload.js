@@ -104,7 +104,7 @@ contextBridge.exposeInMainWorld('ghostShellApi', {
   getDeployedShells: () => safeInvoke('get-deployed-shells'),
   saveSettings: (settings) => safeInvoke('save-settings', settings),
   getSettings: () => safeInvoke('get-settings'),
-  triggerAction: (shellId, action) => safeInvoke('trigger-action', { shellId, action }),
+  triggerAction: (shellId, action, options = {}) => safeInvoke('trigger-action', { shellId, action, options }),
   sendChatMessage: (shellId, text, model) => ipcRenderer.invoke('send-chat-message', { shellId, text, model }),
   sendMultimodalChatMessage: (payload) => safeInvoke('send-chat-message', payload),
   captureScreenThumbnail: (options) => safeInvoke('capture-screen-thumbnail', options),

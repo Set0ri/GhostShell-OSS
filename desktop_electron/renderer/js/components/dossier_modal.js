@@ -432,7 +432,7 @@ class DossierModalComponent {
       </div>
     `;
 
-    this._bindInlineEvents(host, shell);
+    this._bindInlineEvents(host, shell, idleSprite, stripCls);
     this.refreshAutoGrow(host);
   }
 
@@ -486,8 +486,22 @@ class DossierModalComponent {
     }
   }
 
-  _bindInlineEvents(host, shell) {
+  _bindInlineEvents(host, shell, idleSprite = null, stripCls = '') {
     if (!host || typeof host.querySelector !== 'function') return;
+    const resolvedIdleSprite = idleSprite || ((_CharCardDataMod && _CharCardDataMod.getHoverIdleSpriteInfo && shell)
+      ? _CharCardDataMod.getHoverIdleSpriteInfo(shell)
+      : {
+          url: (shell && shell.avatar) || `../../assets/characters/${(shell && shell.assetDir) || 'ghostshell'}/idle.gif`,
+          is24FpsStrip: false,
+          is12FpsStrip: false
+        });
+    const resolvedStripCls = stripCls || (resolvedIdleSprite.is24FpsStrip
+      ? 'sprite-strip-24fps'
+      : (resolvedIdleSprite.is12FpsStrip
+          ? 'sprite-strip-12fps'
+          : (resolvedIdleSprite.is10FpsStrip
+              ? 'sprite-strip-10fps'
+              : (resolvedIdleSprite.is8FpsStrip ? 'sprite-strip-8fps' : ''))));
 
     const backBtn = host.querySelector('#btnCharCardBack');
     if (backBtn) {
@@ -588,8 +602,8 @@ class DossierModalComponent {
       ? window.getSharedSpriteStripTicker()
       : null;
     if (heroSpriteEl && stripTicker) {
-      if (stripCls) {
-        const heroFps = idleSprite.is24FpsStrip ? 24 : (idleSprite.is12FpsStrip ? 12 : (idleSprite.is10FpsStrip ? 10 : 8));
+      if (resolvedStripCls) {
+        const heroFps = resolvedIdleSprite.is24FpsStrip ? 24 : (resolvedIdleSprite.is12FpsStrip ? 12 : (resolvedIdleSprite.is10FpsStrip ? 10 : 8));
         stripTicker.registerElement(heroSpriteEl, { fps: heroFps });
         if (typeof heroSpriteEl.addEventListener === 'function') {
           heroSpriteEl.addEventListener('error', () => stripTicker.releaseElement(heroSpriteEl), { once: true });

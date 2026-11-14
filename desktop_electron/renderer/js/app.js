@@ -353,6 +353,7 @@ class GhostShellApp {
     if (this.header && typeof this.header.update === 'function') this.header.update();
     if (this.chat && typeof this.chat.update === 'function') this.chat.update();
     if (this.settings && typeof this.settings.update === 'function') this.settings.update();
+    if (this.labs && typeof this.labs.render === 'function') this.labs.render();
     if (this.nav && typeof this.nav.updatePresence === 'function') this.nav.updatePresence();
     if (this.profile && typeof this.profile.update === 'function') this.profile.update();
 
@@ -415,6 +416,7 @@ class GhostShellApp {
     if (this.stage && typeof this.stage.update === 'function') this.stage.update();
     if (this.wardrobe && typeof this.wardrobe.updateGrid === 'function') this.wardrobe.updateGrid();
     if (this.settings && typeof this.settings.update === 'function') this.settings.update();
+    if (this.labs && typeof this.labs.render === 'function') this.labs.render();
     if (this.nav && typeof this.nav.updatePresence === 'function') this.nav.updatePresence();
     if (this.profile && typeof this.profile.update === 'function') this.profile.update();
     if (this.dossierModal && this.currentTab === 'tab-charcard' && typeof this.dossierModal.renderInline === 'function') {

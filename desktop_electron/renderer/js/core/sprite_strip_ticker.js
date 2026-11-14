@@ -127,6 +127,10 @@ class SpriteStripTicker {
     this.start();
   }
 
+  registerElement(imgEl, _opts = {}) {
+    return this.register(imgEl);
+  }
+
   releaseElement(imgEl) {
     if (!imgEl || !imgEl.style) return;
     const st = this._states.get(imgEl);
