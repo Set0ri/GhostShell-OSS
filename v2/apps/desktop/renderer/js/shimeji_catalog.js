@@ -44,7 +44,7 @@ export function getStoredLiquidTheme() {
       return normalizeLiquidThemeId(saved);
     }
   } catch (_) {}
-  return 'google_light';
+  return 'dark_glass';
 }
 
 export function applyLiquidTheme(themeId) {
@@ -226,6 +226,13 @@ const PASTEL_PALETTES_BY_ID = Object.freeze({
   lucy_24fps: { pastel: '#faf5ff', accent: '#ec4899' },
   yoruichi_24fps: { pastel: '#f5f3ff', accent: '#8b5cf6' },
   zero_two_plugsuit_12fps: { pastel: '#fff1f2', accent: '#e11d48' },
+  lavender_fist: { pastel: '#f3e8ff', accent: '#8b5cf6' },
+  orbi_pink: { pastel: '#fdf2f8', accent: '#ec4899' },
+  orbi_navy: { pastel: '#e0e7ff', accent: '#4f46e5' },
+  pip: { pastel: '#ecfdf5', accent: '#10b981' },
+  cyra: { pastel: '#ecfeff', accent: '#06b6d4' },
+  viper: { pastel: '#f0fdf4', accent: '#16a34a' },
+  mentor_ta: { pastel: '#fef3c7', accent: '#d97706' },
 });
 
 function hexToRgba(hex, alpha = 0.22) {
@@ -239,21 +246,33 @@ function hexToRgba(hex, alpha = 0.22) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function softPastelFromAccentHex(accentHex) {
+  const clean = String(accentHex || '').replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#eff6ff';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const mix = (c) => Math.min(255, Math.round(255 * 0.86 + c * 0.14)).toString(16).padStart(2, '0');
+  return `#${mix(r)}${mix(g)}${mix(b)}`;
+}
+
 export function resolveShellPastelPalette(shell) {
   const id = String(shell?.id || '').toLowerCase();
-  const preset = PASTEL_PALETTES_BY_ID[id] || { pastel: '#eff6ff', accent: '#6366f1' };
-  const rawPastel =
-    shell?.pastel_bg_hex ||
-    shell?.theme?.pastel_bg_hex ||
-    (shell?.theme?.bg_color && /^#[eEfFdDcC]/.test(shell.theme.bg_color) ? shell.theme.bg_color : null) ||
-    preset.pastel;
+  const preset = PASTEL_PALETTES_BY_ID[id];
   const rawAccent =
     shell?.accent_hex ||
     shell?.theme?.accent_hex ||
     shell?.theme?.accent_color ||
-    preset.accent;
-  const pastelBgHex = /^#[0-9a-fA-F]{6}$/.test(rawPastel || '') ? rawPastel : preset.pastel;
-  const accentHex = /^#[0-9a-fA-F]{6}$/.test(rawAccent || '') ? rawAccent : preset.accent;
+    preset?.accent ||
+    '#6366f1';
+  const accentHex = /^#[0-9a-fA-F]{6}$/.test(rawAccent || '') ? rawAccent : '#6366f1';
+  const rawPastel =
+    shell?.pastel_bg_hex ||
+    shell?.theme?.pastel_bg_hex ||
+    (shell?.theme?.bg_color && /^#[eEfFdDcC]/.test(shell.theme.bg_color) ? shell.theme.bg_color : null) ||
+    preset?.pastel ||
+    softPastelFromAccentHex(accentHex);
+  const pastelBgHex = /^#[0-9a-fA-F]{6}$/.test(rawPastel || '') ? rawPastel : softPastelFromAccentHex(accentHex);
   return {
     pastelBgHex,
     accentHex,

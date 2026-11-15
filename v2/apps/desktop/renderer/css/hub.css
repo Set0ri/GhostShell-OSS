@@ -16,7 +16,7 @@ body.hub-body {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  border-radius: 22px;
+  border-radius: 14px;
   background: var(--bg-ambient);
   box-shadow: var(--shadow-elevated);
   border: none !important;
@@ -39,8 +39,8 @@ body.hub-body {
 .ambient-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.8;
+  filter: blur(84px);
+  opacity: 0.45;
   pointer-events: none;
   animation: orbFloatDrift 22s infinite ease-in-out alternate;
   border: none !important;
@@ -50,7 +50,7 @@ body.hub-body {
   width: 520px;
   height: 520px;
   top: -180px;
-  left: -120px;
+  left: 240px;
   background: var(--orb-1);
 }
 
@@ -245,7 +245,7 @@ body.hub-body {
   gap: 10px;
   max-width: 82%;
   padding: 10px 14px;
-  border-radius: 18px;
+  border-radius: 12px;
   background: var(--glass-bg-subtle);
   animation: popIn var(--dur-med) var(--ease-butter);
   transition: background var(--dur-fast) var(--ease-butter);

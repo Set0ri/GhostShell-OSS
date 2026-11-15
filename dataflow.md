@@ -1050,33 +1050,31 @@ GhostShell 2.0 provides an integrated browser test rig and live workbench (`http
 
 ---
 
-## 17. Broadcast-Grade Demonstration Video Compositor Architecture (`tools/demo_video/`)
+## 17. Broadcast-Grade Demo Video Compositor (`tools/demo_video/`)
 
-GhostShell 2.0 includes a deterministic, broadcast-quality video rendering suite (`tools/demo_video/`) generating 1080p60 `.mp4` and `.gif` captures:
-- **Dynamic FFmpeg Discovery**: Zero hardcoded paths; dynamically searches `PATH`, WinGet LocalAppData packages, and standard installation roots via `ffmpeg_utils.py`.
-- **Pure NumPy/SciPy Audio DSP**: `audio_synth.py` synthesizes 48kHz stereo electronic soundtrack (supersaw chords, sub-bass, FM bells, UI foley clicks) with soft-limiting.
-- **Elevated Liquid-Glass Compositor**: `liquid_glass.py` renders zero-border 24dp Gaussian blur surfaces, ambient drop shadows, radial blooms, and contact shadows using Pillow + NumPy.
-- **Three Canonical Demonstration Captures (gitignored `demo_output/*.mp4` + tracked compact previews in `docs/media/demos/*.gif`)**:
-  1. *Video 1: Single-Shell Core Lifecycle* (16.0s, 960 frames): Awakening, window title-bar sitting with harmonic spring physics, zero-border vertical pill tray (`LIVE · SHARED WITH YOUR SHELL`), inline Whisper chat, snooze drift.
-  2. *Video 2: Multi-Shell Swarm & Social Dynamics* (20.0s, 1200 frames): Multi-spawn, 160px spatial hash locomotion, treat foraging dash, pair emotes (wand duel, hex kiss), 16-shell synchronized parade.
-  3. *Video 3: Side-by-Side Base vs Transformed Animation* (16.0s, 960 frames): Strictly enforces AGENTS.md Rule 3 / Plan v3.5 invariant by displaying unmodified raw base zero-motion animation (with cryptographic SHA-256 verification badge) directly alongside 5-zone secondary-motion transformed animation.
+`tools/demo_video/` renders deterministic 1080p60 `.mp4` / `.gif` captures:
+- **Dynamic FFmpeg & DSP**: Auto-discovers `ffmpeg` on `PATH` / WinGet / standard roots (`ffmpeg_utils.py`); `audio_synth.py` generates 48kHz stereo soundtracks and UI foley; `liquid_glass.py` renders zero-border 24dp blur surfaces and contact shadows.
+- **Canonical Captures (gitignored `demo_output/*.mp4`, compact `docs/media/demos/*.gif`)**:
+  1. *Video 1 (Single-Shell Lifecycle, 16s)*: Awakening, window-top perch, vertical pill tray, inline Whisper chat, snooze drift.
+  2. *Video 2 (Multi-Shell Swarm, 20s)*: Multi-spawn, 160px spatial hash locomotion, treat dash, pair emotes, 16-shell parade.
+  3. *Video 3 (Base vs Transformed, 16s)*: Side-by-side raw base zero-motion (SHA-256 verified) vs 5-zone secondary motion.
 
 ---
 
 ## 18. GhostShell 2.0 Mobile UI Overhaul (Council Loop Architecture)
 
-- **Unified Navigation (`GhostMobileShellScaffold.kt` & `GhostOverlayService.kt`)**: Consolidates 8 tabs into a 5-tab `FloatingBottomDock` (`Stage`, `Wardrobe`, `Chat`, `Lab`, `Hub`) backed by `HubSubSection`, hiding automatically via `WindowInsets.ime.getBottom(density) > 48.dp`. Tracks deployment through `OverlayPhase` with a `5_000ms` timeout watchdog, `ON_RESUME` reconciliation, `BackHandler` stack navigation, single-owner edge-to-edge insets (`enableEdgeToEdge()`), and reactive `GhostOverlayService.activeFlow`.
-- **WCAG Typography & Formatters (`MobileUiFormatters.kt`, `LiquidGlassTheme.kt`)**: Replaces raw slugs and `_24fps` suffixes with curated companion titles, compact download tiers, and humanized settings labels (`Unread Badge`, `Speech Cloud`, `Silent`, `Max FPS`, `Max Visuals`), validated across all 8 themes and API 29 opacity fallbacks (`effectiveCardColor`, `RadialAuraBackdrop` `0.14f` cap, `>= 4.5:1` contrast).
-- **Bento Wardrobe, Chat & Unified Lab (`WardrobeStoreScreen.kt`, `ChatHistoryScreen.kt`, `LabScreen.kt`, `LabStudioScreen.kt`, `SettingsCascadeScreen.kt`, `DualTrackPreviewCard.kt`)**: Eliminates nested vertical scrolling via a single `LazyVerticalGrid(2)` (`ActiveSquadRibbon`, 1-tap `engine.despawn_companion` recall, inline dossier), adds a two-row Spend Comfort Ring header (`ai.get_hub_state`, `onOpenBudget`) and `44dp+` targets in Chat, embeds `LabScreen(scrollable = false)` with `DualTrackPreviewCard` (`private SecondaryMotionTrackBCanvas`, SHA-256 bit-identical base frame verification), and adopts wrapping `GlassFlowPillGroup` selectors across Cascade.
+- **Unified Navigation (`GhostMobileShellScaffold.kt`, `GhostOverlayService.kt`)**: Consolidates 8 tabs into a 5-tab `FloatingBottomDock` (`Stage`, `Wardrobe`, `Chat`, `Lab`, `Hub`) via `HubSubSection`, auto-hiding when `WindowInsets.ime.getBottom(density) > 48.dp`. Tracks `OverlayPhase` with a `5_000ms` watchdog, `ON_RESUME` sync, `BackHandler` stack navigation, `enableEdgeToEdge()`, and `GhostOverlayService.activeFlow`.
+- **WCAG Typography & Formatters (`MobileUiFormatters.kt`, `LiquidGlassTheme.kt`)**: Curated titles, compact download tiers, and clear settings labels across all 8 themes (`>= 4.5:1` contrast, API 29 `effectiveCardColor`, `RadialAuraBackdrop` `0.14f` cap).
+- **Bento Wardrobe, Chat & Unified Lab (`WardrobeStoreScreen.kt`, `ChatHistoryScreen.kt`, `LabScreen.kt`, `LabStudioScreen.kt`, `SettingsCascadeScreen.kt`, `DualTrackPreviewCard.kt`)**: Single `LazyVerticalGrid(2)` (`ActiveSquadRibbon`, 1-tap recall, inline dossier), two-row Spend Comfort Ring (`>= 44dp` targets), embedded `LabScreen(scrollable = false)` with `DualTrackPreviewCard`, and wrapping `GlassFlowPillGroup` cascade pills.
 
 ---
 
-## 19. Desktop 2.0 UI Parity, Canonical Icon & Labs QA Bench
+## 19. Desktop 2.0 UI Parity, Canonical Icon & Hub Aesthetic Refinement
 
-- **Launcher & Icon Parity (`GhostShell-OSS.lnk`, `Start-GhostShell.bat`, `install-and-run.ps1`)**: Defaults to Desktop 2.0 (`desktop_electron`) with `ghostshell.ico` (shortcut, window, tray, patched `electron.exe`) and `100%` (`60px`, `scale: 0.50`) default shell size.
-- **Asset & Kinematics Fixes (`data.js`, `sprite_strip_ticker.js`, `dossier_modal.js`, `settings.js`, `overlay_app.js`, `shimeji_engine.js`)**: Maps legacy dirs via `resolvePhysicalCharDir`, adds `registerElement`, fixes `_bindInlineEvents` strip resolution and empty `companion_name` default, plus `FLOOR_CRAWL`, `LAND`, `FALL`, and `triggerAction({ resetArena })`.
-- **Labs Behavior QA (`#labsQaBenchCard`)**: Bounded live physics arena + Raw Base Animation (`transform: none !important;`) covering directional walk/move/dash, floor crawl, walls, ceiling, high jump, float, and landing.
-- **Unified Deploy Rocket CTA**: Standardized `"Deploy"` + vector rocketship icon across `v2/apps/desktop` (`icons.js`, `wardrobe_store.js`, `app.js`, `shell_ui_wings.js`), `desktop_electron` (`header.js`, `wardrobe.js`), and `v2/apps/android` (`GhostMobileShellScaffold.kt`, `WardrobeStoreScreen.kt`).
+- **Launcher & Icon Parity (`GhostShell-OSS.lnk`, `Start-GhostShell.bat`, `install-and-run.ps1`)**: Defaults to Desktop 2.0 with `ghostshell.ico` across shortcut, window, tray, and patched `electron.exe`, at `100%` (`60px`, `scale: 0.50`) default shell size.
+- **Asset & Kinematics Fixes (`data.js`, `sprite_strip_ticker.js`, `dossier_modal.js`, `settings.js`, `overlay_app.js`, `shimeji_engine.js`)**: Maps legacy dirs via `resolvePhysicalCharDir`, fixes `_bindInlineEvents` strip resolution and empty `companion_name`, and wires `FLOOR_CRAWL`, `LAND`, `FALL`, and `triggerAction({ resetArena })`.
+- **Labs Behavior QA & Unified Deploy Rocket**: Bounded live physics arena + Raw Base Animation (`transform: none !important;`); `"Deploy"` + vector rocketship icon across `v2/apps/desktop`, `desktop_electron`, and `v2/apps/android`.
+- **Hub 2.0 Aesthetic Shift & Storybook Crayon Stage (`tokens.css`, `layout.css`, `hub.css`, `views.css`, `components.css`, `styles.css`, `icons.js`, `index.html`, `shimeji_catalog.js`, `app.js`, `stage.js`, `crayon_stage_backdrop.js`, `wardrobe_store.js`, `assets/ghostshell-mark.svg`)**: Tighter corner-radius scale (`6px..18px`, `14px` shell, `7px` segmented pills), flat 7-item left nav without group sub-headings, darker raised `.nav-rail` (`box-shadow: var(--shadow-rail)`, `--rail-bg`) contrasted against a slightly lighter dark-navy main workspace (`dark_glass` / `obsidian` + `theme.set` lock sync), topbar `helpCircle` (`?`) `#btnSetupGuide` beside Play/Inspector/Light/Theme, removal of `.pedestal-disc`, and procedural HiDPI cold-press paper + wax-crayon child-illustration pattern backdrop (`applyCrayonStageBackdrop`) dynamically keyed to each companion's palette and motif family.
 
 
 

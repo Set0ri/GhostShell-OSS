@@ -101,12 +101,12 @@
   --glass-blur-live: blur(48px) saturate(165%);
   --ui-scale-live: 1;
   --notif-scale-live: 1;
-  --radius-xs: 8px;
-  --radius-sm: 10px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 26px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
   --radius-pill: 999px;
   --space-1: 4px;
   --space-2: 8px;
@@ -184,7 +184,7 @@
   --shadow-elevated: 0 24px 54px rgba(0, 0, 0, 0.64), 0 8px 18px rgba(0, 0, 0, 0.42);
   --shadow-card: var(--shadow-ambient);
   --shadow-float: var(--shadow-elevated);
-  --shadow-rail: 8px 0 28px -2px rgba(15, 23, 42, 0.18), 3px 0 10px rgba(15, 23, 42, 0.10);
+  --shadow-rail: 10px 0 32px rgba(0, 0, 0, 0.58), 3px 0 10px rgba(0, 0, 0, 0.38);
   --shadow-soft-inset: none;
   --shadow-well-inset: inset 0 2px 6px rgba(0, 0, 0, 0.50), inset 0 1px 2px rgba(0, 0, 0, 0.36);
   --focus-ring: 0 0 0 3px rgba(255, 255, 255, 0.16);
@@ -198,19 +198,19 @@
 
 [data-theme="obsidian"] {
   --theme-name: "Obsidian";
-  --bg-deep: #111728;
-  --rail-bg: rgba(7, 10, 19, 0.97);
-  --bg-stage-well: #080B14;
+  --bg-deep: #162038;
+  --rail-bg: rgba(8, 12, 22, 0.99);
+  --bg-stage-well: #090e1a;
   --shadow-stage-inset: inset 0 6px 22px rgba(0, 0, 0, 0.72), inset 0 2px 6px rgba(0, 0, 0, 0.56), inset 0 -4px 12px rgba(0, 0, 0, 0.36);
   --bg-ambient:
-    radial-gradient(1000px 600px at 10% -10%, rgba(129, 140, 248, 0.16), transparent 60%),
-    radial-gradient(900px 600px at 110% 10%, rgba(45, 212, 191, 0.10), transparent 55%),
-    linear-gradient(180deg, #0d1220 0%, #0a0e18 100%);
-  --glass-bg: rgba(22, 28, 44, 0.78);
-  --glass-bg-elevated: rgba(32, 41, 64, 0.96);
-  --card-bg: rgba(26, 34, 54, 0.88);
-  --tray-surface: rgba(22, 28, 44, 0.94);
-  --chat-surface: rgba(26, 32, 50, 0.96);
+    radial-gradient(1000px 600px at 30% -10%, rgba(129, 140, 248, 0.14), transparent 60%),
+    radial-gradient(900px 600px at 110% 10%, rgba(45, 212, 191, 0.09), transparent 55%),
+    linear-gradient(180deg, #17223b 0%, #131c32 100%);
+  --glass-bg: rgba(27, 39, 65, 0.82);
+  --glass-bg-elevated: rgba(36, 51, 84, 0.96);
+  --card-bg: rgba(30, 43, 71, 0.90);
+  --tray-surface: rgba(25, 36, 60, 0.96);
+  --chat-surface: rgba(29, 41, 67, 0.96);
   --notif-fill-top: #24304c;
   --notif-fill-bot: #151e32;
   --notif-dot-ink: #f8fafc;
@@ -229,7 +229,7 @@
 [data-theme="aurora"] {
   --theme-name: "Aurora";
   --bg-deep: #091b20;
-  --rail-bg: rgba(4, 11, 14, 0.97);
+  --rail-bg: rgba(4, 11, 14, 0.99);
   --bg-stage-well: #040E12;
   --shadow-stage-inset: inset 0 6px 22px rgba(0, 0, 0, 0.74), inset 0 2px 6px rgba(2, 16, 20, 0.60), inset 0 -4px 12px rgba(0, 0, 0, 0.38);
   --bg-ambient:
@@ -259,7 +259,7 @@
 [data-theme="sakura"] {
   --theme-name: "Sakura";
   --bg-deep: #1b0d17;
-  --rail-bg: rgba(11, 5, 9, 0.97);
+  --rail-bg: rgba(11, 5, 9, 0.99);
   --bg-stage-well: #11070E;
   --shadow-stage-inset: inset 0 6px 22px rgba(0, 0, 0, 0.74), inset 0 2px 6px rgba(24, 6, 18, 0.60), inset 0 -4px 12px rgba(0, 0, 0, 0.38);
   --bg-ambient:
@@ -289,7 +289,7 @@
 [data-theme="solaris"] {
   --theme-name: "Solaris";
   --bg-deep: #191308;
-  --rail-bg: rgba(10, 7, 3, 0.97);
+  --rail-bg: rgba(10, 7, 3, 0.99);
   --bg-stage-well: #100B04;
   --shadow-stage-inset: inset 0 6px 22px rgba(0, 0, 0, 0.76), inset 0 2px 6px rgba(24, 14, 4, 0.60), inset 0 -4px 12px rgba(0, 0, 0, 0.38);
   --bg-ambient:
@@ -319,7 +319,7 @@
 [data-theme="cyber"] {
   --theme-name: "Cyber";
   --bg-deep: #0e0922;
-  --rail-bg: rgba(5, 3, 13, 0.97);
+  --rail-bg: rgba(5, 3, 13, 0.99);
   --bg-stage-well: #060410;
   --shadow-stage-inset: inset 0 6px 22px rgba(0, 0, 0, 0.78), inset 0 2px 6px rgba(8, 4, 22, 0.64), inset 0 -4px 12px rgba(0, 0, 0, 0.42);
   --bg-ambient:
@@ -349,7 +349,7 @@
 [data-theme="catppuccin"] {
   --theme-name: "Catppuccin";
   --bg-deep: #1e1e2e;
-  --rail-bg: rgba(17, 17, 27, 0.98);
+  --rail-bg: rgba(17, 17, 27, 0.99);
   --bg-stage-well: #11111B;
   --shadow-stage-inset: inset 0 6px 22px rgba(9, 9, 15, 0.76), inset 0 2px 6px rgba(9, 9, 15, 0.58), inset 0 -4px 12px rgba(9, 9, 15, 0.38);
   --bg-ambient:
@@ -381,19 +381,19 @@
 
 [data-theme="dark_glass"] {
   --theme-name: "Dark Glass";
-  --bg-deep: #121c33;
-  --rail-bg: rgba(7, 12, 22, 0.97);
-  --bg-stage-well: #070C18;
+  --bg-deep: #16233d;
+  --rail-bg: rgba(7, 11, 21, 0.99);
+  --bg-stage-well: #080e1d;
   --shadow-stage-inset: inset 0 6px 22px rgba(0, 0, 0, 0.78), inset 0 2px 6px rgba(0, 0, 0, 0.62), inset 0 -4px 12px rgba(0, 0, 0, 0.40);
   --bg-ambient:
-    radial-gradient(1000px 600px at 10% -10%, rgba(56, 189, 248, 0.16), transparent 60%),
-    radial-gradient(900px 600px at 110% 10%, rgba(129, 140, 248, 0.14), transparent 55%),
-    linear-gradient(180deg, #111a2e 0%, #0c1324 100%);
-  --glass-bg: rgba(18, 27, 46, 0.78);
-  --glass-bg-elevated: rgba(32, 45, 68, 0.96);
-  --card-bg: rgba(24, 35, 58, 0.88);
-  --tray-surface: rgba(17, 25, 43, 0.95);
-  --chat-surface: rgba(22, 32, 52, 0.96);
+    radial-gradient(1000px 600px at 30% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+    radial-gradient(900px 600px at 110% 10%, rgba(129, 140, 248, 0.11), transparent 55%),
+    linear-gradient(180deg, #172540 0%, #131f36 100%);
+  --glass-bg: rgba(27, 41, 69, 0.82);
+  --glass-bg-elevated: rgba(36, 53, 88, 0.96);
+  --card-bg: rgba(30, 45, 75, 0.90);
+  --tray-surface: rgba(24, 37, 62, 0.96);
+  --chat-surface: rgba(28, 42, 70, 0.96);
   --notif-fill-top: #1f304d;
   --notif-fill-bot: #121d31;
   --notif-dot-ink: #f0f9ff;

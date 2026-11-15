@@ -35,7 +35,7 @@ body.hub-body {
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-radius: 0;
-  box-shadow: none;
+  box-shadow: var(--shadow-rail);
   height: 100vh;
   margin: 0;
   padding: 14px 10px 12px;
@@ -127,7 +127,7 @@ body.hub-body {
 .brand-orb {
   width: 34px;
   height: 34px;
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   background: linear-gradient(140deg, var(--accent-primary), var(--accent-cyan));
   display: grid;
   place-items: center;
@@ -159,7 +159,7 @@ body.hub-body {
 .nav-items {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .nav-group-label {

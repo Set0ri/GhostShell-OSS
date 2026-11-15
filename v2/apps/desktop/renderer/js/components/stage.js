@@ -14,6 +14,7 @@
 import { icon } from '../icons.js';
 import { callRpc, getShellSpriteUrl } from '../rpc_client.js';
 import { getCharacterSignatureAction, isStrip24FpsUrl, SHIMEJI_35_ACTIONS } from '../shimeji_catalog.js';
+import { applyCrayonStageBackdrop } from './crayon_stage_backdrop.js';
 
 export class StageComponent {
   constructor(options = {}) {
@@ -160,6 +161,10 @@ export class StageComponent {
     const isStrip = isStrip24FpsUrl(avatarSrc, curShell.id);
 
     this.container.innerHTML = `
+      <div class="stage-crayon-backdrop-wrap" aria-hidden="true">
+        <div class="stage-crayon-backdrop" id="stageCrayonBackdrop"></div>
+      </div>
+
       <div class="floating-speech-bubble" id="stageDialogueBubble">
         ${curShell.quote || 'Ready beside you!'}
       </div>
@@ -169,7 +174,6 @@ export class StageComponent {
 
         <div class="stage-mascot-center" id="stageMascot" title="Tap to say hi">
           <div class="ground-shadow"></div>
-          <div class="pedestal-disc"></div>
           <img
             class="mascot-avatar-img ${isStrip ? 'sprite-strip-24fps' : ''}"
             id="stageMascotImg"
@@ -191,6 +195,7 @@ export class StageComponent {
       </div>
     `;
 
+    applyCrayonStageBackdrop(this.container.querySelector('#stageCrayonBackdrop'), curShell);
     this._bindEvents();
     this.applyScale(this.scale);
   }
@@ -313,6 +318,7 @@ export class StageComponent {
 
   update() {
     const curShell = this.getCurrentShell();
+    applyCrayonStageBackdrop(this.container?.querySelector('#stageCrayonBackdrop'), curShell);
     const bubble = this.container?.querySelector('#stageDialogueBubble');
     if (bubble) bubble.textContent = curShell.quote || 'Ready beside you!';
 
@@ -354,9 +360,7 @@ export class StageComponent {
     if (stageMascot) {
       const discScale = Math.max(0.25, Math.min(1.5, 0.4 + 0.6 * scaleRatio));
       const groundShadow = stageMascot.querySelector('.ground-shadow');
-      const pedestalDisc = stageMascot.querySelector('.pedestal-disc');
       if (groundShadow) groundShadow.style.transform = `scale(${discScale})`;
-      if (pedestalDisc) pedestalDisc.style.transform = `scale(${discScale})`;
     }
 
     if (speechBubble) {

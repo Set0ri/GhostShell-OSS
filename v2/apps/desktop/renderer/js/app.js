@@ -57,11 +57,12 @@ const STATUS_REFRESH_MS = 4000;
 const state = {
   activeTabId: 'wardrobe',
   themeId: getStoredLiquidTheme(),
+  themeLockUntil: 0,
   lightingOn: true,
   railCollapsed: false,
   activeCompanions: [],
   catalogCount: 0,
-  navInFlight: null,
+  navGeneration: 0,
 };
 const activeStageCleanupRef = { current: null };
 
@@ -82,10 +83,12 @@ function renderThemeSwitcher() {
     btn.addEventListener('click', async () => {
       const applied = applyLiquidTheme(btn.dataset.themeId);
       state.themeId = applied.id;
+      state.themeLockUntil = Date.now() + 3500;
       renderThemeSwitcher();
-      try {
-        await callRpc('settings.update_cascade', { tier: 'system', theme_id: applied.id });
-      } catch (_) {}
+      await Promise.allSettled([
+        callRpc('theme.set', { theme: applied.id }),
+        callRpc('settings.update_cascade', { tier: 'system', theme_id: applied.id }),
+      ]);
     });
   });
 }
@@ -110,6 +113,11 @@ function syncHeaderActionButtons() {
   }
   const themeBtn = document.getElementById('themeToggleBtn');
   if (themeBtn) themeBtn.innerHTML = icon('palette', 17);
+  const setupBtn = document.getElementById('btnSetupGuide');
+  if (setupBtn) {
+    setupBtn.innerHTML = icon('helpCircle', 17);
+    setupBtn.classList.toggle('active', state.activeTabId === 'onboarding');
+  }
   const introBtn = document.getElementById('btnIntroDemo');
   if (introBtn) introBtn.innerHTML = icon('play', 15);
   const fvBtn = document.getElementById('btnFrameViewerTop');
@@ -164,7 +172,7 @@ async function refreshStatusBadge() {
     if (state.activeCompanions.length === 0 && Number(st.companion_count || 0) > 0) {
       state.activeCompanions = Array.from({ length: Number(st.companion_count) }, (_, i) => ({ id: i + 1, shell_id: 'ghostshell' }));
     }
-    if (typeof st.theme === 'string' && st.theme.trim()) {
+    if (Date.now() > state.themeLockUntil && typeof st.theme === 'string' && st.theme.trim()) {
       const backendTheme = normalizeLiquidThemeId(st.theme);
       if (backendTheme !== state.themeId) {
         state.themeId = applyLiquidTheme(backendTheme).id;
@@ -189,13 +197,8 @@ function renderNav() {
   const navContainer = document.getElementById('nav-items');
   if (!navContainer) return;
   let html = '';
-  let lastGroup;
   for (const v of VIEWS) {
     if (v.group === 'hidden') continue;
-    if (v.group !== lastGroup) {
-      if (v.group) html += `<div class="nav-group-label">${v.group}</div>`;
-      lastGroup = v.group;
-    }
     html += `
       <button class="nav-btn ${v.id === state.activeTabId ? 'active' : ''}" data-tab="${v.id}" title="${v.label}" aria-current="${v.id === state.activeTabId ? 'page' : 'false'}">
         <span class="nav-btn-icon">${icon(v.iconName, 18)}</span>
@@ -209,6 +212,7 @@ function renderNav() {
 }
 
 export async function navigateTo(tabId) {
+  const navGen = ++state.navGeneration;
   if (activeStageCleanupRef.current) {
     activeStageCleanupRef.current();
     activeStageCleanupRef.current = null;
@@ -222,6 +226,7 @@ export async function navigateTo(tabId) {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-current', on ? 'page' : 'false');
   });
+  document.getElementById('btnSetupGuide')?.classList.toggle('active', state.activeTabId === 'onboarding');
 
   const titleEl = document.getElementById('topbar-view-title');
   if (titleEl) titleEl.textContent = target.label;
@@ -229,15 +234,15 @@ export async function navigateTo(tabId) {
   if (subEl) subEl.textContent = target.subtitle;
 
   const stage = document.getElementById('view-stage');
+  await target.render(stage, activeStageCleanupRef, { navigateTo });
+  if (navGen !== state.navGeneration) return;
   if (stage) {
     stage.classList.remove('view-enter');
-    // Restart the enter animation on every navigation.
     void stage.offsetWidth;
     stage.classList.add('view-enter');
     stage.scrollTop = 0;
     if (stage.parentElement) stage.parentElement.scrollTop = 0;
   }
-  await target.render(stage, activeStageCleanupRef, { navigateTo });
   await refreshStatusBadge();
 }
 
@@ -322,8 +327,6 @@ function wireHeaderActions() {
   document.getElementById('btnDeployTop')?.addEventListener('click', toggleDeploy);
 
   const setupBtn = document.getElementById('btnSetupGuide');
-  const setupIcon = document.getElementById('btnSetupGuideIcon');
-  if (setupIcon) setupIcon.innerHTML = icon('compass', 15);
   setupBtn?.addEventListener('click', () => navigateTo('onboarding'));
 
   const collapseBtn = document.getElementById('btnCollapseNavRail');
@@ -368,7 +371,18 @@ async function bootstrap() {
       }
     }
   }, true);
+  let hadSavedTheme = false;
+  try {
+    hadSavedTheme = Boolean(localStorage.getItem('ghostnshell_v2_liquid_theme'));
+  } catch (_) {}
   state.themeId = applyLiquidTheme(getStoredLiquidTheme()).id;
+  if (!hadSavedTheme) {
+    state.themeLockUntil = Date.now() + 3500;
+    Promise.allSettled([
+      callRpc('theme.set', { theme: state.themeId }),
+      callRpc('settings.update_cascade', { tier: 'system', theme_id: state.themeId }),
+    ]);
+  }
   renderThemeSwitcher();
 
   initWindowResizer(document.getElementById('window-glass-shell'), window.ghostHost);

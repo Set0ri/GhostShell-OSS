@@ -450,22 +450,50 @@ input[type="range"] {
 }
 
 /* =============================================================================
-   Hero stage (Home) — interactive pedestal, 1:1 with Android StageObserverScreen
+   Hero stage (Home) — character-themed hand-drawn crayon illustration stage
    ============================================================================= */
 .stage-hero-box {
   position: relative;
   z-index: 20;
-  min-height: 300px;
-  padding: 22px 16px 20px;
+  min-height: 308px;
+  padding: 20px 18px 18px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  overflow: visible;
+  border: none !important;
+}
+
+.stage-crayon-backdrop-wrap {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -10px 22px rgba(15, 23, 42, 0.08);
+  border: none !important;
+}
+
+.stage-crayon-backdrop {
+  width: 100%;
+  height: 100%;
+  background-color: var(--stage-crayon-paper, #e7efe9);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: background-color var(--dur-med) var(--ease-butter);
   border: none !important;
 }
 
 .floating-speech-bubble {
   position: relative;
+  z-index: 3;
   max-width: min(460px, 86%);
   min-height: 38px;
   padding: 9px 18px;
@@ -474,7 +502,7 @@ input[type="range"] {
   background-color: var(--glass-bg-elevated);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -487,16 +515,24 @@ input[type="range"] {
   border: none !important;
 }
 
+[data-theme]:not([data-theme="google_light"]) .stage-hero-box .floating-speech-bubble,
+[data-theme]:not([data-theme="google_light"]) .stage-hero-box .chevron-circle-btn,
+[data-theme]:not([data-theme="google_light"]) .stage-hero-box .state-selector-pill {
+  background-color: rgba(14, 22, 40, 0.90);
+  box-shadow: 0 8px 22px rgba(7, 11, 21, 0.26);
+}
+
 .floating-speech-bubble::after {
   content: '';
   position: absolute;
   bottom: -6px;
   left: 50%;
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   background: inherit;
   transform: translateX(-50%) rotate(45deg);
-  border-radius: 3px;
+  clip-path: polygon(0 100%, 100% 0, 100% 100%);
+  border-radius: 2px;
 }
 
 @keyframes float-bob {
@@ -506,6 +542,7 @@ input[type="range"] {
 
 .stage-middle-row {
   position: relative;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -526,7 +563,7 @@ input[type="range"] {
   background-color: var(--glass-bg-elevated);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
   color: var(--text-secondary);
   font-size: 16px;
   font-weight: 700;
@@ -563,7 +600,7 @@ input[type="range"] {
   height: 128px;
   object-fit: contain;
   z-index: 3;
-  filter: drop-shadow(0 10px 14px rgba(15, 23, 42, 0.16));
+  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.24)) drop-shadow(0 2px 4px rgba(15, 23, 42, 0.14));
   transition: transform var(--dur-slow) var(--ease-spring);
   border: none !important;
 }
@@ -574,37 +611,22 @@ input[type="range"] {
 
 .ground-shadow {
   position: absolute;
-  bottom: 10px;
-  width: 104px;
-  height: 18px;
+  bottom: 19px;
+  width: 74px;
+  height: 12px;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0) 72%);
+  background: radial-gradient(ellipse at center, var(--stage-crayon-ink, rgba(15, 23, 42, 0.24)) 0%, rgba(15, 23, 42, 0) 74%);
   z-index: 1;
   transition: opacity var(--dur-med) ease, transform var(--dur-med) ease;
   border: none !important;
 }
 
 .pedestal-disc {
-  position: absolute;
-  bottom: 12px;
-  width: 136px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--stage-pedestal-bg);
-  box-shadow: 0 6px 18px var(--accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  z-index: 2;
-  animation: pedestalBob 3.6s ease-in-out infinite alternate;
-  transition: opacity var(--dur-med) ease, transform var(--dur-med) ease;
+  display: none !important;
   border: none !important;
 }
 
-@keyframes pedestalBob {
-  0% { transform: translateY(0); }
-  100% { transform: translateY(-3px); }
-}
-
-.stage-mascot-center.lighting-disabled .ground-shadow,
-.stage-mascot-center.lighting-disabled .pedestal-disc {
+.stage-mascot-center.lighting-disabled .ground-shadow {
   opacity: 0 !important;
   pointer-events: none;
 }

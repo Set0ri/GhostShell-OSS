@@ -520,10 +520,15 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
   `;
 
   /* ---- Hero stage + spotlight ---- */
+  const homeHero = container.querySelector('.home-hero');
   const spotlightMount = container.querySelector('#homeSpotlight');
   const paintSpotlight = (sid) => {
     const s = shellById.get(sid) || shells[0];
     if (!s) return;
+    const pal = resolveShellPastelPalette(s);
+    if (typeof homeHero?.style?.setProperty === 'function') {
+      homeHero.style.setProperty('--spot-accent', pal.accentHex);
+    }
     renderSpotlight(spotlightMount, s, activeCompanions.find((c) => c.shell_id === s.id));
     spotlightMount.querySelector('[data-spot="deploy"]')?.addEventListener('click', async () => {
       const dep = activeCompanions.find((c) => c.shell_id === s.id);
@@ -546,8 +551,9 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
   };
 
   const stageHeroBox = container.querySelector('#stageHeroBox');
+  let stageComp = null;
   if (stageHeroBox) {
-    const stageComp = new StageComponent({
+    stageComp = new StageComponent({
       container: stageHeroBox,
       shells,
       currentShellId: activePrimaryId,
@@ -706,6 +712,15 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
     const sid = tile.getAttribute('data-shell-id');
     const shell = shellById.get(sid);
     if (!shell) return;
+    tile.addEventListener('click', (e) => {
+      if (typeof e.target?.closest === 'function' && e.target.closest('.tile-actions')) return;
+      viewState.selectedShellForRecipe = shell.id;
+      viewState.spotlightShellId = shell.id;
+      const targetSelect = container.querySelector('#recipe-target-shell');
+      if (targetSelect) targetSelect.value = shell.id;
+      if (stageComp) stageComp.setShell(shell);
+      paintSpotlight(shell.id);
+    });
     tile.addEventListener('dblclick', () => openDossierModal(shell, activeCompanions, rerender));
     tile.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') openDossierModal(shell, activeCompanions, rerender);
