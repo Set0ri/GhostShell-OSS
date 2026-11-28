@@ -79,19 +79,19 @@ class CompanionEntity(
             if (groundY != null) {
                 y = groundY
                 isGrounded = true
-                locomotionState = 11
+                locomotionState = 9
                 currentActionName = "Sleep"
             } else {
-                locomotionState = 11
+                locomotionState = 9
                 currentActionName = "Sleep"
             }
         } else if (!isPinned && !isGrounded && groundY != null) {
             y = groundY
             isGrounded = true
-            locomotionState = 11
+            locomotionState = 9
             currentActionName = "Sleep"
         } else {
-            locomotionState = 11
+            locomotionState = 9
             currentActionName = "Sleep"
         }
     }
@@ -116,8 +116,8 @@ class CompanionEntity(
         if (isGrounded || isClimbing) {
             vy = 0f
         }
-        if (locomotionState in setOf(1, 2, 5, 15) || currentActionName.lowercase().let {
-                it.contains("walk") || it.contains("run") || it.contains("dash") || it.contains("chase")
+        if (locomotionState in setOf(1, 2, 5, 15, 16) || currentActionName.lowercase().let {
+                it.contains("walk") || it.contains("run") || it.contains("dash") || it.contains("chase") || it.contains("crawl")
             }
         ) {
             locomotionState = 0
@@ -137,8 +137,8 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
         /** Minimum visible horizontal speed (px/s) before facing is forced to match motion. */
         const val FACING_RECONCILE_MIN_SPEED = 12f
 
-        /** Walk, Run, Jump, Fall, Land, CeilingCrawl, Balloon, ForagingDash (Rust parity). */
-        val MOVING_LOCOMOTION_STATES: Set<Int> = setOf(1, 2, 3, 4, 5, 7, 10, 15)
+        /** Walk, Run, Jump, Fall, Land, CeilingCrawl, Balloon, ForagingDash, FloorCrawl (Rust parity). */
+        val MOVING_LOCOMOTION_STATES: Set<Int> = setOf(1, 2, 3, 4, 5, 7, 10, 15, 16)
     }
 
     val companions: MutableList<CompanionEntity> = ArrayList()
@@ -298,16 +298,16 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                 }
                 c.vx = 0f
                 if (c.isGrounded || c.isPinned) c.vy = 0f
-                c.locomotionState = 11
+                c.locomotionState = 9
                 c.currentActionName = "Sleep"
                 c.rotation += (0f - c.rotation) * min(1f, dt * 12f)
             } else if (c.isPinned || pace <= 0f || (c.ui.isAttentiveHoldActive() && (c.isGrounded || c.isClimbing))) {
                 c.vx = 0f
                 c.vy = 0f
                 if (!c.isPinned && c.ui.isAttentiveHoldActive() && (
-                        c.locomotionState in setOf(1, 2, 5, 15) ||
+                        c.locomotionState in setOf(1, 2, 5, 15, 16) ||
                         c.currentActionName.lowercase().let {
-                            it.contains("walk") || it.contains("run") || it.contains("dash") || it.contains("chase")
+                            it.contains("walk") || it.contains("run") || it.contains("dash") || it.contains("chase") || it.contains("crawl")
                         }
                     )
                 ) {
@@ -496,7 +496,7 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
             val movingLeft = dx < 0f
             if (c.facingLeft != movingLeft) {
                 c.facingLeft = movingLeft
-                if (c.locomotionState == 1 || c.locomotionState == 2 || c.locomotionState == 15) {
+                if (c.locomotionState == 1 || c.locomotionState == 2 || c.locomotionState == 15 || c.locomotionState == 16) {
                     c.vx = if (movingLeft) -abs(c.vx) else abs(c.vx)
                 }
             }

@@ -522,6 +522,11 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
   const crawlUrl = preferStrip('crawl') || pickUrl(['crawl.gif', 'sheets/crawl_strip.png', 'shime20.png', 'walk.gif']) || walkUrl;
   const sitUrl = preferStrip('sit') || pickUrl(['sit.gif', 'antigravity_leg_cross.gif', 'sit.png', 'sheets/sit_strip.png', 'shime11.png', 'idle.gif']) || idleUrl;
   const sleepUrl = preferStrip('sleep') || pickUrl(['sleep.gif', 'campfire_rest.gif', 'sleep.png', 'sheets/sleep_strip.png', 'shime30.png', 'sit.gif']) || sitUrl;
+  const balloonUrl =
+    preferStrip('balloon') ||
+    preferStrip('float') ||
+    pickUrl(['balloon.gif', 'float.gif', 'sheets/balloon_strip.png', 'sheets/float_strip.png', 'fall.gif', 'sheets/fall_strip.png', 'shime4.png']) ||
+    fallUrl;
   const draggedUrl = preferStrip('dragged') || preferStrip('fall') || pickUrl(['dragged.gif', 'sheets/dragged_strip.png', 'shime5.png', 'shime6.png', 'fall.gif']) || fallUrl;
   const cheerUrl = preferStrip('cheer') || pickUrl(['cheer.gif', 'sheets/cheer_strip.png', 'star_eyes.gif', 'wink_peace.gif', 'shime42.png']) || idleUrl;
   const blushUrl = preferStrip('blush') || pickUrl(['blush.gif', 'blown_kiss_heart.gif', 'tsundere_hmph_pout.gif', 'pout_sneer.gif']) || cheerUrl;
@@ -609,10 +614,13 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
     dash: dashUrl || previewUrl,
     jump: jumpUrl || previewUrl,
     fall: fallUrl || previewUrl,
+    land: landingUrl || previewUrl,
     landing: landingUrl || previewUrl,
+    balloon: balloonUrl || fallUrl || previewUrl,
     climb: climbUrl || previewUrl,
     ceiling: ceilingUrl || previewUrl,
     crawl: crawlUrl || previewUrl,
+    floor_crawl: crawlUrl || previewUrl,
     sit: sitUrl || previewUrl,
     sleep: sleepUrl || previewUrl,
     dragged: draggedUrl || previewUrl,

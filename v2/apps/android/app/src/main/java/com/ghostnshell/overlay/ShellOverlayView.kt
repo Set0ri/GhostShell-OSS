@@ -322,11 +322,8 @@ class ShellOverlayView(
             val dir = if (isRig) {
                 if (snap.facingLeft) -1f else 1f
             } else {
-                if (snap.locomotionState == 6) { // Climbing wall: native pre-oriented assets
-                    1f
-                } else {
-                    if (snap.facingLeft) 1f else -1f
-                }
+                // Bundled sprites face left natively: mirror right when facingLeft == false (including right-wall climbing)
+                if (snap.facingLeft) 1f else -1f
             }
             canvas.translate(drawX, drawY)
             if (abs(snap.rotation) > 0.05f) {
@@ -440,12 +437,12 @@ class ShellOverlayView(
     }
 
     private fun classifyShadowPose(actionName: String, locomotionState: Int, isSnoozed: Boolean): ShadowPose {
-        if (isSnoozed) return ShadowPose.SLEEP
+        if (isSnoozed || locomotionState == 9) return ShadowPose.SLEEP
         val low = actionName.lowercase(Locale.ROOT)
         return when {
             low.contains("sleep") || low.contains("lie") || low.contains("nap") -> ShadowPose.SLEEP
-            locomotionState == 6 || low.contains("crawl") || low.contains("ceiling") -> ShadowPose.CRAWL
-            locomotionState == 7 || low.contains("sit") || low.contains("popcorn") || low.contains("tea") || low.contains("read") -> ShadowPose.SIT
+            locomotionState == 7 || locomotionState == 16 || low.contains("crawl") || low.contains("ceiling") -> ShadowPose.CRAWL
+            locomotionState == 8 || low.contains("sit") || low.contains("popcorn") || low.contains("tea") || low.contains("read") -> ShadowPose.SIT
             else -> ShadowPose.DEFAULT
         }
     }

@@ -32,6 +32,7 @@ import {
   normalizeLiquidThemeId,
   renderProceduralVectorRig,
 } from './shimeji_catalog.js';
+import { registerStripImage, releaseStripImage } from './sprite_strip_stepper.js';
 import {
   MultimodalSensoryController,
   TrueAiOodaController,
@@ -1087,6 +1088,7 @@ export class OverlayStageController {
           clearTimeout(exp);
           this.speechExpiryTimers.delete(id);
         }
+        releaseStripImage(node.sprite);
         node.root.remove();
         this.actorNodes.delete(id);
       }
@@ -1723,17 +1725,23 @@ export class OverlayStageController {
     node.root.style.left = `${px}px`;
     node.root.style.top = `${py}px`;
 
-    const isSleepingNow = Number(comp.locomotion_state) === 11 || Boolean(comp.is_snoozed);
+    const isSleepingNow = Number(comp.locomotion_state) === 9 || Boolean(comp.is_snoozed);
     node.root.classList.toggle('is-sleeping', isSleepingNow);
 
     const bundle = getShellBundle(comp.shell_id);
     const { url: targetSrc, descriptor, isStrip24Fps } = resolveCompanionSpriteFrame(comp.shell_id, comp, animSec);
     const isRig = isProceduralRigShell(comp.shell_id);
+    const rotDeg = (comp.rotation != null && Number.isFinite(comp.rotation))
+      ? (comp.rotation * (180 / Math.PI))
+      : 0;
 
     if (isRig) {
+      releaseStripImage(node.sprite);
       node.sprite.style.display = 'none';
       node.rigCanvas.style.display = 'block';
-      node.rigCanvas.style.transform = `scale(${Math.abs(impulseX).toFixed(3)}, ${impulseY.toFixed(3)})`;
+      node.rigCanvas.style.transform = Math.abs(rotDeg) > 0.05
+        ? `rotate(${rotDeg.toFixed(2)}deg) scale(${Math.abs(impulseX).toFixed(3)}, ${impulseY.toFixed(3)})`
+        : `scale(${Math.abs(impulseX).toFixed(3)}, ${impulseY.toFixed(3)})`;
       renderProceduralVectorRig(
         node.rigCanvas,
         comp.shell_id,
@@ -1745,7 +1753,9 @@ export class OverlayStageController {
     } else {
       node.rigCanvas.style.display = 'none';
       node.sprite.style.display = 'block';
-      node.sprite.style.transform = `scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+      node.sprite.style.transform = Math.abs(rotDeg) > 0.05
+        ? `rotate(${rotDeg.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`
+        : `scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
       const requestedKey = isStrip24Fps ? `strip:${targetSrc}` : targetSrc;
       const isSrcKeyChanged = node.sprite.dataset.srcKey !== requestedKey;
       if (isSrcKeyChanged) {
@@ -1773,7 +1783,9 @@ export class OverlayStageController {
             node.sprite.classList.remove('sprite-strip-24fps-alt');
           }
         }
+        registerStripImage(node.sprite);
       } else {
+        releaseStripImage(node.sprite);
         node.sprite.classList.remove('sprite-strip-24fps', 'sprite-strip-24fps-alt');
         if (!isFallbackSvg) {
           node.sprite.style.backgroundImage = 'none';

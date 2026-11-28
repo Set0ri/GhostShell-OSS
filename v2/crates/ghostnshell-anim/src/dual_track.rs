@@ -212,7 +212,7 @@ pub fn build_dual_track_showcase(
                 &decoded,
                 w,
                 h,
-                &frame_pose,
+                &root_skeleton,
                 time_sec,
                 &motion_spec,
             ) {

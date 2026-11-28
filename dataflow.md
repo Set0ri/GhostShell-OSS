@@ -1069,12 +1069,18 @@ GhostShell 2.0 provides an integrated browser test rig and live workbench (`http
 
 ---
 
-## 19. Desktop 2.0 UI Parity, Canonical Icon & Hub Aesthetic Refinement
+## 19. Desktop 2.0 Parity & Hub Refinement
 
-- **Launcher & Icon Parity (`GhostShell-OSS.lnk`, `Start-GhostShell.bat`, `install-and-run.ps1`)**: Defaults to Desktop 2.0 with `ghostshell.ico` across shortcut, window, tray, and patched `electron.exe`, at `100%` (`60px`, `scale: 0.50`) default shell size.
-- **Asset & Kinematics Fixes (`data.js`, `sprite_strip_ticker.js`, `dossier_modal.js`, `settings.js`, `overlay_app.js`, `shimeji_engine.js`)**: Maps legacy dirs via `resolvePhysicalCharDir`, fixes `_bindInlineEvents` strip resolution and empty `companion_name`, and wires `FLOOR_CRAWL`, `LAND`, `FALL`, and `triggerAction({ resetArena })`.
-- **Labs Behavior QA & Unified Deploy Rocket**: Bounded live physics arena + Raw Base Animation (`transform: none !important;`); `"Deploy"` + vector rocketship icon across `v2/apps/desktop`, `desktop_electron`, and `v2/apps/android`.
-- **Hub 2.0 Aesthetic Shift & Storybook Crayon Stage (`tokens.css`, `layout.css`, `hub.css`, `views.css`, `components.css`, `styles.css`, `icons.js`, `index.html`, `shimeji_catalog.js`, `app.js`, `stage.js`, `crayon_stage_backdrop.js`, `wardrobe_store.js`, `assets/ghostshell-mark.svg`)**: Tighter corner-radius scale (`6px..18px`, `14px` shell, `7px` segmented pills), flat 7-item left nav without group sub-headings, darker raised `.nav-rail` (`box-shadow: var(--shadow-rail)`, `--rail-bg`) contrasted against a slightly lighter dark-navy main workspace (`dark_glass` / `obsidian` + `theme.set` lock sync), topbar `helpCircle` (`?`) `#btnSetupGuide` beside Play/Inspector/Light/Theme, removal of `.pedestal-disc`, and procedural HiDPI cold-press paper + wax-crayon child-illustration pattern backdrop (`applyCrayonStageBackdrop`) dynamically keyed to each companion's palette and motif family.
+- **Launcher & Assets**: `GhostShell-OSS.lnk`/`Start-GhostShell.bat`/`install-and-run.ps1` default to Desktop 2.0 (`ghostshell.ico`, `100%` / `60px` / `scale: 0.50`); `data.js`/`shimeji_engine.js` wire `FLOOR_CRAWL`/`LAND`/`FALL`/`triggerAction`; Labs Dual-Track QA (`transform: none !important;`) + Deploy rocketship icon across desktop and Android.
+- **Hub 2.0 Refinement**: Tighter radii (`6px..18px`), flat 7-item `.nav-rail` vs dark-navy workspace, topbar `#btnSetupGuide` (`?`), zero `.pedestal-disc`, procedural HiDPI crayon paper backdrop (`applyCrayonStageBackdrop`).
+
+---
+
+## 20. OSS Architecture Map & Animation Pipeline (`docs/ARCHITECTURE.md`)
+
+- **Core (`ghostnshell-core`)**: Unified `LocomotionState` (`0..16`, adding `FloorCrawl = 16`); fixed `Jump`/`Fall` `safe_dt`, wall-bounce facing, `Balloon`/`CeilingCrawl` climbing flag leaks, `ClimbingWall` edge snapping.
+- **Anim & FFI (`ghostnshell-anim`, `ghostnshell-ffi`)**: Hoisted MLS buffer, C1 smoothstep neck blend, `dual_track` `&root_skeleton`, sole centroid + prop gap detection; engine frame clock (`current_frame`/`total_frames`) and explicit `set_action` QA dispatch.
+- **Cross-Platform Parity**: Synced `LOCOMOTION_STATE` (`0..16`), `sprite_strip_stepper.js`, sprite banking rotation, Dual-Track QA Lab (`lab_studio.js`), and Android (`SwarmSimEngine.kt`, `ShellOverlayView.kt`, `SpriteAssetRenderer.kt`).
 
 
 

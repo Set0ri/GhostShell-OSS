@@ -240,12 +240,71 @@ class AndroidHostRuntime(
         c.actionUntilSec = nowSecs() + durSec
         visualHooks[trimmed]?.let { c.auraHex = it.auraHex; c.auraIntensity = it.auraIntensity } ?: run { c.auraIntensity = 0.68f }
         when {
-            low.contains("jump") || low.contains("flip") -> { c.vy = -420f; c.isGrounded = false }
-            low.contains("sit") || low.contains("read") || low.contains("tea") || low.contains("popcorn") -> { c.vx = 0f; c.locomotionState = 10 }
-            low.contains("sleep") || low.contains("sprawl") -> { c.vx = 0f; c.locomotionState = 11 }
-            low.contains("climb") || low.contains("wall") -> { c.vx = 0f; c.vy = -90f; c.isClimbing = true; c.locomotionState = 6 }
-            low.contains("ceiling") -> { c.y = 48f; c.vy = 0f; c.vx = if (c.facingLeft) -65f else 65f; c.isClimbing = true; c.locomotionState = 7 }
-            low.contains("run") || low.contains("dash") -> { c.vx = if (c.facingLeft) -210f else 210f; c.locomotionState = 2 }
+            low == "left_wall_climb" || low == "climb_left_wall" -> {
+                c.x = 24f; c.vx = 0f; c.vy = -90f; c.facingLeft = true; c.isClimbing = true; c.isGrounded = false; c.locomotionState = 6
+            }
+            low == "right_wall_climb" || low == "climb_right_wall" -> {
+                c.x = (sim.screenWidth.toFloat() - 24f).coerceAtLeast(24f); c.vx = 0f; c.vy = -90f; c.facingLeft = false; c.isClimbing = true; c.isGrounded = false; c.locomotionState = 6
+            }
+            low == "floor_crawl" || low == "crawl_floor" || low == "crawl" || low.contains("creep") -> {
+                c.isClimbing = false; c.isGrounded = true; c.vy = 0f
+                if (low.contains("left")) c.facingLeft = true else if (low.contains("right")) c.facingLeft = false
+                c.vx = if (c.facingLeft) -64f else 64f; c.locomotionState = 16
+            }
+            low == "high_jump" || low == "super_jump" -> {
+                c.isClimbing = false; c.vy = -860f; c.vx = if (c.facingLeft) -110f else 110f; c.isGrounded = false; c.locomotionState = 3
+            }
+            low.contains("jump") || low.contains("flip") -> {
+                c.isClimbing = false; c.vy = -440f; c.isGrounded = false; c.locomotionState = 3
+            }
+            low.contains("balloon") || low == "float_down" || low == "float" -> {
+                c.isClimbing = false; c.isGrounded = false; c.y = 48f; c.vx = 0f; c.vy = 20f; c.locomotionState = 10
+            }
+            low == "fall" || low == "drop" -> {
+                c.isClimbing = false; c.isGrounded = false; c.y = 120f; c.vx = 0f; c.vy = 140f; c.locomotionState = 4
+            }
+            low == "land" || low == "landing" -> {
+                c.isClimbing = false; c.isGrounded = true; c.vx = 0f; c.vy = 0f; c.locomotionState = 5; sim.applySquashImpulse(c.companionId, 0.45f)
+            }
+            low.contains("sit") || low.contains("read") || low.contains("tea") || low.contains("popcorn") -> {
+                c.isClimbing = false; c.isGrounded = true; c.vx = 0f; c.vy = 0f; c.locomotionState = 8
+            }
+            low.contains("sleep") || low.contains("sprawl") || low.contains("snooze") -> {
+                c.isClimbing = false; c.isGrounded = true; c.vx = 0f; c.vy = 0f; c.locomotionState = 9
+            }
+            low == "meat_feast" || low == "feast" -> {
+                c.isClimbing = false; c.isGrounded = true; c.vx = 0f; c.vy = 0f; c.locomotionState = 11
+            }
+            low.contains("cheer") -> {
+                c.isClimbing = false; c.isGrounded = true; c.vx = 0f; c.vy = 0f; c.locomotionState = 12
+            }
+            low.contains("climb") || low.contains("wall") -> {
+                c.vx = 0f; c.vy = -90f; c.isClimbing = true; c.isGrounded = false; c.locomotionState = 6
+            }
+            low.contains("ceiling") -> {
+                c.y = 48f; c.vy = 0f; c.vx = if (c.facingLeft) -65f else 65f; c.isClimbing = true; c.isGrounded = false; c.locomotionState = 7
+            }
+            low == "walk_left" || low == "move_left" -> {
+                c.isClimbing = false; c.isGrounded = true; c.facingLeft = true; c.vx = -132f; c.vy = 0f; c.locomotionState = 1
+            }
+            low == "walk_right" || low == "move_right" -> {
+                c.isClimbing = false; c.isGrounded = true; c.facingLeft = false; c.vx = 132f; c.vy = 0f; c.locomotionState = 1
+            }
+            low == "run_left" || low == "dash_left" -> {
+                c.isClimbing = false; c.isGrounded = true; c.facingLeft = true; c.vx = -225f; c.vy = 0f; c.locomotionState = 2
+            }
+            low == "run_right" || low == "dash_right" -> {
+                c.isClimbing = false; c.isGrounded = true; c.facingLeft = false; c.vx = 225f; c.vy = 0f; c.locomotionState = 2
+            }
+            low.contains("run") || low.contains("dash") -> {
+                c.isClimbing = false; c.isGrounded = true; c.vx = if (c.facingLeft) -225f else 225f; c.vy = 0f; c.locomotionState = 2
+            }
+            low.contains("walk") -> {
+                c.isClimbing = false; c.isGrounded = true; c.vx = if (c.facingLeft) -132f else 132f; c.vy = 0f; c.locomotionState = 1
+            }
+            low == "stand" || low == "standup" || low == "idle" -> {
+                c.isClimbing = false; c.isGrounded = true; c.vx = 0f; c.vy = 0f; c.locomotionState = 0
+            }
         }
         sim.syncDirectBuffer()
         return true

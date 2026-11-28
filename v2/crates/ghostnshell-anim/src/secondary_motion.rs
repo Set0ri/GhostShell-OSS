@@ -113,6 +113,7 @@ pub fn compute_mls_skeletal_prior_flow(
     let eps2 = (48.0 * scale).powi(2);
 
     let mut flow = vec![(0.0f32, 0.0f32); w * h];
+    let mut weights = vec![0.0f32; n_joints];
 
     // Evaluate closed-form Schaefer Similarity MLS for each pixel v
     for y in 0..h {
@@ -126,14 +127,12 @@ pub fn compute_mls_skeletal_prior_flow(
             let mut q_star_x = 0.0f32;
             let mut q_star_y = 0.0f32;
 
-            let mut weights = Vec::with_capacity(n_joints);
-
             for i in 0..n_joints {
                 let dx = p[i].0 - vx;
                 let dy = p[i].1 - vy;
                 let dist2 = dx * dx + dy * dy + eps2;
                 let wi = conf[i] / dist2.powf(1.15);
-                weights.push(wi);
+                weights[i] = wi;
                 w_sum += wi;
                 p_star_x += wi * p[i].0;
                 p_star_y += wi * p[i].1;
@@ -242,39 +241,59 @@ pub fn apply_5zone_secondary_motion(
         let fy = y as f32;
         for x in 0..w {
             let fx = x as f32;
-            let mut disp_x = 0.0f32;
-            let mut disp_y = 0.0f32;
 
             // Zone 1: Head — Pure SE(2) rigid rotation around Neck pivot (0.00% facial shear)
+            // C1 smoothstep blend across the neck-collar band prevents hard horizontal shear seams
             let dy_neck = fy - neck_y;
             let dx_neck = fx - neck_x;
             let dist_head = (dx_neck * dx_neck + dy_neck * dy_neck).sqrt();
 
-            if dist_head < head_radius * 1.5 && fy <= neck_y + head_radius * 0.4 {
-                // Invert rigid rotation around (neck_x, neck_y)
+            let mut head_w = 0.0f32;
+            if dist_head < head_radius * 1.65 && fy <= neck_y + head_radius * 0.45 {
+                let u_radial = ((head_radius * 1.65 - dist_head) / (head_radius * 0.35)).clamp(0.0, 1.0);
+                let u_neck = ((neck_y + head_radius * 0.45 - fy) / (head_radius * 0.30)).clamp(0.0, 1.0);
+                let s_radial = u_radial * u_radial * (3.0 - 2.0 * u_radial);
+                let s_neck = u_neck * u_neck * (3.0 - 2.0 * u_neck);
+                head_w = s_radial.min(s_neck);
+            }
+
+            let mut head_disp_x = 0.0f32;
+            let mut head_disp_y = 0.0f32;
+            if head_w > 0.0 {
                 let rx = fx - neck_x;
                 let ry = fy - (neck_y + breath_lift * 0.7);
                 let target_src_x = neck_x + (rx * cos_head + ry * sin_head);
                 let target_src_y = neck_y + (-rx * sin_head + ry * cos_head);
-                disp_x = target_src_x - fx;
-                disp_y = target_src_y - fy;
-            } else if fy > neck_y && fy < floor_y {
-                // Zone 2: Thorax sternal lift
-                let t_body = ((fy - neck_y) / (floor_y - neck_y)).clamp(0.0, 1.0);
-                let local_lift = breath_lift * (1.0 - t_body);
-                disp_y = -local_lift;
+                head_disp_x = target_src_x - fx;
+                head_disp_y = target_src_y - fy;
+            }
 
-                // Zone 3: Shoulder pendulums
+            let mut body_disp_x = 0.0f32;
+            let mut body_disp_y = 0.0f32;
+            let body_w = 1.0 - head_w;
+            if body_w > 0.0 && fy > neck_y - head_radius * 0.15 && fy < floor_y {
+                // Zone 2: Thorax sternal lift
+                let denom = (floor_y - neck_y).max(1.0);
+                let t_body = ((fy - neck_y) / denom).clamp(0.0, 1.0);
+                let local_lift = breath_lift * (1.0 - t_body);
+                body_disp_y = -local_lift;
+
+                // Zone 3: Shoulder pendulums (smoothly weighted radially from neck center)
                 let dx_center = (fx - neck_x).abs();
-                if dx_center > head_radius * 0.7 {
+                if dx_center > head_radius * 0.55 {
+                    let s_shld = ((dx_center - head_radius * 0.55) / (head_radius * 0.35)).clamp(0.0, 1.0);
+                    let shld_blend = s_shld * s_shld * (3.0 - 2.0 * s_shld);
                     let sign = if fx < neck_x { -1.0 } else { 1.0 };
-                    disp_x = -sin_shld * local_lift * sign;
+                    body_disp_x = -sin_shld * local_lift * sign * shld_blend;
                 }
 
                 // Zone 5: Hair / Hem traveling wave
                 let wave = (phase * 1.5 - fy * 0.05).sin() * (spec.hair_wave_amp_px * t_body);
-                disp_x += wave * 0.5;
+                body_disp_x += wave * 0.5;
             }
+
+            let mut disp_x = head_disp_x * head_w + body_disp_x * body_w;
+            let mut disp_y = head_disp_y * head_w + body_disp_y * body_w;
 
             // Zone 4: Leg IK & Planted Sole Freedom Hermite Ramp: t^2*(3 - 2*t)
             // Enforces zero displacement (disp_x = 0, disp_y = 0, src_y = fy) at planted soles
@@ -531,5 +550,32 @@ mod tests {
 
         let deformed = apply_5zone_secondary_motion(&rgba, w as u32, h as u32, &skel, 0.5, &spec).unwrap();
         assert_eq!(deformed.len(), w * h * 4);
+    }
+
+    #[test]
+    fn test_5zone_smoothstep_neck_and_planted_sole_stability() {
+        let w = 128usize;
+        let h = 128usize;
+        let mut rgba = vec![0u8; w * h * 4];
+        // Draw solid torso+head silhouette and sole pixels through canonical floor (y = 118)
+        for y in 20..=118 {
+            for x in 46..82 {
+                let idx = (y * w + x) * 4;
+                rgba[idx] = 210;
+                rgba[idx + 1] = 180;
+                rgba[idx + 2] = 240;
+                rgba[idx + 3] = 255;
+            }
+        }
+        let skel = synthesize_default_skeleton(w as u32, h as u32);
+        let spec = FluidHarmonicMotionSpec::default();
+        let deformed = apply_5zone_secondary_motion(&rgba, w as u32, h as u32, &skel, 0.75, &spec).unwrap();
+        assert_eq!(deformed.len(), w * h * 4);
+        // Planted sole center remains opaque and anchored (no void tear at ankle)
+        let (ax, ay) = skel.joint_xy(14).unwrap();
+        let sx = (ax.round() as usize).min(w - 1);
+        let sy = (ay.round() as usize).min(h - 1);
+        let sole_alpha = deformed[(sy * w + sx) * 4 + 3];
+        assert!(sole_alpha > 200, "Planted sole lost alpha: {}", sole_alpha);
     }
 }

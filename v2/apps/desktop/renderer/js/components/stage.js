@@ -14,6 +14,7 @@
 import { icon } from '../icons.js';
 import { callRpc, getShellSpriteUrl } from '../rpc_client.js';
 import { getCharacterSignatureAction, isStrip24FpsUrl, SHIMEJI_35_ACTIONS } from '../shimeji_catalog.js';
+import { registerStripImage, releaseStripImage } from '../sprite_strip_stepper.js';
 import { applyCrayonStageBackdrop } from './crayon_stage_backdrop.js';
 
 export class StageComponent {
@@ -196,6 +197,11 @@ export class StageComponent {
     `;
 
     applyCrayonStageBackdrop(this.container.querySelector('#stageCrayonBackdrop'), curShell);
+    const mascotImg = this.container.querySelector('#stageMascotImg');
+    if (mascotImg) {
+      if (isStrip) registerStripImage(mascotImg);
+      else releaseStripImage(mascotImg);
+    }
     this._bindEvents();
     this.applyScale(this.scale);
   }
@@ -267,6 +273,8 @@ export class StageComponent {
     if (img) {
       img.src = avatarSrc;
       img.classList.toggle('sprite-strip-24fps', isStrip);
+      if (isStrip) registerStripImage(img);
+      else releaseStripImage(img);
     }
 
     const dropdown = this.container?.querySelector('#stageCustomDropdown');
@@ -332,6 +340,8 @@ export class StageComponent {
       img.src = avatarSrc;
       img.alt = curShell.name;
       img.classList.toggle('sprite-strip-24fps', isStrip);
+      if (isStrip) registerStripImage(img);
+      else releaseStripImage(img);
     }
 
     const dropdown = this.container?.querySelector('#stageCustomDropdown');

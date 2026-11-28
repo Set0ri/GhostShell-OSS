@@ -1147,6 +1147,7 @@ impl SharedGhostEngine {
                         LocomotionState::Walk
                             | LocomotionState::Run
                             | LocomotionState::ForagingDash
+                            | LocomotionState::FloorCrawl
                     ) {
                         snap.vx = 0.0;
                         snap.set_locomotion_state(LocomotionState::Idle);
@@ -1292,7 +1293,11 @@ impl SharedGhostEngine {
                 snap.vy = 0.0;
                 snap.scale_x = size_scale;
                 snap.scale_y = size_scale;
-                snap.locomotion_state = if is_snoozed { 11 } else { 10 };
+                snap.locomotion_state = if is_snoozed {
+                    LocomotionState::Sleeping as u8
+                } else {
+                    LocomotionState::Sitting as u8
+                };
             } else if is_attentive_held && !snap.is_dragging() {
                 snap.vx = 0.0;
                 if !snap.is_grounded() && !snap.is_climbing() {
@@ -1306,6 +1311,7 @@ impl SharedGhostEngine {
                                 LocomotionState::Walk
                                     | LocomotionState::Run
                                     | LocomotionState::ForagingDash
+                                    | LocomotionState::FloorCrawl
                             )
                         {
                             snap.set_locomotion_state(LocomotionState::Idle);
@@ -1328,6 +1334,7 @@ impl SharedGhostEngine {
                         LocomotionState::Walk
                             | LocomotionState::Run
                             | LocomotionState::ForagingDash
+                            | LocomotionState::FloorCrawl
                             | LocomotionState::Land
                     ) {
                         snap.set_locomotion_state(LocomotionState::Idle);
@@ -1392,6 +1399,22 @@ impl SharedGhostEngine {
             } else {
                 snap.aura_intensity = 0.0;
             }
+
+            // Deterministic sprite frame clock for 1:1 Rust <-> UI cadence sync
+            let (total_frames, frame_fps): (u16, f32) = match snap.locomotion_state_enum() {
+                LocomotionState::Sleeping => (2, 2.0),
+                LocomotionState::Jump | LocomotionState::Fall => (2, 6.0),
+                LocomotionState::Balloon => (2, 4.0),
+                LocomotionState::ClimbingWall | LocomotionState::CeilingCrawl => (4, 7.0),
+                LocomotionState::Walk => (6, 8.0),
+                LocomotionState::FloorCrawl => (6, 7.0),
+                LocomotionState::Run | LocomotionState::ForagingDash => (6, 12.0),
+                LocomotionState::Cheer | LocomotionState::MeatFeast => (4, 6.0),
+                _ => (4, 4.0),
+            };
+            snap.total_frames = total_frames;
+            let phase_t = (elapsed + (comp_id as f32) * 0.37).max(0.0);
+            snap.current_frame = ((phase_t * frame_fps).floor() as u16) % total_frames.max(1);
         }
 
         // 4. Resolve item proximity and scuffles (solo claims + multi-companion scuffles)
@@ -1958,6 +1981,7 @@ impl SharedGhostEngine {
                     Some(LocomotionState::Sleeping) => "sleep",
                     Some(LocomotionState::MeatFeast) => "meat_feast",
                     Some(LocomotionState::CoupleConverge) => "couple_converge",
+                    Some(LocomotionState::FloorCrawl) => "floor_crawl",
                 };
 
                 // Deterministic fractional roll in [0.0, 1.0) per companion per tick
@@ -2237,6 +2261,7 @@ impl SharedGhostEngine {
                 LocomotionState::Walk
                     | LocomotionState::Run
                     | LocomotionState::ForagingDash
+                    | LocomotionState::FloorCrawl
                     | LocomotionState::CeilingCrawl
                     | LocomotionState::Jump
                     | LocomotionState::Fall
@@ -2269,7 +2294,10 @@ impl SharedGhostEngine {
                 // Keep self-propelled velocity consistent with the corrected heading.
                 if matches!(
                     snap.locomotion_state_enum(),
-                    LocomotionState::Walk | LocomotionState::Run | LocomotionState::ForagingDash
+                    LocomotionState::Walk
+                        | LocomotionState::Run
+                        | LocomotionState::ForagingDash
+                        | LocomotionState::FloorCrawl
                 ) {
                     snap.vx = if moving_left {
                         -snap.vx.abs()

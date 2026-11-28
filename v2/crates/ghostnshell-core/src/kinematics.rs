@@ -290,6 +290,7 @@ impl KinematicIntegrator {
                 state,
                 LocomotionState::Walk
                     | LocomotionState::Run
+                    | LocomotionState::FloorCrawl
                     | LocomotionState::Land
                     | LocomotionState::ClimbingWall
                     | LocomotionState::CeilingCrawl
@@ -406,11 +407,12 @@ impl KinematicIntegrator {
                 }
             }
 
-            LocomotionState::Walk | LocomotionState::Run => {
+            LocomotionState::Walk | LocomotionState::Run | LocomotionState::FloorCrawl => {
                 let jump_p =
                     (self.archetype.jump_propensity() * 0.10 * kinetic_mult).clamp(0.0, 0.04);
                 let dash_p =
                     (self.archetype.dash_propensity() * 0.45 * kinetic_mult).clamp(0.0, 0.18);
+                let crawl_p = (0.08 * kinetic_mult).clamp(0.0, 0.12);
                 let sit_p = (self.archetype.sit_propensity() * 0.45).clamp(0.05, 0.24);
 
                 if roll < jump_p {
@@ -424,14 +426,17 @@ impl KinematicIntegrator {
                 } else if roll < jump_p + dash_p && state == LocomotionState::Walk {
                     snapshot.set_locomotion_state(LocomotionState::Run);
                     self.desync.reset_with_range((2.0, 4.2));
-                } else if roll < jump_p + dash_p + sit_p {
+                } else if roll < jump_p + dash_p + crawl_p && state == LocomotionState::Walk {
+                    snapshot.set_locomotion_state(LocomotionState::FloorCrawl);
+                    self.desync.reset_with_range((3.0, 6.0));
+                } else if roll < jump_p + dash_p + crawl_p + sit_p {
                     snapshot.set_locomotion_state(LocomotionState::Sitting);
                     self.desync.reset_with_range(scaled_idle_range);
-                } else if roll < jump_p + dash_p + sit_p + 0.22 {
+                } else if roll < jump_p + dash_p + crawl_p + sit_p + 0.22 {
                     snapshot.set_locomotion_state(LocomotionState::Idle);
                     self.desync.reset_with_range(scaled_idle_range);
                 } else {
-                    // Zoro's StoicWanderer `lost_wanderer` pauses in Idle when lost; standard shells stroll purposefully to walls
+                    // StoicWanderer pauses in Idle when lost; standard shells stroll purposefully to walls
                     let uturn_chance = if self.archetype == BehaviorArchetype::StoicWanderer {
                         0.12
                     } else {
@@ -470,6 +475,7 @@ impl KinematicIntegrator {
                 let keep_crawl = self.archetype.ceiling_crawl_propensity().clamp(0.10, 0.88);
                 if roll > keep_crawl {
                     snapshot.vx = 0.0;
+                    snapshot.set_climbing(false);
                     if self.archetype == BehaviorArchetype::CosmicFloat {
                         snapshot.set_locomotion_state(LocomotionState::Balloon);
                     } else {
@@ -569,13 +575,17 @@ impl KinematicIntegrator {
                 snapshot.set_climbing(false);
             }
 
-            LocomotionState::Walk | LocomotionState::Run | LocomotionState::ForagingDash => {
+            LocomotionState::Walk
+            | LocomotionState::Run
+            | LocomotionState::ForagingDash
+            | LocomotionState::FloorCrawl => {
                 let prev_x = snapshot.x;
                 let jitter = self.biological_speed_jitter() * 0.25;
                 let base_speed = match state {
                     LocomotionState::Walk => 132.0 * speed_scale,
                     LocomotionState::Run => 225.0 * speed_scale,
                     LocomotionState::ForagingDash => 280.0 * speed_scale.max(0.85),
+                    LocomotionState::FloorCrawl => 64.0 * speed_scale,
                     _ => 132.0 * speed_scale,
                 };
                 let effective_speed = base_speed * (1.0 + jitter);
@@ -589,8 +599,9 @@ impl KinematicIntegrator {
                 // Handle screen horizontal boundaries + autonomous Shimeji wall-climb trigger
                 if snapshot.x <= bounds.min_x {
                     snapshot.x = bounds.min_x;
-                    let hit_from_inside =
-                        prev_x > bounds.min_x && state != LocomotionState::ForagingDash;
+                    let hit_from_inside = prev_x > bounds.min_x
+                        && state != LocomotionState::ForagingDash
+                        && state != LocomotionState::FloorCrawl;
                     let climb_chance = self.archetype.wall_climb_propensity()
                         * self.physical_preset.kinetic_multiplier(id);
                     if self.autonomous_enabled
@@ -607,8 +618,9 @@ impl KinematicIntegrator {
                     }
                 } else if snapshot.x >= bounds.max_x {
                     snapshot.x = bounds.max_x;
-                    let hit_from_inside =
-                        prev_x < bounds.max_x && state != LocomotionState::ForagingDash;
+                    let hit_from_inside = prev_x < bounds.max_x
+                        && state != LocomotionState::ForagingDash
+                        && state != LocomotionState::FloorCrawl;
                     let climb_chance = self.archetype.wall_climb_propensity()
                         * self.physical_preset.kinetic_multiplier(id);
                     if self.autonomous_enabled
@@ -627,6 +639,14 @@ impl KinematicIntegrator {
             }
 
             LocomotionState::ClimbingWall => {
+                // Clamp horizontally flush to nearest wall edge and face toward that wall
+                if (snapshot.x - bounds.min_x).abs() <= (bounds.max_x - snapshot.x).abs() {
+                    snapshot.x = bounds.min_x;
+                    snapshot.set_facing_left(true);
+                } else {
+                    snapshot.x = bounds.max_x;
+                    snapshot.set_facing_left(false);
+                }
                 // Ascend wall vertically
                 let climb_speed = 75.0 * climb_scale * (1.0 + self.biological_speed_jitter());
                 snapshot.vy = -climb_speed;
@@ -663,6 +683,7 @@ impl KinematicIntegrator {
                 snapshot.x += snapshot.vx * safe_dt;
                 snapshot.vy = 0.0;
                 snapshot.y = bounds.min_y;
+                snapshot.set_climbing(true);
                 snapshot.set_grounded(false);
 
                 // Check bounds for crawl
@@ -677,11 +698,11 @@ impl KinematicIntegrator {
 
             LocomotionState::Jump | LocomotionState::Fall => {
                 // Semi-implicit Euler integration: v(t+dt) = v(t) + a*dt; x(t+dt) = x(t) + v(t+dt)*dt
-                snapshot.vy += eff_gravity * fixed_dt;
-                snapshot.vx -= snapshot.vx * self.air_resistance * fixed_dt;
+                snapshot.vy += eff_gravity * safe_dt;
+                snapshot.vx -= snapshot.vx * self.air_resistance * safe_dt;
 
-                snapshot.x += snapshot.vx * fixed_dt;
-                snapshot.y += snapshot.vy * fixed_dt;
+                snapshot.x += snapshot.vx * safe_dt;
+                snapshot.y += snapshot.vy * safe_dt;
                 snapshot.set_grounded(false);
                 snapshot.set_climbing(false);
 
@@ -715,13 +736,15 @@ impl KinematicIntegrator {
                     snapshot.scale_y = self.spring.scale_y;
                 }
 
-                // Screen left/right wall clamp
+                // Screen left/right wall clamp + bounce facing synchronization
                 if snapshot.x <= bounds.min_x {
                     snapshot.x = bounds.min_x;
                     snapshot.vx = -snapshot.vx * self.bounce_restitution;
+                    snapshot.set_facing_left(false);
                 } else if snapshot.x >= bounds.max_x {
                     snapshot.x = bounds.max_x;
                     snapshot.vx = -snapshot.vx * self.bounce_restitution;
+                    snapshot.set_facing_left(true);
                 }
             }
 
@@ -738,8 +761,14 @@ impl KinematicIntegrator {
                 let drift = (self.biological_phase * 0.7).sin() * 25.0;
                 snapshot.vx = drift;
                 snapshot.x = (snapshot.x + snapshot.vx * safe_dt).clamp(bounds.min_x, bounds.max_x);
+                if snapshot.x <= bounds.min_x {
+                    snapshot.set_facing_left(false);
+                } else if snapshot.x >= bounds.max_x {
+                    snapshot.set_facing_left(true);
+                }
                 snapshot.y += snapshot.vy * safe_dt;
                 snapshot.set_grounded(false);
+                snapshot.set_climbing(false);
 
                 // Ground landing
                 if snapshot.y >= bounds.max_y {
@@ -780,7 +809,10 @@ impl KinematicIntegrator {
             LocomotionState::Jump | LocomotionState::Fall | LocomotionState::Balloon => {
                 snapshot.rotation = (snapshot.vx / 600.0).clamp(-0.18, 0.18);
             }
-            LocomotionState::Walk | LocomotionState::Run | LocomotionState::ForagingDash => {
+            LocomotionState::Walk
+            | LocomotionState::Run
+            | LocomotionState::ForagingDash
+            | LocomotionState::FloorCrawl => {
                 snapshot.rotation = 0.0;
             }
             _ => {

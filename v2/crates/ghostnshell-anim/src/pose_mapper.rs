@@ -282,19 +282,71 @@ pub fn estimate_sprite_skeleton(
 
     let target_floor_y = (CANONICAL_FLOOR_Y * h as f32 / 256.0).min((h - 1) as f32);
 
-    // Scan actual bottom-most contact points for left and right halves
+    // Scan actual bottom-most contact points and horizontal centroids for left and right halves
     let mut left_lowest_y = pelvis_y;
     let mut right_lowest_y = pelvis_y;
+    let mut left_x_sum = 0.0f32;
+    let mut left_x_count = 0usize;
+    let mut right_x_sum = 0.0f32;
+    let mut right_x_count = 0usize;
+
+    // Disconnected floating-prop check: detects horizontal or vertical air gaps splitting foreground silhouette
+    let mut has_floating_props = false;
+    let mut prev_col_has_ink = false;
+    let mut h_transitions = 0usize;
+    for x in min_x..=max_x {
+        let mut col_ink = false;
+        for y in min_y..=max_y {
+            if mask[y * w + x] {
+                col_ink = true;
+                break;
+            }
+        }
+        if col_ink != prev_col_has_ink {
+            h_transitions += 1;
+            prev_col_has_ink = col_ink;
+        }
+    }
+    let mut prev_row_has_ink = false;
+    let mut v_transitions = 0usize;
+    for y in min_y..=max_y {
+        let mut row_ink = false;
+        for x in min_x..=max_x {
+            if mask[y * w + x] {
+                row_ink = true;
+                break;
+            }
+        }
+        if row_ink != prev_row_has_ink {
+            v_transitions += 1;
+            prev_row_has_ink = row_ink;
+        }
+    }
+    if h_transitions >= 3 || v_transitions >= 3 {
+        has_floating_props = true;
+    }
 
     for y in (pelvis_y as usize)..h {
         for x in min_x..=max_x {
             if mask[y * w + x] {
                 let fx = x as f32;
                 let fy = y as f32;
-                if fx < center_x && fy > left_lowest_y {
-                    left_lowest_y = fy;
-                } else if fx >= center_x && fy > right_lowest_y {
+                if fx < center_x {
+                    if fy > left_lowest_y {
+                        left_lowest_y = fy;
+                        left_x_sum = fx;
+                        left_x_count = 1;
+                    } else if (left_lowest_y - fy).abs() <= 4.0 {
+                        left_x_sum += fx;
+                        left_x_count += 1;
+                    }
+                } else if fy > right_lowest_y {
                     right_lowest_y = fy;
+                    right_x_sum = fx;
+                    right_x_count = 1;
+                } else if (right_lowest_y - fy).abs() <= 4.0 {
+                    right_x_sum += fx;
+                    right_x_count += 1;
                 }
             }
         }
@@ -318,14 +370,22 @@ pub fn estimate_sprite_skeleton(
         right_lowest_y
     };
 
+    let ankle_l_x = if left_x_count > 0 {
+        (left_x_sum / left_x_count as f32).clamp(min_x as f32, center_x)
+    } else {
+        hip_l_x - bbox_w * 0.03
+    };
+    let ankle_r_x = if right_x_count > 0 {
+        (right_x_sum / right_x_count as f32).clamp(center_x, max_x as f32)
+    } else {
+        hip_r_x + bbox_w * 0.03
+    };
+
     let knee_l_y = hip_y + (ankle_l_y - hip_y) * 0.52;
     let knee_r_y = hip_y + (ankle_r_y - hip_y) * 0.52;
 
-    let knee_l_x = hip_l_x - bbox_w * 0.02;
-    let knee_r_x = hip_r_x + bbox_w * 0.02;
-
-    let ankle_l_x = hip_l_x - bbox_w * 0.03;
-    let ankle_r_x = hip_r_x + bbox_w * 0.03;
+    let knee_l_x = (hip_l_x + ankle_l_x) * 0.5 - bbox_w * 0.01;
+    let knee_r_x = (hip_r_x + ankle_r_x) * 0.5 + bbox_w * 0.01;
 
     // Construct 18 joints
     let coords: [(f32, f32); JOINT_COUNT] = [
@@ -383,7 +443,7 @@ pub fn estimate_sprite_skeleton(
         height,
         head_radius_px: (head_radius_px * 10.0).round() / 10.0,
         body_bbox: (min_x as u32, min_y as u32, max_x as u32, max_y as u32),
-        has_floating_props: false,
+        has_floating_props,
     })
 }
 
@@ -479,5 +539,19 @@ mod tests {
         assert!(skel.planted_soles.right.planted);
         assert_eq!(skel.planted_soles.left.y, 236.0);
         assert_eq!(skel.planted_soles.right.y, 236.0);
+        assert!(skel.planted_soles.left.x < 128.0);
+        assert!(skel.planted_soles.right.x >= 128.0);
+        assert!(!skel.has_floating_props);
+
+        // Add a disconnected floating prop with horizontal air gap
+        for y in 60..78 {
+            for x in 180..196 {
+                let idx = (y * w + x) * 4;
+                rgba[idx] = 255;
+                rgba[idx + 3] = 255;
+            }
+        }
+        let prop_skel = estimate_sprite_skeleton(&rgba, w as u32, h as u32).unwrap();
+        assert!(prop_skel.has_floating_props);
     }
 }

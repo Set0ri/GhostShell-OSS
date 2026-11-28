@@ -17,13 +17,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_16_locomotion_states_completeness() {
-        assert_eq!(LocomotionState::ALL.len(), 16);
+    fn test_17_locomotion_states_completeness() {
+        assert_eq!(LocomotionState::ALL.len(), 17);
         for state in LocomotionState::ALL {
             let val = state.to_u8();
             assert_eq!(LocomotionState::from_u8(val), Some(state));
             assert!(!state.name().is_empty());
         }
+        assert_eq!(LocomotionState::FloorCrawl.to_u8(), 16);
+        assert!(LocomotionState::FloorCrawl.is_ground_state());
     }
 
     #[test]
@@ -205,5 +207,57 @@ mod tests {
             gov.record_tick_ms(0.49);
         }
         assert!(!gov.is_eligible(FeatureFlag::LiveVisionStream));
+    }
+
+    #[test]
+    fn test_floor_crawl_balloon_wall_and_safe_dt_invariants() {
+        let mut integrator = KinematicIntegrator::new();
+        integrator.autonomous_enabled = false;
+        let bounds = ScreenBoundaries {
+            min_x: 0.0,
+            max_x: 1000.0,
+            min_y: 0.0,
+            max_y: 600.0,
+        };
+
+        // 1. FloorCrawl stays grounded, moves at slow pace, and turns at walls
+        let mut crawl = CompanionStateSnapshot::new(1, 5.0, 600.0, 1000, 600);
+        crawl.set_locomotion_state(LocomotionState::FloorCrawl);
+        crawl.set_facing_left(true);
+        for _ in 0..20 {
+            integrator.step_fixed(&mut crawl, 0.016, &bounds);
+        }
+        assert_eq!(crawl.locomotion_state_enum(), LocomotionState::FloorCrawl);
+        assert!(crawl.is_grounded());
+        assert!(!crawl.is_climbing());
+        assert!(!crawl.is_facing_left(), "Should turn inward at min_x");
+
+        // 2. Jump/Fall sanitizes NaN dt cleanly and flips facing on wall bounce
+        let mut jump = CompanionStateSnapshot::new(2, 2.0, 200.0, 1000, 600);
+        jump.set_locomotion_state(LocomotionState::Jump);
+        jump.vx = -300.0;
+        jump.vy = -100.0;
+        jump.set_facing_left(true);
+        integrator.step_fixed(&mut jump, f32::NAN, &bounds);
+        assert!(jump.x.is_finite() && jump.y.is_finite());
+
+        integrator.step_fixed(&mut jump, 0.016, &bounds);
+        assert_eq!(jump.x, bounds.min_x);
+        assert!(jump.vx > 0.0);
+        assert!(!jump.is_facing_left(), "Wall bounce should flip facing_left");
+
+        // 3. Balloon always clears lingering climbing flag
+        let mut balloon = CompanionStateSnapshot::new(3, 500.0, 100.0, 1000, 600);
+        balloon.set_locomotion_state(LocomotionState::Balloon);
+        balloon.set_climbing(true);
+        integrator.step_fixed(&mut balloon, 0.016, &bounds);
+        assert!(!balloon.is_climbing());
+
+        // 4. ClimbingWall clamps flush to nearest wall edge and aligns facing
+        let mut climb_right = CompanionStateSnapshot::new(4, 985.0, 400.0, 1000, 600);
+        climb_right.set_locomotion_state(LocomotionState::ClimbingWall);
+        integrator.step_fixed(&mut climb_right, 0.016, &bounds);
+        assert_eq!(climb_right.x, bounds.max_x);
+        assert!(!climb_right.is_facing_left());
     }
 }

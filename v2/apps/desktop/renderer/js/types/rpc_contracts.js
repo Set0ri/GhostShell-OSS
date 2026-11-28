@@ -22,8 +22,11 @@
  * @property {number} [scale_x] - Horizontal squash-and-stretch impulse scale.
  * @property {number} [scale_y] - Vertical squash-and-stretch impulse scale.
  * @property {number} [size_scale] - User-selected companion size ratio (`0.25`..`2.0`, default `0.50`).
+ * @property {number} [rotation] - Sprite banking tilt angle in radians.
  * @property {boolean} [facing_left] - True when sprite faces left along horizontal axis.
- * @property {number} [locomotion_state] - Engine locomotion enum ordinal (`11` = sleeping).
+ * @property {number} [locomotion_state] - Engine locomotion enum ordinal (`8` = sitting, `9` = sleeping, `10` = balloon, `16` = floor_crawl).
+ * @property {number} [current_frame] - Current sprite strip frame index from engine clock.
+ * @property {number} [total_frames] - Total frames in active locomotion cycle from engine clock.
  * @property {string|null} [active_action] - Active named Shimeji action override.
  * @property {string|null} [active_speech] - Active autonomous or chat reply text.
  * @property {string|null} [speech] - Alias for active companion speech payload.

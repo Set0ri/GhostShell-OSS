@@ -1458,10 +1458,10 @@ async function runSmoke() {
     const snoozeBtn = zoroNode.tray.querySelector('[data-dock="snooze"]');
     await snoozeBtn.dispatchAsync('click');
     const snoozedSnap = (await bridge.call('engine.get_snapshots', {})).companions.find((c) => c.id === zoroCompId);
-    assert.strictEqual(snoozedSnap.locomotion_state, 11, 'First Dock Snooze click must put companion to sleep (state 11)');
+    assert.strictEqual(snoozedSnap.locomotion_state, 9, 'First Dock Snooze click must put companion to sleep (state 9)');
     await snoozeBtn.dispatchAsync('click');
     const wokenSnap = (await bridge.call('engine.get_snapshots', {})).companions.find((c) => c.id === zoroCompId);
-    assert.notStrictEqual(wokenSnap.locomotion_state, 11, 'Second Dock Snooze click MUST wake sleeping companion');
+    assert.notStrictEqual(wokenSnap.locomotion_state, 9, 'Second Dock Snooze click MUST wake sleeping companion');
 
     // Verify canonical 3-preset `[data-dock="size"]` cycle (`0.50 -> 0.725 -> 0.375 -> 0.50`) AND non-clobbering Zen cascade update!
     const sizeCycleBtn = zoroNode.tray.querySelector('[data-dock="size"]');

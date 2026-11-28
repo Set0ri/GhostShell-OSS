@@ -217,9 +217,17 @@ export function resolveCompanionSpriteFrame(shellId, comp, elapsedSec = 0) {
     const shimeMap = bundle.shime_frames || bundle.shime_map || bundle.shime_urls || null;
     const hasShimePoses = Boolean(shimeMap && Object.keys(shimeMap).length > 0);
     const actionMap = bundle.actions || null;
+    const fallbackActionKey =
+      desc.key === 'floor_crawl' ? 'crawl'
+        : desc.key === 'land' ? 'landing'
+        : desc.key === 'balloon' ? 'fall'
+        : desc.key;
     const directActionUrl =
       desc.key !== 'eat_popcorn'
-        ? (actionMap && (actionMap[requestedStripKey] || actionMap[desc.key])) || bundle[`${desc.key}_url`] || null
+        ? (actionMap && (actionMap[requestedStripKey] || actionMap[desc.key] || actionMap[fallbackActionKey])) ||
+          bundle[`${desc.key}_url`] ||
+          bundle[`${fallbackActionKey}_url`] ||
+          null
         : null;
     const isStripDirect = Boolean(directActionUrl && isStrip24FpsUrl(directActionUrl, shellId));
     const isAnimatedMediaDirect = Boolean(directActionUrl && /\.(?:gif|webp|apng)(?:\?|$)/i.test(directActionUrl));

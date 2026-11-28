@@ -505,37 +505,67 @@ export function resolveActionDescriptor(locomotionState, activeAction, isDraggin
     }
   }
 
-  // LocomotionState index mapping from ghostnshell-core:
-  // 0 Idle, 1 Walk, 2 Run, 3 Dash, 4 Jump, 5 Fall, 6 ClimbWall, 7 CeilingHang,
-  // 8 CeilingCrawl, 9 Crawl, 10 Sit, 11 Sleep, 12 Dragged
+  // Canonical LocomotionState ordinal mapping synced 1:1 with ghostnshell-core (0..16)
+  // 0 Idle, 1 Walk, 2 Run, 3 Jump, 4 Fall, 5 Land, 6 ClimbingWall, 7 CeilingCrawl,
+  // 8 Sitting, 9 Sleeping, 10 Balloon, 11 MeatFeast, 12 Cheer, 13 DuelCasting,
+  // 14 CoupleConverge, 15 ForagingDash, 16 FloorCrawl
   switch (Number(locomotionState) || 0) {
     case 1:
       return { key: 'walk', shimeFrames: [1, 2, 1, 3], shadowScale: 1.0, auraBoost: 0.08, auraColor: null, isPopcorn: false };
     case 2:
       return { key: 'run', shimeFrames: [2, 3, 20, 21], shadowScale: 0.92, auraBoost: 0.18, auraColor: null, isPopcorn: false };
     case 3:
-      return { key: 'dash', shimeFrames: [20, 21, 3], shadowScale: 0.85, auraBoost: 0.34, auraColor: null, isPopcorn: false };
-    case 4:
       return { key: 'jump', shimeFrames: [22], shadowScale: 0.62, auraBoost: 0.24, auraColor: null, isPopcorn: false };
-    case 5:
+    case 4:
       return { key: 'fall', shimeFrames: [4], shadowScale: 0.54, auraBoost: 0.18, auraColor: null, isPopcorn: false };
+    case 5:
+      return { key: 'land', shimeFrames: [18, 19], shadowScale: 1.10, auraBoost: 0.08, auraColor: null, isPopcorn: false };
     case 6:
-      return { key: 'climb', shimeFrames: [12, 13, 14], shadowScale: 0.5, auraBoost: 0.14, auraColor: null, isPopcorn: false };
+      return { key: 'climb', shimeFrames: [12, 13, 14], shadowScale: 0.50, auraBoost: 0.14, auraColor: null, isPopcorn: false };
     case 7:
-    case 8:
       return { key: 'ceiling', shimeFrames: [23, 24, 25], shadowScale: 0.38, auraBoost: 0.18, auraColor: null, isPopcorn: false };
-    case 9:
-      return { key: 'crawl', shimeFrames: [20, 21], shadowScale: 1.16, auraBoost: 0.1, auraColor: null, isPopcorn: false };
-    case 10:
+    case 8:
       return { key: 'sit', shimeFrames: [11, 15, 16, 17], shadowScale: 1.12, auraBoost: 0.04, auraColor: null, isPopcorn: false };
-    case 11:
+    case 9:
       return { key: 'sleep', shimeFrames: [27, 28, 29], shadowScale: 1.24, auraBoost: 0.0, auraColor: null, isPopcorn: false };
+    case 10:
+      return { key: 'balloon', shimeFrames: [4, 5, 6], shadowScale: 0.45, auraBoost: 0.16, auraColor: null, isPopcorn: false };
+    case 11:
+      return { key: 'meat_feast', shimeFrames: [42, 43, 44], shadowScale: 1.06, auraBoost: 0.35, auraColor: null, isPopcorn: false };
     case 12:
-      return { key: 'dragged', shimeFrames: [5, 6, 7, 8], shadowScale: 0.55, auraBoost: 0.32, auraColor: 'rgba(45, 212, 191, 0.48)', isPopcorn: false };
+      return { key: 'cheer', shimeFrames: [42, 43, 44], shadowScale: 0.98, auraBoost: 0.42, auraColor: null, isPopcorn: false };
+    case 13:
+      return { key: 'duel', shimeFrames: [34, 35, 36], shadowScale: 0.96, auraBoost: 0.55, auraColor: null, isPopcorn: false };
+    case 14:
+      return { key: 'walk', shimeFrames: [1, 2, 1, 3], shadowScale: 1.0, auraBoost: 0.22, auraColor: null, isPopcorn: false };
+    case 15:
+      return { key: 'dash', shimeFrames: [20, 21, 3], shadowScale: 0.85, auraBoost: 0.34, auraColor: null, isPopcorn: false };
+    case 16:
+      return { key: 'floor_crawl', shimeFrames: [20, 21], shadowScale: 1.16, auraBoost: 0.10, auraColor: null, isPopcorn: false };
     default:
       return { key: 'idle', shimeFrames: [1], shadowScale: 1.0, auraBoost: 0.04, auraColor: null, isPopcorn: false };
   }
 }
+
+export const LOCOMOTION_STATE = Object.freeze({
+  IDLE: 0,
+  WALK: 1,
+  RUN: 2,
+  JUMP: 3,
+  FALL: 4,
+  LAND: 5,
+  CLIMBING_WALL: 6,
+  CEILING_CRAWL: 7,
+  SITTING: 8,
+  SLEEPING: 9,
+  BALLOON: 10,
+  MEAT_FEAST: 11,
+  CHEER: 12,
+  DUEL_CASTING: 13,
+  COUPLE_CONVERGE: 14,
+  FORAGING_DASH: 15,
+  FLOOR_CRAWL: 16,
+});
 
 /**
  * Procedural Vector Rig `<canvas>` renderer for `cosmic_singularity`, `custom_holo_core`,

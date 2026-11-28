@@ -6,6 +6,7 @@ use std::time::Instant;
 use serde_json::{json, Value};
 
 use ghostnshell_core::performance::PerformanceMode;
+use ghostnshell_core::LocomotionState;
 use ghostnshell_lab::settings_cascade::ChatDisplayMode;
 use ghostnshell_spatial::items::{ItemState, ItemType};
 use ghostnshell_swarm::{FoveatedPerceptionSystem, SwarmFoveatedTier};
@@ -278,6 +279,8 @@ impl HostRuntime {
                     "speech": active_speech,
                     "active_action": active_action,
                     "action": action_str,
+                    "current_frame": snap.current_frame,
+                    "total_frames": snap.total_frames,
                     "foveated_neighbors": tier_map,
                     "raw_bytes_len": std::mem::size_of_val(snap),
                 })
@@ -1089,65 +1092,224 @@ impl HostRuntime {
                             }
                         }
 
+                        let min_x = rt.engine.bounds.min_x;
+                        let max_x = rt.engine.bounds.max_x.max(rt.engine.width as f32);
+                        let min_y = rt.engine.bounds.min_y;
+                        let max_y = rt.engine.bounds.max_y.max(rt.engine.height as f32);
+                        let mut applied_land_impulse = false;
+
+                        if !(lower.contains("sleep") || lower.contains("snooze") || lower == "sit") {
+                            rt.engine.snoozed_companions.remove(&cid);
+                            rt.engine.pinned_companions.remove(&cid);
+                        }
+
                         if let Some(snap) = rt
                             .engine
                             .companions
                             .iter_mut()
                             .find(|c| c.companion_id == cid)
                         {
-                            if lower.contains("jump")
+                            if lower == "left_wall_climb" || lower == "climb_left_wall" {
+                                snap.x = min_x;
+                                snap.y = min_y + (max_y - min_y) * 0.65;
+                                snap.vx = 0.0;
+                                snap.vy = -85.0;
+                                snap.set_facing_left(true);
+                                snap.set_climbing(true);
+                                snap.set_grounded(false);
+                                snap.set_locomotion_state(LocomotionState::ClimbingWall);
+                            } else if lower == "right_wall_climb" || lower == "climb_right_wall" {
+                                snap.x = max_x;
+                                snap.y = min_y + (max_y - min_y) * 0.65;
+                                snap.vx = 0.0;
+                                snap.vy = -85.0;
+                                snap.set_facing_left(false);
+                                snap.set_climbing(true);
+                                snap.set_grounded(false);
+                                snap.set_locomotion_state(LocomotionState::ClimbingWall);
+                            } else if lower.contains("climbwall")
+                                || lower.contains("grabwall")
+                                || lower.contains("holdontowall")
+                                || lower == "climb"
+                            {
+                                let on_left = (snap.x - min_x).abs() <= (max_x - snap.x).abs();
+                                snap.x = if on_left { min_x } else { max_x };
+                                snap.y = min_y + (max_y - min_y) * 0.65;
+                                snap.vx = 0.0;
+                                snap.vy = -85.0;
+                                snap.set_facing_left(on_left);
+                                snap.set_climbing(true);
+                                snap.set_grounded(false);
+                                snap.set_locomotion_state(LocomotionState::ClimbingWall);
+                            } else if lower == "floor_crawl"
+                                || lower == "crawl_floor"
+                                || lower == "crawl"
+                                || lower.contains("creep")
+                                || lower.contains("crawl_left")
+                                || lower.contains("crawl_right")
+                            {
+                                snap.y = max_y;
+                                snap.vy = 0.0;
+                                if lower.contains("left") {
+                                    snap.set_facing_left(true);
+                                } else if lower.contains("right") {
+                                    snap.set_facing_left(false);
+                                }
+                                snap.vx = if snap.is_facing_left() { -64.0 } else { 64.0 };
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::FloorCrawl);
+                            } else if lower.contains("ceiling") {
+                                snap.y = min_y;
+                                snap.vy = 0.0;
+                                if lower.contains("left") {
+                                    snap.set_facing_left(true);
+                                } else if lower.contains("right") {
+                                    snap.set_facing_left(false);
+                                }
+                                snap.vx = if snap.is_facing_left() { -65.0 } else { 65.0 };
+                                snap.set_climbing(true);
+                                snap.set_grounded(false);
+                                snap.set_locomotion_state(LocomotionState::CeilingCrawl);
+                            } else if lower == "high_jump" || lower == "super_jump" {
+                                snap.y = max_y;
+                                snap.vx = if snap.is_facing_left() { -110.0 } else { 110.0 };
+                                snap.vy = -860.0;
+                                snap.set_grounded(false);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Jump);
+                            } else if lower.contains("jump")
                                 || lower.contains("flight")
                                 || lower.contains("broom")
                                 || lower.contains("firebolt")
                                 || lower == "bajrang_dawn_punch"
                             {
-                                snap.vy = -420.0;
-                                snap.is_grounded = 0;
-                            } else if lower.contains("sit") {
+                                snap.vx = if snap.is_facing_left() { -135.0 } else { 135.0 };
+                                snap.vy = -440.0;
+                                snap.set_grounded(false);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Jump);
+                            } else if lower.contains("balloon")
+                                || lower == "float_down"
+                                || lower == "float"
+                                || lower == "parachute"
+                            {
+                                snap.y = min_y + (max_y - min_y) * 0.12;
                                 snap.vx = 0.0;
-                                snap.locomotion_state = 10;
+                                snap.vy = 20.0;
+                                snap.set_grounded(false);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Balloon);
+                            } else if lower == "fall" || lower == "drop" {
+                                snap.y = min_y + (max_y - min_y) * 0.25;
+                                snap.vx = 0.0;
+                                snap.vy = 140.0;
+                                snap.set_grounded(false);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Fall);
+                            } else if lower == "land" || lower == "landing" {
+                                snap.y = max_y;
+                                snap.vx = 0.0;
+                                snap.vy = 0.0;
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Land);
+                                applied_land_impulse = true;
+                            } else if lower.contains("sit") {
+                                snap.y = max_y;
+                                snap.vx = 0.0;
+                                snap.vy = 0.0;
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Sitting);
                             } else if lower.contains("sleep")
                                 || lower.contains("sprawl")
                                 || lower.contains("snooze")
                                 || lower.contains("liedown")
                             {
+                                snap.y = max_y;
                                 snap.vx = 0.0;
-                                snap.locomotion_state = 11;
-                            } else if lower.contains("climbwall")
-                                || lower.contains("grabwall")
-                                || lower.contains("holdontowall")
-                            {
-                                snap.x = if snap.x < (rt.engine.width as f32 * 0.5) {
-                                    24.0
-                                } else {
-                                    (rt.engine.width as f32 - 24.0).max(24.0)
-                                };
-                                snap.vx = 0.0;
-                                snap.vy = -90.0;
-                                snap.locomotion_state = 6;
-                                snap.is_climbing = 1;
-                            } else if lower.contains("ceiling") {
-                                snap.y = 48.0;
                                 snap.vy = 0.0;
-                                snap.vx = if snap.facing_left != 0 { -65.0 } else { 65.0 };
-                                snap.locomotion_state = 7;
-                                snap.is_climbing = 1;
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Sleeping);
+                            } else if lower.contains("cheer") || lower == "celebrate" {
+                                snap.y = max_y;
+                                snap.vx = 0.0;
+                                snap.vy = 0.0;
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Cheer);
+                            } else if lower == "meat_feast" || lower == "feast" || lower == "eat" {
+                                snap.y = max_y;
+                                snap.vx = 0.0;
+                                snap.vy = 0.0;
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::MeatFeast);
+                            } else if lower == "walk_left" || lower == "move_left" {
+                                snap.y = max_y;
+                                snap.vy = 0.0;
+                                snap.set_facing_left(true);
+                                snap.vx = -132.0;
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Walk);
+                            } else if lower == "walk_right" || lower == "move_right" {
+                                snap.y = max_y;
+                                snap.vy = 0.0;
+                                snap.set_facing_left(false);
+                                snap.vx = 132.0;
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Walk);
+                            } else if lower == "run_left" || lower == "dash_left" {
+                                snap.y = max_y;
+                                snap.vy = 0.0;
+                                snap.set_facing_left(true);
+                                snap.vx = -225.0;
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Run);
+                            } else if lower == "run_right" || lower == "dash_right" {
+                                snap.y = max_y;
+                                snap.vy = 0.0;
+                                snap.set_facing_left(false);
+                                snap.vx = 225.0;
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Run);
                             } else if lower.contains("run")
                                 || lower.contains("dash")
                                 || lower.contains("chase")
                             {
-                                snap.vx = if snap.facing_left != 0 { -210.0 } else { 210.0 };
-                                snap.locomotion_state = 2;
-                            } else if lower.contains("walk")
-                                || lower.contains("creep")
-                                || lower.contains("crawl")
-                            {
-                                snap.vx = if snap.facing_left != 0 { -95.0 } else { 95.0 };
-                                snap.locomotion_state = 1;
+                                snap.y = max_y;
+                                snap.vy = 0.0;
+                                snap.vx = if snap.is_facing_left() { -225.0 } else { 225.0 };
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Run);
+                            } else if lower.contains("walk") {
+                                snap.y = max_y;
+                                snap.vy = 0.0;
+                                snap.vx = if snap.is_facing_left() { -132.0 } else { 132.0 };
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Walk);
                             } else if lower == "stand" || lower == "standup" || lower == "idle" {
+                                snap.y = max_y;
                                 snap.vx = 0.0;
-                                snap.locomotion_state = 0;
+                                snap.vy = 0.0;
+                                snap.set_grounded(true);
+                                snap.set_climbing(false);
+                                snap.set_locomotion_state(LocomotionState::Idle);
                             }
+                        }
+                        if applied_land_impulse {
+                            rt.engine.apply_squash_impulse(cid, 0.45);
+                        }
+                        if let Some(integrator) = rt.engine.integrators.get_mut(&cid) {
+                            integrator.desync.reset_with_range((dur as f32, (dur + 1.5) as f32));
                         }
                         rt.engine.sync_snapshot_buffer();
                     }
@@ -1370,7 +1532,7 @@ impl HostRuntime {
                         {
                             snap.vy = -260.0;
                             snap.is_grounded = 0;
-                            snap.locomotion_state = 4;
+                            snap.set_locomotion_state(LocomotionState::Jump);
                         }
                         rt.companion_actions
                             .insert(cid, ("Cheer".to_string(), now_secs + 2.4));
@@ -1491,7 +1653,11 @@ impl HostRuntime {
                         {
                             snap.vx = 0.0;
                             snap.vy = 0.0;
-                            snap.locomotion_state = if pinned { 10 } else { 0 };
+                            snap.locomotion_state = if pinned {
+                                LocomotionState::Sitting as u8
+                            } else {
+                                LocomotionState::Idle as u8
+                            };
                         }
                         if pinned {
                             rt.companion_actions
@@ -1527,7 +1693,7 @@ impl HostRuntime {
                                 }
                                 snap.vx = 0.0;
                                 snap.vy = 0.0;
-                                snap.locomotion_state = 11;
+                                snap.locomotion_state = LocomotionState::Sleeping as u8;
                                 landed_pos = Some((snap.x, snap.y));
                             }
                             rt.companion_speeches.remove(&cid);

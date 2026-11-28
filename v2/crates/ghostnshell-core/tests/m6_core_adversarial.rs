@@ -296,7 +296,7 @@ fn test_adversarial_snapshot_pod_mutation_roundtrip() {
             scale_y: 1.0 - ((i % 10) as f32) * 0.03,
             rotation: ((i as f32) * 0.01) % std::f32::consts::TAU,
             state_flags: (i * 7919) as u32,
-            locomotion_state: ((i % 16) as u8),
+            locomotion_state: ((i % 17) as u8),
             facing_left: ((i % 2) as u8),
             is_dragging: (((i / 2) % 2) as u8),
             is_grounded: (((i / 4) % 2) as u8),

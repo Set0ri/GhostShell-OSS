@@ -34,6 +34,7 @@ fn is_moving_state(s: LocomotionState) -> bool {
             | LocomotionState::CeilingCrawl
             | LocomotionState::Balloon
             | LocomotionState::ForagingDash
+            | LocomotionState::FloorCrawl
     )
 }
 
@@ -118,4 +119,35 @@ fn bump_recoil_and_conflicting_writes_are_reconciled() {
         !c.is_facing_left(),
         "facing must follow real rightward motion after one tick"
     );
+}
+
+#[test]
+fn floor_crawl_and_wall_climb_facing_stay_synchronized() {
+    let mut engine = SharedGhostEngine::new(1920, 1080);
+    engine.spawn_companion_with_shell(1, "aria", 400.0, 1080.0);
+    {
+        let c = &mut engine.companions[0];
+        c.set_locomotion_state(LocomotionState::FloorCrawl);
+        c.set_facing_left(false);
+        c.vx = 64.0;
+    }
+    engine.tick(1.0 / 60.0);
+    let c = &engine.companions[0];
+    assert!(c.x > 400.0, "FloorCrawl right should move rightward");
+    assert!(!c.is_facing_left(), "FloorCrawl facing must match velocity");
+    assert_eq!(c.locomotion_state_enum(), LocomotionState::FloorCrawl);
+    assert!(c.total_frames > 0);
+
+    // Right wall climb stays flush to max_x and faces right wall (facing_left == false)
+    {
+        let c = &mut engine.companions[0];
+        c.x = engine.bounds.max_x - 2.0;
+        c.y = 500.0;
+        c.set_locomotion_state(LocomotionState::ClimbingWall);
+    }
+    engine.tick(1.0 / 60.0);
+    let c = &engine.companions[0];
+    assert_eq!(c.x, engine.bounds.max_x);
+    assert!(!c.is_facing_left());
+    assert!(c.is_climbing());
 }

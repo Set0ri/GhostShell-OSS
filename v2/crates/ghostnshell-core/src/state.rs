@@ -22,10 +22,11 @@ pub enum LocomotionState {
     DuelCasting = 13,
     CoupleConverge = 14,
     ForagingDash = 15,
+    FloorCrawl = 16,
 }
 
 impl LocomotionState {
-    pub const ALL: [LocomotionState; 16] = [
+    pub const ALL: [LocomotionState; 17] = [
         LocomotionState::Idle,
         LocomotionState::Walk,
         LocomotionState::Run,
@@ -42,6 +43,7 @@ impl LocomotionState {
         LocomotionState::DuelCasting,
         LocomotionState::CoupleConverge,
         LocomotionState::ForagingDash,
+        LocomotionState::FloorCrawl,
     ];
 
     #[inline]
@@ -68,6 +70,7 @@ impl LocomotionState {
             13 => Some(Self::DuelCasting),
             14 => Some(Self::CoupleConverge),
             15 => Some(Self::ForagingDash),
+            16 => Some(Self::FloorCrawl),
             _ => None,
         }
     }
@@ -90,6 +93,7 @@ impl LocomotionState {
             Self::DuelCasting => "DUEL_CASTING",
             Self::CoupleConverge => "COUPLE_CONVERGE",
             Self::ForagingDash => "FORAGING_DASH",
+            Self::FloorCrawl => "FLOOR_CRAWL",
         }
     }
 
@@ -108,6 +112,7 @@ impl LocomotionState {
                 | Self::DuelCasting
                 | Self::CoupleConverge
                 | Self::ForagingDash
+                | Self::FloorCrawl
         )
     }
 

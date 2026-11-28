@@ -8,6 +8,7 @@ use parking_lot::Mutex;
 use serde_json::{json, Value};
 
 use ghostnshell_ai::{AiProvider, ModelPricingRate};
+use ghostnshell_core::LocomotionState;
 use ghostnshell_lab::genui_lookup::wyhash_str;
 use ghostnshell_lab::settings_cascade::{
     ChatAiMode, ChatDisplayMode, MessageTrigger, PhysicalBehavior, SpeechCadence,
@@ -983,7 +984,11 @@ fn prepare_chat_or_vision(
                 {
                     snap.vx = 0.0;
                     snap.vy = 0.0;
-                    snap.locomotion_state = if next_snoozed { 11 } else { 0 };
+                    snap.locomotion_state = if next_snoozed {
+                        LocomotionState::Sleeping as u8
+                    } else {
+                        LocomotionState::Idle as u8
+                    };
                 }
                 rt.engine.sync_snapshot_buffer();
                 let snooze_reply = if next_snoozed {

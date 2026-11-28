@@ -965,3 +965,52 @@ code {
   font-weight: 500;
   color: var(--text-muted);
 }
+
+.qa-behavior-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.qa-dual-track-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.qa-track-card {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--glass-bg-subtle);
+  box-shadow: var(--shadow-xs);
+  border: none !important;
+}
+
+.qa-track-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.qa-stage-box {
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--glass-bg-elevated);
+  border: none !important;
+  overflow: hidden;
+}
+
+.qa-preview-img {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  image-rendering: auto;
+}

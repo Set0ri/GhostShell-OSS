@@ -124,7 +124,7 @@ class TestLiveUiInteractionAndCascade(unittest.TestCase):
             slp = bridge.call("ui.companion_control", {"companion_id": cid, "command": "snooze", "snoozed": True})
             self.assertTrue(slp["ok"])
             snap_slp = next(c for c in bridge.call("engine.get_snapshots", {})["companions"] if c["id"] == cid)
-            self.assertEqual(snap_slp["locomotion_state"], 11)
+            self.assertEqual(snap_slp["locomotion_state"], 9)
             self.assertTrue(snap_slp["is_snoozed"])
             self.assertTrue(snap_slp["snooze_zzz_visible"])
             bridge.call("ui.pointer_down", {"companion_id": cid, "x": 640.0, "y": 500.0})

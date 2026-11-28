@@ -29,6 +29,7 @@ import {
   resolveShellPastelPalette,
 } from '../shimeji_catalog.js';
 import { DashboardContextMenuController } from '../shell_ui_wings.js';
+import { registerStripImage, releaseStripImage } from '../sprite_strip_stepper.js';
 import { StageComponent } from '../components/stage.js';
 import { setChatTerminalTargetShell } from './chat_terminal.js';
 
@@ -174,8 +175,13 @@ function buildSpritePreviewHtml(shellId, shellName, fallbackUri, extraStyle = ''
 }
 
 function bindSpriteFallbacks(root) {
+  root.querySelectorAll('img.sprite-strip-24fps').forEach((img) => {
+    const url = img.getAttribute('src') || '';
+    if (url) registerStripImage(img);
+  });
   root.querySelectorAll('img[data-fallback]').forEach((img) => {
     img.addEventListener('error', () => {
+      releaseStripImage(img);
       img.classList.remove('sprite-strip-24fps', 'sprite-strip-24fps-alt', 'strip-24fps');
       img.style.backgroundImage = 'none';
       const fb = img.getAttribute('data-fallback');
@@ -273,13 +279,19 @@ export async function openDossierModal(shell, activeCompanions = [], onRefresh =
   backdrop.querySelector('#btn-dossier-preview-special')?.addEventListener('click', (e) => {
     previewingSpecial = !previewingSpecial;
     const nextUrl = previewingSpecial ? specialUrl : idleUrl;
-    heroImg.classList.toggle('sprite-strip-24fps', isStrip24FpsUrl(nextUrl, shell.id));
+    const nextIsStrip = isStrip24FpsUrl(nextUrl, shell.id);
+    heroImg.classList.toggle('sprite-strip-24fps', nextIsStrip);
     heroImg.style.backgroundImage = 'none';
     heroImg.src = nextUrl;
+    if (nextIsStrip) registerStripImage(heroImg);
+    else releaseStripImage(heroImg);
     e.currentTarget.classList.toggle('btn-primary', previewingSpecial);
   });
 
-  const close = () => backdrop.remove();
+  const close = () => {
+    releaseStripImage(heroImg);
+    backdrop.remove();
+  };
   backdrop.addEventListener('click', (e) => {
     if (e.target === backdrop) close();
   });

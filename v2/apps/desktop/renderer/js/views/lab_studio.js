@@ -20,10 +20,13 @@ import {
   compileStudioUpload,
   escapeHtml,
   getOsTelemetry,
+  getShellFallbackSvgDataUri,
+  getShellSpriteUrl,
   registerResolvedShellBundle,
   showToast,
 } from '../rpc_client.js';
-import { SHIMEJI_37_BENCH_ACTIONS, isElasticGear5Shell } from '../shimeji_catalog.js';
+import { SHIMEJI_37_BENCH_ACTIONS, isElasticGear5Shell, isStrip24FpsUrl, resolveActionDescriptor } from '../shimeji_catalog.js';
+import { registerStripImage, releaseStripImage } from '../sprite_strip_stepper.js';
 import { triggerGear5Transform } from '../shell_ui_wings.js';
 
 let lastGenUiResult = null;
@@ -32,6 +35,27 @@ let uploadedSpriteBlobs = [];
 let lastCompiledStudioBundle = null;
 let benchSearchQuery = '';
 let activeBenchAction = '';
+let activeQaBehavior = 'stand';
+
+const QA_BEHAVIOR_SUITE = [
+  { id: 'left_wall_climb', label: 'Left wall climb', actionKey: 'climb', facingLeft: true },
+  { id: 'right_wall_climb', label: 'Right wall climb', actionKey: 'climb', facingLeft: false },
+  { id: 'floor_crawl', label: 'Crawl on floor', actionKey: 'crawl', facingLeft: true },
+  { id: 'ceiling_crawl', label: 'Crawl on ceiling', actionKey: 'ceiling', facingLeft: false },
+  { id: 'high_jump', label: 'Jump very high', actionKey: 'jump', facingLeft: false },
+  { id: 'balloon', label: 'Float all the way down', actionKey: 'balloon', facingLeft: true },
+  { id: 'fall', label: 'Free fall', actionKey: 'fall', facingLeft: true },
+  { id: 'land', label: 'Land + squash', actionKey: 'land', facingLeft: true },
+  { id: 'walk_left', label: 'Walk left', actionKey: 'walk', facingLeft: true },
+  { id: 'walk_right', label: 'Walk right', actionKey: 'walk', facingLeft: false },
+  { id: 'run_left', label: 'Run left', actionKey: 'run', facingLeft: true },
+  { id: 'run_right', label: 'Run right', actionKey: 'run', facingLeft: false },
+  { id: 'sit', label: 'Sit / rest', actionKey: 'sit', facingLeft: true },
+  { id: 'sleep', label: 'Sleep / snooze', actionKey: 'sleep', facingLeft: true },
+  { id: 'stand', label: 'Idle / stand', actionKey: 'idle', facingLeft: true },
+  { id: 'cheer', label: 'Cheer', actionKey: 'cheer', facingLeft: false },
+  { id: 'meat_feast', label: 'Treat feast', actionKey: 'meat_feast', facingLeft: false },
+];
 let labCustomPerf = {
   target_fps: 90,
   physics_hz: 120,
@@ -56,14 +80,22 @@ const PIPELINE_WIRE_MAP = {
 };
 
 export async function renderLabStudioView(container) {
-  const [telemetry, studio, status, osStats, cascadeData, upstreamsRes] = await Promise.all([
+  const [telemetry, studio, status, osStats, cascadeData, upstreamsRes, snapsRes] = await Promise.all([
     callRpc('lab.get_telemetry', {}),
     callRpc('studio.get_state', {}),
     callRpc('engine.status', {}),
     getOsTelemetry(),
     callRpc('settings.get_cascade', {}),
     callRpc('mcp.get_upstreams', {}).catch(() => ({ upstreams: {} })),
+    callRpc('engine.get_snapshots', {}).catch(() => ({ companions: [] })),
   ]);
+  const liveComps = snapsRes?.companions || [];
+  const activeShellId = liveComps[0]?.shell_id || cascadeData?.resolved_preview?.main_shell_id || 'antigravity';
+  const activeQaSpec = QA_BEHAVIOR_SUITE.find((b) => b.id === activeQaBehavior) || QA_BEHAVIOR_SUITE[14];
+  const qaSpriteUrl = getShellSpriteUrl(activeShellId, activeQaSpec.actionKey) || getShellSpriteUrl(activeShellId, 'idle');
+  const qaBaseIdleUrl = getShellSpriteUrl(activeShellId, 'idle');
+  const qaFallbackUri = getShellFallbackSvgDataUri(activeShellId, '#818cf8');
+  const qaDescriptor = resolveActionDescriptor(liveComps[0]?.locomotion_state ?? 0, activeQaBehavior);
   const mcpUpstreams = upstreamsRes?.upstreams && typeof upstreamsRes.upstreams === 'object'
     ? upstreamsRes.upstreams
     : {};
@@ -383,7 +415,77 @@ export async function renderLabStudioView(container) {
         `).join('')}
       </div>
     </section>
+
+    <section class="glass-card" id="lab-qa-behavior-section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Behavior &amp; animation QA lab</h2>
+          <p class="section-desc">Trigger isolated locomotion behaviors on your active shell and compare raw base frames against live motion transforms.</p>
+        </div>
+        <span class="pill-badge" id="qa-state-readout">
+          ${escapeHtml(activeShellId)} &middot; state ${liveComps[0]?.locomotion_state ?? 0} (${escapeHtml(liveComps[0]?.action || qaDescriptor.key)})
+        </span>
+      </div>
+
+      <div class="qa-behavior-grid" id="qa-behavior-grid">
+        ${QA_BEHAVIOR_SUITE.map((item) => `
+          <button class="shimeji-action-chip ${activeQaBehavior === item.id ? 'active' : ''}" data-qa-behavior="${escapeHtml(item.id)}">
+            ${icon('play', 11)} ${escapeHtml(item.label)}
+          </button>
+        `).join('')}
+      </div>
+
+      <div class="qa-dual-track-grid">
+        <div class="qa-track-card">
+          <div class="qa-track-label">${icon('layers', 12)} Raw Base Animation (Unmodified 1:1 / 0 deg)</div>
+          <div class="qa-stage-box">
+            <img id="qa-raw-base-img" class="qa-preview-img ${isStrip24FpsUrl(qaBaseIdleUrl, activeShellId) ? 'sprite-strip-24fps' : ''}" src="${escapeHtml(qaBaseIdleUrl)}" data-fallback="${escapeHtml(qaFallbackUri)}" alt="Raw base sprite" draggable="false" />
+          </div>
+        </div>
+        <div class="qa-track-card">
+          <div class="qa-track-label">${icon('sparkles', 12)} Active Behavior Preview (${escapeHtml(activeQaSpec.label)})</div>
+          <div class="qa-stage-box">
+            <img id="qa-live-preview-img" class="qa-preview-img ${isStrip24FpsUrl(qaSpriteUrl, activeShellId) ? 'sprite-strip-24fps' : ''}" style="transform:scaleX(${activeQaSpec.facingLeft ? 1 : -1});" src="${escapeHtml(qaSpriteUrl)}" data-fallback="${escapeHtml(qaFallbackUri)}" alt="Live behavior sprite" draggable="false" />
+          </div>
+        </div>
+      </div>
+    </section>
   `;
+
+  ['#qa-raw-base-img', '#qa-live-preview-img'].forEach((sel) => {
+    const imgEl = container.querySelector(sel);
+    if (!imgEl) return;
+    if (imgEl.classList.contains('sprite-strip-24fps')) {
+      registerStripImage(imgEl);
+    } else {
+      releaseStripImage(imgEl);
+    }
+    imgEl.addEventListener('error', () => {
+      releaseStripImage(imgEl);
+      imgEl.classList.remove('sprite-strip-24fps');
+      const fb = imgEl.getAttribute('data-fallback');
+      if (fb && imgEl.src !== fb) imgEl.src = fb;
+    });
+  });
+
+  container.querySelectorAll('[data-qa-behavior]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const behaviorId = btn.getAttribute('data-qa-behavior');
+      if (!behaviorId) return;
+      activeQaBehavior = behaviorId;
+      const latestSnaps = await callRpc('engine.get_snapshots', {}).catch(() => ({ companions: [] }));
+      const targetId = latestSnaps?.companions?.[0]?.id ?? liveComps[0]?.id ?? 1;
+      await callRpc('ui.companion_control', {
+        companion_id: targetId,
+        command: 'set_action',
+        action: behaviorId,
+        duration_secs: 8.0,
+      });
+      await callRpc('engine.tick', { dt_seconds: 0.016 }).catch(() => {});
+      showToast(`QA Behavior active -> ${behaviorId}`);
+      await renderLabStudioView(container);
+    });
+  });
 
   container.querySelector('#btn-copy-lab-log')?.addEventListener('click', async () => {
     const dump = JSON.stringify({ status, telemetry, osStats }, null, 2);
