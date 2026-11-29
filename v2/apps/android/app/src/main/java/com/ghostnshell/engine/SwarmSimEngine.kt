@@ -8,6 +8,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToLong
 import kotlin.math.sin
 
@@ -274,8 +275,9 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                 c.x = c.ui.shellX
                 c.y = c.ui.shellY
                 val dragVx = c.ui.dragHistory.averageVelocity().first
-                val targetRot = (dragVx * 0.014f).coerceIn(-18f, 18f)
-                c.rotation += (targetRot - c.rotation) * min(1f, dt * 14f)
+                val targetRot = (dragVx * 0.00024f).coerceIn(-0.314f, 0.314f)
+                val rotAlpha = 1f - 0.5.pow((dt / 0.050f).toDouble()).toFloat()
+                c.rotation += (targetRot - c.rotation) * rotAlpha
                 c.contactShadowY = gy
                 c.contactShadowOpacity = (0.65f - ((gy - c.y).coerceAtLeast(0f) / 900f)).coerceIn(0.15f, 0.65f)
                 continue
@@ -300,7 +302,8 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                 if (c.isGrounded || c.isPinned) c.vy = 0f
                 c.locomotionState = 9
                 c.currentActionName = "Sleep"
-                c.rotation += (0f - c.rotation) * min(1f, dt * 12f)
+                c.rotation *= 0.5.pow((dt / 0.03517f).toDouble()).toFloat()
+                if (abs(c.rotation) < 0.002f) c.rotation = 0f
             } else if (c.isPinned || pace <= 0f || (c.ui.isAttentiveHoldActive() && (c.isGrounded || c.isClimbing))) {
                 c.vx = 0f
                 c.vy = 0f
@@ -314,11 +317,13 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                     c.locomotionState = 0
                     c.currentActionName = "Stand"
                 }
-                c.rotation += (0f - c.rotation) * min(1f, dt * 12f)
+                c.rotation *= 0.5.pow((dt / 0.03517f).toDouble()).toFloat()
+                if (abs(c.rotation) < 0.002f) c.rotation = 0f
             } else if (c.isClimbing) {
                 c.x = (c.x + c.vx * pace * dt).coerceIn(24f, maxX)
                 c.y = (c.y + c.vy * pace * dt).coerceIn(48f, gy)
-                c.rotation += (0f - c.rotation) * min(1f, dt * 12f)
+                c.rotation *= 0.5.pow((dt / 0.03517f).toDouble()).toFloat()
+                if (abs(c.rotation) < 0.002f) c.rotation = 0f
                 if (c.y <= 48f && c.vy < 0f) {
                     c.y = 48f
                     c.vy = 0f
@@ -458,11 +463,13 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                     c.isGrounded = false
                 }
                 val targetRot = when {
-                    !c.isGrounded && !c.isClimbing -> (c.vx * 0.032f).coerceIn(-28f, 28f)
+                    !c.isGrounded && !c.isClimbing -> (c.vx / 600f).coerceIn(-0.18f, 0.18f)
                     // Grounded walking stays upright (1.0 parity, matches Rust kinematics).
                     else -> 0f
                 }
-                c.rotation += (targetRot - c.rotation) * min(1f, dt * 12f)
+                val decayAlpha = 1f - 0.5.pow((dt / 0.03517f).toDouble()).toFloat()
+                c.rotation += (targetRot - c.rotation) * decayAlpha
+                if (targetRot == 0f && abs(c.rotation) < 0.002f) c.rotation = 0f
             }
             c.ui.shellX = c.x
             c.ui.shellY = c.y

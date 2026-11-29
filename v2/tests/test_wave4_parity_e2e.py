@@ -148,7 +148,7 @@ class TestWave4ParityLiveE2E(unittest.TestCase):
             self.assertIn("error", bad_msg_pat)
             self.assertEqual(bad_msg_pat["error"]["code"], -32602)
 
-            # 2. Valid SafeLinearRegex pattern rule targeting ^(draco|harry).*$
+            # 2. Valid SafeLinearRegex pattern rule targeting ^(serpent_heiress|scarlet_duelist).*$
             bridge.call(
                 "settings.update_cascade",
                 {"tier": "system", "user_display_name": "Commander Shepard"},
@@ -157,9 +157,9 @@ class TestWave4ParityLiveE2E(unittest.TestCase):
                 "swarm.add_custom_rule",
                 {
                     "id": "pat_wizards",
-                    "name": "Wizard Proximity Greeting",
+                    "name": "Sorceress Proximity Greeting",
                     "scope": "pattern",
-                    "pattern": "^(draco|harry).*$",
+                    "pattern": "^(serpent_heiress|scarlet_duelist).*$",
                     "trigger_tier": "Near",
                     "play_action": "cheer",
                     "speak_text": "{{char}} salutes {{target}} for {{user}}!",
@@ -167,17 +167,17 @@ class TestWave4ParityLiveE2E(unittest.TestCase):
             )
             self.assertTrue(rule_res["success"])
             stored = next(r for r in rule_res["rules"] if r["id"] == "pat_wizards")
-            self.assertEqual(stored["target"], {"Pattern": "^(draco|harry).*$"})
+            self.assertEqual(stored["target"], {"Pattern": "^(serpent_heiress|scarlet_duelist).*$"})
 
-            c_draco = int(bridge.call("engine.spawn_companion", {"shell_id": "draco_24fps", "x": 400.0, "y": 1080.0})["companion_id"])
-            c_harry = int(bridge.call("engine.spawn_companion", {"shell_id": "harry", "x": 480.0, "y": 1080.0})["companion_id"])
-            c_luffy = int(bridge.call("engine.spawn_companion", {"shell_id": "luffy", "x": 540.0, "y": 1080.0})["companion_id"])
+            c_draco = int(bridge.call("engine.spawn_companion", {"shell_id": "serpent_heiress", "x": 400.0, "y": 1080.0})["companion_id"])
+            c_harry = int(bridge.call("engine.spawn_companion", {"shell_id": "scarlet_duelist", "x": 480.0, "y": 1080.0})["companion_id"])
+            c_luffy = int(bridge.call("engine.spawn_companion", {"shell_id": "elastic_captain", "x": 540.0, "y": 1080.0})["companion_id"])
             bridge.call("engine.tick", {"dt_seconds": 0.05})
 
             snaps = {int(s["id"]): s for s in bridge.call("swarm.get_state", {})["companions"]}
             self.assertIn("Commander Shepard", str(snaps[c_draco].get("active_speech") or ""))
             self.assertIn("Commander Shepard", str(snaps[c_harry].get("active_speech") or ""))
-            self.assertEqual(str(snaps[c_luffy].get("active_speech") or ""), "", "luffy must not match ^(draco|harry).*$")
+            self.assertEqual(str(snaps[c_luffy].get("active_speech") or ""), "", "elastic_captain must not match ^(serpent_heiress|scarlet_duelist).*$")
 
             # 3. Adversarial ReDoS bomb (a+)+$ against "a" * 64 + "!" must finish in < 25 ms
             bridge.call(
@@ -185,7 +185,7 @@ class TestWave4ParityLiveE2E(unittest.TestCase):
                 {
                     "id": "redos_probe",
                     "scope": "pattern",
-                    "pattern": "^draco.*$",
+                    "pattern": "^serpent_heiress.*$",
                     "message_pattern": "(a+)+$",
                     "speak_text": "Linear NFA matched {{user}} / {{user_name}}!",
                 },
@@ -219,7 +219,7 @@ class TestWave4ParityLiveE2E(unittest.TestCase):
             self.assertEqual(mac["rendered"], "Standing by, Commander Shepard & Commander Shepard (Commander Shepard)!")
 
             bridge.restart(no_default_spawn=True)
-            c_draco_after = int(bridge.call("engine.spawn_companion", {"shell_id": "draco_24fps", "x": 400.0, "y": 1080.0})["companion_id"])
+            c_draco_after = int(bridge.call("engine.spawn_companion", {"shell_id": "serpent_heiress", "x": 400.0, "y": 1080.0})["companion_id"])
             mac_after = bridge.call("swarm.substitute_macro", {"template": "Welcome back {{user}} / {{user_name}}!"})
             self.assertEqual(mac_after["rendered"], "Welcome back Commander Shepard / Commander Shepard!")
             turn_after = bridge.call("talk_bar.send", {"companion_id": c_draco_after, "message": "aaaa"})
@@ -260,14 +260,14 @@ class TestWave4ParityLiveE2E(unittest.TestCase):
             # Distinct lore-accurate programmed defaults across archetypes
             self.assertGreaterEqual(len(speech_profiles), 3)
             self.assertGreaterEqual(len(physical_profiles), 3)
-            self.assertEqual(resolved_by_id["draco_24fps"]["speech_cadence"], "Emotional")
-            self.assertEqual(resolved_by_id["draco_24fps"]["physical_behavior"], "Active")
-            self.assertEqual(resolved_by_id["zoro"]["speech_cadence"], "Idle")
-            self.assertEqual(resolved_by_id["zoro"]["physical_behavior"], "Zen")
-            self.assertEqual(resolved_by_id["robin"]["speech_cadence"], "Zen")
-            self.assertEqual(resolved_by_id["robin"]["physical_behavior"], "Chill")
-            self.assertEqual(resolved_by_id["chopper"]["speech_cadence"], "Emotional")
-            self.assertEqual(resolved_by_id["chopper"]["physical_behavior"], "Emotional")
+            self.assertEqual(resolved_by_id["serpent_heiress"]["speech_cadence"], "Emotional")
+            self.assertEqual(resolved_by_id["serpent_heiress"]["physical_behavior"], "Active")
+            self.assertEqual(resolved_by_id["triple_blade_wanderer"]["speech_cadence"], "Idle")
+            self.assertEqual(resolved_by_id["triple_blade_wanderer"]["physical_behavior"], "Zen")
+            self.assertEqual(resolved_by_id["flora_archaeologist"]["speech_cadence"], "Zen")
+            self.assertEqual(resolved_by_id["flora_archaeologist"]["physical_behavior"], "Chill")
+            self.assertEqual(resolved_by_id["candy_reindeer"]["speech_cadence"], "Emotional")
+            self.assertEqual(resolved_by_id["candy_reindeer"]["physical_behavior"], "Emotional")
 
             # Tier 2: Blanket other_shells override applies to companions without per-shell override
             bridge.call(
@@ -275,11 +275,11 @@ class TestWave4ParityLiveE2E(unittest.TestCase):
                 {"tier": "other_shells", "speech_cadence": "Zen", "physical_behavior": "Chill"},
             )
             self.assertEqual(
-                bridge.call("settings.get_cascade", {"companion_id": "zoro"})["resolved_preview"]["other_shell"]["speech_cadence"],
+                bridge.call("settings.get_cascade", {"companion_id": "triple_blade_wanderer"})["resolved_preview"]["other_shell"]["speech_cadence"],
                 "Zen",
             )
             self.assertEqual(
-                bridge.call("settings.get_cascade", {"companion_id": "draco_24fps"})["resolved_preview"]["other_shell"]["physical_behavior"],
+                bridge.call("settings.get_cascade", {"companion_id": "serpent_heiress"})["resolved_preview"]["other_shell"]["physical_behavior"],
                 "Chill",
             )
             # Main shell remains on its own programmed profile (antigravity -> Chill / Balanced)
@@ -292,7 +292,7 @@ class TestWave4ParityLiveE2E(unittest.TestCase):
                 "settings.update_cascade",
                 {
                     "tier": "other_shell",
-                    "companion_id": "zoro_shimeji",
+                    "companion_id": "triple_blade_wanderer_shimeji",
                     "speech_cadence": "Active",
                     "physical_behavior": {"Random": 777},
                 },
@@ -308,21 +308,21 @@ class TestWave4ParityLiveE2E(unittest.TestCase):
 
             # Verify persistence of cascade overrides + Random(seed) across LiveHostBridge restart
             bridge.restart(no_default_spawn=True)
-            zoro_after = bridge.call("settings.get_cascade", {"companion_id": "zoro"})["resolved_preview"]
+            zoro_after = bridge.call("settings.get_cascade", {"companion_id": "triple_blade_wanderer"})["resolved_preview"]
             self.assertEqual(zoro_after["other_shell"]["speech_cadence"], "Active")
             self.assertEqual(zoro_after["other_shell"]["physical_behavior"], {"Random": 777})
             self.assertEqual(zoro_after["main_shell"]["speech_cadence"], "Emotional")
             self.assertEqual(zoro_after["main_shell"]["physical_behavior"], {"Random": 9001})
             # Companion without per-shell override still inherits blanket other_shells
-            draco_blanket = bridge.call("settings.get_cascade", {"companion_id": "draco_24fps"})["resolved_preview"]["other_shell"]
+            draco_blanket = bridge.call("settings.get_cascade", {"companion_id": "serpent_heiress"})["resolved_preview"]["other_shell"]
             self.assertEqual(draco_blanket["speech_cadence"], "Zen")
             self.assertEqual(draco_blanket["physical_behavior"], "Chill")
 
             # Resetting tiers to Default restores each shell's programmed default
             bridge.call("settings.update_cascade", {"tier": "other_shells", "speech_cadence": "Default", "physical_behavior": "Default"})
-            bridge.call("settings.update_cascade", {"tier": "other_shell", "companion_id": "zoro", "speech_cadence": "Default", "physical_behavior": "Default"})
+            bridge.call("settings.update_cascade", {"tier": "other_shell", "companion_id": "triple_blade_wanderer", "speech_cadence": "Default", "physical_behavior": "Default"})
             self.assertEqual(
-                bridge.call("settings.get_cascade", {"companion_id": "zoro"})["resolved_preview"]["other_shell"]["physical_behavior"],
+                bridge.call("settings.get_cascade", {"companion_id": "triple_blade_wanderer"})["resolved_preview"]["other_shell"]["physical_behavior"],
                 "Zen",
             )
 

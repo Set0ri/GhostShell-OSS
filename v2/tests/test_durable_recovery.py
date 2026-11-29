@@ -64,7 +64,7 @@ class TestLiveCheckpointWalAndCrashRecovery(unittest.TestCase):
     def test_live_binary_wal_append_and_atomic_checkpoint_json(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
             bridge.call("engine.spawn_companion", {"shell_id": "aria", "x": 320.0, "y": 1080.0})
-            bridge.call("engine.spawn_companion", {"shell_id": "draco_24fps", "x": 640.0, "y": 1080.0})
+            bridge.call("engine.spawn_companion", {"shell_id": "serpent_heiress", "x": 640.0, "y": 1080.0})
             bridge.call("budget.set_hard_cap", {"hard_cap_usd": 3.00})
             bridge.call("budget.execute_query", {"prompt_tokens": 1000, "completion_tokens": 500})
 
@@ -80,7 +80,7 @@ class TestLiveCheckpointWalAndCrashRecovery(unittest.TestCase):
 
             frames = read_wal_frames(wal_file)
             self.assertEqual([f[0] for f in frames], [1, 2])
-            self.assertEqual(set(frames[-1][2]["active_tasks"]), {"aria", "draco_24fps"})
+            self.assertEqual(set(frames[-1][2]["active_tasks"]), {"aria", "serpent_heiress"})
             self.assertEqual(len(frames[-1][2]["companion_snapshots_bytes"]), 128, "2 companions * 64B = 128B")
 
             st = bridge.call("checkpoint_status", {})
@@ -91,7 +91,7 @@ class TestLiveCheckpointWalAndCrashRecovery(unittest.TestCase):
 
     def test_simulated_mid_write_power_loss_corrupt_tail_recovers_cleanly(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
-            bridge.call("engine.spawn_companion", {"shell_id": "luffy", "x": 500.0, "y": 1080.0})
+            bridge.call("engine.spawn_companion", {"shell_id": "elastic_captain", "x": 500.0, "y": 1080.0})
             bridge.call("budget.set_hard_cap", {"hard_cap_usd": 5.00})
             bridge.call("budget.execute_query", {"prompt_tokens": 2000, "completion_tokens": 1000})
             spend_before = float(bridge.call("ai.get_hub_state", {})["budget"]["current_spend_usd"])

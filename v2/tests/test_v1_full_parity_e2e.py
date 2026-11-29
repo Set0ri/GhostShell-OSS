@@ -40,7 +40,7 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
         self.assertEqual(verify["total"], 50)
         self.assertTrue(verify["all_present"], f"Missing canonical shells: {verify['missing']}")
 
-        for cel_id in ("ghostshell", "ghostshell_ghost", "antigravity_ta_24fps", "antigravity_witch_24fps"):
+        for cel_id in ("ghostshell", "ghostshell_ghost", "cyber_ta", "starlight_witch"):
             assets = resolver.resolve_shell(cel_id)
             self.assertTrue(assets.exists, f"{cel_id} asset directory missing")
             self.assertEqual(assets.presentation_mode, "cel_24fps")
@@ -54,14 +54,16 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
             self.assertEqual(listed["shells"][0]["download_count"], 500_000)
 
             by_id = {s["id"]: s for s in listed["shells"]}
-            self.assertIn("gear_5_transform", by_id["luffy_24fps"]["actions"])
-            self.assertIn("bajrang_dawn_punch", by_id["luffy_gear5_24fps"]["actions"])
-            self.assertIn("eva_entry_plug_boarding", by_id["rei_ayanami_24fps"]["actions"])
+            self.assertEqual(by_id["elastic_captain"]["special_action_name"], "Gear Transform")
+            self.assertEqual(by_id["sun_liberator"]["special_action_name"], "Drums of Liberation")
+            self.assertEqual(by_id["plugsuit_pilot_zero"]["special_action_name"], "Entry Plug Boarding")
+            for sid in ("elastic_captain", "sun_liberator", "plugsuit_pilot_zero"):
+                self.assertIn("special", by_id[sid]["actions"])
 
             for alias, canonical in (
-                ("luffy_24fps_shimeji", "luffy_24fps"),
-                ("luffy_gear5", "luffy_gear5_24fps"),
-                ("rei", "rei_ayanami_24fps"),
+                ("starlight_witch_shimeji", "starlight_witch"),
+                ("cyber_ta_shimeji", "cyber_ta"),
+                ("ghostshell_shimeji", "ghostshell"),
             ):
                 resolved_rpc = bridge.call("catalog.resolve_asset", {"shell_id": alias})
                 self.assertTrue(resolved_rpc["exists"], f"Alias {alias} failed to resolve: {resolved_rpc}")
@@ -70,7 +72,7 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
     def test_size_sliders_continuous_physics_sky_drop_spawner_and_cascade_persistence(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
             c_main = int(bridge.call("engine.spawn_companion", {"shell_id": "antigravity", "x": 400.0, "y": 1080.0})["companion_id"])
-            c_partner = int(bridge.call("engine.spawn_companion", {"shell_id": "rei_ayanami_24fps", "x": 760.0, "y": 1080.0})["companion_id"])
+            c_partner = int(bridge.call("engine.spawn_companion", {"shell_id": "plugsuit_pilot_zero", "x": 760.0, "y": 1080.0})["companion_id"])
 
             # 1% Micro (0.01x) primary & 50% (0.50x) secondary + continuous physics sliders + auto sky-drop
             bridge.call(
@@ -121,7 +123,7 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
             casc = bridge.call("settings.get_cascade", {})["cascade"]
             self.assertAlmostEqual(float(casc["primary_size_scale"]), 0.01, places=3)
             self.assertAlmostEqual(float(casc["secondary_size_scale"]), 0.50, places=3)
-            self.assertAlmostEqual(float(casc["per_shell_size_scales"]["rei_ayanami_24fps"]), 2.25, places=3)
+            self.assertAlmostEqual(float(casc["per_shell_size_scales"]["plugsuit_pilot_zero"]), 2.25, places=3)
             self.assertAlmostEqual(float(casc["pace_multiplier"]), 1.65, places=2)
             self.assertAlmostEqual(float(casc["gravity_scale"]), 1.80, places=2)
             self.assertAlmostEqual(float(casc["bounce_restitution"]), 0.72, places=2)
@@ -137,24 +139,24 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
 
     def test_gear5_live_metamorphosis_playful_toss_pin_snooze_lighting_and_dismiss(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
-            c_luffy = int(bridge.call("engine.spawn_companion", {"shell_id": "luffy_24fps", "x": 500.0, "y": 1080.0})["companion_id"])
-            c_zoro = int(bridge.call("engine.spawn_companion", {"shell_id": "zoro", "x": 540.0, "y": 1080.0})["companion_id"])
+            c_luffy = int(bridge.call("engine.spawn_companion", {"shell_id": "elastic_captain", "x": 500.0, "y": 1080.0})["companion_id"])
+            c_zoro = int(bridge.call("engine.spawn_companion", {"shell_id": "triple_blade_wanderer", "x": 540.0, "y": 1080.0})["companion_id"])
 
-            # 1. Trigger `gear_5_transform` -> morphs `luffy_24fps` -> `luffy_gear5_24fps` in place!
+            # 1. Trigger `gear_5_transform` -> morphs `elastic_captain` -> `sun_liberator` in place!
             m1 = bridge.call(
                 "ui.companion_control",
                 {"companion_id": c_luffy, "command": "set_action", "action": "gear_5_transform"},
             )
-            self.assertEqual(m1["transformed_to"], "luffy_gear5_24fps")
-            self.assertEqual(m1["shell_id"], "luffy_gear5_24fps")
+            self.assertEqual(m1["transformed_to"], "sun_liberator")
+            self.assertEqual(m1["shell_id"], "sun_liberator")
 
-            # Bidirectional revert `luffy_gear5_24fps` -> `luffy_24fps`
+            # Bidirectional revert `sun_liberator` -> `elastic_captain`
             m2 = bridge.call(
                 "ui.companion_control",
                 {"companion_id": c_luffy, "command": "transform_gear5"},
             )
-            self.assertEqual(m2["transformed_to"], "luffy_24fps")
-            self.assertEqual(m2["shell_id"], "luffy_24fps")
+            self.assertEqual(m2["transformed_to"], "elastic_captain")
+            self.assertEqual(m2["shell_id"], "elastic_captain")
 
             # 2. Playful Toss (`ThrowIe`) launches partner upward (`vy < -200`)
             toss = bridge.call("swarm.trigger_playful_toss", {"thrower_id": c_luffy, "target_id": c_zoro})
@@ -179,20 +181,20 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
     def test_talk_bar_mentions_slash_commands_persisted_chat_history_and_empty_regex_guard(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
             c_aria = int(bridge.call("engine.spawn_companion", {"shell_id": "aria", "x": 300.0, "y": 1080.0})["companion_id"])
-            c_rei = int(bridge.call("engine.spawn_companion", {"shell_id": "rei_ayanami_24fps", "x": 700.0, "y": 1080.0})["companion_id"])
+            c_rei = int(bridge.call("engine.spawn_companion", {"shell_id": "plugsuit_pilot_zero", "x": 700.0, "y": 1080.0})["companion_id"])
 
             # Empty message_pattern / partner_pattern MUST be rejected with -32602
             for bad_field in ({"message_pattern": ""}, {"message_pattern": "   "}, {"partner_pattern": ""}):
                 err = bridge.call_raw("swarm.create_rule", {"id": "empty_pat", "scope": "all", **bad_field})
                 self.assertEqual(err["error"]["code"], -32602)
 
-            # @mention routing: sent while c_aria is active, `@rei_ayanami_24fps` routes turn to Rei (`c_rei`)!
+            # @mention routing: sent while c_aria is active, `@plugsuit_pilot_zero` routes turn to Pilot (`c_rei`)!
             mention_turn = bridge.call(
                 "talk_bar.send",
-                {"companion_id": c_aria, "message": "@rei_ayanami_24fps synchronize Eva Unit-00"},
+                {"companion_id": c_aria, "message": "@plugsuit_pilot_zero synchronize Unit-00"},
             )
             self.assertEqual(int(mention_turn["companion_id"]), c_rei)
-            self.assertEqual(mention_turn["shell_id"], "rei_ayanami_24fps")
+            self.assertEqual(mention_turn["shell_id"], "plugsuit_pilot_zero")
 
             # Slash commands: /cheer, /snooze, /zen, /vision
             self.assertEqual(bridge.call("talk_bar.send", {"companion_id": c_aria, "message": "/cheer"})["slash_command"], "cheer")
@@ -268,9 +270,9 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
 
     def test_audit_blockers_1_through_8_cross_host_rpc_contracts(self) -> None:
         with LiveHostBridge(no_default_spawn=True) as bridge:
-            sp_luffy = bridge.call("engine.spawn_companion", {"shell_id": "luffy_24fps", "x": 400.0, "y": 500.0})
+            sp_luffy = bridge.call("engine.spawn_companion", {"shell_id": "elastic_captain", "x": 400.0, "y": 500.0})
             cid_luffy = sp_luffy["companion_id"]
-            sp_zoro = bridge.call("engine.spawn_companion", {"shell_id": "zoro", "x": 412.0, "y": 500.0})
+            sp_zoro = bridge.call("engine.spawn_companion", {"shell_id": "triple_blade_wanderer", "x": 412.0, "y": 500.0})
             cid_zoro = sp_zoro["companion_id"]
 
             # Blocker 1: engine.get_world_state flat schema + Android companion keys
@@ -309,25 +311,25 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
             # Blocker 4 & 5 + Defect #2: both boolean and string reset_shell_lighting / reset_shell_size forms
             casc_light = bridge.call(
                 "settings.update_cascade",
-                {"shell_lighting_id": "rei_ayanami_24fps", "shell_lighting_enabled": False},
+                {"shell_lighting_id": "plugsuit_pilot_zero", "shell_lighting_enabled": False},
             )
-            self.assertFalse(casc_light["cascade"]["per_shell_lighting_overrides"]["rei_ayanami_24fps"])
+            self.assertFalse(casc_light["cascade"]["per_shell_lighting_overrides"]["plugsuit_pilot_zero"])
             casc_light_reset = bridge.call(
                 "settings.update_cascade",
-                {"reset_shell_lighting": True, "shell_lighting_id": "rei_ayanami_24fps"},
+                {"reset_shell_lighting": True, "shell_lighting_id": "plugsuit_pilot_zero"},
             )
-            self.assertNotIn("rei_ayanami_24fps", casc_light_reset["cascade"]["per_shell_lighting_overrides"])
-            bridge.call("settings.update_cascade", {"shell_lighting_id": "rei_ayanami_24fps", "shell_lighting_enabled": False})
-            casc_light_str_reset = bridge.call("settings.update_cascade", {"reset_shell_lighting": "rei_ayanami_24fps"})
-            self.assertNotIn("rei_ayanami_24fps", casc_light_str_reset["cascade"]["per_shell_lighting_overrides"])
+            self.assertNotIn("plugsuit_pilot_zero", casc_light_reset["cascade"]["per_shell_lighting_overrides"])
+            bridge.call("settings.update_cascade", {"shell_lighting_id": "plugsuit_pilot_zero", "shell_lighting_enabled": False})
+            casc_light_str_reset = bridge.call("settings.update_cascade", {"reset_shell_lighting": "plugsuit_pilot_zero"})
+            self.assertNotIn("plugsuit_pilot_zero", casc_light_str_reset["cascade"]["per_shell_lighting_overrides"])
 
-            casc_size = bridge.call("settings.update_cascade", {"shell_id": "zoro", "shell_size_scale": 1.44})
-            self.assertAlmostEqual(casc_size["cascade"]["per_shell_size_scales"]["zoro"], 1.44, places=2)
-            casc_size_reset = bridge.call("settings.update_cascade", {"reset_shell_size": True, "shell_id": "zoro"})
-            self.assertNotIn("zoro", casc_size_reset["cascade"]["per_shell_size_scales"])
-            bridge.call("settings.update_cascade", {"shell_id": "zoro", "shell_size_scale": 1.66})
-            casc_size_str_reset = bridge.call("settings.update_cascade", {"reset_shell_size": "zoro"})
-            self.assertNotIn("zoro", casc_size_str_reset["cascade"]["per_shell_size_scales"])
+            casc_size = bridge.call("settings.update_cascade", {"shell_id": "triple_blade_wanderer", "shell_size_scale": 1.44})
+            self.assertAlmostEqual(casc_size["cascade"]["per_shell_size_scales"]["triple_blade_wanderer"], 1.44, places=2)
+            casc_size_reset = bridge.call("settings.update_cascade", {"reset_shell_size": True, "shell_id": "triple_blade_wanderer"})
+            self.assertNotIn("triple_blade_wanderer", casc_size_reset["cascade"]["per_shell_size_scales"])
+            bridge.call("settings.update_cascade", {"shell_id": "triple_blade_wanderer", "shell_size_scale": 1.66})
+            casc_size_str_reset = bridge.call("settings.update_cascade", {"reset_shell_size": "triple_blade_wanderer"})
+            self.assertNotIn("triple_blade_wanderer", casc_size_str_reset["cascade"]["per_shell_size_scales"])
 
             # Blocker 6 + Challenge 1: Eco (30/30/false), Turbo (90/90 + explicit overrides), Ultra (120/240), and hardware_boost
             st_check = bridge.call("engine.status", {})
@@ -364,13 +366,13 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
             self.assertIs(bb_off["bounding_boxes_enabled"], False)
 
             # Extended alias resolution + Challenge 4 canonical scuffle_leaderboard keys
-            nika_meta = bridge.call("catalog.resolve_asset", {"shell_id": "sun_god_nika"})
-            self.assertEqual(nika_meta["shell_id"], "luffy_gear5_24fps")
-            heiress_meta = bridge.call("catalog.resolve_asset", {"shell_id": "slytherin_heiress"})
-            self.assertEqual(heiress_meta["shell_id"], "draco_24fps")
-            sp_rei_alias = bridge.call("engine.spawn_companion", {"shell_id": "rei", "x": 860.0})
-            self.assertEqual(sp_rei_alias["shell_id"], "rei_ayanami_24fps")
-            bridge.call("engine.despawn_companion", {"companion_id": int(sp_rei_alias["companion_id"])})
+            ta_meta = bridge.call("catalog.resolve_asset", {"shell_id": "cyber_ta_shimeji"})
+            self.assertEqual(ta_meta["shell_id"], "cyber_ta")
+            witch_meta = bridge.call("catalog.resolve_asset", {"shell_id": "starlight_witch_shimeji"})
+            self.assertEqual(witch_meta["shell_id"], "starlight_witch")
+            sp_toko_alias = bridge.call("engine.spawn_companion", {"shell_id": "toko", "x": 860.0})
+            self.assertEqual(sp_toko_alias["shell_id"], "aria")
+            bridge.call("engine.despawn_companion", {"companion_id": int(sp_toko_alias["companion_id"])})
 
             # Blocker 7 & 8 + Defect #3: Solo item pickup increments items_foraged >= 1 with wins == 0; contested pickup increments wins >= 1
             bridge.call("engine.despawn_companion", {"companion_id": cid_zoro})
@@ -384,16 +386,16 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
                 bridge.call("engine.tick", {"dt_seconds": 1.0 / 60.0})
             sw_solo = bridge.call("swarm.get_status", {})
             self.assertIn("leaderboard", sw_solo)
-            luffy_lb = next((r for r in sw_solo["leaderboard"] if r["shell_id"] == "luffy_24fps"), None)
+            luffy_lb = next((r for r in sw_solo["leaderboard"] if r["shell_id"] == "elastic_captain"), None)
             self.assertIsNotNone(luffy_lb)
             self.assertGreaterEqual(int(luffy_lb["items_foraged"]), 1)
             self.assertEqual(int(luffy_lb["wins"]), 0, "Solo item pickup must NOT count as a scuffle win")
 
-            # Contested scuffle pickup between luffy_24fps and zoro
+            # Contested scuffle pickup between elastic_captain and triple_blade_wanderer
             ws_pre_contest = bridge.call("engine.get_world_state", {})
             lx = float(next(c for c in ws_pre_contest["companions"] if int(c["companion_id"]) == cid_luffy)["x"])
             ly = float(next(c for c in ws_pre_contest["companions"] if int(c["companion_id"]) == cid_luffy)["y"])
-            cid_zoro_2 = int(bridge.call("engine.spawn_companion", {"shell_id": "zoro", "x": lx + 8.0, "y": ly})["companion_id"])
+            cid_zoro_2 = int(bridge.call("engine.spawn_companion", {"shell_id": "triple_blade_wanderer", "x": lx + 8.0, "y": ly})["companion_id"])
             bridge.call("swarm.drop_item", {"item_type": "meat", "x": lx + 4.0, "y": ly - 10.0})
             for _ in range(45):
                 bridge.call("engine.tick", {"dt_seconds": 1.0 / 60.0})
@@ -403,7 +405,7 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
 
             # Defect #6: engine.resize clamps even pinned companions immediately and updates DirectByteBuffer snapshot dimensions
             bridge.call("engine.resize", {"width": 2560, "height": 1440})
-            cid_pinned = int(bridge.call("engine.spawn_companion", {"shell_id": "sanji", "x": 2250.0, "y": 1376.0})["companion_id"])
+            cid_pinned = int(bridge.call("engine.spawn_companion", {"shell_id": "flame_chef", "x": 2250.0, "y": 1376.0})["companion_id"])
             bridge.call("ui.companion_control", {"companion_id": cid_pinned, "command": "pin", "pinned": True})
             resized_portrait = bridge.call("engine.resize", {"width": 1080, "height": 2400})
             self.assertEqual(int(resized_portrait["screen_width"]), 1080)
@@ -514,22 +516,22 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
                 })
                 reloaded_bridge.call("settings.update_cascade", {
                     "tier": "other_shell",
-                    "companion_id": "zoro_shimeji",
+                    "companion_id": "triple_blade_wanderer_shimeji",
                     "chat_ai": "Custom",
                     "custom_initial": "Phrase",
                     "custom_follow_up": "API",
                     "chat_display_mode": "ShowChatMessage",
                 })
-                c_jni = reloaded_bridge.call("settings.get_cascade", {"companion_id": "zoro_shimeji"})["cascade"]
+                c_jni = reloaded_bridge.call("settings.get_cascade", {"companion_id": "triple_blade_wanderer_shimeji"})["cascade"]
                 self.assertEqual(c_jni["main_shell"]["chat_ai"], {"Custom": {"initial": "Api", "follow_up": "Antigravity"}})
                 self.assertEqual(c_jni["main_shell_chat_display_mode"], "ShowChatMessage")
                 self.assertEqual(c_jni["main_shell"]["chat_display_mode"], "ShowChatMessage")
                 self.assertEqual(c_jni["other_shells_default_chat_display_mode"], "ShowChatMessage")
                 self.assertEqual(c_jni["other_shells_default"]["chat_display_mode"], "ShowChatMessage")
-                self.assertIn("zoro", c_jni["other_shells"])
-                self.assertEqual(c_jni["other_shells"]["zoro"]["chat_ai"], {"Custom": {"initial": "Phrase", "follow_up": "Api"}})
-                self.assertEqual(c_jni["other_shell_chat_display_modes"]["zoro"], "ShowChatMessage")
-                self.assertEqual(c_jni["other_shells"]["zoro"]["chat_display_mode"], "ShowChatMessage")
+                self.assertIn("triple_blade_wanderer", c_jni["other_shells"])
+                self.assertEqual(c_jni["other_shells"]["triple_blade_wanderer"]["chat_ai"], {"Custom": {"initial": "Phrase", "follow_up": "Api"}})
+                self.assertEqual(c_jni["other_shell_chat_display_modes"]["triple_blade_wanderer"], "ShowChatMessage")
+                self.assertEqual(c_jni["other_shells"]["triple_blade_wanderer"]["chat_display_mode"], "ShowChatMessage")
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 

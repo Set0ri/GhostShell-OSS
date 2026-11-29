@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -72,6 +73,7 @@ class LiveHostBridge:
         self.height = height
         self.no_default_spawn = no_default_spawn
         self.http_port = http_port
+        self.bridge_token: Optional[str] = secrets.token_hex(16) if http_port is not None else None
         self._tmp_owner: Optional[tempfile.TemporaryDirectory[str]] = None
         if data_dir is None:
             self._tmp_owner = tempfile.TemporaryDirectory(prefix="gns2_live_")
@@ -105,6 +107,9 @@ class LiveHostBridge:
         env = os.environ.copy()
         env["GHOSTNSHELL_DATA_DIR"] = str(self.data_dir)
         env["GHOSTNSHELL_CHECKPOINT_PATH"] = str(self.checkpoint_path)
+        env["GHOSTNSHELL_NO_LOCAL_PACKS"] = "1"
+        if self.bridge_token:
+            env["GHOSTSHELL_BRIDGE_TOKEN"] = self.bridge_token
         self.proc = subprocess.Popen(
             cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8", bufsize=1, env=env,

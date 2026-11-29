@@ -25,14 +25,14 @@ class TestLiveM6AdversarialBoundariesAndBridgeStress(unittest.TestCase):
             gy = 1080.0
             root = bridge.call("engine.spawn_companion", {"shell_id": "antigravity", "x": 100.0, "y": gy})["companion_id"]
             probes = [
-                ("aria", 147.9, "contact"),       # 47.9px <= 48.0
-                ("kaori", 148.1, "near"),         # 48.1px > 48.0
-                ("korra", 259.9, "near"),         # 159.9px <= 160.0
-                ("jinx", 260.1, "social"),        # 160.1px > 160.0
-                ("ekko", 419.9, "social"),        # 319.9px <= 320.0
-                ("vi", 420.1, "peripheral"),      # 320.1px > 320.0
-                ("caitlyn", 739.9, "peripheral"), # 639.9px <= 640.0
-                ("mel", 740.2, None),             # 640.2px > 640.0
+                ("aria", 147.9, "contact"),                  # 47.9px <= 48.0
+                ("kaori", 148.1, "near"),                    # 48.1px > 48.0
+                ("elemental_champion", 259.9, "near"),       # 159.9px <= 160.0
+                ("loose_cannon", 260.1, "social"),           # 160.1px > 160.0
+                ("chronobreak_scout", 419.9, "social"),      # 319.9px <= 320.0
+                ("impact_brawler", 420.1, "peripheral"),     # 320.1px > 320.0
+                ("hex_sheriff", 739.9, "peripheral"),        # 639.9px <= 640.0
+                ("gilded_stateswoman", 740.2, None),         # 640.2px > 640.0
             ]
             spawned = [(bridge.call("engine.spawn_companion", {"shell_id": sid, "x": px, "y": gy})["companion_id"], tier) for sid, px, tier in probes]
 

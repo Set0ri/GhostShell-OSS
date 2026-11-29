@@ -54,7 +54,7 @@ class TestLiveUiInteractionAndCascade(unittest.TestCase):
 
     def test_three_case_click_chat_tray_fsm_and_exponential_bubble_snooze(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
-            cid = bridge.call("engine.spawn_companion", {"shell_id": "draco_24fps", "x": 640.0, "y": 500.0})["companion_id"]
+            cid = bridge.call("engine.spawn_companion", {"shell_id": "serpent_heiress", "x": 640.0, "y": 500.0})["companion_id"]
             bridge.call("settings.update_cascade", {"tier": "system", "chat_display_mode": "NotificationBubble"})
 
             # 0 unread -> bubble hidden & clicking bubble opens neither message modal nor chat composer
@@ -138,7 +138,7 @@ class TestLiveUiInteractionAndCascade(unittest.TestCase):
     def test_non_clobbering_settings_cascade_and_restart_persistence(self) -> None:
         with LiveHostBridge(no_default_spawn=True) as bridge:
             bridge.call("engine.spawn_companion", {"shell_id": "antigravity", "x": 300.0, "y": 500.0})
-            bridge.call("engine.spawn_companion", {"shell_id": "nami", "x": 600.0, "y": 500.0})
+            bridge.call("engine.spawn_companion", {"shell_id": "weather_navigator", "x": 600.0, "y": 500.0})
 
             bridge.call(
                 "settings.update_cascade",
@@ -154,7 +154,7 @@ class TestLiveUiInteractionAndCascade(unittest.TestCase):
                 "settings.update_cascade",
                 {
                     "tier": "other_shell",
-                    "companion_id": "nami",
+                    "companion_id": "weather_navigator",
                     "chat_ai": "Default",
                     "speech_cadence": "Emotional",
                     "physical_behavior": "Active",
@@ -169,9 +169,9 @@ class TestLiveUiInteractionAndCascade(unittest.TestCase):
             self.assertNotIn("[Antigravity", t0_reply["reply"])
             self.assertIn("[Antigravity", t1_reply["reply"])
 
-            # Restart host_bridge -> verify both Main Shell and Nami Other Shell profiles survived without clobbering
+            # Restart host_bridge -> verify both Main Shell and Other Shell profiles survived without clobbering
             bridge.restart(no_default_spawn=True)
-            casc = bridge.call("settings.get_cascade", {"main_shell_id": "antigravity", "companion_id": "nami"})
+            casc = bridge.call("settings.get_cascade", {"main_shell_id": "antigravity", "companion_id": "weather_navigator"})
             self.assertEqual(casc["resolved_preview"]["other_shell"]["speech_cadence"], "Emotional")
             self.assertEqual(casc["resolved_preview"]["other_shell"]["physical_behavior"], "Active")
             self.assertEqual(casc["cascade"]["main_shell"]["speech_cadence"], "Chill")

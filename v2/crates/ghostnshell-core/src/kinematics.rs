@@ -816,7 +816,10 @@ impl KinematicIntegrator {
                 snapshot.rotation = 0.0;
             }
             _ => {
-                snapshot.rotation *= 0.72;
+                // Frame-rate-independent half-life exponential decay (matches 0.72 per 1/60s frame)
+                const ROTATION_DECAY_HALF_LIFE_SEC: f32 = 0.03517;
+                let decay = 0.5_f32.powf(safe_dt.max(0.0) / ROTATION_DECAY_HALF_LIFE_SEC);
+                snapshot.rotation *= decay;
                 if snapshot.rotation.abs() < 0.002 {
                     snapshot.rotation = 0.0;
                 }

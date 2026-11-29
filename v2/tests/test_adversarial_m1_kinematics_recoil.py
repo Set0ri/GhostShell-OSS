@@ -18,10 +18,10 @@ class TestAdversarialM1KinematicsRecoil(unittest.TestCase):
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
             gy = 1000.0
             # 4 companions packed within 40px
-            c0 = bridge.call("engine.spawn_companion", {"shell_id": "luffy", "x": 480.0, "y": gy})["companion_id"]
-            c1 = bridge.call("engine.spawn_companion", {"shell_id": "zoro", "x": 494.0, "y": gy})["companion_id"]
-            c2 = bridge.call("engine.spawn_companion", {"shell_id": "sanji", "x": 508.0, "y": gy})["companion_id"]
-            c3 = bridge.call("engine.spawn_companion", {"shell_id": "nami", "x": 520.0, "y": gy})["companion_id"]
+            c0 = bridge.call("engine.spawn_companion", {"shell_id": "elastic_captain", "x": 480.0, "y": gy})["companion_id"]
+            c1 = bridge.call("engine.spawn_companion", {"shell_id": "triple_blade_wanderer", "x": 494.0, "y": gy})["companion_id"]
+            c2 = bridge.call("engine.spawn_companion", {"shell_id": "flame_chef", "x": 508.0, "y": gy})["companion_id"]
+            c3 = bridge.call("engine.spawn_companion", {"shell_id": "weather_navigator", "x": 520.0, "y": gy})["companion_id"]
 
             for step in range(90):
                 tick = bridge.call("engine.tick", {"dt_seconds": 1.0 / 60.0})
@@ -58,7 +58,7 @@ class TestAdversarialM1KinematicsRecoil(unittest.TestCase):
     def test_bump_cooldown_eliminates_high_frequency_chatter(self) -> None:
         """Verify head-on bump triggers spring recoil and doesn't oscillate frame-by-frame."""
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
-            bump = bridge.call("swarm.trigger_bump", {"shell_a": "luffy", "shell_b": "zoro"})
+            bump = bridge.call("swarm.trigger_bump", {"shell_a": "elastic_captain", "shell_b": "triple_blade_wanderer"})
             self.assertTrue(bump["bumped"])
             self.assertLess(float(bump["post_vx_a"]), 0.0, "Left companion must recoil left")
             self.assertGreater(float(bump["post_vx_b"]), 0.0, "Right companion must recoil right")

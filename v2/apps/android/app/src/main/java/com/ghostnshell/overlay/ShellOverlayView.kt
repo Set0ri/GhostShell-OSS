@@ -326,8 +326,9 @@ class ShellOverlayView(
                 if (snap.facingLeft) 1f else -1f
             }
             canvas.translate(drawX, drawY)
-            if (abs(snap.rotation) > 0.05f) {
-                canvas.rotate(snap.rotation, 0f, -effectiveHalf)
+            val rotDeg = snap.rotation * (180f / Math.PI.toFloat())
+            if (abs(rotDeg) > 0.05f) {
+                canvas.rotate(rotDeg, 0f, -effectiveHalf)
             }
             canvas.scale(snap.scaleX * dir, snap.scaleY)
             spriteRenderer.drawCompanionSprite(

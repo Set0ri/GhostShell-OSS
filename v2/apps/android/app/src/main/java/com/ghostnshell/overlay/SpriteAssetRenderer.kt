@@ -162,11 +162,11 @@ class SpriteAssetRenderer(private val context: Context) {
                     if (actionName.equals("eat_popcorn", true)) drawPopcornProp(canvas, half, nowMs, frameTick)
                     return
                 }
-                if (drawHorizontalStripAsset(canvas, "characters/$dir/sheets/${sKey}_strip.png", dstRect, nowMs, fps = 24)) {
+                if (drawHorizontalStripAsset(canvas, "characters/$dir/sheets/${sKey}_strip.png", dstRect, nowMs)) {
                     if (actionName.equals("eat_popcorn", true)) drawPopcornProp(canvas, half, nowMs, frameTick)
                     return
                 }
-                if (drawHorizontalStripAsset(canvas, "characters/$dir/${sKey}_strip.png", dstRect, nowMs, fps = 24)) {
+                if (drawHorizontalStripAsset(canvas, "characters/$dir/${sKey}_strip.png", dstRect, nowMs)) {
                     if (actionName.equals("eat_popcorn", true)) drawPopcornProp(canvas, half, nowMs, frameTick)
                     return
                 }
@@ -227,18 +227,28 @@ class SpriteAssetRenderer(private val context: Context) {
         return true
     }
 
+    private fun resolveStripPlaybackFps(assetPath: String, frameCount: Int, explicitFps: Int = 0): Int {
+        if (explicitFps > 0) return explicitFps.coerceIn(4, 60)
+        val lower = assetPath.lowercase()
+        if ("8fps" in lower) return 8
+        if ("12fps" in lower) return 12
+        if (frameCount in 2..12) return 12
+        return 24
+    }
+
     private fun drawHorizontalStripAsset(
         canvas: Canvas,
         assetPath: String,
         bounds: Rect,
         nowMs: Long,
-        fps: Int = 24,
+        fps: Int = 0,
     ): Boolean {
         val bmp = loadStripBitmap(assetPath) ?: return false
         val frameH = bmp.height.coerceAtLeast(1)
         val count = (bmp.width / frameH).coerceAtLeast(1)
         if (count <= 1) return false
-        val stepMs = (1000L / fps.coerceIn(1, 60)).coerceAtLeast(16L)
+        val effFps = resolveStripPlaybackFps(assetPath, count, fps)
+        val stepMs = (1000L / effFps.coerceIn(1, 60)).coerceAtLeast(16L)
         val idx = ((nowMs / stepMs).mod(count.toLong())).toInt()
         srcRect.set(idx * frameH, 0, (idx + 1) * frameH, frameH)
         canvas.drawBitmap(bmp, srcRect, bounds, bmpPaint)

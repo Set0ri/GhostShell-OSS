@@ -260,4 +260,28 @@ mod tests {
         assert_eq!(climb_right.x, bounds.max_x);
         assert!(!climb_right.is_facing_left());
     }
+
+    #[test]
+    fn test_rotation_half_life_framerate_invariance() {
+        let bounds = ScreenBoundaries::default();
+        let run_decay = |steps: usize, dt: f32| -> f32 {
+            let mut integrator = KinematicIntegrator::new();
+            integrator.autonomous_enabled = false;
+            let mut snap = CompanionStateSnapshot::new(10, 500.0, bounds.max_y, 1920, 1080);
+            snap.set_locomotion_state(LocomotionState::Idle);
+            snap.rotation = 0.18;
+            for _ in 0..steps {
+                integrator.step_fixed(&mut snap, dt, &bounds);
+            }
+            snap.rotation
+        };
+
+        // 0.10s total duration at 30Hz (3 steps), 60Hz (6 steps), and 120Hz (12 steps)
+        let r30 = run_decay(3, 0.10 / 3.0);
+        let r60 = run_decay(6, 0.10 / 6.0);
+        let r120 = run_decay(12, 0.10 / 12.0);
+        assert!(r30 > 0.01 && r30 < 0.10, "Unexpected decayed rotation: {}", r30);
+        assert!((r30 - r60).abs() < 1e-4, "30Hz={} vs 60Hz={}", r30, r60);
+        assert!((r60 - r120).abs() < 1e-4, "60Hz={} vs 120Hz={}", r60, r120);
+    }
 }

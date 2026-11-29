@@ -49,11 +49,11 @@ class TestM4AdversarialUiParity(unittest.TestCase):
         )
 
     def test_m4_html_alabaster_theme_defaults(self) -> None:
-        """Verify index.html and overlay.html launch with google_light (Alabaster) theme default."""
+        """Verify index.html launches with dark_glass and overlay.html launches with google_light theme default."""
         index_html = (DESKTOP_DIR / "renderer" / "index.html").read_text(encoding="utf-8")
         overlay_html = (DESKTOP_DIR / "renderer" / "overlay.html").read_text(encoding="utf-8")
 
-        self.assertIn('data-theme="google_light"', index_html, "index.html must default to google_light theme")
+        self.assertIn('data-theme="dark_glass"', index_html, "index.html must default to dark_glass theme")
         self.assertIn('data-theme="google_light"', overlay_html, "overlay.html must default to google_light theme")
 
     def test_m4_stage_component_mounted_in_wardrobe(self) -> None:

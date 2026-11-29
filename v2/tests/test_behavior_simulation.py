@@ -23,10 +23,10 @@ class TestLiveSwarmBehaviorSimulation(unittest.TestCase):
             root_id = bridge.call("engine.spawn_companion", {"shell_id": "antigravity", "x": 200.0, "y": gy})["companion_id"]
             c_contact = bridge.call("engine.spawn_companion", {"shell_id": "aria", "x": 240.0, "y": gy})["companion_id"]  # 40px <= 48
             c_near_lo = bridge.call("engine.spawn_companion", {"shell_id": "kaori", "x": 310.0, "y": gy})["companion_id"]  # 110px <= 160
-            c_near_hi = bridge.call("engine.spawn_companion", {"shell_id": "korra", "x": 350.0, "y": gy})["companion_id"]  # 150px <= 160
-            c_social = bridge.call("engine.spawn_companion", {"shell_id": "jinx", "x": 450.0, "y": gy})["companion_id"]  # 250px <= 320
-            c_periph = bridge.call("engine.spawn_companion", {"shell_id": "ekko", "x": 760.0, "y": gy})["companion_id"]  # 560px <= 640
-            c_beyond = bridge.call("engine.spawn_companion", {"shell_id": "vi", "x": 920.0, "y": gy})["companion_id"]  # 720px > 640
+            c_near_hi = bridge.call("engine.spawn_companion", {"shell_id": "elemental_champion", "x": 350.0, "y": gy})["companion_id"]  # 150px <= 160
+            c_social = bridge.call("engine.spawn_companion", {"shell_id": "loose_cannon", "x": 450.0, "y": gy})["companion_id"]  # 250px <= 320
+            c_periph = bridge.call("engine.spawn_companion", {"shell_id": "chronobreak_scout", "x": 760.0, "y": gy})["companion_id"]  # 560px <= 640
+            c_beyond = bridge.call("engine.spawn_companion", {"shell_id": "impact_brawler", "x": 920.0, "y": gy})["companion_id"]  # 720px > 640
 
             # Drop an item right at 220px (20px away) — items MUST NOT pollute companion foveated_neighbors!
             item_res = bridge.call("engine.spawn_item", {"item_type": "meat", "x": 220.0, "y": gy})
@@ -73,10 +73,10 @@ class TestLiveSwarmBehaviorSimulation(unittest.TestCase):
                 "expecto_patronum",
             )
             for idx, spell in enumerate(canonical_spells):
-                variant = "draco_24fps" if idx % 2 == 0 else "draco"
-                res = bridge.call("swarm.trigger_duel", {"action": spell, "draco_variant": variant})
+                variant_arg, expected_shell = ("female", "serpent_duelist") if idx % 2 == 0 else ("heiress", "serpent_heiress")
+                res = bridge.call("swarm.trigger_duel", {"action": spell, "draco_variant": variant_arg})
                 self.assertTrue(res["success"])
-                self.assertEqual(res["draco_variant"], variant)
+                self.assertEqual(res["draco_variant"], expected_shell)
                 self.assertTrue(res["duel"]["partner_action"])
                 self.assertTrue(res["duel"]["partner_dialogue"])
 
@@ -85,15 +85,15 @@ class TestLiveSwarmBehaviorSimulation(unittest.TestCase):
 
             seen_stages = []
             for _ in range(8):
-                st = bridge.call("swarm.advance_couple_stage", {"draco_variant": "draco_24fps"})
+                st = bridge.call("swarm.advance_couple_stage", {"draco_variant": "female"})
                 seen_stages.append(int(st["stage_index"]))
                 self.assertTrue(str(st["stage_name"]).strip())
             self.assertEqual(len(set(seen_stages)), 8, f"Expected 8 distinct couple stages, got {seen_stages}")
 
     def test_luffy_pairs_straw_hat_formations_and_bump_spring_recoil(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
-            for partner in ("zoro", "nami", "sanji"):
-                pair = bridge.call("swarm.spawn_luffy_pair", {"partner_id": partner})
+            for partner in ("triple_blade_wanderer", "weather_navigator", "flame_chef"):
+                pair = bridge.call("swarm.spawn_luffy_pair", {"partner_id": partner, "luffy_variant": "elastic_captain"})
                 self.assertTrue(pair["success"])
                 self.assertTrue(pair["luffy_dialogue"])
                 self.assertTrue(pair["partner_dialogue"])
@@ -101,7 +101,7 @@ class TestLiveSwarmBehaviorSimulation(unittest.TestCase):
             bad_partner = bridge.call_raw("swarm.spawn_luffy_pair", {"partner_id": "nonexistent_pirate"})
             self.assertEqual(bad_partner["error"]["code"], -32602)
 
-            bump = bridge.call("swarm.trigger_bump", {"shell_a": "luffy", "shell_b": "zoro"})
+            bump = bridge.call("swarm.trigger_bump", {"shell_a": "elastic_captain", "shell_b": "triple_blade_wanderer"})
             self.assertTrue(bump["bumped"])
             self.assertLess(float(bump["post_vx_a"]), 0.0)
             self.assertGreater(float(bump["post_vx_b"]), 0.0)
@@ -118,8 +118,8 @@ class TestLiveSwarmBehaviorSimulation(unittest.TestCase):
     def test_contested_foraging_scuffle_leaderboard_and_loser_recovery(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
             gy = 1016.0
-            c1 = bridge.call("engine.spawn_companion", {"shell_id": "luffy", "x": 495.0, "y": gy})["companion_id"]
-            c2 = bridge.call("engine.spawn_companion", {"shell_id": "zoro", "x": 505.0, "y": gy})["companion_id"]
+            c1 = bridge.call("engine.spawn_companion", {"shell_id": "elastic_captain", "x": 495.0, "y": gy})["companion_id"]
+            c2 = bridge.call("engine.spawn_companion", {"shell_id": "triple_blade_wanderer", "x": 505.0, "y": gy})["companion_id"]
             bridge.call("engine.spawn_item", {"item_type": "meat", "x": 500.0, "y": gy})
 
             for _ in range(90):
@@ -155,26 +155,26 @@ class TestLiveSwarmBehaviorSimulation(unittest.TestCase):
             self.assertIn("Aria", m_huge["rendered"])
 
             # Scoped (ai_id, human_user_id) names + personality prompt + custom rules across single/subset/all
-            bridge.call("swarm.set_character_name", {"ai_id": "draco_24fps", "human_user_id": "alex", "nickname": "Lady Emerald"})
-            bridge.call("swarm.set_character_name", {"ai_id": "draco_24fps", "human_user_id": "harry_p", "nickname": "Rival Malfoy"})
+            bridge.call("swarm.set_character_name", {"ai_id": "serpent_heiress", "human_user_id": "alex", "nickname": "Lady Emerald"})
+            bridge.call("swarm.set_character_name", {"ai_id": "serpent_heiress", "human_user_id": "scarlet_p", "nickname": "Rival Heiress"})
             bridge.call(
                 "swarm.set_personality",
-                {"shell_id": "draco_24fps", "personality_prompt": "Aristocratic Slytherin strategist.", "quote": "Silver precision."},
+                {"shell_id": "serpent_heiress", "personality_prompt": "Aristocratic astral strategist.", "quote": "Silver precision."},
             )
             for scope_cfg in (
                 {"id": "r_single", "name": "Single Wave", "scope": "single", "target_id": "aria", "trigger_tier": "Near", "play_action": "wave", "speak_text": "Hi!"},
-                {"id": "r_subset", "name": "Duo Spark", "scope": "subset", "subset_ids": ["harry", "draco_24fps"], "trigger_tier": "Contact", "play_action": "duel", "speak_text": "En garde!"},
+                {"id": "r_subset", "name": "Duo Spark", "scope": "subset", "subset_ids": ["scarlet_duelist", "serpent_heiress"], "trigger_tier": "Contact", "play_action": "duel", "speak_text": "En garde!"},
                 {"id": "r_all", "name": "Global Greet", "scope": "all", "trigger_tier": "Social", "play_action": "idle", "speak_text": "Hello neighbor!"},
             ):
                 bridge.call("swarm.add_custom_rule", scope_cfg)
 
             # Restart host_bridge and verify 100% disk persistence
             bridge.restart(no_default_spawn=True)
-            n_alex = bridge.call("swarm.get_character_name", {"ai_id": "draco_24fps", "human_user_id": "alex"})
-            n_harry = bridge.call("swarm.get_character_name", {"ai_id": "draco_24fps", "human_user_id": "harry_p"})
+            n_alex = bridge.call("swarm.get_character_name", {"ai_id": "serpent_heiress", "human_user_id": "alex"})
+            n_harry = bridge.call("swarm.get_character_name", {"ai_id": "serpent_heiress", "human_user_id": "scarlet_p"})
             self.assertEqual(n_alex["nickname"], "Lady Emerald")
-            self.assertEqual(n_harry["nickname"], "Rival Malfoy")
-            self.assertEqual(n_alex["personality_prompt"], "Aristocratic Slytherin strategist.")
+            self.assertEqual(n_harry["nickname"], "Rival Heiress")
+            self.assertEqual(n_alex["personality_prompt"], "Aristocratic astral strategist.")
             self.assertEqual(n_alex["quote"], "Silver precision.")
 
             sw_after = bridge.call("swarm.get_state", {})

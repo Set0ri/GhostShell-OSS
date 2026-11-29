@@ -171,12 +171,19 @@ class TestAnimationCreationPipelines(unittest.TestCase):
         )
         self.assertEqual(desktop_ids, sorted(CANONICAL_47_SHELL_IDS))
 
-        # Verify Android `engine/ShellCatalogData.kt` defines all 50 canonical shells
+        # Verify Android `engine/ShellCatalogData.kt` defines 50 unique ShellRecord entries + all 15 shared core OSS shells
         kt_cat = (
             GHOST_V2_ROOT / "apps" / "android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "engine" / "ShellCatalogData.kt"
         ).read_text(encoding="utf-8")
-        for sid in CANONICAL_47_SHELL_IDS:
-            self.assertIn(f'"{sid}"', kt_cat, f"Android ShellCatalogData.kt missing canonical shell '{sid}'")
+        android_shell_ids = re.findall(r'ShellRecord\("([^"]+)"', kt_cat)
+        self.assertEqual(len(android_shell_ids), 50, f"Expected 50 ShellRecord entries in ShellCatalogData.kt, got {len(android_shell_ids)}")
+        self.assertEqual(len(set(android_shell_ids)), 50, "Android ShellCatalogData.kt shell IDs must be unique")
+        for core_sid in (
+            "antigravity", "aria", "cosmic_singularity", "custom_holo_core", "cyra",
+            "ghostshell", "ghostshell_ghost", "ignis", "kaori", "knight",
+            "orbi_navy", "orbi_pink", "pip", "vesper", "viper",
+        ):
+            self.assertIn(f'"{core_sid}"', kt_cat, f"Android ShellCatalogData.kt missing core shell '{core_sid}'")
 
 
 class TestNativeHostBridgeCrossPlatformHostsAndApk(unittest.TestCase):
@@ -281,7 +288,7 @@ class TestNativeHostBridgeCrossPlatformHostsAndApk(unittest.TestCase):
         lines = [json.loads(line) for line in stdout.strip().splitlines() if line.strip()]
         self.assertEqual(len(lines), 3)
         self.assertEqual(len(lines[1]["result"]["tools"]), 15)
-        self.assertEqual(lines[2]["result"]["structuredContent"]["matched_count"], 3)
+        self.assertEqual(lines[2]["result"]["structuredContent"]["matched_count"], 1)
 
 
 if __name__ == "__main__":

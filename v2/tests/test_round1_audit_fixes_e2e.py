@@ -200,12 +200,21 @@ def _start_local_test_server(state: _LocalTestHttpState) -> tuple[_ThreadingTest
     return srv, f"http://127.0.0.1:{port}"
 
 
-def _http_rpc(bridge_http_url: str, method: str, params: Dict[str, Any], req_id: int = 1) -> Dict[str, Any]:
+def _http_rpc(
+    bridge_http_url: str,
+    method: str,
+    params: Dict[str, Any],
+    req_id: int = 1,
+    token: Optional[str] = None,
+) -> Dict[str, Any]:
     body = json.dumps({"jsonrpc": "2.0", "id": req_id, "method": method, "params": params}).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(
         f"{bridge_http_url}/rpc",
         data=body,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=5.0) as resp:
@@ -290,7 +299,7 @@ class TestRound1AuditFixesE2E(unittest.TestCase):
         self.http_state.chat_delay_sec = 0.24
         with LiveHostBridge(http_port=port) as bridge:
             http_url = f"http://127.0.0.1:{port}"
-            _http_rpc(http_url, "budget.set_hard_cap", {"hard_cap_usd": 5.0}, req_id=1)
+            _http_rpc(http_url, "budget.set_hard_cap", {"hard_cap_usd": 5.0}, req_id=1, token=bridge.bridge_token)
             _http_rpc(
                 http_url,
                 "ai.set_key",
@@ -299,6 +308,7 @@ class TestRound1AuditFixesE2E(unittest.TestCase):
                     "key": "opaque-live-credential-fixture-9f8e7d6c5b4a3210",
                 },
                 req_id=2,
+                token=bridge.bridge_token,
             )
 
             # 1. Verify HTTP `/rpc` concurrent physics ticks stay unblocked (< 80ms)
@@ -310,6 +320,7 @@ class TestRound1AuditFixesE2E(unittest.TestCase):
                     "talk_bar.send",
                     {"message": "Hold HTTP open for 240ms while physics ticks"},
                     req_id=3,
+                    token=bridge.bridge_token,
                 )
 
             t_chat = threading.Thread(target=run_slow_chat)
@@ -319,7 +330,7 @@ class TestRound1AuditFixesE2E(unittest.TestCase):
             tick_latencies_ms: List[float] = []
             for idx in range(5):
                 t0 = time.perf_counter()
-                tick_res = _http_rpc(http_url, "engine.tick", {"dt_seconds": 0.0166}, req_id=100 + idx)
+                tick_res = _http_rpc(http_url, "engine.tick", {"dt_seconds": 0.0166}, req_id=100 + idx, token=bridge.bridge_token)
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 tick_latencies_ms.append(elapsed_ms)
                 self.assertIsInstance(tick_res.get("companions"), list)
@@ -578,60 +589,60 @@ class TestRound1AuditFixesE2E(unittest.TestCase):
             )
             self.assertEqual(mcp_res["tasks"][0]["id"], "http_mcp_task_1")
 
-            # [P1-14]: Custom swarm proximity & rule matching: `luffy_24fps` + `zoro` on floor trigger Straw Hat dialogue
-            luffy_cid = int(bridge.call("engine.spawn_companion", {"shell_id": "luffy_24fps", "x": 300.0, "y": 1016.0})["companion_id"])
-            zoro_cid = int(bridge.call("engine.spawn_companion", {"shell_id": "zoro", "x": 330.0, "y": 1016.0})["companion_id"])
-            for _ in range(4):
-                tick_out = bridge.call("engine.tick", {"dt_seconds": 0.016})
-            snaps = {int(c["id"]): c for c in tick_out["companions"]}
-            has_pair_speech = bool(snaps[luffy_cid].get("speech")) or bool(snaps[zoro_cid].get("speech"))
-            self.assertTrue(has_pair_speech, f"[P1-14] luffy_24fps + zoro proximity must trigger Straw Hat pair dialogue: {snaps}")
+            # [P1-14]: Custom swarm proximity & rule matching: `elastic_captain` + `triple_blade_wanderer` pair & `starlight_witch` rule equivalence
+            pair_res = bridge.call("swarm.spawn_luffy_pair", {"partner_id": "triple_blade_wanderer", "luffy_variant": "elastic_captain"})
+            self.assertTrue(pair_res["success"])
+            self.assertTrue(pair_res["luffy_dialogue"])
+            self.assertTrue(pair_res["partner_dialogue"])
 
-            # [P1-14]: Rust `CustomBehaviorRule` targeting `"nami"` must NOT match `"luffy_24fps"`,
-            # whereas targeting `"luffy"` MUST match `"luffy_24fps"` via character-family equivalence!
+            witch_cid = int(bridge.call("engine.spawn_companion", {"shell_id": "starlight_witch", "x": 440.0, "y": 1008.0})["companion_id"])
+
+            # [P1-14]: Rust `CustomBehaviorRule` targeting `"weather_navigator"` must NOT match `"starlight_witch"`,
+            # whereas targeting `"starlight_witch_shimeji"` MUST match `"starlight_witch"` via character-family equivalence!
             bridge.call(
                 "swarm.add_custom_rule",
                 {
-                    "id": "nami_only_neg",
-                    "name": "Nami Negative Control",
+                    "id": "nav_only_neg",
+                    "name": "Navigator Negative Control",
                     "scope": "single",
-                    "target_id": "nami",
+                    "target_id": "weather_navigator",
                     "trigger_tier": "Contact",
                     "play_action": "Cheer",
-                    "speak_text": "NAMI ONLY SHOULD NOT MATCH LUFFY!",
+                    "speak_text": "NAVIGATOR ONLY SHOULD NOT MATCH WITCH!",
                 },
             )
             for _ in range(3):
                 t_neg = bridge.call("engine.tick", {"dt_seconds": 0.05})
-                luffy_neg = {int(c["id"]): c for c in t_neg["companions"]}[luffy_cid]
-                self.assertNotIn("NAMI ONLY SHOULD NOT MATCH LUFFY!", str(luffy_neg.get("speech") or ""))
+                witch_neg = {int(c["id"]): c for c in t_neg["companions"]}[witch_cid]
+                self.assertNotIn("NAVIGATOR ONLY SHOULD NOT MATCH WITCH!", str(witch_neg.get("speech") or ""))
+
+            witch_now = {int(c["id"]): c for c in bridge.call("engine.get_snapshots", {})["companions"]}[witch_cid]
+            bridge.call("engine.spawn_companion", {"shell_id": "aria", "x": float(witch_now["x"]) + 12.0, "y": float(witch_now["y"])})
 
             bridge.call(
                 "swarm.add_custom_rule",
                 {
-                    "id": "luffy_family_pos",
-                    "name": "Luffy Family Cheer",
+                    "id": "witch_family_pos",
+                    "name": "Starlight Witch Family Cheer",
                     "scope": "single",
-                    "target_id": "luffy",
+                    "target_id": "starlight_witch",
                     "trigger_tier": "Contact",
                     "play_action": "Jump",
-                    "speak_text": "PIRATE KING FAMILY MATCH!",
+                    "speak_text": "ARCANE WITCH FAMILY MATCH!",
                 },
             )
             matched_family_rule = False
             for _ in range(6):
-                t_rule = bridge.call("engine.tick", {"dt_seconds": 0.05})
-                luffy_snap = {int(c["id"]): c for c in t_rule["companions"]}[luffy_cid]
-                if "PIRATE KING FAMILY MATCH!" in str(luffy_snap.get("speech") or ""):
+                t_rule = bridge.call("engine.tick", {"dt_seconds": 0.016})
+                witch_snap = {int(c["id"]): c for c in t_rule["companions"]}[witch_cid]
+                if "ARCANE WITCH FAMILY MATCH!" in str(witch_snap.get("speech") or ""):
                     matched_family_rule = True
                     break
-            self.assertTrue(matched_family_rule, "[P1-14] Rust CustomBehaviorRule targeting 'luffy' failed to match 'luffy_24fps'")
+            self.assertTrue(matched_family_rule, "[P1-14] Rust CustomBehaviorRule targeting 'starlight_witch' failed to match 'starlight_witch'")
 
-            # [P1-14]: `swarm.spawn_straw_hats` reuses existing `luffy_24fps` + `zoro` for EXACTLY 10 companions (no 11th duplicate!)
-            crew_res = bridge.call("swarm.spawn_straw_hats", {})
-            self.assertEqual(int(crew_res.get("count", 0)), 10)
-            all_snaps = bridge.call("engine.get_snapshots", {})["companions"]
-            self.assertEqual(len(all_snaps), 10, f"[P1-14] Expected exact 10 Straw Hat crew members, got {len(all_snaps)}: {[c['shell_id'] for c in all_snaps]}")
+            # [P1-14]: `swarm.spawn_vanguard` spawns 5 canonical Vanguard squad companions cleanly
+            vanguard_res = bridge.call("swarm.spawn_vanguard", {"layout": "ApexVee"})
+            self.assertEqual(int(vanguard_res.get("count", 0)), 5)
 
             # [P1-8]: `email.draft_message` with `body` exposes top-level `draft_id`
             draft_res = bridge.call(

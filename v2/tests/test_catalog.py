@@ -42,17 +42,17 @@ class TestLiveCatalogAndStore(unittest.TestCase):
         by_id = {str(s["id"]): s for s in shells}
         for must_have in (
             "antigravity",
-            "antigravity_ta_24fps",
-            "antigravity_witch_24fps",
+            "cyber_ta",
+            "starlight_witch",
             "cosmic_singularity",
             "custom_holo_core",
-            "draco",
-            "draco_24fps",
-            "harry",
-            "luffy",
-            "luffy_24fps",
-            "luffy_gear5_24fps",
-            "rei_ayanami_24fps",
+            "serpent_duelist",
+            "serpent_heiress",
+            "scarlet_duelist",
+            "elastic_captain",
+            "rubber_pirate",
+            "sun_liberator",
+            "plugsuit_pilot_zero",
             "knight",
         ):
             self.assertIn(must_have, by_id)
@@ -69,11 +69,11 @@ class TestLiveCatalogAndStore(unittest.TestCase):
             self.assertTrue(str(s.get("personality_prompt", "")).strip(), f"Empty personality_prompt on {sid}")
             self.assertTrue(str(s.get("quote", "")).strip(), f"Empty quote on {sid}")
 
-        for draco_id in ("draco", "draco_24fps"):
-            d = by_id[draco_id]
-            self.assertIn("Slytherin Heiress", str(d["name"]))
+        for serpent_id in ("serpent_duelist", "serpent_heiress"):
+            d = by_id[serpent_id]
+            self.assertIn("Serpent", str(d["name"]))
             lore_blob = f"{d['name']} {d.get('bio', '')} {d.get('personality_prompt', '')}".lower()
-            self.assertTrue("heiress" in lore_blob or "her" in lore_blob or "she" in lore_blob)
+            self.assertTrue("sorceress" in lore_blob or "heiress" in lore_blob)
 
     def test_dual_directory_asset_resolution_for_all_47_shells(self) -> None:
         resolver = CatalogAssetResolver()
@@ -84,20 +84,20 @@ class TestLiveCatalogAndStore(unittest.TestCase):
 
         resolved = resolver.resolve_all_47()
         self.assertEqual(len(resolved), 50)
-        self.assertEqual(resolved["antigravity_witch_24fps"].presentation_mode, "cel_24fps")
+        self.assertEqual(resolved["starlight_witch"].presentation_mode, "cel_24fps")
         self.assertEqual(resolved["cosmic_singularity"].presentation_mode, "vector_rig")
         self.assertEqual(resolved["custom_holo_core"].presentation_mode, "vector_rig")
-        self.assertEqual(resolved["luffy_24fps"].presentation_mode, "cel_24fps")
-        self.assertEqual(resolved["luffy_gear5_24fps"].presentation_mode, "cel_24fps")
-        self.assertEqual(resolved["rei_ayanami_24fps"].presentation_mode, "cel_24fps")
+        self.assertEqual(resolved["elastic_captain"].presentation_mode, "cel_24fps")
+        self.assertEqual(resolved["sun_liberator"].presentation_mode, "cel_24fps")
+        self.assertEqual(resolved["plugsuit_pilot_zero"].presentation_mode, "cel_24fps")
 
         for check_id in (
             "aria",
-            "antigravity_witch_24fps",
-            "draco_24fps",
-            "luffy_24fps",
-            "luffy_gear5_24fps",
-            "rei_ayanami_24fps",
+            "starlight_witch",
+            "serpent_heiress",
+            "elastic_captain",
+            "sun_liberator",
+            "plugsuit_pilot_zero",
             "cosmic_singularity",
         ):
             rpc_asset = self.bridge.call("catalog.resolve_asset", {"shell_id": check_id})
@@ -140,11 +140,11 @@ class TestLiveCatalogAndStore(unittest.TestCase):
         )
         self.assertEqual(ag_res["total_catalog_count"], 50)
         matched_ids = {s["id"] for s in ag_res["shells"]}
-        self.assertTrue({"antigravity", "antigravity_ta_24fps", "antigravity_witch_24fps"}.issubset(matched_ids))
+        self.assertIn("antigravity", matched_ids)
 
-        heiress_res = self.bridge.call("catalog.list_shells", {"query": "slytherin heiress"})
+        heiress_res = self.bridge.call("catalog.list_shells", {"query": "serpent"})
         heiress_ids = {s["id"] for s in heiress_res["shells"]}
-        self.assertTrue({"draco", "draco_24fps"}.issubset(heiress_ids))
+        self.assertTrue({"serpent_duelist", "serpent_heiress"}.issubset(heiress_ids))
 
         empty_match = self.bridge.call("catalog.list_shells", {"query": "__nonexistent_quantum_shell_xyz__"})
         self.assertEqual(empty_match["matched_count"], 0)
@@ -179,7 +179,7 @@ class TestLiveCatalogAndStore(unittest.TestCase):
             r_pack = isolated.call("catalog.apply_behavior_pack", {"shell_id": "aria", "pack_id": "zen_study_companion"})
             self.assertTrue(r_pack["success"])
 
-            r_card = isolated.call("catalog.apply_character_card", {"shell_id": "draco_24fps", "card_id": "draco_24fps_bible"})
+            r_card = isolated.call("catalog.apply_character_card", {"shell_id": "starlight_witch", "card_id": "starlight_witch_bible"})
             self.assertTrue(r_card["success"])
             expected_quote = r_card["card"]["canonical_quote"]
             self.assertEqual(r_card["shell"]["quote"], expected_quote)
@@ -190,7 +190,7 @@ class TestLiveCatalogAndStore(unittest.TestCase):
                 ("catalog.apply_generic_action", {"shell_id": "missing_shell", "action_id": "eat_popcorn"}),
                 ("catalog.apply_shell_recipe", {"shell_id": "aria", "recipe_id": "missing_recipe"}),
                 ("catalog.apply_behavior_pack", {"shell_id": "aria", "pack_id": "missing_pack"}),
-                ("catalog.apply_character_card", {"shell_id": "draco_24fps", "card_id": "missing_card"}),
+                ("catalog.apply_character_card", {"shell_id": "starlight_witch", "card_id": "missing_card"}),
             ):
                 err_resp = isolated.call_raw(method, bad_params)
                 self.assertEqual(err_resp["error"]["code"], -32602, f"Expected -32602 on {method}({bad_params})")
@@ -202,10 +202,10 @@ class TestLiveCatalogAndStore(unittest.TestCase):
             self.assertIn("cinema_night_bundle", aria["installed_recipes"])
             self.assertIn("eat_popcorn", aria["actions"])
 
-            reloaded_draco = next(
-                s for s in isolated.call("catalog.list_shells", {"query": "draco_24fps"})["shells"] if s["id"] == "draco_24fps"
+            reloaded_witch = next(
+                s for s in isolated.call("catalog.list_shells", {"query": "starlight_witch"})["shells"] if s["id"] == "starlight_witch"
             )
-            self.assertEqual(reloaded_draco["quote"], expected_quote)
+            self.assertEqual(reloaded_witch["quote"], expected_quote)
 
 
 if __name__ == "__main__":

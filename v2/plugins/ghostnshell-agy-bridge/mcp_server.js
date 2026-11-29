@@ -29,27 +29,27 @@ const os = require('os');
 const path = require('path');
 
 const CANONICAL_SHELLS = [
-  'antigravity', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'aria', 'brook', 'caitlyn', 'chopper',
-  'cosmic_singularity', 'custom_holo_core', 'cyra', 'draco', 'draco_24fps',
-  'ekko', 'franky', 'ghostshell', 'ghostshell_ghost', 'gojo', 'harry', 'hinata', 'hot_ta', 'ignis', 'jennie',
-  'jinbe', 'jinx', 'kaori', 'knight', 'korra', 'law', 'lisa', 'luffy',
-  'luffy_24fps', 'luffy_gear5_24fps', 'mel', 'menhera', 'nami', 'nezuko',
-  'orbi_navy', 'orbi_pink', 'pip', 'rei_ayanami_24fps', 'robin',
-  'roz', 'sanji', 'sora', 'usopp', 'vesper',
-  'vi', 'viper', 'zerotwo', 'zoro',
+  'antigravity', 'aria', 'bamboo_guardian', 'candy_reindeer', 'chronobreak_scout',
+  'cola_cyborg', 'cosmic_singularity', 'cozy_hoodie_chibi', 'custom_holo_core', 'cyber_ta',
+  'cyra', 'elastic_captain', 'elemental_champion', 'flame_chef', 'flora_archaeologist',
+  'forest_automaton', 'ghostshell', 'ghostshell_ghost', 'gilded_stateswoman', 'hex_sheriff',
+  'horned_darling', 'ignis', 'impact_brawler', 'kaori', 'key_wanderer',
+  'knight', 'lavender_fist', 'limitless_sorcerer', 'loose_cannon', 'mentor_ta',
+  'ocean_paladin', 'orbi_navy', 'orbi_pink', 'pip', 'plugsuit_pilot_zero',
+  'rubber_pirate', 'ruby_idol', 'scarlet_duelist', 'serpent_duelist', 'serpent_heiress',
+  'slingshot_inventor', 'soul_bard', 'spatial_surgeon', 'spotlight_dancer', 'starlight_witch',
+  'sun_liberator', 'triple_blade_wanderer', 'vesper', 'viper', 'weather_navigator',
 ];
 
 const DEFAULT_NAMES = {
   antigravity: 'Antigravity',
-  antigravity_ta_24fps: 'Antigravity Cyber TA 24fps (Tsundere Sensei)',
-  antigravity_witch_24fps: 'Antigravity Witch 24fps (Arcane Sorceress)',
-  draco: 'Draco Malfoy (Slytherin Heiress)',
-  draco_24fps: 'Draco Malfoy 24fps (Slytherin Heiress)',
-  harry: 'Harry Potter',
-  luffy: 'Monkey D. Luffy',
-  luffy_24fps: 'Monkey D. Luffy 24fps (Straw Hat Captain)',
-  luffy_gear5_24fps: 'Monkey D. Luffy Gear 5 24fps (Sun God Nika)',
-  rei_ayanami_24fps: 'Rei Ayanami 24fps (First Child)',
+  cyber_ta: 'Cyber TA (Tsundere Sensei)',
+  starlight_witch: 'Starlight Witch (Arcane Sorceress)',
+  serpent_duelist: 'Serpent Duelist (Rival Prodigy)',
+  serpent_heiress: 'Serpent Heiress (24fps Edition)',
+  elastic_captain: 'Elastic Captain (24fps Edition)',
+  sun_liberator: 'Sun Liberator (24fps Zenith)',
+  plugsuit_pilot_zero: 'Plugsuit Pilot Zero (24fps Edition)',
   cosmic_singularity: 'Cosmic Singularity',
   custom_holo_core: 'Uploaded Holo-Core',
 };
@@ -284,16 +284,22 @@ function callLiveHostBridge(method, params, relayCache, retryCount = 1) {
       resolve(envelope);
     };
 
+    const bridgeToken = String(process.env.GHOSTSHELL_BRIDGE_TOKEN || '').trim();
+    const headers = {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(body),
+    };
+    if (bridgeToken) {
+      headers['Authorization'] = `Bearer ${bridgeToken}`;
+    }
+
     const req = http.request(
       {
         hostname: '127.0.0.1',
         port,
         path: '/rpc',
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(body),
-        },
+        headers,
         timeout: liveTimeoutMs,
       },
       (res) => {

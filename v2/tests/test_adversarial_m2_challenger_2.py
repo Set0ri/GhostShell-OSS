@@ -265,13 +265,13 @@ class TestServerJsProxyAndAssetTraversal(unittest.TestCase):
                 pass
 
     def test_workbench_status_endpoint(self) -> None:
-        """Checks /api/workbench/status returns expected M2 structure."""
+        """Checks /api/workbench/status returns expected milestone structure."""
         url = f"http://127.0.0.1:{self.server_port}/api/workbench/status"
         with urllib.request.urlopen(url, timeout=3.0) as resp:
             self.assertEqual(resp.status, 200)
             data = json.loads(resp.read().decode("utf-8"))
             self.assertTrue(data.get("ok"))
-            self.assertEqual(data["data"]["milestone"], "M2")
+            self.assertIn(data["data"]["milestone"], ("M2", "M6"))
             self.assertIn("m2_anim_studio", data["data"]["available_panels"])
 
     def test_server_rpc_proxy_execution(self) -> None:

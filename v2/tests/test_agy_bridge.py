@@ -51,9 +51,10 @@ class TestLiveAntigravityMcpBridge(unittest.TestCase):
             env = {
                 "GHOSTNSHELL_PORT": str(port),
                 "GHOSTNSHELL_DATA_DIR": str(bridge.data_dir),
+                "GHOSTSHELL_BRIDGE_TOKEN": bridge.bridge_token or "",
             }
 
-            # 1. Initialize, list all 15 tools, spawn draco_24fps, acquire lease for agy_alpha
+            # 1. Initialize, list all 15 tools, spawn serpent_heiress, acquire lease for agy_alpha
             batch_1 = run_mcp_stdio_batch(
                 [
                     {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
@@ -63,31 +64,31 @@ class TestLiveAntigravityMcpBridge(unittest.TestCase):
                         "jsonrpc": "2.0",
                         "id": 3,
                         "method": "tools/call",
-                        "params": {"name": "shell_spawn", "arguments": {"shell_id": "draco_24fps", "x": 420.0, "y": 1080.0}},
+                        "params": {"name": "shell_spawn", "arguments": {"shell_id": "serpent_heiress", "x": 420.0, "y": 1080.0}},
                     },
                     {
                         "jsonrpc": "2.0",
                         "id": 4,
                         "method": "tools/call",
-                        "params": {"name": "shell_takeover", "arguments": {"shell_id": "draco_24fps", "session_id": "agy_alpha", "ttl_seconds": 45}},
+                        "params": {"name": "shell_takeover", "arguments": {"shell_id": "serpent_heiress", "session_id": "agy_alpha", "ttl_seconds": 45}},
                     },
                     {
                         "jsonrpc": "2.0",
                         "id": 5,
                         "method": "tools/call",
-                        "params": {"name": "shell_speak", "arguments": {"shell_id": "draco_24fps", "session_id": "agy_alpha", "message": "Slytherin command online."}},
+                        "params": {"name": "shell_speak", "arguments": {"shell_id": "serpent_heiress", "session_id": "agy_alpha", "message": "Serpent command online."}},
                     },
                     {
                         "jsonrpc": "2.0",
                         "id": 6,
                         "method": "tools/call",
-                        "params": {"name": "shell_move", "arguments": {"shell_id": "draco_24fps", "session_id": "agy_alpha", "target_x": 680.0, "target_y": 1080.0}},
+                        "params": {"name": "shell_move", "arguments": {"shell_id": "serpent_heiress", "session_id": "agy_alpha", "target_x": 680.0, "target_y": 1080.0}},
                     },
                     {
                         "jsonrpc": "2.0",
                         "id": 7,
                         "method": "tools/call",
-                        "params": {"name": "shell_act", "arguments": {"shell_id": "draco_24fps", "session_id": "agy_alpha", "action_name": "eat_popcorn"}},
+                        "params": {"name": "shell_act", "arguments": {"shell_id": "serpent_heiress", "session_id": "agy_alpha", "action_name": "eat_popcorn"}},
                     },
                 ],
                 extra_env=env,
@@ -110,7 +111,7 @@ class TestLiveAntigravityMcpBridge(unittest.TestCase):
 
             # Verify live host_bridge state actually moved, acted, & spoke!
             live_comp = next(c for c in bridge.call("engine.get_snapshots", {})["companions"] if c["id"] == cid)
-            self.assertIn("Slytherin command online.", str(live_comp["active_speech"]))
+            self.assertIn("Serpent command online.", str(live_comp["active_speech"]))
             self.assertEqual(live_comp["active_action"], "eat_popcorn")
 
             # 2. Rival session `agy_intruder` MUST be rejected while `agy_alpha` holds lease
@@ -120,7 +121,7 @@ class TestLiveAntigravityMcpBridge(unittest.TestCase):
                         "jsonrpc": "2.0",
                         "id": 10,
                         "method": "tools/call",
-                        "params": {"name": "shell_move", "arguments": {"shell_id": "draco_24fps", "session_id": "agy_intruder", "target_x": 100.0, "target_y": 1080.0}},
+                        "params": {"name": "shell_move", "arguments": {"shell_id": "serpent_heiress", "session_id": "agy_intruder", "target_x": 100.0, "target_y": 1080.0}},
                     }
                 ],
                 extra_env=env,
@@ -135,7 +136,7 @@ class TestLiveAntigravityMcpBridge(unittest.TestCase):
 
             during_grab = bridge.call_raw(
                 "mcp.inbound_execute",
-                {"tool": "shell_move", "params": {"shell_id": "draco_24fps", "agent_id": "agy_alpha", "target_x": 200.0, "target_y": 1080.0}},
+                {"tool": "shell_move", "params": {"shell_id": "serpent_heiress", "agent_id": "agy_alpha", "target_x": 200.0, "target_y": 1080.0}},
             )
             self.assertFalse(during_grab["result"]["success"])
             self.assertIn("user grab", str(during_grab["result"]["error"]).lower())
@@ -150,13 +151,13 @@ class TestLiveAntigravityMcpBridge(unittest.TestCase):
                         "jsonrpc": "2.0",
                         "id": 20,
                         "method": "tools/call",
-                        "params": {"name": "shell_set_name", "arguments": {"shell_id": "draco_24fps", "human_user_id": "alex", "name": "Duchess Malfoy"}},
+                        "params": {"name": "shell_set_name", "arguments": {"shell_id": "serpent_heiress", "human_user_id": "alex", "name": "Duchess Vespera"}},
                     },
                     {
                         "jsonrpc": "2.0",
                         "id": 21,
                         "method": "tools/call",
-                        "params": {"name": "shell_get_name", "arguments": {"shell_id": "draco_24fps", "human_user_id": "alex"}},
+                        "params": {"name": "shell_get_name", "arguments": {"shell_id": "serpent_heiress", "human_user_id": "alex"}},
                     },
                     {
                         "jsonrpc": "2.0",
@@ -168,7 +169,7 @@ class TestLiveAntigravityMcpBridge(unittest.TestCase):
                         "jsonrpc": "2.0",
                         "id": 23,
                         "method": "tools/call",
-                        "params": {"name": "checkpoint_save", "arguments": {"milestone": "M9-E2E", "active_tasks": ["draco_24fps"]}},
+                        "params": {"name": "checkpoint_save", "arguments": {"milestone": "M9-E2E", "active_tasks": ["serpent_heiress"]}},
                     },
                     {"jsonrpc": "2.0", "id": 24, "method": "tools/call", "params": {"name": "checkpoint_status", "arguments": {}}},
                     {"jsonrpc": "2.0", "id": 25, "method": "tools/call", "params": {"name": "checkpoint_resume", "arguments": {}}},
@@ -176,18 +177,18 @@ class TestLiveAntigravityMcpBridge(unittest.TestCase):
                         "jsonrpc": "2.0",
                         "id": 26,
                         "method": "tools/call",
-                        "params": {"name": "shell_release", "arguments": {"shell_id": "draco_24fps", "session_id": "agy_alpha"}},
+                        "params": {"name": "shell_release", "arguments": {"shell_id": "serpent_heiress", "session_id": "agy_alpha"}},
                     },
                     {
                         "jsonrpc": "2.0",
                         "id": 27,
                         "method": "tools/call",
-                        "params": {"name": "shell_despawn", "arguments": {"shell_id": "draco_24fps", "companion_id": str(cid)}},
+                        "params": {"name": "shell_despawn", "arguments": {"shell_id": "serpent_heiress", "companion_id": str(cid)}},
                     },
                 ],
                 extra_env=env_cp,
             )
-            self.assertEqual(batch_2[1]["result"]["structuredContent"]["nickname"], "Duchess Malfoy")
+            self.assertEqual(batch_2[1]["result"]["structuredContent"]["nickname"], "Duchess Vespera")
             self.assertTrue(batch_2[2]["result"]["structuredContent"]["success"])
             self.assertTrue(batch_2[3]["result"]["structuredContent"]["success"])
             self.assertGreaterEqual(int(batch_2[4]["result"]["structuredContent"]["checkpoint_seq"]), 1)

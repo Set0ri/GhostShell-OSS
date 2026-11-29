@@ -63,15 +63,17 @@ impl ShellRegistry {
         };
         registry.populate_canonical_50();
 
-        // Check for local imported packs in standard candidate paths
-        for cand in [
-            PathBuf::from("packs/local_imported"),
-            PathBuf::from("../packs/local_imported"),
-            PathBuf::from("../../packs/local_imported"),
-        ] {
-            if cand.is_dir() {
-                registry.mount_local_imported_packs(&cand);
-                break;
+        // Check for local imported packs unless tests opt into isolated canonical catalog
+        if std::env::var("GHOSTNSHELL_NO_LOCAL_PACKS").as_deref() != Ok("1") {
+            for cand in [
+                PathBuf::from("packs/local_imported"),
+                PathBuf::from("../packs/local_imported"),
+                PathBuf::from("../../packs/local_imported"),
+            ] {
+                if cand.is_dir() {
+                    registry.mount_local_imported_packs(&cand);
+                    break;
+                }
             }
         }
 
