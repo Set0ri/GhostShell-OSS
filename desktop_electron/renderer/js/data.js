@@ -6,15 +6,15 @@
 const PASTEL_CARD_THEMES = {
   luffy_shimeji: { bg: '#FEF3C7', circle: '#FDE68A', text: '#78350F' },
   toko_shimeji: { bg: '#F3E8FF', circle: '#E9D5FF', text: '#581C87' },
-  knight_shimeji: { bg: '#E0F2FE', circle: '#BAE6FD', text: '#075985' },
-  knight: { bg: '#E0F2FE', circle: '#BAE6FD', text: '#075985' },
-  retro_knight: { bg: '#E0F2FE', circle: '#BAE6FD', text: '#075985' },
+  cosmic_singularity_shimeji: { bg: '#EDE9FE', circle: '#DDD6FE', text: '#4C1D95' },
+  cosmic_singularity: { bg: '#EDE9FE', circle: '#DDD6FE', text: '#4C1D95' },
+  custom_holo_core_shimeji: { bg: '#ECFEFF', circle: '#CFFAFE', text: '#155E75' },
+  custom_holo_core: { bg: '#ECFEFF', circle: '#CFFAFE', text: '#155E75' },
   gojo_shimeji: { bg: '#EDE9FE', circle: '#DDD6FE', text: '#4C1D95' },
   zero_two_shimeji: { bg: '#FFE4E6', circle: '#FECDD3', text: '#881337' },
   jennie_shimeji: { bg: '#FCE7F3', circle: '#FBCFE8', text: '#831843' },
   lisa_shimeji: { bg: '#FFE4E6', circle: '#FECDD3', text: '#881337' },
   sora_shimeji: { bg: '#E0F2FE', circle: '#BAE6FD', text: '#075985' },
-  pip_shimeji: { bg: '#DCFCE7', circle: '#BBF7D0', text: '#14532D' },
   chopper_shimeji: { bg: '#FCE7F3', circle: '#FBCFE8', text: '#831843' },
   zoro_shimeji: { bg: '#DCFCE7', circle: '#BBF7D0', text: '#14532D' },
   nami_shimeji: { bg: '#FFEDD5', circle: '#FED7AA', text: '#7C2D12' },
@@ -281,18 +281,6 @@ const COMPANIONS = [
     bio: "Keyblade wielder bridging across worlds. Unstoppable light, heart connection, and whimsical hops."
   },
   {
-    id: 'pip_shimeji',
-    name: 'Pip the Slime',
-    shortName: 'Pip',
-    category: 'Mascots & Cyber',
-    deploy_count: '43.8k',
-    special_action_name: 'Squish Hop',
-    assetDir: 'pip',
-    avatar: '../../assets/characters/pip/idle.png',
-    quote: "Bloop bloop! Happy to squish along! 🍃",
-    bio: "Chubby green woodland slime mascot. Gelatinous physics, bouncy squash & stretch, and cheerful chirps."
-  },
-  {
     id: 'roz_shimeji',
     name: 'Roz Wild DJ',
     shortName: 'Roz',
@@ -353,18 +341,6 @@ const COMPANIONS = [
     bio: "Main dancer icon. High-octane choreography, runway swagger, and infectious charisma."
   },
   {
-    id: 'knight_shimeji',
-    name: 'Vector Knight',
-    shortName: 'Knight',
-    category: 'Procedural Vector',
-    deploy_count: '33.2k',
-    special_action_name: 'Shield Guard',
-    assetDir: 'knight',
-    avatar: '../../assets/characters/knight/idle.gif',
-    quote: "Honor and valor guard this desktop realm! 🛡️",
-    bio: "Procedural vector geometric knight. High-precision 24 FPS supersampled curves, gleaming halberd, and Aegis kite shield."
-  },
-  {
     id: 'antigravity_shimeji',
     name: 'Antigravity Orb',
     shortName: 'Antigravity',
@@ -375,6 +351,30 @@ const COMPANIONS = [
     avatar: '../../assets/characters/antigravity/idle.png',
     quote: "Zero g parameters verified. Hovering stable. 🌌",
     bio: "Zero-gravity singularity agent. Floats friction-free with particle ripples and cosmic glow."
+  },
+  {
+    id: 'cosmic_singularity_shimeji',
+    name: 'Cosmic Singularity',
+    shortName: 'Singularity',
+    category: 'Procedural Vector',
+    deploy_count: '88.4k',
+    special_action_name: 'Orbital Event Horizon',
+    assetDir: 'cosmic_singularity',
+    avatar: '../../assets/characters/cosmic_singularity/idle.gif',
+    quote: "Event horizon stable. Ready to orchestrate in zero gravity.",
+    bio: "Procedural vector singularity core with orbiting gravitational rings and reactive particle jets."
+  },
+  {
+    id: 'custom_holo_core_shimeji',
+    name: 'Custom Holo-Core',
+    shortName: 'Holo-Core',
+    category: 'Procedural Vector',
+    deploy_count: '64.2k',
+    special_action_name: 'Prism Matrix Sync',
+    assetDir: 'custom_holo_core',
+    avatar: '../../assets/characters/custom_holo_core/idle.gif',
+    quote: "Holographic lattice synchronized. Standing by for desktop synthesis.",
+    bio: "Adaptive holographic procedural rig with crystalline facets and fluid spectral motion."
   },
   {
     id: 'ghostshell_shimeji',
@@ -512,18 +512,6 @@ const EXTENDED_COMPANIONS = [
     avatar: '../../assets/characters/orbi_navy/idle.gif',
     quote: "Beep boop! Stellar navigation online and snow flurries ready! ❄️🌌",
     bio: "Midnight navy cybernetic orb companion. Smooth hovering dynamics, responsive landing squash, emotional tear drops, and celebratory snow day flurries."
-  },
-  {
-    id: 'hot_ta_shimeji',
-    name: 'Hot TA (Code Mentor)',
-    shortName: 'Hot TA',
-    category: 'AI Assistant',
-    deploy_count: '42.8k',
-    special_action_name: 'Code Review',
-    assetDir: 'hot_ta',
-    avatar: '../../assets/characters/mentor_ta/preview.png',
-    quote: "Let's review that pull request! LGTM with sparkles! ✨",
-    bio: "The brilliant chic Teaching Assistant & code mentor. Equipped with chic glasses, navy blazer, and interactive holographic code review tablet."
   },
   {
     id: 'ekko_shimeji',
@@ -1017,9 +1005,9 @@ const SHIME_FRAME_ASSET_DIRS = new Set((() => {
 const findShell = findCompanion;
 
 const SHIPPED_CORE_ASSET_DIRS = new Set([
-  'antigravity', 'cyber_ta', 'starlight_witch', 'mentor_ta', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'aria', 'cyra',
-  'ghostshell', 'ghostshell_ghost', 'hot_ta', 'ignis', 'kaori', 'knight',
-  'orbi_navy', 'orbi_pink', 'pip', 'vesper', 'viper'
+  'antigravity', 'aria', 'cosmic_singularity', 'custom_holo_core', 'cyber_ta',
+  'cyra', 'ghostshell', 'ghostshell_ghost', 'ignis', 'kaori', 'orbi_navy',
+  'orbi_pink', 'starlight_witch', 'vesper', 'viper'
 ]);
 
 const AVAILABLE_ASSET_DIRS = new Set((() => {
@@ -1029,7 +1017,7 @@ const AVAILABLE_ASSET_DIRS = new Set((() => {
       const path = require('path');
       const repoRoot = path.join(__dirname, '..', '..', '..');
       const found = new Set(SHIPPED_CORE_ASSET_DIRS);
-      for (const rel of ['assets/characters', 'packs', 'packs/local_imported']) {
+      for (const rel of ['assets/characters', 'packs/installed', 'packs/local_imported']) {
         const root = path.join(repoRoot, rel);
         if (fs.existsSync(root)) {
           for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
@@ -1042,6 +1030,133 @@ const AVAILABLE_ASSET_DIRS = new Set((() => {
   }
   return Array.from(SHIPPED_CORE_ASSET_DIRS);
 })());
+
+const INSTALLED_PACK_DIRS = new Set((() => {
+  if (typeof require === 'function' && typeof __dirname === 'string') {
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      const repoRoot = path.join(__dirname, '..', '..', '..');
+      const found = new Set();
+      for (const rel of ['packs/installed', 'packs/local_imported']) {
+        const root = path.join(repoRoot, rel);
+        if (fs.existsSync(root)) {
+          for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+            if (entry.isDirectory()) found.add(entry.name.toLowerCase());
+          }
+        }
+      }
+      return Array.from(found);
+    } catch (_) {}
+  }
+  return [];
+})());
+
+function setInstalledPackDirs(dirs) {
+  INSTALLED_PACK_DIRS.clear();
+  if (Array.isArray(dirs)) {
+    for (const raw of dirs) {
+      const d = String(raw || '').trim().toLowerCase();
+      if (d) {
+        INSTALLED_PACK_DIRS.add(d);
+        AVAILABLE_ASSET_DIRS.add(d);
+      }
+    }
+  }
+}
+
+function markPackInstalled(slug) {
+  const d = String(slug || '').trim().toLowerCase();
+  if (!d) return;
+  INSTALLED_PACK_DIRS.add(d);
+  AVAILABLE_ASSET_DIRS.add(d);
+}
+
+function getShellAssetBasePath(shellOrDir) {
+  const isObj = shellOrDir && typeof shellOrDir === 'object';
+  const rawDir = isObj ? (shellOrDir.storeSlug || shellOrDir.assetDir || '') : String(shellOrDir || '');
+  const normDir = resolvePhysicalCharDir(rawDir);
+  if (normDir && INSTALLED_PACK_DIRS.has(normDir)) {
+    return `../../packs/installed/${normDir}`;
+  }
+  if (rawDir && INSTALLED_PACK_DIRS.has(String(rawDir).toLowerCase())) {
+    return `../../packs/installed/${String(rawDir).toLowerCase()}`;
+  }
+  if (isObj && shellOrDir.isModularPack && !isCompanionAssetAvailable(shellOrDir)) {
+    const slug = String(shellOrDir.storeSlug || normDir || 'ghostshell').toLowerCase();
+    return `../../assets/store_previews/${slug}`;
+  }
+  return `../../assets/characters/${normDir || 'ghostshell'}`;
+}
+
+function registerModularShellCatalog(shells) {
+  if (!Array.isArray(shells) || shells.length === 0) return 0;
+  let added = 0;
+  for (const mod of shells) {
+    if (!mod || !mod.slug) continue;
+    const slug = String(mod.slug).trim().toLowerCase();
+    const id = mod.id || `${slug}_shimeji`;
+    const isInstalled = Boolean(mod.installed || INSTALLED_PACK_DIRS.has(slug));
+    if (isInstalled) markPackInstalled(slug);
+    const baseAvatar = isInstalled
+      ? `../../packs/installed/${slug}/idle.gif`
+      : `../../assets/store_previews/${slug}/idle.gif`;
+    if (mod.palette && mod.palette.bg) {
+      PASTEL_CARD_THEMES[id] = {
+        bg: mod.palette.bg,
+        circle: mod.palette.accent || mod.palette.bg,
+        text: mod.palette.text || '#1E293B'
+      };
+    }
+    const existing = ALL_COMPANIONS.find(c => c.id === id || (c.storeSlug && c.storeSlug === slug));
+    if (existing) {
+      existing.isModularPack = true;
+      existing.storeSlug = slug;
+      existing.downloadUrl = mod.downloadUrl || existing.downloadUrl;
+      existing.sha256 = mod.sha256 || existing.sha256;
+      existing.sizeBytes = mod.sizeBytes || existing.sizeBytes;
+      existing.avatar = baseAvatar;
+      continue;
+    }
+    const entry = {
+      id,
+      name: mod.name || slug,
+      shortName: mod.shortName || mod.name || slug,
+      category: mod.category || 'Modular Packs',
+      deploy_count: mod.deploy_count || '120.0k',
+      deployCountNum: parseDeployCount(mod.deploy_count || '120.0k'),
+      publishedMs: FEED_ANCHOR_EPOCH_MS - 14 * 86400000,
+      special_action_name: mod.specialActionName || 'Special',
+      assetDir: slug,
+      storeSlug: slug,
+      fps: mod.fps || 24,
+      isModularPack: true,
+      downloadUrl: mod.downloadUrl || '',
+      sha256: mod.sha256 || '',
+      sizeBytes: mod.sizeBytes || 0,
+      avatar: baseAvatar,
+      quote: mod.quote || 'Ready beside you.',
+      bio: mod.bio || 'Downloadable GhostShell modular companion pack.'
+    };
+    ALL_COMPANIONS.push(entry);
+    added++;
+  }
+  return added;
+}
+
+if (typeof require === 'function' && typeof __dirname === 'string') {
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const regPath = path.join(__dirname, '..', '..', '..', 'assets', 'store_previews', 'registry.json');
+    if (fs.existsSync(regPath)) {
+      const reg = JSON.parse(fs.readFileSync(regPath, 'utf8'));
+      if (reg && Array.isArray(reg.shells)) {
+        registerModularShellCatalog(reg.shells);
+      }
+    }
+  } catch (_) {}
+}
 
 function isCompanionAssetAvailable(shellOrId) {
   const shell = (shellOrId && typeof shellOrId === 'object') ? shellOrId : findCompanion(shellOrId);
@@ -1193,6 +1308,32 @@ function getStripFrameCount(assetDirOrShell, actionOrUrl) {
     return 12;
   }
   return 24;
+}
+
+const CLIMB_FACES_RIGHT_ASSET_DIRS = new Set([
+  'cyber_ta',
+  'antigravity_ta_24fps'
+]);
+
+/**
+ * Computes horizontal CSS scaleX flip for a sprite frame.
+ * Most sprites natively face left (scaleX = isFacingRight ? -1 : 1),
+ * except climb strips whose native artwork faces right (cyber_ta).
+ */
+function getSpriteFacingScaleX(assetDir, state, isFacingRight, isMultiCharVignette = false) {
+  if (isMultiCharVignette) return 1;
+  const normDir = String(assetDir || '').toLowerCase().trim();
+  const normState = String(state || '').toLowerCase().trim();
+  const facingRight = Boolean(isFacingRight);
+  const isClimbState = (
+    normState === 'climb' ||
+    normState === 'climbing_wall' ||
+    normState === '6'
+  );
+  if (isClimbState && CLIMB_FACES_RIGHT_ASSET_DIRS.has(normDir)) {
+    return facingRight ? 1 : -1;
+  }
+  return facingRight ? -1 : 1;
 }
 
 // ============================================================================
@@ -1357,15 +1498,21 @@ function getStaticRestSpriteInfo(shell, assetRoot = ASSET_REL_ROOT) {
   if (!shell || !shell.assetDir) {
     return { url: `${assetRoot}/ghostshell/shime1.png`, needsCanvasFreeze: false };
   }
+  const basePath = (assetRoot === ASSET_REL_ROOT)
+    ? getShellAssetBasePath(shell)
+    : `${assetRoot}/${resolvePhysicalCharDir(shell.assetDir)}`;
   const dir = resolvePhysicalCharDir(shell.assetDir);
+  if (shell.isModularPack && !isCompanionAssetAvailable(shell)) {
+    return { url: `${basePath}/preview.png`, needsCanvasFreeze: false };
+  }
   if (hasShimeFrames(dir)) {
-    return { url: `${assetRoot}/${dir}/shime1.png`, needsCanvasFreeze: false };
+    return { url: `${basePath}/shime1.png`, needsCanvasFreeze: false };
   }
   if (dir === 'aria') {
-    return { url: `${assetRoot}/aria/preview.png`, needsCanvasFreeze: false };
+    return { url: `${basePath}/preview.png`, needsCanvasFreeze: false };
   }
-  const rawAvatar = shell.avatar || `${assetRoot}/${dir}/idle.gif`;
-  const resolvedUrl = rawAvatar.includes('/') ? rawAvatar : `${assetRoot}/${dir}/${rawAvatar}`;
+  const rawAvatar = shell.avatar || `${basePath}/idle.gif`;
+  const resolvedUrl = rawAvatar.includes('/') ? rawAvatar : `${basePath}/${rawAvatar}`;
   return {
     url: resolvedUrl,
     needsCanvasFreeze: resolvedUrl.toLowerCase().endsWith('.gif')
@@ -1383,11 +1530,24 @@ function getHoverIdleSpriteInfo(shell, assetRoot = ASSET_REL_ROOT) {
       is8FpsStrip: false
     };
   }
+  const basePath = (assetRoot === ASSET_REL_ROOT)
+    ? getShellAssetBasePath(shell)
+    : `${assetRoot}/${resolvePhysicalCharDir(shell.assetDir)}`;
   const dir = resolvePhysicalCharDir(shell.assetDir);
+  if (shell.isModularPack && !isCompanionAssetAvailable(shell)) {
+    return {
+      url: `${basePath}/idle.gif`,
+      stripFps: 0,
+      is24FpsStrip: false,
+      is12FpsStrip: false,
+      is10FpsStrip: false,
+      is8FpsStrip: false
+    };
+  }
   if (uses24FpsSpriteStrips(dir)) {
     const stripFps = getStripFrameCount(shell, 'idle');
     return {
-      url: `${assetRoot}/${dir}/sheets/idle_strip.png`,
+      url: `${basePath}/sheets/idle_strip.png`,
       stripFps,
       is24FpsStrip: stripFps === 24,
       is12FpsStrip: stripFps === 12,
@@ -1396,7 +1556,7 @@ function getHoverIdleSpriteInfo(shell, assetRoot = ASSET_REL_ROOT) {
     };
   }
   return {
-    url: `${assetRoot}/${dir}/idle.gif`,
+    url: `${basePath}/idle.gif`,
     stripFps: 0,
     is24FpsStrip: false,
     is12FpsStrip: false,
@@ -1587,9 +1747,14 @@ if (typeof module !== 'undefined') {
     resolvePhysicalCharDir,
     SHIPPED_CORE_ASSET_DIRS,
     AVAILABLE_ASSET_DIRS,
+    INSTALLED_PACK_DIRS,
     isCompanionAssetAvailable,
     getAvailableCompanions,
     setAvailableAssetDirs,
+    setInstalledPackDirs,
+    markPackInstalled,
+    getShellAssetBasePath,
+    registerModularShellCatalog,
     findCompanion,
     findShell,
     resolveGear5TransformTarget,
@@ -1606,6 +1771,8 @@ if (typeof module !== 'undefined') {
     uses12FpsSpriteStrips,
     ZERO_TWO_PLUGSUIT_ACTION_FRAMES,
     getStripFrameCount,
+    CLIMB_FACES_RIGHT_ASSET_DIRS,
+    getSpriteFacingScaleX,
     SHELL_RELEASE_DAYS_MAP,
     FEED_ANCHOR_EPOCH_MS,
     parseDeployCount,
@@ -1632,9 +1799,14 @@ if (typeof window !== 'undefined') {
   window.ALL_COMPANIONS = ALL_COMPANIONS;
   window.SHIPPED_CORE_ASSET_DIRS = SHIPPED_CORE_ASSET_DIRS;
   window.AVAILABLE_ASSET_DIRS = AVAILABLE_ASSET_DIRS;
+  window.INSTALLED_PACK_DIRS = INSTALLED_PACK_DIRS;
   window.isCompanionAssetAvailable = isCompanionAssetAvailable;
   window.getAvailableCompanions = getAvailableCompanions;
   window.setAvailableAssetDirs = setAvailableAssetDirs;
+  window.setInstalledPackDirs = setInstalledPackDirs;
+  window.markPackInstalled = markPackInstalled;
+  window.getShellAssetBasePath = getShellAssetBasePath;
+  window.registerModularShellCatalog = registerModularShellCatalog;
   window.findCompanion = findCompanion;
   window.resolveGear5TransformTarget = resolveGear5TransformTarget;
   window.SHIME_FRAME_ASSET_DIRS = SHIME_FRAME_ASSET_DIRS;
@@ -1649,6 +1821,8 @@ if (typeof window !== 'undefined') {
   window.uses12FpsSpriteStrips = uses12FpsSpriteStrips;
   window.ZERO_TWO_PLUGSUIT_ACTION_FRAMES = ZERO_TWO_PLUGSUIT_ACTION_FRAMES;
   window.getStripFrameCount = getStripFrameCount;
+  window.CLIMB_FACES_RIGHT_ASSET_DIRS = CLIMB_FACES_RIGHT_ASSET_DIRS;
+  window.getSpriteFacingScaleX = getSpriteFacingScaleX;
   window.parseDeployCount = parseDeployCount;
   window.formatCompactDownloads = formatCompactDownloads;
   window.formatRelativeReleaseDate = formatRelativeReleaseDate;

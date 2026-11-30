@@ -1,0 +1,16 @@
+# GhostShell 2.0 Shell Manifest
+id = "cosmic_singularity"
+name = "Cosmic Singularity"
+archetype = "COSMIC_FLOAT"
+category = "Procedural Vector"
+avatar = "cosmic_singularity_rig.json"
+palette_bg = "#EEF2FF"
+palette_accent = "#C7D2FE"
+palette_text = "#312E81"
+special_action_name = "Orbital Event Horizon"
+quote = "Event horizon stable. Ready to orchestrate in zero gravity."
+bio = "Procedural vector singularity core with orbiting gravitational rings and reactive particle jets."
+
+[behavior]
+ground_anchor_y = 236
+scale_multiplier = 1.0

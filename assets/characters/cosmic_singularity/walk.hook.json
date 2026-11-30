@@ -1,0 +1,10 @@
+{
+  "action_id": "cosmic_singularity",
+  "aura_state": "Supercharged",
+  "aura_color_override": null,
+  "spring_impulse": 0.22,
+  "contact_shadow_scale": 0.85,
+  "emit_particles": true,
+  "sound_tag": null,
+  "shader_preset": "orbital_holo"
+}

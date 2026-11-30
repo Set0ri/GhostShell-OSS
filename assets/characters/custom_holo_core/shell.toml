@@ -1,0 +1,16 @@
+# GhostShell 2.0 Shell Manifest
+id = "custom_holo_core"
+name = "Custom Holo-Core"
+archetype = "COSMIC_FLOAT"
+category = "Procedural Vector"
+avatar = "custom_holo_core_rig.json"
+palette_bg = "#F0FDFA"
+palette_accent = "#99F6E4"
+palette_text = "#115E59"
+special_action_name = "Prism Matrix Sync"
+quote = "Holographic lattice synchronized. Standing by for desktop synthesis."
+bio = "Adaptive holographic procedural rig with crystalline facets and fluid spectral motion."
+
+[behavior]
+ground_anchor_y = 236
+scale_multiplier = 1.0

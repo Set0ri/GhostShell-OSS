@@ -46,17 +46,16 @@ def bold(text: str) -> str: return color(text, "1")
 EXPECTED_CORE_SHELLS = [
     "antigravity",
     "aria",
+    "cosmic_singularity",
+    "custom_holo_core",
     "cyber_ta",
     "cyra",
     "ghostshell",
     "ghostshell_ghost",
     "ignis",
     "kaori",
-    "knight",
-    "mentor_ta",
     "orbi_navy",
     "orbi_pink",
-    "pip",
     "starlight_witch",
     "vesper",
     "viper",
@@ -141,7 +140,7 @@ MAX_TOTAL_REPO_BYTES = 105 * 1024 * 1024  # 105.0 MB
 IGNORED_SCAN_DIRS = {
     ".git", "node_modules", "target", "build", ".gradle", ".kotlin",
     ".pytest_cache", ".gemini", "dist", "__pycache__", ".idea",
-    "demo_output", "output", "local_imported",
+    "demo_output", "output", "local_imported", "installed",
 }
 
 SCANNABLE_EXTENSIONS = {

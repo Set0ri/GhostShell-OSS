@@ -34,8 +34,8 @@
   --notif-fill-top: #ffffff;
   --notif-fill-bot: #e8eef9;
   --notif-dot-ink: #0f172a;
-  --notif-pulse-stroke: #4f46e5;
-  --notif-drop-shadow: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.22)) drop-shadow(0 2px 4px rgba(15, 23, 42, 0.14));
+  --notif-pulse-stroke: transparent;
+  --notif-drop-shadow: none;
   --hover-pill-bg: rgba(255, 255, 255, 0.88);
   --hover-pill-bg-hover: rgba(255, 255, 255, 0.96);
   --hover-notif-chip-bg: rgba(16, 185, 129, 0.13);
@@ -73,8 +73,8 @@
   --notif-fill-top: #24304c;
   --notif-fill-bot: #151e32;
   --notif-dot-ink: #f8fafc;
-  --notif-pulse-stroke: #818cf8;
-  --notif-drop-shadow: drop-shadow(0 6px 15px rgba(0, 0, 0, 0.50)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.32));
+  --notif-pulse-stroke: transparent;
+  --notif-drop-shadow: none;
   --hover-pill-bg: rgba(18, 24, 39, 0.84);
   --hover-pill-bg-hover: rgba(24, 32, 52, 0.92);
   --hover-notif-chip-bg: rgba(16, 185, 129, 0.17);
@@ -95,8 +95,8 @@
   --notif-fill-top: #1f304d;
   --notif-fill-bot: #121d31;
   --notif-dot-ink: #f0f9ff;
-  --notif-pulse-stroke: #38bdf8;
-  --notif-drop-shadow: drop-shadow(0 6px 15px rgba(2, 8, 23, 0.54)) drop-shadow(0 2px 5px rgba(56, 189, 248, 0.18));
+  --notif-pulse-stroke: transparent;
+  --notif-drop-shadow: none;
 }
 
 [data-theme="CATPPUCCIN"] {
@@ -109,8 +109,8 @@
   --notif-fill-top: #3b3c56;
   --notif-fill-bot: #26273a;
   --notif-dot-ink: #cdd6f4;
-  --notif-pulse-stroke: #cba6f7;
-  --notif-drop-shadow: drop-shadow(0 6px 15px rgba(17, 17, 27, 0.54)) drop-shadow(0 2px 5px rgba(203, 166, 247, 0.18));
+  --notif-pulse-stroke: transparent;
+  --notif-drop-shadow: none;
 }
 
 [data-theme="NEON"] {
@@ -123,8 +123,8 @@
   --notif-fill-top: #202642;
   --notif-fill-bot: #13172b;
   --notif-dot-ink: #00f0ff;
-  --notif-pulse-stroke: #00f0ff;
-  --notif-drop-shadow: drop-shadow(0 6px 15px rgba(0, 0, 0, 0.56)) drop-shadow(0 2px 6px rgba(0, 240, 255, 0.22));
+  --notif-pulse-stroke: transparent;
+  --notif-drop-shadow: none;
 }
 
 /* Universal Minimal Borderless Scrollbars */
@@ -196,6 +196,16 @@
 
 .shimeji-mascot-container.focused {
   z-index: 550;
+}
+
+@keyframes shimejiLedgeDangle {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+  50% { transform: translateY(2px) rotate(1.8deg); }
+}
+
+.shimeji-mascot-container.is-ledge-dangling {
+  transform-origin: 50% 35%;
+  animation: shimejiLedgeDangle 2.4s ease-in-out infinite;
 }
 
 .shimeji-sprite-img {
@@ -577,7 +587,7 @@
   height: 27px;
   height: calc(27px * var(--notif-scale-live, 1));
   overflow: visible;
-  filter: var(--notif-drop-shadow, drop-shadow(0 6px 14px rgba(0, 0, 0, 0.34)));
+  filter: none !important;
 }
 
 .notif-bubble-svg .notif-stop-top {
@@ -589,16 +599,15 @@
 }
 
 [data-theme="GOOGLE_LIGHT"] .notif-bubble-svg {
-  filter: var(--notif-drop-shadow, drop-shadow(0 6px 14px rgba(15, 23, 42, 0.22)));
+  filter: none !important;
 }
 
-.notif-pulse-ring {
-  position: absolute;
-  inset: 1px 1px 4px 1px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.34) 0%, rgba(16, 185, 129, 0) 72%);
+.notif-pulse-ring,
+.notif-svg-pulse-ring {
+  display: none !important;
+  animation: none !important;
+  opacity: 0 !important;
   pointer-events: none;
-  animation: notifRingPulse 2.4s ease-out infinite;
 }
 
 @keyframes notifRingPulse {
@@ -645,7 +654,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(2, 6, 18, 0.32), 0 2px 8px rgba(16, 185, 129, 0.45);
+  box-shadow: none !important;
   pointer-events: none;
   border: none !important;
 }
@@ -815,7 +824,7 @@
   height: calc(5px * var(--ui-scale-live, 1));
   border-radius: 50%;
   background: var(--accent-emerald, #10b981);
-  box-shadow: 0 0 5px rgba(16, 185, 129, 0.45);
+  box-shadow: none !important;
   flex-shrink: 0;
   border: none !important;
 }
@@ -877,7 +886,7 @@
 .shimeji-hover-card.is-combined-notif:hover .hover-notif-group {
   background: #10b981;
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.38);
+  box-shadow: none !important;
 }
 
 .hover-notif-svg,
@@ -1406,7 +1415,7 @@ body.is-muted .shimeji-speech-bubble {
   display: none;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.55);
+  box-shadow: none !important;
   pointer-events: none;
 }
 

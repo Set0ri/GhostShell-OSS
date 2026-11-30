@@ -303,7 +303,7 @@ body.overlay-body {
   height: 100%;
   display: block;
   overflow: visible;
-  filter: var(--notif-drop-shadow);
+  filter: none !important;
   border: none !important;
 }
 
@@ -330,12 +330,11 @@ body.overlay-body {
 .notif-svg-dot.dot-2 { animation-delay: 0.18s; }
 .notif-svg-dot.dot-3 { animation-delay: 0.36s; }
 
+.notif-pulse-ring,
 .notif-svg-pulse-ring {
-  fill: none;
-  stroke: var(--notif-pulse-stroke, #10b981);
-  stroke-width: 1.5;
-  opacity: 0;
-  transform-origin: 14px 11.4px;
+  display: none !important;
+  animation: none !important;
+  opacity: 0 !important;
   pointer-events: none;
 }
 
@@ -346,7 +345,8 @@ body.overlay-body {
 
 .companion-notif-bubble.is-bumping .notif-svg-pulse-ring,
 .shell-notif-bubble.is-bumping .notif-svg-pulse-ring {
-  animation: notifSvgPulseRing 620ms var(--ease-butter);
+  display: none !important;
+  animation: none !important;
 }
 
 .notif-green-dot {
@@ -361,7 +361,7 @@ body.overlay-body {
   display: grid;
   place-items: center;
   background: linear-gradient(145deg, #10b981 0%, #059669 100%);
-  box-shadow: 0 1.5px 4px rgba(2, 6, 18, 0.28);
+  box-shadow: none !important;
   pointer-events: none;
   border: none !important;
 }

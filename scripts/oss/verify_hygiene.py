@@ -104,7 +104,7 @@ BLOCKED_FRANCHISE_SLUGS: Set[str] = {
 IGNORED_SCAN_DIRS: Set[str] = {
     ".git", "node_modules", "target", "build", ".gradle", ".kotlin",
     ".pytest_cache", ".gemini", "dist", "__pycache__", ".idea",
-    "demo_output", "output", "local_imported",
+    "demo_output", "output", "local_imported", "installed",
 }
 
 SCANNABLE_EXTENSIONS: Set[str] = {

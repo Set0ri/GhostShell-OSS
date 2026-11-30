@@ -3168,9 +3168,9 @@ mod tests {
         let darling_alias = engine.resolve_companion_settings("horned_darling", false);
         assert_eq!(darling_alias.speech_cadence, SpeechCadence::Emotional);
 
-        let knight_alias = engine.resolve_companion_settings("retro_knight", false);
-        assert_eq!(knight_alias.speech_cadence, SpeechCadence::Zen);
-        assert_eq!(knight_alias.physical_behavior, PhysicalBehavior::Active);
+        let cosmic = engine.resolve_companion_settings("cosmic_singularity_shimeji", false);
+        assert_eq!(cosmic.speech_cadence, SpeechCadence::Zen);
+        assert_eq!(cosmic.physical_behavior, PhysicalBehavior::Zen);
 
         let wanderer = engine.resolve_companion_settings("triple_blade_wanderer", false);
         assert_eq!(wanderer.speech_cadence, SpeechCadence::Idle);

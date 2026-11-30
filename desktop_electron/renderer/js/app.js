@@ -71,7 +71,12 @@ const AppDataModule = (typeof ALL_COMPANIONS !== 'undefined' || typeof COMPANION
   ? {
       ALL_COMPANIONS: typeof ALL_COMPANIONS !== 'undefined' ? ALL_COMPANIONS : [],
       COMPANIONS: typeof COMPANIONS !== 'undefined' ? COMPANIONS : [],
-      findCompanion: typeof findCompanion === 'function' ? findCompanion : null
+      findCompanion: typeof findCompanion === 'function' ? findCompanion : null,
+      isCompanionAssetAvailable: typeof isCompanionAssetAvailable === 'function' ? isCompanionAssetAvailable : null,
+      setAvailableAssetDirs: typeof setAvailableAssetDirs === 'function' ? setAvailableAssetDirs : null,
+      setInstalledPackDirs: typeof setInstalledPackDirs === 'function' ? setInstalledPackDirs : null,
+      markPackInstalled: typeof markPackInstalled === 'function' ? markPackInstalled : null,
+      registerModularShellCatalog: typeof registerModularShellCatalog === 'function' ? registerModularShellCatalog : null
     }
   : (typeof require !== 'undefined' ? require('./data.js') : { ALL_COMPANIONS: [], COMPANIONS: [], findCompanion: null });
 
@@ -85,6 +90,7 @@ class GhostShellApp {
     this.lightingEnabled = true;
     this.shellLightingOverrides = {};
     this.deployedShells = new Set();
+    this.installingShells = new Set();
     this.isSwarmActive = false;
     this.swarmMode = false;
     this.currentTab = 'tab-stage';
@@ -215,6 +221,33 @@ class GhostShellApp {
           }
         }
 
+        if (typeof window.ghostShellApi.getAvailableCharacters === 'function') {
+          try {
+            const avail = await window.ghostShellApi.getAvailableCharacters();
+            if (avail && Array.isArray(avail.available) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
+              AppDataModule.setAvailableAssetDirs(avail.available);
+            }
+          } catch (_) {}
+        }
+        if (typeof window.ghostShellApi.listShellModules === 'function') {
+          try {
+            const modRes = await window.ghostShellApi.listShellModules();
+            if (modRes) {
+              if (Array.isArray(modRes.availableDirs) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
+                AppDataModule.setAvailableAssetDirs(modRes.availableDirs);
+              }
+              if (Array.isArray(modRes.installedDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
+                AppDataModule.setInstalledPackDirs(modRes.installedDirs);
+              }
+              if (Array.isArray(modRes.modules) && typeof AppDataModule.registerModularShellCatalog === 'function') {
+                AppDataModule.registerModularShellCatalog(modRes.modules);
+              }
+              if (AppDataModule.ALL_COMPANIONS && AppDataModule.ALL_COMPANIONS.length) {
+                this.companions = AppDataModule.ALL_COMPANIONS;
+              }
+            }
+          } catch (_) {}
+        }
         if (typeof window.ghostShellApi.onDashboardMessage === 'function') {
           window.ghostShellApi.onDashboardMessage((msg) => {
             this.handleOverlayMessage(msg);
@@ -357,7 +390,9 @@ class GhostShellApp {
     if (this.nav && typeof this.nav.updatePresence === 'function') this.nav.updatePresence();
     if (this.profile && typeof this.profile.update === 'function') this.profile.update();
 
-    if (this.stage && typeof this.stage.triggerJump === 'function') this.stage.triggerJump();
+    if (this.stage && (this.swarmMode || !this.isShellDeployed(shellId)) && typeof this.stage.triggerJump === 'function') {
+      this.stage.triggerJump();
+    }
 
     if (typeof window !== 'undefined' && window.ghostShellApi) {
       if (typeof window.ghostShellApi.saveSettings === 'function') {
@@ -388,8 +423,56 @@ class GhostShellApp {
     await this.toggleShellDeployment(this.currentShellId);
   }
 
+  async downloadAndInstallShell(shellOrId) {
+    const shell = (shellOrId && typeof shellOrId === 'object')
+      ? shellOrId
+      : (this.companions.find((c) => c.id === shellOrId || c.assetDir === shellOrId) || null);
+    const slug = (shell && (shell.assetDir || shell.id)) || (typeof shellOrId === 'string' ? shellOrId : '');
+    const shellId = (shell && shell.id) || slug;
+    if (!slug || this.installingShells.has(shellId)) return { ok: false, busy: true };
+
+    this.installingShells.add(shellId);
+    if (this.header) this.header.update();
+    if (this.stage) this.stage.update();
+    if (this.wardrobe) this.wardrobe.updateGrid();
+
+    try {
+      if (!window.ghostShellApi || typeof window.ghostShellApi.installShellModule !== 'function') {
+        return { ok: false, error: 'Module installer IPC unavailable' };
+      }
+      const res = await window.ghostShellApi.installShellModule(slug);
+      if (res && res.ok) {
+        if (typeof AppDataModule.markPackInstalled === 'function') {
+          AppDataModule.markPackInstalled(slug);
+        }
+        if (Array.isArray(res.availableDirs) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
+          AppDataModule.setAvailableAssetDirs(res.availableDirs);
+        }
+        if (Array.isArray(res.installedDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
+          AppDataModule.setInstalledPackDirs(res.installedDirs);
+        }
+      }
+      return res || { ok: false };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    } finally {
+      this.installingShells.delete(shellId);
+      if (this.header) this.header.update();
+      if (this.stage) this.stage.update();
+      if (this.wardrobe) this.wardrobe.updateGrid();
+    }
+  }
+
   async toggleShellDeployment(shellId) {
     const isCurrentlyDeployed = this.deployedShells.has(shellId);
+    if (!isCurrentlyDeployed) {
+      const targetShell = this.companions.find((c) => c.id === shellId || c.assetDir === shellId) || null;
+      const availableFn = AppDataModule && AppDataModule.isCompanionAssetAvailable;
+      if (targetShell && typeof availableFn === 'function' && !availableFn(targetShell)) {
+        const res = await this.downloadAndInstallShell(targetShell);
+        if (!res || !res.ok) return;
+      }
+    }
     if (isCurrentlyDeployed) {
       this.deployedShells.delete(shellId);
       if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.recallShell === 'function') {
@@ -422,7 +505,10 @@ class GhostShellApp {
     if (this.dossierModal && this.currentTab === 'tab-charcard' && typeof this.dossierModal.renderInline === 'function') {
       this.dossierModal.renderInline(this.dossierModal.currentShell || this.getCurrentShell());
     }
-    if (this.stage && typeof this.stage.triggerJump === 'function') this.stage.triggerJump();
+    if (this.stage && typeof this.stage.update === 'function') this.stage.update();
+    if (this.stage && (this.swarmMode || !this.isShellDeployed(shellId)) && typeof this.stage.triggerJump === 'function') {
+      this.stage.triggerJump();
+    }
   }
 
   async deployTopSwarm() {
@@ -710,6 +796,23 @@ class GhostShellApp {
           this.labs.render();
         }
       }
+    } else if (msg.type === 'shell-module-installed') {
+      if (msg.slug && typeof AppDataModule.markPackInstalled === 'function') {
+        AppDataModule.markPackInstalled(msg.slug);
+      }
+      if (Array.isArray(msg.availableDirs) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
+        AppDataModule.setAvailableAssetDirs(msg.availableDirs);
+      }
+      if (Array.isArray(msg.installedDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
+        AppDataModule.setInstalledPackDirs(msg.installedDirs);
+      }
+      if (msg.slug) {
+        const affected = this.companions.find((c) => c.assetDir === msg.slug || c.id === msg.slug);
+        if (affected) this.installingShells.delete(affected.id);
+      }
+      if (this.header) this.header.update();
+      if (this.stage) this.stage.update();
+      if (this.wardrobe) this.wardrobe.updateGrid();
     } else if (msg.type === 'shell-transformed' && msg.fromShellId && msg.toShellId) {
       if (this.deployedShells.has(msg.fromShellId)) {
         this.deployedShells.delete(msg.fromShellId);

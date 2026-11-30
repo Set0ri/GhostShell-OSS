@@ -29,16 +29,16 @@ const os = require('os');
 const path = require('path');
 
 const CANONICAL_SHELLS = [
-  'antigravity', 'aria', 'bamboo_guardian', 'candy_reindeer', 'chronobreak_scout',
+  'antigravity', 'aria', 'automata_blade', 'bamboo_guardian', 'candy_reindeer', 'chronobreak_scout',
   'cola_cyborg', 'cosmic_singularity', 'cozy_hoodie_chibi', 'custom_holo_core', 'cyber_ta',
   'cyra', 'elastic_captain', 'elemental_champion', 'flame_chef', 'flora_archaeologist',
   'forest_automaton', 'ghostshell', 'ghostshell_ghost', 'gilded_stateswoman', 'hex_sheriff',
   'horned_darling', 'ignis', 'impact_brawler', 'kaori', 'key_wanderer',
-  'knight', 'lavender_fist', 'limitless_sorcerer', 'loose_cannon', 'mentor_ta',
-  'ocean_paladin', 'orbi_navy', 'orbi_pink', 'pip', 'plugsuit_pilot_zero',
+  'lavender_fist', 'limitless_sorcerer', 'loose_cannon', 'moon_guardian',
+  'ocean_paladin', 'orbi_navy', 'orbi_pink', 'plugsuit_pilot_zero',
   'rubber_pirate', 'ruby_idol', 'scarlet_duelist', 'serpent_duelist', 'serpent_heiress',
   'slingshot_inventor', 'soul_bard', 'spatial_surgeon', 'spotlight_dancer', 'starlight_witch',
-  'sun_liberator', 'triple_blade_wanderer', 'vesper', 'viper', 'weather_navigator',
+  'sun_liberator', 'triple_blade_wanderer', 'vesper', 'viper', 'vocal_cyber_idol', 'weather_navigator',
 ];
 
 const DEFAULT_NAMES = {

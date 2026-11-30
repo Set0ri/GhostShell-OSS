@@ -49,6 +49,28 @@ const resolvePhysicalCharDirFunc = (typeof resolvePhysicalCharDir !== 'undefined
   ? resolvePhysicalCharDir
   : (typeof require !== 'undefined' ? (require('./data.js').resolvePhysicalCharDir || ((d) => d)) : ((d) => d));
 
+const getShellAssetBasePathFunc = (typeof getShellAssetBasePath !== 'undefined')
+  ? getShellAssetBasePath
+  : (typeof require !== 'undefined'
+    ? (require('./data.js').getShellAssetBasePath || ((s) => `../../assets/characters/${(typeof s === 'object' ? s.assetDir : s) || 'ghostshell'}`))
+    : ((s) => `../../assets/characters/${(typeof s === 'object' ? s.assetDir : s) || 'ghostshell'}`));
+
+const registerModularShellCatalogFunc = (typeof registerModularShellCatalog !== 'undefined')
+  ? registerModularShellCatalog
+  : (typeof require !== 'undefined' ? (require('./data.js').registerModularShellCatalog || (() => 0)) : (() => 0));
+
+const setInstalledPackDirsFunc = (typeof setInstalledPackDirs !== 'undefined')
+  ? setInstalledPackDirs
+  : (typeof require !== 'undefined' ? (require('./data.js').setInstalledPackDirs || (() => {})) : (() => {}));
+
+const setAvailableAssetDirsFunc = (typeof setAvailableAssetDirs !== 'undefined')
+  ? setAvailableAssetDirs
+  : (typeof require !== 'undefined' ? (require('./data.js').setAvailableAssetDirs || (() => false)) : (() => false));
+
+const markPackInstalledFunc = (typeof markPackInstalled !== 'undefined')
+  ? markPackInstalled
+  : (typeof require !== 'undefined' ? (require('./data.js').markPackInstalled || (() => {})) : (() => {}));
+
 const uses12FpsSpriteStripsFunc = (typeof uses12FpsSpriteStrips !== 'undefined')
   ? uses12FpsSpriteStrips
   : (typeof require !== 'undefined' ? (require('./data.js').uses12FpsSpriteStrips || (() => false)) : () => false);
@@ -56,6 +78,12 @@ const uses12FpsSpriteStripsFunc = (typeof uses12FpsSpriteStrips !== 'undefined')
 const getStripFrameCountFunc = (typeof getStripFrameCount !== 'undefined')
   ? getStripFrameCount
   : (typeof require !== 'undefined' ? (require('./data.js').getStripFrameCount || null) : null);
+
+const getSpriteFacingScaleXFunc = (typeof getSpriteFacingScaleX !== 'undefined')
+  ? getSpriteFacingScaleX
+  : (typeof require !== 'undefined'
+    ? (require('./data.js').getSpriteFacingScaleX || ((_dir, _st, facingRight, isMulti) => (!isMulti && facingRight ? -1 : 1)))
+    : ((_dir, _st, facingRight, isMulti) => (!isMulti && facingRight ? -1 : 1)));
 
 const resolveGear5TransformTargetFunc = (typeof resolveGear5TransformTarget !== 'undefined')
   ? resolveGear5TransformTarget
@@ -483,6 +511,12 @@ class CompanionInstance {
     }
   }
 
+  setDesktopWindows(windows) {
+    if (this.physics && typeof this.physics.setDesktopWindows === 'function') {
+      this.physics.setDesktopWindows(windows);
+    }
+  }
+
   _buildDOM() {
     const container = document.getElementById('mascotsContainer') || document.getElementById('overlayRoot');
     if (!container) return;
@@ -507,7 +541,6 @@ class CompanionInstance {
       : `<svg class="notif-bubble-svg" width="28" height="27" viewBox="0 0 28 27" fill="none" aria-hidden="true"><circle cx="14" cy="12" r="11" fill="currentColor"/></svg>`;
     this.headBadge.innerHTML = `
       <span class="notif-svg-stage">
-        <span class="notif-pulse-ring" aria-hidden="true"></span>
         ${notifSvg}
       </span>
       <span class="notif-green-dot" aria-hidden="true"><span class="notif-count">1</span></span>
@@ -554,7 +587,7 @@ class CompanionInstance {
       }
       this._lastStripUrl = null;
       const physDir = this._physAssetDir();
-      const dir = physDir ? `../../assets/characters/${physDir}` : '';
+      const dir = physDir ? this._baseAssetDir() : '';
       const idleFallback = dir ? `${dir}/idle.gif` : '';
       const avatarFallback = this.shell.avatar || '';
 
@@ -693,6 +726,11 @@ class CompanionInstance {
     return this.shell && this.shell.assetDir ? resolvePhysicalCharDirFunc(this.shell.assetDir) : '';
   }
 
+  _baseAssetDir(physOverride) {
+    const dir = physOverride || this._physAssetDir() || (this.shell && this.shell.assetDir) || 'ghostshell';
+    return getShellAssetBasePathFunc({ ...(this.shell || {}), assetDir: dir });
+  }
+
   _toStripUrlIfEnabled(srcUrl) {
     const physDir = this._physAssetDir();
     if (!physDir || !uses24FpsSpriteStripsFunc(physDir) || !srcUrl) {
@@ -704,7 +742,8 @@ class CompanionInstance {
     }
     if (s.endsWith('.gif')) {
       const actName = s.slice(s.lastIndexOf('/') + 1, -4);
-      return `../../assets/characters/${physDir}/sheets/${actName}_strip.png`;
+      const base = s.slice(0, s.lastIndexOf('/'));
+      return `${base}/sheets/${actName}_strip.png`;
     }
     return s;
   }
@@ -765,7 +804,7 @@ class CompanionInstance {
       return this.shell.avatar || '';
     }
 
-    const dir = `../../assets/characters/${physDir}`;
+    const dir = this._baseAssetDir(physDir);
 
     // Curated strip-pipeline walk/run GIFs override shime pose stepping (e.g. Jinx, Nami, Law, Zoro)
     const runGifName = (this.physics && this.physics.currentFallbackGif === 'dash.gif') ? 'dash.gif' : 'run.gif';
@@ -781,11 +820,16 @@ class CompanionInstance {
     }
 
     // Discrete multi-pose frame indexing for Shimeji characters with 48 frames
-    const isFull24Fps = usesFull24FpsGifsFunc(this.shell.assetDir);
+    const hasClimb = ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
+    const hasCrawl = ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
+    const hasSleep = ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
+    const hasBalloon = ['luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'antigravity', 'law', 'nezuko', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
+    const isFull24Fps = usesFull24FpsGifsFunc(physDir) || usesFull24FpsGifsFunc(this.shell.assetDir);
+    const luffyBalloonFall = physDir.startsWith('luffy') || (this.physics && this.physics.currentFallbackGif === 'balloon.gif');
     const usesBalloonOrLandingGif = (
       state === PhysicsState.BALLOON ||
-      (state === PhysicsState.LAND && LANDING_GIF_ASSET_DIRS.has(this.shell.assetDir)) ||
-      (state === PhysicsState.FALL && (this.shell.assetDir === 'luffy' || this.shell.assetDir === 'luffy_24fps' || this.shell.assetDir === 'luffy_gear5_24fps' || this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps' || this.shell.assetDir === 'ignis' || this.shell.assetDir === 'draco' || this.shell.assetDir === 'draco_24fps' || this.shell.assetDir === 'harry' || this.shell.assetDir === 'kaori' || this.shell.assetDir === 'korra' || this.shell.assetDir === 'knight' || this.shell.assetDir === 'antigravity_ta_24fps') && (!this.physics || this.physics.currentFallbackGif !== 'fall.gif'))
+      (state === PhysicsState.LAND && LANDING_GIF_ASSET_DIRS.has(physDir)) ||
+      (state === PhysicsState.FALL && hasBalloon && luffyBalloonFall && (!this.physics || this.physics.currentFallbackGif !== 'fall.gif'))
     );
     if (!isFull24Fps && state !== PhysicsState.MEAT_FEAST && !usesBalloonOrLandingGif && hasShimeFramesFunc(this.shell.assetDir) && this.physics && this.physics.currentPoseFrame) {
       return `${dir}/${this.physics.currentPoseFrame}`;
@@ -794,11 +838,6 @@ class CompanionInstance {
     if (isFull24Fps && (state === 'dragged' || (PhysicsState && state === PhysicsState.DRAGGED) || (this.physics && this.physics.isDragging))) {
       return this._toStripUrlIfEnabled(`${dir}/dragged.gif`);
     }
-
-    const hasClimb = ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'hot_ta', 'antigravity_ta_24fps', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra', 'knight'].includes(this.shell.assetDir);
-    const hasCrawl = ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'hot_ta', 'antigravity_ta_24fps', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra', 'knight'].includes(this.shell.assetDir);
-    const hasSleep = ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'hot_ta', 'antigravity_ta_24fps', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra', 'knight'].includes(this.shell.assetDir);
-    const hasBalloon = ['luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'antigravity', 'law', 'nezuko', 'orbi_pink', 'orbi_navy', 'hot_ta', 'antigravity_ta_24fps', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra', 'knight'].includes(this.shell.assetDir);
 
     switch (state) {
       case PhysicsState.WALK:
@@ -818,8 +857,10 @@ class CompanionInstance {
         return this._toStripUrlIfEnabled(hasCrawl ? `${dir}/crawl.gif` : `${dir}/walk.gif`);
       case PhysicsState.BALLOON:
         return this._toStripUrlIfEnabled(hasBalloon ? `${dir}/balloon.gif` : `${dir}/fall.gif`);
-      case PhysicsState.FALL:
-        return this._toStripUrlIfEnabled(((physDir === 'luffy' || physDir === 'luffy_24fps' || physDir === 'luffy_gear5_24fps' || physDir === 'rei_ayanami_24fps' || physDir === 'antigravity_witch_24fps' || physDir === 'yor_forger_24fps' || physDir === 'yoruichi_24fps' || physDir === 'zero_two_plugsuit_12fps' || physDir === 'raven_24fps' || physDir === 'lucy_24fps' || physDir === 'lucy_lounge_12fps' || physDir === 'kallen_24fps' || physDir === 'cc_24fps' || physDir === 'zero_lelouch_24fps' || physDir === 'ignis' || physDir === 'draco' || physDir === 'draco_24fps' || physDir === 'harry' || physDir === 'kaori' || physDir === 'korra' || physDir === 'knight' || physDir === 'antigravity_ta_24fps') && (!this.physics || this.physics.currentFallbackGif !== 'fall.gif')) ? `${dir}/balloon.gif` : `${dir}/fall.gif`);
+      case PhysicsState.FALL: {
+        const useBalloonInFall = hasBalloon && (physDir.startsWith('luffy') || (this.physics && this.physics.currentFallbackGif === 'balloon.gif')) && (!this.physics || this.physics.currentFallbackGif !== 'fall.gif');
+        return this._toStripUrlIfEnabled(useBalloonInFall ? `${dir}/balloon.gif` : `${dir}/fall.gif`);
+      }
       case PhysicsState.JUMP:
         if (isFull24Fps) return this._toStripUrlIfEnabled(`${dir}/jump.gif`);
         return physDir === 'antigravity' ? `${dir}/levitate.gif` : `${dir}/walk.gif`;
@@ -900,6 +941,13 @@ class CompanionInstance {
         return this._toStripUrlIfEnabled(`${dir}/cheer.gif`);
       case PhysicsState.SITTING:
         return this._toStripUrlIfEnabled(`${dir}/sit.gif`);
+      case PhysicsState.LEDGE_DANGLE: {
+        const hasShimeFn = typeof hasShimeFramesFunc === 'function' ? hasShimeFramesFunc : (typeof hasShimeFrames === 'function' ? hasShimeFrames : null);
+        if (!isFull24Fps && hasShimeFn && hasShimeFn(physDir)) {
+          return `${dir}/shime11.png`;
+        }
+        return this._toStripUrlIfEnabled(`${dir}/sit.gif`);
+      }
       case PhysicsState.SLEEPING:
         return this._toStripUrlIfEnabled(hasSleep ? `${dir}/sleep.gif` : `${dir}/sit.gif`);
       case PhysicsState.LAND:
@@ -942,8 +990,8 @@ class CompanionInstance {
                 this.spriteImg.removeAttribute('data-current-frame');
               }
             }
-          } else if ((this.shell.assetDir === 'luffy' || this.shell.assetDir === 'luffy_24fps' || this.shell.assetDir === 'luffy_gear5_24fps' || this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps' || this.shell.assetDir === 'ignis' || this.shell.assetDir === 'draco' || this.shell.assetDir === 'draco_24fps' || this.shell.assetDir === 'harry' || this.shell.assetDir === 'kaori' || this.shell.assetDir === 'korra' || this.shell.assetDir === 'knight' || this.shell.assetDir === 'antigravity_ta_24fps') && (data.state === PhysicsState.BALLOON || data.fallbackGif === 'balloon.gif')) {
-            const balloonSrc = this._toStripUrlIfEnabled(`../../assets/characters/${this.shell.assetDir}/balloon.gif`);
+          } else if ((this.shell.assetDir === 'luffy' || this.shell.assetDir === 'luffy_24fps' || this.shell.assetDir === 'luffy_gear5_24fps' || this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps' || this.shell.assetDir === 'ignis' || this.shell.assetDir === 'draco' || this.shell.assetDir === 'draco_24fps' || this.shell.assetDir === 'harry' || this.shell.assetDir === 'kaori' || this.shell.assetDir === 'korra' || this.shell.assetDir === 'antigravity_ta_24fps') && (data.state === PhysicsState.BALLOON || data.fallbackGif === 'balloon.gif')) {
+            const balloonSrc = this._toStripUrlIfEnabled(`${this._baseAssetDir(this.shell.assetDir)}/balloon.gif`);
             const balloonFile = balloonSrc.split('/').pop();
             if (!this.spriteImg.src.endsWith(balloonFile)) {
               this.spriteImg.src = balloonSrc;
@@ -954,12 +1002,13 @@ class CompanionInstance {
             }
           } else if (data.state === PhysicsState.LAND) {
             const physDir = this._physAssetDir();
+            const baseDir = this._baseAssetDir(physDir);
             const hasLanding = LANDING_GIF_ASSET_DIRS.has(physDir);
             const fallbackLand = physDir === 'ghostshell'
-              ? `../../assets/characters/${physDir}/shime18.png`
-              : `../../assets/characters/${physDir}/idle.gif`;
+              ? `${baseDir}/shime18.png`
+              : `${baseDir}/idle.gif`;
             const landSrc = this._toStripUrlIfEnabled(hasLanding
-              ? `../../assets/characters/${physDir}/landing.gif`
+              ? `${baseDir}/landing.gif`
               : fallbackLand);
             if (!this.spriteImg.src.endsWith(landSrc.split('/').pop())) {
               this.spriteImg.src = landSrc;
@@ -976,7 +1025,7 @@ class CompanionInstance {
               : ((data.state === PhysicsState.RUN)
                 ? (data.fallbackGif === 'dash.gif' ? 'dash.gif' : 'run.gif')
                 : ((data.state === PhysicsState.FLOOR_CRAWL) ? 'crawl.gif' : data.fallbackGif));
-            const locoSrc = this._toStripUrlIfEnabled(`../../assets/characters/${physDir}/${locoGif}`);
+            const locoSrc = this._toStripUrlIfEnabled(`${this._baseAssetDir(physDir)}/${locoGif}`);
             const locoFile = locoSrc.split('/').pop();
             if (!this.spriteImg.src.endsWith(`/${locoFile}`)) {
               this.spriteImg.src = locoSrc;
@@ -987,11 +1036,12 @@ class CompanionInstance {
             }
           } else if (usesFull24FpsGifsFunc(this._physAssetDir())) {
             const physDir = this._physAssetDir();
+            const baseDir = this._baseAssetDir(physDir);
             const customGif = (!data.isDragging && data.fallbackGif && !['idle.gif', 'walk.gif', 'run.gif', 'sit.gif', 'sleep.gif', 'climb.gif', 'crawl.gif', 'ceiling.gif', 'jump.gif', 'fall.gif', 'balloon.gif', 'landing.gif'].includes(data.fallbackGif) && data.state === PhysicsState.CHEER)
-              ? this._toStripUrlIfEnabled(`../../assets/characters/${physDir}/${data.fallbackGif}`)
+              ? this._toStripUrlIfEnabled(`${baseDir}/${data.fallbackGif}`)
               : null;
             const expectedGif = data.isDragging
-              ? this._toStripUrlIfEnabled(`../../assets/characters/${physDir}/dragged.gif`)
+              ? this._toStripUrlIfEnabled(`${baseDir}/dragged.gif`)
               : (customGif || this._getSpriteForState(data.state));
             const expectedFilename = expectedGif.split('/').pop();
             if (!this.spriteImg.src.endsWith(`/${expectedFilename}`)) {
@@ -1002,7 +1052,7 @@ class CompanionInstance {
               }
             }
           } else if (hasShimeFramesFunc(this.shell.assetDir) && data.poseFrame) {
-            const frameSrc = `../../assets/characters/${this.shell.assetDir}/${data.poseFrame}`;
+            const frameSrc = `${this._baseAssetDir(this.shell.assetDir)}/${data.poseFrame}`;
             const curFrameAttr = (typeof this.spriteImg.getAttribute === 'function') ? this.spriteImg.getAttribute('data-current-frame') : null;
             if (curFrameAttr !== data.poseFrame) {
               if (typeof this.spriteImg.setAttribute === 'function') {
@@ -1022,7 +1072,7 @@ class CompanionInstance {
               }
             }
           } else if (isFalling) {
-            const fallSrc = this._toStripUrlIfEnabled(`../../assets/characters/${this.shell.assetDir}/fall.gif`);
+            const fallSrc = this._toStripUrlIfEnabled(`${this._baseAssetDir(this.shell.assetDir)}/fall.gif`);
             const fallFile = fallSrc.split('/').pop();
             if (!this.spriteImg.src.endsWith(fallFile)) {
               this.spriteImg.src = fallSrc;
@@ -1059,7 +1109,8 @@ class CompanionInstance {
           data.fallbackGif && /^(couple_|duo_|trio_)/.test(String(data.fallbackGif))
         );
         if (this.spriteImg) {
-          const scaleX = (!isMultiCharVignette && data.isFacingRight) ? -1 : 1;
+          const physDir = this._physAssetDir();
+          const scaleX = getSpriteFacingScaleXFunc(physDir, data.state, data.isFacingRight, isMultiCharVignette);
           this.spriteImg.style.transform = CompanionLightingLib
             ? CompanionLightingLib.spriteTransform(scaleX, squash)
             : `scaleX(${scaleX})`;
@@ -1079,8 +1130,18 @@ class CompanionInstance {
           this.mascotEl.style.pointerEvents = '';
         }
 
-        // Keep parent container upright
-        this.mascotEl.style.transform = 'none';
+        // Keep parent container upright except gentle ledge dangle sway
+        const isDangling = Boolean(PhysicsState && data.state === PhysicsState.LEDGE_DANGLE);
+        if (this.mascotEl.classList) {
+          if (typeof this.mascotEl.classList.toggle === 'function') {
+            this.mascotEl.classList.toggle('is-ledge-dangling', isDangling);
+          } else if (isDangling && typeof this.mascotEl.classList.add === 'function') {
+            this.mascotEl.classList.add('is-ledge-dangling');
+          } else if (!isDangling && typeof this.mascotEl.classList.remove === 'function') {
+            this.mascotEl.classList.remove('is-ledge-dangling');
+          }
+        }
+        this.mascotEl.style.transform = isDangling ? '' : 'none';
       }
 
       // Update attached floating UI (Action Dock Wing, Talk Bar, Speech Bubble) for focused companion
@@ -3000,6 +3061,15 @@ class MultiCompanionManager {
     this.companions.forEach(comp => {
       if (typeof comp.setFloorOffset === 'function') {
         comp.setFloorOffset(this.currentFloorOffset, immediate, this.taskbarAutoHide);
+      }
+    });
+  }
+
+  setDesktopWindows(windows) {
+    this.latestDesktopWindows = Array.isArray(windows) ? windows : [];
+    this.companions.forEach(comp => {
+      if (typeof comp.setDesktopWindows === 'function') {
+        comp.setDesktopWindows(this.latestDesktopWindows);
       }
     });
   }
@@ -6125,8 +6195,26 @@ class OverlayApp {
   }
 
   async init() {
-    // Load persisted settings
+    // Load persisted settings and modular pack registry
     if (typeof window !== 'undefined' && window.ghostShellApi) {
+      if (typeof window.ghostShellApi.getAvailableCharacters === 'function') {
+        try {
+          const avail = await window.ghostShellApi.getAvailableCharacters();
+          if (avail && Array.isArray(avail.available)) {
+            setAvailableAssetDirsFunc(avail.available);
+          }
+        } catch (_) {}
+      }
+      if (typeof window.ghostShellApi.listShellModules === 'function') {
+        try {
+          const modRes = await window.ghostShellApi.listShellModules();
+          if (modRes) {
+            if (Array.isArray(modRes.availableDirs)) setAvailableAssetDirsFunc(modRes.availableDirs);
+            if (Array.isArray(modRes.installedDirs)) setInstalledPackDirsFunc(modRes.installedDirs);
+            if (Array.isArray(modRes.modules)) registerModularShellCatalogFunc(modRes.modules);
+          }
+        } catch (_) {}
+      }
       try {
         const cfg = await window.ghostShellApi.getSettings();
         if (cfg) {
@@ -7521,43 +7609,121 @@ class OverlayApp {
     }
   }
 
-  triggerVisionScan() {
+  async triggerVisionScan() {
     const active = this.companionManager ? this.companionManager.getActiveCompanion() : null;
     if (active && active.physics) {
       this.updateAttachedUI(active.physics.x, active.physics.y, false);
     }
-    if (this.sensoryRegistry && typeof this.sensoryRegistry.capture === 'function') {
-      this.sensoryRegistry.capture('screenshot', { userInitiated: true }).then((percept) => {
-        if (active && active.consciousness && percept) {
-          active.consciousness.feed({
-            type: 'VISION_SCAN',
-            origin: 'EXTERNAL',
-            modality: 'screenshot',
-            summary: percept.summary || 'User vision scan',
-            salience: percept.salience || 0.6,
-            drivesDelta: { curiosity: 0.15 }
-          });
-        }
-      }).catch(() => {});
-    }
-    if (this.speechBubble) {
-      const shieldPaused = Boolean(this.permissionGate && this.permissionGate.privacyShieldPaused);
-      if (shieldPaused) {
+    const shieldPaused = Boolean(this.permissionGate && this.permissionGate.privacyShieldPaused);
+    if (shieldPaused) {
+      if (this.speechBubble) {
         this.speechBubble.setChatPaired?.(false);
         this.speechBubble.setWingOpen?.(false);
-        this.speechBubble.show('Privacy Shutter is active — screen perception paused.', true, { author: 'Privacy Gate', chatPaired: false });
-        return;
+        this.speechBubble.show('Privacy Shutter is active -- screen perception paused.', true, { author: 'Privacy Gate', chatPaired: false });
       }
+      return;
+    }
+
+    const author = (active && active.shell && (active.shell.shortName || active.shell.name)) || 'Perception Scan';
+    if (this.speechBubble) {
       this.speechBubble.setChatPaired?.(false);
       this.speechBubble.setWingOpen?.(false);
-      this.speechBubble.show('Screen perception scan active (1920x1080). Analyzing context...', true, { author: 'Perception Scan', chatPaired: false });
-      const scanTimer = setTimeout(() => {
-        if (this.speechBubble && !(this.actionDock && this.actionDock.isVisible) && !this.isTalkBarVisible) {
-          this.speechBubble.show('Workspace verified: GhostShell desktop app in progress.', true, { author: 'Perception Scan', chatPaired: false });
+      this.speechBubble.show('Scanning desktop workspace and open windows...', true, { author, chatPaired: false });
+    }
+
+    try {
+      let screenshotBase64 = null;
+      let windows = Array.isArray(this.latestDesktopWindows) ? this.latestDesktopWindows : [];
+      let activeWindow = null;
+
+      if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.captureScreenThumbnail === 'function') {
+        const cap = await window.ghostShellApi.captureScreenThumbnail({
+          maxWidth: 1024,
+          maxHeight: 576,
+          quality: 72,
+          userInitiated: true
+        });
+        if (cap && cap.success) {
+          screenshotBase64 = cap.data || null;
+          if (Array.isArray(cap.windows) && cap.windows.length > 0) windows = cap.windows;
+          if (cap.activeWindow) activeWindow = cap.activeWindow;
+        } else if (cap && cap.errorCode) {
+          if (this.speechBubble) {
+            this.speechBubble.show(cap.error || `Screen capture blocked (${cap.errorCode}).`, true, { author, chatPaired: false });
+          }
+          return;
         }
-      }, 1200);
-      if (scanTimer && typeof scanTimer.unref === 'function') {
-        scanTimer.unref();
+      }
+
+      if (windows.length === 0 && typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.getDesktopWindows === 'function') {
+        const winRes = await window.ghostShellApi.getDesktopWindows();
+        if (winRes && Array.isArray(winRes.windows)) windows = winRes.windows;
+      }
+      if (!activeWindow && windows.length > 0) {
+        activeWindow = windows.find(w => w.isForeground) || windows[0];
+      }
+      if (windows.length > 0) {
+        this.latestDesktopWindows = windows;
+        if (this.companionManager && typeof this.companionManager.setDesktopWindows === 'function') {
+          this.companionManager.setDesktopWindows(windows);
+        }
+      }
+
+      const shellId = active ? active.id : (this.currentShellId || 'ghostshell_shimeji');
+      if (active && active.consciousness && typeof active.consciousness.feed === 'function') {
+        active.consciousness.feed({
+          type: 'VISION_SCAN',
+          origin: 'EXTERNAL',
+          modality: 'screenshot',
+          summary: activeWindow ? `Desktop vision scan: ${activeWindow.title}` : 'Desktop vision scan',
+          salience: 0.72,
+          drivesDelta: { curiosity: 0.16 }
+        });
+      }
+
+      if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.queryTrueAi === 'function') {
+        const res = await window.ghostShellApi.queryTrueAi({
+          shellId,
+          screenshotBase64,
+          prompt: 'User triggered desktop vision scan. Observe visible windows, respond briefly in character, and jump/climb onto a window ledge or the top screen ledge to dangle legs.',
+          context: {
+            userInitiated: true,
+            windows,
+            activeWindow,
+            screenW: (typeof window !== 'undefined' ? window.innerWidth : 1920),
+            screenH: (typeof window !== 'undefined' ? window.innerHeight : 1080),
+            pos: (active && active.physics) ? { x: active.physics.x, y: active.physics.y } : null
+          }
+        });
+        const decision = (res && res.decision) || null;
+        if (decision) {
+          if (this.speechBubble && decision.speech && !(this.actionDock && this.actionDock.isVisible) && !this.isTalkBarVisible) {
+            this.speechBubble.show(decision.speech, true, { author, proactiveTip: decision.proactive_tip, chatPaired: false });
+          }
+          if (active && active.physics && decision.companion_action) {
+            active.physics.triggerAction(decision.companion_action, {
+              targetWindow: decision.target_window || decision.targetWindow || (activeWindow && activeWindow.title) || null
+            });
+          }
+          return;
+        }
+      }
+
+      if (active && active.physics) {
+        active.physics.triggerAction(windows.length > 0 ? 'jump_to_window_ledge' : 'jump_to_top_ledge', {
+          targetWindow: activeWindow ? activeWindow.title : null
+        });
+      }
+      if (this.speechBubble) {
+        this.speechBubble.show(
+          activeWindow ? `Spotted ${activeWindow.title} -- hopping onto the ledge!` : 'Hopping up to the top screen ledge!',
+          true,
+          { author, chatPaired: false }
+        );
+      }
+    } catch (err) {
+      if (this.speechBubble) {
+        this.speechBubble.show(`Vision scan completed with local fallback: ${err.message}`, true, { author, chatPaired: false });
       }
     }
   }
@@ -7827,6 +7993,10 @@ class OverlayApp {
       if (this.permissionGate && typeof this.permissionGate.hydrate === 'function') {
         this.permissionGate.hydrate(msg.config);
       }
+    } else if (msg.type === 'shell-module-installed') {
+      if (msg.slug) markPackInstalledFunc(msg.slug);
+      if (Array.isArray(msg.availableDirs)) setAvailableAssetDirsFunc(msg.availableDirs);
+      if (Array.isArray(msg.installedDirs)) setInstalledPackDirsFunc(msg.installedDirs);
     } else if (msg.type === 'user-chat-event') {
       if (this.worldBlackboard) {
         if (typeof this.worldBlackboard.recordUserActivity === 'function') {
@@ -7886,6 +8056,18 @@ class OverlayApp {
       }
     } else if (msg.type === 'taskbar-update' && msg.taskbar) {
       this.handleTaskbarUpdate(msg.taskbar);
+      if (Array.isArray(msg.taskbar.windows)) {
+        this.latestDesktopWindows = msg.taskbar.windows;
+        if (this.companionManager && typeof this.companionManager.setDesktopWindows === 'function') {
+          this.companionManager.setDesktopWindows(msg.taskbar.windows);
+        }
+      }
+    } else if (msg.type === 'desktop-windows-updated') {
+      const nextWins = Array.isArray(msg.windows) ? msg.windows : [];
+      this.latestDesktopWindows = nextWins;
+      if (this.companionManager && typeof this.companionManager.setDesktopWindows === 'function') {
+        this.companionManager.setDesktopWindows(nextWins);
+      }
     } else if (msg.type === 'display-topology-updated' && msg.topology) {
       this.setDisplayTopology(msg.topology);
     } else if (msg.type === 'display-metrics-updated') {

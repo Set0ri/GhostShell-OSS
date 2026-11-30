@@ -18,12 +18,16 @@ const https = require('https');
 const http = require('http');
 const crypto = require('crypto');
 const zlib = require('zlib');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const { pathToFileURL } = require('url');
 
 const GHOST_V2_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.resolve(GHOST_V2_ROOT, '..');
 const CANONICAL_CHARACTERS_DIR = path.join(REPO_ROOT, 'assets', 'characters');
+const INSTALLED_PACKS_DIR = path.join(REPO_ROOT, 'packs', 'installed');
+const STORE_PREVIEWS_DIR = path.join(REPO_ROOT, 'assets', 'store_previews');
+const SIBLING_PACKS_REPO_DIR = path.resolve(REPO_ROOT, '..', 'GhostShell-shell-packs');
+const REMOTE_PACK_BASE_URL = process.env.GHOSTSHELL_PACK_BASE_URL || 'https://raw.githubusercontent.com/Set0ri/GhostShell-shell-packs/main';
 const LEGACY_CHARACTERS_DIR = CANONICAL_CHARACTERS_DIR;
 const ANDROID_CHARACTERS_DIR = CANONICAL_CHARACTERS_DIR;
 const V2_CHARACTERS_DIR = CANONICAL_CHARACTERS_DIR;
@@ -45,9 +49,18 @@ const SHELL_DIR_ALIASES = Object.freeze({
   draco: 'serpent_heiress',
   draco_24fps: 'serpent_duelist',
   luffy_24fps: 'elastic_captain',
+  elastic_captain: 'luffy_24fps',
   luffy_gear5_24fps: 'sun_liberator',
+  sun_liberator: 'luffy_gear5_24fps',
   rei_ayanami_24fps: 'plugsuit_pilot_zero',
+  plugsuit_pilot_zero: 'rei_ayanami_24fps',
   zoro: 'triple_blade_wanderer',
+  triple_blade_wanderer: 'zoro',
+  moon_guardian: 'sailor_moon_12fps',
+  sailor_moon: 'sailor_moon_12fps',
+  serpent_heiress: 'draco',
+  serpent_duelist: 'draco_24fps',
+  cosmic_singularity: 'cosmic_singularity',
 });
 
 const ANDROID_PRIMARY_SHELL_IDS = new Set();
@@ -358,6 +371,9 @@ function locateCharacterDirectories(normalizedShellId, extraRoots = []) {
   if (typeof process.env.GHOSTNSHELL_STUDIO_DIR === 'string' && process.env.GHOSTNSHELL_STUDIO_DIR.trim()) {
     dynamicRoots.push(path.resolve(process.env.GHOSTNSHELL_STUDIO_DIR.trim()));
   }
+  if (fs.existsSync(INSTALLED_PACKS_DIR) && !dynamicRoots.includes(INSTALLED_PACKS_DIR)) {
+    dynamicRoots.push(INSTALLED_PACKS_DIR);
+  }
   for (const r of extraCharacterRoots) {
     if (!dynamicRoots.includes(r)) dynamicRoots.push(r);
   }
@@ -412,6 +428,142 @@ function locateCharacterDirectories(normalizedShellId, extraRoots = []) {
  * GIFs, 1xN strips, 6x6 sheets, Shimeji shime1..48 poses, 1K Dossier portraits,
  * ActionVisualHook sidecars, and VectorRig JSON manifests).
  */
+function resolveStorePreviewUrl(normalizedShellId) {
+  const names = candidateFolderNames(normalizedShellId);
+  for (const name of names) {
+    const baseDir = path.join(STORE_PREVIEWS_DIR, name);
+    for (const file of ['idle.gif', 'idle.png', 'preview.png']) {
+      const p = path.join(baseDir, file);
+      if (fs.existsSync(p)) {
+        return pathToFileURL(p).href;
+      }
+    }
+  }
+  return '';
+}
+
+function resolveModularRegistry() {
+  const localReg = path.join(SIBLING_PACKS_REPO_DIR, 'registry.json');
+  if (fs.existsSync(localReg)) {
+    try {
+      return JSON.parse(fs.readFileSync(localReg, 'utf8'));
+    } catch (_) {}
+  }
+  return { modules: [] };
+}
+
+function listShellModules() {
+  const reg = resolveModularRegistry();
+  const coreDirs = fs.existsSync(CANONICAL_CHARACTERS_DIR)
+    ? fs.readdirSync(CANONICAL_CHARACTERS_DIR).filter((n) => !n.startsWith('.') && fs.statSync(path.join(CANONICAL_CHARACTERS_DIR, n)).isDirectory())
+    : [];
+  const installedDirs = fs.existsSync(INSTALLED_PACKS_DIR)
+    ? fs.readdirSync(INSTALLED_PACKS_DIR).filter((n) => !n.startsWith('.') && fs.statSync(path.join(INSTALLED_PACKS_DIR, n)).isDirectory())
+    : [];
+  const installedSet = new Set([...coreDirs, ...installedDirs]);
+  const modules = Array.isArray(reg.modules) ? reg.modules.map((m) => ({
+    ...m,
+    installed: installedSet.has(m.slug),
+  })) : [];
+  return {
+    ok: true,
+    coreDirs,
+    installedDirs,
+    availableDirs: Array.from(installedSet),
+    modules,
+  };
+}
+
+function downloadToTemp(url, destPath) {
+  return new Promise((resolve, reject) => {
+    const client = url.startsWith('https:') ? https : http;
+    const req = client.get(url, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        return downloadToTemp(res.headers.location, destPath).then(resolve, reject);
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new Error(`HTTP ${res.statusCode}`));
+      }
+      const out = fs.createWriteStream(destPath);
+      res.pipe(out);
+      out.on('finish', () => out.close(resolve));
+      out.on('error', reject);
+    });
+    req.on('error', reject);
+  });
+}
+
+async function installShellModule(slug) {
+  const safeInput = String(slug || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  if (!safeInput) return { ok: false, error: 'Invalid module slug' };
+  const reg = resolveModularRegistry();
+  const cands = candidateFolderNames(safeInput);
+  const meta = (reg.modules || []).find((m) => cands.includes(m.slug) || m.id === safeInput || cands.includes(m.id));
+  const safeSlug = (meta && meta.slug) || SHELL_DIR_ALIASES[safeInput] || (safeInput.endsWith('_shimeji') ? safeInput.slice(0, -8) : safeInput);
+  const destDir = path.join(INSTALLED_PACKS_DIR, safeSlug);
+  const coreDir = path.join(CANONICAL_CHARACTERS_DIR, safeSlug);
+  if (fs.existsSync(coreDir) || fs.existsSync(destDir)) {
+    registerStudioCharacterRoot(INSTALLED_PACKS_DIR);
+    const status = listShellModules();
+    return { ok: true, slug: safeSlug, alreadyInstalled: true, bundle: resolveShellSpriteBundle(safeSlug), ...status };
+  }
+
+  let zipPath = path.join(SIBLING_PACKS_REPO_DIR, 'zips', `${safeSlug}.zip`);
+  let tmpZip = null;
+
+  if (!fs.existsSync(zipPath)) {
+    fs.mkdirSync(path.join(REPO_ROOT, 'packs', '.tmp'), { recursive: true });
+    tmpZip = path.join(REPO_ROOT, 'packs', '.tmp', `${safeSlug}.zip`);
+    const remoteUrl = (meta && meta.url) || `${REMOTE_PACK_BASE_URL}/zips/${safeSlug}.zip`;
+    await downloadToTemp(remoteUrl, tmpZip);
+    zipPath = tmpZip;
+  }
+
+  if (meta && meta.sha256) {
+    const hash = crypto.createHash('sha256').update(fs.readFileSync(zipPath)).digest('hex');
+    if (hash.toLowerCase() !== String(meta.sha256).toLowerCase()) {
+      if (tmpZip && fs.existsSync(tmpZip)) fs.unlinkSync(tmpZip);
+      return { ok: false, error: 'Pack SHA-256 verification failed' };
+    }
+  }
+
+  fs.mkdirSync(destDir, { recursive: true });
+  const pyExtract = [
+    'import sys, os, zipfile',
+    'zf_path, out_dir = sys.argv[1], os.path.abspath(sys.argv[2])',
+    'with zipfile.ZipFile(zf_path, "r") as zf:',
+    '  for m in zf.infolist():',
+    '    if m.is_dir(): continue',
+    '    target = os.path.abspath(os.path.join(out_dir, m.filename))',
+    '    if not (target == out_dir or target.startswith(out_dir + os.sep)): raise RuntimeError("Unsafe zip path")',
+    '    os.makedirs(os.path.dirname(target), exist_ok=True)',
+    '    with zf.open(m, "r") as src, open(target, "wb") as dst: dst.write(src.read())',
+  ].join('\n');
+
+  await new Promise((resolve, reject) => {
+    execFile('python', ['-c', pyExtract, zipPath, destDir], { windowsHide: true }, (err, _out, stderr) => {
+      if (tmpZip && fs.existsSync(tmpZip)) try { fs.unlinkSync(tmpZip); } catch (_) {}
+      if (err) reject(new Error(stderr || err.message));
+      else resolve();
+    });
+  });
+
+  registerStudioCharacterRoot(INSTALLED_PACKS_DIR);
+  const status = listShellModules();
+  return { ok: true, slug: safeSlug, bundle: resolveShellSpriteBundle(safeSlug), ...status };
+}
+
+function uninstallShellModule(slug) {
+  const safeSlug = String(slug || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  const destDir = path.join(INSTALLED_PACKS_DIR, safeSlug);
+  if (fs.existsSync(destDir)) {
+    fs.rmSync(destDir, { recursive: true, force: true });
+  }
+  return { ok: true, slug: safeSlug, ...listShellModules() };
+}
+
 function resolveShellSpriteBundle(shellId, extraRoots = []) {
   const normalized = String(shellId || 'aria').toLowerCase().trim();
   const { primary, allDirs } = locateCharacterDirectories(normalized, extraRoots);
@@ -646,17 +798,22 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
     SHELL_PRESENTATION_MODES[normalized] ||
     (rigManifest ? 'vector_rig' : 'sprite');
 
+  const storePreviewUrl = !exists ? resolveStorePreviewUrl(normalized) : '';
+  const effectivePreview = previewUrl || storePreviewUrl;
+
   return {
     shell_id: normalized,
     folder_name: folderName,
     source_root: sourceRoot,
     exists,
+    is_installed: exists,
+    is_store_preview: !exists && Boolean(storePreviewUrl),
     presentation_mode: presentationMode,
     is_24fps_strip_shell: is24FpsStripShell,
     strip_sheets: stripSheets,
-    preview_url: previewUrl,
-    portrait_url: portrait1kUrl || previewUrl,
-    idle_url: actions.idle,
+    preview_url: effectivePreview,
+    portrait_url: portrait1kUrl || effectivePreview,
+    idle_url: actions.idle || storePreviewUrl,
     walk_url: actions.walk,
     run_url: actions.run,
     dash_url: actions.dash,
@@ -675,7 +832,11 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
     duel_url: actions.duel,
     forage_url: actions.forage,
     couple_urls: coupleUrls,
-    actions,
+    actions: {
+      ...actions,
+      idle: actions.idle || storePreviewUrl,
+      preview: effectivePreview,
+    },
     shime_urls: shimeUrls,
     shime_map: shimeUrls,
     shime_frames: shimeUrls,
@@ -806,6 +967,10 @@ function computeWin32WorkArea(raw = {}, displayBounds = {}) {
 const WIN32_TASKBAR_PY = [
   'import ctypes, json, time, sys',
   'from ctypes import wintypes',
+  'try: ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))',
+  'except Exception:',
+  '  try: ctypes.windll.user32.SetProcessDPIAware()',
+  '  except Exception: pass',
   'class RECT(ctypes.Structure): _fields_=[("l",ctypes.c_long),("t",ctypes.c_long),("r",ctypes.c_long),("b",ctypes.c_long)]',
   'class ABD(ctypes.Structure): _fields_=[("cb",wintypes.DWORD),("hwnd",wintypes.HWND),("msg",wintypes.UINT),("edge",wintypes.UINT),("rc",RECT),("lp",ctypes.c_ssize_t)]',
   'sh=ctypes.windll.shell32; u32=ctypes.windll.user32',
@@ -1611,4 +1776,8 @@ module.exports = {
   findHostBridgeBinary,
   HostBridgeProcess,
   getHalDiagnostics,
+  INSTALLED_PACKS_DIR,
+  listShellModules,
+  installShellModule,
+  uninstallShellModule,
 };

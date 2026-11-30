@@ -1706,7 +1706,11 @@ export class OverlayStageController {
 
     const px = selfRect ? selfRect.left : Math.round(comp.x * scaleX - actorPx * 0.5);
     const py = selfRect ? selfRect.top : Math.round(comp.y * scaleY - actorPx);
-    const flip = comp.facing_left ? 1 : -1;
+    const CLIMB_FACES_RIGHT_IDS = new Set(['cyber_ta', 'antigravity_ta_24fps', 'antigravity_ta_24fps_shimeji']);
+    const isClimbState = Number(comp.locomotion_state) === 6;
+    const flip = (isClimbState && CLIMB_FACES_RIGHT_IDS.has(String(comp.shell_id || '').toLowerCase()))
+      ? (comp.facing_left ? -1 : 1)
+      : (comp.facing_left ? 1 : -1);
 
     const baseSnapScale = (comp.size_scale != null && comp.size_scale > 0.001)
       ? comp.size_scale

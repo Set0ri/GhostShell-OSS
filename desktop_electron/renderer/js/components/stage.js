@@ -794,6 +794,12 @@ class StageComponent {
     return Boolean(this.app.isDeployed);
   }
 
+  _isSoloPedestalDeparted(shell) {
+    if (!this.app || !shell) return false;
+    const swarmMode = Boolean(this.app.swarmMode || this.app.isSwarmActive);
+    return !swarmMode && this._isCurrentShellDeployed(shell);
+  }
+
   _ensureSwarmSandbox() {
     if (this.swarmSandbox) return this.swarmSandbox;
     const SandboxCls = (typeof StageSwarmSandbox !== 'undefined')
@@ -1000,11 +1006,13 @@ class StageComponent {
             </svg>
           </div>
 
-          <div class="stage-mascot-center ${lightingEnabled ? '' : 'lighting-disabled'}${this.activeCasingId && this.activeCasingId !== 'adaptive' ? ` casing-${this.activeCasingId}` : ''}" id="stageMascot"${this.activeCasingId ? ` data-casing="${this.activeCasingId}"` : ''}>
+          ${(() => { const departed = this._isSoloPedestalDeparted(curShell); return `
+          <div class="stage-mascot-center ${lightingEnabled ? '' : 'lighting-disabled'}${departed ? ' is-deployed-departed' : ''}${this.activeCasingId && this.activeCasingId !== 'adaptive' ? ` casing-${this.activeCasingId}` : ''}" id="stageMascot"${this.activeCasingId ? ` data-casing="${this.activeCasingId}"` : ''}>
             <div class="ground-shadow"></div>
             <div class="pedestal-disc"></div>
-            <img class="mascot-avatar-img${stripCls}" id="stageMascotImg" src="${avatarSrc}" data-fallback-src="${safeFallbackSrc}" alt="${curShell.name}" />
-          </div>
+            <img class="mascot-avatar-img${stripCls}" id="stageMascotImg" src="${avatarSrc}" data-fallback-src="${safeFallbackSrc}" alt="${curShell.name}" aria-hidden="${departed ? 'true' : 'false'}" />
+            <button type="button" class="stage-departed-pill" id="stageDepartedPill" title="Click to recall to pedestal">${typeof HudIcons !== 'undefined' && typeof HudIcons.render === 'function' ? HudIcons.render('power', { size: 12 }) : ''}<span id="stageDepartedText">${curShell.name} on desktop — Recall</span></button>
+          </div>`; })()}
 
           <div class="chevron-circle-btn" id="btnStageNext" title="Next Shell" aria-label="Next Shell">
             <svg class="hud-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -1075,6 +1083,11 @@ class StageComponent {
     const stageMascot = (typeof document !== 'undefined') ? document.getElementById('stageMascot') : null;
     if (stageMascot && stageMascot.classList) {
       stageMascot.classList.toggle('lighting-disabled', !this._isShellLightingEnabled(curShell));
+      stageMascot.classList.toggle('is-deployed-departed', this._isSoloPedestalDeparted(curShell));
+    }
+    const departedText = (typeof document !== 'undefined') ? document.getElementById('stageDepartedText') : null;
+    if (departedText) {
+      departedText.textContent = `${curShell.name} on desktop — Recall`;
     }
 
     this.applyScale(this.app ? this.app.scale : 0.50);
@@ -1098,16 +1111,30 @@ class StageComponent {
     return !this.app.settings || !this.app.settings.settings || this.app.settings.settings.lighting_enabled !== false;
   }
 
+  _resolveAssetBasePath(shell) {
+    const fn = (typeof getShellAssetBasePath !== 'undefined')
+      ? getShellAssetBasePath
+      : (typeof require !== 'undefined' ? require('../data.js').getShellAssetBasePath : null);
+    if (typeof fn === 'function') return fn(shell);
+    const physDir = this._resolveDir(shell && shell.assetDir);
+    return `../../assets/characters/${physDir}`;
+  }
+
   _toStripUrlIfEnabled(shell, resolvedSrc) {
     if (!shell || !shell.assetDir || !resolvedSrc) return resolvedSrc;
+    const isAvail = (typeof isCompanionAssetAvailable !== 'undefined')
+      ? isCompanionAssetAvailable(shell)
+      : (typeof require !== 'undefined' && typeof require('../data.js').isCompanionAssetAvailable === 'function'
+        ? require('../data.js').isCompanionAssetAvailable(shell)
+        : true);
+    if (shell.isModularPack && !isAvail) return resolvedSrc;
     const usesStrips = (typeof uses24FpsSpriteStrips !== 'undefined')
       ? uses24FpsSpriteStrips(shell.assetDir)
       : (typeof require !== 'undefined' && typeof require('../data.js').uses24FpsSpriteStrips === 'function'
         ? require('../data.js').uses24FpsSpriteStrips(shell.assetDir)
         : false);
     if (!usesStrips) return resolvedSrc;
-    const physDir = this._resolveDir(shell.assetDir);
-    const dir = `../../assets/characters/${physDir}`;
+    const dir = this._resolveAssetBasePath(shell);
     if (resolvedSrc.includes('/sheets/') && resolvedSrc.endsWith('_strip.png')) {
       return resolvedSrc;
     }
@@ -1127,7 +1154,22 @@ class StageComponent {
     }
 
     const physDir = this._resolveDir(shell.assetDir);
-    const dir = `../../assets/characters/${physDir}`;
+    const dir = this._resolveAssetBasePath(shell);
+    const isAvail = (typeof isCompanionAssetAvailable !== 'undefined')
+      ? isCompanionAssetAvailable(shell)
+      : (typeof require !== 'undefined' && typeof require('../data.js').isCompanionAssetAvailable === 'function'
+        ? require('../data.js').isCompanionAssetAvailable(shell)
+        : true);
+    if (shell.isModularPack && !isAvail) {
+      return `../../assets/store_previews/${shell.storeSlug || physDir}/idle.gif`;
+    }
+    if (physDir === 'cosmic_singularity' || physDir === 'custom_holo_core') {
+      const stLower = String(state || '').toLowerCase();
+      if (stLower.includes('walk') || stLower.includes('run') || stLower.includes('dash') || stLower.includes('jump')) {
+        return `${dir}/walk.gif`;
+      }
+      return `${dir}/idle.gif`;
+    }
 
     const schema = (typeof ShimejiActionSchema !== 'undefined')
       ? ShimejiActionSchema
@@ -1213,7 +1255,7 @@ class StageComponent {
         }
         return hasShime ? `${dir}/shime18.png` : this._toStripUrlIfEnabled(shell, `${dir}/landing.gif`);
       case 'float_down':
-        if (physDir === 'ghostshell' || physDir === 'ghostshell_ghost' || physDir === 'mentor_ta') {
+        if (physDir === 'ghostshell' || physDir === 'ghostshell_ghost') {
           return this._toStripUrlIfEnabled(shell, `${dir}/fall.gif`);
         }
         return this._toStripUrlIfEnabled(shell, `${dir}/balloon.gif`);
@@ -1247,7 +1289,7 @@ class StageComponent {
         if (usesFull24Fps) return this._toStripUrlIfEnabled(shell, `${dir}/jump.gif`);
       // fall through
       case 'fall':
-        return this._toStripUrlIfEnabled(shell, (shell.assetDir === 'luffy' || shell.assetDir === 'luffy_24fps' || shell.assetDir === 'luffy_gear5_24fps' || shell.assetDir === 'rei_ayanami_24fps' || shell.assetDir === 'antigravity_witch_24fps' || shell.assetDir === 'yor_forger_24fps' || shell.assetDir === 'yoruichi_24fps' || shell.assetDir === 'zero_two_plugsuit_12fps' || shell.assetDir === 'raven_24fps' || shell.assetDir === 'lucy_24fps' || shell.assetDir === 'lucy_lounge_12fps' || shell.assetDir === 'kallen_24fps' || shell.assetDir === 'cc_24fps' || shell.assetDir === 'zero_lelouch_24fps' || shell.assetDir === 'ignis' || shell.assetDir === 'draco' || shell.assetDir === 'draco_24fps' || shell.assetDir === 'harry' || shell.assetDir === 'kaori' || shell.assetDir === 'korra' || shell.assetDir === 'knight' || shell.assetDir === 'antigravity_ta_24fps') ? `${dir}/balloon.gif` : `${dir}/fall.gif`);
+        return this._toStripUrlIfEnabled(shell, (physDir === 'luffy' || physDir === 'luffy_24fps' || physDir === 'luffy_gear5_24fps' || physDir === 'rei_ayanami_24fps' || physDir === 'antigravity_witch_24fps' || physDir === 'starlight_witch' || physDir === 'yor_forger_24fps' || physDir === 'yoruichi_24fps' || physDir === 'zero_two_plugsuit_12fps' || physDir === 'raven_24fps' || physDir === 'lucy_24fps' || physDir === 'lucy_lounge_12fps' || physDir === 'kallen_24fps' || physDir === 'cc_24fps' || physDir === 'zero_lelouch_24fps' || physDir === 'ignis' || physDir === 'draco' || physDir === 'draco_24fps' || physDir === 'harry' || physDir === 'kaori' || physDir === 'korra' || physDir === 'antigravity_ta_24fps' || physDir === 'cyber_ta') ? `${dir}/balloon.gif` : `${dir}/fall.gif`);
       case 'special': {
         const specialMap = {
           luffy: 'meat.gif',
@@ -1348,6 +1390,13 @@ class StageComponent {
     const stageMascot = document.getElementById('stageMascot');
     if (stageMascot) {
       stageMascot.addEventListener('click', () => {
+        const curShell = this.app && typeof this.app.getCurrentShell === 'function' ? this.app.getCurrentShell() : null;
+        if (curShell && this._isSoloPedestalDeparted(curShell)) {
+          if (typeof this.app.toggleShellDeployment === 'function') {
+            this.app.toggleShellDeployment(curShell.id);
+          }
+          return;
+        }
         this.triggerJump();
       });
       stageMascot.addEventListener('contextmenu', (e) => {
@@ -1356,6 +1405,17 @@ class StageComponent {
         const curShell = this.app.getCurrentShell();
         if (curShell && this.app && this.app.contextMenu) {
           this.app.contextMenu.show(e.clientX, e.clientY, curShell);
+        }
+      });
+    }
+
+    const btnDepartedRecall = document.getElementById('stageDepartedPill');
+    if (btnDepartedRecall && typeof btnDepartedRecall.addEventListener === 'function') {
+      btnDepartedRecall.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const curShell = this.app && typeof this.app.getCurrentShell === 'function' ? this.app.getCurrentShell() : null;
+        if (curShell && typeof this.app.toggleShellDeployment === 'function') {
+          this.app.toggleShellDeployment(curShell.id);
         }
       });
     }
@@ -1753,6 +1813,11 @@ class StageComponent {
     const stageMascot = (typeof document !== 'undefined') ? document.getElementById('stageMascot') : null;
     if (stageMascot && stageMascot.classList) {
       stageMascot.classList.toggle('lighting-disabled', !this._isShellLightingEnabled(curShell));
+      stageMascot.classList.toggle('is-deployed-departed', this._isSoloPedestalDeparted(curShell));
+    }
+    const departedText = (typeof document !== 'undefined') ? document.getElementById('stageDepartedText') : null;
+    if (departedText) {
+      departedText.textContent = `${curShell.name} on desktop — Recall`;
     }
 
     const cardInfo = this._getShellCardInfo(curShell);

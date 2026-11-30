@@ -1,0 +1,10 @@
+{
+  "action_id": "custom_holo_core",
+  "aura_state": "Charged",
+  "aura_color_override": null,
+  "spring_impulse": 0.16,
+  "contact_shadow_scale": 1.0,
+  "emit_particles": false,
+  "sound_tag": null,
+  "shader_preset": "orbital_holo"
+}

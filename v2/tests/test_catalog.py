@@ -53,7 +53,9 @@ class TestLiveCatalogAndStore(unittest.TestCase):
             "rubber_pirate",
             "sun_liberator",
             "plugsuit_pilot_zero",
-            "knight",
+            "moon_guardian",
+            "vocal_cyber_idol",
+            "automata_blade",
         ):
             self.assertIn(must_have, by_id)
 

@@ -54,7 +54,7 @@ def get_dimensions(p: Path):
 
 def generate_provenance_data(assets_dir: Path) -> dict:
     assets = {}
-    for sub in ["brand", "characters", "recipes", "textures"]:
+    for sub in ["brand", "characters", "recipes", "store_previews", "textures"]:
         sub_dir = assets_dir / sub
         if not sub_dir.is_dir():
             continue

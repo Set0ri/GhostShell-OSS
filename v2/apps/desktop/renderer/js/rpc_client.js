@@ -82,6 +82,23 @@ export function registerResolvedShellBundle(shellId, bundle) {
   }
 }
 
+export function invalidateShellAsset(shellId) {
+  if (!shellId) return;
+  const raw = String(shellId);
+  const lower = raw.toLowerCase();
+  delete assetCache.shells[raw];
+  delete assetCache.shells[lower];
+}
+
+export function isShellAssetInstalled(shellId) {
+  const entry = getShellBundle(shellId);
+  if (!entry) return true;
+  if (entry.presentation_mode === 'vector_rig' || entry.rig_manifest || isProceduralRigShell(shellId)) {
+    return true;
+  }
+  return entry.is_installed !== false;
+}
+
 export function getPopcornBundle() {
   return assetCache.eatPopcorn;
 }

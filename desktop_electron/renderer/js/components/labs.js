@@ -1353,7 +1353,10 @@ class LabsComponent {
           { id: 'ceiling_crawl_left', label: 'On Ceiling Left', surface: 'Ceiling', hint: 'Locked to y = ceilingY moving left' },
           { id: 'ceiling_crawl_right', label: 'On Ceiling Right', surface: 'Ceiling', hint: 'Locked to y = ceilingY moving right' },
           { id: 'hang_ceiling', label: 'Hang Ceiling', surface: 'Ceiling', hint: 'Stationary ceiling cling check' },
-          { id: 'ceiling_drop', label: 'Ceiling Drop', surface: 'Air', hint: 'Detach cleanly into gravity fall' }
+          { id: 'ceiling_drop', label: 'Ceiling Drop', surface: 'Air', hint: 'Detach cleanly into gravity fall' },
+          { id: 'jump_to_top_ledge', label: 'Top Ledge Dangle', surface: 'Ceiling', hint: 'Jump to screen top edge and dangle legs' },
+          { id: 'jump_to_window_ledge', label: 'Jump Window Ledge', surface: 'Window Ledge', hint: 'Leap onto active window top bezel and perch' },
+          { id: 'climb_window_left', label: 'Climb Window Left', surface: 'Window Edge', hint: 'Scale open window left side and mantle onto ledge' }
         ]
       },
       {
@@ -1668,8 +1671,11 @@ class LabsComponent {
 
     const initX = engine ? Math.round(engine.x) : 180;
     const initY = engine ? Math.round(engine.y) : 144;
-    const initFacing = engine && engine.isFacingRight ? -1 : 1;
     const initState = engine ? engine.state : 'walk';
+    const scaleFn = (typeof window !== 'undefined' && typeof window.getSpriteFacingScaleX === 'function')
+      ? window.getSpriteFacingScaleX
+      : ((_d, _s, fr) => (fr ? -1 : 1));
+    const initFacing = engine ? scaleFn(curShell.assetDir, initState, engine.isFacingRight, false) : 1;
 
     return `
       <div class="labs-section-card labs-qa-bench-card" id="labsQaBenchCard" data-labs-category="all bench behaviors">
@@ -1951,7 +1957,11 @@ class LabsComponent {
       actorEl.style.width = `${engine.size}px`;
       actorEl.style.height = `${engine.size}px`;
       if (actorImgEl) {
-        actorImgEl.style.transform = `scaleX(${engine.isFacingRight ? -1 : 1})`;
+        const scaleFn = (typeof window !== 'undefined' && typeof window.getSpriteFacingScaleX === 'function')
+          ? window.getSpriteFacingScaleX
+          : ((_d, _s, fr) => (fr ? -1 : 1));
+        const scaleX = scaleFn(curShell.assetDir, engine.state, engine.isFacingRight, false);
+        actorImgEl.style.transform = `scaleX(${scaleX})`;
       }
 
       const st = engine.state;

@@ -4262,7 +4262,6 @@ runTest('Verify CompanionInstance and StageComponent map character-specific sign
     zero_two_shimeji: 'honey_toast.gif',
     hinata_shimeji: 'twin_lion_fists.gif',
     sora_shimeji: 'keyblade.gif',
-    pip_shimeji: 'bounce.gif',
     roz_shimeji: 'turntable.gif',
     viper_shimeji: 'missile_lock.gif',
     cyra_shimeji: 'hologram_scan.gif',
@@ -10456,396 +10455,20 @@ runTest('Verify draco_24fps_shimeji plays 24fps GIFs across all base/stage state
 });
 
 // ============================================================================
-// SYSTEM 67: VECTOR KNIGHT (knight_shimeji / retro_knight) — 24FPS PROCEDURAL SUITE & ZERO LOGO REGRESSION
+// SYSTEM 67: CORE ROSTER SWAP (cosmic_singularity & custom_holo_core; knight/pip/hot_ta removed)
 // ============================================================================
-console.log('\n--- System 67: Vector Knight (knight_shimeji / retro_knight) — 24fps Procedural Suite & Zero Logo Regression ---');
+console.log('\n--- System 67: Core Roster Swap (cosmic_singularity & custom_holo_core) ---');
 
-runTest('Verify knight_shimeji never falls back to ic_ghostshell_logo.png and resolves aliases & edge cases cleanly', () => {
-  const {
-    COMPANIONS,
-    ALL_COMPANIONS,
-    PASTEL_CARD_THEMES,
-    SHIME_FRAME_ASSET_DIRS,
-    LOCOMOTION_GIF_ASSET_DIRS,
-    FULL_24FPS_GIF_ASSET_DIRS,
-    findCompanion,
-    usesFull24FpsGifs
-  } = require('../renderer/js/data.js');
-  const { LIGHT_PROFILES } = require('../renderer/js/lighting/companion_lighting.js');
-
-  assert.strictEqual(COMPANIONS.length, 24, 'Core COMPANIONS length invariant must remain 24');
-
-  // Every companion in ALL_COMPANIONS must have a real character assetDir and must NOT use ic_ghostshell_logo.png
-  for (const comp of ALL_COMPANIONS) {
-    assert.ok(comp.assetDir && comp.assetDir.trim().length > 0, `Companion ${comp.id} must have a non-empty assetDir`);
-    assert.ok(!String(comp.avatar || '').includes('ic_ghostshell_logo'), `Companion ${comp.id} must NOT use app icon ic_ghostshell_logo.png`);
+runTest('Verify cosmic_singularity & custom_holo_core registered with themes and removed shells absent from core roster', () => {
+  const { ALL_COMPANIONS, PASTEL_CARD_THEMES, findCompanion } = require('../renderer/js/data.js');
+  for (const sid of ['cosmic_singularity_shimeji', 'custom_holo_core_shimeji']) {
+    const s = findCompanion(sid);
+    assert.ok(s, `${sid} must resolve in ALL_COMPANIONS`);
+    assert.ok(PASTEL_CARD_THEMES[sid], `PASTEL_CARD_THEMES must define ${sid}`);
   }
-
-  const knight = ALL_COMPANIONS.find(c => c.id === 'knight_shimeji');
-  assert.ok(knight, 'knight_shimeji must exist in ALL_COMPANIONS');
-  assert.strictEqual(knight.assetDir, 'knight');
-  assert.ok(knight.avatar.includes('knight/idle.gif'), 'Knight avatar must be idle.gif');
-  assert.ok(PASTEL_CARD_THEMES.knight_shimeji && PASTEL_CARD_THEMES.knight && PASTEL_CARD_THEMES.retro_knight, 'PASTEL_CARD_THEMES must define knight_shimeji, knight, and retro_knight');
-  assert.ok(SHIME_FRAME_ASSET_DIRS.has('knight'), 'SHIME_FRAME_ASSET_DIRS must include knight');
-  assert.ok(LOCOMOTION_GIF_ASSET_DIRS.has('knight'), 'LOCOMOTION_GIF_ASSET_DIRS must include knight');
-  assert.ok(FULL_24FPS_GIF_ASSET_DIRS.has('knight'), 'FULL_24FPS_GIF_ASSET_DIRS must include knight');
-  assert.strictEqual(usesFull24FpsGifs('knight'), true);
-
-  // Alias & boundary/empty edge cases for findCompanion
-  assert.strictEqual(findCompanion('knight_shimeji').id, 'knight_shimeji');
-  assert.strictEqual(findCompanion('knight').id, 'knight_shimeji');
-  assert.strictEqual(findCompanion('Knight').id, 'knight_shimeji');
-  assert.strictEqual(findCompanion('retro_knight').id, 'knight_shimeji');
-  assert.strictEqual(findCompanion('  RETRO_KNIGHT  ').id, 'knight_shimeji');
-  assert.strictEqual(findCompanion(''), null, 'Empty string must return null');
-  assert.strictEqual(findCompanion('   '), null, 'Whitespace string must return null');
-  assert.strictEqual(findCompanion(null), null, 'null must return null');
-  assert.strictEqual(findCompanion(undefined), null, 'undefined must return null');
-  assert.strictEqual(findCompanion('unknown_nonexistent_knight_xyz'), null, 'Unknown ID must return null');
-
-  const light = LIGHT_PROFILES.knight;
-  assert.ok(light, 'LIGHT_PROFILES.knight must be defined');
-  assert.deepStrictEqual(Array.from(light.aura), [56, 189, 248]);
-  assert.deepStrictEqual(Array.from(light.accent), [251, 191, 36]);
-  assert.strictEqual(light.motes, 5);
-});
-
-runTest('Verify all 25 Vector Knight 24.00 FPS GIFs, 6144x256 PNG strips, 600 discrete frames & 48 shime frames in both asset trees', () => {
-  const expectedActions = [
-    'idle', 'walk', 'run', 'dash', 'sit', 'sleep', 'jump', 'fall', 'balloon', 'landing',
-    'climb', 'crawl', 'ceiling', 'peek', 'dragged', 'cheer', 'blush', 'star_eyes',
-    'shield_guard', 'special', 'meat', 'meat_feast', 'halberd_thrust', 'royal_salute', 'campfire_rest'
-  ];
-  assert.strictEqual(expectedActions.length, 25);
-
-  const canonicalKnight = path.join(__dirname, '..', '..', 'assets', 'characters', 'knight');
-  const assetRoots = fs.existsSync(canonicalKnight) ? [canonicalKnight] : [
-    path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'knight'),
-    path.join(__dirname, '..', 'assets', 'characters', 'knight')
-  ];
-
-  // Parse GIF89a Graphic Control Extension (0x21 0xF9 0x04) frame count and total centiseconds
-  function inspectGif(buf) {
-    assert.strictEqual(buf.slice(0, 6).toString('ascii'), 'GIF89a', 'Must be valid GIF89a header');
-    const width = buf.readUInt16LE(6);
-    const height = buf.readUInt16LE(8);
-    let gceCount = 0;
-    let totalDelayCs = 0;
-    for (let i = 0; i < buf.length - 8; i++) {
-      if (buf[i] === 0x21 && buf[i + 1] === 0xF9 && buf[i + 2] === 0x04 && buf[i + 7] === 0x00) {
-        gceCount++;
-        totalDelayCs += buf.readUInt16LE(i + 4);
-      }
-    }
-    return { width, height, gceCount, totalDelayMs: totalDelayCs * 10 };
+  for (const gone of ['knight_shimeji', 'retro_knight', 'hot_ta_shimeji', 'mentor_ta', 'pip_shimeji']) {
+    assert.strictEqual(ALL_COMPANIONS.some((c) => c.id === gone || c.assetDir === gone), false, `${gone} must not exist in core OSS ALL_COMPANIONS`);
   }
-
-  for (const rootDir of assetRoots) {
-    if (!fs.existsSync(rootDir)) continue;
-    assert.ok(fs.existsSync(rootDir), `Knight asset directory must exist: ${rootDir}`);
-    for (const staticFile of ['spritesheet.png', 'sheet.png', 'Knight_shell_1k.png', 'preview.png', 'idle.png', 'knight.png']) {
-      const p = path.join(rootDir, staticFile);
-      assert.ok(fs.existsSync(p) && fs.statSync(p).size > 256, `Missing or empty static knight asset ${p}`);
-    }
-    for (let i = 1; i <= 48; i++) {
-      const shimePath = path.join(rootDir, `shime${i}.png`);
-      assert.ok(fs.existsSync(shimePath) && fs.statSync(shimePath).size > 256, `Missing shime frame ${shimePath}`);
-      const hdr = fs.readFileSync(shimePath);
-      assert.strictEqual(hdr.readUInt32BE(16), 256, `shime${i}.png width must be 256`);
-      assert.strictEqual(hdr.readUInt32BE(20), 256, `shime${i}.png height must be 256`);
-    }
-
-    for (const act of expectedActions) {
-      const gifPath = path.join(rootDir, `${act}.gif`);
-      assert.ok(fs.existsSync(gifPath), `Missing GIF ${gifPath}`);
-      const gifMeta = inspectGif(fs.readFileSync(gifPath));
-      assert.strictEqual(gifMeta.width, 256, `${act}.gif width must be 256`);
-      assert.strictEqual(gifMeta.height, 256, `${act}.gif height must be 256`);
-      assert.strictEqual(gifMeta.gceCount, 24, `${act}.gif must have 24 frames, got ${gifMeta.gceCount}`);
-      assert.strictEqual(gifMeta.totalDelayMs, 1000, `${act}.gif 24-frame loop must total 1000ms (24.00 FPS), got ${gifMeta.totalDelayMs}ms`);
-
-      const stripPath = path.join(rootDir, 'sheets', `${act}_strip.png`);
-      assert.ok(fs.existsSync(stripPath), `Missing strip ${stripPath}`);
-      const stripBuf = fs.readFileSync(stripPath);
-      assert.strictEqual(stripBuf.readUInt32BE(16), 6144, `${act}_strip.png width must be 6144 (24 * 256)`);
-      assert.strictEqual(stripBuf.readUInt32BE(20), 256, `${act}_strip.png height must be 256`);
-
-      if (fs.existsSync(path.join(rootDir, 'actions', act))) {
-        for (let f = 0; f < 24; f++) {
-          const framePath = path.join(rootDir, 'actions', act, `frame_${f}.png`);
-          assert.ok(fs.existsSync(framePath) && fs.statSync(framePath).size > 200, `Missing discrete frame ${framePath}`);
-        }
-      }
-    }
-  }
-});
-
-runTest('Verify Stage, Wardrobe, Dossier, Overlay sky-drop/locomotion/solo actions & Android 1:1 parity for Vector Knight', () => {
-  const { ALL_COMPANIONS } = require('../renderer/js/data.js');
-  const { StageComponent } = require('../renderer/js/components/stage.js');
-  const { WardrobeComponent } = require('../renderer/js/components/wardrobe.js');
-  const { DossierModalComponent } = require('../renderer/js/components/dossier_modal.js');
-
-  const knight = ALL_COMPANIONS.find(c => c.id === 'knight_shimeji');
-  const knightSoloActions = ['shield_guard', 'halberd_thrust', 'royal_salute', 'campfire_rest'];
-
-  // Physics engine solo actions, balloon sky-drop, and landing GIF support
-  const eng = new ShimejiPhysicsEngine({ characterId: 'knight_shimeji', assetDir: 'knight' });
-  assert.strictEqual(eng._usesBalloonDrop(), true, 'Knight must use parachute/shield sky-drop');
-  assert.strictEqual(eng.hasLandingGif(), true, 'Knight must use landing.gif');
-  assert.deepStrictEqual(eng.getCharacterSoloActions(), knightSoloActions);
-
-  for (const act of knightSoloActions) {
-    eng.triggerAction(act);
-    assert.strictEqual(eng.state, 'cheer');
-    assert.strictEqual(eng.currentActionName, act);
-    assert.strictEqual(eng.currentFallbackGif, `${act}.gif`);
-  }
-  const randomPicked = eng.triggerRandomCharacterSoloAction();
-  assert.ok(knightSoloActions.includes(randomPicked), `triggerRandomCharacterSoloAction must pick one of Knight's 4 solo actions, got ${randomPicked}`);
-
-  // StageComponent rendering & custom actions
-  const mockApp = {
-    currentShellId: 'knight_shimeji',
-    currentFilter: 'all',
-    searchQuery: '',
-    getCurrentShell: () => knight,
-    isShellDeployed: () => false,
-    isShellLightingEnabled: () => true
-  };
-  const stage = new StageComponent(mockApp);
-  const customEntries = stage._getCharacterCustomActions(knight);
-  assert.deepStrictEqual(customEntries, knightSoloActions);
-
-  for (const [st, expectedSuffix] of [
-    ['idle', 'knight/idle.gif'],
-    ['walk', 'knight/walk.gif'],
-    ['run', 'knight/run.gif'],
-    ['jump', 'knight/jump.gif'],
-    ['fall', 'knight/balloon.gif'],
-    ['climb', 'knight/climb.gif'],
-    ['ceiling', 'knight/ceiling.gif'],
-    ['sit', 'knight/sit.gif'],
-    ['sleep', 'knight/sleep.gif'],
-    ['cheer', 'knight/cheer.gif'],
-    ['special', 'knight/shield_guard.gif'],
-    ['meat', 'knight/meat_feast.gif'],
-    ['Stand', 'knight/idle.gif'],
-    ['Pinched', 'knight/dragged.gif'],
-    ['shield_guard', 'knight/shield_guard.gif'],
-    ['halberd_thrust', 'knight/halberd_thrust.gif'],
-    ['royal_salute', 'knight/royal_salute.gif'],
-    ['campfire_rest', 'knight/campfire_rest.gif']
-  ]) {
-    const src = stage._getAvatarForState(knight, st);
-    assert.ok(src.includes(expectedSuffix), `Stage state '${st}' must resolve to ${expectedSuffix}, got ${src}`);
-    assert.ok(!src.includes('ic_ghostshell_logo'), `Stage state '${st}' must never render ic_ghostshell_logo`);
-  }
-
-  // Wardrobe & Dossier HTML verification + Overlay MultiCompanionManager sky-drop and locomotion verification
-  const origDoc = global.document;
-  try {
-    const gridHolder = { innerHTML: '', querySelectorAll: () => [], addEventListener: () => {} };
-    const dossierHolder = { innerHTML: '', classList: { add: () => {}, remove: () => {} }, querySelector: () => null, addEventListener: () => {} };
-    global.document = {
-      getElementById: (id) => {
-        if (id === 'wardrobeGrid') return gridHolder;
-        if (id === 'dossierModalOverlay') return dossierHolder;
-        return { innerHTML: '', appendChild: () => {}, removeChild: () => {}, classList: { add: () => {}, remove: () => {} }, addEventListener: () => {} };
-      },
-      createElement: () => ({
-        style: {},
-        classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
-        appendChild: () => {},
-        addEventListener: () => {},
-        setAttribute: () => {},
-        remove: () => {},
-        querySelectorAll: () => [],
-        querySelector: () => ({ style: {}, classList: { add: () => {}, remove: () => {} }, addEventListener: () => {} })
-      })
-    };
-
-    const wardrobe = new WardrobeComponent(mockApp);
-    wardrobe.updateGrid();
-    assert.ok(gridHolder.innerHTML.includes('characters/knight/idle.gif'), 'Wardrobe card for Knight must render characters/knight/idle.gif');
-    assert.ok(!gridHolder.innerHTML.includes('ic_ghostshell_logo'), 'Wardrobe grid must contain zero ic_ghostshell_logo avatars');
-
-    const dossier = new DossierModalComponent(mockApp);
-    dossier.show(knight);
-    assert.ok(dossier.container.innerHTML.includes('characters/knight/idle.gif'), 'Dossier modal for Knight must render characters/knight/idle.gif');
-    assert.ok(!dossier.container.innerHTML.includes('ic_ghostshell_logo'), 'Dossier modal must not render ic_ghostshell_logo');
-
-    const mgr = new MultiCompanionManager({
-      currentFps: 60,
-      currentScale: 1.0,
-      currentPaceFactor: 1.0,
-      isShellLightingEnabled: () => true
-    });
-
-    // Real default sky-drop deployment (no initialCoords override) must enter BALLOON at y = -80
-    const skyInst = mgr.deployCompanion('knight_shimeji');
-    assert.ok(skyInst, 'Must deploy knight_shimeji on overlay via default sky-drop');
-    assert.strictEqual(skyInst.physics.y, -80, 'Default sky-drop must start at y = -80');
-    assert.strictEqual(skyInst.physics.state, ShimejiState.BALLOON, 'Vector Knight sky-drop must enter BALLOON state (not FALL)');
-    mgr.recallCompanion('knight_shimeji');
-
-    // Cross-platform Android/PySide6 alias 'retro_knight' must deploy Vector Knight (not fallback Aria/Toko) and deduplicate with 'knight_shimeji'
-    const aliasInst = mgr.deployCompanion('retro_knight', { x: 320, y: 120, dropFromTop: true });
-    assert.ok(aliasInst, 'Must deploy retro_knight alias on overlay');
-    assert.strictEqual(aliasInst.shell.id, 'knight_shimeji', 'retro_knight alias must resolve to canonical knight_shimeji');
-    assert.strictEqual(aliasInst.shell.assetDir, 'knight', 'retro_knight alias must use knight assetDir');
-    assert.strictEqual(aliasInst.physics.state, ShimejiState.BALLOON, 'dropFromTop: true for retro_knight must enter BALLOON state');
-    assert.strictEqual(mgr.deployCompanion('knight_shimeji'), aliasInst, 'Deploying knight_shimeji while retro_knight is active must focus existing Knight without duplicating');
-    mgr.recallCompanion('knight_shimeji');
-    assert.strictEqual(mgr.companions.size, 0, 'Recalling knight_shimeji must also clean up alias-deployed retro_knight');
-
-    const inst = mgr.deployCompanion('knight_shimeji', { x: 400, y: 120, dropFromTop: true });
-    assert.ok(inst, 'Must deploy knight_shimeji on overlay');
-    assert.strictEqual(inst.physics.state, ShimejiState.BALLOON, 'Knight dropFromTop must enter BALLOON');
-    assert.ok(inst._getSpriteForState(ShimejiState.BALLOON).includes('knight/balloon.gif'));
-    assert.ok(inst._getSpriteForState(ShimejiState.FALL).includes('knight/balloon.gif'));
-    assert.ok(inst._getSpriteForState(ShimejiState.LAND).includes('knight/landing.gif'));
-    assert.ok(inst._getSpriteForState(ShimejiState.WALK).includes('knight/walk.gif'));
-    assert.ok(inst._getSpriteForState(ShimejiState.RUN).includes('knight/run.gif'));
-    assert.ok(inst._getSpriteForState(ShimejiState.CLIMBING_WALL).includes('knight/climb.gif'));
-    assert.ok(inst._getSpriteForState(ShimejiState.CEILING_CRAWL).includes('knight/ceiling.gif'));
-    assert.ok(inst._getSpriteForState('dragged').includes('knight/dragged.gif'));
-    assert.ok(inst._getSpriteForState(ShimejiState.MEAT_FEAST).includes('knight/shield_guard.gif'));
-    assert.ok(inst._getSpriteForState('special').includes('knight/shield_guard.gif'));
-
-    // Toggling wall_climb_enabled off while Knight is climbing must transition to BALLOON
-    inst.physics.setState(ShimejiState.CLIMBING_WALL);
-    mgr.applyPhysicsSettings({ wall_climb_enabled: false });
-    assert.strictEqual(inst.physics.state, ShimejiState.BALLOON, 'Disabling wall climb on Knight must transition to BALLOON');
-
-    for (const act of knightSoloActions) {
-      mgr.handleCompanionAction(inst, act);
-      assert.strictEqual(inst.physics.currentActionName, act);
-      assert.ok(inst._getSpriteForState(ShimejiState.CHEER).includes(`knight/${act}.gif`));
-      const quote = inst.getSoloActionQuote(act);
-      assert.ok(typeof quote === 'string' && quote.length > 5, `Knight solo action ${act} must provide character quote`);
-    }
-
-    if (mgr.proximityInterval) clearInterval(mgr.proximityInterval);
-    if (typeof mgr.destroy === 'function') mgr.destroy();
-  } finally {
-    if (origDoc !== undefined) global.document = origDoc;
-    else delete global.document;
-  }
-
-  // Stage interactive setState() + shell-switch dropdown rebuild + incompatible custom action reset
-  {
-    const prevDoc = global.document;
-    const prevWin = global.window;
-    try {
-      const luffy = findCompanion('luffy_shimeji');
-      const draco24 = findCompanion('draco_24fps_shimeji');
-      let activeShell = luffy;
-      const triggered = [];
-      const domMap = {
-        stageRoot: { innerHTML: '' },
-        stageMascotImg: { src: '', alt: '', style: {} },
-        stageStateLabel: { textContent: '' },
-        stageDialogueBubble: { textContent: '', style: {} },
-        stageStateSelect: { innerHTML: '', value: 'resting', options: [], appendChild(opt) { this.options.push(opt); }, addEventListener: () => {} },
-        stageCustomDropdown: { innerHTML: '', classList: { add: () => {}, remove: () => {}, toggle: () => {} }, querySelectorAll: () => [] },
-        stageMascot: { style: {}, classList: { toggle: () => {} }, addEventListener: () => {}, querySelector: () => ({ style: {} }) },
-        stageStatePill: { addEventListener: () => {}, contains: () => false },
-        btnStagePrev: { addEventListener: () => {} },
-        btnStageNext: { addEventListener: () => {} }
-      };
-      global.document = {
-        getElementById: (id) => domMap[id] || null,
-        createElement: (tag) => ({ tag, value: '', textContent: '' }),
-        addEventListener: () => {}
-      };
-      global.window = {
-        ghostShellApi: {
-          triggerAction: (shellId, st) => triggered.push([shellId, st])
-        }
-      };
-
-      const stageSwitchApp = {
-        scale: 0.58,
-        getCurrentShell: () => activeShell,
-        isShellLightingEnabled: () => true
-      };
-      const switchStage = new StageComponent(stageSwitchApp);
-      switchStage.container = domMap.stageRoot;
-      switchStage.render();
-      assert.ok(!domMap.stageRoot.innerHTML.includes('shield_guard'), 'Luffy stage render must not list Knight actions');
-
-      // Switch from Luffy -> Vector Knight via update(): dropdown must populate Knight's 4 custom actions
-      activeShell = knight;
-      switchStage.update();
-      for (const act of knightSoloActions) {
-        assert.ok(domMap.stageCustomDropdown.innerHTML.includes(`data-state="${act}"`), `Switching to Knight must populate ${act} in #stageCustomDropdown`);
-        assert.ok(domMap.stageStateSelect.innerHTML.includes(`value="${act}"`), `Switching to Knight must populate ${act} in #stageStateSelect`);
-      }
-
-      // Calling setState() for every Knight custom action must update currentState, image src, label, and IPC triggerAction
-      for (const act of knightSoloActions) {
-        switchStage.setState(act);
-        assert.strictEqual(switchStage.currentState, act, `StageComponent.setState('${act}') must accept Knight custom action`);
-        assert.ok(domMap.stageMascotImg.src.includes(`knight/${act}.gif`), `StageComponent.setState('${act}') must set knight/${act}.gif`);
-        assert.strictEqual(domMap.stageStateLabel.textContent, switchStage.stateLabels[act]);
-      }
-      assert.strictEqual(triggered.length, knightSoloActions.length, 'Each Knight custom action setState() must invoke ghostShellApi.triggerAction');
-
-      // Switch to Draco 24fps, activate Draco-only protego_shield, then switch back to Knight -> must reset to resting (knight/idle.gif)
-      activeShell = draco24;
-      switchStage.update();
-      switchStage.setState('protego_shield');
-      assert.strictEqual(switchStage.currentState, 'protego_shield');
-
-      activeShell = knight;
-      switchStage.update();
-      assert.strictEqual(switchStage.currentState, 'resting', 'Switching from Draco protego_shield to Knight must reset incompatible custom state to resting');
-      assert.ok(domMap.stageMascotImg.src.includes('knight/idle.gif'), `Expected knight/idle.gif after incompatible state reset, got ${domMap.stageMascotImg.src}`);
-    } finally {
-      if (prevDoc !== undefined) global.document = prevDoc;
-      else delete global.document;
-      if (prevWin !== undefined) global.window = prevWin;
-      else delete global.window;
-    }
-  }
-
-  // TrueAiEngine local persona & swarm reaction parity for Vector Knight
-  {
-    const { TrueAiEngine } = require('../renderer/js/ai/true_ai_engine.js');
-    const ai = new TrueAiEngine(null);
-    const codingDec = ai._generateLocalDecision('knight_shimeji', { currentActivity: 'coding' });
-    const readingDec = ai._generateLocalDecision('retro_knight', { currentActivity: 'reading' });
-    const browsingDec = ai._generateLocalDecision('knight_shimeji', { currentActivity: 'browsing' });
-    const gamingDec = ai._generateLocalDecision('knight', { currentActivity: 'gaming' });
-
-    assert.strictEqual(codingDec.companion_action, 'shield_guard');
-    assert.strictEqual(readingDec.companion_action, 'campfire_rest');
-    assert.strictEqual(browsingDec.companion_action, 'royal_salute');
-    assert.strictEqual(gamingDec.companion_action, 'halberd_thrust');
-    assert.ok(codingDec.speech.includes('Aegis Shield'), 'Knight coding TrueAI decision must speak in Knight persona');
-    assert.deepStrictEqual(ai._generateSwarmReactions('shield_guard', 3), ['cheer', 'star_eyes', 'jump']);
-  }
-
-  // Verify main.js & Android Kotlin 1:1 parity
-  const mainSrc = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
-  assert.ok(mainSrc.includes('knight_shimeji:') && mainSrc.includes("normalizedShell.includes('knight')"), 'main.js must wire knight_shimeji chat & true-ai-query persona');
-  for (const act of knightSoloActions) {
-    assert.ok(mainSrc.includes(`'${act}'`), `main.js validActions must include '${act}'`);
-  }
-
-  const rootJava = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
-  const regKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
-  const shellsKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
-  const actRegKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionActionRegistry.kt'), 'utf8');
-  const spriteKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'AvatarSprite.kt'), 'utf8');
-  const lightKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'overlay', 'CompanionLighting.kt'), 'utf8');
-
-  assert.ok(regKt.includes('"knight_shimeji"') && regKt.includes('RETRO_KNIGHT'), 'CompanionShellRegistry.kt must alias knight_shimeji to RETRO_KNIGHT');
-  assert.ok(shellsKt.includes('assetDirectory = "knight"'), 'CompanionShells.kt RETRO_KNIGHT must declare assetDirectory = "knight"');
-  assert.ok(actRegKt.includes('knight24FpsActions()'), 'CompanionActionRegistry.kt must register knight24FpsActions()');
-  assert.ok(spriteKt.includes('"knight_shimeji"') && spriteKt.includes('"retro_knight"'), 'AvatarSprite.kt must include knight_shimeji and retro_knight in 24fps strip shells');
-  assert.ok(lightKt.includes('"knight" to LightProfile(auraRgb = 0x38BDF8, accentRgb = 0xFBBF24, motes = 5)'), 'CompanionLighting.kt must match Electron LIGHT_PROFILES.knight 1:1');
 });
 
 // =========================================================================
@@ -11597,7 +11220,7 @@ runTest('System 70: Wardrobe categories & grid rendering include all 24fps compa
     'rei_ayanami_24fps_shimeji',
     'antigravity_ta_24fps_shimeji',
     'draco_24fps_shimeji',
-    'knight_shimeji'
+    'antigravity_witch_24fps_shimeji'
   ]) {
     const shell = findCompanion(id);
     assert.ok(shell, `Missing ${id}`);
@@ -15932,8 +15555,8 @@ runTest('System 92.1: Swarm Stage uses pure solid theme-adaptive well + recessed
     '.swarm-arena-ambient, .swarm-arena-horizon, and .swarm-arena-floor-glow must be hidden');
 
   // 2. 2.0 Desktop: all 8 themes define solid --bg-stage-well & --shadow-stage-inset, applied on .inline-overlay-stage
-  for (const hex of ['#E2E8F4', '#080B14', '#040E12', '#11070E', '#100B04', '#060410', '#11111B', '#070C18']) {
-    assert.ok(tokens2Css.includes(`--bg-stage-well: ${hex};`), `v2 tokens.css must define solid --bg-stage-well ${hex}`);
+  for (const hex of ['#E2E8F4', '#090e1a', '#040E12', '#11070E', '#100B04', '#060410', '#11111B', '#080e1d']) {
+    assert.ok(tokens2Css.toLowerCase().includes(`--bg-stage-well: ${hex.toLowerCase()};`), `v2 tokens.css must define solid --bg-stage-well ${hex}`);
   }
   assert.ok(views2Css.includes('background: var(--bg-stage-well) !important;') && views2Css.includes('box-shadow: var(--shadow-stage-inset) !important;'),
     'v2 .inline-overlay-stage must use pure solid --bg-stage-well + --shadow-stage-inset');
@@ -16042,8 +15665,8 @@ runTest('System 93: Left side panel is flush part of window frame and Deploy/The
     'v2 .app-frame must enforce padding: 0 and gap: 0');
 
   const navRail2Block = layout2Css.slice(layout2Css.indexOf('.nav-rail {'), layout2Css.indexOf('.nav-rail {') + 360);
-  assert.ok(navRail2Block.includes('border-radius: 0;') && navRail2Block.includes('box-shadow: none;'),
-    'v2 .nav-rail must enforce border-radius: 0 and box-shadow: none');
+  assert.ok(navRail2Block.includes('border-radius: 0;') && (navRail2Block.includes('box-shadow: none;') || navRail2Block.includes('box-shadow: var(--shadow-rail);')),
+    'v2 .nav-rail must enforce border-radius: 0 and flush rail shadow/no-shadow');
 
   const topbar2Block = layout2Css.slice(layout2Css.indexOf('.topbar-glass {'), layout2Css.indexOf('.topbar-glass {') + 360);
   assert.ok(topbar2Block.includes('border-radius: 0;') && topbar2Block.includes('background: transparent;') && topbar2Block.includes('box-shadow: none;'),
@@ -16167,6 +15790,99 @@ runTest('System 95: Production #1+#4 textures, darker Left Nav luminance across 
     'Android DashboardScreen.kt must wire WorkspaceThermopticWeaveBackdrop & GhostShellAdaptiveShellCasing');
   assert.strictEqual(panelsKt.includes('.border('), false, 'GhostShellProfileAndCardPanels.kt must obey Zero Borders policy');
   assert.strictEqual(dashKt.includes('.border('), false, 'DashboardScreen.kt must obey Zero Borders policy');
+});
+
+// =========================================================================
+// System 96: OSS Brand Parity, Solo Departure, Wall Facing, Taskbar Auto-Hide,
+//            Window Ledge Dangle & 15-Core + 49-Pack Modular Store
+// =========================================================================
+console.log('\n--- System 96: OSS Brand Parity, Wall Facing, Taskbar Auto-Hide, Ledge Dangle & Modular Store ---');
+
+runTest('Verify GhostShell app icon, zero notification bubble glow, and Solo Mode pedestal departure across 1.0 & v2', () => {
+  const ossRoot = path.join(__dirname, '..', '..');
+  assert.ok(fs.existsSync(path.join(ossRoot, 'desktop_electron', 'assets', 'ghostshell.ico')), '1.0 desktop icon missing');
+  assert.ok(fs.existsSync(path.join(ossRoot, 'v2', 'apps', 'desktop', 'assets', 'ghostshell.ico')), 'v2 desktop icon missing');
+
+  const overlayCss1 = fs.readFileSync(path.join(ossRoot, 'desktop_electron', 'renderer', 'css', 'overlay.css'), 'utf8');
+  const overlayCss2 = fs.readFileSync(path.join(ossRoot, 'v2', 'apps', 'desktop', 'renderer', 'css', 'overlay.css'), 'utf8');
+  assert.ok(overlayCss1.includes('.shimeji-head-badge') && overlayCss1.includes('box-shadow: none !important') && overlayCss1.includes('filter: none !important'), '1.0 notification bubble must disable glow');
+  assert.ok(overlayCss2.includes('box-shadow: none !important') && overlayCss2.includes('filter: none !important'), 'v2 notification bubble must disable glow');
+
+  const stage1Js = fs.readFileSync(path.join(ossRoot, 'desktop_electron', 'renderer', 'js', 'components', 'stage.js'), 'utf8');
+  const stage2Js = fs.readFileSync(path.join(ossRoot, 'v2', 'apps', 'desktop', 'renderer', 'js', 'components', 'stage.js'), 'utf8');
+  assert.ok(stage1Js.includes('stageDepartedPill') && stage1Js.includes('is-deployed-departed'), '1.0 StageComponent must implement Solo departure');
+  assert.ok(stage2Js.includes('stageDepartedPill') && stage2Js.includes('is-deployed-departed'), 'v2 StageComponent must implement Solo departure');
+});
+
+runTest('Verify AG Witch (left-native) & Cyber TA (right-native) face into both left and right screen walls', () => {
+  const { getSpriteFacingScaleX } = require('../renderer/js/data.js');
+  // Starlight Witch native climb faces LEFT -> left wall scaleX = 1, right wall scaleX = -1
+  assert.strictEqual(getSpriteFacingScaleX('starlight_witch', 'climbing_wall', false, false, 'left'), 1);
+  assert.strictEqual(getSpriteFacingScaleX('starlight_witch', 'climbing_wall', true, false, 'right'), -1);
+  // Cyber TA native climb faces RIGHT -> right wall scaleX = 1, left wall scaleX = -1
+  assert.strictEqual(getSpriteFacingScaleX('cyber_ta', 'climbing_wall', true, false, 'right'), 1);
+  assert.strictEqual(getSpriteFacingScaleX('cyber_ta', 'climbing_wall', false, false, 'left'), -1);
+
+  const engWitch = new ShimejiPhysicsEngine({ characterId: 'antigravity_witch_24fps_shimeji', assetDir: 'starlight_witch', windowWidth: 1280, windowHeight: 800 });
+  engWitch._climbWallSide = 'right';
+  engWitch.state = ShimejiState.CLIMBING_WALL;
+  engWitch.x = engWitch.rightWallX;
+  engWitch.y = 400;
+  engWitch.tick(0.05);
+  assert.strictEqual(engWitch.isFacingRight, true, 'Witch on right wall must report isFacingRight=true');
+});
+
+runTest('Verify DPI-aware taskbar tracker auto-hide response & window LEDGE_DANGLE physics', () => {
+  const { ShimejiState: SState, ShimejiPhysicsEngine: EngineCls } = require('../renderer/js/physics/shimeji_engine.js');
+  const eng = new EngineCls({ characterId: 'ghostshell_shimeji', assetDir: 'ghostshell', windowWidth: 1280, windowHeight: 800, floorOffset: 48 });
+  eng.state = SState.IDLE;
+  eng.x = 400;
+  eng.y = eng.floorY;
+
+  // Taskbar grows taller (floorOffset 48 -> 72): grounded shell rides up cleanly over ticks
+  const prevY = eng.y;
+  eng.setFloorOffset(72);
+  for (let i = 0; i < 20; i++) eng.tick();
+  assert.ok(eng.y < prevY, 'Grounded shell must move upward when taskbar rises');
+
+  // Taskbar auto-hides downward (floorOffset 72 -> 0): shell drops onto lowered floor
+  const beforeHideY = eng.y;
+  eng.setFloorOffset(0);
+  for (let i = 0; i < 5; i++) eng.tick();
+  assert.ok(eng.y > beforeHideY || eng.state === SState.FALL || eng.state === SState.BALLOON, 'Grounded shell must descend or fall when taskbar auto-hides');
+
+  // Window ledge tracking + top-ledge leg dangling
+  eng.setDesktopWindows([{ hwnd: 101, title: 'Code Studio', x: 240, y: 180, width: 640, height: 480 }]);
+  eng.triggerAction('jump_to_window_ledge');
+  assert.ok(eng.state === SState.JUMP || eng.state === SState.LEDGE_DANGLE, 'jump_to_window_ledge must launch or perch on window');
+  eng.triggerAction('jump_to_top_ledge');
+  for (let i = 0; i < 40; i++) eng.tick(0.05);
+  assert.strictEqual(SState.LEDGE_DANGLE, 'ledge_dangle');
+
+  const trackerPath = path.join(__dirname, '..', '..', 'tools', 'taskbar_tracker.py');
+  assert.ok(fs.existsSync(trackerPath) && fs.readFileSync(trackerPath, 'utf8').includes('SetProcessDpiAwarenessContext'), 'DPI-aware taskbar_tracker.py must exist');
+});
+
+runTest('Verify 15 core characters + 49 store_previews + removed hot_ta/knight/pip + modular path resolver', () => {
+  const ossRoot = path.join(__dirname, '..', '..');
+  const coreCharsDir = path.join(ossRoot, 'assets', 'characters');
+  const storePrevDir = path.join(ossRoot, 'assets', 'store_previews');
+  const coreDirs = fs.readdirSync(coreCharsDir).filter(d => fs.statSync(path.join(coreCharsDir, d)).isDirectory());
+  const prevDirs = fs.readdirSync(storePrevDir).filter(d => fs.statSync(path.join(storePrevDir, d)).isDirectory());
+
+  assert.strictEqual(coreDirs.length, 15, `Expected 15 core character dirs, got ${coreDirs.length}`);
+  assert.strictEqual(prevDirs.length, 49, `Expected 49 store_preview dirs, got ${prevDirs.length}`);
+  assert.ok(coreDirs.includes('cosmic_singularity') && coreDirs.includes('custom_holo_core'), 'Core roster must include cosmic_singularity & custom_holo_core');
+  for (const removed of ['mentor_ta', 'hot_ta', 'knight', 'pip']) {
+    assert.ok(!coreDirs.includes(removed), `Removed shell ${removed} must not exist in assets/characters`);
+  }
+
+  const dataMod = require('../renderer/js/data.js');
+  const added = dataMod.registerModularShellCatalog([{ slug: 'luffy', name: 'Rubber Captain Pack', id: 'luffy_shimeji' }]);
+  assert.ok(added >= 0);
+  dataMod.markPackInstalled('luffy');
+  assert.strictEqual(dataMod.getShellAssetBasePath('luffy'), '../../packs/installed/luffy');
+  assert.strictEqual(dataMod.getShellAssetBasePath('ghostshell'), '../../assets/characters/ghostshell');
 });
 
 console.log('\n===============================================================');

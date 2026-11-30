@@ -115,11 +115,13 @@ pub fn candidate_byo_pack_dirs(shell_id: &str, data_dir: Option<&Path>) -> Vec<P
     let mut matches = Vec::new();
     let needle = format!("__{slug}_");
     for pr in pack_roots {
-        let local_imported = pr.join("local_imported");
-        if local_imported.is_dir() {
-            let direct = local_imported.join(&slug);
-            if direct.is_dir() {
-                matches.push(direct);
+        for subdir in ["local_imported", "installed"] {
+            let mod_root = pr.join(subdir);
+            if mod_root.is_dir() {
+                let direct = mod_root.join(&slug);
+                if direct.is_dir() {
+                    matches.push(direct);
+                }
             }
         }
         if let Ok(entries) = fs::read_dir(&pr) {

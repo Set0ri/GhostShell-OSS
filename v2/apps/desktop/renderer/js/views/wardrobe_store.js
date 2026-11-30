@@ -17,9 +17,13 @@ import {
   ensureShellAssets,
   escapeHtml,
   getPopcornGifUrl,
+  getShellBundle,
   getShellFallbackSvgDataUri,
   getShellSpriteUrl,
+  invalidateShellAsset,
   isProceduralRigShell,
+  isShellAssetInstalled,
+  registerResolvedShellBundle,
   showToast,
 } from '../rpc_client.js';
 import {
@@ -75,6 +79,32 @@ const releaseYear = (shell) => {
   const d = String(shell.date || '');
   return /^\d{4}/.test(d) ? d.slice(0, 4) : '';
 };
+
+async function downloadModularPack(sid, displayName, btnEl) {
+  if (!window.ghostHost || typeof window.ghostHost.installShellModule !== 'function') {
+    showToast(`Modular pack installer unavailable for ${displayName || sid}`);
+    return false;
+  }
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerHTML = `${icon('download', 13)} Downloading...`;
+  }
+  try {
+    const res = await window.ghostHost.installShellModule(sid);
+    if (res && res.ok) {
+      invalidateShellAsset(sid);
+      if (res.bundle) registerResolvedShellBundle(sid, res.bundle);
+      await ensureShellAssets([sid]);
+      showToast(`${displayName || sid} downloaded — ready to deploy`);
+      return true;
+    }
+    showToast(res?.error || `Failed to download ${displayName || sid}`);
+  } catch (err) {
+    showToast(err?.message || `Failed to download ${displayName || sid}`);
+  }
+  if (btnEl) btnEl.disabled = false;
+  return false;
+}
 
 /* ------------------------------------------------------------------ Add-ons store */
 
@@ -331,7 +361,9 @@ function renderSpotlight(mount, shell, deployedComp) {
     </div>
     <div class="spotlight-actions">
       <button class="btn ${deployedComp ? '' : 'btn-primary'}" data-spot="deploy">
-        ${deployedComp ? `${icon('power', 14)} Recall` : `${icon('rocket', 14)} Deploy`}
+        ${deployedComp
+          ? `${icon('power', 14)} Recall`
+          : (isShellAssetInstalled(shell.id) ? `${icon('rocket', 14)} Deploy` : `${icon('download', 14)} Download`)}
       </button>
       <button class="btn" data-spot="chat">${icon('messageCircle', 14)} Chat</button>
       <button class="icon-btn" data-spot="profile" title="Profile">${icon('bookOpen', 16)}</button>
@@ -372,13 +404,17 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
     lightingOverridesMap.has(sid) ? Boolean(lightingOverridesMap.get(sid)) : globalLightingOn;
 
   const allCatalogShells = catalogData.shells || [];
+  await ensureShellAssets(allCatalogShells.map((s) => s.id));
   const shells = ctx.includeUnavailable
     ? allCatalogShells
-    : allCatalogShells.filter((s) => s.assets_available !== false);
+    : allCatalogShells.filter((s) => {
+        if (s.assets_available !== false) return true;
+        const b = getShellBundle(s.id);
+        return Boolean(b && (b.is_installed || b.is_store_preview || b.preview_url));
+      });
   const activeCompanions = snapData?.companions || [];
   const deployedIds = new Set(activeCompanions.map((c) => c.shell_id));
   const shellById = new Map(shells.map((s) => [s.id, s]));
-  await ensureShellAssets(shells.map((s) => s.id));
 
   const rerender = () => renderWardrobeStoreView(container, cleanupRef, ctx);
 
@@ -389,6 +425,8 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
       if (deployed) {
         await callRpc('engine.despawn_companion', { companion_id: deployed.id });
         showToast(`${shell.name} recalled`);
+      } else if (!isShellAssetInstalled(shell.id)) {
+        await downloadModularPack(shell.id, shell.name, null);
       } else {
         await callRpc('engine.spawn_companion', { shell_id: shell.id });
         showToast(`${shell.name} is on your desktop`);
@@ -466,6 +504,7 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
           const installed = Array.isArray(shell.installed_recipes) ? shell.installed_recipes : [];
           const fallbackUri = getShellFallbackSvgDataUri(shell.name, palette.accentHex);
           const isDeployed = deployedIds.has(shell.id);
+          const tileAssetInstalled = isShellAssetInstalled(shell.id);
           return `
             <article class="shell-tile pastel-shell-card ${isDeployed ? 'is-deployed' : ''}" data-shell-id="${escapeHtml(shell.id)}" tabindex="0"
               style="--shell-pastel-bg:${escapeHtml(palette.pastelBgHex)};--shell-accent:${escapeHtml(palette.accentHex)};--shell-accent-soft:${escapeHtml(palette.softAccentRgba)};">
@@ -475,7 +514,7 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
                   ? `<canvas class="wardrobe-rig-preview" data-rig-shell="${escapeHtml(shell.id)}" width="96" height="96"></canvas>`
                   : buildSpritePreviewHtml(shell.id, shell.name, fallbackUri, '', idx < 18)}
                 <div class="tile-actions">
-                  <button class="btn btn-primary btn-spawn-shell" data-shell="${escapeHtml(shell.id)}" title="Deploy to desktop">${icon('rocket', 13)} Deploy</button>
+                  <button class="btn btn-primary btn-spawn-shell" data-shell="${escapeHtml(shell.id)}" title="${tileAssetInstalled ? 'Deploy to desktop' : 'Download modular companion pack'}">${tileAssetInstalled ? `${icon('rocket', 13)} Deploy` : `${icon('download', 13)} Download`}</button>
                   <button class="icon-btn btn-dossier-shell" data-shell="${escapeHtml(shell.id)}" title="Profile">${icon('bookOpen', 15)}</button>
                   <button class="icon-btn btn-popcorn-shell" data-shell="${escapeHtml(shell.id)}" title="Add popcorn snack">${icon('popcorn', 15)}</button>
                 </div>
@@ -541,12 +580,19 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
     if (typeof homeHero?.style?.setProperty === 'function') {
       homeHero.style.setProperty('--spot-accent', pal.accentHex);
     }
+    if (stageComp && typeof stageComp.setDeployedSolo === 'function') {
+      const dep = activeCompanions.find((c) => c.shell_id === s.id);
+      const isSoloDeparted = Boolean(dep) && activeCompanions.length <= 1;
+      stageComp.setDeployedSolo(isSoloDeparted);
+    }
     renderSpotlight(spotlightMount, s, activeCompanions.find((c) => c.shell_id === s.id));
-    spotlightMount.querySelector('[data-spot="deploy"]')?.addEventListener('click', async () => {
+    spotlightMount.querySelector('[data-spot="deploy"]')?.addEventListener('click', async (ev) => {
       const dep = activeCompanions.find((c) => c.shell_id === s.id);
       if (dep) {
         await callRpc('engine.despawn_companion', { companion_id: dep.id });
         showToast(`${s.name} recalled`);
+      } else if (!isShellAssetInstalled(s.id)) {
+        await downloadModularPack(s.id, s.name, ev.currentTarget);
       } else {
         await callRpc('engine.spawn_companion', { shell_id: s.id });
         showToast(`${s.name} is on your desktop`);
@@ -570,6 +616,15 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
       shells,
       currentShellId: activePrimaryId,
       scale: cascadeData?.cascade?.primary_size_scale || 0.58,
+      isDeployedSolo: activeCompanions.length === 1 && activeCompanions[0]?.shell_id === activePrimaryId,
+      onRecall: async (s) => {
+        const dep = activeCompanions.find((c) => c.shell_id === s.id);
+        if (dep) {
+          await callRpc('engine.despawn_companion', { companion_id: dep.id });
+          showToast(`${s.name} recalled`);
+          await rerender();
+        }
+      },
       onSelectShell: (s) => {
         viewState.selectedShellForRecipe = s.id;
         viewState.spotlightShellId = s.id;
@@ -696,8 +751,14 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
       const sid = btn.getAttribute('data-shell');
+      const shell = shellById.get(sid);
+      if (!isShellAssetInstalled(sid)) {
+        await downloadModularPack(sid, shell?.name || sid, btn);
+        await rerender();
+        return;
+      }
       await callRpc('engine.spawn_companion', { shell_id: sid });
-      showToast(`${shellById.get(sid)?.name || sid} is on your desktop`);
+      showToast(`${shell?.name || sid} is on your desktop`);
       await rerender();
     });
   });

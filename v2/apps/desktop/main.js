@@ -33,6 +33,10 @@ const {
   applyOverlayClickThrough,
   resolveAllShellBundles,
   resolveShellSpriteBundle,
+  listShellModules,
+  installShellModule,
+  uninstallShellModule,
+  INSTALLED_PACKS_DIR,
   resolveRecipeBundle,
   computeTaskbarClockMaskRect,
   computePerceptualRegionHash,
@@ -230,11 +234,23 @@ function showAndFocusHub(targetTab = null) {
   }
 }
 
+function loadV2AppIcon() {
+  for (const cand of ['ghostshell.ico', 'ghostshell.png']) {
+    const p = path.join(__dirname, 'assets', cand);
+    if (fs.existsSync(p)) {
+      const img = nativeImage.createFromPath(p);
+      if (img && !img.isEmpty()) return img;
+    }
+  }
+  return null;
+}
+
 function createHubWindow() {
   const cfg = getHubWindowConfig(process.platform);
+  const appIcon = loadV2AppIcon();
   hubWindow = new BrowserWindow({
     ...cfg,
-    icon: path.join(__dirname, 'assets', 'ghostshell.ico'),
+    icon: (appIcon && !appIcon.isEmpty()) ? appIcon : path.join(__dirname, 'assets', 'ghostshell.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -243,6 +259,9 @@ function createHubWindow() {
       webSecurity: true,
     },
   });
+  if (appIcon && !appIcon.isEmpty() && typeof hubWindow.setIcon === 'function') {
+    hubWindow.setIcon(appIcon);
+  }
 
   hubWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   hubWindow.webContents.on('will-navigate', (event) => {
@@ -270,9 +289,11 @@ function createHubWindow() {
 function createOverlayWindow() {
   const workArea = currentWorkArea();
   const cfg = getOverlayWindowConfig(workArea, process.platform);
+  const appIcon = loadV2AppIcon();
 
   overlayWindow = new BrowserWindow({
     ...cfg,
+    icon: (appIcon && !appIcon.isEmpty()) ? appIcon : path.join(__dirname, 'assets', 'ghostshell.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -309,6 +330,7 @@ function openFrameViewerWindow(shellId = 'ghostshell') {
     });
     return { ok: true };
   }
+  const appIcon = loadV2AppIcon();
   frameViewerWindow = new BrowserWindow({
     width: 980,
     height: 700,
@@ -317,6 +339,7 @@ function openFrameViewerWindow(shellId = 'ghostshell') {
     autoHideMenuBar: true,
     backgroundColor: '#070b14',
     title: 'GhostNShell 2.0 — 24fps Cinema Strip QA Inspector',
+    icon: (appIcon && !appIcon.isEmpty()) ? appIcon : path.join(__dirname, 'assets', 'ghostshell.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -515,6 +538,21 @@ function registerIpcHandlers() {
     assertTrustedIpcSender(event);
     const extraRoots = studioShellsRoot ? [studioShellsRoot] : [];
     return resolveShellSpriteBundle(shellId, extraRoots);
+  });
+
+  ipcMain.handle('ghost:list-shell-modules', async (event) => {
+    assertTrustedIpcSender(event);
+    return listShellModules();
+  });
+
+  ipcMain.handle('ghost:install-shell-module', async (event, slug) => {
+    assertTrustedIpcSender(event);
+    return installShellModule(slug);
+  });
+
+  ipcMain.handle('ghost:uninstall-shell-module', async (event, slug) => {
+    assertTrustedIpcSender(event);
+    return uninstallShellModule(slug);
   });
 
   ipcMain.handle('ghost:capture-screenshot', async (event, opts = {}) => {
@@ -739,6 +777,7 @@ app.whenReady().then(async () => {
   const settingsPath = process.env.GHOSTSHELL_SETTINGS_PATH || path.join(userDataDir, 'settings_cascade_v2.json');
   studioShellsRoot = path.join(userDataDir, 'studio_shells');
   registerStudioCharacterRoot(studioShellsRoot);
+  registerStudioCharacterRoot(INSTALLED_PACKS_DIR);
 
   if (session && session.defaultSession) {
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {

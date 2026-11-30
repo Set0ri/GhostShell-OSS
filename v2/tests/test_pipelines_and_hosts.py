@@ -180,8 +180,8 @@ class TestAnimationCreationPipelines(unittest.TestCase):
         self.assertEqual(len(set(android_shell_ids)), 50, "Android ShellCatalogData.kt shell IDs must be unique")
         for core_sid in (
             "antigravity", "aria", "cosmic_singularity", "custom_holo_core", "cyra",
-            "ghostshell", "ghostshell_ghost", "ignis", "kaori", "knight",
-            "orbi_navy", "orbi_pink", "pip", "vesper", "viper",
+            "ghostshell", "ghostshell_ghost", "ignis", "kaori", "moon_guardian",
+            "orbi_navy", "orbi_pink", "automata_blade", "vesper", "viper",
         ):
             self.assertIn(f'"{core_sid}"', kt_cat, f"Android ShellCatalogData.kt missing core shell '{core_sid}'")
 

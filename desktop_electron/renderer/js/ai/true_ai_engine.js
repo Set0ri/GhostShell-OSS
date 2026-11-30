@@ -1291,8 +1291,8 @@ class TrueAiEngine {
       companion_action: "cheer",
       direction: "stay",
       speech: isMorning
-        ? "Good morning! Setting up high-momentum focus for today's goals! 🌅"
-        : "Productive momentum detected! Keep conquering your workspace tasks! 🚀",
+        ? "Good morning! Setting up high-momentum focus for today's workspace goals."
+        : "Productive momentum detected! Watching your desktop windows beside you.",
       proactive_tip: "Take a 20-second eye break (look 20 feet away) to prevent fatigue.",
       swarm_reactions: ["star_eyes", "sit", "walk"]
     };
@@ -1310,7 +1310,9 @@ class TrueAiEngine {
 
     // 1. Lead Companion executes primary action
     if (primaryComp && primaryComp.physics && decision.companion_action) {
-      primaryComp.physics.triggerAction(decision.companion_action);
+      primaryComp.physics.triggerAction(decision.companion_action, {
+        targetWindow: decision.target_window || decision.targetWindow || null
+      });
       if (decision.direction === 'left') {
         primaryComp.physics.isFacingRight = false;
       } else if (decision.direction === 'right') {
@@ -1354,6 +1356,11 @@ class TrueAiEngine {
     const reactionMap = {
       cheer: ['star_eyes', 'jump', 'scratch_ears', 'walk'],
       sit: ['sit', 'snooze', 'dangle_legs'],
+      jump_to_window_ledge: ['dangle_legs', 'jump_to_top_ledge', 'cheer'],
+      climb_window_left: ['jump_to_window_ledge', 'climb', 'cheer'],
+      climb_window_right: ['jump_to_window_ledge', 'climb', 'cheer'],
+      jump_to_top_ledge: ['dangle_legs', 'crawl', 'star_eyes'],
+      dangle_legs: ['sit', 'star_eyes', 'jump_to_top_ledge'],
       walk: ['walk', 'climb', 'crawl'],
       run: ['run', 'jump', 'walk'],
       snooze: ['snooze', 'sit', 'dangle_legs'],
@@ -1516,14 +1523,26 @@ class TrueAiEngine {
             // Permission denied, Privacy Shutter active, or shed: gracefully continue with local consciousness
           }
         }
-      } else if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.captureScreenThumbnail === 'function') {
+      }
+      let desktopWindows = (this.overlayApp && Array.isArray(this.overlayApp.latestDesktopWindows))
+        ? this.overlayApp.latestDesktopWindows
+        : [];
+      let activeWindow = desktopWindows.find(w => w && w.isForeground) || desktopWindows[0] || null;
+      if (!screenshotBase64 && typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.captureScreenThumbnail === 'function') {
         const thumbRes = await window.ghostShellApi.captureScreenThumbnail({
-          maxWidth: 512,
-          maxHeight: 288,
-          quality: 50
+          maxWidth: 1024,
+          maxHeight: 576,
+          quality: 72
         });
         if (thumbRes && thumbRes.success) {
           screenshotBase64 = thumbRes.data;
+          if (Array.isArray(thumbRes.windows) && thumbRes.windows.length > 0) {
+            desktopWindows = thumbRes.windows;
+            if (this.overlayApp && this.overlayApp.companionManager && typeof this.overlayApp.companionManager.setDesktopWindows === 'function') {
+              this.overlayApp.companionManager.setDesktopWindows(desktopWindows);
+            }
+          }
+          if (thumbRes.activeWindow) activeWindow = thumbRes.activeWindow;
         }
       }
 
@@ -1558,6 +1577,11 @@ class TrueAiEngine {
         saliencyScore: this.lastSaliency,
         lastChangeType: this.lastChangeType,
         currentActivity: this.currentActivity,
+        windows: desktopWindows,
+        activeWindow,
+        screenW: (typeof window !== 'undefined' ? window.innerWidth : 1920),
+        screenH: (typeof window !== 'undefined' ? window.innerHeight : 1080),
+        pos: (activeComp && activeComp.physics) ? { x: activeComp.physics.x, y: activeComp.physics.y } : null,
         consciousness: (activeComp && activeComp.consciousness && typeof activeComp.consciousness.samplePromptContext === 'function')
           ? activeComp.consciousness.samplePromptContext()
           : null
@@ -1590,9 +1614,9 @@ class TrueAiEngine {
         const tokens = queryResult.tokensUsed || { prompt: 0, completion: 0, total: 0 };
         if (tokens.total) {
           this.tokensUsedToday += tokens.total;
-          // Gemini 1.5 Flash Pricing: $0.075 / 1M prompt, $0.30 / 1M completion
-          const promptCost = (tokens.prompt || 0) * 0.000000075;
-          const completionCost = (tokens.completion || 0) * 0.00000030;
+          // Gemini 2.5 Flash pricing estimate: $0.15 / 1M prompt, $0.60 / 1M completion
+          const promptCost = (tokens.prompt || 0) * 0.00000015;
+          const completionCost = (tokens.completion || 0) * 0.00000060;
           this.estimatedCostUsd += (promptCost + completionCost);
         }
 

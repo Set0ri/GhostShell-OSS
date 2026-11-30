@@ -998,6 +998,61 @@ body.maximized .window-resize-handle {
   transform: translateY(-8px) scale(1.05);
 }
 
+.stage-mascot-center.is-deployed-departed .mascot-avatar-img {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-18px) scale(0.82) !important;
+  animation: none !important;
+}
+
+.stage-mascot-center.is-deployed-departed .ground-shadow {
+  opacity: 0.26 !important;
+  transform: scale(0.74);
+}
+
+.stage-mascot-center.is-deployed-departed .pedestal-disc {
+  opacity: 0.56;
+}
+
+.stage-departed-pill {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.92);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.stage-mascot-center.is-deployed-departed .stage-departed-pill {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+[data-theme="dark"] .stage-departed-pill,
+body.theme-obsidian .stage-departed-pill,
+body.theme-midnight .stage-departed-pill {
+  background: rgba(24, 30, 44, 0.74);
+}
+
 .ground-shadow {
   position: absolute;
   bottom: 8px;

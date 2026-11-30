@@ -24,6 +24,8 @@ export class StageComponent {
     this.currentShellId = options.currentShellId || (this.shells[0]?.id || 'antigravity');
     this.currentState = 'resting';
     this.scale = options.scale !== undefined ? options.scale : 0.58;
+    this.isDeployedSolo = Boolean(options.isDeployedSolo);
+    this.onRecall = options.onRecall || null;
     this.onSelectShell = options.onSelectShell || (() => {});
     this.onStateChange = options.onStateChange || (() => {});
 
@@ -73,6 +75,20 @@ export class StageComponent {
     this.currentShellId = nextId;
     this.currentState = 'resting';
     this.update();
+  }
+
+  setDeployedSolo(isDeployedSolo) {
+    this.isDeployedSolo = Boolean(isDeployedSolo);
+    const stageMascot = this.container?.querySelector('#stageMascot');
+    if (stageMascot?.classList) {
+      stageMascot.classList.toggle('is-deployed-departed', this.isDeployedSolo);
+      stageMascot.setAttribute('title', this.isDeployedSolo ? 'On your desktop — Click to recall' : 'Tap to say hi');
+    }
+    const img = this.container?.querySelector('#stageMascotImg');
+    if (img) img.setAttribute('aria-hidden', this.isDeployedSolo ? 'true' : 'false');
+    const curShell = this.getCurrentShell();
+    const depText = this.container?.querySelector('#stageDepartedText');
+    if (depText && curShell) depText.textContent = `${curShell.name} on desktop — Recall`;
   }
 
   cycleShell(delta) {
@@ -173,14 +189,16 @@ export class StageComponent {
       <div class="stage-middle-row">
         <div class="chevron-circle-btn" id="btnStagePrev" title="Previous companion">${icon('chevronLeft', 18)}</div>
 
-        <div class="stage-mascot-center" id="stageMascot" title="Tap to say hi">
+        <div class="stage-mascot-center ${this.isDeployedSolo ? 'is-deployed-departed' : ''}" id="stageMascot" title="${this.isDeployedSolo ? 'On your desktop — Click to recall' : 'Tap to say hi'}">
           <div class="ground-shadow"></div>
           <img
             class="mascot-avatar-img ${isStrip ? 'sprite-strip-24fps' : ''}"
             id="stageMascotImg"
             src="${avatarSrc}"
             alt="${curShell.name}"
+            aria-hidden="${this.isDeployedSolo ? 'true' : 'false'}"
           />
+          <button type="button" class="stage-departed-pill" id="stageDepartedPill" title="Recall from desktop">${icon('power', 12)}<span id="stageDepartedText">${curShell.name} on desktop — Recall</span></button>
         </div>
 
         <div class="chevron-circle-btn" id="btnStageNext" title="Next companion">${icon('chevronRight', 18)}</div>
@@ -203,6 +221,7 @@ export class StageComponent {
       else releaseStripImage(mascotImg);
     }
     this._bindEvents();
+    this.setDeployedSolo(this.isDeployedSolo);
     this.applyScale(this.scale);
   }
 
@@ -220,7 +239,18 @@ export class StageComponent {
     });
 
     this.container.querySelector('#stageMascot')?.addEventListener('click', () => {
+      if (this.isDeployedSolo && typeof this.onRecall === 'function') {
+        this.onRecall(this.getCurrentShell());
+        return;
+      }
       this.triggerJump();
+    });
+
+    this.container.querySelector('#stageDepartedPill')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (typeof this.onRecall === 'function') {
+        this.onRecall(this.getCurrentShell());
+      }
     });
 
     const pill = this.container.querySelector('#stageStatePill');
@@ -350,6 +380,7 @@ export class StageComponent {
       this._bindDropdownItems(dropdown);
     }
 
+    this.setDeployedSolo(this.isDeployedSolo);
     this.applyScale(this.scale);
   }
 

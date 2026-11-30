@@ -65,9 +65,27 @@ class HeaderComponent {
         this.app.isDeployed
       )
     );
+    const curId = (curShell && curShell.id) || (this.app && this.app.currentShellId);
+    const availFn = (typeof window !== 'undefined' && typeof window.isCompanionAssetAvailable === 'function')
+      ? window.isCompanionAssetAvailable
+      : (typeof require !== 'undefined' ? require('../data.js').isCompanionAssetAvailable : null);
+    const isInstalled = !curShell || typeof availFn !== 'function' ? true : Boolean(availFn(curShell));
+    const isDownloading = Boolean(this.app && this.app.installingShells && this.app.installingShells.has(curId));
+    if (!isDeployed && !isInstalled) {
+      return {
+        isSwarm: false,
+        isDeployed: false,
+        needsDownload: true,
+        isDownloading,
+        label: isDownloading ? 'Downloading...' : 'Download',
+        title: 'Download modular companion pack'
+      };
+    }
     return {
       isSwarm: false,
       isDeployed,
+      needsDownload: false,
+      isDownloading: false,
       label: isDeployed ? 'Deployed' : 'Deploy',
       title: isDeployed ? 'Click to Recall from Desktop' : 'Deploy onto Desktop'
     };
@@ -321,9 +339,12 @@ class HeaderComponent {
 
     const btnDeployTop = document.getElementById('btnDeployTop');
     const deployTopText = document.getElementById('deployTopBtnText');
+    const deployTopRocket = document.getElementById('deployTopRocket');
     if (btnDeployTop) {
       if (btnDeployTop.classList && typeof btnDeployTop.classList.toggle === 'function') {
-        btnDeployTop.classList.toggle('deployed', deployState.isDeployed);
+        btnDeployTop.classList.toggle('deployed', Boolean(deployState.isDeployed));
+        btnDeployTop.classList.toggle('needs-download', Boolean(deployState.needsDownload));
+        btnDeployTop.classList.toggle('downloading', Boolean(deployState.isDownloading));
       }
       if (typeof btnDeployTop.setAttribute === 'function') {
         btnDeployTop.setAttribute('title', deployState.title);
@@ -331,6 +352,9 @@ class HeaderComponent {
       } else {
         btnDeployTop.title = deployState.title;
       }
+    }
+    if (deployTopRocket) {
+      deployTopRocket.style.display = deployState.needsDownload ? 'none' : '';
     }
     if (deployTopText) {
       deployTopText.textContent = deployState.label;

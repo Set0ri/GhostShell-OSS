@@ -1,0 +1,929 @@
+{
+  "format": "VECTOR_RIG",
+  "rig_id": "cosmic_singularity",
+  "canvas_size": 128,
+  "ground_anchor_y": 118,
+  "frame_count": 12,
+  "delay_ms": 80,
+  "bones": [
+    {
+      "name": "leg_l",
+      "parent": null,
+      "length": 22.0,
+      "base_angle_deg": 90.0,
+      "thickness": 4.5
+    },
+    {
+      "name": "torso",
+      "parent": null,
+      "length": 28.0,
+      "base_angle_deg": -90.0,
+      "thickness": 9.0
+    },
+    {
+      "name": "arm_l",
+      "parent": "torso",
+      "length": 20.0,
+      "base_angle_deg": 165.0,
+      "thickness": 4.0
+    },
+    {
+      "name": "head",
+      "parent": "torso",
+      "length": 16.0,
+      "base_angle_deg": 0.0,
+      "thickness": 13.0
+    },
+    {
+      "name": "leg_r",
+      "parent": null,
+      "length": 22.0,
+      "base_angle_deg": 90.0,
+      "thickness": 4.5
+    },
+    {
+      "name": "arm_r",
+      "parent": "torso",
+      "length": 20.0,
+      "base_angle_deg": 195.0,
+      "thickness": 4.0
+    }
+  ],
+  "keyframes": [
+    {
+      "frame_index": 0,
+      "phase_rad": 0.0,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            93.5
+          ],
+          "end": [
+            64.0,
+            115.5
+          ],
+          "angle_deg": 90.0
+        },
+        "torso": {
+          "start": [
+            64.0,
+            93.5
+          ],
+          "end": [
+            64.0,
+            65.5
+          ],
+          "angle_deg": -90.0
+        },
+        "arm_l": {
+          "start": [
+            64.0,
+            70.54
+          ],
+          "end": [
+            69.18,
+            89.86
+          ],
+          "angle_deg": 75.0
+        },
+        "head": {
+          "start": [
+            64.0,
+            65.5
+          ],
+          "end": [
+            64.0,
+            49.5
+          ],
+          "angle_deg": -90.0
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            93.5
+          ],
+          "end": [
+            64.0,
+            115.5
+          ],
+          "angle_deg": 90.0
+        },
+        "arm_r": {
+          "start": [
+            64.0,
+            70.54
+          ],
+          "end": [
+            58.82,
+            89.86
+          ],
+          "angle_deg": 105.0
+        }
+      }
+    },
+    {
+      "frame_index": 1,
+      "phase_rad": 0.5236,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            59.05,
+            115.27
+          ],
+          "angle_deg": 103.0
+        },
+        "torso": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            64.73,
+            65.84
+          ],
+          "angle_deg": -88.5
+        },
+        "arm_l": {
+          "start": [
+            64.6,
+            70.88
+          ],
+          "end": [
+            72.91,
+            89.07
+          ],
+          "angle_deg": 65.45
+        },
+        "head": {
+          "start": [
+            64.73,
+            65.84
+          ],
+          "end": [
+            64.87,
+            49.85
+          ],
+          "angle_deg": -89.5
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            68.95,
+            115.27
+          ],
+          "angle_deg": 77.0
+        },
+        "arm_r": {
+          "start": [
+            64.6,
+            70.88
+          ],
+          "end": [
+            55.35,
+            88.61
+          ],
+          "angle_deg": 117.55
+        }
+      }
+    },
+    {
+      "frame_index": 2,
+      "phase_rad": 1.0472,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            55.58,
+            115.07
+          ],
+          "angle_deg": 112.52
+        },
+        "torso": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            65.27,
+            66.78
+          ],
+          "angle_deg": -87.4
+        },
+        "arm_l": {
+          "start": [
+            65.04,
+            71.81
+          ],
+          "end": [
+            75.5,
+            88.86
+          ],
+          "angle_deg": 58.46
+        },
+        "head": {
+          "start": [
+            65.27,
+            66.78
+          ],
+          "end": [
+            65.51,
+            50.78
+          ],
+          "angle_deg": -89.13
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            72.42,
+            115.07
+          ],
+          "angle_deg": 67.48
+        },
+        "arm_r": {
+          "start": [
+            65.04,
+            71.81
+          ],
+          "end": [
+            53.08,
+            87.84
+          ],
+          "angle_deg": 126.74
+        }
+      }
+    },
+    {
+      "frame_index": 3,
+      "phase_rad": 1.5708,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            96.0
+          ],
+          "end": [
+            54.36,
+            115.77
+          ],
+          "angle_deg": 116.0
+        },
+        "torso": {
+          "start": [
+            64.0,
+            96.0
+          ],
+          "end": [
+            65.47,
+            68.04
+          ],
+          "angle_deg": -87.0
+        },
+        "arm_l": {
+          "start": [
+            65.2,
+            73.07
+          ],
+          "end": [
+            76.41,
+            89.63
+          ],
+          "angle_deg": 55.9
+        },
+        "head": {
+          "start": [
+            65.47,
+            68.04
+          ],
+          "end": [
+            65.74,
+            52.04
+          ],
+          "angle_deg": -89.0
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            96.0
+          ],
+          "end": [
+            73.64,
+            115.77
+          ],
+          "angle_deg": 64.0
+        },
+        "arm_r": {
+          "start": [
+            65.2,
+            73.07
+          ],
+          "end": [
+            52.32,
+            88.37
+          ],
+          "angle_deg": 130.1
+        }
+      }
+    },
+    {
+      "frame_index": 4,
+      "phase_rad": 2.0944,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            55.58,
+            115.07
+          ],
+          "angle_deg": 112.52
+        },
+        "torso": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            65.27,
+            66.78
+          ],
+          "angle_deg": -87.4
+        },
+        "arm_l": {
+          "start": [
+            65.04,
+            71.81
+          ],
+          "end": [
+            75.5,
+            88.86
+          ],
+          "angle_deg": 58.46
+        },
+        "head": {
+          "start": [
+            65.27,
+            66.78
+          ],
+          "end": [
+            65.51,
+            50.78
+          ],
+          "angle_deg": -89.13
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            72.42,
+            115.07
+          ],
+          "angle_deg": 67.48
+        },
+        "arm_r": {
+          "start": [
+            65.04,
+            71.81
+          ],
+          "end": [
+            53.08,
+            87.84
+          ],
+          "angle_deg": 126.74
+        }
+      }
+    },
+    {
+      "frame_index": 5,
+      "phase_rad": 2.618,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            59.05,
+            115.27
+          ],
+          "angle_deg": 103.0
+        },
+        "torso": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            64.73,
+            65.84
+          ],
+          "angle_deg": -88.5
+        },
+        "arm_l": {
+          "start": [
+            64.6,
+            70.88
+          ],
+          "end": [
+            72.91,
+            89.07
+          ],
+          "angle_deg": 65.45
+        },
+        "head": {
+          "start": [
+            64.73,
+            65.84
+          ],
+          "end": [
+            64.87,
+            49.85
+          ],
+          "angle_deg": -89.5
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            68.95,
+            115.27
+          ],
+          "angle_deg": 77.0
+        },
+        "arm_r": {
+          "start": [
+            64.6,
+            70.88
+          ],
+          "end": [
+            55.35,
+            88.61
+          ],
+          "angle_deg": 117.55
+        }
+      }
+    },
+    {
+      "frame_index": 6,
+      "phase_rad": 3.1416,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            93.5
+          ],
+          "end": [
+            64.0,
+            115.5
+          ],
+          "angle_deg": 90.0
+        },
+        "torso": {
+          "start": [
+            64.0,
+            93.5
+          ],
+          "end": [
+            64.0,
+            65.5
+          ],
+          "angle_deg": -90.0
+        },
+        "arm_l": {
+          "start": [
+            64.0,
+            70.54
+          ],
+          "end": [
+            69.18,
+            89.86
+          ],
+          "angle_deg": 75.0
+        },
+        "head": {
+          "start": [
+            64.0,
+            65.5
+          ],
+          "end": [
+            64.0,
+            49.5
+          ],
+          "angle_deg": -90.0
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            93.5
+          ],
+          "end": [
+            64.0,
+            115.5
+          ],
+          "angle_deg": 90.0
+        },
+        "arm_r": {
+          "start": [
+            64.0,
+            70.54
+          ],
+          "end": [
+            58.82,
+            89.86
+          ],
+          "angle_deg": 105.0
+        }
+      }
+    },
+    {
+      "frame_index": 7,
+      "phase_rad": 3.6652,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            68.95,
+            115.27
+          ],
+          "angle_deg": 77.0
+        },
+        "torso": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            63.27,
+            65.84
+          ],
+          "angle_deg": -91.5
+        },
+        "arm_l": {
+          "start": [
+            63.4,
+            70.88
+          ],
+          "end": [
+            65.3,
+            90.79
+          ],
+          "angle_deg": 84.55
+        },
+        "head": {
+          "start": [
+            63.27,
+            65.84
+          ],
+          "end": [
+            63.13,
+            49.85
+          ],
+          "angle_deg": -90.5
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            59.05,
+            115.27
+          ],
+          "angle_deg": 103.0
+        },
+        "arm_r": {
+          "start": [
+            63.4,
+            70.88
+          ],
+          "end": [
+            62.54,
+            90.86
+          ],
+          "angle_deg": 92.45
+        }
+      }
+    },
+    {
+      "frame_index": 8,
+      "phase_rad": 4.1888,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            72.42,
+            115.07
+          ],
+          "angle_deg": 67.48
+        },
+        "torso": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            62.73,
+            66.78
+          ],
+          "angle_deg": -92.6
+        },
+        "arm_l": {
+          "start": [
+            62.96,
+            71.81
+          ],
+          "end": [
+            62.42,
+            91.81
+          ],
+          "angle_deg": 91.54
+        },
+        "head": {
+          "start": [
+            62.73,
+            66.78
+          ],
+          "end": [
+            62.49,
+            50.78
+          ],
+          "angle_deg": -90.87
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            55.58,
+            115.07
+          ],
+          "angle_deg": 112.52
+        },
+        "arm_r": {
+          "start": [
+            62.96,
+            71.81
+          ],
+          "end": [
+            65.31,
+            91.68
+          ],
+          "angle_deg": 83.26
+        }
+      }
+    },
+    {
+      "frame_index": 9,
+      "phase_rad": 4.7124,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            96.0
+          ],
+          "end": [
+            73.64,
+            115.77
+          ],
+          "angle_deg": 64.0
+        },
+        "torso": {
+          "start": [
+            64.0,
+            96.0
+          ],
+          "end": [
+            62.53,
+            68.04
+          ],
+          "angle_deg": -93.0
+        },
+        "arm_l": {
+          "start": [
+            62.8,
+            73.07
+          ],
+          "end": [
+            61.37,
+            93.02
+          ],
+          "angle_deg": 94.1
+        },
+        "head": {
+          "start": [
+            62.53,
+            68.04
+          ],
+          "end": [
+            62.26,
+            52.04
+          ],
+          "angle_deg": -91.0
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            96.0
+          ],
+          "end": [
+            54.36,
+            115.77
+          ],
+          "angle_deg": 116.0
+        },
+        "arm_r": {
+          "start": [
+            62.8,
+            73.07
+          ],
+          "end": [
+            66.31,
+            92.76
+          ],
+          "angle_deg": 79.9
+        }
+      }
+    },
+    {
+      "frame_index": 10,
+      "phase_rad": 5.236,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            72.42,
+            115.07
+          ],
+          "angle_deg": 67.48
+        },
+        "torso": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            62.73,
+            66.78
+          ],
+          "angle_deg": -92.6
+        },
+        "arm_l": {
+          "start": [
+            62.96,
+            71.81
+          ],
+          "end": [
+            62.42,
+            91.81
+          ],
+          "angle_deg": 91.54
+        },
+        "head": {
+          "start": [
+            62.73,
+            66.78
+          ],
+          "end": [
+            62.49,
+            50.78
+          ],
+          "angle_deg": -90.87
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            94.75
+          ],
+          "end": [
+            55.58,
+            115.07
+          ],
+          "angle_deg": 112.52
+        },
+        "arm_r": {
+          "start": [
+            62.96,
+            71.81
+          ],
+          "end": [
+            65.31,
+            91.68
+          ],
+          "angle_deg": 83.26
+        }
+      }
+    },
+    {
+      "frame_index": 11,
+      "phase_rad": 5.7596,
+      "joints": {
+        "leg_l": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            68.95,
+            115.27
+          ],
+          "angle_deg": 77.0
+        },
+        "torso": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            63.27,
+            65.84
+          ],
+          "angle_deg": -91.5
+        },
+        "arm_l": {
+          "start": [
+            63.4,
+            70.88
+          ],
+          "end": [
+            65.3,
+            90.79
+          ],
+          "angle_deg": 84.55
+        },
+        "head": {
+          "start": [
+            63.27,
+            65.84
+          ],
+          "end": [
+            63.13,
+            49.85
+          ],
+          "angle_deg": -90.5
+        },
+        "leg_r": {
+          "start": [
+            64.0,
+            93.83
+          ],
+          "end": [
+            59.05,
+            115.27
+          ],
+          "angle_deg": 103.0
+        },
+        "arm_r": {
+          "start": [
+            63.4,
+            70.88
+          ],
+          "end": [
+            62.54,
+            90.86
+          ],
+          "angle_deg": 92.45
+        }
+      }
+    }
+  ],
+  "visual_hook": {
+    "action_id": "cosmic_singularity",
+    "aura_state": "Supercharged",
+    "aura_color_override": null,
+    "spring_impulse": 0.22,
+    "contact_shadow_scale": 0.85,
+    "emit_particles": true,
+    "sound_tag": null,
+    "shader_preset": "orbital_holo"
+  },
+  "strip_file": "cosmic_singularity_rig_strip.png"
+}

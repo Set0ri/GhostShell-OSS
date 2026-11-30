@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-/// Canonical Core Vanguard Squad (5 members): GhostShell, Ignis, Aria, Cyra, Pip.
-pub const VANGUARD_SQUAD: [&str; 5] = ["ghostshell", "ignis", "aria", "cyra", "pip"];
+/// Canonical Core Vanguard Squad (5 members): GhostShell, Ignis, Aria, Cyra, Vesper.
+pub const VANGUARD_SQUAD: [&str; 5] = ["ghostshell", "ignis", "aria", "cyra", "vesper"];
 
 /// Canonical Straw Hat Crew IDs (10 members) preserved for backwards compatibility with legacy packs.
 pub const STRAW_HAT_CREW: [&str; 10] = [

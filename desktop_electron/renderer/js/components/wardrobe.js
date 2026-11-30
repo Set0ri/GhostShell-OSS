@@ -636,7 +636,7 @@ class WardrobeComponent {
     );
     const isAvailFn = WardrobeDataModule.isCompanionAssetAvailable || ((typeof isCompanionAssetAvailable === 'function') ? isCompanionAssetAvailable : null);
     const activeBasePool = (isLiveBrowserWindow && isAvailFn)
-      ? WARDROBE_COMPANIONS.filter(s => isAvailFn(s) || (this.app && (s.id === this.app.currentShellId || (typeof this.app.isShellDeployed === 'function' && this.app.isShellDeployed(s.id)))))
+      ? WARDROBE_COMPANIONS.filter(s => isAvailFn(s) || Boolean(s.isModularPack) || (this.app && (s.id === this.app.currentShellId || (typeof this.app.isShellDeployed === 'function' && this.app.isShellDeployed(s.id)))))
       : WARDROBE_COMPANIONS;
 
     const filtered = activeBasePool.filter(shell => {
@@ -704,12 +704,19 @@ class WardrobeComponent {
       is24FpsStrip: false,
       is12FpsStrip: false
     }));
+    const isAvailFn = (WardrobeDataModule && typeof WardrobeDataModule.isCompanionAssetAvailable === 'function')
+      ? WardrobeDataModule.isCompanionAssetAvailable
+      : (typeof window !== 'undefined' && typeof window.isCompanionAssetAvailable === 'function'
+        ? window.isCompanionAssetAvailable
+        : null);
 
     grid.innerHTML = sorted.map(shell => {
       const isActive = Boolean(this.app && shell.id === this.app.currentShellId);
       const isCardDeployed = Boolean(
         this.app && typeof this.app.isShellDeployed === 'function' && this.app.isShellDeployed(shell.id)
       );
+      const isInstalled = isAvailFn ? Boolean(isAvailFn(shell)) : true;
+      const isDownloading = Boolean(this.app && this.app.installingShells && this.app.installingShells.has(shell.id));
       const isShellLit = !this.app || typeof this.app.isShellLightingEnabled !== 'function'
         ? true
         : this.app.isShellLightingEnabled(shell.id);
@@ -730,10 +737,13 @@ class WardrobeComponent {
         ? (this.app.cardStore.getCard(shell).isCustomized ? this.app.cardStore.getCard(shell).displayName : cleanDefaultTitle)
         : cleanDefaultTitle;
       const signatureAura = resolveShellSignatureAura(shell, isShellLit);
+      const fallbackPreviewUrl = shell.isModularPack
+        ? `../../assets/store_previews/${shell.storeSlug || shell.assetDir}/idle.gif`
+        : `../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif`;
 
       return `
         <div
-          class="pastel-shell-card ${isActive ? 'active-card' : ''} ${isCardDeployed ? 'is-deployed-card' : ''}${isShellLit ? '' : ' shell-lighting-off'}"
+          class="pastel-shell-card ${isActive ? 'active-card' : ''} ${isCardDeployed ? 'is-deployed-card' : ''}${isInstalled ? '' : ' is-uninstalled-pack'}${isShellLit ? '' : ' shell-lighting-off'}"
           data-shell-id="${shell.id}"
           style="--shell-aura-color: ${signatureAura};"
         >
@@ -743,7 +753,9 @@ class WardrobeComponent {
             </span>
             ${isCardDeployed
               ? `<span class="card-deployed-pill" title="Deployed"><span class="card-deployed-dot"></span>Deployed</span>`
-              : `<span class="card-deployed-spacer"></span>`}
+              : (!isInstalled
+                ? `<span class="card-pack-pill" title="Downloadable modular pack">${isDownloading ? 'Installing' : 'Pack'}</span>`
+                : `<span class="card-deployed-spacer"></span>`)}
           </div>
 
           <div class="card-sprite-stage">
@@ -755,13 +767,13 @@ class WardrobeComponent {
                 class="card-avatar-img card-static-img"
                 src="${restSprite.url}"
                 data-needs-freeze="${restSprite.needsCanvasFreeze ? 'true' : 'false'}"
-                data-fallback-src="../../assets/characters/ghostshell/preview.png"
+                data-fallback-src="${fallbackPreviewUrl}"
                 alt="${shell.shortName}"
               />
               <img
                 class="card-avatar-img card-hover-idle-img ${stripCls}"
                 src="${idleSprite.url}"
-                data-fallback-src="../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif"
+                data-fallback-src="${fallbackPreviewUrl}"
                 alt=""
                 aria-hidden="true"
               />
@@ -769,11 +781,16 @@ class WardrobeComponent {
 
             <div class="card-hover-cta-slot">
               <button
-                class="card-deploy-btn ${isCardDeployed ? 'deployed' : ''}"
+                class="card-deploy-btn ${isCardDeployed ? 'deployed' : ''}${!isInstalled ? ' download-pack-btn' : ''}"
                 data-action-shell-id="${shell.id}"
                 type="button"
+                ${isDownloading ? 'disabled' : ''}
               >
-                ${isCardDeployed ? 'Recall' : `<span style="display:inline-flex;align-items:center;gap:5px;">${DEPLOY_ROCKET_ICON_SVG}<span>Deploy</span></span>`}
+                ${isCardDeployed
+                  ? 'Recall'
+                  : (!isInstalled
+                    ? `<span style="display:inline-flex;align-items:center;gap:5px;">${DOWNLOAD_ICON_SVG}<span>${isDownloading ? 'Downloading...' : 'Download'}</span></span>`
+                    : `<span style="display:inline-flex;align-items:center;gap:5px;">${DEPLOY_ROCKET_ICON_SVG}<span>Deploy</span></span>`)}
               </button>
             </div>
           </div>
@@ -851,11 +868,16 @@ class WardrobeComponent {
       });
     });
 
-    // Centered non-blocking Deploy / Recall button
+    // Centered non-blocking Deploy / Recall / Download button
     grid.querySelectorAll('.card-deploy-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const shellId = btn.getAttribute('data-action-shell-id');
+        const shell = WARDROBE_COMPANIONS.find(s => s.id === shellId);
+        if (btn.classList.contains('download-pack-btn') && this.app && typeof this.app.downloadAndInstallShell === 'function') {
+          this.app.downloadAndInstallShell(shell || shellId);
+          return;
+        }
         if (this.app && typeof this.app.toggleShellDeployment === 'function') {
           this.app.toggleShellDeployment(shellId);
         }

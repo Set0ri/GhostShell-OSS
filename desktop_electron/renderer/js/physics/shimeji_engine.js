@@ -29,6 +29,7 @@ const ShimejiState = {
   SITTING: 'sit',
   SLEEPING: 'sleep',
   BALLOON: 'balloon',
+  LEDGE_DANGLE: 'ledge_dangle',
   MEAT_FEAST: 'meat_feast',
   CHEER: 'cheer'
 };
@@ -434,6 +435,11 @@ class ShimejiPhysicsEngine {
     this.isDeploymentDrop = Boolean(options.isDeploymentDrop);
     this.state = options.initialState || options.state || (this.isDeploymentDrop ? (isLuffy ? ShimejiState.BALLOON : ShimejiState.FALL) : ShimejiState.IDLE);
     this.isFacingRight = true;
+    this._climbWallSide = null;
+    this.desktopWindows = [];
+    this.activeWindowLedge = null;
+    this._activeClimbWindow = null;
+    this._pendingLedgeTarget = null;
     this.isDragging = false;
     this.isPinned = false;
     this.isSnoozed = false;
@@ -654,14 +660,137 @@ class ShimejiPhysicsEngine {
     if (this.displayTopology) {
       this._refreshMonitorSurfaceBounds();
     } else {
-      this.floorY = this.windowHeight - this.height - this.floorOffset;
+      const boxH = this.height || this.size || 84;
+      this.floorY = this.windowHeight - boxH - this.floorOffset;
     }
 
+    if (this.isDragging || this.isPinned || oldFloorY === undefined) {
+      return;
+    }
+    if (
+      this.state === ShimejiState.CLIMBING_WALL ||
+      this.state === ShimejiState.CEILING_CRAWL ||
+      this.state === ShimejiState.LEDGE_DANGLE
+    ) {
+      return;
+    }
+
+    const wasAtOldFloor = (
+      Math.abs(this.y - oldFloorY) <= 12 &&
+      (this.state === ShimejiState.IDLE ||
+       this.state === ShimejiState.WALK ||
+       this.state === ShimejiState.RUN ||
+       this.state === ShimejiState.FLOOR_CRAWL ||
+       this.state === ShimejiState.SITTING ||
+       this.state === ShimejiState.SLEEPING ||
+       this.state === ShimejiState.CHEER ||
+       this.state === ShimejiState.LAND ||
+       this.state === ShimejiState.MEAT_FEAST)
+    );
+
     if (immediate) {
-      if (this.y >= oldFloorY - 2 || this.y > this.floorY) {
+      if (this.floorY < oldFloorY) {
+        if (wasAtOldFloor || this.y > this.floorY) {
+          this.y = this.floorY;
+          this.vy = 0;
+        }
+      } else if (this.floorY > oldFloorY && wasAtOldFloor) {
+        this.y = this.floorY;
+        this.vy = 0;
+      } else if (this.y > this.floorY) {
         this.y = this.floorY;
       }
     }
+  }
+
+  setDesktopWindows(windows) {
+    const list = Array.isArray(windows) ? windows : [];
+    const maxW = this.windowWidth || 1920;
+    const maxH = this.windowHeight || 1080;
+    this.desktopWindows = list
+      .filter(w => w && Number(w.width) >= 160 && Number(w.height) >= 100 && Number(w.y) < maxH - 40)
+      .map(w => ({
+        hwnd: Number(w.hwnd || 0),
+        title: String(w.title || 'Desktop Window'),
+        x: Math.round(Number(w.x || 0)),
+        y: Math.round(Number(w.y || 0)),
+        width: Math.round(Number(w.width || 400)),
+        height: Math.round(Number(w.height || 300)),
+        topLedgeY: Math.round(Number(w.topLedgeY !== undefined ? w.topLedgeY : w.y || 0)),
+        isForeground: Boolean(w.isForeground),
+        zIndex: Number(w.zIndex || 0)
+      }))
+      .slice(0, 12);
+
+    if (this.state === ShimejiState.LEDGE_DANGLE && this.activeWindowLedge && this.activeWindowLedge.hwnd) {
+      const updated = this.desktopWindows.find(w => w.hwnd === this.activeWindowLedge.hwnd);
+      if (!updated) {
+        // Perched window minimized or closed: drop gracefully down
+        this.activeWindowLedge = null;
+        this.vy = 1.2;
+        const hasBalloon = typeof this._usesBalloonDrop === 'function' && this._usesBalloonDrop();
+        this.currentFallbackGif = hasBalloon ? 'balloon.gif' : 'fall.gif';
+        this.setState(hasBalloon ? ShimejiState.BALLOON : ShimejiState.FALL);
+      } else {
+        this.activeWindowLedge = updated;
+        const ledgeY = this._computeWindowLedgeY(updated);
+        this.y = Math.min(this.floorY - 12, Math.max(this.ceilingY, ledgeY));
+        this.x = Math.max(updated.x + 8, Math.min(updated.x + updated.width - this.width - 8, this.x));
+      }
+    }
+  }
+
+  _computeWindowLedgeY(win) {
+    if (!win) return this.ceilingY;
+    const rawTop = Number(win.topLedgeY !== undefined ? win.topLedgeY : win.y || 0);
+    return Math.max(this.ceilingY, Math.min(this.floorY - 24, rawTop - this.height + Math.round(this.height * 0.24)));
+  }
+
+  _pickTargetWindow(titleHint = null) {
+    const wins = this.desktopWindows || [];
+    if (wins.length === 0) return null;
+    if (titleHint && typeof titleHint === 'string') {
+      const needle = titleHint.toLowerCase().trim();
+      const matched = wins.find(w => w.title.toLowerCase().includes(needle));
+      if (matched) return matched;
+    }
+    const candidates = wins.filter(w => {
+      const ly = this._computeWindowLedgeY(w);
+      return ly > this.ceilingY + 18 && ly < this.floorY - 28 && w.width >= 200;
+    });
+    const fg = (candidates.length > 0 ? candidates : wins).find(w => w.isForeground);
+    if (fg) return fg;
+    const pool = candidates.length > 0 ? candidates : wins;
+    return pool.slice().sort((a, b) => (b.width * b.height) - (a.width * a.height))[0] || pool[0];
+  }
+
+  _launchToLedgeTarget(targetX, targetY, kind, win = null) {
+    const minX = this.leftWallX || 0;
+    const maxX = Math.max(minX + 10, this.rightWallX || 1800);
+    const clampedX = Math.max(minX, Math.min(maxX, Math.round(targetX)));
+    const clampedY = Math.max(this.ceilingY, Math.min(this.floorY - 16, Math.round(targetY)));
+    const dyUp = Math.max(40, this.y - clampedY);
+    const g = Math.max(0.2, this.gravity || 0.45);
+    const vyLaunch = -Math.min(18.5, Math.max(7.2, Math.sqrt(2 * g * (dyUp + 32))));
+    const framesToApex = Math.max(10, Math.abs(vyLaunch) / g);
+    const vxLaunch = Math.max(-14, Math.min(14, (clampedX - this.x) / framesToApex));
+    this.vx = vxLaunch;
+    this.vy = vyLaunch;
+    this.isFacingRight = (clampedX >= this.x);
+    this._activeClimbWindow = null;
+    this.activeWindowLedge = null;
+    this._pendingLedgeTarget = {
+      x: clampedX,
+      y: clampedY,
+      kind,
+      window: win
+    };
+    this.currentActionDef = null;
+    this.currentPoseFrame = null;
+    this.actionQueue = [];
+    this.currentActionName = kind === 'top_ledge' ? 'JumpToTopLedge' : 'JumpToWindowLedge';
+    this.currentFallbackGif = null;
+    this.setState(ShimejiState.JUMP);
   }
 
   isAtWall() {
@@ -955,6 +1084,8 @@ class ShimejiPhysicsEngine {
       case ShimejiState.BALLOON: return 'balloon';
       case ShimejiState.FALL: return (this._usesBalloonDrop() && this.currentFallbackGif !== 'fall.gif') ? 'balloon' : 'fall';
       case ShimejiState.LAND: return this.hasLandingGif() ? 'landing' : 'idle';
+      case ShimejiState.LEDGE_DANGLE: return 'sit';
+
       case ShimejiState.IDLE:
       default:
         return 'idle';
@@ -1036,16 +1167,26 @@ class ShimejiPhysicsEngine {
     }
 
     // Handle surface snaps for border actions
+    const isWallAction = (
+      def.borderType === 'Wall' ||
+      def.name.includes('ClimbWall') ||
+      def.name === 'GrabWall' ||
+      def.name === 'HoldOntoWall' ||
+      def.name.includes('IEWall')
+    );
     if (def.borderType === 'Ceiling') {
       this.y = this.ceilingY;
-    } else if (def.borderType === 'Wall') {
+      this._climbWallSide = null;
+    } else if (isWallAction && !this._activeClimbWindow) {
       const distLeft = Math.abs(this.x - this.leftWallX);
       const distRight = Math.abs(this.rightWallX - this.x);
-      if (distLeft < distRight) {
+      if (distLeft <= distRight) {
         this.x = this.leftWallX;
+        this._climbWallSide = 'left';
         this.isFacingRight = false;
       } else {
         this.x = this.rightWallX;
+        this._climbWallSide = 'right';
         this.isFacingRight = true;
       }
     } else if (def.borderType === 'Floor' && this.y > this.floorY) {
@@ -1172,14 +1313,18 @@ class ShimejiPhysicsEngine {
                 this.x = this.rightWallX;
               } else {
                 this.x = this.leftWallX;
-                this.isFacingRight = true;
+                if (!this.wallClimbEnabled && this.actionQueue.length === 0) {
+                  this.isFacingRight = true;
+                }
               }
             } else if (this.x >= this.rightWallX) {
               if (this.qaHoldMode) {
                 this.x = this.leftWallX;
               } else {
                 this.x = this.rightWallX;
-                this.isFacingRight = false;
+                if (!this.wallClimbEnabled && this.actionQueue.length === 0) {
+                  this.isFacingRight = false;
+                }
               }
             }
           }
@@ -1256,6 +1401,7 @@ class ShimejiPhysicsEngine {
               ? this.archetype.wallClimbChance
               : 1.0;
             if (!this.qaHoldMode && this.wallClimbEnabled && (Math.random() < climbChance || !this.archetype)) {
+              this._climbWallSide = 'left';
               this.isFacingRight = false; // face left against the left wall
               this.setState(ShimejiState.CLIMBING_WALL);
             } else {
@@ -1280,6 +1426,7 @@ class ShimejiPhysicsEngine {
               ? this.archetype.wallClimbChance
               : 1.0;
             if (!this.qaHoldMode && this.wallClimbEnabled && (Math.random() < climbChance || !this.archetype)) {
+              this._climbWallSide = 'right';
               this.isFacingRight = true; // face right against the right wall
               this.setState(ShimejiState.CLIMBING_WALL);
             } else {
@@ -1318,6 +1465,17 @@ class ShimejiPhysicsEngine {
       }
 
       case ShimejiState.CLIMBING_WALL:
+        if (this._activeClimbWindow) {
+          this.isFacingRight = (this._climbWallSide === 'right');
+        } else if (this.qaHoldMode) {
+          if (this._climbWallSide === 'right') this.isFacingRight = true;
+          else if (this._climbWallSide === 'left') this.isFacingRight = false;
+        } else {
+          const nearRight = Math.abs(this.rightWallX - this.x) < Math.abs(this.x - this.leftWallX);
+          this._climbWallSide = nearRight ? 'right' : 'left';
+          this.x = nearRight ? this.rightWallX : this.leftWallX;
+          this.isFacingRight = nearRight;
+        }
         if (this._climbDirection === 0) {
           this.vy = 0;
           break;
@@ -1336,6 +1494,32 @@ class ShimejiPhysicsEngine {
           break;
         }
         this.y -= this.climbSpeed * stepScale;
+
+        // Climbing side of a desktop window -> mantle onto its top ledge
+        if (this._activeClimbWindow) {
+          const cw = this._activeClimbWindow;
+          const mantleY = cw.topLedgeY;
+          if (this.y <= mantleY) {
+            this.y = mantleY;
+            this.vx = 0;
+            this.vy = 0;
+            this.activeWindowLedge = cw.window || null;
+            if (cw.window) {
+              const targetX = cw.side === 'left'
+                ? cw.window.x + 16
+                : cw.window.x + cw.window.width - this.width - 16;
+              this.x = Math.max(this.leftWallX, Math.min(this.rightWallX, targetX));
+            }
+            this._activeClimbWindow = null;
+            this._climbWallSide = null;
+            this.currentActionName = 'WindowLedgeDangle';
+            this.currentFallbackGif = 'sit.gif';
+            this.behaviorCountdown = 7200 / Math.max(0.25, this.paceFactor || 1);
+            this.setState(ShimejiState.LEDGE_DANGLE);
+            break;
+          }
+          break;
+        }
 
         // Autonomous wall jump-off leap while climbing (acrobatics)
         if (!this.qaHoldMode && this.wallJumpAcrobaticsEnabled && this.stateTimer > 2000 && Math.random() < 0.015) {
@@ -1413,6 +1597,27 @@ class ShimejiPhysicsEngine {
         if (this.y < this.ceilingY) {
           this.y = this.ceilingY;
           if (this.vy < 0) this.vy = 0;
+        }
+
+        // Ledge target interception (screen top ledge or open window top bezel)
+        if (this._pendingLedgeTarget) {
+          const tgt = this._pendingLedgeTarget;
+          const reachedTopLedge = tgt.kind === 'top_ledge' && this.y <= this.ceilingY + 4;
+          const closeToTarget = Math.abs(this.x - tgt.x) <= Math.max(44, this.width * 0.85) &&
+            this.y >= tgt.y - 10 && this.y <= tgt.y + 18 && this.vy >= -2.5;
+          if (reachedTopLedge || closeToTarget) {
+            this.x = Math.max(this.leftWallX, Math.min(this.rightWallX, tgt.x));
+            this.y = reachedTopLedge ? this.ceilingY : tgt.y;
+            this.vx = 0;
+            this.vy = 0;
+            this.activeWindowLedge = tgt.window || null;
+            this._pendingLedgeTarget = null;
+            this.currentActionName = tgt.kind === 'top_ledge' ? 'TopLedgeDangle' : 'WindowLedgeDangle';
+            this.currentFallbackGif = 'sit.gif';
+            this.behaviorCountdown = 7500 / Math.max(0.25, this.paceFactor || 1);
+            this.setState(ShimejiState.LEDGE_DANGLE);
+            break;
+          }
         }
 
         // When reaching jump apex and moving downward, transition to falling/balloon state
@@ -1500,6 +1705,26 @@ class ShimejiPhysicsEngine {
           this.setState(ShimejiState.IDLE);
         }
         break;
+
+      case ShimejiState.LEDGE_DANGLE: {
+        this.vx = 0;
+        this.vy = 0;
+        if (this.activeWindowLedge) {
+          this.y = this._computeWindowLedgeY(this.activeWindowLedge);
+        } else {
+          this.y = this.ceilingY;
+        }
+        const maxDangleMs = this.qaHoldMode ? 9999999 : (6200 + 1800) / Math.max(0.3, this.paceFactor || 1);
+        if (!this.qaHoldMode && this.stateTimer > maxDangleMs) {
+          this.activeWindowLedge = null;
+          this.vy = 1.6;
+          this.vx = this.isFacingRight ? 1.8 : -1.8;
+          const hasBalloon = typeof this._usesBalloonDrop === 'function' && this._usesBalloonDrop();
+          this.currentFallbackGif = hasBalloon ? 'balloon.gif' : 'fall.gif';
+          this.setState(hasBalloon ? ShimejiState.BALLOON : ShimejiState.FALL);
+        }
+        break;
+      }
 
       case ShimejiState.IDLE:
       case ShimejiState.SITTING:
@@ -1723,6 +1948,15 @@ class ShimejiPhysicsEngine {
         }
         if (decision.type === 'climb') {
           if (this.wallClimbEnabled) {
+            const onRight = (border === 'RightWall') || (
+              border !== 'LeftWall' &&
+              Math.abs(this.rightWallX - this.x) < Math.abs(this.x - this.leftWallX)
+            );
+            this._climbWallSide = onRight ? 'right' : 'left';
+            if (!this.qaHoldMode && !this._activeClimbWindow) {
+              this.x = onRight ? this.rightWallX : this.leftWallX;
+            }
+            this.isFacingRight = onRight;
             this.setState(ShimejiState.CLIMBING_WALL);
             this.currentFallbackGif = 'climb.gif';
             this.currentActionName = 'ClimbWall';
@@ -2602,6 +2836,85 @@ class ShimejiPhysicsEngine {
           this.y = Math.round(this.ceilingY + (this.floorY - this.ceilingY) * 0.42);
           this.wallJumpOff({ ...options, vx: -6.2, jumpForce: 8.5, useBalloon: false });
           break;
+
+        case 'jump_to_top_ledge':
+        case 'dangle_legs': {
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this._activeClimbWindow = null;
+          this.activeWindowLedge = null;
+          const tx = options.targetX !== undefined
+            ? options.targetX
+            : Math.max(this.leftWallX + 40, Math.min(this.rightWallX - 40, this.x));
+          if (Math.abs(this.y - this.ceilingY) <= 18) {
+            this.x = Math.round(tx);
+            this.y = this.ceilingY;
+            this.vx = 0;
+            this.vy = 0;
+            this.currentActionName = 'TopLedgeDangle';
+            this.currentFallbackGif = 'sit.gif';
+            this.setState(ShimejiState.LEDGE_DANGLE);
+          } else {
+            this._launchToLedgeTarget(tx, this.ceilingY, 'top_ledge', null);
+          }
+          break;
+        }
+
+        case 'jump_to_window_ledge': {
+          const targetWin = this._pickTargetWindow(options.targetWindow || options.windowTitle || null);
+          if (!targetWin) {
+            this.triggerAction('jump_to_top_ledge', options);
+            break;
+          }
+          const ledgeY = this._computeWindowLedgeY(targetWin);
+          const ledgeX = options.targetX !== undefined
+            ? options.targetX
+            : (targetWin.x + Math.round(targetWin.width * 0.38));
+          this._launchToLedgeTarget(ledgeX, ledgeY, 'window', targetWin);
+          break;
+        }
+
+        case 'climb_window':
+        case 'climb_window_left':
+        case 'climb_window_right': {
+          const targetWin = this._pickTargetWindow(options.targetWindow || options.windowTitle || null);
+          if (!targetWin) {
+            this.triggerAction(actLower === 'climb_window_right' ? 'climb_right_wall' : 'climb_left_wall', options);
+            break;
+          }
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this._pendingLedgeTarget = null;
+          this.activeWindowLedge = null;
+          const chooseRightEdge = actLower === 'climb_window_right' || (
+            actLower === 'climb_window' &&
+            Math.abs(this.x - (targetWin.x + targetWin.width)) < Math.abs(this.x - (targetWin.x - this.width))
+          );
+          const edgeX = chooseRightEdge
+            ? Math.min(this.rightWallX, targetWin.x + targetWin.width - 6)
+            : Math.max(this.leftWallX, targetWin.x - this.width + 6);
+          const topLedgeY = this._computeWindowLedgeY(targetWin);
+          const startY = Math.min(this.floorY - 12, Math.max(topLedgeY + 32, targetWin.y + Math.round(targetWin.height * 0.65)));
+          this.x = Math.round(edgeX);
+          this.y = Math.round(startY);
+          this.vx = 0;
+          this.vy = 0;
+          // Climbing the left edge of a window puts the window surface to our right -> face right; right edge -> face left
+          this._climbWallSide = chooseRightEdge ? 'left' : 'right';
+          this.isFacingRight = !chooseRightEdge;
+          this._climbDirection = -1;
+          this._activeClimbWindow = {
+            side: chooseRightEdge ? 'right' : 'left',
+            topLedgeY,
+            window: targetWin
+          };
+          this.currentActionName = 'ClimbWindow';
+          this.currentFallbackGif = 'climb.gif';
+          this.setState(ShimejiState.CLIMBING_WALL);
+          break;
+        }
 
         case 'wall_jump_off':
         case 'wall_jump':

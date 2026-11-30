@@ -81,6 +81,7 @@ MIGRATION_MAP: Dict[str, Tuple[str, str, str, str, Tuple[str, str, str], str, st
     "zero_lelouch_24fps": ("masked_tactician", "Masked Tactician", "ALOOF_CONFIDENT", "Anime Legends", ("#18181B", "#9333EA", "#F5F3FF"), "Absolute Command", "Checkmate. The workspace moves according to plan.", "Masked strategic mastermind orchestrating multi-window chess moves."),
     "zero_two": ("carmine_sweetheart", "Carmine Sweetheart", "ALOOF_CONFIDENT", "Anime Legends", ("#FFE4E6", "#FECDD3", "#881337"), "Honey Kiss", "Partner! Let's make today sweet!", "Teasing crimson-horned sweetheart enjoying sweet honey toast."),
     "zero_two_plugsuit_12fps": ("carmine_pilot", "Carmine Pilot", "ALOOF_CONFIDENT", "Mecha & Pilots", ("#FFE4E6", "#FB7185", "#881337"), "Crimson Sync", "Synchronized in the cockpit—ready to launch!", "Pilot companion in combat suit synchronizing flight controls with high passion."),
+    "sailor_moon_12fps": ("moon_guardian", "Moon Guardian", "COSMIC_FLOAT", "Anime Legends", ("#FEF3C7", "#FDE68A", "#92400E"), "Lunar Crescent", "By moonlight, every desktop bug stays cleanly resolved.", "Silver crystal guardian floating at 12fps with celestial ribbon twirls and crescent leaps."),
     "zerotwo": ("horned_darling", "Horned Darling", "ALOOF_CONFIDENT", "Anime Legends", ("#FFE4E6", "#FECDD3", "#881337"), "Honey Toast", "Found you, partner!", "Classic horn-tapping companion full of playful devotion and acrobatic leaps."),
     "zoro": ("triple_blade_wanderer", "Triple Blade Wanderer", "STOIC_WANDERER", "Adventures", ("#DCFCE7", "#BBF7D0", "#14532D"), "Three-Blade Slash", "Where is the taskbar? Don't tell me I'm lost again...", "Disciplined master swordsman wielding three blades and an awful sense of direction."),
 }
@@ -172,10 +173,197 @@ def resolve_character_dirs(source_root: Path) -> List[Path]:
 
     return candidates
 
+def _resolve_source_dir(src_slug: str, search_dirs: list[Path]) -> Optional[Path]:
+    for sdir in search_dirs:
+        cand = sdir / src_slug
+        if cand.is_dir():
+            return cand
+    if src_slug in SOURCE_FALLBACKS:
+        fb_slug = SOURCE_FALLBACKS[src_slug]
+        for sdir in search_dirs:
+            cand = sdir / fb_slug
+            if cand.is_dir():
+                return cand
+    return None
+
+
+def _build_compact_animated_preview(src_dir: Path, preview_out_dir: Path) -> None:
+    from PIL import Image, ImageSequence
+    preview_out_dir.mkdir(parents=True, exist_ok=True)
+    frames = []
+    durations = []
+    idle_gif = src_dir / "idle.gif"
+    idle_strip = src_dir / "sheets" / "idle_strip.png"
+    static_src = src_dir / "preview.png"
+    if not static_src.is_file():
+        static_src = src_dir / "idle.png"
+
+    if idle_gif.is_file():
+        with Image.open(idle_gif) as im:
+            all_frames = [fr.convert("RGBA") for fr in ImageSequence.Iterator(im)]
+            if all_frames:
+                step = max(1, len(all_frames) // 5)
+                picked = all_frames[::step][:5]
+                for fr in picked:
+                    frames.append(fr.resize((64, 64), Image.Resampling.LANCZOS))
+                    durations.append(150)
+    elif idle_strip.is_file():
+        with Image.open(idle_strip) as st:
+            st_rgba = st.convert("RGBA")
+            fw = max(1, st_rgba.height)
+            n_frames = max(1, st_rgba.width // fw)
+            step = max(1, n_frames // 5)
+            for idx in range(0, n_frames, step):
+                if len(frames) >= 5:
+                    break
+                crop = st_rgba.crop((idx * fw, 0, min(st_rgba.width, (idx + 1) * fw), st_rgba.height))
+                frames.append(crop.resize((64, 64), Image.Resampling.LANCZOS))
+                durations.append(150)
+    elif static_src.is_file():
+        with Image.open(static_src) as im:
+            frames.append(im.convert("RGBA").resize((64, 64), Image.Resampling.LANCZOS))
+            durations.append(200)
+
+    if not frames:
+        fallback = Image.new("RGBA", (64, 64), (100, 116, 139, 0))
+        frames = [fallback]
+        durations = [200]
+
+    # Preserve binary alpha channel cleanly on quantized 48-color GIF frames
+    pal_frames = []
+    for fr in frames:
+        alpha = fr.getchannel("A")
+        p_im = fr.convert("RGB").quantize(colors=46, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        pal = p_im.getpalette()[:46 * 3]
+        pal += [0] * (48 * 3 - len(pal))
+        p_im.putpalette(pal)
+        mask = Image.eval(alpha, lambda a: 255 if a < 96 else 0)
+        p_im.paste(47, mask)
+        pal_frames.append(p_im)
+
+    pal_frames[0].save(
+        preview_out_dir / "idle.gif",
+        save_all=True,
+        append_images=pal_frames[1:],
+        duration=durations,
+        loop=0,
+        disposal=2,
+        transparency=47,
+        optimize=True,
+    )
+    first_png = frames[0].quantize(colors=48, method=Image.Quantize.FASTOCTREE)
+    first_png.save(preview_out_dir / "preview.png", optimize=True)
+
+
+def build_pack_repo_and_previews(
+    search_dirs: list[Path],
+    pack_repo_dir: Optional[Path],
+    previews_dir: Optional[Path],
+    dry_run: bool = False,
+) -> None:
+    import hashlib
+    import zipfile
+
+    registry_entries = []
+    for src_slug, mapping_info in sorted(MIGRATION_MAP.items(), key=lambda kv: kv[1][0]):
+        clean_slug, name, archetype, category, (bg, accent, text), special, quote, bio = mapping_info
+        src_dir = _resolve_source_dir(src_slug, search_dirs)
+        if not src_dir:
+            print(f"[-] Missing source for '{src_slug}' -> '{clean_slug}', skipping.")
+            continue
+
+        sha256_hex = ""
+        size_bytes = 0
+        if pack_repo_dir and not dry_run:
+            pack_dir = pack_repo_dir / "packs" / clean_slug
+            zips_dir = pack_repo_dir / "zips"
+            zips_dir.mkdir(parents=True, exist_ok=True)
+            pack_dir.mkdir(parents=True, exist_ok=True)
+            (pack_dir / "shell.toml").write_text(generate_shell_toml(clean_slug, mapping_info), encoding="utf-8")
+            (pack_dir / "manifest.json").write_text(generate_manifest_json(clean_slug, mapping_info), encoding="utf-8")
+
+            zip_path = zips_dir / f"{clean_slug}.zip"
+            with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+                zf.writestr("shell.toml", (pack_dir / "shell.toml").read_text(encoding="utf-8"))
+                zf.writestr("manifest.json", (pack_dir / "manifest.json").read_text(encoding="utf-8"))
+                for root, dirs, files in os.walk(src_dir):
+                    # Strip heavy loose frame folders inside modular pack zips
+                    dirs[:] = [d for d in dirs if d.lower() != "actions"]
+                    rel_dir = Path(root).relative_to(src_dir)
+                    dest_subdir = pack_dir / rel_dir
+                    dest_subdir.mkdir(parents=True, exist_ok=True)
+                    for fname in sorted(files):
+                        fpath = Path(root) / fname
+                        ext = fpath.suffix.lower()
+                        if ext in BLOCKED_EXTS or ext not in {".png", ".gif", ".webp", ".json", ".toml"}:
+                            continue
+                        if "_strip_part" in fname.lower() or "validation" in fname.lower() or "checkpoint" in fname.lower() or fname.startswith("."):
+                            continue
+                        if fpath.stat().st_size > MAX_FILE_BYTES:
+                            continue
+                        dst_file = dest_subdir / fname
+                        shutil.copy2(fpath, dst_file)
+                        arc_name = (rel_dir / fname).as_posix() if str(rel_dir) != "." else fname
+                        zf.write(dst_file, arcname=arc_name)
+
+            h = hashlib.sha256()
+            with open(zip_path, "rb") as f:
+                for chunk in iter(lambda: f.read(65536), b""):
+                    h.update(chunk)
+            sha256_hex = h.hexdigest()
+            size_bytes = zip_path.stat().st_size
+
+        if previews_dir and not dry_run:
+            _build_compact_animated_preview(src_dir, previews_dir / clean_slug)
+
+        fps = 12 if "12fps" in src_slug else 24
+        registry_entries.append({
+            "slug": clean_slug,
+            "id": f"{clean_slug}_shimeji",
+            "name": name,
+            "shortName": name.split("(")[0].strip().split()[0],
+            "archetype": archetype,
+            "category": category,
+            "palette": {"bg": bg, "accent": accent, "text": text},
+            "specialActionName": special,
+            "quote": quote,
+            "bio": bio,
+            "fps": fps,
+            "zipFile": f"zips/{clean_slug}.zip",
+            "sha256": sha256_hex,
+            "sizeBytes": size_bytes,
+            "downloadUrl": f"https://raw.githubusercontent.com/Set0ri/GhostShell-shell-packs/main/zips/{clean_slug}.zip",
+        })
+
+    registry_doc = {
+        "version": 1,
+        "count": len(registry_entries),
+        "repository": "https://github.com/Set0ri/GhostShell-shell-packs",
+        "shells": registry_entries,
+    }
+    if pack_repo_dir and not dry_run:
+        (pack_repo_dir / "registry.json").write_text(json.dumps(registry_doc, indent=2) + "\n", encoding="utf-8")
+        (pack_repo_dir / "README.md").write_text(
+            "# GhostShell Modular Shell Packs\n\n"
+            "Official downloadable companion expansion packs for GhostShell OSS.\n"
+            f"Contains {len(registry_entries)} modular character packs (`packs/<slug>/` and `zips/<slug>.zip`).\n",
+            encoding="utf-8",
+        )
+        (pack_repo_dir / "LICENSE").write_text("Creative Commons Attribution 4.0 International (CC-BY-4.0)\n", encoding="utf-8")
+        print(f"[+] Built modular packs repo at {pack_repo_dir} ({len(registry_entries)} packs)")
+    if previews_dir and not dry_run:
+        previews_dir.mkdir(parents=True, exist_ok=True)
+        (previews_dir / "registry.json").write_text(json.dumps(registry_doc, indent=2) + "\n", encoding="utf-8")
+        total_bytes = sum(p.stat().st_size for p in previews_dir.rglob("*") if p.is_file())
+        print(f"[+] Built compact store previews at {previews_dir}: {total_bytes / 1024:.1f} KB ({len(registry_entries)} shells)")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Migrate local shells into packs/local_imported/")
     parser.add_argument("--source", type=str, default=None, help="Path to character source root")
     parser.add_argument("--dest", type=str, default=None, help="Destination directory (defaults to packs/local_imported)")
+    parser.add_argument("--build-pack-repo", type=str, default=None, help="Build standalone GhostShell-shell-packs repository at this path")
+    parser.add_argument("--build-store-previews", type=str, default=None, help="Generate compact animated store_previews/ into this path")
     parser.add_argument("--dry-run", action="store_true", help="Simulate migration without copying")
     args = parser.parse_args()
 
@@ -197,6 +385,13 @@ def main():
     if not search_dirs:
         print(f"Warning: No character subdirectories recognized in '{source_root}'. Scanning directly.", file=sys.stderr)
         search_dirs = [source_root]
+
+    if args.build_pack_repo or args.build_store_previews:
+        pack_repo = Path(args.build_pack_repo).resolve() if args.build_pack_repo else None
+        prev_dir = Path(args.build_store_previews).resolve() if args.build_store_previews else None
+        build_pack_repo_and_previews(search_dirs, pack_repo, prev_dir, dry_run=args.dry_run)
+        if not args.dest:
+            return
 
     print(f"[*] Starting migration into: {dest_root}")
     print(f"[*] Scanning source locations: {[str(p) for p in search_dirs]}")

@@ -124,22 +124,26 @@ class TestHygieneAndPathLeakage(unittest.TestCase):
         # Must NOT exist
         self.assertFalse((CHARACTERS_DIR / "antigravity_ta_24fps").exists(), "antigravity_ta_24fps must be renamed")
         self.assertFalse((CHARACTERS_DIR / "antigravity_witch_24fps").exists(), "antigravity_witch_24fps must be renamed")
-        self.assertFalse((CHARACTERS_DIR / "hot_ta").exists(), "hot_ta must be renamed")
+        self.assertFalse((CHARACTERS_DIR / "hot_ta").exists(), "hot_ta must be removed")
+        self.assertFalse((CHARACTERS_DIR / "mentor_ta").exists(), "mentor_ta must be removed")
+        self.assertFalse((CHARACTERS_DIR / "knight").exists(), "knight must be removed")
+        self.assertFalse((CHARACTERS_DIR / "pip").exists(), "pip must be removed")
 
         # Must exist
-        expected_renamed = ["cyber_ta", "starlight_witch", "mentor_ta"]
+        expected_renamed = ["cyber_ta", "starlight_witch", "cosmic_singularity", "custom_holo_core"]
         for slug in expected_renamed:
             slug_dir = CHARACTERS_DIR / slug
-            self.assertTrue(slug_dir.is_dir(), f"Renamed directory {slug} must exist")
-            self.assertTrue((slug_dir / f"{slug}.png").is_file(), f"{slug}.png preview must exist")
+            self.assertTrue(slug_dir.is_dir(), f"Core directory {slug} must exist")
+            has_preview = (slug_dir / f"{slug}.png").is_file() or (slug_dir / "preview.png").is_file()
+            self.assertTrue(has_preview, f"{slug} preview must exist")
             manifest = slug_dir / "shell.toml"
             self.assertTrue(manifest.is_file(), f"{slug}/shell.toml must exist")
             toml_content = manifest.read_text(encoding="utf-8")
             self.assertIn("ground_anchor_y = 236", toml_content)
 
-        # Check all 16 physical character folders have shell.toml
+        # Check all 15 physical character folders have shell.toml
         subdirs = [d for d in CHARACTERS_DIR.iterdir() if d.is_dir()]
-        self.assertEqual(len(subdirs), 16, f"Expected exactly 16 character subdirectories, found {len(subdirs)}")
+        self.assertEqual(len(subdirs), 15, f"Expected exactly 15 character subdirectories, found {len(subdirs)}")
         for d in subdirs:
             self.assertTrue((d / "shell.toml").is_file(), f"Missing shell.toml in {d.name}")
 
