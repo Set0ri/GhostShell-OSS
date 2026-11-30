@@ -223,7 +223,16 @@ class StageComponent {
       duo_kallen_cc_crimson_witch_sortie: 'Duo: Kallen × C.C. Crimson & Witch Sortie (24f)',
       trio_black_knights_command: 'Trio: Black Knights Zero Command Stage (24f)',
       trio_ashford_pizza_party: 'Trio: Ashford Pizza & Tea Hangout (24f)',
-      trio_geass_miracle_finale: 'Trio: Geass Miracle Airborne Finale (24f)'
+      trio_geass_miracle_finale: 'Trio: Geass Miracle Airborne Finale (24f)',
+      snow_day_custom: 'Orbi: Snow Day Flurry',
+      hello: 'Orbi: Friendly Wave',
+      cry: 'Orbi: Raincloud Pout',
+      orbi_snow_day_play: 'Orbi Twins: Snow Day Flurry',
+      orbi_binary_orbit: 'Orbi Twins: Binary Orbit Dance',
+      orbi_confetti_cheer: 'Orbi Twins: Confetti Sync Cheer',
+      orbi_raincloud_comfort: 'Orbi Twins: Raincloud Comfort',
+      orbi_sync_dash: 'Orbi Twins: Twin Turbo Dash',
+      orbi_cozy_nap: 'Orbi Twins: Twin Stargaze Nap'
     };
     this.xmlActionOptions = [
       'Stand',
@@ -529,6 +538,13 @@ class StageComponent {
         'hanabi_sparkler', 'origami_koi_flock', 'kitsune_fire_tails', 'torii_ripple_leap'
       ];
     }
+    if (shell.assetDir === 'orbi_pink' || shell.assetDir === 'orbi_navy' || shell.id === 'orbi_pink_shimeji' || shell.id === 'orbi_navy_shimeji') {
+      return [
+        'snow_day_custom', 'hello', 'cry',
+        'orbi_snow_day_play', 'orbi_binary_orbit', 'orbi_confetti_cheer',
+        'orbi_raincloud_comfort', 'orbi_sync_dash', 'orbi_cozy_nap'
+      ];
+    }
     if (shell.assetDir === 'korra' || shell.id === 'korra_shimeji') {
       return [
         'four_elements', 'water_vortex', 'fire_daggers', 'earth_boulder_toss',
@@ -588,6 +604,9 @@ class StageComponent {
       'duo_cc_zero_geass_contract', 'duo_cc_zero_pizza_banter',
       'duo_kallen_cc_pizza_tussle', 'duo_kallen_cc_crimson_witch_sortie',
       'trio_black_knights_command', 'trio_ashford_pizza_party', 'trio_geass_miracle_finale',
+      'snow_day_custom', 'hello', 'cry',
+      'orbi_snow_day_play', 'orbi_binary_orbit', 'orbi_confetti_cheer',
+      'orbi_raincloud_comfort', 'orbi_sync_dash', 'orbi_cozy_nap',
       'couple_bump', 'couple_flirt', 'couple_scarf', 'couple_ask_ball', 'couple_dance', 'couple_sit_together', 'couple_cuddle', 'couple_kiss'
     ]);
   }
@@ -1361,7 +1380,16 @@ class StageComponent {
         if (customActions.has(state)) {
           const supported = this._getCharacterCustomActions(shell);
           if (supported.includes(state)) {
-            return this._toStripUrlIfEnabled(shell, `${dir}/${state}.gif`);
+            const orbiStateFileMap = {
+              orbi_snow_day_play: 'snow_day_custom.gif',
+              orbi_binary_orbit: 'balloon.gif',
+              orbi_confetti_cheer: 'cheer.gif',
+              orbi_raincloud_comfort: 'hello.gif',
+              orbi_sync_dash: 'dash.gif',
+              orbi_cozy_nap: 'sleep.gif'
+            };
+            const file = orbiStateFileMap[state] || `${state}.gif`;
+            return this._toStripUrlIfEnabled(shell, `${dir}/${file}`);
           }
         }
         if (shell && (shell.assetDir === 'ghostshell' || shell.assetDir === 'ghostshell_ghost')) {

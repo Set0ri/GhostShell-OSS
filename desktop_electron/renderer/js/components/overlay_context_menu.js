@@ -492,6 +492,41 @@ class OverlayContextMenu {
           shortcut: 'T'
         }
       );
+    } else if (options && options.includeCharacterSpecials && (shell.assetDir === 'orbi_pink' || shell.assetDir === 'orbi_navy')) {
+      baseActions.splice(1, 0,
+        {
+          id: 'orbi_snow_day_play',
+          label: 'Orbi Twins: Snow Day Flurry',
+          icon: _menuTrayIcon('signature', 14),
+          sub: 'Synchronized twin snowfall emote',
+          category: 'SIGNATURE & EMOTES',
+          shortcut: 'S'
+        },
+        {
+          id: 'orbi_binary_orbit',
+          label: 'Orbi Twins: Binary Orbit Dance',
+          icon: _menuTrayIcon('trayMotion', 14),
+          sub: 'Twin opposing zero-G orbital bounce',
+          category: 'SIGNATURE & EMOTES',
+          shortcut: 'O'
+        },
+        {
+          id: 'orbi_confetti_cheer',
+          label: 'Orbi Twins: Confetti Cheer',
+          icon: _menuTrayIcon('signature', 14),
+          sub: 'Synchronized confetti victory cheer',
+          category: 'SIGNATURE & EMOTES',
+          shortcut: 'C'
+        },
+        {
+          id: 'orbi_raincloud_comfort',
+          label: 'Orbi Twins: Raincloud Comfort',
+          icon: _menuTrayIcon('trayChat', 14),
+          sub: 'Wave and cheer up the raincloud twin',
+          category: 'SIGNATURE & EMOTES',
+          shortcut: 'R'
+        }
+      );
     }
 
     if (options && options.includeItemDrops) {
@@ -611,6 +646,15 @@ class OverlayContextMenu {
       case 'trio_black_knights_command':
       case 'trio_ashford_pizza_party':
       case 'trio_geass_miracle_finale':
+      case 'orbi_snow_day_play':
+      case 'orbi_binary_orbit':
+      case 'orbi_confetti_cheer':
+      case 'orbi_raincloud_comfort':
+      case 'orbi_sync_dash':
+      case 'orbi_cozy_nap':
+      case 'snow_day_custom':
+      case 'hello':
+      case 'cry':
         if (this.overlayApp && this.overlayApp.companionManager && typeof this.overlayApp.companionManager.handleCompanionAction === 'function') {
           this.overlayApp.companionManager.handleCompanionAction(comp, actionId);
         } else if (physics) {

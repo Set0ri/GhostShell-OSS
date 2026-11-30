@@ -471,6 +471,25 @@ mod tests {
             engine.vanguard_assembled,
             "Spawning all 5 Core Vanguard members must trigger vanguard_assembled"
         );
+
+        // Verify Orbi Twins (`orbi_pink` & `orbi_navy`) autonomous proximity & 6 explicit stages
+        engine.spawn_companion(50, 420.0, 800.0);
+        engine.companion_shell_ids.insert(50, "orbi_pink".to_string());
+        engine.spawn_companion(51, 470.0, 800.0);
+        engine.companion_shell_ids.insert(51, "orbi_navy".to_string());
+        engine.tick(1.0 / 60.0);
+        assert!(engine.orbi_assembled, "Proximate Orbi Twins must trigger orbi_assembled");
+        for act in [
+            "orbi_snow_day_play",
+            "orbi_binary_orbit",
+            "orbi_confetti_cheer",
+            "orbi_raincloud_comfort",
+            "orbi_sync_dash",
+            "orbi_cozy_nap",
+        ] {
+            let res = engine.trigger_orbi_group_interaction(Some(act)).expect("Orbi interaction result");
+            assert_eq!(res.action_id, act);
+        }
     }
 
     #[test]

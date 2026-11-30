@@ -15885,6 +15885,99 @@ runTest('Verify 15 core characters + 49 store_previews + removed hot_ta/knight/p
   assert.strictEqual(dataMod.getShellAssetBasePath('ghostshell'), '../../assets/characters/ghostshell');
 });
 
+// =========================================================================
+// System 97: Orbi Twins (orbi_pink & orbi_navy) 6-Stage Group Interactions
+// =========================================================================
+console.log('\n--- System 97: Orbi Twins (orbi_pink & orbi_navy) 6-Stage Group Interactions ---');
+
+runTest('Verify Orbi Twins solo/group action registration, 6 synchronized choreographies, proximity trigger & 1:1 Android parity', () => {
+  const ossRoot = path.join(__dirname, '..', '..');
+  assert.strictEqual(ShimejiPhysicsEngine.isOrbiShell('orbi_pink'), true);
+  assert.strictEqual(ShimejiPhysicsEngine.isOrbiShell('orbi_navy_shimeji'), true);
+  assert.strictEqual(ShimejiPhysicsEngine.isOrbiShell('ghostshell'), false);
+
+  const eng = new ShimejiPhysicsEngine({ characterId: 'orbi_pink_shimeji', assetDir: 'orbi_pink' });
+  assert.deepStrictEqual(eng.getCharacterSoloActions(), ['snow_day_custom', 'hello', 'cry']);
+  assert.deepStrictEqual(eng.getCharacterGroupActions(), [
+    'orbi_snow_day_play',
+    'orbi_binary_orbit',
+    'orbi_confetti_cheer',
+    'orbi_raincloud_comfort',
+    'orbi_sync_dash',
+    'orbi_cozy_nap'
+  ]);
+
+  const pinkShell = findCompanion('orbi_pink_shimeji');
+  const navyShell = findCompanion('orbi_navy_shimeji');
+  assert.ok(pinkShell && navyShell, 'Both orbi_pink_shimeji and orbi_navy_shimeji must exist in ALL_COMPANIONS');
+
+  const dialogues = [];
+  const mockOverlayApp = {
+    currentFps: 60,
+    currentScale: 0.5,
+    currentPaceFactor: 1.0,
+    currentCadenceMode: 'Bal',
+    lightingEnabled: true,
+    isShellLightingEnabled: () => true,
+    speechBubble: { show: () => {}, setAuthor: () => {}, updatePosition: () => {}, hide: () => {} },
+    dispatchDialogue: (text, _s, opts, cid) => dialogues.push({ text, opts, cid }),
+    actionDock: { updatePosition: () => {}, render: () => {}, hide: () => {} }
+  };
+  const mgr = new MultiCompanionManager(mockOverlayApp);
+  mockOverlayApp.companionManager = mgr;
+  if (mgr.proximityInterval) clearInterval(mgr.proximityInterval);
+
+  const pink = mgr.deployCompanion('orbi_pink_shimeji', { x: 400, y: 500, dropFromTop: false });
+  const navy = mgr.deployCompanion('orbi_navy_shimeji', { x: 460, y: 500, dropFromTop: false });
+  assert.strictEqual(mgr.hasOrbiPair(), true, 'hasOrbiPair() must return true when both Orbis are deployed');
+
+  const expectedStages = [
+    ['orbi_snow_day_play', 'snow_day_custom.gif', 'snow_day_custom.gif', ShimejiState.CHEER],
+    ['orbi_binary_orbit', 'balloon.gif', 'balloon.gif', ShimejiState.BALLOON],
+    ['orbi_confetti_cheer', 'cheer.gif', 'cheer.gif', ShimejiState.CHEER],
+    ['orbi_raincloud_comfort', 'cry.gif', 'hello.gif', ShimejiState.CHEER],
+    ['orbi_sync_dash', 'dash.gif', 'dash.gif', ShimejiState.RUN],
+    ['orbi_cozy_nap', 'sleep.gif', 'sleep.gif', ShimejiState.SLEEPING]
+  ];
+
+  for (const [act, expPinkGif, expNavyGif, expState] of expectedStages) {
+    mgr.handleCompanionAction(pink, act);
+    assert.strictEqual(pink._hiddenForCoupleVignette, false, `${act}: Orbi Pink must stay visible`);
+    assert.strictEqual(navy._hiddenForCoupleVignette, false, `${act}: Orbi Navy must stay visible`);
+    assert.strictEqual(pink.physics.state, expState, `${act}: Pink physics state`);
+    assert.strictEqual(navy.physics.state, expState, `${act}: Navy physics state`);
+    assert.strictEqual(pink.physics.currentFallbackGif, expPinkGif, `${act}: Pink fallbackGif`);
+    assert.strictEqual(navy.physics.currentFallbackGif, expNavyGif, `${act}: Navy fallbackGif`);
+    assert.ok(pink._getSpriteForState(pink.physics.state).endsWith(expPinkGif), `${act}: Pink sprite ends with ${expPinkGif}`);
+    assert.ok(navy._getSpriteForState(navy.physics.state).endsWith(expNavyGif), `${act}: Navy sprite ends with ${expNavyGif}`);
+  }
+  assert.ok(dialogues.some(d => d.text.includes('Snow Day') || d.text.includes('binary orbit')), 'Orbi group stages must dispatch dialogue');
+
+  // Verify raincloud comfort alternates sad/helper role on next trigger
+  mgr.handleCompanionAction(pink, 'orbi_raincloud_comfort');
+  assert.strictEqual(pink.physics.currentFallbackGif, 'hello.gif');
+  assert.strictEqual(navy.physics.currentFallbackGif, 'cry.gif');
+
+  // Verify Stage & Context Menu wire all Orbi group actions
+  const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu.js');
+  const menu = new OverlayContextMenu(mockOverlayApp);
+  const items = menu.getActionList(pink, { includeCharacterSpecials: true });
+  assert.ok(items.some(it => it.id === 'orbi_snow_day_play') && items.some(it => it.id === 'orbi_binary_orbit'), 'Context menu must expose Orbi Twins actions');
+
+  const stg = new StageComponent({ getCurrentShell: () => pinkShell });
+  assert.ok(stg._getCharacterCustomActions(pinkShell).includes('orbi_binary_orbit'), 'StageComponent must list orbi_binary_orbit');
+  assert.ok(stg._getAvatarForState(pinkShell, 'orbi_snow_day_play').endsWith('snow_day_custom.gif'));
+
+  // Android 1.0 & 2.0 1:1 parity
+  const coordKt = fs.readFileSync(path.join(ossRoot, 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
+  const sim2Kt = fs.readFileSync(path.join(ossRoot, 'v2', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'engine', 'SwarmSimEngine.kt'), 'utf8');
+  assert.ok(coordKt.includes('triggerOrbiTwinsGroupStage(') && coordKt.includes('orbi_raincloud_comfort'), 'Android 1.0 MultiShellCoordinator must implement triggerOrbiTwinsGroupStage');
+  assert.ok(sim2Kt.includes('triggerOrbiGroupStage(') && sim2Kt.includes('orbi_binary_orbit'), 'Android 2.0 SwarmSimEngine must implement triggerOrbiGroupStage');
+
+  mgr.recallCompanion(pink.id);
+  mgr.recallCompanion(navy.id);
+});
+
 console.log('\n===============================================================');
 console.log(`   ELECTRON AUTOMATED PARITY SUITE: ${passedTests}/${totalTests} TESTS PASSED [100% OK]   `);
 console.log('===============================================================');

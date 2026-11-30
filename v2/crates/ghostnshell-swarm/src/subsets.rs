@@ -4,6 +4,9 @@ use std::collections::HashSet;
 /// Canonical Core Vanguard Squad (5 members): GhostShell, Ignis, Aria, Cyra, Vesper.
 pub const VANGUARD_SQUAD: [&str; 5] = ["ghostshell", "ignis", "aria", "cyra", "vesper"];
 
+/// Canonical Orbi Twins Duo (`orbi_pink` & `orbi_navy`).
+pub const ORBI_TWINS: [&str; 2] = ["orbi_pink", "orbi_navy"];
+
 /// Canonical Straw Hat Crew IDs (10 members) preserved for backwards compatibility with legacy packs.
 pub const STRAW_HAT_CREW: [&str; 10] = [
     "luffy", "zoro", "nami", "usopp", "sanji", "chopper", "robin", "franky", "brook", "jinbe",
@@ -322,5 +325,173 @@ impl CharacterSubsetEngine {
         }
 
         slots
+    }
+}
+
+/// Synchronized group interaction stage for the Orbi Twins (`orbi_pink` & `orbi_navy`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OrbiGroupStage {
+    SnowDayPlay = 0,
+    BinaryOrbit = 1,
+    ConfettiCheer = 2,
+    RaincloudComfort = 3,
+    SyncDash = 4,
+    CozyNap = 5,
+}
+
+impl OrbiGroupStage {
+    pub fn from_index(idx: usize) -> Self {
+        match idx % 6 {
+            0 => Self::SnowDayPlay,
+            1 => Self::BinaryOrbit,
+            2 => Self::ConfettiCheer,
+            3 => Self::RaincloudComfort,
+            4 => Self::SyncDash,
+            _ => Self::CozyNap,
+        }
+    }
+
+    pub fn from_action_id(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "orbi_snow_day_play" | "snow_day_play" | "snow_day_custom" => Some(Self::SnowDayPlay),
+            "orbi_binary_orbit" | "binary_orbit" => Some(Self::BinaryOrbit),
+            "orbi_confetti_cheer" | "confetti_cheer" => Some(Self::ConfettiCheer),
+            "orbi_raincloud_comfort" | "raincloud_comfort" => Some(Self::RaincloudComfort),
+            "orbi_sync_dash" | "sync_dash" => Some(Self::SyncDash),
+            "orbi_cozy_nap" | "cozy_nap" => Some(Self::CozyNap),
+            _ => None,
+        }
+    }
+
+    pub fn action_id(self) -> &'static str {
+        match self {
+            Self::SnowDayPlay => "orbi_snow_day_play",
+            Self::BinaryOrbit => "orbi_binary_orbit",
+            Self::ConfettiCheer => "orbi_confetti_cheer",
+            Self::RaincloudComfort => "orbi_raincloud_comfort",
+            Self::SyncDash => "orbi_sync_dash",
+            Self::CozyNap => "orbi_cozy_nap",
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::SnowDayPlay => "Snow Day Flurry",
+            Self::BinaryOrbit => "Binary Orbit Dance",
+            Self::ConfettiCheer => "Confetti Sync Cheer",
+            Self::RaincloudComfort => "Raincloud Comfort",
+            Self::SyncDash => "Twin Turbo Dash",
+            Self::CozyNap => "Twin Stargaze Nap",
+        }
+    }
+
+    pub fn mood(self) -> &'static str {
+        match self {
+            Self::SnowDayPlay => "Snow Day Twins",
+            Self::BinaryOrbit => "Binary Orbit",
+            Self::ConfettiCheer => "Confetti Duo",
+            Self::RaincloudComfort => "Sweet Comfort",
+            Self::SyncDash => "Twin Zoomies",
+            Self::CozyNap => "Cozy Orbit",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OrbiGroupInteractionResult {
+    pub stage_index: usize,
+    pub action_id: String,
+    pub title: String,
+    pub mood: String,
+    pub pink_action: String,
+    pub navy_action: String,
+    pub pink_dialogue: String,
+    pub navy_dialogue: String,
+}
+
+/// Coordination engine for Orbi Pink and Orbi Navy twin group stages.
+pub struct OrbiGroupEngine;
+
+impl OrbiGroupEngine {
+    pub fn is_orbi_shell(raw: &str) -> bool {
+        let s = SquadAssemblyEngine::canonical_character_id(raw);
+        s == "orbi_pink" || s == "orbi_navy" || s == "orbi"
+    }
+
+    pub fn is_orbi_pair_assembled<I, S>(companions: I) -> bool
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        SquadAssemblyEngine::is_squad_assembled(companions, &ORBI_TWINS)
+    }
+
+    pub fn stage_spec(stage: OrbiGroupStage, flip_comfort: bool) -> OrbiGroupInteractionResult {
+        let (pink_action, navy_action, pink_dialogue, navy_dialogue) = match stage {
+            OrbiGroupStage::SnowDayPlay => (
+                "snow_day_custom",
+                "snow_day_custom",
+                "Orbi Pink: Catching crystal snowflakes with you!",
+                "Orbi Navy: Snow telemetry calibrated — flurry mode active.",
+            ),
+            OrbiGroupStage::BinaryOrbit => (
+                "balloon",
+                "balloon",
+                "Orbi Pink: Launching into binary zero-G orbit!",
+                "Orbi Navy: Twin planetary trajectory locked in harmony.",
+            ),
+            OrbiGroupStage::ConfettiCheer => (
+                "cheer",
+                "cheer",
+                "Orbi Pink: Confetti blast for a great workspace streak!",
+                "Orbi Navy: Morale telemetry peaking at 100%.",
+            ),
+            OrbiGroupStage::RaincloudComfort => {
+                if flip_comfort {
+                    (
+                        "hello",
+                        "cry",
+                        "Orbi Pink: Right beside you — waving that raincloud away!",
+                        "Orbi Navy: Tiny drizzle overhead... feeling better already!",
+                    )
+                } else {
+                    (
+                        "cry",
+                        "hello",
+                        "Orbi Pink: Tiny raincloud overhead...",
+                        "Orbi Navy: Right beside you, twin — clearing the skies!",
+                    )
+                }
+            }
+            OrbiGroupStage::SyncDash => (
+                "dash",
+                "dash",
+                "Orbi Pink: Twin orbital thrusters at full speed!",
+                "Orbi Navy: Zooming across the taskbar side-by-side.",
+            ),
+            OrbiGroupStage::CozyNap => (
+                "sleep",
+                "sleep",
+                "Orbi Pink: Nestling in for a cozy orbital nap...",
+                "Orbi Navy: Planetary batteries recharging in standby...",
+            ),
+        };
+
+        OrbiGroupInteractionResult {
+            stage_index: stage as usize,
+            action_id: stage.action_id().to_string(),
+            title: stage.title().to_string(),
+            mood: stage.mood().to_string(),
+            pink_action: pink_action.to_string(),
+            navy_action: navy_action.to_string(),
+            pink_dialogue: pink_dialogue.to_string(),
+            navy_dialogue: navy_dialogue.to_string(),
+        }
+    }
+
+    pub fn advance_stage(current_index: usize, flip_comfort: bool) -> (usize, OrbiGroupInteractionResult) {
+        let stage = OrbiGroupStage::from_index(current_index);
+        let res = Self::stage_spec(stage, flip_comfort);
+        ((current_index + 1) % 6, res)
     }
 }

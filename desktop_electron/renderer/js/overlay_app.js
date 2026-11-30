@@ -990,7 +990,7 @@ class CompanionInstance {
                 this.spriteImg.removeAttribute('data-current-frame');
               }
             }
-          } else if ((this.shell.assetDir === 'luffy' || this.shell.assetDir === 'luffy_24fps' || this.shell.assetDir === 'luffy_gear5_24fps' || this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps' || this.shell.assetDir === 'ignis' || this.shell.assetDir === 'draco' || this.shell.assetDir === 'draco_24fps' || this.shell.assetDir === 'harry' || this.shell.assetDir === 'kaori' || this.shell.assetDir === 'korra' || this.shell.assetDir === 'antigravity_ta_24fps') && (data.state === PhysicsState.BALLOON || data.fallbackGif === 'balloon.gif')) {
+          } else if ((this.shell.assetDir === 'luffy' || this.shell.assetDir === 'luffy_24fps' || this.shell.assetDir === 'luffy_gear5_24fps' || this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps' || this.shell.assetDir === 'orbi_pink' || this.shell.assetDir === 'orbi_navy' || this.shell.assetDir === 'ignis' || this.shell.assetDir === 'draco' || this.shell.assetDir === 'draco_24fps' || this.shell.assetDir === 'harry' || this.shell.assetDir === 'kaori' || this.shell.assetDir === 'korra' || this.shell.assetDir === 'antigravity_ta_24fps') && (data.state === PhysicsState.BALLOON || data.fallbackGif === 'balloon.gif')) {
             const balloonSrc = this._toStripUrlIfEnabled(`${this._baseAssetDir(this.shell.assetDir)}/balloon.gif`);
             const balloonFile = balloonSrc.split('/').pop();
             if (!this.spriteImg.src.endsWith(balloonFile)) {
@@ -1061,7 +1061,7 @@ class CompanionInstance {
               this.spriteImg.src = frameSrc;
               this._syncStripClass(frameSrc);
             }
-          } else if (data.state === PhysicsState.CHEER || data.state === PhysicsState.SLEEPING) {
+          } else if (data.state === PhysicsState.CHEER || data.state === PhysicsState.SLEEPING || (data.state === PhysicsState.RUN && data.fallbackGif === 'dash.gif')) {
             const expectedGif = this._getSpriteForState(data.state);
             const expectedFilename = expectedGif.split('/').pop();
             if (!this.spriteImg.src.endsWith(expectedFilename)) {
@@ -1770,6 +1770,23 @@ class CompanionInstance {
         return "C.C.: \"Unlimited Pizza Hut party!\" · Lelouch: \"At least let me enjoy my Earl Grey in peace...\" · Kallen: \"Save a yakisoba bun for me too!\"";
       case 'trio_geass_miracle_finale':
         return "Zero, Kallen & C.C.: \"BEHOLD THE MIRACLE OF GEASS—CHECKMATE AT 24 FRAMES PER SECOND!!\"";
+      case 'snow_day_custom':
+      case 'orbi_snow_day_play':
+        return "Snow Day Flurry! Orbi Pink & Orbi Navy are catching crystal snowflakes side-by-side.";
+      case 'orbi_binary_orbit':
+        return "Binary Orbit Dance! Gravity-free twin rings looping across the desktop.";
+      case 'orbi_confetti_cheer':
+        return "Confetti Sync Cheer! Orbi Pink & Orbi Navy celebrate your progress together.";
+      case 'orbi_raincloud_comfort':
+        return "Raincloud Comfort! No gloomy cloud lasts long with your twin right beside you.";
+      case 'orbi_sync_dash':
+        return "Twin Turbo Dash! Full orbital velocity across the taskbar together.";
+      case 'orbi_cozy_nap':
+        return "Twin Stargaze Nap... Recharging planetary batteries peacefully side-by-side.";
+      case 'hello':
+        return "Pip-pop! Orbi sends a cheerful orbital wave your way.";
+      case 'cry':
+        return "Sniff... tiny raincloud overhead—headpats or a fellow Orbi will clear it right up.";
       case 'special':
       case 'meat_feast':
         if (this.shell.assetDir === 'ignis') {
@@ -3424,13 +3441,15 @@ class MultiCompanionManager {
     }
 
     const hasCodeGeassPairLeft = this.getActiveCodeGeassCompanions().length >= 2;
-    if (!this.hasDracoAndHarry() && !hasCodeGeassPairLeft) {
+    const hasOrbiPairLeft = typeof this.hasOrbiPair === 'function' ? this.hasOrbiPair() : false;
+    if (!this.hasDracoAndHarry() && !hasCodeGeassPairLeft && !hasOrbiPairLeft) {
       this.dracoHarryRelationshipMood = null;
       this.codeGeassRelationshipMood = null;
+      this.orbiRelationshipMood = null;
     }
     this.companions.forEach(rem => {
       if (!rem) return;
-      if (!this.hasDracoAndHarry() && !hasCodeGeassPairLeft && rem.coupleRelationshipMood) {
+      if (!this.hasDracoAndHarry() && !hasCodeGeassPairLeft && !hasOrbiPairLeft && rem.coupleRelationshipMood) {
         rem.coupleRelationshipMood = null;
         if (typeof rem._updateHoverCardContent === 'function') rem._updateHoverCardContent();
       }
@@ -3663,6 +3682,55 @@ class MultiCompanionManager {
 
   hasAllThreeCodeGeass() {
     return Boolean(this.getKallenCompanion() && this.getCcCompanion() && this.getZeroLelouchCompanion());
+  }
+
+  getOrbiPinkCompanion() {
+    if (this.companions.has('orbi_pink_shimeji')) return this.companions.get('orbi_pink_shimeji');
+    if (this.companions.has('orbi_pink')) return this.companions.get('orbi_pink');
+    for (const [id, comp] of this.companions.entries()) {
+      if (!comp) continue;
+      const normId = (id || '').toLowerCase();
+      const shellId = (comp.shell && comp.shell.id ? comp.shell.id : '').toLowerCase();
+      const assetDir = (comp.shell && comp.shell.assetDir ? comp.shell.assetDir : '').toLowerCase();
+      if (assetDir === 'orbi_pink' || normId.includes('orbi_pink') || shellId.includes('orbi_pink')) {
+        return comp;
+      }
+    }
+    return null;
+  }
+
+  getOrbiNavyCompanion() {
+    if (this.companions.has('orbi_navy_shimeji')) return this.companions.get('orbi_navy_shimeji');
+    if (this.companions.has('orbi_navy')) return this.companions.get('orbi_navy');
+    for (const [id, comp] of this.companions.entries()) {
+      if (!comp) continue;
+      const normId = (id || '').toLowerCase();
+      const shellId = (comp.shell && comp.shell.id ? comp.shell.id : '').toLowerCase();
+      const assetDir = (comp.shell && comp.shell.assetDir ? comp.shell.assetDir : '').toLowerCase();
+      if (assetDir === 'orbi_navy' || normId.includes('orbi_navy') || shellId.includes('orbi_navy')) {
+        return comp;
+      }
+    }
+    return null;
+  }
+
+  getActiveOrbiCompanions() {
+    const out = [];
+    for (const comp of this.companions.values()) {
+      if (!comp || !comp.shell) continue;
+      if (PhysicsEngine && typeof PhysicsEngine.isOrbiShell === 'function') {
+        if (PhysicsEngine.isOrbiShell(comp.shell)) out.push(comp);
+      } else {
+        const dir = (comp.shell.assetDir || '').toLowerCase();
+        const id = (comp.shell.id || comp.id || '').toLowerCase();
+        if (dir === 'orbi_pink' || dir === 'orbi_navy' || id.includes('orbi_')) out.push(comp);
+      }
+    }
+    return out;
+  }
+
+  hasOrbiPair() {
+    return this.getActiveOrbiCompanions().length >= 2;
   }
 
   getDuelBanter(actionName, isCasterHarry) {
@@ -3955,6 +4023,23 @@ class MultiCompanionManager {
       }
     }
 
+    // 1c. Co-triggered Orbi Twins Group Interactions (`orbi_pink` & `orbi_navy`)
+    const isTargetOrbi = (PhysicsEngine && typeof PhysicsEngine.isOrbiShell === 'function')
+      ? PhysicsEngine.isOrbiShell(comp.shell || comp.id)
+      : Boolean(comp.shell && (comp.shell.assetDir === 'orbi_pink' || comp.shell.assetDir === 'orbi_navy'));
+    if (isTargetOrbi && this.orbiSyncEnabled !== false && normAction.startsWith('orbi_') && this.hasOrbiPair()) {
+      const orbiTwins = this.getActiveOrbiCompanions();
+      const partnerOrbi = orbiTwins.find(c => c !== comp) || null;
+      if (partnerOrbi) {
+        this._isCoTriggering = true;
+        try {
+          return this._triggerOrbiGroupStage(comp, partnerOrbi, normAction);
+        } finally {
+          this._isCoTriggering = false;
+        }
+      }
+    }
+
     // 2. Co-triggered Duels & Signature Actions
     const duelPairs = {
       'expelliarmus': 'serpensortia',
@@ -4135,6 +4220,8 @@ class MultiCompanionManager {
                 line = `Luffy: "SANJI! MEAT!" · Sanji: "Stop shouting, Captain! Dinner is almost ready!"`;
               } else if (pair.includes('draco') && pair.includes('harry')) {
                 line = `Draco: "Watch your step, Potter! Slytherin owns this taskbar!" · Harry: "In your dreams, Malfoy! Expelliarmus!"`;
+              } else if (pair.includes('orbi_pink') && pair.includes('orbi_navy')) {
+                line = `Orbi Pink: "Whoa—orbital path intersection!" · Orbi Navy: "Trajectory corrected! High five, twin!"`;
               } else if (pair.includes('antigravity')) {
                 line = `Antigravity: "Gravitational anomaly detected! Swarm orbit synchronized."`;
               } else if (pair.includes('chopper')) {
@@ -4178,11 +4265,20 @@ class MultiCompanionManager {
                 this.codeGeassSyncEnabled !== false &&
                 cgSet.has(c1) && cgSet.has(c2) && c1 !== c2
               );
+              const isOrbiC1 = PhysicsEngine && typeof PhysicsEngine.isOrbiShell === 'function'
+                ? PhysicsEngine.isOrbiShell(c1.shell || c1.id)
+                : Boolean(c1.shell && (c1.shell.assetDir === 'orbi_pink' || c1.shell.assetDir === 'orbi_navy'));
+              const isOrbiC2 = PhysicsEngine && typeof PhysicsEngine.isOrbiShell === 'function'
+                ? PhysicsEngine.isOrbiShell(c2.shell || c2.id)
+                : Boolean(c2.shell && (c2.shell.assetDir === 'orbi_pink' || c2.shell.assetDir === 'orbi_navy'));
+              const isSyncedOrbiPair = Boolean(this.orbiSyncEnabled !== false && isOrbiC1 && isOrbiC2 && c1 !== c2);
               const roll = Math.random();
               if (isSyncedDracoHarryPair && roll < 0.65) {
                 this._triggerDracoHarryCoupleStage(c1, c2);
               } else if (isSyncedCodeGeassPair && roll < 0.70) {
                 this._triggerCodeGeassDuoStage(c1, c2);
+              } else if (isSyncedOrbiPair && roll < 0.72) {
+                this._triggerOrbiGroupStage(c1, c2);
               } else if (roll < 0.25) {
                 this._triggerThrowInteraction(c1, c2);
               } else if (roll < 0.50) {
@@ -4569,6 +4665,158 @@ class MultiCompanionManager {
     return chosen;
   }
 
+  _triggerOrbiGroupStage(c1, c2, actionOverride = null) {
+    if (!c1 || !c2 || !c1.physics || !c2.physics) return null;
+
+    const stages = [
+      {
+        action: 'orbi_snow_day_play',
+        mood: 'Snow Day Twins',
+        title: 'Snow Day Flurry',
+        line: 'Orbi Pink: "Catching digital snowflakes with you!" · Orbi Navy: "Snow telemetry calibrated—flurry mode active!"'
+      },
+      {
+        action: 'orbi_binary_orbit',
+        mood: 'Binary Orbit',
+        title: 'Binary Orbit Dance',
+        line: 'Orbi Pink & Orbi Navy: "Launching synchronous binary orbit—two satellites in zero-G harmony!"'
+      },
+      {
+        action: 'orbi_confetti_cheer',
+        mood: 'Confetti Duo',
+        title: 'Confetti Sync Cheer',
+        line: 'Orbi Pink: "Pip-pop confetti blast for a great workspace streak!" · Orbi Navy: "Productivity metrics: peak morale!"'
+      },
+      {
+        action: 'orbi_raincloud_comfort',
+        mood: 'Sweet Comfort',
+        title: 'Raincloud Comfort',
+        line: 'Orbi Pink: "Tiny drizzle overhead..." · Orbi Navy: "Right beside you, twin—waving that cloud away!"'
+      },
+      {
+        action: 'orbi_sync_dash',
+        mood: 'Twin Zoomies',
+        title: 'Twin Turbo Dash',
+        line: 'Orbi Pink & Orbi Navy: "Twin orbital thrusters engaged—zooming across the taskbar side-by-side!"'
+      },
+      {
+        action: 'orbi_cozy_nap',
+        mood: 'Cozy Orbit',
+        title: 'Twin Stargaze Nap',
+        line: 'Orbi Pink & Orbi Navy: "Nestling together for a synchronized planetary power nap..."'
+      }
+    ];
+
+    if (this.orbiStageIndex === undefined) {
+      this.orbiStageIndex = 0;
+    }
+
+    let chosen = null;
+    if (actionOverride) {
+      const normOver = String(actionOverride).toLowerCase().trim();
+      chosen = stages.find(s => s.action === normOver) || null;
+    }
+    if (!chosen) {
+      const idx = this.orbiStageIndex % stages.length;
+      chosen = stages[idx];
+      this.orbiStageIndex = (idx + 1) % stages.length;
+    }
+
+    this.activeInteraction = `ORBI_${chosen.action.toUpperCase()}`;
+    this.orbiRelationshipMood = chosen.mood;
+
+    // Identify left/right partner cleanly so both Orbis stay visible side-by-side
+    const isC1Pink = Boolean(c1.shell && (c1.shell.assetDir === 'orbi_pink' || (c1.shell.id || '').includes('orbi_pink')));
+    const leftOrbi = isC1Pink ? c1 : c2;
+    const rightOrbi = (leftOrbi === c1) ? c2 : c1;
+    const midX = Math.round((leftOrbi.physics.x + rightOrbi.physics.x) / 2);
+
+    [leftOrbi, rightOrbi].forEach(c => {
+      c._hiddenForCoupleVignette = false;
+      c._postVignetteOffsetX = null;
+      c.coupleRelationshipMood = chosen.mood;
+      if (c.mascotEl) {
+        c.mascotEl.style.opacity = '';
+        c.mascotEl.style.pointerEvents = '';
+      }
+    });
+
+    if (chosen.action === 'orbi_binary_orbit') {
+      leftOrbi.physics.x = midX - 42;
+      rightOrbi.physics.x = midX + 42;
+      leftOrbi.physics.isFacingRight = true;
+      rightOrbi.physics.isFacingRight = false;
+      leftOrbi.physics.triggerAction('orbi_binary_orbit', { soloOnly: true, vx: 3.2, vy: -9 });
+      rightOrbi.physics.triggerAction('orbi_binary_orbit', { soloOnly: true, vx: -3.2, vy: -9 });
+    } else if (chosen.action === 'orbi_sync_dash') {
+      const screenMid = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth / 2 : 900;
+      const dashRight = midX < screenMid;
+      leftOrbi.physics.x = midX - 27;
+      rightOrbi.physics.x = midX + 27;
+      leftOrbi.physics.isFacingRight = dashRight;
+      rightOrbi.physics.isFacingRight = dashRight;
+      const dashVx = dashRight ? 7.4 : -7.4;
+      leftOrbi.physics.triggerAction('orbi_sync_dash', { soloOnly: true, vx: dashVx });
+      rightOrbi.physics.triggerAction('orbi_sync_dash', { soloOnly: true, vx: dashVx });
+    } else if (chosen.action === 'orbi_raincloud_comfort') {
+      if (this.orbiComfortFlip === undefined) this.orbiComfortFlip = false;
+      const sadOrbi = this.orbiComfortFlip ? rightOrbi : leftOrbi;
+      const helperOrbi = (sadOrbi === leftOrbi) ? rightOrbi : leftOrbi;
+      this.orbiComfortFlip = !this.orbiComfortFlip;
+
+      leftOrbi.physics.x = midX - 29;
+      rightOrbi.physics.x = midX + 29;
+      leftOrbi.physics.isFacingRight = true;
+      rightOrbi.physics.isFacingRight = false;
+      [leftOrbi, rightOrbi].forEach(c => {
+        if (c.physics.floorY !== undefined) {
+          c.physics.y = c.physics.floorY;
+          c.physics.vy = 0;
+        }
+      });
+      sadOrbi.physics.triggerAction('orbi_raincloud_comfort', { soloOnly: true, orbiGif: 'cry.gif' });
+      helperOrbi.physics.triggerAction('orbi_raincloud_comfort', { soloOnly: true, orbiGif: 'hello.gif' });
+    } else {
+      const gap = (chosen.action === 'orbi_snow_day_play') ? 34 : 29;
+      leftOrbi.physics.x = midX - gap;
+      rightOrbi.physics.x = midX + gap;
+      leftOrbi.physics.isFacingRight = true;
+      rightOrbi.physics.isFacingRight = false;
+      [leftOrbi, rightOrbi].forEach(c => {
+        if (c.physics.floorY !== undefined) {
+          c.physics.y = c.physics.floorY;
+          c.physics.vy = 0;
+        }
+        c.physics.triggerAction(chosen.action, { soloOnly: true });
+        if (chosen.action === 'orbi_confetti_cheer') {
+          c.physics.vy = -5.5;
+        }
+      });
+    }
+
+    [leftOrbi, rightOrbi].forEach(c => {
+      if (typeof c._updateHoverCardContent === 'function') c._updateHoverCardContent();
+    });
+    if (this.overlayApp && this.overlayApp.actionDock && (leftOrbi.isFocused || rightOrbi.isFocused)) {
+      this.overlayApp.actionDock.mood = chosen.mood;
+      this.overlayApp.actionDock.render();
+    }
+
+    if (this.overlayApp) {
+      const isAutonomousVignette = (actionOverride === null);
+      if (typeof this.overlayApp.dispatchDialogue === 'function') {
+        this.overlayApp.dispatchDialogue(chosen.line, true, { author: `${chosen.title} • ${chosen.mood}`, autonomous: isAutonomousVignette }, leftOrbi.id);
+      } else if (this.overlayApp.speechBubble && (!isAutonomousVignette || (!(this.overlayApp.actionDock && this.overlayApp.actionDock.isVisible) && !this.overlayApp.isTalkBarVisible))) {
+        this.focusCompanion(leftOrbi.id);
+        this.overlayApp.speechBubble.show(chosen.line, true);
+      }
+      if (this.overlayApp.speechBubble && this.overlayApp.speechBubble.isVisible) {
+        this.overlayApp.speechBubble.updatePosition(midX + 60, Math.min(leftOrbi.physics.y, rightOrbi.physics.y));
+      }
+    }
+    return chosen;
+  }
+
   _triggerJointChillInteraction(c1, c2) {
     this.activeInteraction = 'JOINT_CHILL';
     c1.physics.isFacingRight = c1.physics.x <= c2.physics.x;
@@ -4611,6 +4859,8 @@ class MultiCompanionManager {
       banter = `Luffy: "Gomu Gomu no... LAUNCH!" · Zoro: "DAMN IT LUFFY! Watch where you're throwing me!"`;
     } else if (pair.includes('draco') && pair.includes('harry')) {
       banter = `Draco: "Serpensortia!" · Harry: "Expelliarmus! Hold on to your broomstick, Malfoy!"`;
+    } else if (pair.includes('orbi_pink') && pair.includes('orbi_navy')) {
+      banter = `Orbi Pink: "Slingshot maneuver!!" · Orbi Navy: "Wee—entering high-altitude apogee!"`;
     } else if (pair.includes('antigravity')) {
       banter = `Antigravity: "Orbital gravity sling activated! Zero-G launch!"`;
     }
@@ -4693,6 +4943,9 @@ class MultiCompanionManager {
     } else if (pair.includes('draco') && pair.includes('harry')) {
       line1 = `Draco: "Honestly, Potter, how did you even compile that without a syntax error?"`;
       line2 = `Harry: "Keep talking, Malfoy—I'm still beating you to the Golden Snitch!"`;
+    } else if (pair.includes('orbi_pink') && pair.includes('orbi_navy')) {
+      line1 = `Orbi Pink: "Telemetry link steady, Navy! Ready for another orbital loop?"`;
+      line2 = `Orbi Navy: "Signal 100%, Pink—monitoring the taskbar together."`;
     } else if (pair.includes('antigravity')) {
       line1 = `Antigravity: "Orbital gravity trajectory stable. Swarm synchronized."`;
       line2 = `${c2.shell.shortName || c2.shell.name}: "Feels like we're floating among the cosmos!"`;

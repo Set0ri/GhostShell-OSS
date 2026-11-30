@@ -24,9 +24,10 @@ use ghostnshell_spatial::items::{CollectibleItem, ItemState, ItemType};
 use ghostnshell_swarm::{
     BehaviorAction, BumpCollisionEngine, CharacterSubsetEngine, CoupleProgressionState,
     CoupleStage, CustomBehaviorEngine, CustomBehaviorRule, DuelResult, FormationLayout,
-    FormationSlot, FoveatedPerceptionSystem, PersistentAiNamesService, RivalryRomanceEngine,
-    SafeLinearMacroEngine, SquadAssemblyEngine, SwarmFoveatedTier, WandDuelEngine,
-    DEFAULT_RECOIL_DAMPING, VANGUARD_SQUAD,
+    FormationSlot, FoveatedPerceptionSystem, OrbiGroupEngine, OrbiGroupInteractionResult,
+    OrbiGroupStage, PersistentAiNamesService, RivalryRomanceEngine, SafeLinearMacroEngine,
+    SquadAssemblyEngine, SwarmFoveatedTier, WandDuelEngine, DEFAULT_RECOIL_DAMPING,
+    VANGUARD_SQUAD,
 };
 use ghostnshell_ui::{
     BubbleClickResult, ControlLeaseManager, ControlPriority, MicPortState, MultimodalSensoryHub,
@@ -86,6 +87,9 @@ pub struct SharedGhostEngine {
     pub rule_cooldowns: HashMap<(u32, String), f32>,
     pub straw_hat_assembled: bool,
     pub vanguard_assembled: bool,
+    pub orbi_assembled: bool,
+    pub orbi_group_stage_index: usize,
+    pub orbi_comfort_flip: bool,
     // Floating UI & UX State Machine (M4)
     pub ui_state_machines: HashMap<u32, ShellUiStateMachine>,
     pub control_leases: HashMap<u32, ControlLeaseManager>,
@@ -170,6 +174,9 @@ impl SharedGhostEngine {
             rule_cooldowns: HashMap::new(),
             straw_hat_assembled: false,
             vanguard_assembled: false,
+            orbi_assembled: false,
+            orbi_group_stage_index: 0,
+            orbi_comfort_flip: false,
             ui_state_machines: HashMap::new(),
             control_leases: HashMap::new(),
             multimodal_hub: MultimodalSensoryHub::new(),
@@ -645,6 +652,9 @@ impl SharedGhostEngine {
         }
         if !SquadAssemblyEngine::is_vanguard_assembled(&shell_refs) {
             self.vanguard_assembled = false;
+        }
+        if !OrbiGroupEngine::is_orbi_pair_assembled(&shell_refs) {
+            self.orbi_assembled = false;
         }
         self.spatial_grid_dirty = true;
         self.sync_snapshot_buffer();
@@ -1782,6 +1792,58 @@ impl SharedGhostEngine {
                     }
                 }
             }
+
+            // 5c. Autonomous Orbi Twins proximity group interaction (`orbi_pink` & `orbi_navy`)
+            let pink_id = self
+                .companion_shell_ids
+                .iter()
+                .find(|(cid, s)| {
+                    !self.snoozed_companions.contains(cid)
+                        && SquadAssemblyEngine::canonical_character_id(s) == "orbi_pink"
+                })
+                .map(|(&cid, _)| cid);
+            let navy_id = self
+                .companion_shell_ids
+                .iter()
+                .find(|(cid, s)| {
+                    !self.snoozed_companions.contains(cid)
+                        && SquadAssemblyEngine::canonical_character_id(s) == "orbi_navy"
+                })
+                .map(|(&cid, _)| cid);
+            if let (Some(pid), Some(nid)) = (pink_id, navy_id) {
+                let pair_key = (pid.min(nid), pid.max(nid));
+                if !self.pair_dialogue_cooldowns.contains_key(&pair_key) {
+                    let dist_opt = match (
+                        self.companions.iter().find(|c| c.companion_id == pid),
+                        self.companions.iter().find(|c| c.companion_id == nid),
+                    ) {
+                        (Some(ps), Some(ns)) => {
+                            let is_grabbed = self
+                                .ui_state_machines
+                                .get(&pid)
+                                .map(|u| u.is_dragging)
+                                .unwrap_or(false)
+                                || self
+                                    .ui_state_machines
+                                    .get(&nid)
+                                    .map(|u| u.is_dragging)
+                                    .unwrap_or(false);
+                            if is_grabbed {
+                                None
+                            } else {
+                                Some(((ps.x - ns.x).powi(2) + (ps.y - ns.y).powi(2)).sqrt())
+                            }
+                        }
+                        _ => None,
+                    };
+                    if let Some(dist) = dist_opt {
+                        if dist <= SwarmFoveatedTier::NEAR_MAX {
+                            self.pair_dialogue_cooldowns.insert(pair_key, 14.0);
+                            self.trigger_orbi_group_interaction(None);
+                        }
+                    }
+                }
+            }
         }
 
         // 6. Mid-walk bump collisions with spring recoil impulse and velocity reflection
@@ -2613,6 +2675,126 @@ impl SharedGhostEngine {
         }
         self.sync_snapshot_buffer();
         (next_idx, name)
+    }
+
+    pub fn trigger_orbi_group_interaction(
+        &mut self,
+        action_override: Option<&str>,
+    ) -> Option<OrbiGroupInteractionResult> {
+        let pid = self
+            .companion_shell_ids
+            .iter()
+            .find(|(cid, s)| {
+                !self.snoozed_companions.contains(cid)
+                    && SquadAssemblyEngine::canonical_character_id(s) == "orbi_pink"
+            })
+            .map(|(&cid, _)| cid)?;
+        let nid = self
+            .companion_shell_ids
+            .iter()
+            .find(|(cid, s)| {
+                !self.snoozed_companions.contains(cid)
+                    && SquadAssemblyEngine::canonical_character_id(s) == "orbi_navy"
+            })
+            .map(|(&cid, _)| cid)?;
+
+        let chosen = if let Some(raw_act) = action_override {
+            let st = OrbiGroupStage::from_action_id(raw_act).unwrap_or(OrbiGroupStage::SnowDayPlay);
+            self.orbi_group_stage_index = ((st as usize) + 1) % 6;
+            let res = OrbiGroupEngine::stage_spec(st, self.orbi_comfort_flip);
+            if st == OrbiGroupStage::RaincloudComfort {
+                self.orbi_comfort_flip = !self.orbi_comfort_flip;
+            }
+            res
+        } else {
+            let (next_idx, res) =
+                OrbiGroupEngine::advance_stage(self.orbi_group_stage_index, self.orbi_comfort_flip);
+            if res.action_id == "orbi_raincloud_comfort" {
+                self.orbi_comfort_flip = !self.orbi_comfort_flip;
+            }
+            self.orbi_group_stage_index = next_idx;
+            res
+        };
+
+        let mid_x = {
+            let px = self
+                .companions
+                .iter()
+                .find(|c| c.companion_id == pid)
+                .map(|c| c.x)
+                .unwrap_or(self.width as f32 * 0.45);
+            let nx = self
+                .companions
+                .iter()
+                .find(|c| c.companion_id == nid)
+                .map(|c| c.x)
+                .unwrap_or(self.width as f32 * 0.55);
+            ((px + nx) * 0.5).clamp(80.0, (self.width as f32 - 80.0).max(80.0))
+        };
+        let ground_y = (self.height as f32 - 72.0).max(120.0);
+
+        let dash_right = mid_x < (self.width as f32 * 0.5);
+        for &cid in &[pid, nid] {
+            let is_pink = cid == pid;
+            let act_str = if is_pink {
+                chosen.pink_action.as_str()
+            } else {
+                chosen.navy_action.as_str()
+            };
+            if let Some(snap) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
+                match chosen.action_id.as_str() {
+                    "orbi_binary_orbit" => {
+                        snap.x = if is_pink { mid_x - 42.0 } else { mid_x + 42.0 };
+                        snap.vx = if is_pink { 120.0 } else { -120.0 };
+                        snap.vy = -260.0;
+                        snap.set_facing_left(!is_pink);
+                        snap.set_locomotion_state(LocomotionState::Balloon);
+                    }
+                    "orbi_sync_dash" => {
+                        snap.x = if is_pink { mid_x - 28.0 } else { mid_x + 28.0 };
+                        snap.y = ground_y;
+                        snap.vx = if dash_right { 220.0 } else { -220.0 };
+                        snap.vy = 0.0;
+                        snap.set_facing_left(!dash_right);
+                        snap.set_locomotion_state(LocomotionState::ForagingDash);
+                    }
+                    "orbi_cozy_nap" => {
+                        snap.x = if is_pink { mid_x - 29.0 } else { mid_x + 29.0 };
+                        snap.y = ground_y;
+                        snap.vx = 0.0;
+                        snap.vy = 0.0;
+                        snap.set_facing_left(!is_pink);
+                        snap.set_locomotion_state(LocomotionState::Sleeping);
+                    }
+                    "orbi_confetti_cheer" => {
+                        snap.x = if is_pink { mid_x - 32.0 } else { mid_x + 32.0 };
+                        snap.y = ground_y;
+                        snap.vx = 0.0;
+                        snap.vy = -120.0;
+                        snap.set_facing_left(!is_pink);
+                        snap.set_locomotion_state(LocomotionState::Cheer);
+                    }
+                    _ => {
+                        snap.x = if is_pink { mid_x - 34.0 } else { mid_x + 34.0 };
+                        snap.y = ground_y;
+                        snap.vx = 0.0;
+                        snap.vy = 0.0;
+                        snap.set_facing_left(!is_pink);
+                        snap.set_locomotion_state(LocomotionState::Cheer);
+                    }
+                }
+            }
+            self.active_actions.insert(cid, (act_str.to_string(), 4.5));
+            self.auras.insert(cid, AuraState::Charged);
+        }
+
+        self.active_speeches
+            .insert(pid, (chosen.pink_dialogue.clone(), 4.5));
+        self.active_speeches
+            .insert(nid, (chosen.navy_dialogue.clone(), 4.5));
+        self.orbi_assembled = true;
+        self.sync_snapshot_buffer();
+        Some(chosen)
     }
 
     pub fn compute_straw_hat_formation(

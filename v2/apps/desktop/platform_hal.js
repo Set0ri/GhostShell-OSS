@@ -720,6 +720,9 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
     preferStrip('meat_feast') ||
     pickUrl(['meat_feast.gif', 'sheets/meat_feast_strip.png', 'meat.gif', 'green_apple.gif', 'soda_chug.gif', 'espresso_boba_sip.gif']) ||
     dashUrl;
+  const snowDayUrl = pickUrl(['snow_day_custom.gif']) || specialUrl;
+  const helloUrl = pickUrl(['hello.gif']) || cheerUrl;
+  const cryUrl = pickUrl(['cry.gif']) || sitUrl;
 
   const coupleUrls = {
     ask_ball: pickUrl(['couple_ask_ball.gif']),
@@ -785,6 +788,15 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
     gear_5_transform: gear5StripUrl || specialUrl || previewUrl,
     eva_entry_plug_boarding: evaPlugStripUrl || specialUrl || previewUrl,
     couple: couplePrimaryUrl,
+    snow_day_custom: snowDayUrl,
+    hello: helloUrl,
+    cry: cryUrl,
+    orbi_snow_day_play: snowDayUrl,
+    orbi_binary_orbit: balloonUrl || fallUrl || previewUrl,
+    orbi_confetti_cheer: cheerUrl || previewUrl,
+    orbi_raincloud_comfort: helloUrl,
+    orbi_sync_dash: dashUrl || runUrl || previewUrl,
+    orbi_cozy_nap: sleepUrl || previewUrl,
   };
 
   for (const [k, url] of Object.entries(stripSheets)) {

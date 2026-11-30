@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use ghostnshell_persistence::ring_buffer::EngineEvent;
 use ghostnshell_swarm::{
     BehaviorAction, BehaviorTrigger, CharacterSubsetEngine, CustomBehaviorRule, RuleTarget,
-    SwarmFoveatedTier, STRAW_HAT_CREW, VANGUARD_SQUAD,
+    SwarmFoveatedTier, ORBI_TWINS, STRAW_HAT_CREW, VANGUARD_SQUAD,
 };
 
 use super::{rpc_ok, rpc_typed_err, HostRuntime, RpcErrorCode, ScuffleStats};
@@ -323,6 +323,9 @@ impl HostRuntime {
                         "couple_active": rt.engine.romance_state.is_active,
                         "vanguard_squad": VANGUARD_SQUAD,
                         "vanguard_assembled": rt.engine.vanguard_assembled,
+                        "orbi_twins": ORBI_TWINS,
+                        "orbi_assembled": rt.engine.orbi_assembled,
+                        "orbi_group_stage_index": rt.engine.orbi_group_stage_index,
                         "straw_hat_crew": STRAW_HAT_CREW,
                         "straw_hat_assembled": rt.engine.straw_hat_assembled,
                         "custom_rules": rt.engine.custom_behavior_engine.rules,
@@ -673,6 +676,82 @@ impl HostRuntime {
                         "slots": slots,
                         "count": slots.len(),
                         "vanguard_assembled": rt.engine.vanguard_assembled,
+                    }),
+                )
+            }
+
+            "swarm.spawn_orbi_pair" => {
+                let cx = params
+                    .get("center_x")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or((rt.engine.width as f64) * 0.5) as f32;
+                let gy = (rt.engine.height as f32 - 72.0).max(120.0);
+                let pink_id = rt.find_or_spawn_shell("orbi_pink", (cx - 38.0).max(40.0));
+                let navy_id = rt.find_or_spawn_shell("orbi_navy", (cx + 38.0).max(80.0));
+                if let Some(p) = rt
+                    .engine
+                    .companions
+                    .iter_mut()
+                    .find(|c| c.companion_id == pink_id)
+                {
+                    p.x = (cx - 34.0).max(40.0);
+                    p.y = gy;
+                    p.set_facing_left(false);
+                }
+                if let Some(n) = rt
+                    .engine
+                    .companions
+                    .iter_mut()
+                    .find(|c| c.companion_id == navy_id)
+                {
+                    n.x = (cx + 34.0).max(80.0);
+                    n.y = gy;
+                    n.set_facing_left(true);
+                }
+                let action_opt = params.get("action").and_then(|v| v.as_str());
+                let res = rt
+                    .engine
+                    .trigger_orbi_group_interaction(Some(action_opt.unwrap_or("orbi_snow_day_play")));
+                if let Some(ref info) = res {
+                    rt.companion_speeches
+                        .insert(pink_id, info.pink_dialogue.clone());
+                    rt.companion_speeches
+                        .insert(navy_id, info.navy_dialogue.clone());
+                }
+                rt.engine.tick(0.001);
+                rpc_ok(
+                    id,
+                    json!({
+                        "success": true,
+                        "pink_id": pink_id,
+                        "navy_id": navy_id,
+                        "orbi_assembled": rt.engine.orbi_assembled,
+                        "interaction": res,
+                    }),
+                )
+            }
+
+            "swarm.trigger_orbi_group" => {
+                let cx = (rt.engine.width as f32) * 0.5;
+                let pink_id = rt.find_or_spawn_shell("orbi_pink", (cx - 34.0).max(40.0));
+                let navy_id = rt.find_or_spawn_shell("orbi_navy", (cx + 34.0).max(80.0));
+                let action_opt = params.get("action").and_then(|v| v.as_str());
+                let res = rt.engine.trigger_orbi_group_interaction(action_opt);
+                if let Some(ref info) = res {
+                    rt.companion_speeches
+                        .insert(pink_id, info.pink_dialogue.clone());
+                    rt.companion_speeches
+                        .insert(navy_id, info.navy_dialogue.clone());
+                }
+                rt.engine.tick(0.001);
+                rpc_ok(
+                    id,
+                    json!({
+                        "success": true,
+                        "pink_id": pink_id,
+                        "navy_id": navy_id,
+                        "orbi_assembled": rt.engine.orbi_assembled,
+                        "interaction": res,
                     }),
                 )
             }

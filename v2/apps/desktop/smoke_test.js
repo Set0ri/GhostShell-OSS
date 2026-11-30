@@ -827,6 +827,12 @@ async function runSmoke() {
     assert(coupleRes.stage_index >= 0, 'Couple stage must advance cleanly');
     const luffyPair = await bridge.call('swarm.spawn_luffy_pair', { partner_id: 'triple_blade_wanderer', luffy_variant: 'rubber_pirate' });
     assert.strictEqual(luffyPair.success, true);
+    const orbiPair = await bridge.call('swarm.spawn_orbi_pair', {});
+    assert.strictEqual(orbiPair.success, true);
+    assert.strictEqual(orbiPair.interaction?.action_id, 'orbi_snow_day_play');
+    const orbiOrbit = await bridge.call('swarm.trigger_orbi_group', { action: 'orbi_binary_orbit' });
+    assert.strictEqual(orbiOrbit.success, true);
+    assert.strictEqual(orbiOrbit.interaction?.action_id, 'orbi_binary_orbit');
     const bumpRes = await bridge.call('swarm.trigger_bump', { shell_a: 'elastic_captain', shell_b: 'triple_blade_wanderer' });
     assert.strictEqual(bumpRes.bumped, true, 'Head-on bump must produce spring velocity recoil');
     const crew = await bridge.call('swarm.spawn_straw_hats', { layout: 'ApexVee' });
@@ -1201,6 +1207,8 @@ async function runSmoke() {
     assert(!c4.innerHTML.includes('[object Object]'), 'View 5 contains [object Object]');
     assert(c4.querySelector('#draco-variant-select'), 'View 5 must include #draco-variant-select');
     assert(c4.querySelector('#btn-spawn-luffy-pair'), 'View 5 must include #btn-spawn-luffy-pair');
+    assert(c4.querySelector('#btn-spawn-orbi-pair'), 'View 5 must include #btn-spawn-orbi-pair');
+    assert(c4.querySelectorAll('.btn-orbi-stage').length === 6, 'View 5 must include all 6 .btn-orbi-stage buttons');
     assert(c4.querySelector('#btn-trigger-bump'), 'View 5 must include #btn-trigger-bump');
     assert(c4.innerHTML.includes('Nova') && c4.innerHTML.includes('Lyra'), 'View 5 must display saved scoped nicknames');
 

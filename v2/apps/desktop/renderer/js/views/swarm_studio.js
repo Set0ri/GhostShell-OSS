@@ -100,10 +100,27 @@ export async function renderSwarmStudioView(container) {
           <button class="btn btn-primary" id="btn-spawn-luffy-pair">${icon('users', 14)} Spawn Luffy Pair</button>
           <button class="btn" id="btn-trigger-bump" title="Test spring bump recoil">Bump Recoil</button>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
           <button class="btn btn-primary btn-strawhat" data-layout="Line">${icon('users', 14)} 10-Crew Line</button>
           <button class="btn btn-strawhat" data-layout="Circle">10-Crew Circle</button>
           <button class="btn btn-strawhat" data-layout="ApexVee">10-Crew Apex Vee</button>
+        </div>
+
+        <div class="section-header" style="margin-top:14px;margin-bottom:8px;">
+          <div>
+            <h3 class="section-title" style="font-size:15px;">Orbi Twins (Pink &amp; Navy)</h3>
+            <p class="section-desc">Synchronized 6-stage orbital play, raincloud comfort, twin dash, and snow day flurry.</p>
+          </div>
+          <span class="pill-badge indigo">${swarm.orbi_assembled ? 'Twins Linked' : `Stage ${Number(swarm.orbi_group_stage_index ?? 0) + 1} of 6`}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button class="btn btn-primary" id="btn-spawn-orbi-pair">${icon('users', 14)} Spawn Orbi Twins</button>
+          <button class="btn btn-orbi-stage" data-orbi-action="orbi_snow_day_play">Snow Day Flurry</button>
+          <button class="btn btn-orbi-stage" data-orbi-action="orbi_binary_orbit">Binary Orbit</button>
+          <button class="btn btn-orbi-stage" data-orbi-action="orbi_confetti_cheer">Confetti Cheer</button>
+          <button class="btn btn-orbi-stage" data-orbi-action="orbi_raincloud_comfort">Raincloud Comfort</button>
+          <button class="btn btn-orbi-stage" data-orbi-action="orbi_sync_dash">Twin Dash</button>
+          <button class="btn btn-orbi-stage" data-orbi-action="orbi_cozy_nap">Stargaze Nap</button>
         </div>
       </section>
 
@@ -309,6 +326,21 @@ export async function renderSwarmStudioView(container) {
       const layout = btn.getAttribute('data-layout');
       const res = await callRpc('swarm.spawn_straw_hats', { layout });
       showToast(`Spawned ${res.count} Straw Hats in ${layout} formation`);
+      await renderSwarmStudioView(container);
+    });
+  });
+
+  container.querySelector('#btn-spawn-orbi-pair')?.addEventListener('click', async () => {
+    const res = await callRpc('swarm.spawn_orbi_pair', {});
+    showToast(`Orbi Twins deployed: ${res.interaction?.title || 'Snow Day Flurry'}`);
+    await renderSwarmStudioView(container);
+  });
+
+  container.querySelectorAll('.btn-orbi-stage').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const act = btn.getAttribute('data-orbi-action');
+      const res = await callRpc('swarm.trigger_orbi_group', { action: act });
+      showToast(`${res.interaction?.title || act} — ${res.interaction?.pink_dialogue || 'Orbi Twins synced'}`);
       await renderSwarmStudioView(container);
     });
   });

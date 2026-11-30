@@ -151,6 +151,10 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
     var coupleStageIndex: Int = -1
     var coupleActive: Boolean = false
     var strawHatAssembled: Boolean = false
+    var orbiAssembled: Boolean = false
+    var orbiGroupStageIndex: Int = 0
+    var orbiComfortFlip: Boolean = false
+    private var lastOrbiInteractionSec: Double = -20.0
     var totalForagedItems: Int = 0
     var totalBumps: Long = 0L
     var totalPlayfulTosses: Long = 0L
@@ -601,6 +605,14 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
             }
         }
         items.removeAll { it.claimed }
+        if (nowSec - lastOrbiInteractionSec >= 14.0) {
+            val pink = companions.firstOrNull { !it.isSnoozed && !it.ui.isDragging && canonicalizeId(it.shellId) == "orbi_pink" }
+            val navy = companions.firstOrNull { !it.isSnoozed && !it.ui.isDragging && canonicalizeId(it.shellId) == "orbi_navy" }
+            if (pink != null && navy != null && hypot(pink.x - navy.x, pink.y - navy.y) <= 160f) {
+                lastOrbiInteractionSec = nowSec
+                triggerOrbiGroupStage(pink, navy, nowSec, cascade)
+            }
+        }
         for ((idx, c) in companions.withIndex()) {
             if (c.isSnoozed) continue
             val nearest = scanNeighbors(c.companionId).firstOrNull() ?: continue
@@ -661,6 +673,90 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
 
     fun getCharacterName(aiId: String, humanUserId: String, defaultName: String): String =
         savedNicknames["${canonicalizeId(aiId)}::${humanUserId.trim()}"] ?: defaultName
+
+    fun triggerOrbiGroupStage(
+        pink: CompanionEntity,
+        navy: CompanionEntity,
+        nowSec: Double,
+        cascade: SettingsCascadeKt,
+        actionOverride: String? = null
+    ) {
+        data class OrbiStageSpec(
+            val id: String,
+            val pinkAction: String,
+            val navyAction: String,
+            val pinkLine: String,
+            val navyLine: String,
+            val locoState: Int
+        )
+        val specs = listOf(
+            OrbiStageSpec("orbi_snow_day_play", "snow_day_custom", "snow_day_custom", "Orbi Pink: Catching crystal snowflakes with you!", "Orbi Navy: Snow telemetry calibrated — flurry mode active.", 11),
+            OrbiStageSpec("orbi_binary_orbit", "balloon", "balloon", "Orbi Pink: Launching into binary zero-G orbit!", "Orbi Navy: Twin planetary trajectory locked in harmony.", 10),
+            OrbiStageSpec("orbi_confetti_cheer", "cheer", "cheer", "Orbi Pink: Confetti blast for a great streak!", "Orbi Navy: Morale telemetry peaking at 100%.", 8),
+            OrbiStageSpec(
+                "orbi_raincloud_comfort",
+                if (orbiComfortFlip) "hello" else "cry",
+                if (orbiComfortFlip) "cry" else "hello",
+                if (orbiComfortFlip) "Orbi Pink: Right beside you — waving that cloud away!" else "Orbi Pink: Tiny raincloud overhead...",
+                if (orbiComfortFlip) "Orbi Navy: Tiny drizzle overhead... feeling better already!" else "Orbi Navy: Right beside you, twin — clearing the skies!",
+                11
+            ),
+            OrbiStageSpec("orbi_sync_dash", "dash", "dash", "Orbi Pink: Twin orbital thrusters at full speed!", "Orbi Navy: Zooming across the screen side-by-side.", 15),
+            OrbiStageSpec("orbi_cozy_nap", "sleep", "sleep", "Orbi Pink: Nestling in for a cozy orbital nap...", "Orbi Navy: Planetary batteries recharging in standby...", 9)
+        )
+        val stage = if (actionOverride != null) {
+            specs.firstOrNull { it.id == actionOverride.lowercase() } ?: specs[0]
+        } else {
+            val picked = specs[orbiGroupStageIndex % specs.size]
+            orbiGroupStageIndex = (orbiGroupStageIndex + 1) % specs.size
+            picked
+        }
+        if (stage.id == "orbi_raincloud_comfort") {
+            orbiComfortFlip = !orbiComfortFlip
+        }
+        val midX = ((pink.x + navy.x) * 0.5f).coerceIn(80f, max(80f, screenWidth - 80f))
+        val gy = groundY()
+        when (stage.id) {
+            "orbi_binary_orbit" -> {
+                pink.x = midX - 42f; navy.x = midX + 42f
+                pink.vx = 120f; navy.vx = -120f
+                pink.vy = -260f; navy.vy = -260f
+                pink.isGrounded = false; navy.isGrounded = false
+                pink.facingLeft = false; navy.facingLeft = true
+            }
+            "orbi_sync_dash" -> {
+                val dashRight = midX < screenWidth * 0.5f
+                pink.x = midX - 28f; navy.x = midX + 28f
+                pink.y = gy; navy.y = gy
+                val dvx = if (dashRight) 220f else -220f
+                pink.vx = dvx; navy.vx = dvx
+                pink.vy = 0f; navy.vy = 0f
+                pink.facingLeft = !dashRight; navy.facingLeft = !dashRight
+            }
+            else -> {
+                pink.x = midX - 32f; navy.x = midX + 32f
+                pink.y = gy; navy.y = gy
+                pink.vx = 0f; navy.vx = 0f
+                pink.vy = if (stage.id == "orbi_confetti_cheer") -120f else 0f
+                navy.vy = if (stage.id == "orbi_confetti_cheer") -120f else 0f
+                pink.facingLeft = false; navy.facingLeft = true
+            }
+        }
+        pink.locomotionState = stage.locoState
+        navy.locomotionState = stage.locoState
+        pink.currentActionName = stage.pinkAction
+        navy.currentActionName = stage.navyAction
+        pink.actionUntilSec = nowSec + 4.5
+        navy.actionUntilSec = nowSec + 4.5
+        pink.auraIntensity = 0.72f
+        navy.auraIntensity = 0.72f
+        if (!cascade.doNotDisturb) {
+            pink.speechText = stage.pinkLine; pink.userInitiatedSpeech = false; pink.ui.bubble.messageModalOpen = true
+            navy.speechText = stage.navyLine; navy.userInitiatedSpeech = false; navy.ui.bubble.messageModalOpen = true
+        }
+        orbiAssembled = true
+        syncDirectBuffer()
+    }
 
     fun computeStrawHatFormation(layout: String, centerX: Float, gy: Float): List<Map<String, Any?>> {
         strawHatAssembled = true

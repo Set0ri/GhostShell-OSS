@@ -24,7 +24,8 @@ pub use romance::{
     RivalryRomanceEngine,
 };
 pub use subsets::{
-    CharacterSubsetEngine, FormationLayout, FormationSlot, SquadAssemblyEngine, STRAW_HAT_CREW,
+    CharacterSubsetEngine, FormationLayout, FormationSlot, OrbiGroupEngine,
+    OrbiGroupInteractionResult, OrbiGroupStage, SquadAssemblyEngine, ORBI_TWINS, STRAW_HAT_CREW,
     VANGUARD_SQUAD,
 };
 
@@ -192,6 +193,36 @@ mod tests {
         );
         assert_eq!(slots.len(), 10);
         assert_eq!(slots[0].companion_id, "luffy");
+    }
+
+    #[test]
+    fn test_orbi_twins_group_stages_and_pair_assembly() {
+        assert!(OrbiGroupEngine::is_orbi_shell("orbi_pink_shimeji"));
+        assert!(OrbiGroupEngine::is_orbi_shell("orbi_navy"));
+        assert!(!OrbiGroupEngine::is_orbi_shell("ghostshell"));
+        assert!(OrbiGroupEngine::is_orbi_pair_assembled(["orbi_pink_shimeji", "orbi_navy_shimeji"]));
+        assert!(!OrbiGroupEngine::is_orbi_pair_assembled(["orbi_pink"]));
+
+        let mut idx = 0;
+        let expected = [
+            ("orbi_snow_day_play", "snow_day_custom", "snow_day_custom"),
+            ("orbi_binary_orbit", "balloon", "balloon"),
+            ("orbi_confetti_cheer", "cheer", "cheer"),
+            ("orbi_raincloud_comfort", "cry", "hello"),
+            ("orbi_sync_dash", "dash", "dash"),
+            ("orbi_cozy_nap", "sleep", "sleep"),
+        ];
+        for (exp_id, exp_p, exp_n) in expected {
+            let (next_idx, res) = OrbiGroupEngine::advance_stage(idx, false);
+            assert_eq!(res.action_id, exp_id);
+            assert_eq!(res.pink_action, exp_p);
+            assert_eq!(res.navy_action, exp_n);
+            idx = next_idx;
+        }
+        assert_eq!(idx, 0);
+        let flipped = OrbiGroupEngine::stage_spec(OrbiGroupStage::RaincloudComfort, true);
+        assert_eq!(flipped.pink_action, "hello");
+        assert_eq!(flipped.navy_action, "cry");
     }
 
     #[test]

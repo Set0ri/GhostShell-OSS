@@ -848,12 +848,15 @@ class MultiShellCoordinator(
             val isCodeGeassPair = primaryShellId in codeGeassShells &&
                 secondaryShellId in codeGeassShells &&
                 primaryShellId != secondaryShellId
+            val isOrbi = { id: String -> id == "orbi_pink_shimeji" || id == "orbi_pink" || id == "orbi_navy_shimeji" || id == "orbi_navy" }
+            val isOrbiPair = isOrbi(primaryShellId) && isOrbi(secondaryShellId) && primaryShellId != secondaryShellId
             val roll = (1..100).random()
 
             when {
                 isDracoHarryPair && roll <= 45 -> triggerDracoHarryCoupleStage(x1, x2)
                 isDracoHarryPair && roll <= 75 -> triggerDracoHarrySpellDuel(x1, x2, primaryShellId, secondaryShellId)
                 isCodeGeassPair && roll <= 75 -> triggerCodeGeassGroupStage(primaryShellId, secondaryShellId)
+                isOrbiPair && roll <= 75 -> triggerOrbiTwinsGroupStage(x1, x2, primaryShellId, secondaryShellId)
                 // 1. Shimeji Toss / Balloon Fall (40% chance)
                 roll <= 40 -> triggerShimejiToss(x1, x2)
                 // 2. High-Five / Greeting Cheer (35% chance)
@@ -936,7 +939,9 @@ class MultiShellCoordinator(
             "lucy_lounge_12fps_shimeji" -> "Lucy: \"One-sixth lunar gravity in my Night City lounge fit... catch me at 12fps, choom~ 🌙🧊💗\""
             "yoruichi_24fps_shimeji" -> "Yoruichi: \"Shunko lightning cushion engaged~ catch your Goddess of Flash gently, kitten! ⚡🐾💜\""
             "zero_two_plugsuit_12fps_shimeji" -> "Zero Two: \"One-winged Jian glider engaged~ catch your Strelizia Pistil gently, Darling! 🌸😈❤️\""
-            else -> "Tossed high into the air! 🚀✨"
+            "orbi_pink_shimeji", "orbi_pink" -> "Orbi Pink: Zero-G orbital arc active!"
+            "orbi_navy_shimeji", "orbi_navy" -> "Orbi Navy: Orbital slingshot telemetry nominal."
+            else -> "Tossed high into the air!"
         }
         postSecondarySpeech(speechText, isAutonomous = false)
     }
@@ -999,7 +1004,9 @@ class MultiShellCoordinator(
             "lucy_lounge_12fps_shimeji" -> "Lucy: \"Cooling down in my ice-bath lounge fit at 12fps... save a seat on the Moon for me, choom~ 🌙🧊💗\""
             "yoruichi_24fps_shimeji" -> "Yoruichi: \"Purr~ two companions on your screen and you're still staring at my purple ponytail, darling? ⚡🐾💜\""
             "zero_two_plugsuit_12fps_shimeji" -> "Zero Two: \"Hehe~ two companions on your screen and you're still staring at my crimson Pistil suit, Darling? 🌸😈❤️\""
-            else -> "Double companion power activated! 🚀✨"
+            "orbi_pink_shimeji", "orbi_pink" -> "Orbi Pink: Telemetry link active! Ready for another workspace orbit."
+            "orbi_navy_shimeji", "orbi_navy" -> "Orbi Navy: Twin planetary sync locked at 100%."
+            else -> "Double companion power activated!"
         }
         primaryService.saySomething("Dual sync active! 🌟")
         postSecondarySpeech(banter, isAutonomous = false)
@@ -1210,6 +1217,120 @@ class MultiShellCoordinator(
         secondaryPipeline.forceAction(stage.actionKey, suppressBubble = true, durationTicksOverride = syncTicks)
         primaryService.saySomething(stage.primaryLine)
         postSecondarySpeech(stage.secondaryLine, isAutonomous = false)
+    }
+
+    private var orbiGroupStageIndex = 0
+    private var orbiComfortFlip = false
+
+    /**
+     * Synchronized 6-stage group interaction suite for Orbi Pink & Orbi Navy
+     * (1:1 parity with Desktop 1.0 `_triggerOrbiGroupStage` and Rust `OrbiGroupEngine`).
+     */
+    private fun triggerOrbiTwinsGroupStage(
+        x1: Int,
+        x2: Int,
+        primaryShellId: String,
+        secondaryShellId: String
+    ) {
+        data class OrbiStage(
+            val actionId: String,
+            val moodBadge: String,
+            val pinkAction: String,
+            val navyAction: String,
+            val pinkLine: String,
+            val navyLine: String,
+            val ticks: Int
+        )
+
+        val stages = listOf(
+            OrbiStage(
+                "orbi_snow_day_play",
+                "Snow Day Twins",
+                "snow_day_custom",
+                "snow_day_custom",
+                "Orbi Pink: Catching crystal snowflakes with you!",
+                "Orbi Navy: Snow telemetry calibrated — flurry mode active.",
+                240
+            ),
+            OrbiStage(
+                "orbi_binary_orbit",
+                "Binary Orbit",
+                "balloon",
+                "balloon",
+                "Orbi Pink: Launching into binary zero-G orbit!",
+                "Orbi Navy: Twin planetary trajectory locked in harmony.",
+                190
+            ),
+            OrbiStage(
+                "orbi_confetti_cheer",
+                "Confetti Duo",
+                "cheer",
+                "cheer",
+                "Orbi Pink: Confetti blast for a great workspace streak!",
+                "Orbi Navy: Morale telemetry peaking at 100%.",
+                190
+            ),
+            OrbiStage(
+                "orbi_raincloud_comfort",
+                "Sweet Comfort",
+                if (orbiComfortFlip) "hello" else "cry",
+                if (orbiComfortFlip) "cry" else "hello",
+                if (orbiComfortFlip) "Orbi Pink: Right beside you — waving that cloud away!" else "Orbi Pink: Tiny raincloud overhead...",
+                if (orbiComfortFlip) "Orbi Navy: Tiny drizzle overhead... feeling better already!" else "Orbi Navy: Right beside you, twin — clearing the skies!",
+                240
+            ),
+            OrbiStage(
+                "orbi_sync_dash",
+                "Twin Zoomies",
+                "dash",
+                "dash",
+                "Orbi Pink: Twin orbital thrusters at full speed!",
+                "Orbi Navy: Zooming across the screen side-by-side.",
+                190
+            ),
+            OrbiStage(
+                "orbi_cozy_nap",
+                "Cozy Orbit",
+                "sleep",
+                "sleep",
+                "Orbi Pink: Nestling in for a cozy orbital nap...",
+                "Orbi Navy: Planetary batteries recharging in standby...",
+                240
+            )
+        )
+
+        val stage = stages[orbiGroupStageIndex % stages.size]
+        orbiGroupStageIndex = (orbiGroupStageIndex + 1) % stages.size
+        if (stage.actionId == "orbi_raincloud_comfort") {
+            orbiComfortFlip = !orbiComfortFlip
+        }
+        currentRelationshipMoodFlow.value = stage.moodBadge
+
+        val primaryIsPink = primaryShellId.contains("pink")
+        val pAct = if (primaryIsPink) stage.pinkAction else stage.navyAction
+        val sAct = if (primaryIsPink) stage.navyAction else stage.pinkAction
+        val pLine = if (primaryIsPink) stage.pinkLine else stage.navyLine
+        val sLine = if (primaryIsPink) stage.navyLine else stage.pinkLine
+
+        if (stage.actionId == "orbi_binary_orbit") {
+            val density = context.resources.displayMetrics.density
+            primaryService.walkingDirection = if (x1 <= x2) 1 else -1
+            secondaryPipeline.walkingDirection = if (x2 < x1) 1 else -1
+            secondaryPipeline.jumpVelocityY = -22f * density
+            secondaryPipeline.avatarState = AvatarState.FALLING
+        } else if (stage.actionId == "orbi_sync_dash") {
+            val dashDir = if (x1 < (primaryService.screenWidth / 2)) 1 else -1
+            primaryService.walkingDirection = dashDir
+            secondaryPipeline.walkingDirection = dashDir
+        } else {
+            primaryService.walkingDirection = if (x1 <= x2) 1 else -1
+            secondaryPipeline.walkingDirection = if (x2 < x1) 1 else -1
+        }
+
+        primaryService.forceAction(pAct, suppressBubble = true, durationTicksOverride = stage.ticks)
+        secondaryPipeline.forceAction(sAct, suppressBubble = true, durationTicksOverride = stage.ticks)
+        primaryService.saySomething(pLine)
+        postSecondarySpeech(sLine, isAutonomous = false)
     }
 
     /**

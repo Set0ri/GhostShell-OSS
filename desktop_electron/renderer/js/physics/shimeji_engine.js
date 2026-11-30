@@ -320,9 +320,32 @@ class ShimejiPhysicsEngine {
     );
   }
 
+  static isOrbiShell(shellOrId) {
+    const raw = (shellOrId && typeof shellOrId === 'object')
+      ? `${shellOrId.assetDir || ''} ${shellOrId.id || ''} ${shellOrId.shellId || ''}`
+      : String(shellOrId || '');
+    const norm = raw.trim().toLowerCase();
+    return (
+      norm.includes('orbi_pink') ||
+      norm.includes('orbi_navy') ||
+      norm === 'orbi'
+    );
+  }
+
   static getCustomActionHoldDurationMs(actionName, shellOrId = null) {
     const normAction = String(actionName || '').trim().toLowerCase();
     if (!normAction) return DEFAULT_CUSTOM_ACTION_HOLD_MS;
+    if (ShimejiPhysicsEngine.isOrbiShell(shellOrId)) {
+      if (normAction === 'orbi_snow_day_play' || normAction === 'orbi_cozy_nap' || normAction === 'orbi_raincloud_comfort') {
+        return 4800;
+      }
+      if (normAction === 'orbi_confetti_cheer' || normAction === 'orbi_binary_orbit' || normAction === 'orbi_sync_dash') {
+        return 3800;
+      }
+      if (normAction === 'snow_day_custom' || normAction === 'hello' || normAction === 'cry') {
+        return 3200;
+      }
+    }
     if (ShimejiPhysicsEngine.isReiShell(shellOrId) && REI_SUSTAINED_EVANGELION_ACTIONS.has(normAction)) {
       return REI_SUSTAINED_ACTION_HOLD_MS;
     }
@@ -2656,6 +2679,12 @@ class ShimejiPhysicsEngine {
         case 'trio_black_knights_command':
         case 'trio_ashford_pizza_party':
         case 'trio_geass_miracle_finale':
+        case 'orbi_snow_day_play':
+        case 'orbi_confetti_cheer':
+        case 'orbi_raincloud_comfort':
+        case 'snow_day_custom':
+        case 'hello':
+        case 'cry':
         case 'couple_bump':
         case 'couple_flirt':
         case 'couple_scarf':
@@ -2668,7 +2697,11 @@ class ShimejiPhysicsEngine {
           this.actionQueue = [];
           this.currentActionDef = null;
           this.currentPoseFrame = null;
-          this.currentFallbackGif = `${action}.gif`;
+          let gifFile = `${action}.gif`;
+          if (action === 'orbi_snow_day_play') gifFile = 'snow_day_custom.gif';
+          else if (action === 'orbi_confetti_cheer') gifFile = 'cheer.gif';
+          else if (action === 'orbi_raincloud_comfort') gifFile = (options && options.orbiGif) ? options.orbiGif : 'hello.gif';
+          this.currentFallbackGif = gifFile;
           this.currentActionName = action;
           const holdMs = this.getActionHoldDurationMs(action);
           this.customActionHoldRemainingMs = holdMs;
@@ -2679,6 +2712,58 @@ class ShimejiPhysicsEngine {
           if (prevState === ShimejiState.CHEER) {
             this.listeners.stateChange.forEach(fn => fn(ShimejiState.CHEER, prevState));
           }
+          break;
+        }
+
+        case 'orbi_binary_orbit': {
+          this.actionQueue = [];
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.currentFallbackGif = 'balloon.gif';
+          this.currentActionName = 'orbi_binary_orbit';
+          const holdMs = this.getActionHoldDurationMs('orbi_binary_orbit');
+          this.customActionHoldRemainingMs = holdMs;
+          this.behaviorCountdown = holdMs;
+          this.vy = (options && options.vy !== undefined) ? options.vy : -9;
+          this.vx = (options && options.vx !== undefined) ? options.vx : (this.isFacingRight ? 3.2 : -3.2);
+          this._inStartActionDef = true;
+          this.setState(ShimejiState.BALLOON);
+          break;
+        }
+
+        case 'orbi_sync_dash': {
+          this.actionQueue = [];
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.currentFallbackGif = 'dash.gif';
+          this.currentActionName = 'orbi_sync_dash';
+          const holdMs = this.getActionHoldDurationMs('orbi_sync_dash');
+          this.customActionHoldRemainingMs = holdMs;
+          this.behaviorCountdown = holdMs;
+          if (this.floorY !== undefined) {
+            this.y = this.floorY;
+            this.vy = 0;
+          }
+          this.vx = (options && options.vx !== undefined) ? options.vx : (this.isFacingRight ? 7.4 : -7.4);
+          this._inStartActionDef = true;
+          this.setState(ShimejiState.RUN);
+          break;
+        }
+
+        case 'orbi_cozy_nap': {
+          this.vx = 0;
+          this.vy = 0;
+          this.actionQueue = [];
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.currentFallbackGif = 'sleep.gif';
+          this.currentActionName = 'orbi_cozy_nap';
+          const holdMs = this.getActionHoldDurationMs('orbi_cozy_nap');
+          this.customActionHoldRemainingMs = holdMs;
+          this.behaviorCountdown = holdMs;
+          if (this.floorY !== undefined) this.y = this.floorY;
+          this._inStartActionDef = true;
+          this.setState(ShimejiState.SLEEPING);
           break;
         }
 
@@ -3349,6 +3434,9 @@ class ShimejiPhysicsEngine {
         'campfire_rest'
       ];
     }
+    if (ShimejiPhysicsEngine.isOrbiShell(dir || id)) {
+      return ['snow_day_custom', 'hello', 'cry'];
+    }
     if (id.includes('ignis') || dir === 'ignis') {
       return ['special', 'meat_feast'];
     }
@@ -3358,6 +3446,16 @@ class ShimejiPhysicsEngine {
   getCharacterGroupActions() {
     const id = (this.shellId || '').toLowerCase();
     const dir = (this.assetDir || '').toLowerCase();
+    if (ShimejiPhysicsEngine.isOrbiShell(dir || id)) {
+      return [
+        'orbi_snow_day_play',
+        'orbi_binary_orbit',
+        'orbi_confetti_cheer',
+        'orbi_raincloud_comfort',
+        'orbi_sync_dash',
+        'orbi_cozy_nap'
+      ];
+    }
     if (
       dir === 'kallen_24fps' ||
       id === 'kallen_24fps' ||

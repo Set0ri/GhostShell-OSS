@@ -234,6 +234,7 @@ export function resolveCompanionSpriteFrame(shellId, comp, elapsedSec = 0) {
     const shimeMap = bundle.shime_frames || bundle.shime_map || bundle.shime_urls || null;
     const hasShimePoses = Boolean(shimeMap && Object.keys(shimeMap).length > 0);
     const actionMap = bundle.actions || null;
+    const rawActionKey = String(comp.active_action || '').trim().toLowerCase();
     const fallbackActionKey =
       desc.key === 'floor_crawl' ? 'crawl'
         : desc.key === 'land' ? 'landing'
@@ -241,7 +242,8 @@ export function resolveCompanionSpriteFrame(shellId, comp, elapsedSec = 0) {
         : desc.key;
     const directActionUrl =
       desc.key !== 'eat_popcorn'
-        ? (actionMap && (actionMap[requestedStripKey] || actionMap[desc.key] || actionMap[fallbackActionKey])) ||
+        ? (actionMap && (actionMap[rawActionKey] || actionMap[requestedStripKey] || actionMap[desc.key] || actionMap[fallbackActionKey])) ||
+          bundle[`${rawActionKey}_url`] ||
           bundle[`${desc.key}_url`] ||
           bundle[`${fallbackActionKey}_url`] ||
           null
