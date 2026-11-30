@@ -533,6 +533,35 @@ class OverlayContextMenu {
       baseActions.push(...this.getItemDropActions());
     }
 
+    const deployedCount = (this.overlayApp && this.overlayApp.companionManager && this.overlayApp.companionManager.companions)
+      ? this.overlayApp.companionManager.companions.size
+      : 0;
+    if (options && options.includeGroupPlay && (options.forceGroupPlay || deployedCount >= 2)) {
+      baseActions.push(
+        {
+          id: 'group_stack',
+          label: 'Stack Tower',
+          icon: _menuTrayIcon('users', 14),
+          sub: 'Climb onto each other shoulders',
+          category: 'GROUP PLAY (SWARM)'
+        },
+        {
+          id: 'group_race',
+          label: 'Run Sprint Race',
+          icon: _menuStrokeIcon('zap', 14),
+          sub: 'Dash across the taskbar to win',
+          category: 'GROUP PLAY (SWARM)'
+        },
+        {
+          id: 'group_leapfrog',
+          label: 'Play Leapfrog',
+          icon: _menuStrokeIcon('wind', 14),
+          sub: 'Take turns vaulting over each other',
+          category: 'GROUP PLAY (SWARM)'
+        }
+      );
+    }
+
     return baseActions;
   }
 
@@ -623,6 +652,14 @@ class OverlayContextMenu {
       case 'theme':
         if (this.overlayApp && typeof this.overlayApp.cycleOverlayTheme === 'function') {
           this.overlayApp.cycleOverlayTheme();
+        }
+        return true;
+
+      case 'group_stack':
+      case 'group_race':
+      case 'group_leapfrog':
+        if (this.overlayApp && this.overlayApp.companionManager && typeof this.overlayApp.companionManager.triggerGroupBehavior === 'function') {
+          this.overlayApp.companionManager.triggerGroupBehavior(actionId, comp);
         }
         return true;
 
@@ -866,7 +903,8 @@ class OverlayContextMenu {
     const actions = this.getActionList(companion, {
       includeLighting: true,
       includeItemDrops: true,
-      includeCharacterSpecials: true
+      includeCharacterSpecials: true,
+      includeGroupPlay: true
     });
 
     const avatarSrc = shell.avatar || (shell.assetDir

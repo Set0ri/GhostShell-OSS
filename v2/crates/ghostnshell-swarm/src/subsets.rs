@@ -495,3 +495,77 @@ impl OrbiGroupEngine {
         ((current_index + 1) % 6, res)
     }
 }
+
+/// Generic multi-companion group behaviors available across any 2+ shells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GenericGroupBehavior {
+    StackTower = 0,
+    SprintRace = 1,
+    LeapFrog = 2,
+}
+
+impl GenericGroupBehavior {
+    pub fn from_index(idx: usize) -> Self {
+        match idx % 3 {
+            0 => Self::StackTower,
+            1 => Self::SprintRace,
+            _ => Self::LeapFrog,
+        }
+    }
+
+    pub fn from_id(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "stack" | "group_stack" | "stack_tower" | "tower" => Some(Self::StackTower),
+            "race" | "group_race" | "sprint_race" | "sprint" => Some(Self::SprintRace),
+            "leapfrog" | "group_leapfrog" | "leap_frog" | "vault" => Some(Self::LeapFrog),
+            _ => None,
+        }
+    }
+
+    pub fn action_id(self) -> &'static str {
+        match self {
+            Self::StackTower => "group_stack",
+            Self::SprintRace => "group_race",
+            Self::LeapFrog => "group_leapfrog",
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::StackTower => "Companion Tower Stack",
+            Self::SprintRace => "Sprint Race",
+            Self::LeapFrog => "Leapfrog Relay",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GenericGroupBehaviorResult {
+    pub behavior_id: String,
+    pub title: String,
+    pub participant_ids: Vec<u32>,
+    pub leader_id: u32,
+    pub dialogue: String,
+}
+
+/// Coordination helpers for generic multi-companion group play (`StackTower`, `SprintRace`, `LeapFrog`).
+pub struct GenericGroupPlayEngine;
+
+impl GenericGroupPlayEngine {
+    pub fn from_id(raw: &str) -> Option<GenericGroupBehavior> {
+        GenericGroupBehavior::from_id(raw)
+    }
+
+    pub fn action_id(behavior: GenericGroupBehavior) -> &'static str {
+        behavior.action_id()
+    }
+
+    pub fn title(behavior: GenericGroupBehavior) -> &'static str {
+        behavior.title()
+    }
+
+    pub fn cycle_next(current_index: usize) -> (usize, GenericGroupBehavior) {
+        let behavior = GenericGroupBehavior::from_index(current_index);
+        ((current_index + 1) % 3, behavior)
+    }
+}

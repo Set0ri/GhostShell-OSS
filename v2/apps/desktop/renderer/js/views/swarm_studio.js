@@ -122,6 +122,18 @@ export async function renderSwarmStudioView(container) {
           <button class="btn btn-orbi-stage" data-orbi-action="orbi_sync_dash">Twin Dash</button>
           <button class="btn btn-orbi-stage" data-orbi-action="orbi_cozy_nap">Stargaze Nap</button>
         </div>
+
+        <div class="section-header" style="margin-top:14px;margin-bottom:8px;">
+          <div>
+            <h3 class="section-title" style="font-size:15px;">Group Play (Any 2+ Shells)</h3>
+            <p class="section-desc">Generic swarm behaviors across all active companions: stacking towers, sprint races, and leapfrog relays.</p>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button class="btn btn-primary btn-group-play" data-group-behavior="stack">${icon('users', 14)} Stack Tower</button>
+          <button class="btn btn-group-play" data-group-behavior="race">${icon('zap', 14)} Run Sprint Race</button>
+          <button class="btn btn-group-play" data-group-behavior="leapfrog">Play Leapfrog</button>
+        </div>
       </section>
 
       <section class="glass-card">
@@ -341,6 +353,15 @@ export async function renderSwarmStudioView(container) {
       const act = btn.getAttribute('data-orbi-action');
       const res = await callRpc('swarm.trigger_orbi_group', { action: act });
       showToast(`${res.interaction?.title || act} — ${res.interaction?.pink_dialogue || 'Orbi Twins synced'}`);
+      await renderSwarmStudioView(container);
+    });
+  });
+
+  container.querySelectorAll('.btn-group-play').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const behavior = btn.getAttribute('data-group-behavior');
+      const res = await callRpc('swarm.trigger_group_behavior', { behavior });
+      showToast(res.interaction?.dialogue || `Group Play: ${behavior}`);
       await renderSwarmStudioView(container);
     });
   });

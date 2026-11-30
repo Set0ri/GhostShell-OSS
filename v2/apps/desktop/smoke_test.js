@@ -833,6 +833,15 @@ async function runSmoke() {
     const orbiOrbit = await bridge.call('swarm.trigger_orbi_group', { action: 'orbi_binary_orbit' });
     assert.strictEqual(orbiOrbit.success, true);
     assert.strictEqual(orbiOrbit.interaction?.action_id, 'orbi_binary_orbit');
+    for (const [beh, expId] of [
+      ['stack', 'group_stack'],
+      ['race', 'group_race'],
+      ['leapfrog', 'group_leapfrog'],
+    ]) {
+      const gRes = await bridge.call('swarm.trigger_group_behavior', { behavior: beh });
+      assert.strictEqual(gRes.success, true, `swarm.trigger_group_behavior(${beh}) must succeed`);
+      assert.strictEqual(gRes.interaction?.behavior_id, expId, `Expected ${expId}`);
+    }
     const bumpRes = await bridge.call('swarm.trigger_bump', { shell_a: 'elastic_captain', shell_b: 'triple_blade_wanderer' });
     assert.strictEqual(bumpRes.bumped, true, 'Head-on bump must produce spring velocity recoil');
     const crew = await bridge.call('swarm.spawn_straw_hats', { layout: 'ApexVee' });
@@ -1209,6 +1218,7 @@ async function runSmoke() {
     assert(c4.querySelector('#btn-spawn-luffy-pair'), 'View 5 must include #btn-spawn-luffy-pair');
     assert(c4.querySelector('#btn-spawn-orbi-pair'), 'View 5 must include #btn-spawn-orbi-pair');
     assert(c4.querySelectorAll('.btn-orbi-stage').length === 6, 'View 5 must include all 6 .btn-orbi-stage buttons');
+    assert(c4.querySelectorAll('.btn-group-play').length === 3, 'View 5 must include all 3 .btn-group-play buttons');
     assert(c4.querySelector('#btn-trigger-bump'), 'View 5 must include #btn-trigger-bump');
     assert(c4.innerHTML.includes('Nova') && c4.innerHTML.includes('Lyra'), 'View 5 must display saved scoped nicknames');
 

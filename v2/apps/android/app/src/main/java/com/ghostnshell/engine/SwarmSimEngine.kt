@@ -155,6 +155,16 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
     var orbiGroupStageIndex: Int = 0
     var orbiComfortFlip: Boolean = false
     private var lastOrbiInteractionSec: Double = -20.0
+
+    data class StackLink(val carrierId: Int, val offsetY: Float, var remainingSec: Float)
+    data class ActiveGroupRace(val runners: MutableList<Int>, val dir: Float, var remainingSec: Float)
+    data class ActiveLeapfrog(val participants: MutableList<Int>, var dir: Float, var hopsRemaining: Int, var hopCooldownSec: Float)
+
+    val stackLinks: MutableMap<Int, StackLink> = LinkedHashMap()
+    var activeGroupRace: ActiveGroupRace? = null
+    var activeLeapfrog: ActiveLeapfrog? = null
+    var genericGroupPlayIndex: Int = 0
+    private var lastGenericGroupInteractionSec: Double = -20.0
     var totalForagedItems: Int = 0
     var totalBumps: Long = 0L
     var totalPlayfulTosses: Long = 0L
@@ -323,6 +333,8 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                 }
                 c.rotation *= 0.5.pow((dt / 0.03517f).toDouble()).toFloat()
                 if (abs(c.rotation) < 0.002f) c.rotation = 0f
+            } else if (stackLinks.containsKey(c.companionId)) {
+                // Stacked companions track their carrier in stepGenericGroupBehaviors
             } else if (c.isClimbing) {
                 c.x = (c.x + c.vx * pace * dt).coerceIn(24f, maxX)
                 c.y = (c.y + c.vy * pace * dt).coerceIn(48f, gy)
@@ -484,6 +496,7 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                 c.auraIntensity = if (abs(c.vx) > 120f) 0.62f else 0.42f
             }
         }
+        stepGenericGroupBehaviors(nowSec, dt, cascade)
         resolveCollisionsAndForaging(nowSec, cascade)
         reconcileFacingWithMotion(preTickX, dt)
         syncDirectBuffer()
@@ -536,6 +549,8 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                 if (a.ui.isDragging || b.ui.isDragging) continue
                 if (a.isSnoozed || b.isSnoozed) continue
                 if (a.ui.isAttentiveHoldActive() || b.ui.isAttentiveHoldActive()) continue
+                if (stackLinks.containsKey(a.companionId) || stackLinks.containsKey(b.companionId)) continue
+                if (activeLeapfrog?.participants?.contains(a.companionId) == true || activeLeapfrog?.participants?.contains(b.companionId) == true) continue
                 if (bumpedThisStep.contains(a.companionId) || bumpedThisStep.contains(b.companionId)) continue
                 if (nowSec - a.lastBumpSec < 0.30 || nowSec - b.lastBumpSec < 0.30) continue
                 val dx = b.x - a.x
@@ -611,6 +626,26 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
             if (pink != null && navy != null && hypot(pink.x - navy.x, pink.y - navy.y) <= 160f) {
                 lastOrbiInteractionSec = nowSec
                 triggerOrbiGroupStage(pink, navy, nowSec, cascade)
+            }
+        }
+        if (nowSec - lastGenericGroupInteractionSec >= 18.0 && stackLinks.isEmpty() && activeGroupRace == null && activeLeapfrog == null) {
+            var closePairFound = false
+            for (i in 0 until companions.size) {
+                val a = companions[i]
+                if (a.isSnoozed || a.ui.isDragging || !a.isGrounded) continue
+                for (j in i + 1 until companions.size) {
+                    val b = companions[j]
+                    if (b.isSnoozed || b.ui.isDragging || !b.isGrounded) continue
+                    if (hypot(a.x - b.x, a.y - b.y) <= 140f) {
+                        closePairFound = true
+                        break
+                    }
+                }
+                if (closePairFound) break
+            }
+            if (closePairFound) {
+                lastGenericGroupInteractionSec = nowSec
+                triggerGenericGroupBehavior(nowSec, cascade, null)
             }
         }
         for ((idx, c) in companions.withIndex()) {
@@ -756,6 +791,232 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
         }
         orbiAssembled = true
         syncDirectBuffer()
+    }
+
+    fun triggerGenericGroupBehavior(
+        nowSec: Double,
+        cascade: SettingsCascadeKt,
+        behaviorOverride: String? = null
+    ): Boolean {
+        val participants = companions.filter { !it.isSnoozed && !it.isPinned && !it.ui.isDragging }.take(4)
+        if (participants.size < 2) return false
+
+        val chosen = when (behaviorOverride?.trim()?.lowercase()) {
+            "stack", "group_stack", "stack_tower", "tower" -> { genericGroupPlayIndex = 1; 0 }
+            "race", "group_race", "sprint_race", "sprint" -> { genericGroupPlayIndex = 2; 1 }
+            "leapfrog", "group_leapfrog", "leap_frog", "vault" -> { genericGroupPlayIndex = 0; 2 }
+            else -> {
+                val cur = genericGroupPlayIndex % 3
+                genericGroupPlayIndex = (cur + 1) % 3
+                cur
+            }
+        }
+
+        stackLinks.clear()
+        activeGroupRace = null
+        activeLeapfrog = null
+
+        val midX = (participants.sumOf { it.x.toDouble() }.toFloat() / participants.size)
+            .coerceIn(90f, max(90f, screenWidth - 90f))
+        val gy = groundY()
+        val dir = if (midX < screenWidth * 0.5f) 1f else -1f
+        val names = participants.joinToString(", ") { it.shellId }
+        val leader = participants[0]
+
+        val dialogue = when (chosen) {
+            0 -> {
+                for ((tier, comp) in participants.withIndex()) {
+                    comp.x = midX
+                    comp.y = (gy - tier * 58f).coerceAtLeast(36f)
+                    comp.vx = dir * 55f
+                    comp.vy = 0f
+                    comp.facingLeft = dir < 0f
+                    comp.actionUntilSec = nowSec + 5.2
+                    if (tier == 0) {
+                        comp.isGrounded = true
+                        comp.locomotionState = 1
+                        comp.currentActionName = "Walk"
+                    } else {
+                        comp.isGrounded = false
+                        val isTop = tier + 1 == participants.size
+                        comp.locomotionState = if (isTop) 8 else 6
+                        comp.currentActionName = "StackRide"
+                        stackLinks[comp.companionId] = StackLink(participants[tier - 1].companionId, 58f, 5.2f)
+                    }
+                }
+                "Companion Tower! $names stacked ${participants.size} high on the navigation bar!"
+            }
+            1 -> {
+                val ids = mutableListOf<Int>()
+                for ((idx, comp) in participants.withIndex()) {
+                    ids.add(comp.companionId)
+                    comp.x = (midX - dir * 32f + idx * 18f).coerceIn(32f, max(40f, screenWidth - 32f))
+                    comp.y = gy
+                    comp.vx = dir * (210f + idx * 18f)
+                    comp.vy = 0f
+                    comp.isGrounded = true
+                    comp.facingLeft = dir < 0f
+                    comp.locomotionState = 15
+                    comp.currentActionName = "dash"
+                    comp.actionUntilSec = nowSec + 2.8
+                }
+                activeGroupRace = ActiveGroupRace(ids, dir, 2.6f)
+                "SPRINT RACE! $names! Ready... GO!"
+            }
+            else -> {
+                val ordered = if (dir > 0f) participants.sortedBy { it.x } else participants.sortedByDescending { it.x }
+                val spacing = 74f
+                val startX = (midX - dir * ((ordered.size - 1) * spacing * 0.5f)).coerceIn(40f, max(60f, screenWidth - 40f))
+                for ((idx, comp) in ordered.withIndex()) {
+                    comp.x = (startX + dir * idx * spacing).coerceIn(32f, max(40f, screenWidth - 32f))
+                    comp.y = gy
+                    comp.facingLeft = dir < 0f
+                    comp.actionUntilSec = nowSec + 1.2
+                    if (idx == 0) {
+                        comp.vx = dir * 215f
+                        comp.vy = -410f
+                        comp.isGrounded = false
+                        comp.locomotionState = 3
+                        comp.currentActionName = "jump"
+                    } else {
+                        comp.vx = 0f
+                        comp.vy = 0f
+                        comp.isGrounded = true
+                        comp.locomotionState = 6
+                        comp.currentActionName = "sit"
+                    }
+                }
+                activeLeapfrog = ActiveLeapfrog(ordered.map { it.companionId }.toMutableList(), dir, 2, 1.05f)
+                "Leapfrog! $names are vaulting across the taskbar!"
+            }
+        }
+        if (!cascade.doNotDisturb) {
+            leader.speechText = dialogue
+            leader.userInitiatedSpeech = false
+            leader.ui.bubble.messageModalOpen = true
+        }
+        syncDirectBuffer()
+        return true
+    }
+
+    private fun stepGenericGroupBehaviors(nowSec: Double, dt: Float, cascade: SettingsCascadeKt) {
+        if (dt <= 0f) return
+        if (stackLinks.isNotEmpty()) {
+            val toDetach = mutableListOf<Pair<Int, Boolean>>()
+            val keys = stackLinks.keys.toList()
+            for ((idx, riderId) in keys.withIndex()) {
+                val link = stackLinks[riderId] ?: continue
+                link.remainingSec -= dt
+                val carrier = companions.firstOrNull { it.companionId == link.carrierId }
+                val rider = companions.firstOrNull { it.companionId == riderId }
+                if (carrier == null || rider == null || carrier.isSnoozed || rider.isSnoozed || carrier.ui.isDragging || rider.ui.isDragging || link.remainingSec <= 0f) {
+                    toDetach.add(riderId to (link.remainingSec <= 0f))
+                } else {
+                    val sway = sin((nowSec * 3.2 + idx).toFloat()) * (1.6f * (idx + 1))
+                    rider.x = (carrier.x + sway).coerceIn(32f, max(40f, screenWidth - 32f))
+                    rider.y = (carrier.y - link.offsetY).coerceAtLeast(36f)
+                    rider.vx = carrier.vx
+                    rider.vy = 0f
+                    rider.isGrounded = false
+                    rider.facingLeft = carrier.facingLeft
+                }
+            }
+            for ((rid, hop) in toDetach) {
+                stackLinks.remove(rid)
+                if (hop) {
+                    companions.firstOrNull { it.companionId == rid }?.let { r ->
+                        r.vx = if (rid % 2 == 0) 110f else -110f
+                        r.vy = -280f
+                        r.facingLeft = r.vx < 0f
+                        r.isGrounded = false
+                        r.locomotionState = 3
+                        r.currentActionName = "Jump"
+                    }
+                }
+            }
+        }
+
+        val race = activeGroupRace
+        if (race != null) {
+            race.remainingSec -= dt
+            for ((idx, cid) in race.runners.withIndex()) {
+                val r = companions.firstOrNull { it.companionId == cid } ?: continue
+                if (!r.ui.isDragging) {
+                    r.x = (r.x + idx * 18f * race.dir * dt).coerceIn(32f, max(40f, screenWidth - 32f))
+                }
+            }
+            if (race.remainingSec <= 0f) {
+                val activeRunners = race.runners.mapNotNull { cid -> companions.firstOrNull { it.companionId == cid } }
+                val winner = activeRunners.maxByOrNull { it.x * race.dir }
+                for (r in activeRunners) {
+                    r.vx = 0f
+                    if (winner != null && r.companionId == winner.companionId) {
+                        r.locomotionState = 8
+                        r.currentActionName = "cheer"
+                        r.actionUntilSec = nowSec + 3.0
+                    } else {
+                        r.locomotionState = 6
+                        r.currentActionName = "sit"
+                        r.actionUntilSec = nowSec + 3.0
+                    }
+                }
+                if (winner != null && !cascade.doNotDisturb) {
+                    winner.speechText = "Won the sprint race! High five!"
+                    winner.userInitiatedSpeech = false
+                    winner.ui.bubble.messageModalOpen = true
+                }
+                activeGroupRace = null
+            }
+        }
+
+        val leap = activeLeapfrog
+        if (leap != null) {
+            leap.hopCooldownSec -= dt
+            if (leap.hopCooldownSec <= 0f) {
+                val activeList = leap.participants.mapNotNull { cid -> companions.firstOrNull { it.companionId == cid } }
+                if (activeList.size < 2 || leap.hopsRemaining <= 0) {
+                    for (c in activeList) {
+                        c.vx = 0f; c.vy = 0f
+                        c.locomotionState = 8
+                        c.currentActionName = "cheer"
+                        c.actionUntilSec = nowSec + 2.5
+                    }
+                    if (!cascade.doNotDisturb && activeList.isNotEmpty()) {
+                        activeList[0].speechText = "Leapfrog relay complete! High five!"
+                        activeList[0].userInitiatedSpeech = false
+                        activeList[0].ui.bubble.messageModalOpen = true
+                    }
+                    activeLeapfrog = null
+                } else {
+                    leap.hopsRemaining -= 1
+                    leap.hopCooldownSec = 1.05f
+                    val ordered = if (leap.dir > 0f) activeList.sortedBy { it.x } else activeList.sortedByDescending { it.x }
+                    val frontX = ordered.last().x
+                    val flipped = (leap.dir > 0f && frontX >= screenWidth - 160f) || (leap.dir < 0f && frontX <= 160f)
+                    if (flipped) leap.dir = -leap.dir
+                    val finalOrder = if (flipped) ordered.reversed() else ordered
+                    val leaper = finalOrder.first()
+                    val gy = groundY()
+                    for (c in finalOrder) {
+                        c.facingLeft = leap.dir < 0f
+                        if (c.companionId == leaper.companionId) {
+                            c.vx = leap.dir * 215f
+                            c.vy = -410f
+                            c.isGrounded = false
+                            c.locomotionState = 3
+                            c.currentActionName = "jump"
+                            c.actionUntilSec = nowSec + 1.2
+                        } else {
+                            c.y = gy; c.vx = 0f; c.vy = 0f
+                            c.isGrounded = true
+                            c.locomotionState = 6
+                            c.currentActionName = "sit"
+                            c.actionUntilSec = nowSec + 1.2
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fun computeStrawHatFormation(layout: String, centerX: Float, gy: Float): List<Map<String, Any?>> {

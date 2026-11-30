@@ -1129,4 +1129,48 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn test_generic_group_play_stack_race_leapfrog() {
+        let mut engine = SharedGhostEngine::new(1920, 1080);
+        engine.spawn_companion(101, 300.0, 1080.0);
+        engine.spawn_companion(102, 340.0, 1080.0);
+        engine.spawn_companion(103, 380.0, 1080.0);
+        engine.companion_shell_ids.insert(101, "aria".to_string());
+        engine.companion_shell_ids.insert(102, "ignis".to_string());
+        engine.companion_shell_ids.insert(103, "vesper".to_string());
+
+        let stack_res = engine
+            .trigger_generic_group_behavior(Some("group_stack"))
+            .expect("StackTower must activate with 3 companions");
+        assert_eq!(stack_res.behavior_id, "group_stack");
+        assert_eq!(engine.stack_links.len(), 2);
+        for _ in 0..30 {
+            engine.tick(1.0 / 60.0);
+        }
+        let y_base = engine.companions.iter().find(|c| c.companion_id == 101).unwrap().y;
+        let y_top = engine.companions.iter().find(|c| c.companion_id == 103).unwrap().y;
+        assert!(
+            y_top < y_base - 90.0,
+            "3rd stacked companion must remain elevated above base (base={}, top={})",
+            y_base,
+            y_top
+        );
+
+        let race_res = engine
+            .trigger_generic_group_behavior(Some("group_race"))
+            .expect("SprintRace must activate");
+        assert_eq!(race_res.behavior_id, "group_race");
+        for _ in 0..170 {
+            engine.tick(1.0 / 60.0);
+        }
+        assert!(engine.active_group_race.is_none(), "SprintRace must complete cleanly after ~2.6s");
+
+        let leap_res = engine
+            .trigger_generic_group_behavior(Some("group_leapfrog"))
+            .expect("LeapFrog must activate");
+        assert_eq!(leap_res.behavior_id, "group_leapfrog");
+        let any_vaulting = engine.companions.iter().any(|c| c.vy < -200.0 && !c.is_grounded());
+        assert!(any_vaulting, "LeapFrog must launch the leaper vertically");
+    }
 }

@@ -118,6 +118,8 @@ class MultiShellCoordinator(
     private var isSecondaryAdded = false
 
     private var interactionLoopJob: Job? = null
+    private var leapfrogJob: Job? = null
+    private var activeStackUntilMs = 0L
     private var lastInteractionTimeMs = 0L
 
     private fun updateSecondaryPosition(x: Int, y: Int) {
@@ -719,6 +721,9 @@ class MultiShellCoordinator(
     fun despawnSecondaryShell() {
         interactionLoopJob?.cancel()
         interactionLoopJob = null
+        leapfrogJob?.cancel()
+        leapfrogJob = null
+        activeStackUntilMs = 0L
 
         secondaryPipeline.stop()
         secondaryComposeView?.let { view ->
@@ -766,6 +771,32 @@ class MultiShellCoordinator(
                 val pView = secondaryComposeView
                 val pParams = secondaryLayoutParams
                 if (pView != null && pParams != null && isSecondaryAdded) {
+                    // Maintain Companion Tower stacking while active
+                    if (activeStackUntilMs > 0L) {
+                        val nowStackMs = System.currentTimeMillis()
+                        if (nowStackMs >= activeStackUntilMs ||
+                            secondaryPipeline.isDragging ||
+                            primaryService.isDraggingFlow.value ||
+                            secondaryPipeline.isSnoozed ||
+                            primaryService.isSnoozedFlow.value
+                        ) {
+                            activeStackUntilMs = 0L
+                            val d = context.resources.displayMetrics.density
+                            secondaryPipeline.jumpVelocityY = -20f * d
+                            secondaryPipeline.fallVelocityY = -16f * d
+                            secondaryPipeline.avatarState = AvatarState.FALLING
+                        } else {
+                            val d = context.resources.displayMetrics.density
+                            val (_, winH) = getSecondaryWindowDimensions()
+                            val stackY = (primaryService.currentY - (winH * 0.68f).toInt()).coerceAtLeast((24 * d).toInt())
+                            secondaryPipeline.currentX = primaryService.currentX
+                            secondaryPipeline.floatX = secondaryPipeline.currentX.toFloat()
+                            secondaryPipeline.currentY = stackY
+                            secondaryPipeline.floatY = stackY.toFloat()
+                            secondaryPipeline.walkingDirection = primaryService.walkingDirection
+                        }
+                    }
+
                     // Update window position from pipeline physics
                     if (!secondaryPipeline.isDragging) {
                         val px = secondaryPipeline.currentX
@@ -819,6 +850,7 @@ class MultiShellCoordinator(
         val proximityThresholdPx = 100 * density
 
         // Trigger interaction when close to each other on the floor (never hijack an active custom/sustained 7.2s action!)
+        if (activeStackUntilMs > 0L || leapfrogJob?.isActive == true) return
         if (dist <= proximityThresholdPx && !primaryBusy && !secondaryBusy && !secondaryPipeline.isDragging && !primaryService.isDraggingFlow.value) {
             lastInteractionTimeMs = now
             val primaryShellId = primaryService.selectedShellId
@@ -857,11 +889,12 @@ class MultiShellCoordinator(
                 isDracoHarryPair && roll <= 75 -> triggerDracoHarrySpellDuel(x1, x2, primaryShellId, secondaryShellId)
                 isCodeGeassPair && roll <= 75 -> triggerCodeGeassGroupStage(primaryShellId, secondaryShellId)
                 isOrbiPair && roll <= 75 -> triggerOrbiTwinsGroupStage(x1, x2, primaryShellId, secondaryShellId)
-                // 1. Shimeji Toss / Balloon Fall (40% chance)
-                roll <= 40 -> triggerShimejiToss(x1, x2)
-                // 2. High-Five / Greeting Cheer (35% chance)
-                roll <= 75 -> triggerGreetingCheer(x1, x2)
-                // 3. Shared Banter Dialogue (25% chance)
+                // Generic Group Play across all shells: Stack, Race, Leapfrog, Toss, Cheer, Banter
+                roll <= 18 -> triggerCompanionStack(x1, x2)
+                roll <= 36 -> triggerLeapfrogGame(x1, x2)
+                roll <= 54 -> triggerSprintRace(x1, x2)
+                roll <= 72 -> triggerShimejiToss(x1, x2)
+                roll <= 86 -> triggerGreetingCheer(x1, x2)
                 else -> triggerSharedBanter()
             }
         }
@@ -944,6 +977,89 @@ class MultiShellCoordinator(
             else -> "Tossed high into the air!"
         }
         postSecondarySpeech(speechText, isAutonomous = false)
+    }
+
+    /**
+     * Generic Multi-Shell Group Play: Companion Tower Stack.
+     */
+    private fun triggerCompanionStack(x1: Int, x2: Int) {
+        val dir = if ((x1 + x2) / 2 < primaryService.screenWidth / 2) 1 else -1
+        primaryService.walkingDirection = dir
+        primaryService.avatarState = AvatarState.WALKING
+        primaryService.activeActionName = "Walk"
+
+        val density = context.resources.displayMetrics.density
+        val (_, winH) = getSecondaryWindowDimensions()
+        val stackY = (primaryService.currentY - (winH * 0.68f).toInt()).coerceAtLeast((24 * density).toInt())
+        secondaryPipeline.currentX = primaryService.currentX
+        secondaryPipeline.floatX = primaryService.currentX.toFloat()
+        secondaryPipeline.currentY = stackY
+        secondaryPipeline.floatY = stackY.toFloat()
+        secondaryPipeline.walkingDirection = dir
+        secondaryPipeline.avatarState = AvatarState.CHEERING
+        secondaryPipeline.activeActionName = "StackRide"
+        activeStackUntilMs = System.currentTimeMillis() + 5200L
+
+        val secondaryShell = CompanionShell.find(_secondaryShellIdFlow.value)
+        primaryService.saySomething("Companion Tower! ${secondaryShell.name} hopped on for a shoulder ride!")
+        postSecondarySpeech("Look at the view from up here!", isAutonomous = false)
+    }
+
+    /**
+     * Generic Multi-Shell Group Play: Taskbar Sprint Race.
+     */
+    private fun triggerSprintRace(x1: Int, x2: Int) {
+        val dir = if ((x1 + x2) / 2 < primaryService.screenWidth / 2) 1 else -1
+        primaryService.walkingDirection = dir
+        secondaryPipeline.walkingDirection = dir
+        primaryService.avatarState = AvatarState.RUNNING
+        secondaryPipeline.avatarState = AvatarState.RUNNING
+        primaryService.activeActionName = "Dash"
+        secondaryPipeline.activeActionName = "Dash"
+
+        val secondaryShell = CompanionShell.find(_secondaryShellIdFlow.value)
+        primaryService.saySomething("SPRINT RACE against ${secondaryShell.name}! Ready... GO!")
+        postSecondarySpeech("Catch me if you can!", isAutonomous = false)
+    }
+
+    /**
+     * Generic Multi-Shell Group Play: Alternating Leapfrog Vault Relay.
+     */
+    private fun triggerLeapfrogGame(x1: Int, x2: Int) {
+        leapfrogJob?.cancel()
+        val density = context.resources.displayMetrics.density
+        val dir = if ((x1 + x2) / 2 < primaryService.screenWidth / 2) 1 else -1
+        val secondaryShell = CompanionShell.find(_secondaryShellIdFlow.value)
+
+        primaryService.saySomething("Leapfrog time with ${secondaryShell.name}!")
+        postSecondarySpeech("Vaulting right over!", isAutonomous = false)
+
+        leapfrogJob = scope.launch(Dispatchers.Main) {
+            repeat(3) { hopIdx ->
+                if (!isActive || !isSecondaryAdded || secondaryPipeline.isDragging || primaryService.isDraggingFlow.value) return@launch
+                val primaryJumps = (hopIdx % 2 == 0)
+                primaryService.walkingDirection = dir
+                secondaryPipeline.walkingDirection = dir
+                if (primaryJumps) {
+                    primaryService.avatarState = AvatarState.JUMPING
+                    primaryService.activeActionName = "LeapfrogVault"
+                    secondaryPipeline.avatarState = AvatarState.IDLE
+                    secondaryPipeline.activeActionName = "Sit"
+                } else {
+                    secondaryPipeline.jumpVelocityY = -24f * density
+                    secondaryPipeline.isJumping = true
+                    secondaryPipeline.avatarState = AvatarState.JUMPING
+                    secondaryPipeline.activeActionName = "LeapfrogVault"
+                    primaryService.avatarState = AvatarState.IDLE
+                    primaryService.activeActionName = "Sit"
+                }
+                delay(1050L)
+            }
+            if (isActive && isSecondaryAdded) {
+                primaryService.avatarState = AvatarState.CHEERING
+                secondaryPipeline.avatarState = AvatarState.CHEERING
+            }
+        }
     }
 
     /**

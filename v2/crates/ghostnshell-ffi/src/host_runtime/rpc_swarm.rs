@@ -756,6 +756,40 @@ impl HostRuntime {
                 )
             }
 
+            "swarm.trigger_group_behavior" => {
+                let behavior_opt = params
+                    .get("behavior")
+                    .or_else(|| params.get("action"))
+                    .and_then(|v| v.as_str());
+                let cx = (rt.engine.width as f32) * 0.5;
+                if rt.engine.companions.len() < 2 {
+                    let _ = rt.find_or_spawn_shell("ghostshell", (cx - 48.0).max(40.0));
+                    let _ = rt.find_or_spawn_shell("aria", (cx + 48.0).max(120.0));
+                }
+                if let Some(res) = rt.engine.trigger_generic_group_behavior(behavior_opt) {
+                    rt.companion_speeches
+                        .insert(res.leader_id, res.dialogue.clone());
+                    for &pid in &res.participant_ids {
+                        rt.companion_actions
+                            .insert(pid, (res.behavior_id.clone(), now_secs + 4.5));
+                    }
+                    rt.engine.tick(0.001);
+                    rpc_ok(
+                        id,
+                        json!({
+                            "success": true,
+                            "interaction": res,
+                        }),
+                    )
+                } else {
+                    rpc_typed_err(
+                        id,
+                        RpcErrorCode::InvalidParams,
+                        "At least 2 free companions are required for group play",
+                    )
+                }
+            }
+
             "swarm.substitute_macro" => {
                 let tpl = params
                     .get("template")

@@ -523,6 +523,52 @@ class ShimejiPhysicsEngine {
     this.useExternalHeartbeat = Boolean(options.useExternalHeartbeat);
     this.isExternallyDriven = false;
     this.consciousness = options.consciousness || null;
+    this.stackCarrier = null;
+    this.stackOffsetY = 0;
+    this.stackTier = 0;
+    this.stackRemainingMs = 0;
+    this._raceSpeedOverride = 0;
+  }
+
+  attachToStackCarrier(carrierPhysics, tier = 1, durationMs = 5200, isTop = true) {
+    if (!carrierPhysics || carrierPhysics === this) return false;
+    this.stackCarrier = carrierPhysics;
+    this.stackTier = Math.max(1, Number(tier) || 1);
+    this.stackOffsetY = Math.max(24, Math.round((carrierPhysics.height || this.height || 60) * 0.72));
+    this.stackRemainingMs = Math.max(1200, Number(durationMs) || 5200);
+    this.actionQueue = [];
+    this.currentActionDef = null;
+    this.currentPoseFrame = null;
+    this.currentActionName = 'StackRide';
+    this.currentFallbackGif = isTop ? 'cheer.gif' : 'sit.gif';
+    this.x = carrierPhysics.x;
+    this.y = Math.max(this.ceilingY, carrierPhysics.y - this.stackOffsetY);
+    this.vx = carrierPhysics.vx || 0;
+    this.vy = 0;
+    this.isFacingRight = Boolean(carrierPhysics.isFacingRight);
+    this.behaviorCountdown = this.stackRemainingMs + 1000;
+    this.setState(isTop ? ShimejiState.CHEER : ShimejiState.SITTING);
+    return true;
+  }
+
+  detachFromStack(dismountHop = false, hopDir = 1) {
+    if (!this.stackCarrier) return false;
+    this.stackCarrier = null;
+    this.stackOffsetY = 0;
+    this.stackTier = 0;
+    this.stackRemainingMs = 0;
+    if (dismountHop) {
+      this.actionQueue = [];
+      this.currentActionDef = null;
+      this.currentPoseFrame = null;
+      this.vy = -7.5;
+      this.vx = (hopDir >= 0 ? 1 : -1) * 2.8;
+      this.isFacingRight = this.vx >= 0;
+      this.currentFallbackGif = 'jump.gif';
+      this.currentActionName = 'Jump';
+      this.setState(ShimejiState.JUMP);
+    }
+    return true;
   }
 
   attachConsciousness(stream) {
@@ -687,7 +733,7 @@ class ShimejiPhysicsEngine {
       this.floorY = this.windowHeight - boxH - this.floorOffset;
     }
 
-    if (this.isDragging || this.isPinned || oldFloorY === undefined) {
+    if (this.isDragging || this.isPinned || this.stackCarrier || oldFloorY === undefined) {
       return;
     }
     if (
@@ -1315,6 +1361,29 @@ class ShimejiPhysicsEngine {
       }
     }
 
+    if (this.stackCarrier) {
+      if (
+        this.isSnoozed ||
+        this.stackCarrier.isDragging ||
+        this.stackCarrier.isSnoozed ||
+        this.stackRemainingMs <= 0
+      ) {
+        const hopDir = (this.stackTier % 2 === 0) ? 1 : -1;
+        this.detachFromStack(this.stackRemainingMs <= 0, hopDir);
+      } else {
+        this.stateTimer += dt * 1000;
+        this.stackRemainingMs -= dt * 1000;
+        const wobbleX = Math.sin(this.stateTimer * 0.005 + this.stackTier * 1.1) * (1.8 * this.stackTier);
+        this.x = Math.max(this.leftWallX, Math.min(this.rightWallX, this.stackCarrier.x + wobbleX));
+        this.y = Math.max(this.ceilingY, this.stackCarrier.y - this.stackOffsetY);
+        this.vx = this.stackCarrier.vx || 0;
+        this.vy = 0;
+        this.isFacingRight = Boolean(this.stackCarrier.isFacingRight);
+        this._emitTick();
+        return;
+      }
+    }
+
     this.stateTimer += dt * 1000;
 
     // 1. Advance discrete pose frames and velocities from XML Action Definition
@@ -1395,7 +1464,9 @@ class ShimejiPhysicsEngine {
       case ShimejiState.WALK:
       case ShimejiState.RUN:
         const speed = (this.state === ShimejiState.RUN)
-          ? (this.currentFallbackGif === 'dash.gif' ? this.walkSpeed * 2.15 : this.walkSpeed * 1.6)
+          ? (this._raceSpeedOverride > 0
+              ? this._raceSpeedOverride
+              : (this.currentFallbackGif === 'dash.gif' ? this.walkSpeed * 2.15 : this.walkSpeed * 1.6))
           : this.walkSpeed;
         this.x += (this.isFacingRight ? speed : -speed) * stepScale;
         // Mid-walk autonomous personality quirk (e.g. Zoro pauses and turns, Luffy dashes)
@@ -1412,6 +1483,7 @@ class ShimejiPhysicsEngine {
         }
 
         if (this.x <= this.leftWallX) {
+          this._raceSpeedOverride = 0;
           if (this.qaHoldMode && !this.isFacingRight) {
             this.x = this.rightWallX;
             break;
@@ -1437,6 +1509,7 @@ class ShimejiPhysicsEngine {
             }
           }
         } else if (this.x >= this.rightWallX) {
+          this._raceSpeedOverride = 0;
           if (this.qaHoldMode && this.isFacingRight) {
             this.x = this.leftWallX;
             break;
@@ -1470,6 +1543,7 @@ class ShimejiPhysicsEngine {
         const crawlSpeed = Math.max(0.85, this.walkSpeed * 0.58);
         this.x += (this.isFacingRight ? crawlSpeed : -crawlSpeed) * stepScale;
         if (this.x <= this.leftWallX) {
+          this._raceSpeedOverride = 0;
           if (this.qaHoldMode && !this.isFacingRight) {
             this.x = this.rightWallX;
           } else {
@@ -1477,6 +1551,7 @@ class ShimejiPhysicsEngine {
             this.isFacingRight = true;
           }
         } else if (this.x >= this.rightWallX) {
+          this._raceSpeedOverride = 0;
           if (this.qaHoldMode && this.isFacingRight) {
             this.x = this.leftWallX;
           } else {
@@ -2095,6 +2170,8 @@ class ShimejiPhysicsEngine {
       this._dragStartMonitorId = null;
     }
     this.isDragging = true;
+    this.detachFromStack(false);
+    this._raceSpeedOverride = 0;
     this.customActionHoldRemainingMs = 0;
     this.triggerAction('Pinched');
     this.setState(ShimejiState.BALLOON);
@@ -2170,6 +2247,12 @@ class ShimejiPhysicsEngine {
   }
 
   triggerAction(action, options = {}) {
+    if (!(options && options.preserveStack)) {
+      this.detachFromStack(false);
+    }
+    if (!(options && options.preserveRaceSpeed)) {
+      this._raceSpeedOverride = 0;
+    }
     if (options && typeof options.qaHold === 'boolean') {
       this.qaHoldMode = options.qaHold;
     }

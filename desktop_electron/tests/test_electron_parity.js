@@ -15978,6 +15978,101 @@ runTest('Verify Orbi Twins solo/group action registration, 6 synchronized choreo
   mgr.recallCompanion(navy.id);
 });
 
+// =========================================================================
+// System 98: Generic Multi-Shell Group Behaviors (Stacking, Races, Leapfrog)
+// =========================================================================
+console.log('\n--- System 98: Generic Multi-Shell Group Behaviors (Stacking, Races, Leapfrog) ---');
+
+runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0, Context Menu, Slash Commands & Android parity', () => {
+  const ossRoot = path.join(__dirname, '..', '..');
+  const dialogues = [];
+  const mockOverlayApp = {
+    currentFps: 60,
+    currentScale: 0.5,
+    currentPaceFactor: 1.0,
+    currentCadenceMode: 'Bal',
+    lightingEnabled: true,
+    isShellLightingEnabled: () => true,
+    speechBubble: { show: () => {}, setAuthor: () => {}, updatePosition: () => {}, hide: () => {} },
+    dispatchDialogue: (text, _s, opts, cid) => dialogues.push({ text, opts, cid }),
+    actionDock: { updatePosition: () => {}, render: () => {}, hide: () => {} }
+  };
+  const mgr = new MultiCompanionManager(mockOverlayApp);
+  mockOverlayApp.companionManager = mgr;
+  if (mgr.proximityInterval) clearInterval(mgr.proximityInterval);
+
+  const a = mgr.deployCompanion('ghostshell_shimeji', { x: 300, y: 500, dropFromTop: false });
+  const b = mgr.deployCompanion('aria_shimeji', { x: 340, y: 500, dropFromTop: false });
+  const c = mgr.deployCompanion('vesper_shimeji', { x: 380, y: 500, dropFromTop: false });
+
+  // 1. Companion Tower Stacking
+  const stacked = mgr.triggerGroupBehavior('group_stack', a);
+  assert.ok(Array.isArray(stacked) && stacked.length === 3, 'All 3 free companions should stack into a tower');
+  assert.strictEqual(mgr.activeInteraction, 'STACK');
+  assert.strictEqual(b.physics.stackCarrier, a.physics);
+  assert.strictEqual(c.physics.stackCarrier, b.physics);
+  for (let i = 0; i < 20; i++) {
+    a.physics.tick(0.016);
+    b.physics.tick(0.016);
+    c.physics.tick(0.016);
+  }
+  assert.ok(b.physics.y < a.physics.y - 20, '2nd companion must stay elevated above base');
+  assert.ok(c.physics.y < b.physics.y - 20, '3rd companion must stay elevated above 2nd companion');
+  b.physics.startDrag(b.physics.x, b.physics.y);
+  assert.strictEqual(b.physics.stackCarrier, null, 'Dragging a stacked companion must cleanly detach it');
+  b.physics.endDrag();
+
+  // 2. Multi-Shell Sprint Race
+  const raced = mgr.triggerGroupBehavior('group_race', a);
+  assert.ok(Array.isArray(raced) && raced.length >= 2);
+  assert.strictEqual(mgr.activeInteraction, 'RACE');
+  assert.strictEqual(a.physics.state, ShimejiState.RUN);
+  assert.strictEqual(b.physics.state, ShimejiState.RUN);
+  assert.ok(Math.abs(a.physics.vx) > 5 && Math.abs(b.physics.vx) > 5, 'Racers must sprint across floor');
+
+  // 3. Leapfrog Relay
+  const leaped = mgr.triggerGroupBehavior('group_leapfrog', a);
+  assert.ok(Array.isArray(leaped) && leaped.length >= 2);
+  assert.strictEqual(mgr.activeInteraction, 'LEAPFROG');
+  const airborneLeaper = leaped.find(comp => comp.physics.vy < -8);
+  const crouchingPeer = leaped.find(comp => comp !== airborneLeaper);
+  assert.ok(airborneLeaper, 'Leapfrog must launch the rear companion upward');
+  assert.strictEqual(crouchingPeer.physics.state, ShimejiState.SITTING, 'Non-leaping companion must crouch for vault');
+
+  // 4. Context menu (strict 17 default + GROUP PLAY opt-in) & slash commands
+  const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu.js');
+  const menu = new OverlayContextMenu(mockOverlayApp);
+  assert.strictEqual(menu.getActionList(a).length, 17, 'Default OverlayContextMenu length must stay 17');
+  const groupMenu = menu.getActionList(a, { includeGroupPlay: true });
+  assert.ok(
+    groupMenu.some(i => i.id === 'group_stack') &&
+    groupMenu.some(i => i.id === 'group_race') &&
+    groupMenu.some(i => i.id === 'group_leapfrog'),
+    'OverlayContextMenu must expose Stack, Sprint Race, and Leapfrog when 2+ shells are active'
+  );
+  assert.strictEqual(menu.dispatchAction('group_stack', a), true);
+  assert.strictEqual(mgr.activeInteraction, 'STACK');
+  assert.strictEqual(OverlayApp.prototype.handleSlashCommand.call(mockOverlayApp, '/race'), true);
+  assert.strictEqual(mgr.activeInteraction, 'RACE');
+  assert.strictEqual(OverlayApp.prototype.handleSlashCommand.call(mockOverlayApp, '/leapfrog'), true);
+  assert.strictEqual(mgr.activeInteraction, 'LEAPFROG');
+  assert.ok(dialogues.some(d => d.text.includes('Tower') || d.text.includes('Leapfrog')), 'Group behaviors must emit dialogue');
+
+  // 5. Android 1.0 & 2.0 1:1 parity checks
+  const coordKt = fs.readFileSync(path.join(ossRoot, 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
+  const sim2Kt = fs.readFileSync(path.join(ossRoot, 'v2', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'engine', 'SwarmSimEngine.kt'), 'utf8');
+  assert.ok(
+    coordKt.includes('triggerCompanionStack(') && coordKt.includes('triggerSprintRace(') && coordKt.includes('triggerLeapfrogGame('),
+    'Android 1.0 MultiShellCoordinator must implement Stack, Sprint Race, and Leapfrog'
+  );
+  assert.ok(
+    sim2Kt.includes('triggerGenericGroupBehavior(') && sim2Kt.includes('stepGenericGroupBehaviors('),
+    'Android 2.0 SwarmSimEngine must implement Stack, Sprint Race, and Leapfrog'
+  );
+
+  mgr.destroy();
+});
+
 console.log('\n===============================================================');
 console.log(`   ELECTRON AUTOMATED PARITY SUITE: ${passedTests}/${totalTests} TESTS PASSED [100% OK]   `);
 console.log('===============================================================');

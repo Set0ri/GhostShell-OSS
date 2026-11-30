@@ -149,6 +149,7 @@ const ALLOWED_RPC_METHODS = new Set([
   'swarm.substitute_macro',
   'swarm.trigger_bump',
   'swarm.trigger_duel',
+  'swarm.trigger_group_behavior',
   'swarm.trigger_orbi_group',
   'swarm.trigger_playful_toss',
   'talk_bar.send',

@@ -3012,6 +3012,21 @@ class MultiCompanionManager {
     this.wallJumpAcrobaticsEnabled = true;
     this.proximityInteractionsEnabled = true;
     this._isCoTriggering = false;
+    this._groupTimers = new Set();
+  }
+
+  _trackGroupTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      if (this._groupTimers) this._groupTimers.delete(id);
+      if (typeof fn === 'function') fn();
+    }, delayMs);
+    if (id && typeof id.unref === 'function') {
+      id.unref();
+    }
+    if (this._groupTimers) {
+      this._groupTimers.add(id);
+    }
+    return id;
   }
 
   isShellLightingEnabled(shellId) {
@@ -3460,6 +3475,9 @@ class MultiCompanionManager {
           rem.mascotEl.style.opacity = '';
           rem.mascotEl.style.pointerEvents = '';
         }
+      }
+      if (rem.physics && comp.physics && rem.physics.stackCarrier === comp.physics && typeof rem.physics.detachFromStack === 'function') {
+        rem.physics.detachFromStack(false);
       }
     });
 
@@ -4175,6 +4193,7 @@ class MultiCompanionManager {
 
         if (c1.physics.isDragging || c2.physics.isDragging) continue;
         if (c1.physics.isSnoozed || c2.physics.isSnoozed) continue;
+        if (c1.physics.stackCarrier || c2.physics.stackCarrier) continue;
         if (
           c1.physics.isDeploymentDrop || c2.physics.isDeploymentDrop ||
           c1.physics.state === 'balloon' || c1.physics.state === 'fall' ||
@@ -4279,11 +4298,15 @@ class MultiCompanionManager {
                 this._triggerCodeGeassDuoStage(c1, c2);
               } else if (isSyncedOrbiPair && roll < 0.72) {
                 this._triggerOrbiGroupStage(c1, c2);
-              } else if (roll < 0.25) {
-                this._triggerThrowInteraction(c1, c2);
-              } else if (roll < 0.50) {
+              } else if (roll < 0.18) {
+                this._triggerStackInteraction(c1, c2);
+              } else if (roll < 0.36) {
+                this._triggerLeapfrogInteraction(c1, c2);
+              } else if (roll < 0.54) {
                 this._triggerRaceInteraction(c1, c2);
-              } else if (roll < 0.75) {
+              } else if (roll < 0.70) {
+                this._triggerThrowInteraction(c1, c2);
+              } else if (roll < 0.85) {
                 this._triggerJointChillInteraction(c1, c2);
               } else {
                 this._triggerMultiChatInteraction(c1, c2);
@@ -4880,49 +4903,275 @@ class MultiCompanionManager {
     }
   }
 
-  _triggerRaceInteraction(c1, c2) {
-    this.activeInteraction = 'RACE';
-    const isRight = (c1.physics.x + c2.physics.x) / 2 < (typeof window !== 'undefined' ? window.innerWidth / 2 : 900);
-    c1.physics.isFacingRight = isRight;
-    c2.physics.isFacingRight = isRight;
-
-    c1.physics.triggerAction('Dash');
-    c2.physics.triggerAction('Dash');
-    c1.physics.vx = isRight ? 7.2 : -7.2;
-    c2.physics.vx = isRight ? 6.8 : -6.8;
-
-    if (this.overlayApp) {
-      const line = `SPRINT RACE! ${c1.shell.shortName || c1.shell.name} vs ${c2.shell.shortName || c2.shell.name}! Ready... GO!`;
-      if (typeof this.overlayApp.dispatchDialogue === 'function') {
-        this.overlayApp.dispatchDialogue(line, true, { author: c1.shell.shortName || c1.shell.name, autonomous: true }, c1.id);
-      } else if (this.overlayApp.speechBubble && !(this.overlayApp.actionDock && this.overlayApp.actionDock.isVisible) && !this.overlayApp.isTalkBarVisible) {
-        this.focusCompanion(c1.id);
-        this.overlayApp.speechBubble.show(line, true);
+  _collectGroupParticipants(c1, c2, maxCount = 4, radiusPx = 320) {
+    const out = [];
+    if (c1 && c1.physics) out.push(c1);
+    if (c2 && c2.physics && c2 !== c1) out.push(c2);
+    if (out.length === 0 || out.length >= maxCount || !this.companions) return out;
+    const midX = out.reduce((acc, c) => acc + c.physics.x, 0) / out.length;
+    const extras = [];
+    for (const c of this.companions.values()) {
+      if (!c || !c.physics || out.includes(c)) continue;
+      if (c.physics.isDragging || c.physics.isSnoozed || c.physics.isPinned || c.physics.stackCarrier) continue;
+      if ((c.physics.customActionHoldRemainingMs || 0) > 0) continue;
+      const dist = Math.abs(c.physics.x - midX);
+      if (dist <= radiusPx) {
+        extras.push({ c, dist });
       }
-      if (this.overlayApp.speechBubble && this.overlayApp.speechBubble.isVisible) {
-        const midX = (c1.physics.x + c2.physics.x) / 2 + 60;
-        const midY = Math.min(c1.physics.y, c2.physics.y);
-        this.overlayApp.speechBubble.updatePosition(midX, midY);
+    }
+    extras.sort((a, b) => a.dist - b.dist);
+    for (const item of extras) {
+      if (out.length >= maxCount) break;
+      out.push(item.c);
+    }
+    return out;
+  }
+
+  _emitGroupDialogue(line, anchorComp, x, y) {
+    if (!this.overlayApp || !line) return;
+    const author = (anchorComp && anchorComp.shell)
+      ? (anchorComp.shell.shortName || anchorComp.shell.name)
+      : 'Swarm';
+    if (typeof this.overlayApp.dispatchDialogue === 'function') {
+      this.overlayApp.dispatchDialogue(line, true, { author, autonomous: true }, anchorComp ? anchorComp.id : null);
+    } else if (this.overlayApp.speechBubble && !(this.overlayApp.actionDock && this.overlayApp.actionDock.isVisible) && !this.overlayApp.isTalkBarVisible) {
+      if (anchorComp) this.focusCompanion(anchorComp.id);
+      this.overlayApp.speechBubble.show(line, true);
+    }
+    if (this.overlayApp.speechBubble && this.overlayApp.speechBubble.isVisible) {
+      this.overlayApp.speechBubble.updatePosition(x, y);
+    }
+  }
+
+  _triggerStackInteraction(c1, c2, explicitParticipants = null) {
+    const participants = (Array.isArray(explicitParticipants) && explicitParticipants.length >= 2)
+      ? explicitParticipants.filter(c => c && c.physics).slice(0, 4)
+      : this._collectGroupParticipants(c1, c2, 4, 280);
+    if (participants.length < 2) return null;
+
+    this.activeInteraction = 'STACK';
+    const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+    const base = participants[0];
+    const screenMid = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth / 2 : 900;
+    const walkRight = base.physics.x < screenMid;
+
+    participants.forEach(c => {
+      if (typeof c.physics.detachFromStack === 'function') c.physics.detachFromStack(false);
+      c.lastBanterTime = now;
+    });
+
+    if (base.physics.floorY !== undefined) {
+      base.physics.y = base.physics.floorY;
+    }
+    base.physics.vy = 0;
+    base.physics.isFacingRight = walkRight;
+    base.physics.triggerAction('Walk');
+    base.physics.behaviorCountdown = 6200;
+    if (base.mascotEl && base.mascotEl.style) {
+      base.mascotEl.style.zIndex = '100';
+    }
+
+    for (let i = 1; i < participants.length; i++) {
+      const below = participants[i - 1];
+      const rider = participants[i];
+      const isTop = (i === participants.length - 1);
+      if (typeof rider.physics.attachToStackCarrier === 'function') {
+        rider.physics.attachToStackCarrier(below.physics, i, 5200, isTop);
+      }
+      if (rider.mascotEl && rider.mascotEl.style) {
+        rider.mascotEl.style.zIndex = String(100 + i);
       }
     }
 
-    const raceTimer = setTimeout(() => {
-      const winner = (Math.abs(c1.physics.vx) >= Math.abs(c2.physics.vx)) ? c1 : c2;
-      const runnerUp = (winner === c1) ? c2 : c1;
-      winner.physics.triggerAction('cheer');
-      runnerUp.physics.triggerAction('Sit');
-      if (this.overlayApp) {
-        const winLine = `${winner.shell.shortName || winner.shell.name} wins the sprint race! High five!`;
-        if (typeof this.overlayApp.dispatchDialogue === 'function') {
-          this.overlayApp.dispatchDialogue(winLine, true, { author: winner.shell.shortName || winner.shell.name, autonomous: true }, winner.id);
-        } else if (this.overlayApp.speechBubble && !(this.overlayApp.actionDock && this.overlayApp.actionDock.isVisible) && !this.overlayApp.isTalkBarVisible) {
-          this.overlayApp.speechBubble.show(winLine, true);
+    const names = participants.map(c => (c.shell && (c.shell.shortName || c.shell.name)) || c.id).join(', ');
+    const line = `Companion Tower! ${names} stacked ${participants.length} high on the taskbar!`;
+    this._emitGroupDialogue(line, participants[participants.length - 1], base.physics.x + 60, Math.min(...participants.map(c => c.physics.y)));
+    return participants;
+  }
+
+  _triggerLeapfrogInteraction(c1, c2, explicitParticipants = null) {
+    const participants = (Array.isArray(explicitParticipants) && explicitParticipants.length >= 2)
+      ? explicitParticipants.filter(c => c && c.physics).slice(0, 4)
+      : this._collectGroupParticipants(c1, c2, 4, 280);
+    if (participants.length < 2) return null;
+
+    this.activeInteraction = 'LEAPFROG';
+    const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+    const midX = participants.reduce((acc, c) => acc + c.physics.x, 0) / participants.length;
+    const screenMid = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth / 2 : 900;
+    let dir = midX < screenMid ? 1 : -1;
+
+    participants.sort((a, b) => a.physics.x - b.physics.x);
+    if (dir < 0) participants.reverse();
+
+    const spacing = 78;
+    const startX = Math.max(40, Math.min((typeof window !== 'undefined' && window.innerWidth ? window.innerWidth - 260 : 1400), Math.round(midX - dir * ((participants.length - 1) * spacing * 0.5))));
+    participants.forEach((c, idx) => {
+      if (typeof c.physics.detachFromStack === 'function') c.physics.detachFromStack(false);
+      c.lastBanterTime = now;
+      c.physics.x = Math.max(c.physics.leftWallX || 10, Math.min(c.physics.rightWallX || 1800, Math.round(startX + dir * idx * spacing)));
+      if (c.physics.floorY !== undefined) {
+        c.physics.y = c.physics.floorY;
+      }
+      c.physics.vx = 0;
+      c.physics.vy = 0;
+      c.physics.isFacingRight = (dir > 0);
+      c.physics.behaviorCountdown = 4600;
+    });
+
+    const runHop = (hopIdx) => {
+      const alive = participants.every(c =>
+        this.companions &&
+        Array.from(this.companions.values()).includes(c) &&
+        c.physics && !c.physics.isDragging && !c.physics.isSnoozed
+      );
+      if (!alive) return;
+
+      const sorted = participants.slice().sort((a, b) => dir > 0 ? (a.physics.x - b.physics.x) : (b.physics.x - a.physics.x));
+      const front = sorted[sorted.length - 1];
+      const leftWall = front.physics.leftWallX || 10;
+      const rightWall = front.physics.rightWallX || 1800;
+      if ((dir > 0 && front.physics.x >= rightWall - 170) || (dir < 0 && front.physics.x <= leftWall + 170)) {
+        dir = -dir;
+      }
+      const orderByDir = participants.slice().sort((a, b) => dir > 0 ? (a.physics.x - b.physics.x) : (b.physics.x - a.physics.x));
+      const leaper = orderByDir[0];
+
+      for (const c of orderByDir) {
+        c.physics.isFacingRight = (dir > 0);
+        if (c === leaper) {
+          c.physics.triggerAction('jump');
+          c.physics.vx = dir * 6.8;
+          c.physics.vy = -12.5;
+          c.physics.currentActionName = 'LeapfrogVault';
+          c.physics.currentFallbackGif = 'jump.gif';
+          c.physics.behaviorCountdown = 2600;
+        } else {
+          if (c.physics.floorY !== undefined) c.physics.y = c.physics.floorY;
+          c.physics.vx = 0;
+          c.physics.vy = 0;
+          c.physics.triggerAction('Sit');
+          c.physics.behaviorCountdown = 2600;
         }
       }
+
+      if (hopIdx === 0) {
+        const names = participants.map(c => (c.shell && (c.shell.shortName || c.shell.name)) || c.id).join(' & ');
+        this._emitGroupDialogue(`Leapfrog! ${names} are vaulting across the taskbar!`, leaper, midX + 60, leaper.physics.y);
+      }
+    };
+
+    runHop(0);
+    this._trackGroupTimer(() => runHop(1), 1050);
+    this._trackGroupTimer(() => runHop(2), 2100);
+    this._trackGroupTimer(() => {
+      const alive = participants.every(c => this.companions && Array.from(this.companions.values()).includes(c) && c.physics && !c.physics.isSnoozed && !c.physics.isDragging);
+      if (!alive) return;
+      participants.forEach(c => c.physics.triggerAction('cheer'));
+      this._emitGroupDialogue('Leapfrog relay complete! High five, team!', participants[0], participants[0].physics.x + 60, participants[0].physics.y);
+    }, 3150);
+
+    return participants;
+  }
+
+  _triggerRaceInteraction(c1, c2, explicitParticipants = null) {
+    const runners = (Array.isArray(explicitParticipants) && explicitParticipants.length >= 2)
+      ? explicitParticipants.filter(c => c && c.physics).slice(0, 4)
+      : [c1, c2].filter(c => c && c.physics);
+    if (runners.length < 2) return null;
+
+    this.activeInteraction = 'RACE';
+    const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+    const avgX = runners.reduce((acc, c) => acc + c.physics.x, 0) / runners.length;
+    const isRight = avgX < (typeof window !== 'undefined' ? window.innerWidth / 2 : 900);
+    const dir = isRight ? 1 : -1;
+
+    runners.forEach((c, idx) => {
+      if (typeof c.physics.detachFromStack === 'function') c.physics.detachFromStack(false);
+      c.lastBanterTime = now;
+      if (c.physics.floorY !== undefined) {
+        c.physics.y = c.physics.floorY;
+        c.physics.vy = 0;
+      }
+      c.physics.isFacingRight = isRight;
+      const raceSpd = 6.4 + ((idx % 4) === 0 ? 0.9 : ((idx % 4) * 0.25)) + Math.random() * 0.6;
+      c.physics.triggerAction('Dash', { preserveRaceSpeed: true });
+      c.physics._raceSpeedOverride = raceSpd;
+      c.physics.vx = dir * raceSpd;
+    });
+
+    const names = runners.map(c => (c.shell && (c.shell.shortName || c.shell.name)) || c.id).join(' vs ');
+    const line = `SPRINT RACE! ${names}! Ready... GO!`;
+    this._emitGroupDialogue(line, runners[0], avgX + 60, Math.min(...runners.map(c => c.physics.y)));
+
+    this._trackGroupTimer(() => {
+      const activeRunners = runners.filter(c =>
+        this.companions &&
+        Array.from(this.companions.values()).includes(c) &&
+        c.physics && !c.physics.isDragging && !c.physics.isSnoozed
+      );
+      if (activeRunners.length < 2) return;
+      const ranked = activeRunners.slice().sort((a, b) => {
+        const progDiff = (b.physics.x - a.physics.x) * dir;
+        if (Math.abs(progDiff) > 4) return progDiff;
+        return Math.abs(b.physics.vx) - Math.abs(a.physics.vx);
+      });
+      const winner = ranked[0];
+      ranked.forEach((c, idx) => {
+        c.physics._raceSpeedOverride = 0;
+        if (idx === 0) {
+          c.physics.triggerAction('cheer');
+        } else {
+          c.physics.triggerAction('Sit');
+        }
+      });
+      const winLine = `${winner.shell.shortName || winner.shell.name} wins the sprint race! High five!`;
+      this._emitGroupDialogue(winLine, winner, winner.physics.x + 60, winner.physics.y);
     }, 2500);
-    if (raceTimer && typeof raceTimer.unref === 'function') {
-      raceTimer.unref();
+    return runners;
+  }
+
+  triggerGroupBehavior(behaviorId, primaryComp = null) {
+    const norm = String(behaviorId || '').toLowerCase().trim();
+    const anchor = primaryComp || this.getActiveCompanion();
+    const pool = [];
+    if (anchor && anchor.physics && !anchor.physics.isDragging && !anchor.physics.isSnoozed) {
+      pool.push(anchor);
     }
+    if (this.companions) {
+      for (const c of this.companions.values()) {
+        if (!c || !c.physics || pool.includes(c)) continue;
+        if (c.physics.isDragging || c.physics.isSnoozed) continue;
+        pool.push(c);
+        if (pool.length >= 4) break;
+      }
+    }
+    if (pool.length < 2) {
+      this._emitGroupDialogue(
+        'Deploy 2 or more companions to play Stacking, Races, or Leapfrog!',
+        anchor,
+        anchor && anchor.physics ? anchor.physics.x + 60 : 500,
+        anchor && anchor.physics ? anchor.physics.y : 400
+      );
+      return null;
+    }
+
+    if (norm === 'group_stack' || norm === 'stack') {
+      return this._triggerStackInteraction(pool[0], pool[1], pool);
+    }
+    if (norm === 'group_race' || norm === 'race') {
+      return this._triggerRaceInteraction(pool[0], pool[1], pool);
+    }
+    if (norm === 'group_leapfrog' || norm === 'leapfrog') {
+      return this._triggerLeapfrogInteraction(pool[0], pool[1], pool);
+    }
+    if (norm === 'group_toss' || norm === 'toss') {
+      return this._triggerThrowInteraction(pool[0], pool[1]);
+    }
+    if (norm === 'group_chill' || norm === 'chill') {
+      return this._triggerJointChillInteraction(pool[0], pool[1]);
+    }
+    return this._triggerStackInteraction(pool[0], pool[1], pool);
   }
 
   _triggerMultiChatInteraction(c1, c2) {
@@ -5257,6 +5506,10 @@ class MultiCompanionManager {
   }
 
   destroy() {
+    if (this._groupTimers && this._groupTimers.size > 0) {
+      this._groupTimers.forEach(t => clearTimeout(t));
+      this._groupTimers.clear();
+    }
     if (this.proximityInterval) {
       clearInterval(this.proximityInterval);
       this.proximityInterval = null;
@@ -7850,6 +8103,23 @@ class OverlayApp {
           if (active.physics) {
             this.updateAttachedUI(active.physics.x, active.physics.y, false);
           }
+        }
+        return true;
+      case '/stack':
+      case '/tower':
+        if (this.companionManager && typeof this.companionManager.triggerGroupBehavior === 'function') {
+          this.companionManager.triggerGroupBehavior('group_stack', active);
+        }
+        return true;
+      case '/race':
+      case '/sprint':
+        if (this.companionManager && typeof this.companionManager.triggerGroupBehavior === 'function') {
+          this.companionManager.triggerGroupBehavior('group_race', active);
+        }
+        return true;
+      case '/leapfrog':
+        if (this.companionManager && typeof this.companionManager.triggerGroupBehavior === 'function') {
+          this.companionManager.triggerGroupBehavior('group_leapfrog', active);
         }
         return true;
       case '/clear':

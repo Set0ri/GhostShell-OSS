@@ -24,10 +24,10 @@ use ghostnshell_spatial::items::{CollectibleItem, ItemState, ItemType};
 use ghostnshell_swarm::{
     BehaviorAction, BumpCollisionEngine, CharacterSubsetEngine, CoupleProgressionState,
     CoupleStage, CustomBehaviorEngine, CustomBehaviorRule, DuelResult, FormationLayout,
-    FormationSlot, FoveatedPerceptionSystem, OrbiGroupEngine, OrbiGroupInteractionResult,
-    OrbiGroupStage, PersistentAiNamesService, RivalryRomanceEngine, SafeLinearMacroEngine,
-    SquadAssemblyEngine, SwarmFoveatedTier, WandDuelEngine, DEFAULT_RECOIL_DAMPING,
-    VANGUARD_SQUAD,
+    FormationSlot, FoveatedPerceptionSystem, GenericGroupBehavior, GenericGroupBehaviorResult,
+    GenericGroupPlayEngine, OrbiGroupEngine, OrbiGroupInteractionResult, OrbiGroupStage,
+    PersistentAiNamesService, RivalryRomanceEngine, SafeLinearMacroEngine, SquadAssemblyEngine,
+    SwarmFoveatedTier, WandDuelEngine, DEFAULT_RECOIL_DAMPING, VANGUARD_SQUAD,
 };
 use ghostnshell_ui::{
     BubbleClickResult, ControlLeaseManager, ControlPriority, MicPortState, MultimodalSensoryHub,
@@ -43,6 +43,21 @@ use ghostnshell_persistence::ForagingStatsManager;
 
 /// Maximum pinned zero-copy companion snapshot slots exported across C-ABI / JNI / Swift.
 pub const MAX_SNAPSHOT_SLOTS: usize = 256;
+
+#[derive(Debug, Clone)]
+pub struct ActiveGroupRace {
+    pub runners: Vec<u32>,
+    pub dir: f32,
+    pub remaining_sec: f32,
+}
+
+#[derive(Debug, Clone)]
+pub struct ActiveLeapfrog {
+    pub participants: Vec<u32>,
+    pub dir: f32,
+    pub hops_remaining: u8,
+    pub hop_cooldown_sec: f32,
+}
 
 /// Central GhostNShell 2.0 Shared Native Engine Instance.
 pub struct SharedGhostEngine {
@@ -90,6 +105,11 @@ pub struct SharedGhostEngine {
     pub orbi_assembled: bool,
     pub orbi_group_stage_index: usize,
     pub orbi_comfort_flip: bool,
+    /// Stacked rider -> (carrier_id, offset_y, remaining_sec)
+    pub stack_links: HashMap<u32, (u32, f32, f32)>,
+    pub active_group_race: Option<ActiveGroupRace>,
+    pub active_leapfrog: Option<ActiveLeapfrog>,
+    pub generic_group_play_index: usize,
     // Floating UI & UX State Machine (M4)
     pub ui_state_machines: HashMap<u32, ShellUiStateMachine>,
     pub control_leases: HashMap<u32, ControlLeaseManager>,
@@ -177,6 +197,10 @@ impl SharedGhostEngine {
             orbi_assembled: false,
             orbi_group_stage_index: 0,
             orbi_comfort_flip: false,
+            stack_links: HashMap::new(),
+            active_group_race: None,
+            active_leapfrog: None,
+            generic_group_play_index: 0,
             ui_state_machines: HashMap::new(),
             control_leases: HashMap::new(),
             multimodal_hub: MultimodalSensoryHub::new(),
@@ -625,6 +649,20 @@ impl SharedGhostEngine {
         self.companion_scales.remove(&id);
         self.pinned_companions.remove(&id);
         self.snoozed_companions.remove(&id);
+        self.stack_links.remove(&id);
+        self.stack_links.retain(|_, (carrier, _, _)| *carrier != id);
+        if let Some(ref mut race) = self.active_group_race {
+            race.runners.retain(|&rid| rid != id);
+            if race.runners.len() < 2 {
+                self.active_group_race = None;
+            }
+        }
+        if let Some(ref mut leap) = self.active_leapfrog {
+            leap.participants.retain(|&pid| pid != id);
+            if leap.participants.len() < 2 {
+                self.active_leapfrog = None;
+            }
+        }
         if self.active_rival_a_id == Some(id) {
             self.active_rival_a_id = self
                 .companion_shell_ids
@@ -1357,6 +1395,8 @@ impl SharedGhostEngine {
                         });
                     }
                 }
+            } else if self.stack_links.contains_key(&comp_id) {
+                // Stacked riders mirror their carrier inside step_generic_group_behaviors
             } else if let Some(integrator) = self.integrators.get_mut(&comp_id) {
                 let old_state = snap.locomotion_state;
                 integrator.update(snap, dt_seconds, mode, &self.bounds);
@@ -1426,6 +1466,8 @@ impl SharedGhostEngine {
             let phase_t = (elapsed + (comp_id as f32) * 0.37).max(0.0);
             snap.current_frame = ((phase_t * frame_fps).floor() as u16) % total_frames.max(1);
         }
+
+        self.step_generic_group_behaviors(dt_seconds);
 
         // 4. Resolve item proximity and scuffles (solo claims + multi-companion scuffles)
         let mut claim_reactions: Vec<(u32, LocomotionState, Vec<u32>, f32)> = Vec::new();
@@ -1857,6 +1899,12 @@ impl SharedGhostEngine {
                 let id_a = self.companions[i].companion_id;
                 if (has_snoozed && self.snoozed_companions.contains(&id_a))
                     || self.is_companion_attentive_held(id_a)
+                    || self.stack_links.contains_key(&id_a)
+                    || self
+                        .active_leapfrog
+                        .as_ref()
+                        .map(|lf| lf.participants.contains(&id_a))
+                        .unwrap_or(false)
                 {
                     continue;
                 }
@@ -1872,6 +1920,12 @@ impl SharedGhostEngine {
                     let id_b = self.companions[j].companion_id;
                     if (has_snoozed && self.snoozed_companions.contains(&id_b))
                         || self.is_companion_attentive_held(id_b)
+                        || self.stack_links.contains_key(&id_b)
+                        || self
+                            .active_leapfrog
+                            .as_ref()
+                            .map(|lf| lf.participants.contains(&id_b))
+                            .unwrap_or(false)
                     {
                         continue;
                     }
@@ -1979,6 +2033,58 @@ impl SharedGhostEngine {
                 }
                 if let Some((tosser, target)) = toss_pair {
                     let _ = self.trigger_playful_toss(tosser, Some(target));
+                } else if self.stack_links.is_empty()
+                    && self.active_group_race.is_none()
+                    && self.active_leapfrog.is_none()
+                {
+                    let mut group_pair: Option<(u32, u32)> = None;
+                    for i in 0..n_comps {
+                        let a = &self.companions[i];
+                        if a.is_dragging()
+                            || !a.is_grounded()
+                            || (has_pinned && self.pinned_companions.contains(&a.companion_id))
+                            || (has_snoozed && self.snoozed_companions.contains(&a.companion_id))
+                            || self.is_companion_attentive_held(a.companion_id)
+                        {
+                            continue;
+                        }
+                        for j in (i + 1)..n_comps {
+                            let b = &self.companions[j];
+                            if b.is_dragging()
+                                || !b.is_grounded()
+                                || (has_pinned && self.pinned_companions.contains(&b.companion_id))
+                                || (has_snoozed && self.snoozed_companions.contains(&b.companion_id))
+                                || self.is_companion_attentive_held(b.companion_id)
+                            {
+                                continue;
+                            }
+                            if (Some(a.companion_id) == self.active_rival_a_id
+                                && Some(b.companion_id) == self.active_rival_b_id)
+                                || (Some(b.companion_id) == self.active_rival_a_id
+                                    && Some(a.companion_id) == self.active_rival_b_id)
+                            {
+                                continue;
+                            }
+                            let dist = ((a.x - b.x).powi(2) + (a.y - b.y).powi(2)).sqrt();
+                            if dist <= 120.0 {
+                                let cd_key = (
+                                    a.companion_id.min(b.companion_id),
+                                    "generic_group_play_auto".to_string(),
+                                );
+                                if !self.rule_cooldowns.contains_key(&cd_key) {
+                                    self.rule_cooldowns.insert(cd_key, 20.0);
+                                    group_pair = Some((a.companion_id, b.companion_id));
+                                    break;
+                                }
+                            }
+                        }
+                        if group_pair.is_some() {
+                            break;
+                        }
+                    }
+                    if group_pair.is_some() {
+                        let _ = self.trigger_generic_group_behavior(None);
+                    }
                 }
             }
         }
@@ -2797,6 +2903,406 @@ impl SharedGhostEngine {
         Some(chosen)
     }
 
+    pub fn trigger_generic_group_behavior(
+        &mut self,
+        behavior_override: Option<&str>,
+    ) -> Option<GenericGroupBehaviorResult> {
+        let participant_ids: Vec<u32> = self
+            .companions
+            .iter()
+            .filter(|c| {
+                !c.is_dragging()
+                    && !self.snoozed_companions.contains(&c.companion_id)
+                    && !self.pinned_companions.contains(&c.companion_id)
+            })
+            .take(4)
+            .map(|c| c.companion_id)
+            .collect();
+        if participant_ids.len() < 2 {
+            return None;
+        }
+
+        let behavior = if let Some(raw) = behavior_override {
+            let b = GenericGroupPlayEngine::from_id(raw)
+                .unwrap_or(GenericGroupBehavior::StackTower);
+            self.generic_group_play_index = ((b as usize) + 1) % 3;
+            b
+        } else {
+            let (next_idx, b) = GenericGroupPlayEngine::cycle_next(self.generic_group_play_index);
+            self.generic_group_play_index = next_idx;
+            b
+        };
+
+        self.stack_links.clear();
+        self.active_group_race = None;
+        self.active_leapfrog = None;
+
+        let mid_x = {
+            let sum: f32 = participant_ids
+                .iter()
+                .filter_map(|id| self.companions.iter().find(|c| c.companion_id == *id))
+                .map(|c| c.x)
+                .sum();
+            (sum / participant_ids.len() as f32)
+                .clamp(100.0, (self.width as f32 - 100.0).max(120.0))
+        };
+        let ground_y = self.bounds.max_y;
+        let dir = if mid_x < (self.width as f32 * 0.5) {
+            1.0
+        } else {
+            -1.0
+        };
+        let mut names = Vec::with_capacity(participant_ids.len());
+        for cid in &participant_ids {
+            let raw_id = self
+                .companion_shell_ids
+                .get(cid)
+                .cloned()
+                .unwrap_or_else(|| format!("Companion #{}", cid));
+            let label = self
+                .catalog
+                .get(&raw_id)
+                .map(|m| m.name.clone())
+                .unwrap_or(raw_id);
+            names.push(label);
+        }
+
+        let leader_id = participant_ids[0];
+        let dialogue = match behavior {
+            GenericGroupBehavior::StackTower => {
+                for (tier, &cid) in participant_ids.iter().enumerate() {
+                    if let Some(snap) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
+                        snap.x = mid_x;
+                        snap.y = (ground_y - (tier as f32) * 58.0).max(self.bounds.min_y);
+                        snap.vx = dir * 55.0;
+                        snap.vy = 0.0;
+                        snap.set_facing_left(dir < 0.0);
+                        if tier == 0 {
+                            snap.set_grounded(true);
+                            snap.set_locomotion_state(LocomotionState::Walk);
+                            self.active_actions.insert(cid, ("Walk".to_string(), 5.2));
+                        } else {
+                            snap.set_grounded(false);
+                            let is_top = tier + 1 == participant_ids.len();
+                            snap.set_locomotion_state(if is_top {
+                                LocomotionState::Cheer
+                            } else {
+                                LocomotionState::Sitting
+                            });
+                            let carrier = participant_ids[tier - 1];
+                            self.stack_links.insert(cid, (carrier, 58.0, 5.2));
+                            self.active_actions
+                                .insert(cid, ("StackRide".to_string(), 5.2));
+                        }
+                    }
+                }
+                format!(
+                    "Companion Tower! {} stacked {} high on the taskbar!",
+                    names.join(", "),
+                    participant_ids.len()
+                )
+            }
+            GenericGroupBehavior::SprintRace => {
+                for (idx, &cid) in participant_ids.iter().enumerate() {
+                    if let Some(snap) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
+                        snap.x = (mid_x - dir * 36.0 + (idx as f32) * 18.0)
+                            .clamp(self.bounds.min_x + 20.0, (self.width as f32 - 20.0).max(40.0));
+                        snap.y = ground_y;
+                        snap.vx = dir * (210.0 + (idx as f32) * 18.0);
+                        snap.vy = 0.0;
+                        snap.set_grounded(true);
+                        snap.set_facing_left(dir < 0.0);
+                        snap.set_locomotion_state(LocomotionState::ForagingDash);
+                        self.active_actions.insert(cid, ("dash".to_string(), 2.8));
+                    }
+                }
+                self.active_group_race = Some(ActiveGroupRace {
+                    runners: participant_ids.clone(),
+                    dir,
+                    remaining_sec: 2.6,
+                });
+                format!("SPRINT RACE! {}! Ready... GO!", names.join(" vs "))
+            }
+            GenericGroupBehavior::LeapFrog => {
+                let mut ordered = participant_ids.clone();
+                ordered.sort_by(|a, b| {
+                    let ax = self
+                        .companions
+                        .iter()
+                        .find(|c| c.companion_id == *a)
+                        .map(|c| c.x)
+                        .unwrap_or(0.0);
+                    let bx = self
+                        .companions
+                        .iter()
+                        .find(|c| c.companion_id == *b)
+                        .map(|c| c.x)
+                        .unwrap_or(0.0);
+                    if dir > 0.0 {
+                        ax.partial_cmp(&bx).unwrap_or(std::cmp::Ordering::Equal)
+                    } else {
+                        bx.partial_cmp(&ax).unwrap_or(std::cmp::Ordering::Equal)
+                    }
+                });
+                let spacing = 76.0;
+                let base_x = (mid_x - dir * ((ordered.len() as f32 - 1.0) * spacing * 0.5))
+                    .clamp(self.bounds.min_x + 40.0, (self.width as f32 - 40.0).max(80.0));
+                for (idx, &cid) in ordered.iter().enumerate() {
+                    if let Some(snap) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
+                        snap.x = (base_x + dir * (idx as f32) * spacing)
+                            .clamp(self.bounds.min_x + 20.0, (self.width as f32 - 20.0).max(40.0));
+                        snap.y = ground_y;
+                        snap.set_facing_left(dir < 0.0);
+                        if idx == 0 {
+                            snap.vx = dir * 215.0;
+                            snap.vy = -410.0;
+                            snap.set_grounded(false);
+                            snap.set_locomotion_state(LocomotionState::Jump);
+                            self.active_actions.insert(cid, ("jump".to_string(), 1.2));
+                        } else {
+                            snap.vx = 0.0;
+                            snap.vy = 0.0;
+                            snap.set_grounded(true);
+                            snap.set_locomotion_state(LocomotionState::Sitting);
+                            self.active_actions.insert(cid, ("sit".to_string(), 1.2));
+                        }
+                    }
+                }
+                self.active_leapfrog = Some(ActiveLeapfrog {
+                    participants: ordered,
+                    dir,
+                    hops_remaining: 2,
+                    hop_cooldown_sec: 1.05,
+                });
+                format!(
+                    "Leapfrog! {} are vaulting across the taskbar!",
+                    names.join(" & ")
+                )
+            }
+        };
+
+        self.active_speeches.insert(leader_id, (dialogue.clone(), 4.5));
+        self.sync_snapshot_buffer();
+        Some(GenericGroupBehaviorResult {
+            behavior_id: behavior.action_id().to_string(),
+            title: behavior.title().to_string(),
+            participant_ids,
+            leader_id,
+            dialogue,
+        })
+    }
+
+    fn step_generic_group_behaviors(&mut self, dt_seconds: f32) {
+        if !dt_seconds.is_finite() || dt_seconds <= 0.0 {
+            return;
+        }
+
+        // 1. Update Companion Tower stack positions in tier order (bottom -> top)
+        if !self.stack_links.is_empty() {
+            let links_snapshot: Vec<(u32, u32, f32, f32)> = self
+                .stack_links
+                .iter()
+                .map(|(&rider, &(carrier, offset_y, rem))| (rider, carrier, offset_y, rem))
+                .collect();
+            let mut order: Vec<(u32, u32, f32, f32)> = Vec::with_capacity(links_snapshot.len());
+            let mut remaining_items = links_snapshot;
+            for _ in 0..4 {
+                if remaining_items.is_empty() {
+                    break;
+                }
+                let mut deferred = Vec::new();
+                for item in std::mem::take(&mut remaining_items) {
+                    if !self.stack_links.contains_key(&item.1)
+                        || order.iter().any(|o| o.0 == item.1)
+                    {
+                        order.push(item);
+                    } else {
+                        deferred.push(item);
+                    }
+                }
+                remaining_items = deferred;
+            }
+            if !remaining_items.is_empty() {
+                order.extend(remaining_items);
+            }
+
+            let mut to_detach: Vec<(u32, bool)> = Vec::new();
+            for (tier_idx, (rider_id, carrier_id, offset_y, rem)) in order.into_iter().enumerate() {
+                let next_rem = rem - dt_seconds;
+                let carrier_state = self
+                    .companions
+                    .iter()
+                    .find(|c| c.companion_id == carrier_id)
+                    .map(|c| (c.x, c.y, c.vx, c.is_facing_left(), c.is_dragging()));
+                let rider_blocked = self.snoozed_companions.contains(&rider_id)
+                    || self.snoozed_companions.contains(&carrier_id);
+                match carrier_state {
+                    Some((cx, cy, cvx, c_facing_left, c_drag))
+                        if !c_drag && !rider_blocked && next_rem > 0.0 =>
+                    {
+                        if let Some(entry) = self.stack_links.get_mut(&rider_id) {
+                            entry.2 = next_rem;
+                        }
+                        let sway = (self.elapsed_seconds * 3.2 + (tier_idx as f32)).sin()
+                            * (1.6 * (tier_idx + 1) as f32);
+                        if let Some(r) = self
+                            .companions
+                            .iter_mut()
+                            .find(|c| c.companion_id == rider_id)
+                        {
+                            if r.is_dragging() {
+                                to_detach.push((rider_id, false));
+                            } else {
+                                r.x = (cx + sway).clamp(self.bounds.min_x, self.bounds.max_x);
+                                r.y = (cy - offset_y).max(self.bounds.min_y);
+                                r.vx = cvx;
+                                r.vy = 0.0;
+                                r.set_grounded(false);
+                                r.set_facing_left(c_facing_left);
+                            }
+                        } else {
+                            to_detach.push((rider_id, false));
+                        }
+                    }
+                    _ => {
+                        to_detach.push((rider_id, next_rem <= 0.0));
+                    }
+                }
+            }
+            for (rid, hop) in to_detach {
+                self.stack_links.remove(&rid);
+                if hop {
+                    if let Some(r) = self.companions.iter_mut().find(|c| c.companion_id == rid) {
+                        let hop_vx = if rid % 2 == 0 { 110.0 } else { -110.0 };
+                        r.vx = hop_vx;
+                        r.vy = -280.0;
+                        r.set_facing_left(hop_vx < 0.0);
+                        r.set_grounded(false);
+                        r.set_locomotion_state(LocomotionState::Jump);
+                    }
+                }
+            }
+        }
+
+        // 2. Step Active Sprint Race
+        if let Some(mut race) = self.active_group_race.take() {
+            race.remaining_sec -= dt_seconds;
+            for (idx, &cid) in race.runners.iter().enumerate() {
+                if let Some(r) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
+                    if !r.is_dragging() {
+                        r.x = (r.x + (idx as f32) * 18.0 * race.dir * dt_seconds)
+                            .clamp(self.bounds.min_x, self.bounds.max_x);
+                    }
+                }
+            }
+            if race.remaining_sec <= 0.0 {
+                let mut best: Option<(u32, f32)> = None;
+                for &cid in &race.runners {
+                    if let Some(r) = self.companions.iter().find(|c| c.companion_id == cid) {
+                        let score = r.x * race.dir;
+                        if best.map(|(_, bs)| score > bs).unwrap_or(true) {
+                            best = Some((cid, score));
+                        }
+                    }
+                }
+                if let Some((winner_id, _)) = best {
+                    for &cid in &race.runners {
+                        if let Some(r) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
+                            r.vx = 0.0;
+                            if cid == winner_id {
+                                r.set_locomotion_state(LocomotionState::Cheer);
+                                self.active_actions.insert(cid, ("cheer".to_string(), 3.0));
+                            } else {
+                                r.set_locomotion_state(LocomotionState::Sitting);
+                                self.active_actions.insert(cid, ("sit".to_string(), 3.0));
+                            }
+                        }
+                    }
+                    self.active_speeches
+                        .insert(winner_id, ("Won the sprint race! High five!".to_string(), 3.5));
+                }
+            } else {
+                self.active_group_race = Some(race);
+            }
+        }
+
+        // 3. Step Active Leapfrog Relay
+        if let Some(mut leap) = self.active_leapfrog.take() {
+            leap.hop_cooldown_sec -= dt_seconds;
+            if leap.hop_cooldown_sec <= 0.0 {
+                if leap.hops_remaining == 0 {
+                    for &cid in &leap.participants {
+                        if let Some(c) = self.companions.iter_mut().find(|x| x.companion_id == cid) {
+                            c.vx = 0.0;
+                            c.vy = 0.0;
+                            c.set_locomotion_state(LocomotionState::Cheer);
+                            self.active_actions.insert(cid, ("cheer".to_string(), 2.5));
+                        }
+                    }
+                    if let Some(&leader) = leap.participants.first() {
+                        self.active_speeches
+                            .insert(leader, ("Leapfrog relay complete! High five!".to_string(), 3.2));
+                    }
+                } else {
+                    leap.hops_remaining -= 1;
+                    leap.hop_cooldown_sec = 1.05;
+                    let ground_y = self.bounds.max_y;
+                    let mut ordered: Vec<(u32, f32)> = leap
+                        .participants
+                        .iter()
+                        .filter_map(|&cid| {
+                            self.companions
+                                .iter()
+                                .find(|c| c.companion_id == cid)
+                                .map(|c| (cid, c.x))
+                        })
+                        .collect();
+                    if ordered.len() >= 2 {
+                        ordered.sort_by(|a, b| {
+                            if leap.dir > 0.0 {
+                                a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal)
+                            } else {
+                                b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
+                            }
+                        });
+                        let front_x = ordered[ordered.len() - 1].1;
+                        if (leap.dir > 0.0 && front_x >= self.bounds.max_x - 160.0)
+                            || (leap.dir < 0.0 && front_x <= self.bounds.min_x + 160.0)
+                        {
+                            leap.dir = -leap.dir;
+                            ordered.reverse();
+                        }
+                        let leaper_id = ordered[0].0;
+                        for (cid, _) in ordered {
+                            if let Some(c) =
+                                self.companions.iter_mut().find(|x| x.companion_id == cid)
+                            {
+                                c.set_facing_left(leap.dir < 0.0);
+                                if cid == leaper_id {
+                                    c.vx = leap.dir * 215.0;
+                                    c.vy = -410.0;
+                                    c.set_grounded(false);
+                                    c.set_locomotion_state(LocomotionState::Jump);
+                                    self.active_actions.insert(cid, ("jump".to_string(), 1.2));
+                                } else {
+                                    c.y = ground_y;
+                                    c.vx = 0.0;
+                                    c.vy = 0.0;
+                                    c.set_grounded(true);
+                                    c.set_locomotion_state(LocomotionState::Sitting);
+                                    self.active_actions.insert(cid, ("sit".to_string(), 1.2));
+                                }
+                            }
+                        }
+                        self.active_leapfrog = Some(leap);
+                    }
+                }
+            } else {
+                self.active_leapfrog = Some(leap);
+            }
+        }
+    }
+
     pub fn compute_straw_hat_formation(
         &self,
         layout_u8: u8,
@@ -3100,6 +3606,9 @@ impl SharedGhostEngine {
     }
 
     pub fn user_grab_start(&mut self, companion_id: u32, current_time: f64) {
+        self.stack_links.remove(&companion_id);
+        self.stack_links
+            .retain(|_, (carrier, _, _)| *carrier != companion_id);
         let entry = self
             .control_leases
             .entry(companion_id)

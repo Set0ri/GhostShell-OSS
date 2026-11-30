@@ -24,7 +24,8 @@ pub use romance::{
     RivalryRomanceEngine,
 };
 pub use subsets::{
-    CharacterSubsetEngine, FormationLayout, FormationSlot, OrbiGroupEngine,
+    CharacterSubsetEngine, FormationLayout, FormationSlot, GenericGroupBehavior,
+    GenericGroupBehaviorResult, GenericGroupPlayEngine, OrbiGroupEngine,
     OrbiGroupInteractionResult, OrbiGroupStage, SquadAssemblyEngine, ORBI_TWINS, STRAW_HAT_CREW,
     VANGUARD_SQUAD,
 };
@@ -328,5 +329,29 @@ mod tests {
         let actions_draco =
             engine.evaluate("draco", "WALK", Some(SwarmFoveatedTier::Contact), &[], &[]);
         assert!(actions_draco.is_empty());
+    }
+
+    #[test]
+    fn test_generic_group_play_behaviors_stack_race_leapfrog() {
+        assert_eq!(
+            GenericGroupPlayEngine::from_id("group_stack"),
+            Some(GenericGroupBehavior::StackTower)
+        );
+        assert_eq!(
+            GenericGroupPlayEngine::from_id("sprint_race"),
+            Some(GenericGroupBehavior::SprintRace)
+        );
+        assert_eq!(
+            GenericGroupPlayEngine::from_id("leapfrog"),
+            Some(GenericGroupBehavior::LeapFrog)
+        );
+        let (idx1, b0) = GenericGroupPlayEngine::cycle_next(0);
+        let (idx2, b1) = GenericGroupPlayEngine::cycle_next(idx1);
+        let (idx3, b2) = GenericGroupPlayEngine::cycle_next(idx2);
+        assert_eq!(idx3, 0);
+        assert_eq!(b0, GenericGroupBehavior::StackTower);
+        assert_eq!(b1, GenericGroupBehavior::SprintRace);
+        assert_eq!(b2, GenericGroupBehavior::LeapFrog);
+        assert_eq!(GenericGroupPlayEngine::action_id(b2), "group_leapfrog");
     }
 }
