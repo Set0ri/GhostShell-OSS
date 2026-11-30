@@ -29,6 +29,10 @@ REQUIRED_GALLERY_FILES = {
     "mobile_stage_ime_overlay.webp",
     "live_tray_input_chat_flow.gif",
     "live_multi_shell_squad.gif",
+    "live_group_stack_tower.gif",
+    "live_group_sprint_race.gif",
+    "live_group_leapfrog.gif",
+    "live_orbi_twins_group.gif",
 }
 
 

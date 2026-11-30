@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "asset_count": 20,
-  "total_bytes": 1818803,
+  "asset_count": 24,
+  "total_bytes": 2578062,
   "assets": [
     {
       "file": "comp_chat_bubble_and_unread.webp",
@@ -94,6 +94,33 @@
       "sha256": "fbb9c412034c9d9813b47fa644b57cacd41525a3113cd3b2c8b6abf0ab58c5d7"
     },
     {
+      "file": "live_group_leapfrog.gif",
+      "format": "gif",
+      "width": 760,
+      "height": 340,
+      "bytes": 189196,
+      "rgb_stddev": 25.63,
+      "sha256": "cf8d041848a8d23d7077725c7feb7fc1b08dbd5cb1a81a95ca2eaf333c56cc09"
+    },
+    {
+      "file": "live_group_sprint_race.gif",
+      "format": "gif",
+      "width": 760,
+      "height": 340,
+      "bytes": 182113,
+      "rgb_stddev": 22.66,
+      "sha256": "ee497de97abaaa5fca5004a54e461f69eb5438c603bb9dfd1d5bbc609d550be3"
+    },
+    {
+      "file": "live_group_stack_tower.gif",
+      "format": "gif",
+      "width": 760,
+      "height": 340,
+      "bytes": 186561,
+      "rgb_stddev": 30.52,
+      "sha256": "229827c484e732ee3460910b4c923a53bbdbecd1bf7f3c2091c1f86bdde8fc6e"
+    },
+    {
       "file": "live_multi_shell_squad.gif",
       "format": "gif",
       "frames": 14,
@@ -102,6 +129,15 @@
       "bytes": 504783,
       "rgb_stddev": 15.98,
       "sha256": "dea2db5cfc61af38f865416f253297c95bb3b2fb1965d0f1d55c5b99dea72be4"
+    },
+    {
+      "file": "live_orbi_twins_group.gif",
+      "format": "gif",
+      "width": 760,
+      "height": 340,
+      "bytes": 201389,
+      "rgb_stddev": 25.38,
+      "sha256": "be709c5263d0fba4659097bd8ce0b3c78d2160090872ffbc36219bd87666bf17"
     },
     {
       "file": "live_tray_input_chat_flow.gif",

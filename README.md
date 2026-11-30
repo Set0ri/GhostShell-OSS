@@ -104,6 +104,18 @@ Every screenshot and GIF below is captured directly from the live **GhostShell**
 | <img src="docs/media/screenshots/live_tray_input_chat_flow.gif" width="410" alt="Animated flow from hover glance to closed tray, open satellite tray, whisper input, and chat reply" /> | <img src="docs/media/screenshots/live_multi_shell_squad.gif" width="450" alt="Animated multi-shell squad walking, cheering, and foraging dropped snacks on desktop floor" /> |
 | *Hover Glance → Closed 3-Button Spine → Outward Satellite Tray → Whisper Input → Speech Reply* | *5-companion squad roaming the desktop floor with Living Light contact shadows & dropped treats* |
 
+### 1a. Desktop Mode Multi-Shell Group Behaviors (Original IP Shells)
+
+| Companion Tower Stack (`ghostshell` + Orbi Twins + `ghostshell_ghost`) | Taskbar Sprint Race (`ghostshell`, `cyber_ta`, `ignis`, `starlight_witch`) |
+| :---: | :---: |
+| <img src="docs/media/screenshots/live_group_stack_tower.gif" width="430" alt="Animated 4-shell Companion Tower Stack marching across the Windows desktop taskbar with orbi_pink, orbi_navy, and ghostshell_ghost stacked atop ghostshell before dismounting" /> | <img src="docs/media/screenshots/live_group_sprint_race.gif" width="430" alt="Animated 4-shell taskbar sprint race featuring ghostshell, cyber_ta, ignis, and starlight_witch racing to the finish line podium" /> |
+| *4-shell **Stack Tower** assembly, coordinated taskbar parade march, and parabolic dismounts (`/stack`)* | *Multi-lane **Sprint Race** across the Windows taskbar ending with live podium celebration (`/race`)* |
+
+| Alternating Leapfrog Relay (`ghostshell`, `vesper`, `kaori`) | Orbi Twins Synchronized Play (`orbi_pink` + `orbi_navy`) |
+| :---: | :---: |
+| <img src="docs/media/screenshots/live_group_leapfrog.gif" width="430" alt="Animated 3-shell alternating parabolic leapfrog relay with ghostshell, vesper, and kaori vaulting cleanly over crouching teammates on the desktop taskbar" /> | <img src="docs/media/screenshots/live_orbi_twins_group.gif" width="430" alt="Animated Orbi Pink and Orbi Navy twins performing synchronized Snow Day Flurry, Binary Orbit Dance, and Raincloud Comfort behaviors on desktop" /> |
+| *3-shell **Leapfrog Relay** with synchronized crouch poses, parabolic arcs, and finish cheer (`/leapfrog`)* | ***Orbi Twins** synchronized 3-stage showcase: Snow Day Flurry, Binary Orbit Dance, and Raincloud Comfort* |
+
 ### 1b. GhostShell 2.0 Core Architecture Demos (M6 1080p60 Showcase)
 
 Generated deterministically by [`tools/demo_video/`](tools/demo_video/) directly from the GhostShell `2.0` Rust physics, 160px spatial hash, Liquid-Glass compositor, and Studio animation pipeline (always keeping raw unmodified Base Zero-Motion visible alongside transformed animation):
