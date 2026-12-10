@@ -77,8 +77,12 @@ const AppDataModule = (typeof ALL_COMPANIONS !== 'undefined' || typeof COMPANION
       COMPANIONS: typeof COMPANIONS !== 'undefined' ? COMPANIONS : [],
       findCompanion: typeof findCompanion === 'function' ? findCompanion : null,
       isCompanionAssetAvailable: typeof isCompanionAssetAvailable === 'function' ? isCompanionAssetAvailable : null,
+      getAvailableCompanions: typeof getAvailableCompanions === 'function' ? getAvailableCompanions : null,
+      getShellAssetBasePath: typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : null,
       setAvailableAssetDirs: typeof setAvailableAssetDirs === 'function' ? setAvailableAssetDirs : null,
       setInstalledPackDirs: typeof setInstalledPackDirs === 'function' ? setInstalledPackDirs : null,
+      setStrictInstalledPackDirs: typeof setStrictInstalledPackDirs === 'function' ? setStrictInstalledPackDirs : null,
+      setLocalImportedPackDirs: typeof setLocalImportedPackDirs === 'function' ? setLocalImportedPackDirs : null,
       markPackInstalled: typeof markPackInstalled === 'function' ? markPackInstalled : null,
       registerModularShellCatalog: typeof registerModularShellCatalog === 'function' ? registerModularShellCatalog : null
     }
@@ -229,8 +233,9 @@ class GhostShellApp {
         if (typeof window.ghostShellApi.getAvailableCharacters === 'function') {
           try {
             const avail = await window.ghostShellApi.getAvailableCharacters();
-            if (avail && Array.isArray(avail.available) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
-              AppDataModule.setAvailableAssetDirs(avail.available);
+            const availDirs = Array.isArray(avail) ? avail : (avail && Array.isArray(avail.available) ? avail.available : null);
+            if (availDirs && typeof AppDataModule.setAvailableAssetDirs === 'function') {
+              AppDataModule.setAvailableAssetDirs(availDirs);
             }
           } catch (_) {}
         }
@@ -241,11 +246,19 @@ class GhostShellApp {
               if (Array.isArray(modRes.availableDirs) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
                 AppDataModule.setAvailableAssetDirs(modRes.availableDirs);
               }
-              if (Array.isArray(modRes.installedDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
-                AppDataModule.setInstalledPackDirs(modRes.installedDirs);
+              if (Array.isArray(modRes.localImportedPackDirs) && typeof AppDataModule.setLocalImportedPackDirs === 'function') {
+                AppDataModule.setLocalImportedPackDirs(modRes.localImportedPackDirs);
               }
-              if (Array.isArray(modRes.modules) && typeof AppDataModule.registerModularShellCatalog === 'function') {
-                AppDataModule.registerModularShellCatalog(modRes.modules);
+              if (Array.isArray(modRes.strictInstalledPackDirs) && typeof AppDataModule.setStrictInstalledPackDirs === 'function') {
+                AppDataModule.setStrictInstalledPackDirs(modRes.strictInstalledPackDirs);
+              }
+              const instDirs = modRes.installedPackDirs || modRes.installedDirs;
+              if (Array.isArray(instDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
+                AppDataModule.setInstalledPackDirs(instDirs);
+              }
+              const modsList = modRes.shells || modRes.modules;
+              if (Array.isArray(modsList) && typeof AppDataModule.registerModularShellCatalog === 'function') {
+                AppDataModule.registerModularShellCatalog(modsList);
               }
               if (AppDataModule.ALL_COMPANIONS && AppDataModule.ALL_COMPANIONS.length) {
                 this.companions = AppDataModule.ALL_COMPANIONS;
@@ -412,7 +425,14 @@ class GhostShellApp {
   }
 
   cycleShell(direction) {
-    const list = (typeof ALL_COMPANIONS !== 'undefined' && ALL_COMPANIONS.length) ? ALL_COMPANIONS : COMPANIONS;
+    const isLive = typeof window !== 'undefined' && !window.__TEST_MODE__;
+    const rawList = (typeof ALL_COMPANIONS !== 'undefined' && ALL_COMPANIONS.length)
+      ? ALL_COMPANIONS
+      : ((AppDataModule.ALL_COMPANIONS && AppDataModule.ALL_COMPANIONS.length) ? AppDataModule.ALL_COMPANIONS : AppDataModule.COMPANIONS);
+    const availList = (isLive && typeof AppDataModule.getAvailableCompanions === 'function')
+      ? AppDataModule.getAvailableCompanions(rawList)
+      : rawList;
+    const list = (availList && availList.length) ? availList : rawList;
     const idx = list.findIndex(s => s.id === this.currentShellId);
     if (idx === -1) {
       this.selectShell(list[0].id);
@@ -448,15 +468,22 @@ class GhostShellApp {
         return { ok: false, error: 'Module installer IPC unavailable' };
       }
       const res = await window.ghostShellApi.installShellModule(slug);
-      if (res && res.ok) {
+      if (res && (res.ok || res.success)) {
         if (typeof AppDataModule.markPackInstalled === 'function') {
           AppDataModule.markPackInstalled(slug);
         }
         if (Array.isArray(res.availableDirs) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
           AppDataModule.setAvailableAssetDirs(res.availableDirs);
         }
-        if (Array.isArray(res.installedDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
-          AppDataModule.setInstalledPackDirs(res.installedDirs);
+        if (Array.isArray(res.localImportedPackDirs) && typeof AppDataModule.setLocalImportedPackDirs === 'function') {
+          AppDataModule.setLocalImportedPackDirs(res.localImportedPackDirs);
+        }
+        if (Array.isArray(res.strictInstalledPackDirs) && typeof AppDataModule.setStrictInstalledPackDirs === 'function') {
+          AppDataModule.setStrictInstalledPackDirs(res.strictInstalledPackDirs);
+        }
+        const instDirs = res.installedPackDirs || res.installedDirs;
+        if (Array.isArray(instDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
+          AppDataModule.setInstalledPackDirs(instDirs);
         }
       }
       return res || { ok: false };
@@ -467,6 +494,7 @@ class GhostShellApp {
       if (this.header) this.header.update();
       if (this.stage) this.stage.update();
       if (this.wardrobe) this.wardrobe.updateGrid();
+      if (this.shelldex && typeof this.shelldex.update === 'function') this.shelldex.update();
     }
   }
 
@@ -477,7 +505,7 @@ class GhostShellApp {
       const availableFn = AppDataModule && AppDataModule.isCompanionAssetAvailable;
       if (targetShell && typeof availableFn === 'function' && !availableFn(targetShell)) {
         const res = await this.downloadAndInstallShell(targetShell);
-        if (!res || !res.ok) return;
+        if (!res || !(res.ok || res.success)) return;
       }
     }
     if (isCurrentlyDeployed) {
@@ -814,8 +842,15 @@ class GhostShellApp {
       if (Array.isArray(msg.availableDirs) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
         AppDataModule.setAvailableAssetDirs(msg.availableDirs);
       }
-      if (Array.isArray(msg.installedDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
-        AppDataModule.setInstalledPackDirs(msg.installedDirs);
+      if (Array.isArray(msg.localImportedPackDirs) && typeof AppDataModule.setLocalImportedPackDirs === 'function') {
+        AppDataModule.setLocalImportedPackDirs(msg.localImportedPackDirs);
+      }
+      if (Array.isArray(msg.strictInstalledPackDirs) && typeof AppDataModule.setStrictInstalledPackDirs === 'function') {
+        AppDataModule.setStrictInstalledPackDirs(msg.strictInstalledPackDirs);
+      }
+      const instDirs = msg.installedPackDirs || msg.installedDirs;
+      if (Array.isArray(instDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
+        AppDataModule.setInstalledPackDirs(instDirs);
       }
       if (msg.slug) {
         const affected = this.companions.find((c) => c.assetDir === msg.slug || c.id === msg.slug);
@@ -824,6 +859,7 @@ class GhostShellApp {
       if (this.header) this.header.update();
       if (this.stage) this.stage.update();
       if (this.wardrobe) this.wardrobe.updateGrid();
+      if (this.shelldex && typeof this.shelldex.update === 'function') this.shelldex.update();
     } else if (msg.type === 'shell-transformed' && msg.fromShellId && msg.toShellId) {
       if (this.deployedShells.has(msg.fromShellId)) {
         this.deployedShells.delete(msg.fromShellId);

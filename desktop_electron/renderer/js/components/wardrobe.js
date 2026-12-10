@@ -27,6 +27,7 @@ const WardrobeDataModule = (typeof ALL_COMPANIONS !== 'undefined' && typeof PAST
       isCompanionAssetAvailable: typeof isCompanionAssetAvailable === 'function' ? isCompanionAssetAvailable : null,
       getAvailableCompanions: typeof getAvailableCompanions === 'function' ? getAvailableCompanions : null,
       setAvailableAssetDirs: typeof setAvailableAssetDirs === 'function' ? setAvailableAssetDirs : null,
+      getShellAssetBasePath: typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : null,
       getShellFeedMeta: typeof getShellFeedMeta === 'function' ? getShellFeedMeta : null,
       getStaticRestSpriteInfo: typeof getStaticRestSpriteInfo === 'function' ? getStaticRestSpriteInfo : null,
       getHoverIdleSpriteInfo: typeof getHoverIdleSpriteInfo === 'function' ? getHoverIdleSpriteInfo : null
@@ -652,18 +653,44 @@ class WardrobeComponent {
     });
   }
 
+  _getAllCompanions() {
+    const raw = (this.app && Array.isArray(this.app.companions) && this.app.companions.length)
+      ? this.app.companions
+      : ((typeof window !== 'undefined' && Array.isArray(window.ALL_COMPANIONS) && window.ALL_COMPANIONS.length)
+          ? window.ALL_COMPANIONS
+          : (WardrobeDataModule.ALL_COMPANIONS || WardrobeDataModule.COMPANIONS || WARDROBE_COMPANIONS));
+    const pinnedItems = raw.filter(s => s && PINNED_IDS.includes(s.id));
+    const unpinnedItems = raw.filter(s => s && !PINNED_IDS.includes(s.id));
+    return [...pinnedItems, ...unpinnedItems];
+  }
+
+  _matchesCategoryFilter(shellCat, filterCat) {
+    if (filterCat === 'All') return true;
+    const cat = String(shellCat || '').trim();
+    if (cat === filterCat) return true;
+    const aliases = {
+      'Straw Hat Pirates': ['Straw Hat Pirates', 'Adventures'],
+      'Anime Legends': ['Anime Legends', 'Magic & Academy', 'Legends & Knights', 'Cosmic & Mythic'],
+      'Mascots & Cyber': ['Mascots & Cyber', 'Tech & City', 'Cyber & SciFi', 'Mecha & Pilots', 'Tech & Brawlers', 'Tech & Tactical', 'Arcane & Piltover', 'Arcane'],
+      'Chibi & Idol': ['Chibi & Idol', 'Chibi & Mascots'],
+      'Procedural Vector': ['Procedural Vector']
+    };
+    return Array.isArray(aliases[filterCat]) && aliases[filterCat].includes(cat);
+  }
+
   getFilteredCompanions() {
     const isLiveBrowserWindow = Boolean(
       this.filterAvailableOnly ||
       (typeof window !== 'undefined' && window.location && (window.location.protocol === 'file:' || window.location.protocol === 'http:') && !window.__TEST_MODE__)
     );
     const isAvailFn = WardrobeDataModule.isCompanionAssetAvailable || ((typeof isCompanionAssetAvailable === 'function') ? isCompanionAssetAvailable : null);
+    const baseAll = this._getAllCompanions();
     const activeBasePool = (isLiveBrowserWindow && isAvailFn)
-      ? WARDROBE_COMPANIONS.filter(s => isAvailFn(s) || Boolean(s.isModularPack) || (this.app && (s.id === this.app.currentShellId || (typeof this.app.isShellDeployed === 'function' && this.app.isShellDeployed(s.id)))))
-      : WARDROBE_COMPANIONS;
+      ? baseAll.filter(s => isAvailFn(s) || Boolean(s.isModularPack) || (this.app && (s.id === this.app.currentShellId || (typeof this.app.isShellDeployed === 'function' && this.app.isShellDeployed(s.id)))))
+      : baseAll;
 
     const filtered = activeBasePool.filter(shell => {
-      const matchesCat = this.activeCategory === 'All' || shell.category === this.activeCategory;
+      const matchesCat = this._matchesCategoryFilter(shell.category, this.activeCategory);
       const q = this.searchQuery;
       const matchesQuery = !q ||
         shell.name.toLowerCase().includes(q) ||
@@ -755,14 +782,18 @@ class WardrobeComponent {
                 ? 'sprite-strip-10fps'
                 : (idleSprite.is8FpsStrip ? 'sprite-strip-8fps' : '')));
 
-      const cleanDefaultTitle = formatCleanShellTitle(shell, WARDROBE_COMPANIONS);
+      const allLiveShells = this._getAllCompanions();
+      const cleanDefaultTitle = formatCleanShellTitle(shell, allLiveShells);
       const cardTitleName = (this.app && this.app.cardStore && typeof this.app.cardStore.getCard === 'function')
         ? (this.app.cardStore.getCard(shell).isCustomized ? this.app.cardStore.getCard(shell).displayName : cleanDefaultTitle)
         : cleanDefaultTitle;
       const signatureAura = resolveShellSignatureAura(shell, isShellLit);
-      const fallbackPreviewUrl = shell.isModularPack
-        ? `../../assets/store_previews/${shell.storeSlug || shell.assetDir}/idle.gif`
-        : `../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif`;
+      const getBaseFn = WardrobeDataModule.getShellAssetBasePath || (typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : null);
+      const fallbackPreviewUrl = (isInstalled && getBaseFn)
+        ? `${getBaseFn(shell)}/idle.gif`
+        : (shell.isModularPack
+          ? `../../assets/store_previews/${shell.storeSlug || shell.assetDir}/idle.gif`
+          : `../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif`);
 
       return `
         <div
@@ -875,7 +906,7 @@ class WardrobeComponent {
         if (this.app && typeof this.app.openCharacterCard === 'function') {
           this.app.openCharacterCard(shellId);
         } else {
-          const shell = WARDROBE_COMPANIONS.find(s => s.id === shellId);
+          const shell = this._getAllCompanions().find(s => s.id === shellId);
           if (shell && this.dossierModal) this.dossierModal.show(shell);
         }
       });
@@ -884,7 +915,7 @@ class WardrobeComponent {
         e.preventDefault();
         e.stopPropagation();
         const shellId = card.getAttribute('data-shell-id');
-        const shell = WARDROBE_COMPANIONS.find(s => s.id === shellId);
+        const shell = this._getAllCompanions().find(s => s.id === shellId);
         if (shell && this.app && this.app.contextMenu) {
           this.app.contextMenu.show(e.clientX, e.clientY, shell);
         }
@@ -896,7 +927,7 @@ class WardrobeComponent {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const shellId = btn.getAttribute('data-action-shell-id');
-        const shell = WARDROBE_COMPANIONS.find(s => s.id === shellId);
+        const shell = this._getAllCompanions().find(s => s.id === shellId);
         if (btn.classList.contains('download-pack-btn') && this.app && typeof this.app.downloadAndInstallShell === 'function') {
           this.app.downloadAndInstallShell(shell || shellId);
           return;
@@ -915,7 +946,7 @@ class WardrobeComponent {
         if (this.app && typeof this.app.openCharacterCard === 'function') {
           this.app.openCharacterCard(shellId);
         } else {
-          const shell = WARDROBE_COMPANIONS.find(s => s.id === shellId);
+          const shell = this._getAllCompanions().find(s => s.id === shellId);
           if (shell && this.dossierModal) this.dossierModal.show(shell);
         }
       });

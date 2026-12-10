@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 49,
+  "count": 51,
   "repository": "https://github.com/Set0ri/GhostShell-shell-packs",
   "shells": [
     {
@@ -487,6 +487,28 @@
       "downloadUrl": "https://raw.githubusercontent.com/Set0ri/GhostShell-shell-packs/main/zips/limitless_sorcerer.zip"
     },
     {
+      "slug": "live_skater",
+      "id": "live_skater_shimeji",
+      "name": "Live Skater",
+      "shortName": "Live Skater",
+      "archetype": "CHIBI_CELEBRATOR",
+      "category": "Mascots & Cyber",
+      "palette": {
+        "bg": "#ECFDF5",
+        "accent": "#6EE7B7",
+        "text": "#065F46"
+      },
+      "specialActionName": "Live Routine",
+      "quote": "Live and responsive on your screen!",
+      "bio": "Interactive responsive skater reacting to clicks with agile spins.",
+      "fps": 24,
+      "bundled": true,
+      "zipFile": "",
+      "sha256": "",
+      "sizeBytes": 0,
+      "downloadUrl": ""
+    },
+    {
       "slug": "loose_cannon",
       "id": "loose_cannon_shimeji",
       "name": "Loose Cannon",
@@ -611,6 +633,28 @@
       "sha256": "e73cae6d19f410e080216331554e3a22a35b713b16c145df94ac0d01ae30e9e5",
       "sizeBytes": 28902911,
       "downloadUrl": "https://raw.githubusercontent.com/Set0ri/GhostShell-shell-packs/main/zips/plugsuit_pilot_zero.zip"
+    },
+    {
+      "slug": "portrait_skater",
+      "id": "portrait_skater_shimeji",
+      "name": "Portrait Skater",
+      "shortName": "Portrait Skater",
+      "archetype": "CHIBI_CELEBRATOR",
+      "category": "Mascots & Cyber",
+      "palette": {
+        "bg": "#ECFDF5",
+        "accent": "#6EE7B7",
+        "text": "#065F46"
+      },
+      "specialActionName": "Portrait Glance",
+      "quote": "Display-ready with crisp companion poise.",
+      "bio": "Vertical portrait edition optimized for side-docked cards and mobile screens.",
+      "fps": 24,
+      "bundled": true,
+      "zipFile": "",
+      "sha256": "",
+      "sizeBytes": 0,
+      "downloadUrl": ""
     },
     {
       "slug": "prism_netrunner",

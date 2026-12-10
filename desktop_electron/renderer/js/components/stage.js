@@ -715,8 +715,7 @@ class StageComponent {
 
   _getSafeFallbackAvatar(shell) {
     if (shell && shell.assetDir) {
-      const physDir = this._resolveDir(shell.assetDir);
-      return `../../assets/characters/${physDir}/idle.gif`;
+      return `${this._resolveAssetBasePath(shell)}/idle.gif`;
     }
     return (shell && shell.avatar) || '../../assets/characters/ghostshell/preview.png';
   }
@@ -846,8 +845,7 @@ class StageComponent {
           const fallback = this._getSafeFallbackAvatar(shell);
           return { url: fallback, is24FpsStrip: false, is12FpsStrip: false };
         }
-        const physDir = this._resolveDir(shell.assetDir);
-        const dir = `../../assets/characters/${physDir}`;
+        const dir = this._resolveAssetBasePath(shell);
         const usesStrips = (typeof uses24FpsSpriteStrips !== 'undefined')
           ? uses24FpsSpriteStrips(shell.assetDir)
           : (typeof require !== 'undefined' && typeof require('../data.js').uses24FpsSpriteStrips === 'function'

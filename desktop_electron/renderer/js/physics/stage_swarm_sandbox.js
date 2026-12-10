@@ -199,6 +199,10 @@ class StageSwarmSandbox {
     }
     const dir = (actor.shell && actor.shell.assetDir) || 'luffy';
     const dataMod = (typeof window === 'undefined' && typeof require === 'function') ? require('../data.js') : null;
+    const getBaseFn = (typeof window !== 'undefined' && typeof window.getShellAssetBasePath === 'function')
+      ? window.getShellAssetBasePath
+      : (dataMod && typeof dataMod.getShellAssetBasePath === 'function' ? dataMod.getShellAssetBasePath : null);
+    const basePath = getBaseFn ? getBaseFn(actor.shell || dir) : `../../assets/characters/${dir}`;
     const is24Fn = (typeof window !== 'undefined' && typeof window.uses24FpsSpriteStrips === 'function')
       ? window.uses24FpsSpriteStrips
       : (dataMod && typeof dataMod.uses24FpsSpriteStrips === 'function' ? dataMod.uses24FpsSpriteStrips : null);
@@ -214,7 +218,7 @@ class StageSwarmSandbox {
     if (is24 || is12) {
       const stripFps = getFpsFn ? getFpsFn(actor.shell || dir, mapped) : (is12 ? 12 : 24);
       return {
-        url: `../../assets/characters/${dir}/sheets/${mapped}_strip.png`,
+        url: `${basePath}/sheets/${mapped}_strip.png`,
         stripFps,
         is24FpsStrip: stripFps === 24,
         is12FpsStrip: stripFps === 12,
@@ -232,7 +236,7 @@ class StageSwarmSandbox {
       cheer: 'cheer.gif'
     };
     return {
-      url: `../../assets/characters/${dir}/${gifMap[mapped] || 'idle.gif'}`,
+      url: `${basePath}/${gifMap[mapped] || 'idle.gif'}`,
       stripFps: 0,
       is24FpsStrip: false,
       is12FpsStrip: false,
@@ -352,7 +356,12 @@ class StageSwarmSandbox {
           if (ticker && actor.imgEl) ticker.releaseElement(actor.imgEl);
         }
         if (actor.imgEl) {
-          actor.imgEl.src = `../../assets/characters/${dir}/idle.gif`;
+          const dataMod = (typeof window === 'undefined' && typeof require === 'function') ? require('../data.js') : null;
+          const getBaseFn = (typeof window !== 'undefined' && typeof window.getShellAssetBasePath === 'function')
+            ? window.getShellAssetBasePath
+            : (dataMod && typeof dataMod.getShellAssetBasePath === 'function' ? dataMod.getShellAssetBasePath : null);
+          const basePath = getBaseFn ? getBaseFn(actor.shell || dir) : `../../assets/characters/${dir}`;
+          actor.imgEl.src = `${basePath}/idle.gif`;
         }
       };
     }

@@ -159,10 +159,33 @@ function getShellListFromRuntime(app) {
 }
 
 function getHoverIdleFallbackUrl(shell) {
+  const getBaseFn = (typeof window !== 'undefined' && typeof window.getShellAssetBasePath === 'function')
+    ? window.getShellAssetBasePath
+    : ((typeof require !== 'undefined') ? (() => { try { return require('../data.js').getShellAssetBasePath; } catch (_) { return null; } })() : null);
+  const isAvailFn = (typeof window !== 'undefined' && typeof window.isCompanionAssetAvailable === 'function')
+    ? window.isCompanionAssetAvailable
+    : ((typeof require !== 'undefined') ? (() => { try { return require('../data.js').isCompanionAssetAvailable; } catch (_) { return null; } })() : null);
+  if (shell && getBaseFn && (!isAvailFn || isAvailFn(shell))) {
+    return `${getBaseFn(shell)}/idle.gif`;
+  }
   const dir = (shell && shell.assetDir) || 'ghostshell';
   return shell && shell.isModularPack
     ? `../../assets/store_previews/${shell.storeSlug || dir}/idle.gif`
     : `../../assets/characters/${dir}/idle.gif`;
+}
+
+function matchesShelldexCategory(shellCategory, filterCategory) {
+  if (filterCategory === 'All') return true;
+  const cat = String(shellCategory || '').trim();
+  if (cat === filterCategory) return true;
+  const aliases = {
+    'GhostShell Core': ['GhostShell Core'],
+    'Anime Legends': ['Anime Legends', 'Straw Hat Pirates', 'Adventures', 'Magic & Academy', 'Legends & Knights', 'Cosmic & Mythic'],
+    'Mascots & Cyber': ['Mascots & Cyber', 'Tech & City', 'Cyber & SciFi', 'Mecha & Pilots', 'Tech & Brawlers', 'Tech & Tactical', 'Arcane & Piltover', 'Arcane'],
+    'Chibi & Idol': ['Chibi & Idol', 'Chibi & Mascots'],
+    'Procedural Vector': ['Procedural Vector'],
+  };
+  return Array.isArray(aliases[filterCategory]) && aliases[filterCategory].includes(cat);
 }
 
 class ShelldexComponent {
@@ -722,7 +745,7 @@ class ShelldexComponent {
   _renderDexView(allShells, pendingEggs) {
     const q = this.searchQuery.trim().toLowerCase();
     const filtered = allShells.filter((shell) => {
-      const catOk = this.activeCategory === 'All' || shell.category === this.activeCategory;
+      const catOk = matchesShelldexCategory(shell.category, this.activeCategory);
       const qOk = !q ||
         (shell.name || '').toLowerCase().includes(q) ||
         (shell.shortName || '').toLowerCase().includes(q) ||
@@ -761,6 +784,7 @@ class ShelldexComponent {
       const dexNum = String(idx + 1).padStart(3, '0');
       const rest = this._resolveRestSprite(shell);
       const idle = this._resolveIdleSprite(shell);
+      const fallbackUrl = getHoverIdleFallbackUrl(shell);
       const stripClass = this._stripClassForInfo(idle);
       const isSelected = shell.id === selected.id;
       const isDeployed = this.app && typeof this.app.isShellDeployed === 'function'
@@ -781,6 +805,7 @@ class ShelldexComponent {
             <img
               class="dex-rest-img"
               src="${rest.url}"
+              data-fallback-src="${escapeHtml(fallbackUrl)}"
               data-needs-freeze="${rest.needsCanvasFreeze ? 'true' : 'false'}"
               alt="${escapeHtml(shell.shortName || shell.name)}"
               loading="lazy"
@@ -788,6 +813,7 @@ class ShelldexComponent {
             <img
               class="dex-hover-img ${stripClass}"
               src="${idle.url}"
+              data-fallback-src="${escapeHtml(fallbackUrl)}"
               alt="${escapeHtml(shell.shortName || shell.name)} idle"
               loading="lazy"
             />
@@ -840,6 +866,7 @@ class ShelldexComponent {
             <img
               class="shelldex-inspector-sprite ${selectedStripClass}"
               src="${selectedIdle.url}"
+              data-fallback-src="${escapeHtml(getHoverIdleFallbackUrl(selected))}"
               alt="${escapeHtml(selected.name)}"
             />
           </div>

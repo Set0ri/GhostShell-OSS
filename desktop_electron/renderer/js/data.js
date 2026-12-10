@@ -1031,29 +1031,93 @@ const AVAILABLE_ASSET_DIRS = new Set((() => {
   return Array.from(SHIPPED_CORE_ASSET_DIRS);
 })());
 
-const INSTALLED_PACK_DIRS = new Set((() => {
-  if (typeof require === 'function' && typeof __dirname === 'string') {
+const INSTALLED_PACK_DIRS = new Set();
+const STRICT_INSTALLED_PACK_DIRS = new Set();
+const LOCAL_IMPORTED_PACK_DIRS = new Set();
+const PACK_CAPABILITIES = new Map();
+
+function _readPngDimsNode(fs, filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return null;
+    const fd = fs.openSync(filePath, 'r');
     try {
-      const fs = require('fs');
-      const path = require('path');
-      const repoRoot = path.join(__dirname, '..', '..', '..');
-      const found = new Set();
-      for (const rel of ['packs/installed', 'packs/local_imported']) {
-        const root = path.join(repoRoot, rel);
-        if (fs.existsSync(root)) {
-          for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
-            if (entry.isDirectory()) found.add(entry.name.toLowerCase());
+      const buf = Buffer.alloc(24);
+      const n = fs.readSync(fd, buf, 0, 24, 0);
+      if (n < 24 || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4E || buf[3] !== 0x47) return null;
+      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch (_) {
+    return null;
+  }
+}
+
+function _inspectPackCapsNode(fs, path, packDir) {
+  if (!packDir || !fs.existsSync(packDir)) return null;
+  const idleStripPath = path.join(packDir, 'sheets', 'idle_strip.png');
+  const walkStripPath = path.join(packDir, 'sheets', 'walk_strip.png');
+  const hasIdleStrip = fs.existsSync(idleStripPath);
+  const hasWalkStrip = fs.existsSync(walkStripPath);
+  let stripFrames = 0;
+  if (hasIdleStrip) {
+    const dims = _readPngDimsNode(fs, idleStripPath);
+    if (dims && dims.height > 0 && dims.width >= dims.height) {
+      stripFrames = Math.round(dims.width / dims.height);
+    }
+  }
+  return {
+    hasShime1: fs.existsSync(path.join(packDir, 'shime1.png')),
+    hasIdleStrip,
+    hasWalkStrip,
+    stripFrames,
+    hasLandingGif: fs.existsSync(path.join(packDir, 'landing.gif')),
+    hasClimbGif: fs.existsSync(path.join(packDir, 'climb.gif')),
+    hasCrawlGif: fs.existsSync(path.join(packDir, 'crawl.gif')),
+    hasSleepGif: fs.existsSync(path.join(packDir, 'sleep.gif')),
+    hasBalloonGif: fs.existsSync(path.join(packDir, 'balloon.gif')),
+    hasSpecialGif: fs.existsSync(path.join(packDir, 'special.gif'))
+  };
+}
+
+if (typeof require === 'function' && typeof __dirname === 'string') {
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const repoRoot = path.join(__dirname, '..', '..', '..');
+    const strictRoot = path.join(repoRoot, 'packs', 'installed');
+    const localRoot = path.join(repoRoot, 'packs', 'local_imported');
+    if (fs.existsSync(strictRoot)) {
+      for (const entry of fs.readdirSync(strictRoot, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          const slug = entry.name.toLowerCase();
+          STRICT_INSTALLED_PACK_DIRS.add(slug);
+          INSTALLED_PACK_DIRS.add(slug);
+          const caps = _inspectPackCapsNode(fs, path, path.join(strictRoot, entry.name));
+          if (caps) PACK_CAPABILITIES.set(slug, caps);
+        }
+      }
+    }
+    if (fs.existsSync(localRoot)) {
+      for (const entry of fs.readdirSync(localRoot, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          const slug = entry.name.toLowerCase();
+          LOCAL_IMPORTED_PACK_DIRS.add(slug);
+          INSTALLED_PACK_DIRS.add(slug);
+          if (!PACK_CAPABILITIES.has(slug)) {
+            const caps = _inspectPackCapsNode(fs, path, path.join(localRoot, entry.name));
+            if (caps) PACK_CAPABILITIES.set(slug, caps);
           }
         }
       }
-      return Array.from(found);
-    } catch (_) {}
-  }
-  return [];
-})());
+    }
+  } catch (_) {}
+}
 
 function setInstalledPackDirs(dirs) {
   INSTALLED_PACK_DIRS.clear();
+  for (const d of STRICT_INSTALLED_PACK_DIRS) INSTALLED_PACK_DIRS.add(d);
+  for (const d of LOCAL_IMPORTED_PACK_DIRS) INSTALLED_PACK_DIRS.add(d);
   if (Array.isArray(dirs)) {
     for (const raw of dirs) {
       const d = String(raw || '').trim().toLowerCase();
@@ -1065,9 +1129,38 @@ function setInstalledPackDirs(dirs) {
   }
 }
 
+function setStrictInstalledPackDirs(dirs) {
+  STRICT_INSTALLED_PACK_DIRS.clear();
+  if (Array.isArray(dirs)) {
+    for (const raw of dirs) {
+      const d = String(raw || '').trim().toLowerCase();
+      if (d) {
+        STRICT_INSTALLED_PACK_DIRS.add(d);
+        INSTALLED_PACK_DIRS.add(d);
+        AVAILABLE_ASSET_DIRS.add(d);
+      }
+    }
+  }
+}
+
+function setLocalImportedPackDirs(dirs) {
+  LOCAL_IMPORTED_PACK_DIRS.clear();
+  if (Array.isArray(dirs)) {
+    for (const raw of dirs) {
+      const d = String(raw || '').trim().toLowerCase();
+      if (d) {
+        LOCAL_IMPORTED_PACK_DIRS.add(d);
+        INSTALLED_PACK_DIRS.add(d);
+        AVAILABLE_ASSET_DIRS.add(d);
+      }
+    }
+  }
+}
+
 function markPackInstalled(slug) {
   const d = String(slug || '').trim().toLowerCase();
   if (!d) return;
+  STRICT_INSTALLED_PACK_DIRS.add(d);
   INSTALLED_PACK_DIRS.add(d);
   AVAILABLE_ASSET_DIRS.add(d);
 }
@@ -1076,11 +1169,18 @@ function getShellAssetBasePath(shellOrDir) {
   const isObj = shellOrDir && typeof shellOrDir === 'object';
   const rawDir = isObj ? (shellOrDir.storeSlug || shellOrDir.assetDir || '') : String(shellOrDir || '');
   const normDir = resolvePhysicalCharDir(rawDir);
-  if (normDir && INSTALLED_PACK_DIRS.has(normDir)) {
-    return `../../packs/installed/${normDir}`;
-  }
-  if (rawDir && INSTALLED_PACK_DIRS.has(String(rawDir).toLowerCase())) {
-    return `../../packs/installed/${String(rawDir).toLowerCase()}`;
+  const rawLower = String(rawDir || '').trim().toLowerCase();
+  const cand = (normDir && INSTALLED_PACK_DIRS.has(normDir))
+    ? normDir
+    : (rawLower && INSTALLED_PACK_DIRS.has(rawLower) ? rawLower : '');
+  if (cand) {
+    if (STRICT_INSTALLED_PACK_DIRS.has(cand)) {
+      return `../../packs/installed/${cand}`;
+    }
+    if (LOCAL_IMPORTED_PACK_DIRS.has(cand)) {
+      return `../../packs/local_imported/${cand}`;
+    }
+    return `../../packs/installed/${cand}`;
   }
   if (isObj && shellOrDir.isModularPack && !isCompanionAssetAvailable(shellOrDir)) {
     const slug = String(shellOrDir.storeSlug || normDir || 'ghostshell').toLowerCase();
@@ -1089,6 +1189,8 @@ function getShellAssetBasePath(shellOrDir) {
   return `../../assets/characters/${normDir || 'ghostshell'}`;
 }
 
+const FEED_ANCHOR_EPOCH_MS = Date.UTC(2026, 10, 3, 12, 0, 0);
+
 function registerModularShellCatalog(shells) {
   if (!Array.isArray(shells) || shells.length === 0) return 0;
   let added = 0;
@@ -1096,11 +1198,25 @@ function registerModularShellCatalog(shells) {
     if (!mod || !mod.slug) continue;
     const slug = String(mod.slug).trim().toLowerCase();
     const id = mod.id || `${slug}_shimeji`;
+    const isLocalSource = mod.packSource === 'local_imported' || (typeof mod.assetBasePath === 'string' && mod.assetBasePath.startsWith('../../packs/local_imported/'));
+    const isStrictSource = mod.packSource === 'installed' || (typeof mod.assetBasePath === 'string' && mod.assetBasePath.startsWith('../../packs/installed/'));
+    if (isLocalSource) {
+      LOCAL_IMPORTED_PACK_DIRS.add(slug);
+      INSTALLED_PACK_DIRS.add(slug);
+      AVAILABLE_ASSET_DIRS.add(slug);
+    } else if (isStrictSource) {
+      markPackInstalled(slug);
+    } else if (mod.installed && !LOCAL_IMPORTED_PACK_DIRS.has(slug)) {
+      markPackInstalled(slug);
+    }
+    if (mod.capabilities && typeof mod.capabilities === 'object') {
+      PACK_CAPABILITIES.set(slug, mod.capabilities);
+    }
     const isInstalled = Boolean(mod.installed || INSTALLED_PACK_DIRS.has(slug));
-    if (isInstalled) markPackInstalled(slug);
-    const baseAvatar = isInstalled
-      ? `../../packs/installed/${slug}/idle.gif`
-      : `../../assets/store_previews/${slug}/idle.gif`;
+    const resolvedBase = isInstalled
+      ? getShellAssetBasePath({ storeSlug: slug, assetDir: slug, isModularPack: true })
+      : `../../assets/store_previews/${slug}`;
+    const baseAvatar = `${resolvedBase}/idle.gif`;
     if (mod.palette && mod.palette.bg) {
       PASTEL_CARD_THEMES[id] = {
         bg: mod.palette.bg,
@@ -1112,6 +1228,8 @@ function registerModularShellCatalog(shells) {
     if (existing) {
       existing.isModularPack = true;
       existing.storeSlug = slug;
+      existing.packSource = mod.packSource || existing.packSource || (LOCAL_IMPORTED_PACK_DIRS.has(slug) ? 'local_imported' : (STRICT_INSTALLED_PACK_DIRS.has(slug) ? 'installed' : null));
+      if (mod.capabilities) existing.capabilities = mod.capabilities;
       existing.downloadUrl = mod.downloadUrl || existing.downloadUrl;
       existing.sha256 = mod.sha256 || existing.sha256;
       existing.sizeBytes = mod.sizeBytes || existing.sizeBytes;
@@ -1129,6 +1247,8 @@ function registerModularShellCatalog(shells) {
       special_action_name: mod.specialActionName || 'Special',
       assetDir: slug,
       storeSlug: slug,
+      packSource: mod.packSource || (LOCAL_IMPORTED_PACK_DIRS.has(slug) ? 'local_imported' : (STRICT_INSTALLED_PACK_DIRS.has(slug) ? 'installed' : null)),
+      capabilities: mod.capabilities || PACK_CAPABILITIES.get(slug) || null,
       fps: mod.fps || 24,
       isModularPack: true,
       downloadUrl: mod.downloadUrl || '',
@@ -1148,11 +1268,30 @@ if (typeof require === 'function' && typeof __dirname === 'string') {
   try {
     const fs = require('fs');
     const path = require('path');
-    const regPath = path.join(__dirname, '..', '..', '..', 'assets', 'store_previews', 'registry.json');
-    if (fs.existsSync(regPath)) {
-      const reg = JSON.parse(fs.readFileSync(regPath, 'utf8'));
-      if (reg && Array.isArray(reg.shells)) {
-        registerModularShellCatalog(reg.shells);
+    const repoRoot = path.join(__dirname, '..', '..', '..');
+    const regCandidates = [
+      path.join(repoRoot, 'packs', 'registry.json'),
+      path.join(repoRoot, 'assets', 'store_previews', 'registry.json')
+    ];
+    for (const regPath of regCandidates) {
+      if (fs.existsSync(regPath)) {
+        const reg = JSON.parse(fs.readFileSync(regPath, 'utf8'));
+        if (reg && Array.isArray(reg.shells)) {
+          const enriched = reg.shells.map(s => {
+            const slug = String(s && s.slug || '').trim().toLowerCase();
+            const packSource = STRICT_INSTALLED_PACK_DIRS.has(slug)
+              ? 'installed'
+              : (LOCAL_IMPORTED_PACK_DIRS.has(slug) ? 'local_imported' : null);
+            return {
+              ...s,
+              installed: Boolean(packSource),
+              packSource,
+              capabilities: PACK_CAPABILITIES.get(slug) || null
+            };
+          });
+          registerModularShellCatalog(enriched);
+          break;
+        }
       }
     }
   } catch (_) {}
@@ -1208,7 +1347,10 @@ function setAvailableAssetDirs(dirs) {
 
 function hasShimeFrames(assetDir) {
   if (!assetDir) return false;
-  return SHIME_FRAME_ASSET_DIRS.has(assetDir) || SHIME_FRAME_ASSET_DIRS.has(resolvePhysicalCharDir(assetDir));
+  const norm = resolvePhysicalCharDir(assetDir);
+  if (SHIME_FRAME_ASSET_DIRS.has(assetDir) || SHIME_FRAME_ASSET_DIRS.has(norm)) return true;
+  const cap = PACK_CAPABILITIES.get(norm) || PACK_CAPABILITIES.get(String(assetDir).toLowerCase());
+  return Boolean(cap && cap.hasShime1);
 }
 
 // Shimeji-frame characters whose Walk/Run play curated walk.gif/run.gif from the
@@ -1221,17 +1363,26 @@ const LOCOMOTION_GIF_ASSET_DIRS = new Set([
 const LOCOMOTION_GIFS = new Set(['walk.gif', 'run.gif']);
 
 function usesLocomotionGif(assetDir, fallbackGif) {
-  return Boolean(assetDir && (LOCOMOTION_GIF_ASSET_DIRS.has(assetDir) || LOCOMOTION_GIF_ASSET_DIRS.has(resolvePhysicalCharDir(assetDir))) && LOCOMOTION_GIFS.has(fallbackGif));
+  if (!assetDir || !LOCOMOTION_GIFS.has(fallbackGif)) return false;
+  const norm = resolvePhysicalCharDir(assetDir);
+  if (LOCOMOTION_GIF_ASSET_DIRS.has(assetDir) || LOCOMOTION_GIF_ASSET_DIRS.has(norm)) return true;
+  const cap = PACK_CAPABILITIES.get(norm) || PACK_CAPABILITIES.get(String(assetDir).toLowerCase());
+  return Boolean(cap);
 }
 
 // True 24fps/12fps/8-12fps companions whose every action (idle, sit, climb, ceiling, jump, dragged, cheer, etc.)
 // ships a dedicated full-sequence GIF and should play those GIFs instead of static shime1..48 PNGs.
 const FULL_24FPS_GIF_ASSET_DIRS = new Set([
-  'cyber_ta', 'starlight_witch', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'cc_24fps', 'draco_24fps', 'ghostshell', 'ghostshell_ghost', 'kallen_24fps', 'knight', 'lucy_24fps', 'lucy_lounge_12fps', 'luffy_24fps', 'luffy_gear5_24fps', 'raven_24fps', 'rei_ayanami_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_lelouch_24fps', 'zero_two_plugsuit_12fps'
+  'cyber_ta', 'starlight_witch', 'antigravity_ta_24fps', 'antigravity_witch_24fps', 'cc_24fps', 'draco_24fps', 'ghostshell', 'ghostshell_ghost', 'kallen_24fps', 'knight', 'lucy_24fps', 'lucy_lounge_12fps', 'luffy_24fps', 'luffy_gear5_24fps', 'raven_24fps', 'rei_ayanami_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_lelouch_24fps', 'zero_two_plugsuit_12fps',
+  'automata_blade', 'carmine_pilot', 'lunar_lounger', 'shadow_wolf', 'steam_brawler', 'steam_bruiser', 'vocal_cyber_idol'
 ]);
 
 function usesFull24FpsGifs(assetDir) {
-  return Boolean(assetDir && (FULL_24FPS_GIF_ASSET_DIRS.has(assetDir) || FULL_24FPS_GIF_ASSET_DIRS.has(resolvePhysicalCharDir(assetDir))));
+  if (!assetDir) return false;
+  const norm = resolvePhysicalCharDir(assetDir);
+  if (FULL_24FPS_GIF_ASSET_DIRS.has(assetDir) || FULL_24FPS_GIF_ASSET_DIRS.has(norm)) return true;
+  const cap = PACK_CAPABILITIES.get(norm) || PACK_CAPABILITIES.get(String(assetDir).toLowerCase());
+  return Boolean(cap && cap.hasIdleStrip && cap.hasWalkStrip && cap.stripFrames === 24);
 }
 
 // Companions whose every action renders directly from lossless PNG sprite strips
@@ -1241,7 +1392,11 @@ const FULL_24FPS_STRIP_ASSET_DIRS = new Set([
 ]);
 
 function uses24FpsSpriteStrips(assetDir) {
-  return Boolean(assetDir && (FULL_24FPS_STRIP_ASSET_DIRS.has(assetDir) || FULL_24FPS_STRIP_ASSET_DIRS.has(resolvePhysicalCharDir(assetDir))));
+  if (!assetDir) return false;
+  const norm = resolvePhysicalCharDir(assetDir);
+  if (FULL_24FPS_STRIP_ASSET_DIRS.has(assetDir) || FULL_24FPS_STRIP_ASSET_DIRS.has(norm)) return true;
+  const cap = PACK_CAPABILITIES.get(norm) || PACK_CAPABILITIES.get(String(assetDir).toLowerCase());
+  return Boolean(cap && cap.hasIdleStrip && cap.hasWalkStrip && cap.stripFrames === 24);
 }
 
 // Companions whose PNG sprite strips are uniform 1x12 @ exact 12.00 FPS (`steps(12, end)` -> 109.090909%).
@@ -1389,8 +1544,7 @@ const SHELL_RELEASE_DAYS_MAP = {
   hot_ta_shimeji: 148
 };
 
-// Fixed anchor timestamp for deterministic unit tests & live UI consistency
-const FEED_ANCHOR_EPOCH_MS = Date.UTC(2026, 10, 3, 12, 0, 0);
+// Fixed anchor timestamp for deterministic unit tests & live UI consistency (defined above registerModularShellCatalog)
 
 function parseDeployCount(raw) {
   if (typeof raw === 'number' && Number.isFinite(raw)) return Math.max(0, Math.round(raw));
@@ -1510,6 +1664,12 @@ function getStaticRestSpriteInfo(shell, assetRoot = ASSET_REL_ROOT) {
   }
   if (dir === 'aria') {
     return { url: `${basePath}/shime1.png`, needsCanvasFreeze: false };
+  }
+  if (shell.isModularPack && isCompanionAssetAvailable(shell)) {
+    if (hasShimeFrames(dir)) {
+      return { url: `${basePath}/shime1.png`, needsCanvasFreeze: false };
+    }
+    return { url: `${basePath}/idle.gif`, needsCanvasFreeze: true };
   }
   const rawAvatar = shell.avatar || `${basePath}/idle.gif`;
   const resolvedUrl = rawAvatar.includes('/') ? rawAvatar : `${basePath}/${rawAvatar}`;
@@ -1634,7 +1794,59 @@ const SHELL_HEAD_TOP_RATIOS = {
   zero_lelouch_24fps: 0.246,
   zero_two_plugsuit_12fps: 0.137,
   zerotwo: 0.102,
-  zoro: 0.066
+  zoro: 0.066,
+  // Modular OSS pack slugs mapped to measured headroom ratios
+  automata_blade: 0.22,
+  bamboo_guardian: 0.125,
+  candy_reindeer: 0.102,
+  carmine_pilot: 0.137,
+  carmine_sweetheart: 0.102,
+  chronobreak_scout: 0.285,
+  cola_cyborg: 0.078,
+  cozy_hoodie_chibi: 0.082,
+  crimson_ace: 0.246,
+  elastic_captain: 0.238,
+  elemental_champion: 0.207,
+  emerald_empress: 0.238,
+  flame_chef: 0.074,
+  flash_goddess: 0.25,
+  flora_archaeologist: 0.078,
+  forest_automaton: 0.109,
+  gilded_stateswoman: 0.285,
+  hex_sheriff: 0.285,
+  horned_darling: 0.102,
+  impact_brawler: 0.277,
+  key_wanderer: 0.109,
+  lavender_fist: 0.074,
+  limitless_sorcerer: 0.113,
+  live_skater: 0.18,
+  loose_cannon: 0.312,
+  lunar_lounger: 0.137,
+  masked_tactician: 0.246,
+  moon_guardian: 0.22,
+  ocean_paladin: 0.074,
+  plugsuit_pilot_zero: 0.238,
+  portrait_skater: 0.18,
+  prism_netrunner: 0.238,
+  rubber_pirate: 0.188,
+  ruby_idol: 0.102,
+  scarlet_duelist: 0.207,
+  serpent_duelist: 0.211,
+  serpent_heiress: 0.203,
+  shadow_mystic: 0.238,
+  shadow_wolf: 0.22,
+  skate_cadet: 0.18,
+  slingshot_inventor: 0.078,
+  soul_bard: 0.082,
+  spatial_surgeon: 0.121,
+  spotlight_dancer: 0.102,
+  steam_brawler: 0.22,
+  steam_bruiser: 0.22,
+  sun_liberator: 0.238,
+  thorn_assassin: 0.238,
+  triple_blade_wanderer: 0.066,
+  vocal_cyber_idol: 0.22,
+  weather_navigator: 0.074
 };
 
 function getShellHeadTopRatio(shellOrId) {
@@ -1748,10 +1960,15 @@ if (typeof module !== 'undefined') {
     SHIPPED_CORE_ASSET_DIRS,
     AVAILABLE_ASSET_DIRS,
     INSTALLED_PACK_DIRS,
+    STRICT_INSTALLED_PACK_DIRS,
+    LOCAL_IMPORTED_PACK_DIRS,
+    PACK_CAPABILITIES,
     isCompanionAssetAvailable,
     getAvailableCompanions,
     setAvailableAssetDirs,
     setInstalledPackDirs,
+    setStrictInstalledPackDirs,
+    setLocalImportedPackDirs,
     markPackInstalled,
     getShellAssetBasePath,
     registerModularShellCatalog,
@@ -1800,10 +2017,15 @@ if (typeof window !== 'undefined') {
   window.SHIPPED_CORE_ASSET_DIRS = SHIPPED_CORE_ASSET_DIRS;
   window.AVAILABLE_ASSET_DIRS = AVAILABLE_ASSET_DIRS;
   window.INSTALLED_PACK_DIRS = INSTALLED_PACK_DIRS;
+  window.STRICT_INSTALLED_PACK_DIRS = STRICT_INSTALLED_PACK_DIRS;
+  window.LOCAL_IMPORTED_PACK_DIRS = LOCAL_IMPORTED_PACK_DIRS;
+  window.PACK_CAPABILITIES = PACK_CAPABILITIES;
   window.isCompanionAssetAvailable = isCompanionAssetAvailable;
   window.getAvailableCompanions = getAvailableCompanions;
   window.setAvailableAssetDirs = setAvailableAssetDirs;
   window.setInstalledPackDirs = setInstalledPackDirs;
+  window.setStrictInstalledPackDirs = setStrictInstalledPackDirs;
+  window.setLocalImportedPackDirs = setLocalImportedPackDirs;
   window.markPackInstalled = markPackInstalled;
   window.getShellAssetBasePath = getShellAssetBasePath;
   window.registerModularShellCatalog = registerModularShellCatalog;

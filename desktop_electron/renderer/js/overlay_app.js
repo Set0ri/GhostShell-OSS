@@ -63,6 +63,18 @@ const setInstalledPackDirsFunc = (typeof setInstalledPackDirs !== 'undefined')
   ? setInstalledPackDirs
   : (typeof require !== 'undefined' ? (require('./data.js').setInstalledPackDirs || (() => {})) : (() => {}));
 
+const setStrictInstalledPackDirsFunc = (typeof setStrictInstalledPackDirs !== 'undefined')
+  ? setStrictInstalledPackDirs
+  : (typeof require !== 'undefined' ? (require('./data.js').setStrictInstalledPackDirs || (() => {})) : (() => {}));
+
+const setLocalImportedPackDirsFunc = (typeof setLocalImportedPackDirs !== 'undefined')
+  ? setLocalImportedPackDirs
+  : (typeof require !== 'undefined' ? (require('./data.js').setLocalImportedPackDirs || (() => {})) : (() => {}));
+
+const PackCapabilitiesMap = (typeof PACK_CAPABILITIES !== 'undefined')
+  ? PACK_CAPABILITIES
+  : (typeof require !== 'undefined' ? (require('./data.js').PACK_CAPABILITIES || new Map()) : new Map());
+
 const setAvailableAssetDirsFunc = (typeof setAvailableAssetDirs !== 'undefined')
   ? setAvailableAssetDirs
   : (typeof require !== 'undefined' ? (require('./data.js').setAvailableAssetDirs || (() => false)) : (() => false));
@@ -820,15 +832,17 @@ class CompanionInstance {
     }
 
     // Discrete multi-pose frame indexing for Shimeji characters with 48 frames
-    const hasClimb = ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
-    const hasCrawl = ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
-    const hasSleep = ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
-    const hasBalloon = ['luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'antigravity', 'law', 'nezuko', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
+    const caps = (this.shell && this.shell.capabilities) || (PackCapabilitiesMap && PackCapabilitiesMap.get(physDir)) || null;
+    const hasClimb = Boolean(caps && caps.hasClimbGif) || ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
+    const hasCrawl = Boolean(caps && caps.hasCrawlGif) || ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
+    const hasSleep = Boolean(caps && caps.hasSleepGif) || ['ghostshell', 'ghostshell_ghost', 'aria', 'brook', 'franky', 'hinata', 'jinbe', 'law', 'menhera', 'nami', 'nezuko', 'robin', 'sanji', 'usopp', 'zoro', 'luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'chopper', 'antigravity', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
+    const hasBalloon = Boolean(caps && caps.hasBalloonGif) || ['luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'starlight_witch', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'raven_24fps', 'lucy_24fps', 'lucy_lounge_12fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'antigravity', 'law', 'nezuko', 'orbi_pink', 'orbi_navy', 'antigravity_ta_24fps', 'cyber_ta', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra'].includes(physDir) || ['antigravity_witch_24fps', 'antigravity_ta_24fps'].includes(this.shell.assetDir);
+    const hasLanding = Boolean(caps && caps.hasLandingGif) || LANDING_GIF_ASSET_DIRS.has(physDir);
     const isFull24Fps = usesFull24FpsGifsFunc(physDir) || usesFull24FpsGifsFunc(this.shell.assetDir);
     const luffyBalloonFall = physDir.startsWith('luffy') || (this.physics && this.physics.currentFallbackGif === 'balloon.gif');
     const usesBalloonOrLandingGif = (
       state === PhysicsState.BALLOON ||
-      (state === PhysicsState.LAND && LANDING_GIF_ASSET_DIRS.has(physDir)) ||
+      (state === PhysicsState.LAND && hasLanding) ||
       (state === PhysicsState.FALL && hasBalloon && luffyBalloonFall && (!this.physics || this.physics.currentFallbackGif !== 'fall.gif'))
     );
     if (!isFull24Fps && state !== PhysicsState.MEAT_FEAST && !usesBalloonOrLandingGif && hasShimeFramesFunc(this.shell.assetDir) && this.physics && this.physics.currentPoseFrame) {
@@ -922,16 +936,68 @@ class CompanionInstance {
           harry: 'expelliarmus.gif',
           kaori: 'koi_blaze.gif',
           korra: 'avatar_state.gif',
-          knight: 'shield_guard.gif'
+          knight: 'shield_guard.gif',
+          // Modular OSS pack slugs mapped to verified special GIFs
+          rubber_pirate: 'meat.gif',
+          triple_blade_wanderer: 'santoryu.gif',
+          weather_navigator: 'clima_tact.gif',
+          flame_chef: 'diable_jambe.gif',
+          candy_reindeer: 'cotton_candy.gif',
+          flora_archaeologist: 'bloom_clutch.gif',
+          cola_cyborg: 'super_pose.gif',
+          soul_bard: 'soul_concert.gif',
+          ocean_paladin: 'fishman_karate.gif',
+          slingshot_inventor: 'kuro_kabuto.gif',
+          spatial_surgeon: 'room_shambles.gif',
+          limitless_sorcerer: 'hollow_purple.gif',
+          horned_darling: 'honey_toast.gif',
+          carmine_sweetheart: 'honey_toast.gif',
+          lavender_fist: 'twin_lion_fists.gif',
+          key_wanderer: 'keyblade.gif',
+          forest_automaton: 'turntable.gif',
+          ruby_idol: 'solo_pose.gif',
+          spotlight_dancer: 'thai_roti.gif',
+          cozy_hoodie_chibi: 'heart_hug.gif',
+          bamboo_guardian: 'exploding_blood.gif',
+          gilded_stateswoman: 'golden_aegis.gif',
+          hex_sheriff: 'hextech_snipe.gif',
+          loose_cannon: 'super_mega_death_rocket.gif',
+          impact_brawler: 'atlas_shockwave.gif',
+          chronobreak_scout: 'special.gif',
+          serpent_heiress: 'serpensortia.gif',
+          serpent_duelist: 'serpensortia.gif',
+          scarlet_duelist: 'expelliarmus.gif',
+          elemental_champion: 'avatar_state.gif',
+          elastic_captain: 'gear_5_transform.gif',
+          sun_liberator: 'bajrang_dawn_punch.gif',
+          plugsuit_pilot_zero: 'eva_entry_plug_boarding.gif',
+          thorn_assassin: 'thorn_princess_stiletto_dance.gif',
+          shadow_mystic: 'azarath_soul_levitate.gif',
+          prism_netrunner: 'lunar_moon_gaze.gif',
+          lunar_lounger: 'lunar_moon_gaze.gif',
+          crimson_ace: 'guren_cockpit_boarding.gif',
+          emerald_empress: 'cheese_kun_cuddle.gif',
+          masked_tactician: 'geass_absolute_command.gif',
+          flash_goddess: 'shunko_raijin_aura.gif',
+          carmine_pilot: 'strelizia_stampede_awakening.gif',
+          automata_blade: 'special.gif',
+          moon_guardian: 'special.gif',
+          shadow_wolf: 'special.gif',
+          steam_brawler: 'special.gif',
+          steam_bruiser: 'special.gif',
+          vocal_cyber_idol: 'special.gif',
+          skate_cadet: 'cheer.gif',
+          live_skater: 'soda_chug.gif',
+          portrait_skater: 'wink_peace.gif'
         };
         if (
-          (this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps') &&
+          (this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps' || this.shell.assetDir === 'plugsuit_pilot_zero' || this.shell.assetDir === 'thorn_assassin' || this.shell.assetDir === 'flash_goddess' || this.shell.assetDir === 'carmine_pilot' || this.shell.assetDir === 'shadow_mystic' || this.shell.assetDir === 'prism_netrunner' || this.shell.assetDir === 'lunar_lounger' || this.shell.assetDir === 'crimson_ace' || this.shell.assetDir === 'emerald_empress' || this.shell.assetDir === 'masked_tactician') &&
           this.physics &&
           (this.physics.currentFallbackGif === 'meat_feast.gif' || this.physics.currentFallbackGif === 'meat.gif')
         ) {
           return this._toStripUrlIfEnabled(`${dir}/${this.physics.currentFallbackGif}`);
         }
-        const specialGif = specialMap[this.shell.assetDir] || 'cheer.gif';
+        const specialGif = specialMap[this.shell.assetDir] || specialMap[physDir] || 'cheer.gif';
         return this._toStripUrlIfEnabled(`${dir}/${specialGif}`);
       }
       case PhysicsState.CHEER:
@@ -951,7 +1017,7 @@ class CompanionInstance {
       case PhysicsState.SLEEPING:
         return this._toStripUrlIfEnabled(hasSleep ? `${dir}/sleep.gif` : `${dir}/sit.gif`);
       case PhysicsState.LAND:
-        return this._toStripUrlIfEnabled(LANDING_GIF_ASSET_DIRS.has(physDir)
+        return this._toStripUrlIfEnabled(hasLanding
           ? `${dir}/landing.gif`
           : (physDir === 'ghostshell' ? `${dir}/shime18.png` : `${dir}/idle.gif`));
       case PhysicsState.IDLE:
@@ -990,7 +1056,7 @@ class CompanionInstance {
                 this.spriteImg.removeAttribute('data-current-frame');
               }
             }
-          } else if ((this.shell.assetDir === 'luffy' || this.shell.assetDir === 'luffy_24fps' || this.shell.assetDir === 'luffy_gear5_24fps' || this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps' || this.shell.assetDir === 'orbi_pink' || this.shell.assetDir === 'orbi_navy' || this.shell.assetDir === 'ignis' || this.shell.assetDir === 'draco' || this.shell.assetDir === 'draco_24fps' || this.shell.assetDir === 'harry' || this.shell.assetDir === 'kaori' || this.shell.assetDir === 'korra' || this.shell.assetDir === 'antigravity_ta_24fps') && (data.state === PhysicsState.BALLOON || data.fallbackGif === 'balloon.gif')) {
+          } else if ((this.shell.assetDir === 'luffy' || this.shell.assetDir === 'luffy_24fps' || this.shell.assetDir === 'luffy_gear5_24fps' || this.shell.assetDir === 'rei_ayanami_24fps' || this.shell.assetDir === 'antigravity_witch_24fps' || this.shell.assetDir === 'yor_forger_24fps' || this.shell.assetDir === 'yoruichi_24fps' || this.shell.assetDir === 'zero_two_plugsuit_12fps' || this.shell.assetDir === 'raven_24fps' || this.shell.assetDir === 'lucy_24fps' || this.shell.assetDir === 'lucy_lounge_12fps' || this.shell.assetDir === 'kallen_24fps' || this.shell.assetDir === 'cc_24fps' || this.shell.assetDir === 'zero_lelouch_24fps' || this.shell.assetDir === 'orbi_pink' || this.shell.assetDir === 'orbi_navy' || this.shell.assetDir === 'ignis' || this.shell.assetDir === 'draco' || this.shell.assetDir === 'draco_24fps' || this.shell.assetDir === 'harry' || this.shell.assetDir === 'kaori' || this.shell.assetDir === 'korra' || this.shell.assetDir === 'antigravity_ta_24fps' || (this.shell.capabilities && this.shell.capabilities.hasBalloonGif) || (PackCapabilitiesMap && PackCapabilitiesMap.get(this._physAssetDir()) && PackCapabilitiesMap.get(this._physAssetDir()).hasBalloonGif)) && (data.state === PhysicsState.BALLOON || data.fallbackGif === 'balloon.gif')) {
             const balloonSrc = this._toStripUrlIfEnabled(`${this._baseAssetDir(this.shell.assetDir)}/balloon.gif`);
             const balloonFile = balloonSrc.split('/').pop();
             if (!this.spriteImg.src.endsWith(balloonFile)) {
@@ -1003,7 +1069,8 @@ class CompanionInstance {
           } else if (data.state === PhysicsState.LAND) {
             const physDir = this._physAssetDir();
             const baseDir = this._baseAssetDir(physDir);
-            const hasLanding = LANDING_GIF_ASSET_DIRS.has(physDir);
+            const caps = (this.shell && this.shell.capabilities) || (PackCapabilitiesMap && PackCapabilitiesMap.get(physDir)) || null;
+            const hasLanding = Boolean(caps && caps.hasLandingGif) || LANDING_GIF_ASSET_DIRS.has(physDir);
             const fallbackLand = physDir === 'ghostshell'
               ? `${baseDir}/shime18.png`
               : `${baseDir}/idle.gif`;
@@ -6706,8 +6773,9 @@ class OverlayApp {
       if (typeof window.ghostShellApi.getAvailableCharacters === 'function') {
         try {
           const avail = await window.ghostShellApi.getAvailableCharacters();
-          if (avail && Array.isArray(avail.available)) {
-            setAvailableAssetDirsFunc(avail.available);
+          const availDirs = Array.isArray(avail) ? avail : (avail && Array.isArray(avail.available) ? avail.available : null);
+          if (availDirs) {
+            setAvailableAssetDirsFunc(availDirs);
           }
         } catch (_) {}
       }
@@ -6716,8 +6784,12 @@ class OverlayApp {
           const modRes = await window.ghostShellApi.listShellModules();
           if (modRes) {
             if (Array.isArray(modRes.availableDirs)) setAvailableAssetDirsFunc(modRes.availableDirs);
-            if (Array.isArray(modRes.installedDirs)) setInstalledPackDirsFunc(modRes.installedDirs);
-            if (Array.isArray(modRes.modules)) registerModularShellCatalogFunc(modRes.modules);
+            if (Array.isArray(modRes.localImportedPackDirs)) setLocalImportedPackDirsFunc(modRes.localImportedPackDirs);
+            if (Array.isArray(modRes.strictInstalledPackDirs)) setStrictInstalledPackDirsFunc(modRes.strictInstalledPackDirs);
+            const instDirs = modRes.installedPackDirs || modRes.installedDirs;
+            if (Array.isArray(instDirs)) setInstalledPackDirsFunc(instDirs);
+            const modsList = modRes.shells || modRes.modules;
+            if (Array.isArray(modsList)) registerModularShellCatalogFunc(modsList);
           }
         } catch (_) {}
       }
@@ -8519,7 +8591,10 @@ class OverlayApp {
     } else if (msg.type === 'shell-module-installed') {
       if (msg.slug) markPackInstalledFunc(msg.slug);
       if (Array.isArray(msg.availableDirs)) setAvailableAssetDirsFunc(msg.availableDirs);
-      if (Array.isArray(msg.installedDirs)) setInstalledPackDirsFunc(msg.installedDirs);
+      if (Array.isArray(msg.localImportedPackDirs)) setLocalImportedPackDirsFunc(msg.localImportedPackDirs);
+      if (Array.isArray(msg.strictInstalledPackDirs)) setStrictInstalledPackDirsFunc(msg.strictInstalledPackDirs);
+      const instDirs = msg.installedPackDirs || msg.installedDirs;
+      if (Array.isArray(instDirs)) setInstalledPackDirsFunc(instDirs);
     } else if (msg.type === 'user-chat-event') {
       if (this.worldBlackboard) {
         if (typeof this.worldBlackboard.recordUserActivity === 'function') {

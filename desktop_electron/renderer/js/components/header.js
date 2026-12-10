@@ -111,6 +111,7 @@ class HeaderComponent {
     }).join('');
 
     this.container.innerHTML = `
+      <div class="header-drag-spacer" aria-hidden="true"></div>
       <div class="top-right-capsule" id="topRightCapsule">
         <button
           class="tray-deploy-pill ${deployState.isDeployed ? 'deployed' : ''}"

@@ -907,8 +907,11 @@ class OverlayContextMenu {
       includeGroupPlay: true
     });
 
+    const getBaseFn = (typeof getShellAssetBasePath === 'function')
+      ? getShellAssetBasePath
+      : ((typeof require !== 'undefined') ? (() => { try { return require('../data.js').getShellAssetBasePath; } catch (_) { return null; } })() : null);
     const avatarSrc = shell.avatar || (shell.assetDir
-      ? `../../assets/characters/${shell.assetDir}/idle.gif`
+      ? `${getBaseFn ? getBaseFn(shell) : `../../assets/characters/${shell.assetDir}`}/idle.gif`
       : '../../assets/characters/ghostshell/preview.png');
 
     const subtitle = (shell.name && shell.name.includes('Luffy'))

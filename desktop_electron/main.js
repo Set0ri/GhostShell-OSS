@@ -137,7 +137,10 @@ function saveSettings(newSettings) {
 }
 
 function loadAppIcon() {
-  for (const cand of ['ghostshell.ico', 'ghostshell.png']) {
+  const candidates = process.platform === 'darwin'
+    ? ['ghostshell.png', 'ghostshell.ico']
+    : ['ghostshell.ico', 'ghostshell.png'];
+  for (const cand of candidates) {
     const p = path.join(__dirname, 'assets', cand);
     if (fs.existsSync(p)) {
       const img = nativeImage.createFromPath(p);
@@ -147,9 +150,37 @@ function loadAppIcon() {
   return null;
 }
 
+function loadTrayIcon() {
+  let baseIcon = loadAppIcon();
+  if (!baseIcon || baseIcon.isEmpty()) {
+    baseIcon = nativeImage.createFromBuffer(Buffer.alloc(16 * 16 * 4, 128), { width: 16, height: 16 });
+  }
+  if (process.platform === 'darwin') {
+    try {
+      const trayImg = nativeImage.createEmpty();
+      trayImg.addRepresentation({
+        scaleFactor: 1.0,
+        width: 18,
+        height: 18,
+        buffer: baseIcon.resize({ width: 18, height: 18, quality: 'best' }).toPNG()
+      });
+      trayImg.addRepresentation({
+        scaleFactor: 2.0,
+        width: 36,
+        height: 36,
+        buffer: baseIcon.resize({ width: 36, height: 36, quality: 'best' }).toPNG()
+      });
+      if (!trayImg.isEmpty()) return trayImg;
+    } catch (_) {}
+  }
+  return baseIcon;
+}
+
 function createMainWindow() {
   const primaryDisplay = screen.getPrimaryDisplay();
-  const { width: screenW, height: screenH } = primaryDisplay.workAreaSize;
+  const wa = primaryDisplay.workArea || { x: 0, y: 0, width: 1920, height: 1080 };
+  const screenW = wa.width;
+  const screenH = wa.height;
 
   const initialSettings = loadSettings();
   const winW = Math.max(800, Math.min(screenW, initialSettings.window_width || 1180));
@@ -163,8 +194,8 @@ function createMainWindow() {
     height: winH,
     minWidth: 800,
     minHeight: 520,
-    x: Math.round((screenW - winW) / 2),
-    y: Math.round((screenH - winH) / 2),
+    x: wa.x + Math.round((screenW - winW) / 2),
+    y: wa.y + Math.round((screenH - winH) / 2),
     frame: false,
     transparent: true,
     hasShadow: true,
@@ -1196,7 +1227,11 @@ function getCurrentDisplayTopology() {
 
 function createOverlayWindow() {
   if (overlayWindow && !overlayWindow.isDestroyed()) {
-    overlayWindow.show();
+    if (process.platform === 'darwin' && mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()) {
+      overlayWindow.showInactive();
+    } else {
+      overlayWindow.show();
+    }
     return;
   }
 
@@ -1204,7 +1239,7 @@ function createOverlayWindow() {
   const vb = topology.virtualBounds;
   const appIcon = loadAppIcon();
 
-  overlayWindow = new BrowserWindow({
+  const overlayOpts = {
     width: vb.width,
     height: vb.height,
     x: vb.x,
@@ -1226,7 +1261,22 @@ function createOverlayWindow() {
       sandbox: true,
       webSecurity: true
     }
-  });
+  };
+
+  if (process.platform === 'darwin') {
+    overlayOpts.type = 'panel';
+    overlayOpts.hiddenInMissionControl = true;
+    overlayOpts.focusable = true;
+  }
+
+  overlayWindow = new BrowserWindow(overlayOpts);
+
+  if (process.platform === 'darwin') {
+    try {
+      overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+    } catch (_) {}
+  }
 
   // Explicitly apply virtual desktop bounds post-creation so Windows WM_GETMINMAXINFO
   // never clamps multi-monitor overlays to a single display's dimensions.
@@ -1275,9 +1325,11 @@ function createOverlayWindow() {
         taskbar: cachedTaskbarInfo
       });
     } else {
-      // Fallback: check screen workArea vs bounds
+      // Fallback: check screen bottom workArea vs bounds (excludes top menu bar / notch on macOS)
       const primary = screen.getPrimaryDisplay();
-      const floorOffset = Math.max(0, primary.bounds.height - primary.workArea.height);
+      const floorOffset = primary
+        ? Math.max(0, (primary.bounds.y + primary.bounds.height) - (primary.workArea.y + primary.workArea.height))
+        : 0;
       overlayWindow.webContents.send('overlay-message', {
         type: 'taskbar-update',
         taskbar: {
@@ -1300,12 +1352,174 @@ function createOverlayWindow() {
   });
 }
 
+function showAndFocusDashboard(targetTab = null) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createMainWindow();
+    if (targetTab && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.once('did-finish-load', () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('dashboard-message', {
+            type: 'open-tab',
+            tab: targetTab
+          });
+        }
+      });
+    }
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  if (process.platform === 'darwin' && typeof app.focus === 'function') {
+    app.focus({ steal: true });
+  }
+  mainWindow.focus();
+  if (targetTab) {
+    mainWindow.webContents.send('dashboard-message', {
+      type: 'open-tab',
+      tab: targetTab
+    });
+  }
+}
+
+function deployTopSwarmFromMenu() {
+  const top3 = ['ghostshell_shimeji', 'kaori_shimeji', 'toko_shimeji'];
+  top3.forEach(id => deployedShells.add(id));
+  createOverlayWindow();
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    if (process.platform === 'darwin') {
+      overlayWindow.showInactive();
+    } else {
+      overlayWindow.show();
+    }
+    overlayWindow.webContents.send('overlay-message', {
+      type: 'sync-deployed-shells',
+      deployedShells: Array.from(deployedShells)
+    });
+  }
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('dashboard-message', {
+      type: 'sync-deployed-shells',
+      deployedShells: Array.from(deployedShells)
+    });
+  }
+}
+
+function recallAllFromMenu() {
+  deployedShells.clear();
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.webContents.send('overlay-message', {
+      type: 'sync-deployed-shells',
+      deployedShells: []
+    });
+    overlayWindow.hide();
+  }
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('dashboard-message', {
+      type: 'sync-deployed-shells',
+      deployedShells: []
+    });
+  }
+}
+
+function createMacApplicationMenu() {
+  if (process.platform !== 'darwin') return;
+  try {
+    const template = [
+      {
+        label: 'GhostShell',
+        submenu: [
+          { role: 'about', label: 'About GhostShell' },
+          { type: 'separator' },
+          {
+            label: 'Show Dashboard',
+            accelerator: 'Cmd+0',
+            click: () => showAndFocusDashboard()
+          },
+          {
+            label: 'Settings…',
+            accelerator: 'Cmd+,',
+            click: () => showAndFocusDashboard('tab-settings')
+          },
+          { type: 'separator' },
+          {
+            label: 'Deploy Swarm (Top 3)',
+            click: () => deployTopSwarmFromMenu()
+          },
+          {
+            label: 'Recall All Companions',
+            click: () => recallAllFromMenu()
+          },
+          { type: 'separator' },
+          { role: 'hide', label: 'Hide GhostShell' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          {
+            label: 'Quit GhostShell',
+            accelerator: 'Cmd+Q',
+            click: () => app.quit()
+          }
+        ]
+      },
+      {
+        label: 'Edit',
+        submenu: [
+          { role: 'undo' },
+          { role: 'redo' },
+          { type: 'separator' },
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'pasteAndMatchStyle' },
+          { role: 'delete' },
+          { role: 'selectAll' }
+        ]
+      },
+      {
+        label: 'Navigate',
+        submenu: [
+          { label: 'Deploy', accelerator: 'Cmd+1', click: () => showAndFocusDashboard('tab-stage') },
+          { label: 'Shelldex', accelerator: 'Cmd+2', click: () => showAndFocusDashboard('tab-shelldex') },
+          { label: 'Chat', accelerator: 'Cmd+3', click: () => showAndFocusDashboard('tab-chat') },
+          { label: 'Profile', accelerator: 'Cmd+4', click: () => showAndFocusDashboard('tab-profile') },
+          { label: 'Settings', accelerator: 'Cmd+5', click: () => showAndFocusDashboard('tab-settings') },
+          { label: 'Labs', accelerator: 'Cmd+6', click: () => showAndFocusDashboard('tab-labs') }
+        ]
+      },
+      {
+        label: 'View',
+        submenu: [
+          { role: 'reload' },
+          { role: 'forceReload' },
+          { role: 'toggleDevTools' },
+          { type: 'separator' },
+          { role: 'resetZoom' },
+          { role: 'zoomIn' },
+          { role: 'zoomOut' },
+          { type: 'separator' },
+          { role: 'togglefullscreen' }
+        ]
+      },
+      {
+        label: 'Window',
+        submenu: [
+          { role: 'minimize' },
+          { role: 'zoom' },
+          { role: 'close' },
+          { type: 'separator' },
+          { role: 'front' }
+        ]
+      }
+    ];
+    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  } catch (err) {
+    console.warn('[GhostShell Electron] Could not set macOS application menu:', err);
+  }
+}
+
 function createTray() {
   try {
-    let trayIcon = loadAppIcon();
-    if (!trayIcon || trayIcon.isEmpty()) {
-      trayIcon = nativeImage.createFromBuffer(Buffer.alloc(16 * 16 * 4, 128), { width: 16, height: 16 });
-    }
+    const trayIcon = loadTrayIcon();
 
     tray = new Tray(trayIcon);
     tray.setToolTip('GhostShell-OSS');
@@ -1313,78 +1527,20 @@ function createTray() {
     const contextMenu = Menu.buildFromTemplate([
       {
         label: 'Show Dashboard',
-        click: () => {
-          if (!mainWindow || mainWindow.isDestroyed()) {
-            createMainWindow();
-          } else {
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.show();
-            mainWindow.focus();
-          }
-        }
+        click: () => showAndFocusDashboard()
       },
       {
         label: 'Deploy Swarm (Top 3)',
-        click: async () => {
-          const top3 = ['ghostshell_shimeji', 'kaori_shimeji', 'toko_shimeji'];
-          top3.forEach(id => deployedShells.add(id));
-          createOverlayWindow();
-          if (overlayWindow && !overlayWindow.isDestroyed()) {
-            overlayWindow.show();
-            overlayWindow.webContents.send('overlay-message', {
-              type: 'sync-deployed-shells',
-              deployedShells: Array.from(deployedShells)
-            });
-          }
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('dashboard-message', {
-              type: 'sync-deployed-shells',
-              deployedShells: Array.from(deployedShells)
-            });
-          }
-        }
+        click: async () => deployTopSwarmFromMenu()
       },
       {
         label: 'Recall All Companions',
-        click: async () => {
-          deployedShells.clear();
-          if (overlayWindow && !overlayWindow.isDestroyed()) {
-            overlayWindow.webContents.send('overlay-message', {
-              type: 'sync-deployed-shells',
-              deployedShells: []
-            });
-            overlayWindow.hide();
-          }
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('dashboard-message', {
-              type: 'sync-deployed-shells',
-              deployedShells: []
-            });
-          }
-        }
+        click: async () => recallAllFromMenu()
       },
       { type: 'separator' },
       {
         label: 'Open Settings',
-        click: () => {
-          if (!mainWindow || mainWindow.isDestroyed()) {
-            createMainWindow();
-            mainWindow.webContents.once('did-finish-load', () => {
-              mainWindow.webContents.send('dashboard-message', {
-                type: 'open-tab',
-                tab: 'tab-settings'
-              });
-            });
-          } else {
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.show();
-            mainWindow.focus();
-            mainWindow.webContents.send('dashboard-message', {
-              type: 'open-tab',
-              tab: 'tab-settings'
-            });
-          }
-        }
+        click: () => showAndFocusDashboard('tab-settings')
       },
       { type: 'separator' },
       {
@@ -1396,15 +1552,9 @@ function createTray() {
     ]);
 
     tray.setContextMenu(contextMenu);
-    tray.on('click', () => {
-      if (!mainWindow || mainWindow.isDestroyed()) {
-        createMainWindow();
-      } else {
-        if (mainWindow.isMinimized()) mainWindow.restore();
-        mainWindow.show();
-        mainWindow.focus();
-      }
-    });
+    if (process.platform !== 'darwin') {
+      tray.on('click', () => showAndFocusDashboard());
+    }
   } catch (err) {
     console.warn('[GhostShell Electron] Could not create system tray:', err);
   }
@@ -1450,37 +1600,158 @@ function listAvailableCharacterDirs() {
   return Array.from(dirs);
 }
 
-function listInstalledPackDirs() {
+function listPackSubdirs(rootDir) {
   const dirs = new Set();
-  const repoRoot = path.join(__dirname, '..');
-  for (const root of [
-    path.join(repoRoot, 'packs', 'installed'),
-    path.join(repoRoot, 'packs', 'local_imported')
-  ]) {
-    try {
-      if (fs.existsSync(root)) {
-        for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
-          if (entry.isDirectory()) {
-            dirs.add(entry.name.toLowerCase());
-          }
+  try {
+    if (fs.existsSync(rootDir)) {
+      for (const entry of fs.readdirSync(rootDir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          dirs.add(entry.name.toLowerCase());
         }
       }
-    } catch (_) {}
+    }
+  } catch (_) {}
+  return Array.from(dirs).sort();
+}
+
+function listStrictlyInstalledPackDirs() {
+  return listPackSubdirs(path.join(__dirname, '..', 'packs', 'installed'));
+}
+
+function listLocalImportedPackDirs() {
+  return listPackSubdirs(path.join(__dirname, '..', 'packs', 'local_imported'));
+}
+
+function listInstalledPackDirs() {
+  const dirs = new Set([
+    ...listStrictlyInstalledPackDirs(),
+    ...listLocalImportedPackDirs()
+  ]);
+  return Array.from(dirs).sort();
+}
+
+function readPngDimensions(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return null;
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const buf = Buffer.alloc(24);
+      const bytesRead = fs.readSync(fd, buf, 0, 24, 0);
+      if (bytesRead < 24) return null;
+      // PNG signature check (89 50 4E 47) + IHDR
+      if (buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4E || buf[3] !== 0x47) {
+        return null;
+      }
+      const width = buf.readUInt32BE(16);
+      const height = buf.readUInt32BE(20);
+      return { width, height };
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch (_) {
+    return null;
   }
-  return Array.from(dirs);
+}
+
+function inspectPackCapabilities(packDir) {
+  if (!packDir || !fs.existsSync(packDir)) return null;
+  const idleStripPath = path.join(packDir, 'sheets', 'idle_strip.png');
+  const walkStripPath = path.join(packDir, 'sheets', 'walk_strip.png');
+  const hasIdleStrip = fs.existsSync(idleStripPath);
+  const hasWalkStrip = fs.existsSync(walkStripPath);
+  let stripFrames = 0;
+  if (hasIdleStrip) {
+    const dims = readPngDimensions(idleStripPath);
+    if (dims && dims.height > 0 && dims.width >= dims.height) {
+      stripFrames = Math.round(dims.width / dims.height);
+    }
+  }
+  return {
+    hasShime1: fs.existsSync(path.join(packDir, 'shime1.png')),
+    hasIdleStrip,
+    hasWalkStrip,
+    stripFrames,
+    hasLandingGif: fs.existsSync(path.join(packDir, 'landing.gif')),
+    hasClimbGif: fs.existsSync(path.join(packDir, 'climb.gif')),
+    hasCrawlGif: fs.existsSync(path.join(packDir, 'crawl.gif')),
+    hasSleepGif: fs.existsSync(path.join(packDir, 'sleep.gif')),
+    hasBalloonGif: fs.existsSync(path.join(packDir, 'balloon.gif')),
+    hasSpecialGif: fs.existsSync(path.join(packDir, 'special.gif'))
+  };
 }
 
 function readModularStoreRegistry() {
   const repoRoot = path.join(__dirname, '..');
-  const regPath = path.join(repoRoot, 'assets', 'store_previews', 'registry.json');
-  try {
-    if (fs.existsSync(regPath)) {
-      return JSON.parse(fs.readFileSync(regPath, 'utf8'));
+  const candidateRegPaths = [
+    path.join(repoRoot, 'packs', 'registry.json'),
+    path.join(repoRoot, 'assets', 'store_previews', 'registry.json')
+  ];
+  let reg = { version: 1, count: 0, repository: '', shells: [] };
+  for (const regPath of candidateRegPaths) {
+    try {
+      if (fs.existsSync(regPath)) {
+        const parsed = JSON.parse(fs.readFileSync(regPath, 'utf8'));
+        if (parsed && Array.isArray(parsed.shells)) {
+          reg = parsed;
+          break;
+        }
+      }
+    } catch (err) {
+      console.warn('[GhostShell] Failed to read store registry:', err.message);
     }
-  } catch (err) {
-    console.warn('[GhostShell] Failed to read store registry:', err.message);
   }
-  return { version: 1, count: 0, shells: [] };
+
+  const shells = Array.isArray(reg.shells) ? [...reg.shells] : [];
+  const seenSlugs = new Set(shells.map(s => String(s && s.slug || '').trim().toLowerCase()).filter(Boolean));
+
+  for (const baseDir of [
+    path.join(repoRoot, 'packs', 'installed'),
+    path.join(repoRoot, 'packs', 'local_imported')
+  ]) {
+    try {
+      if (!fs.existsSync(baseDir)) continue;
+      for (const entry of fs.readdirSync(baseDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const slug = entry.name.toLowerCase();
+        if (seenSlugs.has(slug)) continue;
+        const packDir = path.join(baseDir, entry.name);
+        const manifestPath = path.join(packDir, 'manifest.json');
+        const hasIdle = fs.existsSync(path.join(packDir, 'idle.gif'));
+        if (!fs.existsSync(manifestPath) && !hasIdle) continue;
+        let manifest = {};
+        if (fs.existsSync(manifestPath)) {
+          try {
+            manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) || {};
+          } catch (_) {}
+        }
+        const displayName = manifest.name || slug.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        const theme = manifest.theme || {};
+        shells.push({
+          slug,
+          id: `${slug}_shimeji`,
+          name: displayName,
+          shortName: displayName,
+          archetype: manifest.default_archetype || 'CHIBI_CELEBRATOR',
+          category: manifest.category || 'Modular Packs',
+          palette: {
+            bg: theme.bg_color || '#F1F5F9',
+            accent: theme.accent_color || '#CBD5E1',
+            text: theme.text_color || '#1E293B'
+          },
+          specialActionName: manifest.special_action_name || 'Special',
+          quote: manifest.quote || 'Ready beside you.',
+          bio: manifest.bio || 'Local GhostShell companion pack.',
+          fps: 24,
+          bundled: true
+        });
+        seenSlugs.add(slug);
+      }
+    } catch (_) {}
+  }
+
+  reg.shells = shells;
+  reg.count = shells.length;
+  return reg;
 }
 
 ipcMain.handle('get-available-characters', async (event) => {
@@ -1490,20 +1761,48 @@ ipcMain.handle('get-available-characters', async (event) => {
 
 ipcMain.handle('list-shell-modules', async (event) => {
   validateSenderFrame(event);
+  const repoRoot = path.join(__dirname, '..');
   const reg = readModularStoreRegistry();
-  const installedList = listInstalledPackDirs();
+  const strictInstalledPackDirs = listStrictlyInstalledPackDirs();
+  const localImportedPackDirs = listLocalImportedPackDirs();
+  const strictSet = new Set(strictInstalledPackDirs);
+  const localSet = new Set(localImportedPackDirs);
+  const installedList = Array.from(new Set([...strictInstalledPackDirs, ...localImportedPackDirs])).sort();
   const installedSet = new Set(installedList);
+
   const shells = Array.isArray(reg.shells)
-    ? reg.shells.map(s => ({
-        ...s,
-        installed: installedSet.has(String(s.slug || '').toLowerCase())
-      }))
+    ? reg.shells.map(s => {
+        const slug = String(s.slug || '').trim().toLowerCase();
+        const isStrict = slug && strictSet.has(slug);
+        const isLocal = slug && localSet.has(slug);
+        const packSource = isStrict ? 'installed' : (isLocal ? 'local_imported' : null);
+        const physDir = packSource === 'installed'
+          ? path.join(repoRoot, 'packs', 'installed', slug)
+          : (packSource === 'local_imported' ? path.join(repoRoot, 'packs', 'local_imported', slug) : null);
+        const assetBasePath = packSource === 'installed'
+          ? `../../packs/installed/${slug}`
+          : (packSource === 'local_imported'
+            ? `../../packs/local_imported/${slug}`
+            : `../../assets/store_previews/${slug}`);
+        return {
+          ...s,
+          installed: Boolean(packSource || installedSet.has(slug)),
+          packSource,
+          assetBasePath,
+          capabilities: physDir ? inspectPackCapabilities(physDir) : null
+        };
+      })
     : [];
   return {
     success: true,
+    ok: true,
     repository: reg.repository || '',
     shells,
+    modules: shells,
     installedPackDirs: installedList,
+    installedDirs: installedList,
+    localImportedPackDirs,
+    strictInstalledPackDirs,
     availableDirs: listAvailableCharacterDirs()
   };
 });
@@ -1572,24 +1871,44 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
     ].join('\n');
 
     await new Promise((resolve, reject) => {
-      execFile('python', ['-c', extractScript, zipSourcePath, destDir], { windowsHide: true }, (err, _so, se) => {
+      const pyBin = process.platform === 'win32' ? 'python' : 'python3';
+      execFile(pyBin, ['-c', extractScript, zipSourcePath, destDir], { windowsHide: true }, (err, _so, se) => {
         if (err) reject(new Error(se || err.message));
         else resolve();
       });
     });
 
     const installedPackDirs = listInstalledPackDirs();
+    const localImportedPackDirs = listLocalImportedPackDirs();
+    const strictInstalledPackDirs = listStrictlyInstalledPackDirs();
     const availableDirs = listAvailableCharacterDirs();
-    const payload = { type: 'shell-module-installed', slug, installedPackDirs, availableDirs };
+    const payload = {
+      type: 'shell-module-installed',
+      slug,
+      installedPackDirs,
+      installedDirs: installedPackDirs,
+      localImportedPackDirs,
+      strictInstalledPackDirs,
+      availableDirs
+    };
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('dashboard-message', payload);
     }
     if (overlayWindow && !overlayWindow.isDestroyed()) {
       overlayWindow.webContents.send('overlay-message', payload);
     }
-    return { success: true, slug, installedPackDirs, availableDirs };
+    return {
+      success: true,
+      ok: true,
+      slug,
+      installedPackDirs,
+      installedDirs: installedPackDirs,
+      localImportedPackDirs,
+      strictInstalledPackDirs,
+      availableDirs
+    };
   } catch (err) {
-    return { success: false, slug, error: err.message };
+    return { success: false, ok: false, slug, error: err.message };
   } finally {
     if (tempZip && fs.existsSync(tempZip)) {
       try { fs.unlinkSync(tempZip); } catch (_) {}
@@ -1602,22 +1921,41 @@ ipcMain.handle('uninstall-shell-module', async (event, slugArg) => {
   const rawSlug = typeof slugArg === 'object' && slugArg ? slugArg.slug : slugArg;
   const slug = String(rawSlug || '').trim().toLowerCase();
   if (!/^[a-z0-9_]+$/.test(slug)) {
-    return { success: false, error: 'Invalid modular shell slug.' };
+    return { success: false, ok: false, error: 'Invalid modular shell slug.' };
   }
   const destDir = path.join(__dirname, '..', 'packs', 'installed', slug);
   if (fs.existsSync(destDir)) {
     fs.rmSync(destDir, { recursive: true, force: true });
   }
   const installedPackDirs = listInstalledPackDirs();
+  const localImportedPackDirs = listLocalImportedPackDirs();
+  const strictInstalledPackDirs = listStrictlyInstalledPackDirs();
   const availableDirs = listAvailableCharacterDirs();
-  const payload = { type: 'shell-module-uninstalled', slug, installedPackDirs, availableDirs };
+  const payload = {
+    type: 'shell-module-uninstalled',
+    slug,
+    installedPackDirs,
+    installedDirs: installedPackDirs,
+    localImportedPackDirs,
+    strictInstalledPackDirs,
+    availableDirs
+  };
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('dashboard-message', payload);
   }
   if (overlayWindow && !overlayWindow.isDestroyed()) {
     overlayWindow.webContents.send('overlay-message', payload);
   }
-  return { success: true, slug, installedPackDirs, availableDirs };
+  return {
+    success: true,
+    ok: true,
+    slug,
+    installedPackDirs,
+    installedDirs: installedPackDirs,
+    localImportedPackDirs,
+    strictInstalledPackDirs,
+    availableDirs
+  };
 });
 
 function isTrustedSenderFrame(event) {
@@ -1715,11 +2053,7 @@ ipcMain.on('window-close', (event) => {
 
 ipcMain.on('focus-dashboard', (event) => {
   if (!isTrustedSenderFrame(event)) return;
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
-  }
+  showAndFocusDashboard();
 });
 
 ipcMain.on('set-ignore-mouse-events', (event, ignore, options) => {
@@ -3071,6 +3405,21 @@ app.whenReady().then(() => {
     });
   }
 
+  if (process.platform === 'darwin') {
+    const dockIcon = loadAppIcon();
+    if (dockIcon && !dockIcon.isEmpty() && app.dock && typeof app.dock.setIcon === 'function') {
+      try { app.dock.setIcon(dockIcon); } catch (_) {}
+    }
+    if (typeof app.setAboutPanelOptions === 'function') {
+      app.setAboutPanelOptions({
+        applicationName: 'GhostShell',
+        applicationVersion: '1.0.0',
+        iconPath: path.join(__dirname, 'assets', 'ghostshell.png')
+      });
+    }
+    createMacApplicationMenu();
+  }
+
   createMainWindow();
   createTray();
 
@@ -3081,7 +3430,7 @@ app.whenReady().then(() => {
       const primary = screen.getPrimaryDisplay();
       const bounds = primary ? primary.bounds : vb;
       const workArea = primary ? primary.workArea : vb;
-      const floorOffset = Math.max(0, bounds.height - workArea.height);
+      const floorOffset = Math.max(0, (bounds.y + bounds.height) - (workArea.y + workArea.height));
       try {
         overlayWindow.setBounds({
           x: vb.x,
@@ -3109,7 +3458,7 @@ app.whenReady().then(() => {
   screen.on('display-metrics-changed', syncOverlayDisplayTopology);
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+    showAndFocusDashboard();
   });
 });
 

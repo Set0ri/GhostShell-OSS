@@ -26,6 +26,8 @@ const _CharCardStoreMod = (typeof CharacterCardStore !== 'undefined')
 const _CharCardDataMod = (typeof ALL_COMPANIONS !== 'undefined')
   ? {
       ALL_COMPANIONS,
+      getAvailableCompanions: typeof getAvailableCompanions === 'function' ? getAvailableCompanions : null,
+      getShellAssetBasePath: typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : null,
       getHoverIdleSpriteInfo: typeof getHoverIdleSpriteInfo === 'function' ? getHoverIdleSpriteInfo : null
     }
   : (typeof require !== 'undefined' ? require('../data.js') : { ALL_COMPANIONS: [] });
@@ -173,9 +175,10 @@ class DossierModalComponent {
       isCustomized: false
     };
 
-    const avatarSrc = shell.avatar || (shell.assetDir
-      ? `../../assets/characters/${shell.assetDir}/idle.gif`
-      : '../../assets/characters/ghostshell/preview.png');
+    const baseFallback = (shell && shell.assetDir)
+      ? `${_CharCardDataMod.getShellAssetBasePath ? _CharCardDataMod.getShellAssetBasePath(shell) : `../../assets/characters/${shell.assetDir}`}/idle.gif`
+      : '../../assets/characters/ghostshell/preview.png';
+    const avatarSrc = shell.avatar || baseFallback;
 
     // 1. Populate headless backing node (strictly hidden in live UI: NO popup modal!)
     if (this.container) {
@@ -264,7 +267,7 @@ class DossierModalComponent {
     const idleSprite = (_CharCardDataMod.getHoverIdleSpriteInfo)
       ? _CharCardDataMod.getHoverIdleSpriteInfo(shell)
       : {
-          url: shell.avatar || `../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif`,
+          url: shell.avatar || `${_CharCardDataMod.getShellAssetBasePath ? _CharCardDataMod.getShellAssetBasePath(shell) : `../../assets/characters/${shell.assetDir || 'ghostshell'}`}/idle.gif`,
           is24FpsStrip: false,
           is12FpsStrip: false
         };
@@ -276,7 +279,10 @@ class DossierModalComponent {
               ? 'sprite-strip-10fps'
               : (idleSprite.is8FpsStrip ? 'sprite-strip-8fps' : '')));
 
-    const allShells = (_CharCardDataMod.ALL_COMPANIONS || []).slice(0, 14);
+    const availList = (_CharCardDataMod.getAvailableCompanions)
+      ? _CharCardDataMod.getAvailableCompanions(_CharCardDataMod.ALL_COMPANIONS || [])
+      : (_CharCardDataMod.ALL_COMPANIONS || []);
+    const allShells = (availList && availList.length ? availList : (_CharCardDataMod.ALL_COMPANIONS || []));
 
     host.innerHTML = `
       <div class="single-col-stack" id="charCardScrollStack">
@@ -321,7 +327,7 @@ class DossierModalComponent {
               <img
                 class="charcard-hero-sprite ${stripCls}"
                 src="${idleSprite.url}"
-                data-fallback-src="../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif"
+                data-fallback-src="${_CharCardDataMod.getShellAssetBasePath ? `${_CharCardDataMod.getShellAssetBasePath(shell)}/idle.gif` : `../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif`}"
                 alt="${this._escape(card.displayName)}"
               />
             </div>
@@ -491,7 +497,7 @@ class DossierModalComponent {
     const resolvedIdleSprite = idleSprite || ((_CharCardDataMod && _CharCardDataMod.getHoverIdleSpriteInfo && shell)
       ? _CharCardDataMod.getHoverIdleSpriteInfo(shell)
       : {
-          url: (shell && shell.avatar) || `../../assets/characters/${(shell && shell.assetDir) || 'ghostshell'}/idle.gif`,
+          url: (shell && shell.avatar) || `${(_CharCardDataMod && _CharCardDataMod.getShellAssetBasePath && shell) ? _CharCardDataMod.getShellAssetBasePath(shell) : `../../assets/characters/${(shell && shell.assetDir) || 'ghostshell'}`}/idle.gif`,
           is24FpsStrip: false,
           is12FpsStrip: false
         });

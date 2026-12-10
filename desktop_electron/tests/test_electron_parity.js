@@ -15871,7 +15871,7 @@ runTest('Verify 15 core characters + 49 store_previews + removed hot_ta/knight/p
   const prevDirs = fs.readdirSync(storePrevDir).filter(d => fs.statSync(path.join(storePrevDir, d)).isDirectory());
 
   assert.strictEqual(coreDirs.length, 15, `Expected 15 core character dirs, got ${coreDirs.length}`);
-  assert.strictEqual(prevDirs.length, 49, `Expected 49 store_preview dirs, got ${prevDirs.length}`);
+  assert.strictEqual(prevDirs.length, 51, `Expected 51 store_preview dirs, got ${prevDirs.length}`);
   assert.ok(coreDirs.includes('cosmic_singularity') && coreDirs.includes('custom_holo_core'), 'Core roster must include cosmic_singularity & custom_holo_core');
   for (const removed of ['mentor_ta', 'hot_ta', 'knight', 'pip']) {
     assert.ok(!coreDirs.includes(removed), `Removed shell ${removed} must not exist in assets/characters`);

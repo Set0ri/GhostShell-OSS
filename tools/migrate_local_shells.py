@@ -193,7 +193,11 @@ def _build_compact_animated_preview(src_dir: Path, preview_out_dir: Path) -> Non
     frames = []
     durations = []
     idle_gif = src_dir / "idle.gif"
+    if not idle_gif.is_file():
+        idle_gif = src_dir / "idle_transparent_256.gif"
     idle_strip = src_dir / "sheets" / "idle_strip.png"
+    if not idle_strip.is_file():
+        idle_strip = src_dir / "idle_strip.png"
     static_src = src_dir / "preview.png"
     if not static_src.is_file():
         static_src = src_dir / "idle.png"

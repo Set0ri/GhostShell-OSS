@@ -1480,7 +1480,9 @@ class LabsComponent {
     const physDir = (dataMod && typeof dataMod.resolvePhysicalCharDir === 'function')
       ? dataMod.resolvePhysicalCharDir(rawDir)
       : rawDir;
-    const dir = `../../assets/characters/${physDir}`;
+    const dir = (dataMod && typeof dataMod.getShellAssetBasePath === 'function')
+      ? dataMod.getShellAssetBasePath(shell || physDir)
+      : `../../assets/characters/${physDir}`;
     const stageProto = this._getQaStageProto();
     const actId = (qaDef && qaDef.id) ? qaDef.id : (this.activeQaBehavior || 'walk_left');
 
@@ -1544,7 +1546,9 @@ class LabsComponent {
     const physDir = (dataMod && typeof dataMod.resolvePhysicalCharDir === 'function')
       ? dataMod.resolvePhysicalCharDir(rawDir)
       : rawDir;
-    const dir = `../../assets/characters/${physDir}`;
+    const dir = (dataMod && typeof dataMod.getShellAssetBasePath === 'function')
+      ? dataMod.getShellAssetBasePath(shell || physDir)
+      : `../../assets/characters/${physDir}`;
     const st = engine.state;
     const fallbackGif = engine.currentFallbackGif || '';
 

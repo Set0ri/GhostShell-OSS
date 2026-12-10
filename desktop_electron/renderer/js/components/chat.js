@@ -78,7 +78,10 @@ class ChatComponent {
     if (!this.container) return;
     const curShell = this.app ? this.app.getCurrentShell() : { id: 'luffy_shimeji', name: 'Luffy', quote: 'Ready!' };
     const meta = this._getCardAndProfile(curShell);
-    const spriteSrc = curShell.avatar || `../../assets/characters/${curShell.assetDir || 'ghostshell'}/idle.gif`;
+    const basePath = (typeof getShellAssetBasePath === 'function' && curShell && curShell.assetDir)
+      ? getShellAssetBasePath(curShell)
+      : `../../assets/characters/${curShell.assetDir || 'ghostshell'}`;
+    const spriteSrc = curShell.avatar || `${basePath}/idle.gif`;
 
     if (this.messages.length === 0) {
       this.messages.push({
@@ -700,11 +703,22 @@ class ChatComponent {
 
     if (atMatch) {
       const q = atMatch[1].toLowerCase();
-      const dataCompanions = (typeof ALL_COMPANIONS !== 'undefined')
-        ? ALL_COMPANIONS
-        : ((typeof COMPANIONS !== 'undefined')
-          ? COMPANIONS
-          : ((typeof require !== 'undefined') ? (require('../data.js').ALL_COMPANIONS || []) : []));
+      const isLiveBrowserWindow = Boolean(
+        typeof window !== 'undefined' &&
+        window.location &&
+        (window.location.protocol === 'file:' || window.location.protocol === 'http:') &&
+        !window.__TEST_MODE__
+      );
+      const getAvailFn = (isLiveBrowserWindow && typeof getAvailableCompanions === 'function')
+        ? getAvailableCompanions
+        : ((isLiveBrowserWindow && typeof require !== 'undefined') ? (require('../data.js').getAvailableCompanions || null) : null);
+      const dataCompanions = getAvailFn
+        ? getAvailFn()
+        : ((typeof ALL_COMPANIONS !== 'undefined')
+          ? ALL_COMPANIONS
+          : ((typeof COMPANIONS !== 'undefined')
+            ? COMPANIONS
+            : ((typeof require !== 'undefined') ? (require('../data.js').ALL_COMPANIONS || []) : [])));
       const companions = dataCompanions.length > 0 ? dataCompanions : [
         { id: 'luffy_shimeji', name: 'Monkey D. Luffy', shortName: 'Luffy', avatar: '../../assets/characters/luffy/idle.png' },
         { id: 'zoro_shimeji', name: 'Roronoa Zoro', shortName: 'Zoro', avatar: '../../assets/characters/zoro/idle.png' },
@@ -794,11 +808,14 @@ class ChatComponent {
   streamCompanionReply(sender, fullText) {
     const curShell = this.app ? this.app.getCurrentShell() : { name: 'Luffy', avatar: '../../assets/characters/ghostshell/preview.png' };
     const timeStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const basePath = (typeof getShellAssetBasePath === 'function' && curShell && curShell.assetDir)
+      ? getShellAssetBasePath(curShell)
+      : `../../assets/characters/${curShell.assetDir || 'ghostshell'}`;
     const msgObj = {
       sender: sender || curShell.name,
       text: '',
       isUser: false,
-      avatar: curShell.avatar || `../../assets/characters/${curShell.assetDir || 'ghostshell'}/idle.gif`,
+      avatar: curShell.avatar || `${basePath}/idle.gif`,
       time: timeStr
     };
     this.messages.push(msgObj);
@@ -837,11 +854,14 @@ class ChatComponent {
     const curShell = this.app ? this.app.getCurrentShell() : { name: 'Luffy', avatar: '../../assets/characters/ghostshell/preview.png' };
     const timeStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const resolvedUserSender = sender ? sender : 'Master';
+    const basePath = (typeof getShellAssetBasePath === 'function' && curShell && curShell.assetDir)
+      ? getShellAssetBasePath(curShell)
+      : `../../assets/characters/${curShell.assetDir || 'ghostshell'}`;
     this.messages.push({
       sender: isUser ? resolvedUserSender : (sender || curShell.name),
       text,
       isUser,
-      avatar: isUser ? null : (curShell.avatar || `../../assets/characters/${curShell.assetDir || 'ghostshell'}/idle.gif`),
+      avatar: isUser ? null : (curShell.avatar || `${basePath}/idle.gif`),
       time: timeStr
     });
     this.renderMessages();
@@ -932,7 +952,10 @@ class ChatComponent {
     const curShell = this.app ? this.app.getCurrentShell() : null;
     if (!curShell) return;
     const meta = this._getCardAndProfile(curShell);
-    const spriteSrc = curShell.avatar || `../../assets/characters/${curShell.assetDir || 'ghostshell'}/idle.gif`;
+    const basePath = (typeof getShellAssetBasePath === 'function' && curShell.assetDir)
+      ? getShellAssetBasePath(curShell)
+      : `../../assets/characters/${curShell.assetDir || 'ghostshell'}`;
+    const spriteSrc = curShell.avatar || `${basePath}/idle.gif`;
 
     const quote = (typeof document !== 'undefined') ? document.getElementById('chatBioQuote') : null;
     if (quote) quote.textContent = `"${curShell.quote || 'Ready for action.'}"`;

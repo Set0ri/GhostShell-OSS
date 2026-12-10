@@ -115,7 +115,9 @@ class BottomNavComponent {
     const idleSprite = (typeof window !== 'undefined' && typeof window.getHoverIdleSpriteInfo === 'function')
       ? window.getHoverIdleSpriteInfo(shell)
       : {
-          url: `../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif`,
+          url: (typeof window !== 'undefined' && typeof window.getShellAssetBasePath === 'function')
+            ? `${window.getShellAssetBasePath(shell)}/idle.gif`
+            : `../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif`,
           is24FpsStrip: false,
           is12FpsStrip: false
         };
@@ -161,6 +163,9 @@ class BottomNavComponent {
       `;
     }).join('');
 
+    const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent || '');
+    const toggleShortcutLabel = isMac ? '⌘B' : 'Ctrl+B';
+
     this.container.innerHTML = `
       <div class="rail-brand-header">
         <div class="rail-brand-identity" id="railBrandIdentity">
@@ -173,8 +178,8 @@ class BottomNavComponent {
           class="rail-collapse-btn"
           id="btnCollapseRail"
           type="button"
-          aria-label="${this.isCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}"
-          title="${this.isCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}"
+          aria-label="${this.isCollapsed ? `Expand sidebar (${toggleShortcutLabel})` : `Collapse sidebar (${toggleShortcutLabel})`}"
+          title="${this.isCollapsed ? `Expand sidebar (${toggleShortcutLabel})` : `Collapse sidebar (${toggleShortcutLabel})`}"
         >
           ${this.isCollapsed ? ICON_PANEL_LEFT_OPEN : ICON_PANEL_LEFT_CLOSE}
         </button>
@@ -277,7 +282,9 @@ class BottomNavComponent {
         const dir = (shell && shell.assetDir) || 'ghostshell';
         miniImg.classList.remove('sprite-strip-24fps', 'sprite-strip-12fps', 'sprite-strip-10fps', 'sprite-strip-8fps');
         if (ticker) ticker.releaseElement(miniImg);
-        miniImg.src = `../../assets/characters/${dir}/idle.gif`;
+        miniImg.src = (typeof window !== 'undefined' && typeof window.getShellAssetBasePath === 'function')
+          ? `${window.getShellAssetBasePath(shell || dir)}/idle.gif`
+          : `../../assets/characters/${dir}/idle.gif`;
       };
     }
   }
@@ -292,7 +299,9 @@ class BottomNavComponent {
       : null;
     if (collapseBtn) {
       collapseBtn.innerHTML = this.isCollapsed ? ICON_PANEL_LEFT_OPEN : ICON_PANEL_LEFT_CLOSE;
-      const tip = this.isCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)';
+      const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent || '');
+      const shortcutLabel = isMac ? '⌘B' : 'Ctrl+B';
+      const tip = this.isCollapsed ? `Expand sidebar (${shortcutLabel})` : `Collapse sidebar (${shortcutLabel})`;
       collapseBtn.setAttribute('title', tip);
       collapseBtn.setAttribute('aria-label', tip);
     }
