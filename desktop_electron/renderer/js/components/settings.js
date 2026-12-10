@@ -274,6 +274,17 @@ class SettingsComponent {
     };
   }
 
+  _resolveSafeAvatarUrl(shell) {
+    if (!shell) return '../../assets/characters/ghostshell/preview.png';
+    const isLiveWindow = typeof window !== 'undefined' && window.location &&
+      (window.location.protocol === 'file:' || window.location.protocol === 'http:') &&
+      !window.__TEST_MODE__;
+    if (isLiveWindow && typeof window.isCompanionAssetAvailable === 'function' && !window.isCompanionAssetAvailable(shell)) {
+      return '../../assets/characters/ghostshell/preview.png';
+    }
+    return shell.avatar || `../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif`;
+  }
+
   getLeaderboardData() {
     const raw = this.settings.item_stats || {};
     const byShell = raw.by_shell || {};
@@ -293,7 +304,7 @@ class SettingsComponent {
         id: shell.id,
         name: shell.shortName || shell.name,
         category: shell.category || 'Embodied AI',
-        avatar: shell.avatar || `../../assets/characters/${shell.assetDir}/idle.gif`,
+        avatar: this._resolveSafeAvatarUrl(shell),
         coinsCollected: s.coinsCollected || 0,
         meatCollected: s.meatCollected || 0,
         foodCollected: s.foodCollected || 0,
@@ -573,6 +584,7 @@ class SettingsComponent {
             <div class="settings-shell-sub">${this._escapeHtml(curShell.category || 'Embodied Shell')} · Edit persona in Character Card</div>
           </div>
           <div class="settings-hero-cta-group">
+            <button type="button" class="ghost-pill-btn" id="btnSettingsOpenShelldex">Shelldex</button>
             <button type="button" class="ghost-pill-btn" id="btnSettingsEditCard">Character Card</button>
             <button type="button" class="settings-recall-btn ${isDeployed ? 'deployed' : ''}" id="btnSettingsRecall">
               ${isDeployed ? 'Recall' : 'Deploy'}
@@ -878,7 +890,7 @@ class SettingsComponent {
               <div class="deployed-swarm-item">
                 <div class="deployed-swarm-left">
                   <div class="deployed-swarm-avatar-box">
-                    <img src="${sh.avatar || '../../assets/characters/ghostshell/preview.png'}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="${this._escapeHtml(sh.name)}" />
+                    <img src="${this._resolveSafeAvatarUrl(sh)}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="${this._escapeHtml(sh.name)}" />
                   </div>
                   <div class="deployed-swarm-info">
                     <span class="deployed-swarm-name">${this._escapeHtml(sh.shortName || sh.name)}</span>
@@ -935,7 +947,7 @@ class SettingsComponent {
                 ${partnerPool.map(sh => `
                   <div class="settings-wardrobe-card ${this.settings.secondary_shell_id === sh.id ? 'active' : ''}" data-select-partner="${sh.id}">
                     <div class="settings-wardrobe-avatar-box">
-                      <img src="${sh.avatar || '../../assets/characters/ghostshell/preview.png'}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="${this._escapeHtml(sh.name)}" />
+                      <img src="${this._resolveSafeAvatarUrl(sh)}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="${this._escapeHtml(sh.name)}" />
                     </div>
                     <div class="settings-wardrobe-name">${this._escapeHtml(sh.shortName || sh.name)}</div>
                     <span class="settings-wardrobe-badge ${this.settings.secondary_shell_id === sh.id ? 'active' : ''}">
@@ -976,7 +988,7 @@ class SettingsComponent {
               return `
                 <div class="fleet-companion-card ${isCurrent ? 'active' : ''}" data-select-fleet-shell="${sh.id}">
                   <div class="settings-wardrobe-avatar-box">
-                    <img src="${sh.avatar || '../../assets/characters/ghostshell/preview.png'}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="${this._escapeHtml(sh.name)}" />
+                    <img src="${this._resolveSafeAvatarUrl(sh)}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="${this._escapeHtml(sh.name)}" />
                   </div>
                   <div class="fleet-companion-name">${this._escapeHtml(sh.shortName || sh.name)}</div>
                   <div class="fleet-companion-cat">${this._escapeHtml(sh.category || 'Shell')}</div>
@@ -1066,7 +1078,7 @@ class SettingsComponent {
             ${displayShells.map(sh => `
               <div class="settings-wardrobe-card ${curShell.id === sh.id ? 'active' : ''}" data-select-shell="${sh.id}">
                 <div class="settings-wardrobe-avatar-box">
-                  <img src="${sh.avatar || '../../assets/characters/ghostshell/preview.png'}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="${this._escapeHtml(sh.name)}" />
+                  <img src="${this._resolveSafeAvatarUrl(sh)}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="${this._escapeHtml(sh.name)}" />
                 </div>
                 <div class="settings-wardrobe-name">${this._escapeHtml(sh.shortName || sh.name)}</div>
                 <span class="settings-wardrobe-badge ${curShell.id === sh.id ? 'active' : ''}">
@@ -1699,6 +1711,15 @@ class SettingsComponent {
           this.app.toggleDeploy();
         }
         this.render();
+      });
+    }
+
+    const openShelldexBtn = byId('btnSettingsOpenShelldex');
+    if (openShelldexBtn) {
+      openShelldexBtn.addEventListener('click', () => {
+        if (this.app && typeof this.app.switchTab === 'function') {
+          this.app.switchTab('tab-shelldex');
+        }
       });
     }
 

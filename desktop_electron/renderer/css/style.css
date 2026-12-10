@@ -10220,3 +10220,23 @@ textarea,
   color: #FFFFFF;
   box-shadow: 0 4px 12px rgba(26, 115, 232, 0.35);
 }
+
+.shelldex-open-pill {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: none !important;
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.22) 0%, rgba(125, 211, 252, 0.22) 100%);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.2, 1, 0.3, 1);
+}
+
+.shelldex-open-pill:hover {
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.38) 0%, rgba(125, 211, 252, 0.38) 100%);
+  transform: translateY(-1.5px);
+}

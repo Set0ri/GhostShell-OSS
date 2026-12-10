@@ -67,6 +67,10 @@ const BuildStudioComponentClass = (typeof BuildStudioModalComponent !== 'undefin
           ? (require('./components/build_studio.js').BuildStudioModalComponent || require('./components/build_studio.js').BuildStudioComponent)
           : null));
 
+const ShelldexComponentClass = (typeof ShelldexComponent !== 'undefined')
+  ? ShelldexComponent
+  : (typeof require !== 'undefined' ? require('./components/shelldex.js').ShelldexComponent : null);
+
 const AppDataModule = (typeof ALL_COMPANIONS !== 'undefined' || typeof COMPANIONS !== 'undefined')
   ? {
       ALL_COMPANIONS: typeof ALL_COMPANIONS !== 'undefined' ? ALL_COMPANIONS : [],
@@ -114,6 +118,7 @@ class GhostShellApp {
     this.tutorialModal = TutorialIntroSvgModalClass ? new TutorialIntroSvgModalClass(this) : null;
     this.tutorialIntroSeen = false;
     this.buildStudio = BuildStudioComponentClass ? new BuildStudioComponentClass(this) : null;
+    this.shelldex = ShelldexComponentClass ? new ShelldexComponentClass(this) : null;
     this.activeCasingId = 'adaptive';
   }
 
@@ -263,6 +268,7 @@ class GhostShellApp {
     if (this.header) this.header.render();
     if (this.stage) this.stage.render();
     if (this.wardrobe) this.wardrobe.render();
+    if (this.shelldex) this.shelldex.render();
     if (this.chat) this.chat.render();
     if (this.profile) this.profile.render();
     if (this.dossierModal && typeof this.dossierModal.renderInline === 'function') {
@@ -383,6 +389,7 @@ class GhostShellApp {
 
     if (this.stage && typeof this.stage.update === 'function') this.stage.update();
     if (this.wardrobe && typeof this.wardrobe.updateGrid === 'function') this.wardrobe.updateGrid();
+    if (this.shelldex && typeof this.shelldex.update === 'function') this.shelldex.update();
     if (this.header && typeof this.header.update === 'function') this.header.update();
     if (this.chat && typeof this.chat.update === 'function') this.chat.update();
     if (this.settings && typeof this.settings.update === 'function') this.settings.update();
@@ -498,6 +505,7 @@ class GhostShellApp {
     if (this.header && typeof this.header.update === 'function') this.header.update();
     if (this.stage && typeof this.stage.update === 'function') this.stage.update();
     if (this.wardrobe && typeof this.wardrobe.updateGrid === 'function') this.wardrobe.updateGrid();
+    if (this.shelldex && typeof this.shelldex.update === 'function') this.shelldex.update();
     if (this.settings && typeof this.settings.update === 'function') this.settings.update();
     if (this.labs && typeof this.labs.render === 'function') this.labs.render();
     if (this.nav && typeof this.nav.updatePresence === 'function') this.nav.updatePresence();
@@ -750,6 +758,9 @@ class GhostShellApp {
     }
     if (tabId === 'tab-stage' && this.stage && typeof this.stage._syncSwarmStage === 'function') {
       this.stage._syncSwarmStage();
+    }
+    if (tabId === 'tab-shelldex' && this.shelldex && typeof this.shelldex.onTabActivated === 'function') {
+      this.shelldex.onTabActivated();
     }
     if (tabId === 'tab-labs' && typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.notifyOverlay === 'function') {
       window.ghostShellApi.notifyOverlay({ type: 'request-engine-telemetry' });

@@ -26,10 +26,13 @@ local_settings.json
 **/local_settings.json
 .hygiene_rules.local.json
 
-# User BYO character packs (keep schema tracked)
+# Modular character packs (schema, registry, and bundled packs tracked)
 packs/*
 !packs/schema/
 !packs/schema/**
+!packs/local_imported/
+!packs/local_imported/**
+!packs/registry.json
 !packs/README.md
 
 # OS & editor artifacts

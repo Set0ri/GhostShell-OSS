@@ -1,0 +1,1076 @@
+/* =====================================================================
+   GhostShell OSS — Shelldex Stylesheet
+   Strict Zero-Borders Policy (`border: none !important;`), Liquid-Glass,
+   Hover-on-Appear Info, & Raw Base Sprite Showcase
+   ===================================================================== */
+
+.shelldex-container,
+.shelldex-shell-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-height: calc(100vh - 96px);
+  padding: 6px 8px 24px;
+  border: none !important;
+}
+
+.shelldex-shell-root *,
+.shelldex-shell-root *::before,
+.shelldex-shell-root *::after {
+  border: none !important;
+}
+
+/* Header Bar */
+.shelldex-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.shelldex-title-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shelldex-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.shelldex-count-pill {
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: var(--glass-surface, rgba(255, 255, 255, 0.56));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.shelldex-egg-pill {
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: rgba(45, 212, 191, 0.16);
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+[data-theme="GOOGLE_DARK"] .shelldex-egg-pill,
+[data-theme="NEON"] .shelldex-egg-pill,
+[data-theme="CATPPUCCIN"] .shelldex-egg-pill,
+[data-theme="DARK_GLASS"] .shelldex-egg-pill {
+  color: #5eead4;
+}
+
+.shelldex-egg-pill:hover {
+  transform: translateY(-1px);
+  background: rgba(45, 212, 191, 0.28);
+}
+
+.shelldex-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shelldex-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: var(--glass-surface, rgba(255, 255, 255, 0.56));
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+}
+
+.shelldex-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.shelldex-mode-btn.is-active {
+  background: var(--accent, #2dd4bf);
+  color: #0b1120;
+  box-shadow: 0 4px 14px rgba(45, 212, 191, 0.34);
+}
+
+.shelldex-new-egg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 15px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.24) 0%, rgba(125, 211, 252, 0.24) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+  transition: transform 0.2s cubic-bezier(0.2, 1, 0.3, 1), background 0.2s ease;
+}
+
+.shelldex-new-egg-btn:hover,
+.shelldex-new-egg-btn.is-active {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.38) 0%, rgba(125, 211, 252, 0.38) 100%);
+}
+
+/* Egg Creator Popover */
+.shelldex-egg-popover {
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: var(--glass-surface-strong, rgba(255, 255, 255, 0.78));
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: shelldexFadeUp 0.2s ease both;
+}
+
+[data-theme="GOOGLE_DARK"] .shelldex-egg-popover,
+[data-theme="NEON"] .shelldex-egg-popover,
+[data-theme="CATPPUCCIN"] .shelldex-egg-popover,
+[data-theme="DARK_GLASS"] .shelldex-egg-popover {
+  background: rgba(17, 24, 39, 0.84);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+}
+
+.shelldex-egg-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shelldex-egg-popover-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shelldex-popover-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.shelldex-popover-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.shelldex-popover-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.shelldex-starter-egg-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.shelldex-starter-egg-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 16px;
+  background: rgba(148, 163, 184, 0.1);
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.2, 1, 0.3, 1), background 0.22s ease, box-shadow 0.22s ease;
+}
+
+.shelldex-starter-egg-card:hover {
+  transform: translateY(-3px);
+  background: rgba(148, 163, 184, 0.18);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.12);
+}
+
+.shelldex-starter-egg-glow {
+  position: absolute;
+  inset: 10px;
+  pointer-events: none;
+}
+
+.shelldex-starter-egg-img {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.shelldex-starter-egg-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.shelldex-starter-egg-hint {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.shelldex-egg-popover-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.shelldex-forge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  background: rgba(99, 102, 241, 0.18);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.shelldex-forge-btn:hover {
+  background: rgba(99, 102, 241, 0.3);
+}
+
+/* =====================================================================
+   View 1 — Minimal Pokédex Layout
+   ===================================================================== */
+
+.shelldex-dex-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
+  align-items: start;
+}
+
+.shelldex-dex-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.shelldex-dex-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shelldex-search-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 9999px;
+  background: var(--glass-surface, rgba(255, 255, 255, 0.58));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+  min-width: 190px;
+}
+
+.shelldex-search-input {
+  background: transparent;
+  outline: none;
+  color: var(--text-primary);
+  font-size: 12px;
+  width: 150px;
+}
+
+.shelldex-cat-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.shelldex-cat-pill {
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background: var(--glass-surface, rgba(255, 255, 255, 0.5));
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.shelldex-cat-pill.is-active {
+  background: var(--text-primary);
+  color: var(--bg-primary, #ffffff);
+}
+
+.shelldex-dex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 12px;
+}
+
+.dex-specimen-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 10px 10px;
+  border-radius: 18px;
+  background: var(--glass-surface, rgba(255, 255, 255, 0.52));
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.22s cubic-bezier(0.2, 1, 0.3, 1), box-shadow 0.22s ease, background 0.22s ease;
+}
+
+[data-theme="GOOGLE_DARK"] .dex-specimen-card,
+[data-theme="NEON"] .dex-specimen-card,
+[data-theme="CATPPUCCIN"] .dex-specimen-card,
+[data-theme="DARK_GLASS"] .dex-specimen-card {
+  background: rgba(24, 30, 44, 0.62);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.dex-specimen-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+}
+
+.dex-specimen-card.is-selected {
+  background: var(--glass-surface-strong, rgba(255, 255, 255, 0.85));
+  box-shadow: 0 14px 34px rgba(45, 212, 191, 0.22);
+}
+
+[data-theme="GOOGLE_DARK"] .dex-specimen-card.is-selected,
+[data-theme="NEON"] .dex-specimen-card.is-selected,
+[data-theme="CATPPUCCIN"] .dex-specimen-card.is-selected,
+[data-theme="DARK_GLASS"] .dex-specimen-card.is-selected {
+  background: rgba(30, 41, 59, 0.88);
+}
+
+.dex-specimen-card.is-egg-entry {
+  background: linear-gradient(145deg, rgba(45, 212, 191, 0.16), rgba(56, 189, 248, 0.12));
+}
+
+.dex-card-num {
+  position: absolute;
+  top: 9px;
+  left: 11px;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  opacity: 0.78;
+}
+
+.dex-live-dot {
+  position: absolute;
+  top: 10px;
+  right: 11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+
+.dex-card-sprite-box {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dex-rest-canvas,
+.dex-rest-img,
+.dex-hover-img {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.dex-rest-canvas {
+  display: none;
+}
+
+.dex-rest-canvas.ready {
+  display: block;
+}
+
+.dex-rest-img.frozen-hidden {
+  opacity: 0;
+}
+
+.dex-specimen-card .dex-hover-img {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.dex-specimen-card.is-egg-entry .dex-hover-img {
+  opacity: 1;
+}
+
+.dex-specimen-card:hover .dex-hover-img,
+.dex-specimen-card.is-selected .dex-hover-img {
+  opacity: 1;
+}
+
+.dex-specimen-card:hover .dex-rest-img,
+.dex-specimen-card:hover .dex-rest-canvas,
+.dex-specimen-card.is-selected .dex-rest-img,
+.dex-specimen-card.is-selected .dex-rest-canvas {
+  opacity: 0;
+}
+
+.dex-card-foot {
+  margin-top: 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+
+.dex-card-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.dex-card-hover-meta {
+  font-size: 9.5px;
+  color: var(--text-secondary);
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.dex-specimen-card:hover .dex-card-hover-meta,
+.dex-specimen-card.is-selected .dex-card-hover-meta,
+.dex-specimen-card.is-egg-entry .dex-card-hover-meta {
+  opacity: 0.86;
+  transform: translateY(0);
+}
+
+/* Specimen Inspector */
+.shelldex-inspector {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--glass-surface, rgba(255, 255, 255, 0.62));
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="GOOGLE_DARK"] .shelldex-inspector,
+[data-theme="NEON"] .shelldex-inspector,
+[data-theme="CATPPUCCIN"] .shelldex-inspector,
+[data-theme="DARK_GLASS"] .shelldex-inspector {
+  background: rgba(20, 26, 40, 0.72);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.35);
+}
+
+.shelldex-inspector-stage {
+  position: relative;
+  height: 152px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+[data-theme="GOOGLE_DARK"] .shelldex-inspector-stage,
+[data-theme="NEON"] .shelldex-inspector-stage,
+[data-theme="CATPPUCCIN"] .shelldex-inspector-stage,
+[data-theme="DARK_GLASS"] .shelldex-inspector-stage {
+  background: rgba(7, 10, 19, 0.45);
+}
+
+.shelldex-inspector-aura {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  pointer-events: none;
+}
+
+.shelldex-inspector-sprite {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.shelldex-inspector-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.shelldex-inspector-id-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
+.shelldex-inspector-name {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.shelldex-inspector-quote {
+  margin: 0;
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+.shelldex-inspector-bio {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.shelldex-inspector-island-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.12);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.shelldex-inspector-island-link:hover {
+  background: rgba(148, 163, 184, 0.2);
+  transform: translateY(-1px);
+}
+
+.shelldex-island-mini-thumb {
+  width: 48px;
+  height: 30px;
+  border-radius: 8px;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.shelldex-island-mini-copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.shelldex-island-mini-label {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.shelldex-island-mini-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.shelldex-island-mini-arrow {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.shelldex-inspector-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.shelldex-primary-btn,
+.shelldex-secondary-btn {
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.shelldex-primary-btn {
+  flex: 1;
+  background: #2dd4bf;
+  color: #0b1120;
+}
+
+.shelldex-primary-btn.is-deployed {
+  background: rgba(16, 185, 129, 0.22);
+  color: #10b981;
+}
+
+.shelldex-secondary-btn {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text-primary);
+}
+
+/* =====================================================================
+   View 2 — Floating Island View (Single Stage + Zero-Text Gallery Grid)
+   ===================================================================== */
+
+.shelldex-island-stage-wrap {
+  position: relative;
+  border-radius: 26px;
+  background: radial-gradient(ellipse at 50% 44%, #10192b 0%, #060912 72%, #020307 100%);
+  box-shadow: 0 24px 64px rgba(2, 6, 23, 0.35);
+  overflow: hidden;
+  height: clamp(460px, 68vh, 640px);
+}
+
+.shelldex-stage-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1200px;
+  cursor: grab;
+  overflow: hidden;
+}
+
+.shelldex-stage-viewport.is-panning {
+  cursor: grabbing;
+}
+
+.shelldex-stage-frame {
+  position: relative;
+  width: min(86%, 920px);
+  aspect-ratio: 16 / 9;
+  transform-style: preserve-3d;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.shelldex-stage-parallax {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  mask-image: radial-gradient(49% 49% at 50% 50%, #000 62%, rgba(0, 0, 0, 0.72) 78%, rgba(0, 0, 0, 0.2) 91%, transparent 100%);
+  -webkit-mask-image: radial-gradient(49% 49% at 50% 50%, #000 62%, rgba(0, 0, 0, 0.72) 78%, rgba(0, 0, 0, 0.2) 91%, transparent 100%);
+}
+
+.shelldex-stage-scape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.shelldex-firefly-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.shelldex-vessel-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+
+.shelldex-island-vessel {
+  position: absolute;
+  transform: translate(-50%, -86%);
+  width: 118px;
+  height: 118px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.22s ease;
+}
+
+.shelldex-island-vessel:hover {
+  transform: translate(-50%, -90%) scale(1.06);
+}
+
+.shelldex-vessel-aura {
+  position: absolute;
+  width: 126px;
+  height: 126px;
+  pointer-events: none;
+  animation: shelldexPulseAura 3.2s ease-in-out infinite;
+}
+
+.shelldex-vessel-shadow {
+  position: absolute;
+  bottom: 10px;
+  width: 58px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  filter: blur(5px);
+}
+
+.shelldex-vessel-img {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.shelldex-vessel-hover-tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #f8fafc;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.shelldex-island-vessel:hover .shelldex-vessel-hover-tip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Island Dock */
+.shelldex-island-dock {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36);
+}
+
+.shelldex-dock-icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.shelldex-dock-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.shelldex-dock-island-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.shelldex-dock-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.shelldex-dock-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.shelldex-dock-pill-btn.is-deployed {
+  background: rgba(16, 185, 129, 0.28);
+  color: #6ee7b7;
+}
+
+.shelldex-dock-accent-btn {
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: #2dd4bf;
+  color: #0b1120;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Gallery Grid (Zero Text) */
+.shelldex-gallery-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 26px;
+  background: radial-gradient(ellipse at 50% 42%, #0e1628 0%, #050810 76%, #020306 100%);
+  box-shadow: 0 24px 64px rgba(2, 6, 23, 0.34);
+}
+
+.shelldex-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.shelldex-gallery-tile {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: transparent;
+  cursor: pointer;
+  overflow: visible;
+  transition: transform 0.25s cubic-bezier(0.2, 1, 0.3, 1), filter 0.25s ease;
+  animation: shelldexTileFloat 4.6s ease-in-out infinite;
+}
+
+.shelldex-gallery-tile:nth-child(2n) {
+  animation-delay: -1.6s;
+}
+
+.shelldex-gallery-tile:nth-child(3n) {
+  animation-delay: -2.9s;
+}
+
+.shelldex-gallery-tile:hover {
+  transform: translateY(-6px) scale(1.04);
+  filter: drop-shadow(0 16px 28px rgba(45, 212, 191, 0.24));
+}
+
+.shelldex-gallery-tile.is-active {
+  filter: drop-shadow(0 14px 26px rgba(125, 211, 252, 0.34));
+}
+
+.shelldex-gallery-scape {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  mask-image: radial-gradient(48% 48% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.68) 78%, transparent 100%);
+  -webkit-mask-image: radial-gradient(48% 48% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.68) 78%, transparent 100%);
+}
+
+.shelldex-gallery-vessel {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  transform: translate(-50%, -82%);
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.shelldex-gallery-bar {
+  display: flex;
+  justify-content: center;
+}
+
+/* Hatch Reveal Overlay (Zero Shake, Zero Borders) */
+.shelldex-reveal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 8, 16, 0.84);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  animation: shelldexFadeUp 0.28s ease both;
+}
+
+.shelldex-reveal-bloom {
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  pointer-events: none;
+  animation: shelldexPulseAura 3s ease-in-out infinite;
+}
+
+.shelldex-reveal-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+  padding: 28px;
+  text-align: center;
+}
+
+.shelldex-reveal-sprite-stage {
+  width: 140px;
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shelldex-reveal-sprite {
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.shelldex-reveal-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5eead4;
+}
+
+.shelldex-reveal-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.shelldex-reveal-sub {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+
+.shelldex-reveal-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.shelldex-reveal-overlay .shelldex-secondary-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+}
+
+@keyframes shelldexFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shelldexPulseAura {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes shelldexTileFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@media (max-width: 960px) {
+  .shelldex-dex-layout {
+    grid-template-columns: 1fr;
+  }
+  .shelldex-gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

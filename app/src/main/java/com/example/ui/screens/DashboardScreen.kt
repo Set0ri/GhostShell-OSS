@@ -1018,7 +1018,7 @@ fun DashboardScreen(
                             .fillMaxSize()
                             .nestedScroll(scrollAwayHeaderConnection)
                     ) {
-                        if (activePanel != "HOME") {
+                        if (activePanel != "HOME" && activePanel != "SHELLDEX") {
                             val visibleHeaderHeightDp = with(density) {
                                 (maxHeaderPx + headerScrollOffsetPx).coerceAtLeast(0f).toDp()
                             }
@@ -1137,7 +1137,8 @@ fun DashboardScreen(
                                             } else {
                                                 activePanel = next
                                             }
-                                        }
+                                        },
+                                        onOpenShelldex = { activePanel = "SHELLDEX" }
                                     )
                                     FullScreenGhostShellSettingsPage(
                                         state = settingsState,
@@ -1239,6 +1240,30 @@ fun DashboardScreen(
                                             }
                                         )
                                     }
+                                }
+
+                                "SHELLDEX" -> {
+                                    val shelldexShells = remember(context) { com.example.ui.components.CompanionShellRegistry.getAvailableShells(context) }
+                                    ShelldexScreen(
+                                        theme = activeTheme,
+                                        allShells = shelldexShells,
+                                        selectedShellId = profile.selectedShellId,
+                                        isDeployed = isTinyAvatarRunning,
+                                        onSelectAndDeployShell = { shellId ->
+                                            val chosen = com.example.ui.components.CompanionShellRegistry.find(shellId)
+                                            coroutineScope.launch {
+                                                val p = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
+                                                p.edit().putString("selected_shell_id", chosen.id).apply()
+                                                repository.updateProfile(profile.copy(selectedShellId = chosen.id, name = chosen.name))
+                                                if (!isTinyAvatarRunning) {
+                                                    toggleDeployRecall()
+                                                }
+                                            }
+                                        },
+                                        onOpenCharacterCard = { shellId -> openInlineCharacterCard(shellId) },
+                                        onOpenBuildStudio = { activePanel = "HOME" },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
                                 }
 
                                 else -> {
@@ -1580,6 +1605,74 @@ fun DashboardScreen(
                                                         }
                                                     }
                                                 }
+                                            }
+                                        }
+
+                                        // 1b. Shelldex & Onboarding Island Launch Card
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .shadow(elevation = 6.dp, shape = RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = 0.08f))
+                                                .clip(RoundedCornerShape(20.dp))
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        colors = listOf(
+                                                            Color(0xEB131722),
+                                                            Color(0xEB1B2230),
+                                                        ),
+                                                    ),
+                                                )
+                                                .clickable { activePanel = "SHELLDEX" }
+                                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(38.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(0xFF2DD4BF).copy(alpha = 0.22f)),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    CompanionVectorIcon(
+                                                        name = "sparkles",
+                                                        color = Color(0xFF5EEAD4),
+                                                        size = 18.dp,
+                                                    )
+                                                }
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(
+                                                        text = "Shelldex",
+                                                        color = Color(0xFFF8FAFC),
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 15.sp,
+                                                    )
+                                                    Text(
+                                                        text = "Minimal Pokédex & Onboarding Floating Islands",
+                                                        color = Color(0xFF94A3B8),
+                                                        fontSize = 11.5.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(Color(0xFF2DD4BF))
+                                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                            ) {
+                                                Text(
+                                                    text = "Open",
+                                                    color = Color(0xFF0B1120),
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.5.sp,
+                                                )
                                             }
                                         }
 

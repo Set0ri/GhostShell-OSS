@@ -42,9 +42,10 @@ GhostShell works **100% offline out of the box** — zero API keys or cloud acco
 
 1. Clone the repository:
    ```powershell
-   git clone https://github.com/Set0ri/GhostShell.git
-   cd GhostShell
+   git clone https://github.com/Set0ri/GhostShell-OSS.git
+   cd GhostShell-OSS
    ```
+   > **Bundled Packs & Shelldex:** All 51 modular companion packs ship pre-bundled in [`packs/local_imported/`](packs/local_imported/) (`packs/registry.json`, also mirrored at [`Set0ri/GhostShell-shell-packs`](https://github.com/Set0ri/GhostShell-shell-packs)), and the new **Shelldex** tab provides a minimal Pokédex view + zoomable floating-island onboarding gallery.
 2. **Double-click [`Start-GhostShell.bat`](Start-GhostShell.bat)** in Windows Explorer (or run it from PowerShell / Command Prompt):
    ```powershell
    .\Start-GhostShell.bat                # Interactive menu (Desktop 2.0, Desktop 1.0, UI Rig, Android Install, Doctor)

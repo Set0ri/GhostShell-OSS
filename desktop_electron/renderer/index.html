@@ -7,6 +7,7 @@
   <title>GhostShell-OSS Desktop</title>
   <link rel="icon" type="image/x-icon" href="../assets/ghostshell.ico">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/shelldex.css">
 </head>
 <body>
   <div class="window-frame" id="windowFrame">
@@ -38,6 +39,11 @@
         <section class="tab-pane active" id="tab-stage">
           <div class="stage-hero-box" id="stageHeroBox"></div>
           <div class="wardrobe-section" id="wardrobeSection"></div>
+        </section>
+
+        <!-- Shelldex Workspace (Minimal Pokédex View + Floating Island Onboarding View) -->
+        <section class="tab-pane" id="tab-shelldex">
+          <div class="shelldex-container" id="shelldexContainer"></div>
         </section>
 
         <!-- Chat Workspace -->
@@ -102,6 +108,7 @@
   <script src="js/components/dashboard_context_menu.js"></script>
   <script src="js/components/tutorial_intro_svg.js"></script>
   <script src="js/components/window_resizer.js"></script>
+  <script src="js/components/shelldex.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -523,6 +523,7 @@ fun GhostShellLeftRail(
     val navItems = remember {
         listOf(
             Triple("HOME", "Deploy", "deploy"),
+            Triple("SHELLDEX", "Shelldex", "sparkles"),
             Triple("CHAT", "Chat", "chat"),
             Triple("PROFILE", "Profile", "user"),
             Triple("SETTINGS", "Settings", "sliders"),

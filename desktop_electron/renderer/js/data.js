@@ -1509,7 +1509,7 @@ function getStaticRestSpriteInfo(shell, assetRoot = ASSET_REL_ROOT) {
     return { url: `${basePath}/shime1.png`, needsCanvasFreeze: false };
   }
   if (dir === 'aria') {
-    return { url: `${basePath}/preview.png`, needsCanvasFreeze: false };
+    return { url: `${basePath}/shime1.png`, needsCanvasFreeze: false };
   }
   const rawAvatar = shell.avatar || `${basePath}/idle.gif`;
   const resolvedUrl = rawAvatar.includes('/') ? rawAvatar : `${basePath}/${rawAvatar}`;

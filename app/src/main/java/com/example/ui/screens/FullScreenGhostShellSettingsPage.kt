@@ -1033,6 +1033,28 @@ fun FullScreenGhostShellSettingsPage(
                 }
             }
         }
+
+        // Section: Shelldex Onboarding & Pokédex Registry
+        if (matchesFilter("Shelldex", "shelldex pokedex floating island egg starter")) {
+            item {
+                SettingsElevatedCard(
+                    title = "Shelldex & Onboarding Islands",
+                    iconName = "sparkles",
+                    theme = theme,
+                    cardBg = cardBg
+                ) {
+                    Button(
+                        onClick = { actions.onOpenShelldex() },
+                        shape = RoundedCornerShape(10.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = surfaceBg),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Open Shelldex", color = theme.panelTextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -16,6 +16,7 @@ const _ProfileStoreMod = (typeof CharacterCardStore !== 'undefined')
 const _ProfileDataMod = (typeof ALL_COMPANIONS !== 'undefined')
   ? {
       ALL_COMPANIONS,
+      getAvailableCompanions: typeof getAvailableCompanions === 'function' ? getAvailableCompanions : null,
       getStaticRestSpriteInfo: typeof getStaticRestSpriteInfo === 'function' ? getStaticRestSpriteInfo : null
     }
   : (typeof require !== 'undefined' ? require('../data.js') : { ALL_COMPANIONS: [] });
@@ -152,7 +153,7 @@ class ProfileComponent {
 
     const store = this._getStore();
     const rawCompanions = (_ProfileDataMod.ALL_COMPANIONS || []);
-    const isLiveBrowserWindow = (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:' && !window.__TEST_MODE__);
+    const isLiveBrowserWindow = (typeof window !== 'undefined' && window.location && (window.location.protocol === 'file:' || window.location.protocol === 'http:') && !window.__TEST_MODE__);
     const companions = (isLiveBrowserWindow && typeof _ProfileDataMod.getAvailableCompanions === 'function')
       ? _ProfileDataMod.getAvailableCompanions(rawCompanions)
       : rawCompanions;

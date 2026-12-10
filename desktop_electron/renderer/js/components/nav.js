@@ -4,12 +4,13 @@
  * Architecture:
  *  - Expanded (`204px`) ↔ Collapsed (`60px`), keyboard shortcut `Ctrl+B`.
  *  - Crisp Lucide `panel-left-close` / `panel-left-open` vector SVG icon (`#btnCollapseRail`) — never `⇄`.
- *  - 5 1-word primary navigation items:
+ *  - 6 1-word primary navigation items:
  *      1. `Deploy`   (`tab-stage`)
- *      2. `Chat`     (`tab-chat`)
- *      3. `Profile`  (`tab-profile`)
- *      4. `Settings` (`tab-settings`)
- *      5. `Labs`     (`tab-labs`)
+ *      2. `Shelldex` (`tab-shelldex`)
+ *      3. `Chat`     (`tab-chat`)
+ *      4. `Profile`  (`tab-profile`)
+ *      5. `Settings` (`tab-settings`)
+ *      6. `Labs`     (`tab-labs`)
  *  - Minimal Presence Capsule (`#railProfilePill`) at bottom:
  *      - Left side (`#railProfileInfo` → opens `Profile`): `Your Name` + live micro-context subtitle, strictly ZERO user icon.
  *      - Right side (`#railPresenceShellBtn` → opens active shell's inline `Character Card`):
@@ -21,6 +22,11 @@ const RAIL_NAV_ITEMS = Object.freeze([
     id: 'tab-stage',
     label: 'Deploy',
     svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.644 1.59a.75.75 0 0 1 .712 0l9.75 5.25a.75.75 0 0 1 0 1.32l-9.75 5.25a.75.75 0 0 1-.712 0l-9.75-5.25a.75.75 0 0 1 0-1.32l9.75-5.25Z"/><path d="m3.265 10.602 7.668 4.129a2.25 2.25 0 0 0 2.134 0l7.668-4.13 1.37.739a.75.75 0 0 1 0 1.32l-9.75 5.25a.75.75 0 0 1-.71 0l-9.75-5.25a.75.75 0 0 1 0-1.32l1.37-.738Z"/><path d="m10.933 19.231-7.668-4.13-1.37.739a.75.75 0 0 0 0 1.32l9.75 5.25c.221.12.489.12.71 0l9.75-5.25a.75.75 0 0 0 0-1.32l-1.37-.738-7.668 4.13a2.25 2.25 0 0 1-2.134-.001Z"/></svg>`
+  },
+  {
+    id: 'tab-shelldex',
+    label: 'Shelldex',
+    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.25 4.533A9.707 9.707 0 0 0 6 3a9.735 9.735 0 0 0-3.25.555.75.75 0 0 0-.5.707v14.25a.75.75 0 0 0 1 .707A8.237 8.237 0 0 1 6 18.75c1.995 0 3.823.707 5.25 1.886V4.533ZM12.75 20.636A8.214 8.214 0 0 1 18 18.75c.966 0 1.89.166 2.75.47a.75.75 0 0 0 1-.708V4.262a.75.75 0 0 0-.5-.707A9.735 9.735 0 0 0 18 3a9.707 9.707 0 0 0-5.25 1.533v16.103Z"/></svg>`
   },
   {
     id: 'tab-chat',

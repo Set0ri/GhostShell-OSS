@@ -121,7 +121,7 @@ ALLOWED_GIT_ACTORS: Set[str] = {
 }
 
 MAX_SINGLE_FILE_BYTES: int = 10 * 1024 * 1024       # 10.0 MB
-MAX_TOTAL_REPO_BYTES: int = 105 * 1024 * 1024       # 105.0 MB
+MAX_TOTAL_REPO_BYTES: int = 2500 * 1024 * 1024     # 2,500 MB (accommodates 51 bundled modular packs)
 
 # Structural PII & Evasion Rules (zero unsalted single-word personal hashes or literal personal phrases in public tree)
 PII_RULES = [
@@ -713,7 +713,7 @@ class HygieneScanner:
             except Exception as e:
                 self._log(f"Error reading {rel_path}: {e}")
 
-        # 6. Aggregate check: repository size (< 105 MB Git object store / packfile)
+        # 6. Aggregate check: repository size (< 2500 MB Git object store / packfile, 0 LFS)
         git_store_bytes = compute_git_object_store_bytes(self.root)
         effective_bytes = git_store_bytes if git_store_bytes is not None else self.total_bytes
         if effective_bytes > MAX_TOTAL_REPO_BYTES:
@@ -726,7 +726,7 @@ class HygieneScanner:
                 severity=severity,
                 file_path=".",
                 line_number=None,
-                description=f"Total repository size ({size_type}: {eff_mb:.2f} MB) exceeds 105 MB ceiling",
+                description=f"Total repository size ({size_type}: {eff_mb:.2f} MB) exceeds 2500 MB ceiling",
                 matched_text=f"{effective_bytes} bytes",
                 snippet=f"{size_type} size is {eff_mb:.2f} MB",
             ))
@@ -772,7 +772,7 @@ def print_text_report(summary: ScanSummary, verbose: bool):
         print(green("  [OK] 0 Provider mock keys"))
         print(green("  [OK] 0 CSS / Compose border violations"))
         print(green("  [OK] 0 Blocked extensions, dotfiles, or franchise artifacts"))
-        print(green("  [OK] 0 Oversized files (> 10 MB) & repo < 105 MB without LFS"))
+        print(green("  [OK] 0 Oversized files (> 10 MB) & repo < 2500 MB without LFS"))
         print(bold(cyan("==================================================================\n")))
         return
 
