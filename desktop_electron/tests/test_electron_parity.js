@@ -15960,7 +15960,7 @@ runTest('Verify DPI-aware taskbar tracker auto-hide response & window LEDGE_DANG
   assert.ok(fs.existsSync(trackerPath) && fs.readFileSync(trackerPath, 'utf8').includes('SetProcessDpiAwarenessContext'), 'DPI-aware taskbar_tracker.py must exist');
 });
 
-runTest('Verify 13 core characters + 46 store_previews + removed hot_ta/knight/pip + modular path resolver', () => {
+runTest('Verify 13 core characters + all catalog previews + removed hot_ta/knight/pip + modular path resolver', () => {
   const ossRoot = path.join(__dirname, '..', '..');
   const coreCharsDir = path.join(ossRoot, 'assets', 'characters');
   const storePrevDir = path.join(ossRoot, 'assets', 'store_previews');
@@ -15968,7 +15968,8 @@ runTest('Verify 13 core characters + 46 store_previews + removed hot_ta/knight/p
   const prevDirs = fs.readdirSync(storePrevDir).filter(d => fs.statSync(path.join(storePrevDir, d)).isDirectory());
 
   assert.strictEqual(coreDirs.length, 13, `Expected 13 core character dirs, got ${coreDirs.length}`);
-  assert.strictEqual(prevDirs.length, 46, `Expected 46 store_preview dirs, got ${prevDirs.length}`);
+  const { shells } = require('../../packs/registry.json');
+  assert.deepStrictEqual(prevDirs.sort(), shells.map(shell => shell.slug).sort(), 'Each catalog shell needs its own preview');
   for (const removed of ['mentor_ta', 'hot_ta', 'knight', 'pip', 'cosmic_singularity', 'custom_holo_core']) {
     assert.ok(!coreDirs.includes(removed), `Removed shell ${removed} must not exist in assets/characters`);
   }

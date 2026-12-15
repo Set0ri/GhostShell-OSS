@@ -44,7 +44,9 @@ An agent uses its existing model and usage plan to write messages. GhostShell on
 
 Unzip the portable build for your platform in a user-writable directory. Open GhostShell.exe on Windows or GhostShell.app on macOS. These developer builds do not have publisher signatures or Apple notarization. If your OS blocks a build, use the source instructions. No administrator privileges are needed to run from a checkout.
 
-For a source install, use Git and Node.js 22 or 24 LTS with npm. Python 3 is needed for ZIP installation and packaging. From the repository root run
+The 13 built-ins work offline. ShellDex downloads require Python 3 on PATH (`python3` on macOS or `python` on Windows). Portable builds store new downloads and Lab creations under the app's user data folder. Source builds and the MCP server use the checkout's `packs/installed` and `packs/local_imported` folders. To use a custom shell with your agent, create it in that checkout.
+
+For a source install, use Git and Node.js 22 or 24 LTS with npm. Packaging also requires Python 3. From the repository root run
 
 ```sh
 npm ci --prefix desktop_electron

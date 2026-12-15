@@ -1047,6 +1047,7 @@ const INSTALLED_PACK_DIRS = new Set();
 const STRICT_INSTALLED_PACK_DIRS = new Set();
 const LOCAL_IMPORTED_PACK_DIRS = new Set();
 const PACK_CAPABILITIES = new Map();
+const PACK_BASES = new Map();
 
 function _readPngDimsNode(fs, filePath) {
   try {
@@ -1190,13 +1191,10 @@ function getShellAssetBasePath(shellOrDir) {
     ? normDir
     : (rawLower && INSTALLED_PACK_DIRS.has(rawLower) ? rawLower : '');
   if (cand) {
-    if (STRICT_INSTALLED_PACK_DIRS.has(cand)) {
-      return `../../packs/installed/${cand}`;
-    }
-    if (LOCAL_IMPORTED_PACK_DIRS.has(cand)) {
-      return `../../packs/local_imported/${cand}`;
-    }
-    return `../../packs/installed/${cand}`;
+    const base = PACK_BASES.get(cand) || '../../packs';
+    const folder = !STRICT_INSTALLED_PACK_DIRS.has(cand) && LOCAL_IMPORTED_PACK_DIRS.has(cand)
+      ? 'local_imported' : 'installed';
+    return `${base}/${folder}/${cand}`;
   }
   if (isObj && shellOrDir.isModularPack && !isCompanionAssetAvailable(shellOrDir)) {
     const slug = String(shellOrDir.storeSlug || normDir || 'ghostshell').toLowerCase();
@@ -1222,6 +1220,10 @@ function registerModularShellCatalog(shells) {
     if (!mod || !mod.slug) continue;
     const slug = String(mod.slug).trim().toLowerCase();
     if (catalogRoster.resolve(slug) !== slug || (mod.id && catalogRoster.resolve(mod.id) !== mod.id)) continue;
+    // The host supplies a file URL for packaged apps, even before download.
+    if (typeof mod.packBase === 'string' && mod.packBase.startsWith('file:///')) {
+      PACK_BASES.set(slug, mod.packBase);
+    }
     const isLocalSource = mod.packSource === 'local_imported' || (typeof mod.assetBasePath === 'string' && mod.assetBasePath.startsWith('../../packs/local_imported/'));
     const isStrictSource = mod.packSource === 'installed' || (typeof mod.assetBasePath === 'string' && mod.assetBasePath.startsWith('../../packs/installed/'));
     // A bundled shell can have a historical ID (Toko retains its original save ID).

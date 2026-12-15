@@ -1127,7 +1127,7 @@ function compileStudioUploadBundle(payload = {}, customOutputRoot = null) {
   }
 
   return new Promise((resolve, reject) => {
-    const py = spawn('python', args, {
+    const py = spawn(process.platform === 'win32' ? 'python' : 'python3', args, {
       cwd: GHOST_V2_ROOT,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,

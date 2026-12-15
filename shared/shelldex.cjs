@@ -44,17 +44,17 @@ if manifest.get("slug") != slug or not any((root / ("idle." + ext)).is_file() fo
     raise ValueError("This pack does not match its catalog entry")
 `;
 
-async function install(root, slug) {
+async function install(root, slug, packs = path.join(root, 'packs')) {
   if (!/^[a-z0-9_]+$/.test(slug)) throw new Error('Invalid shell ID');
   const entry = readCatalog(root).shells.find(s => s.slug === slug);
   if (!entry || !/^[0-9a-f]{64}$/.test(entry.sha256) ||
       !Number.isSafeInteger(entry.sizeBytes) || entry.sizeBytes < 1)
     throw new Error('Missing verified Shelldex entry for ' + slug);
-  const parent = path.join(root, 'packs', 'installed');
+  const parent = path.join(packs, 'installed');
   const dest = path.join(parent, slug);
   if (fs.existsSync(dest)) throw new Error('Shell is already installed');
   fs.mkdirSync(parent, {recursive:true});
-  const work = fs.mkdtempSync(path.join(root, 'packs', '.shelldex-'));
+  const work = fs.mkdtempSync(path.join(packs, '.shelldex-'));
   try {
     const zip = path.join(work, 'pack.zip');
     const staged = path.join(work, 'files');

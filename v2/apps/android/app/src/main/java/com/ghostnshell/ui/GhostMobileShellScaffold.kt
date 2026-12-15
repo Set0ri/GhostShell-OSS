@@ -297,7 +297,6 @@ fun GhostMobileShellScaffold(
                         when (activeTab) {
                             GhostMobileTab.STAGE, GhostMobileTab.WARDROBE -> StageObserverScreen(
                                 selectedCompanionId = stageCompanionId,
-                                openCollection = activeTab == GhostMobileTab.WARDROBE,
                                 homeTap = homeTap,
                                 onCompanionSelected = { stageCompanionId = it },
                                 active = serviceActive,

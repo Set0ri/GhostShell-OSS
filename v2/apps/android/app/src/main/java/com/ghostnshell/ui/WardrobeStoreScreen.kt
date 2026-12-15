@@ -95,7 +95,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WardrobeStoreScreen(
-    engineHandle: Long, focusedId: Int?, stageCount: Int, homeTap: Int, openCollection: Boolean,
+    engineHandle: Long, focusedId: Int?, stageCount: Int, homeTap: Int,
     deployed: Boolean, busy: Boolean, toggleDeployment: () -> Unit,
     onStageChange: (Int?) -> Unit,
     pedestal: @Composable (scrollPx: () -> Int, manage: () -> Unit, store: () -> Unit) -> Unit,
@@ -248,7 +248,7 @@ fun WardrobeStoreScreen(
     var showTargets by remember { mutableStateOf(false) }
     var cards by rememberCardView()
     var searching by rememberSaveable { mutableStateOf(false) }
-    val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = if (openCollection) 1 else 0)
+    val gridState = rememberLazyGridState()
     val storeState = rememberLazyGridState()
     val searchState = rememberLazyGridState()
     val searchFocus = remember { FocusRequester() }

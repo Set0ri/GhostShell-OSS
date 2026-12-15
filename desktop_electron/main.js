@@ -46,16 +46,21 @@ if (app && !isSingleShotUtility && typeof app.requestSingleInstanceLock === 'fun
 }
 const settingsPath = process.env.GHOSTSHELL_SETTINGS_PATH || (app ? path.join(app.getPath('userData'), 'desktop_settings.json') : path.join(__dirname, 'desktop_settings.json'));
 
+// Keep portable downloads and user creations across app upgrades. Never
+// write to a signed application bundle or a read-only installation.
+const packRoot = path.join(app?.isPackaged ? app.getPath('userData') : path.join(__dirname, '..'), 'packs');
+const packBase = app?.isPackaged ? require('node:url').pathToFileURL(packRoot).href : '../../packs';
+
 function installedStarter(id) {
   const entry = roster.firstRelease.find(row => row.id === id);
   if (entry?.profile === 'classic' && !entry.modular) {
     const assets = path.join(__dirname, '..', 'assets', 'characters', entry.assetDir);
     return ['idle', 'walk', 'run'].every(action => fs.existsSync(path.join(assets, action + '.gif')));
   }
-  const pack = path.join(__dirname, '..', 'packs', 'installed', id.replace(/_shimeji$/, ''));
+  const pack = path.join(packRoot, 'installed', id.replace(/_shimeji$/, ''));
   if (entry?.modular) {
     return ['installed', 'local_imported'].some(folder => {
-      const dir = path.join(__dirname, '..', 'packs', folder, entry.assetDir);
+      const dir = path.join(packRoot, folder, entry.assetDir);
       return ['manifest.json', 'idle.gif', 'walk.gif', 'run.gif'].every(file => fs.existsSync(path.join(dir, file)));
     });
   }
@@ -1827,9 +1832,9 @@ function listAvailableCharacterDirs() {
   const repoRoot = path.join(__dirname, '..');
   const candidateRoots = [
     path.join(repoRoot, 'assets', 'characters'),
-    path.join(repoRoot, 'packs', 'installed'),
-    path.join(repoRoot, 'packs', 'local_imported'),
-    app ? path.join(app.getPath('userData'), 'packs') : null
+    path.join(packRoot, 'installed'),
+    path.join(packRoot, 'local_imported'),
+    app && !app.isPackaged ? path.join(app.getPath('userData'), 'packs') : null
   ].filter(Boolean);
   for (const root of candidateRoots) {
     try {
@@ -1860,11 +1865,11 @@ function listPackSubdirs(rootDir) {
 }
 
 function listStrictlyInstalledPackDirs() {
-  return listPackSubdirs(path.join(__dirname, '..', 'packs', 'installed'));
+  return listPackSubdirs(path.join(packRoot, 'installed'));
 }
 
 function listLocalImportedPackDirs() {
-  return listPackSubdirs(path.join(__dirname, '..', 'packs', 'local_imported'));
+  return listPackSubdirs(path.join(packRoot, 'local_imported'));
 }
 
 function listInstalledPackDirs() {
@@ -1958,8 +1963,8 @@ function readModularStoreRegistry() {
   const seenSlugs = new Set(shells.map(s => String(s && s.slug || '').trim().toLowerCase()).filter(Boolean));
 
   for (const baseDir of [
-    path.join(repoRoot, 'packs', 'installed'),
-    path.join(repoRoot, 'packs', 'local_imported')
+    path.join(packRoot, 'installed'),
+    path.join(packRoot, 'local_imported')
   ]) {
     try {
       if (!fs.existsSync(baseDir)) continue;
@@ -2014,7 +2019,6 @@ ipcMain.handle('get-available-characters', async (event) => {
 
 ipcMain.handle('list-shell-modules', async (event) => {
   validateSenderFrame(event);
-  const repoRoot = path.join(__dirname, '..');
   const reg = readModularStoreRegistry();
   const strictInstalledPackDirs = listStrictlyInstalledPackDirs();
   const localImportedPackDirs = listLocalImportedPackDirs();
@@ -2030,15 +2034,16 @@ ipcMain.handle('list-shell-modules', async (event) => {
         const isLocal = slug && localSet.has(slug);
         const packSource = isStrict ? 'installed' : (isLocal ? 'local_imported' : null);
         const physDir = packSource === 'installed'
-          ? path.join(repoRoot, 'packs', 'installed', slug)
-          : (packSource === 'local_imported' ? path.join(repoRoot, 'packs', 'local_imported', slug) : null);
+          ? path.join(packRoot, 'installed', slug)
+          : (packSource === 'local_imported' ? path.join(packRoot, 'local_imported', slug) : null);
         const assetBasePath = packSource === 'installed'
-          ? `../../packs/installed/${slug}`
+          ? `${packBase}/installed/${slug}`
           : (packSource === 'local_imported'
-            ? `../../packs/local_imported/${slug}`
+            ? `${packBase}/local_imported/${slug}`
             : `../../assets/store_previews/${slug}`);
         return {
           ...s,
+          packBase,
           installed: Boolean(packSource || installedSet.has(slug)),
           packSource,
           assetBasePath,
@@ -2076,7 +2081,7 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
   }
 
   try {
-    await require('../shared/shelldex.cjs').install(repoRoot, slug);
+    await require('../shared/shelldex.cjs').install(repoRoot, slug, packRoot);
 
     const installedPackDirs = listInstalledPackDirs();
     const localImportedPackDirs = listLocalImportedPackDirs();
@@ -2119,7 +2124,7 @@ ipcMain.handle('uninstall-shell-module', async (event, slugArg) => {
   if (!/^[a-z0-9_]+$/.test(slug)) {
     return { success: false, ok: false, error: 'Invalid modular shell slug.' };
   }
-  const destDir = path.join(__dirname, '..', 'packs', 'installed', slug);
+  const destDir = path.join(packRoot, 'installed', slug);
   if (fs.existsSync(destDir)) {
     fs.rmSync(destDir, { recursive: true, force: true });
   }
@@ -2364,7 +2369,7 @@ ipcMain.handle('loom-create', (event, name, tokens) => {
     return { error: 'Review each motion again before deploying.' };
   }
   try {
-    const shell = loom.install(name, draft);
+    const shell = loom.install(name, draft, packRoot);
     loomDrafts.delete(event.sender);
     return deployLocalShell(shell);
   } catch (error) {
@@ -2376,7 +2381,7 @@ function deployFromCommandLine(argv) {
   const arg = argv.find(value => value.startsWith('--loom-deploy='));
   if (!arg) return;
   try {
-    deployLocalShell(loom.installed(arg.slice('--loom-deploy='.length)));
+    deployLocalShell(loom.installed(arg.slice('--loom-deploy='.length), packRoot));
   } catch (error) {
     console.warn('[ShellLoom]', error.message);
   }
@@ -2386,7 +2391,7 @@ function deployLocalShell({slug, name, target}) {
   const id = slug + '_shimeji';
   return deployShell(id, {
     id, slug, name, shortName: name, category: 'BYO Pack', installed: true,
-    packSource: 'local_imported', assetBasePath: '../../packs/local_imported/' + slug,
+    packSource: 'local_imported', packBase, assetBasePath: packBase + '/local_imported/' + slug,
     capabilities: inspectPackCapabilities(target)
   });
 }

@@ -38,6 +38,17 @@ async function verify() {
     await assert.rejects(install(root, 'missing'), /entry/);
     assert(!fs.existsSync(path.join(packs, 'installed', 'demo')));
     write(createHash('sha256').update(fs.readFileSync(zip)).digest('hex'));
+    const originalEntries = fs.readdirSync(packs);
+    const profile = path.join(base, 'Profile name', 'packs');
+    const profileDir = await install(root, 'demo', profile);
+    assert(fs.existsSync(path.join(profileDir, 'idle.gif')));
+    assert.deepEqual(fs.readdirSync(packs), originalEntries);
+    assert(!fs.existsSync(path.join(packs, 'installed', 'demo')));
+    const data = require('../renderer/js/data.js');
+    const packBase = require('node:url').pathToFileURL(profile).href;
+    data.registerModularShellCatalog([{slug:'demo', name:'Demo', packBase}]);
+    data.markPackInstalled('demo');
+    assert.equal(data.getShellAssetBasePath('demo'), packBase + '/installed/demo');
     const dir = await install(root, 'demo');
     assert(fs.existsSync(path.join(dir, 'idle.gif')));
     await assert.rejects(install(root, 'demo'), /already installed/);

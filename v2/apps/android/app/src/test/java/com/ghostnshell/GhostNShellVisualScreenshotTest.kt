@@ -483,6 +483,7 @@ class GhostNShellVisualScreenshotTest {
         composeTestRule.mainClock.advanceTimeBy(250)
         press("Single card view")
         capture("list")
+        composeTestRule.onNodeWithContentDescription("Stage controls").assertExists()
         tap("Shelldex")
         capture("listbrowse")
         composeTestRule.onNodeWithContentDescription("Next card").assertExists()
@@ -737,6 +738,11 @@ class GhostNShellVisualScreenshotTest {
         composeTestRule.onNodeWithText("Shells").assertExists()
         composeTestRule.onNodeWithText("Shelldex").assertExists()
 
+        val hero = composeTestRule.onNodeWithContentDescription("Stage controls").fetchSemanticsNode().boundsInRoot
+        val deploy = composeTestRule.onNodeWithText("Deploy").fetchSemanticsNode().boundsInRoot
+        val selector = composeTestRule.onNodeWithContentDescription("Single card view").fetchSemanticsNode().boundsInRoot
+        assertTrue(hero.height > 0 && hero.bottom <= deploy.top)
+        assertTrue(selector.height > 0 && deploy.bottom <= selector.top)
         captureAndAssertRoborazziPng("mobile_v2_hub_wardrobe.png")
     }
 

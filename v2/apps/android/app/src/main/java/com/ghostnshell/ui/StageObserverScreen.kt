@@ -109,7 +109,6 @@ fun StageObserverScreen(
     onClipTrigger: () -> Unit,
     onLiveShareTrigger: () -> Unit,
     onOpenVision: () -> Unit = {},
-    openCollection: Boolean,
     homeTap: Int,
 ) {
     val context = LocalContext.current
@@ -211,7 +210,7 @@ fun StageObserverScreen(
         val display = MobileUiFormatters.formatShellDisplay(activeShellId, record?.name.orEmpty(), "Companion", 0L)
         WardrobeStoreScreen(
             engineHandle = engineHandle, focusedId = focusId, stageCount = count, homeTap = homeTap,
-            openCollection = openCollection, deployed = active, busy = busy, toggleDeployment = onToggle,
+            deployed = active, busy = busy, toggleDeployment = onToggle,
             onStageChange = { id ->
                 if (id != null) focusId = id
                 refreshStageMeta()

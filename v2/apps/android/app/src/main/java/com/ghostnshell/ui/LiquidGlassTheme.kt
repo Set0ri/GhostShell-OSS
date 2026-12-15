@@ -424,7 +424,7 @@ fun RecessedStageWellBox(
 @Composable
 fun GlassToggleSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val theme = LocalGhostTheme.current
@@ -441,16 +441,18 @@ fun GlassToggleSwitch(
         label = "glassSwitchThumb",
     )
     val interaction = remember { MutableInteractionSource() }
+    // A parent toggleable row already owns touch and accessibility actions.
+    val control = if (onCheckedChange == null) Modifier else Modifier.toggleable(
+        value = checked,
+        interactionSource = interaction,
+        indication = null,
+        role = Role.Switch,
+        onValueChange = onCheckedChange,
+    )
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 50.dp, minHeight = 48.dp)
-            .toggleable(
-                value = checked,
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Switch,
-                onValueChange = onCheckedChange,
-            ),
+            .then(control),
         contentAlignment = Alignment.Center,
     ) {
         Box(
