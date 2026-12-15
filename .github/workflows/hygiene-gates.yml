@@ -21,6 +21,9 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
         with:
+          # Check every real contributor commit. PR merge refs are synthetic
+          # commits authored by the hosting service and never shipped.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - name: Set up Python 3.11

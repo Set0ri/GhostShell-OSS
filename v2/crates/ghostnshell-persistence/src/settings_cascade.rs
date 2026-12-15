@@ -319,12 +319,18 @@ fn default_unit_f32() -> f32 {
     1.0
 }
 
+// Android's compact 21.6 dp shell uses the same 120 dp cell as the managed host.
+// Serde applies this only to missing values, preserving explicit sizes.
 fn default_primary_size_scale() -> f32 {
-    0.50
+    if cfg!(target_os = "android") {
+        0.18
+    } else {
+        0.50
+    }
 }
 
 fn default_secondary_size_scale() -> f32 {
-    0.50
+    default_primary_size_scale()
 }
 
 fn default_bounce_restitution() -> f32 {

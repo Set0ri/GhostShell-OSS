@@ -982,7 +982,16 @@ impl HostRuntime {
 
                 if matches!(command, "navigate_surface" | "refresh_surface") {
                     let refresh = command == "refresh_surface";
-                    let ok = rt.engine.update_route(cid, &params["points"], refresh);
+                    let automatic = params["automatic"].as_bool().unwrap_or(false);
+                    let allowed = refresh
+                        || !automatic
+                        || (rt.engine.can_explore(cid)
+                            && rt.engine.get_control_lease_priority(cid, now_secs) == 0
+                            && rt
+                                .companion_actions
+                                .get(&cid)
+                                .is_none_or(|(_, until)| *until <= now_secs));
+                    let ok = allowed && rt.engine.update_route(cid, &params["points"], refresh);
                     if ok && !refresh {
                         rt.companion_actions.remove(&cid);
                     }

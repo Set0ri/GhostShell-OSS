@@ -144,34 +144,35 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
                 self.assertTrue(res.get("ok", False), f"RPC ui.companion_control failed for action {action_id}")
                 self.assertEqual(res.get("action"), action_id, f"RPC response did not update action to {action_id}")
 
-    def test_canonical_two_tone_126dp_wing_shell_and_8_tooth_gear(self) -> None:
-        """Verify OverlayTrayBuilder implements constant-126.dp two-tone wing-shell, 2x3 Vision & 3x3 Settings drawers, and 8-tooth gear."""
+    def test_shared_wing_shell_and_8_tooth_gear(self) -> None:
+        """Verify tray rendering, dimensions and touch targets against shared mobile code."""
         tray_kt = (ANDROID_SRC / "overlay" / "OverlayTrayBuilder.kt").read_text(encoding="utf-8")
         icons_kt = (ANDROID_SRC / "overlay" / "OverlayVectorIcons.kt").read_text(encoding="utf-8")
-
-        # 8-tooth gear in OverlayVectorIcons.kt (0 until 8, 45 deg)
-        self.assertIn("for (i in 0 until 8)", icons_kt)
-        self.assertIn("i * 45.0", icons_kt)
+        shared = REPO_ROOT.parent / "shared/android/com/ghostnshell/mobile"
+        glyphs = (shared / "TrayGlyph.kt").read_text()
+        self.assertIn("TrayDrawing", icons_kt)
+        self.assertIn("repeat(8)", glyphs)
+        self.assertIn("c.rotate(45f", glyphs)
         for glyph in ["SIGNATURE", "MOON", "TREAT", "SCAN", "CLIP", "REPLY_LEFT", "NOTIF_BUBBLE"]:
             self.assertIn(glyph, icons_kt)
 
-        # Constant-126.dp two-tone Wing-Shell: 46x126dp spine + 132x126dp 2x3 Vision + 172x126dp 3x3 Settings
-        self.assertIn("val wingHeightPx = (126 * dp).toInt()", tray_kt)
-        self.assertIn("val spineWidthPx = (46 * dp).toInt()", tray_kt)
-        self.assertIn("val visionDrawerWidthPx = (132 * dp).toInt()", tray_kt)
-        self.assertIn("val settingsDrawerWidthPx = (172 * dp).toInt()", tray_kt)
-
-        for spine_tip in ['"Talk"', '"Vision & Capture"', '"Settings"']:
+        metrics = (shared / "TrayMetrics.kt").read_text()
+        self.assertIn("TARGET = 48", metrics)
+        for symbol, expr in [("HEIGHT", "3 * TARGET + 18"), ("SPINE", "TARGET + 8"),
+                             ("VISION", "2 * TARGET + 18"), ("SETTINGS", "3 * TARGET + 20")]:
+            self.assertIn(f"{symbol} = {expr}", metrics)
+            self.assertIn(f"TrayMetrics.{symbol} * dp", tray_kt)
+        for spine_tip in ['"Chat"', '"Vision & Capture"', '"Settings"']:
             self.assertIn(spine_tip, tray_kt)
-        for vis_item in ['"Voice"', '"Snap Screenshot"', '"Attach File"', '"Live Share"', '"Record Clip"', '"Scan Screen"']:
+        for vis_item in ['"Voice input"', '"Snap Screenshot"', '"Attach File"', '"Live Share"', '"Record Clip"', '"Scan Screen"']:
             self.assertIn(vis_item, tray_kt)
-        for set_item in ['"Signature"', '"Pin"', '"Snooze"', 'Size · ', '"Living Light: ON"', '"Switch Theme"', '"Drop Treat"', '"Center"', '"Dismiss"']:
+        for set_item in ['"Signature"', '"Pin"', '"Snooze"', 'Size · ', '"Living Light: ON"', '"Switch Theme"', '"Drop Treat"', '"Center"', '"Recall"']:
             self.assertIn(set_item, tray_kt)
 
         # Left-wing reverses [drawerContainer, spineColumn] child order and resting tiles have background = null
         self.assertIn("wingShellBar.addView(drawerContainer)", tray_kt)
         self.assertIn("wingShellBar.addView(spineColumn)", tray_kt)
-        self.assertIn("background = null // NO resting icon circle!", tray_kt)
+        self.assertIn("background = null", tray_kt)
 
     def test_decoupled_talk_composer_mic_dot_and_2_0_chrome_contract(self) -> None:
         """Verify decoupled L5 Talk Composer, micDotView, Variant B solver, 60dp default size, hover modal, and 4.8s snooze Zzz."""
@@ -196,13 +197,14 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         self.assertIn('"open_reply"', service_kt)
         self.assertIn("talkComposerLp", service_kt)
 
-        # Default 0.50f (60.dp) size + 3 canonical presets (75%/100%/145%) + On-Hover Shell Modal toggle
-        self.assertIn("var primarySizeScale: Float = 0.50f", models_kt)
-        self.assertIn("var secondarySizeScale: Float = 0.50f", models_kt)
+        sizing = (REPO_ROOT.parent / "shared/android/com/ghostnshell/mobile/ShellSizing.kt").read_text()
+        self.assertIn("const val DEFAULT = .18f", sizing)
+        self.assertIn("listOf(DEFAULT, .30f, REFERENCE, .725f)", sizing)
+        self.assertIn("var primarySizeScale: Float = ShellSizing.DEFAULT", models_kt)
+        self.assertIn("var secondarySizeScale: Float = ShellSizing.DEFAULT", models_kt)
         self.assertIn("var hoverModalEnabled: Boolean = true", models_kt)
-        self.assertIn('"On-Hover Shell Modal"', settings_ui_kt)
-        for preset in ['"75% (45dp)" to 0.375f', '"100% (60dp)" to 0.50f', '"145% (87dp)" to 0.725f']:
-            self.assertIn(preset, settings_ui_kt)
+        self.assertIn('"Show on hover"', settings_ui_kt)
+        self.assertIn("ShellSizing.presets.map", settings_ui_kt)
 
     def test_zero_border_and_zero_raw_unicode_glyph_policy_in_android(self) -> None:
         """Verify Android UI and Overlay packages strictly comply with zero borders and zero raw Unicode triangle/emoji hacks."""

@@ -1226,8 +1226,8 @@ async function runAll() {
   } = await import('./public/workbench_m5.js');
 
   assert.equal(testTierA.length, 16, 'TIER_A_CORE_SHELLS must contain exactly 16 CC-BY-4.0 shells');
-  assert.equal(testTierB.length, 46, 'TIER_B_CANONICAL_SHELLS must contain exactly 46 local imported shells');
-  assert.equal(testAll.length, 62, 'ALL_SHELLS must contain exactly 62 total shells');
+  assert.equal(testTierB.length, 68, 'TIER_B_CANONICAL_SHELLS must contain exactly 68 local imported shells');
+  assert.equal(testAll.length, 84, 'ALL_SHELLS must contain exactly 84 total shells');
 
   // Verify manifest validation on every Tier A shell
   for (const shell of testTierA) {
@@ -1246,7 +1246,7 @@ async function runAll() {
   assert.equal(tierAMatch.length, 16, 'Tier A category filter must return exactly 16 shells');
 
   const tierBMatch = testFilter(testAll, { category: 'tier_b' });
-  assert.equal(tierBMatch.length, 46, 'Tier B category filter must return exactly 46 shells');
+  assert.equal(tierBMatch.length, 68, 'Tier B category filter must return exactly 68 shells');
 
   // Verify turnaround angle cels
   const frontTurn = testTurnaround(testTierA[0], 0);
@@ -1266,9 +1266,9 @@ async function runAll() {
     // Test /api/catalog
     const catalogResp = await fetch(`${baseM5}/api/catalog`).then((r) => r.json());
     assert.equal(catalogResp.ok, true, '/api/catalog must return ok: true');
-    assert.equal(catalogResp.data.total_count, 62, 'Catalog total_count must equal 62');
+    assert.equal(catalogResp.data.total_count, 84, 'Catalog total_count must equal 84');
     assert.equal(catalogResp.data.tier_a_count, 16, 'Catalog tier_a_count must equal 16');
-    assert.equal(catalogResp.data.tier_b_count, 46, 'Catalog tier_b_count must equal 46');
+    assert.equal(catalogResp.data.tier_b_count, 68, 'Catalog tier_b_count must equal 68');
 
     // Test bridge-assets path traversal security
     const travAttempt1 = await fetch(`${baseM5}/api/bridge-assets/characters/..%2F..%2FCargo.toml`);

@@ -424,7 +424,7 @@ class TestMigratedRuntimePacks(unittest.TestCase):
         """Every download must have a unique ID, pinned archive, and both kinds of preview."""
         registry = json.loads((PACKS_DIR.parent / "registry.json").read_text(encoding="utf-8"))
         slugs = {s["slug"] for s in registry["shells"]}
-        self.assertEqual(len(slugs), 46)
+        self.assertEqual(len(slugs), 68)
         self.assertEqual(len(slugs), len(registry["shells"]))
         self.assertEqual(len(slugs), registry["count"])
         tracked = subprocess.check_output(
@@ -439,7 +439,9 @@ class TestMigratedRuntimePacks(unittest.TestCase):
             self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
             self.assertGreater(entry["sizeBytes"], 0)
             self.assertEqual(entry["zipFile"], f"zips/{slug}.zip")
-            self.assertTrue(entry["downloadUrl"].endswith("/" + entry["zipFile"]))
+            expected = (f"/{slug}.zip" if "/releases/download/" in entry["downloadUrl"]
+                        else "/" + entry["zipFile"])
+            self.assertTrue(entry["downloadUrl"].endswith(expected))
             self.assertTrue((previews / slug / "idle.gif").read_bytes().startswith(b"GIF8"))
             self.assertTrue((previews / slug / "preview.png").read_bytes().startswith(b"\x89PNG"))
         shell_dirs = [PACKS_DIR / slug for slug in sorted(slugs) if (PACKS_DIR / slug).exists()]
@@ -494,7 +496,7 @@ class TestWorkbenchM5Parity(unittest.TestCase):
         # Extract TIER_B_CANONICAL_SHELLS slug entries
         tier_b = content.split("export const TIER_B_CANONICAL_SHELLS =", 1)[1].split("].map", 1)[0]
         tier_b_slugs = re.findall(r"slug:\s*'([^']+)'", tier_b)
-        self.assertEqual(len(tier_b_slugs), 46)
+        self.assertEqual(len(tier_b_slugs), 68)
         self.assertEqual(set(tier_b_slugs), {row["slug"] for row in json.loads(
             (REPO_ROOT / "packs" / "registry.json").read_text())["shells"]})
 

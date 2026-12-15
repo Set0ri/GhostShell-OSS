@@ -60,6 +60,8 @@ pub struct PersistedHostState {
     pub performance_mode: Option<PerformanceMode>,
     #[serde(default)]
     pub custom_visual_hooks: Vec<ActionVisualHook>,
+    // Android stores provider keys separately with AndroidKeyStore.
+    #[cfg_attr(target_os = "android", serde(skip))]
     pub api_keys: HashMap<String, String>,
     pub selected_models: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

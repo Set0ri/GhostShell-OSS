@@ -74,7 +74,7 @@ async function checkHub({ check, byId, settle, checkStage }) {
   await settle(() => byId('stageIsland') && byId('workspaceShell')?.textContent);
   await byId('stageIsland').decode();
   checkStage();
-  const pinned = ShellRoster.featuredIds.filter(id => hub.companions.some(s => s.id === id));
+  const pinned = ShellRoster.featuredIds.filter(id => hub.companions.some(s => s.id === id && window.isCompanionAssetAvailable(s)));
   const number = id => '#' + String(pinned.indexOf(id) + 1).padStart(3, '0');
   check(byId('stageDexNumber').textContent === number('ghostshell_shimeji'), 'initial catalog number');
   check(byId('stageMascot').dataset.casing === 'adaptive', 'initial casing');
@@ -83,13 +83,15 @@ async function checkHub({ check, byId, settle, checkStage }) {
     check(!byId(id).firstElementChild, id + ' waits for first use');
   }
 
+  document.querySelector('#categoryChips [data-cat=Starters]').click();
   const starters = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')].map(el => el.dataset.shellId);
   check(starters.slice(0, pinned.length).join() === pinned.join(), 'installed featured shells lead Starters');
   document.querySelector('#categoryChips [data-cat=All]').click();
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
   const files = gallery.map(el => hub.companions.find(c => c.id === el.dataset.shellId));
-  check(files.slice(0, pinned.length).map(s => s.id).join() === pinned.join(), 'featured shells lead All');
+  const featured = ShellRoster.featuredIds.filter(id => files.some(s => s.id === id));
+  check(files.slice(0, featured.length).map(s => s.id).join() === featured.join(), 'featured shells lead All');
   check(files.every((s, i) => !i || (ShellRoster.featuredFirst(files[i - 1], s) ||
     ShellLibrary.compare(files[i - 1], s)) <= 0), 'full gallery in featured then review order');
   files.sort(ShellLibrary.compare);
@@ -707,7 +709,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   check(prints.slice(0, pinned.length).map(card => card.dataset.dexShell).join() === pinned.join(),
     'the featured shells lead the Dex');
   const ranked = prints.filter(card => !pinned.includes(card.dataset.dexShell));
-  const qualityOrder = hub.companions.filter(s => !pinned.includes(s.id)).sort(ShellLibrary.compare);
+  const qualityOrder = hub.companions.filter(s => window.isCompanionAssetAvailable(s) && !pinned.includes(s.id)).sort(ShellLibrary.compare);
   check(ranked.slice(0, 2).every((card, i) => card.dataset.dexShell === qualityOrder[i].id),
     'the two highest rated shells follow the featured shells');
   const evolving = prints.filter(card => card.querySelector('.growth-front'));
@@ -1284,7 +1286,11 @@ async function main() {
   await motion('reduce');
   await run(checkReply);
   await load('overlay.html');
-  await run(checkPairMenu);
+  const pairPacks = ['crimson_ace', 'masked_tactician', 'emerald_empress', 'plugsuit_pilot_zero',
+    'scarlet_duelist', 'serpent_heiress'];
+  const missing = pairPacks.filter(slug => !packs.includes(slug) && !installed.includes(slug));
+  if (missing.length) console.log('SKIP checkPairMenu - optional packs missing:', missing.join(', '));
+  else await run(checkPairMenu);
   replies['get-deployed-shells'] = [];
   await load('overlay.html');
   await run(checkShellControls);

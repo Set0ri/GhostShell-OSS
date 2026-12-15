@@ -4,9 +4,9 @@ import com.ghostnshell.motion.AnimatedShellIcon
 import com.ghostnshell.engine.numInt
 import com.ghostnshell.engine.bool
 import com.ghostnshell.overlay.GhostOverlayService
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -361,12 +361,13 @@ internal fun OverlayDiagnostics(engineHandle: Long) {
 @Composable
 private fun DiagnosticToggle(label: String, hint: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val theme = LocalGhostTheme.current
-    Row(Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp),
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
             Text(label, color = theme.textPrimary, fontWeight = FontWeight.Medium, fontSize = 15.sp)
             Text(hint, color = theme.textSecondary, fontSize = 13.sp, lineHeight = 18.sp)
         }
-        androidx.compose.material3.Switch(checked = enabled, onCheckedChange = null)
+        GlassToggleSwitch(checked = enabled, onCheckedChange = onChange,
+            modifier = Modifier.semantics { contentDescription = label })
     }
 }

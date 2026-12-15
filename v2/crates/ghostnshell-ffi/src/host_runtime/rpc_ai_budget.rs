@@ -548,6 +548,10 @@ fn collect_multimodal_images(
     if !out.is_empty() {
         return out;
     }
+    // A mobile draft must never inherit another surface's media by prompt text.
+    if params.get("include_latest_visual").and_then(Value::as_bool) == Some(false) {
+        return out;
+    }
     let explicit_latest = params
         .get("include_latest_visual")
         .and_then(|v| v.as_bool())
@@ -1689,7 +1693,8 @@ fn finalize_chat_or_vision(
         let first_img_preview = plan
             .images
             .first()
-            .map(|(_, b64)| b64.chars().take(65_536).collect::<String>());
+            .filter(|(_, b64)| b64.len() <= 65_536)
+            .map(|(_, b64)| b64.clone());
         let seq_base = rt.chat_history.len() + 1;
         rt.chat_history.push(ChatHistoryEntry {
             id: format!("msg_{}_{}", now_secs as u64, seq_base),
@@ -2553,6 +2558,9 @@ pub(crate) fn dispatch_set_key_unlocked(
         )
     };
 
+    if params.get("restore_only").and_then(Value::as_bool) == Some(true) {
+        return rpc_ok(id, json!({"success": true, "persisted": persisted}));
+    }
     let ep_override = params.get("endpoint_override").and_then(|v| v.as_str());
     let now_u64 = HostRuntime::now_secs() as u64;
     let models = ai_hub

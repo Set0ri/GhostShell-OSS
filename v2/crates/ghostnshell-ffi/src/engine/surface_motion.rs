@@ -14,6 +14,11 @@ struct Ledge {
     edge: Option<[f32; 2]>,
     #[serde(default)]
     clearance: f32,
+    // A ceiling traverse ends with a two-handed hold, rather than a seat.
+    #[serde(default)]
+    ceiling: bool,
+    #[serde(default)]
+    dwell: Option<f32>,
 }
 
 impl Ledge {
@@ -22,6 +27,7 @@ impl Ledge {
         !self.id.is_empty()
             && self.id.len() <= 96
             && inside(self.x, self.y)
+            && (!self.ceiling || self.edge.is_some())
             && self.edge.is_none_or(|[x, y]| inside(x, y) && y > self.y)
     }
 }
@@ -31,6 +37,7 @@ enum Phase {
     Jump,
     Climb,
     Mantle,
+    Traverse,
     Sit,
 }
 
@@ -52,10 +59,14 @@ impl Route {
         let [x, y] = p.edge.unwrap_or([p.x, p.y]);
         self.duration = match phase {
             Phase::Jump => ((x - c.x).hypot(y - c.y) / 520.0).clamp(0.48, 1.55),
+            Phase::Climb if p.ceiling => ((y - p.y) / 280.0).clamp(1.0, 4.5),
             Phase::Climb => ((y - p.y) / 155.0).max(0.2),
+            Phase::Traverse => ((x - p.x).abs() / 150.0).clamp(0.6, 2.5),
             Phase::Mantle => 0.34,
             Phase::Sit => {
-                if self.points.len() > 1 {
+                if let Some(seconds) = p.dwell {
+                    seconds.clamp(0.3, 12.0)
+                } else if self.points.len() > 1 {
                     0.7
                 } else {
                     12.0
@@ -107,15 +118,34 @@ impl Route {
                 (sx + (x - sx) * t, h, state, key, next)
             }
             Phase::Climb => {
-                c.set_facing_left(edge_x > p.x);
+                c.set_facing_left(if p.ceiling {
+                    edge_x < p.x
+                } else {
+                    edge_x > p.x
+                });
                 (
                     edge_x,
                     edge_y + (p.y - edge_y) * t,
                     State::ClimbingWall,
                     "ClimbWall",
-                    Phase::Mantle,
+                    if p.ceiling {
+                        Phase::Traverse
+                    } else {
+                        Phase::Mantle
+                    },
                 )
             }
+            Phase::Traverse => {
+                c.set_facing_left(p.x < edge_x);
+                (
+                    edge_x + (p.x - edge_x) * t,
+                    p.y,
+                    State::CeilingCrawl,
+                    "CeilingCrawl",
+                    Phase::Sit,
+                )
+            }
+            Phase::Sit if p.ceiling => (p.x, p.y, State::CeilingCrawl, "CeilingHang", Phase::Jump),
             Phase::Sit => (p.x, p.y, State::Sitting, "SitDangleLegs", Phase::Jump),
         };
         c.vx = (x - c.x) / dt;
@@ -123,7 +153,10 @@ impl Route {
         c.x = x;
         c.y = y;
         c.set_grounded(false);
-        c.set_climbing(state == State::ClimbingWall);
+        c.set_climbing(state.is_wall_state());
+        if matches!(state, State::Jump | State::Fall) && c.vx.abs() > 1.0 {
+            c.set_facing_left(c.vx < 0.0);
+        }
         c.set_locomotion_state(state);
         if t >= 1.0 && self.phase != Phase::Sit {
             self.begin(next, c);
@@ -135,6 +168,25 @@ impl Route {
 impl SharedGhostEngine {
     pub(crate) fn surface_id(&self, id: u32) -> Option<&str> {
         self.routes.get(&id)?.points.front().map(|p| p.id.as_str())
+    }
+
+    pub(crate) fn can_explore(&self, id: u32) -> bool {
+        use ghostnshell_core::PhysicalBehaviorPreset::{Idle, Zen};
+        self.integrators
+            .get(&id)
+            .is_some_and(|ig| ig.autonomous_enabled && !matches!(ig.physical_preset, Idle | Zen))
+            && !self.active_actions.contains_key(&id)
+            && !self.routes.contains_key(&id)
+            && !self.pinned_companions.contains(&id)
+            && !self.snoozed_companions.contains(&id)
+            && !self
+                .ui_state_machines
+                .get(&id)
+                .is_some_and(|ui| ui.is_attentive_hold_active(false))
+            && self
+                .companions
+                .iter()
+                .any(|c| c.companion_id == id && c.is_grounded() && !c.is_dragging())
     }
 
     pub(crate) fn update_route(&mut self, id: u32, data: &Value, refresh: bool) -> bool {
@@ -222,6 +274,17 @@ impl SharedGhostEngine {
                 || self.pinned_companions.contains(id)
                 || self.snoozed_companions.contains(id);
             if !locked {
+                // A tray must stay under the finger even halfway through a jump.
+                if !route.points.is_empty()
+                    && self
+                        .ui_state_machines
+                        .get(id)
+                        .is_some_and(|ui| ui.is_attentive_hold_active(false))
+                {
+                    c.vx = 0.0;
+                    c.vy = 0.0;
+                    return true;
+                }
                 if let Some(action) = route.advance(c, dt) {
                     if self.active_actions.get(id).is_none_or(|(a, _)| a != action) {
                         self.active_actions.insert(*id, (action.to_owned(), 15.0));
@@ -237,5 +300,74 @@ impl SharedGhostEngine {
             self.active_actions.remove(id);
             false
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn phone_edges_use_real_wall_then_traverse_hang_and_release() {
+        let mut world = SharedGhostEngine::new(810, 1800);
+        world.spawn_companion_with_shell(1, "ghostshell", 390.0, 1800.0);
+        let route = json!([{"id":"border:left","x":260,"y":54,"edge":[25,1360],
+            "ceiling":true,"clearance":54,"dwell":1.5}]);
+        assert!(world.can_explore(1));
+        assert!(world.update_route(1, &route, false));
+        let mut actions = Vec::new();
+        for i in 0..700 {
+            if i % 20 == 0 && world.surface_id(1).is_some() {
+                assert!(world.update_route(1, &route, true));
+            }
+            world.tick(1.0 / 60.0);
+            let c = &world.companions[0];
+            assert!((25.0..=390.0).contains(&c.x));
+            assert!((54.0..=1800.0).contains(&c.y));
+            if let Some((key, _)) = world.active_actions.get(&1) {
+                if actions.last() != Some(key) {
+                    actions.push(key.clone());
+                }
+                if key == "CeilingHang" {
+                    assert!(c.is_climbing());
+                    assert_eq!((c.x, c.y), (260.0, 54.0));
+                }
+            } else if !actions.is_empty() {
+                assert_eq!(c.locomotion_state_enum(), State::Fall);
+                break;
+            }
+        }
+        assert!(world.surface_id(1).is_none());
+        assert_eq!(
+            actions,
+            ["Jump", "Fall", "ClimbWall", "CeilingCrawl", "CeilingHang"]
+        );
+    }
+
+    #[test]
+    fn phone_perches_track_controls_and_release_missing_edges() {
+        let mut world = SharedGhostEngine::new(810, 1800);
+        world.spawn_companion_with_shell(1, "ghostshell", 390.0, 1800.0);
+        let mut route = json!([{"id":"card","x":300,"y":1130}]);
+        world.pinned_companions.insert(1);
+        assert!(!world.can_explore(1));
+        world.pinned_companions.remove(&1);
+        assert!(world.update_route(1, &route, false));
+        for i in 0..115 {
+            if i % 20 == 0 {
+                world.update_route(1, &route, true);
+            }
+            world.tick(1.0 / 60.0);
+        }
+        assert_eq!(world.active_actions[&1].0, "SitDangleLegs");
+        route[0]["y"] = json!(1090);
+        world.update_route(1, &route, true);
+        world.tick(1.0 / 60.0);
+        assert_eq!(world.companions[0].y, 1090.0);
+        world.update_route(1, &json!([]), true);
+        world.tick(1.0 / 60.0);
+        assert!(world.surface_id(1).is_none());
+        assert!(!world.companions[0].is_grounded());
     }
 }
