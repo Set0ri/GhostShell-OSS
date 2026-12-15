@@ -10,8 +10,16 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:label="GhostShell"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -31,25 +39,39 @@
             android:name=".overlay.PermissionRequestActivity"
             android:exported="false" />
 
+        <!-- Keep translucent overlay helpers out of the main task so consent returns
+             to the launcher or app the user was actually looking at. -->
         <activity
             android:name=".overlay.OverlayImagePickerActivity"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:exported="false"
-            android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".overlay.OverlayMediaProjectionActivity"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:exported="false"
-            android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".overlay.OverlayMicrophoneActivity"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".sensory.ScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <service
             android:name=".overlay.GhostOverlayService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="specialUse|mediaProjection">
+            android:foregroundServiceType="specialUse|mediaProjection|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="desktop_companion_overlay" />

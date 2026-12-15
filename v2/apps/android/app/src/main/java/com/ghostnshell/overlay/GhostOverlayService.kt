@@ -1,5 +1,10 @@
 package com.ghostnshell.overlay
 
+import com.ghostnshell.sensory.ScreenShare
+import com.ghostnshell.mobile.ShellSizing
+import com.ghostnshell.sensory.chatParams
+
+import com.ghostnshell.mobile.TrayMetrics
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -46,13 +51,13 @@ import kotlin.math.pow
  * Decoupled Mascot-Anchored 2.0 Satellite Overlay Service (`GhostOverlayService.kt`).
  *
  * Implements the Canonical Shell UI Rig 2.0 Architecture:
- * - Full-screen pass-through `ShellOverlayView` (`120.dp` base cell, `50%` = `60.dp` default)
+ * - Full-screen pass-through `ShellOverlayView` (`120.dp` base cell, `18%` = `21.6.dp` default)
  * - Per-companion scaled touch handles `(120 * dp * sizeScale).coerceAtLeast(48 * dp)` with 1-click wake & `140ms` hover dwell
  * - `L1a` Standalone sculpted filled vector notification bubble (`OverlayNotificationBubbleView`, `28x27.dp`)
  * - `L3` Minimal Hover Pill + Unified Combined Hover-Notification Pill (`OverlayHoverPillController`, `hoverModalEnabled`)
  * - `L2` Minimal Companion Chat Message Modal (`OverlaySpeechBubbleController`) with inside `x` close (`close_message`),
  *   3-dot thinking indicator, dynamic beak, bottom-right `↩` Reply pill (`open_reply`), and paused TTL
- * - `L4/L6` Constant-`126.dp`-high two-tone outward-expanding 3-Button Wing (`Talk`, `Vision`, 8-tooth `Settings` spine
+ * - `L4/L6` Constant-`162.dp`-high two-tone outward-expanding 3-Button Wing (`Talk`, `Vision`, 8-tooth `Settings` spine
  *   + `2x3` Vision & `3x3` Settings drawer, `left-wing` child-order reversal, zero resting icon circles)
  * - Decoupled `L5` Antigravity-style Talk Composer (`talkComposerLp`, independent window from `wing-shell`)
  * - Scenario 1 — Variant B Spatial Solver (`OverlaySatelliteMath.resolveShellChromeLayout`)
@@ -97,7 +102,8 @@ class GhostOverlayService : Service() {
     private var treatCycleIdx: Int = 0
     internal var activeCompanionId: Int = 1
     private var windowsAttached: Boolean = false
-    private var statsHudVisible: Boolean = false
+    private val statsHudVisible get() = telemetryEnabled.value
+    private val closeLocation = IntArray(2)
     private var isAiStreaming: Boolean = false
 
     private val idleCollapseRunnable = Runnable {
@@ -119,11 +125,10 @@ class GhostOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startForegroundNotification(includeMediaProjection = false)
-        if (!Settings.canDrawOverlays(this)) {
+        // Only the explicit Deploy action should open the overlay permission screen.
+        if (!Settings.canDrawOverlays(this) || !startForegroundNotification(includeMediaProjection = false)) {
             isActive = false
             activeInstance = null
-            startActivity(Intent(this, PermissionRequestActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
             stopSelf()
             return
         }
@@ -150,9 +155,20 @@ class GhostOverlayService : Service() {
                     false
                 }
             }
-            onLiveStreamStopped = {
-                startForegroundNotification(includeMediaProjection = false)
+            onLiveStreamStopped = { refreshVisionBanner() }
+            onProjectionStopped = {
                 refreshVisionBanner()
+                finishChatSnapshot(false)
+                if (activeInstance === this@GhostOverlayService) {
+                    startForegroundNotification(includeMediaProjection = false)
+                    trayWidgets?.statusLabel?.text = "Screen capture stopped"
+                }
+            }
+            onMicCaptureChanged = { capturing -> trayWidgets?.updateMicState?.invoke(capturing) }
+            onMicStopped = {
+                if (activeInstance === this@GhostOverlayService) {
+                    startForegroundNotification(hasMediaProjection(), includeMicrophone = false)
+                }
             }
             onSpokenChatReply = { res ->
                 if (windowsAttached) {
@@ -183,6 +199,7 @@ class GhostOverlayService : Service() {
             syncOverlayUiFromState(res)
         }.apply {
             suppressCanvasSpeechBubbles = true
+            if (NativeEngine.getManagedRuntime(engineHandle) == null) explorer = ScreenExplorer(engineHandle)
             onFrameTick = { snaps, frameCount ->
                 syncTouchHandlePosition(snaps, dp)
                 syncSatelliteWindowsPosition(snaps, dp)
@@ -200,9 +217,8 @@ class GhostOverlayService : Service() {
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            // Use the same inset origin as the individual handles and floating tray.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -213,8 +229,8 @@ class GhostOverlayService : Service() {
         windowManager.addView(stage, stageLp)
         shellView = stage
 
-        // 2. Initial Active Companion Touch Handle (`60dp` at default `0.50f` scale)
-        val handleSizePx = (60 * dp).toInt().coerceAtLeast((48 * dp).toInt())
+        // 2. Keep a finger-sized handle even for the compact default.
+        val handleSizePx = (ShellSizing.TOUCH_DP * dp).toInt()
         val handleLp = WindowManager.LayoutParams(
             handleSizePx,
             handleSizePx,
@@ -403,11 +419,20 @@ class GhostOverlayService : Service() {
             y = (44 * dp).toInt()
             alpha = 1.0f
         }
+        hudCtrl.enableDrag { dx, dy ->
+            val gap = (8 * dp).toInt()
+            val maxX = (stage.width - hudCtrl.root.width - gap).coerceAtLeast(gap)
+            val maxY = (stage.height - hudCtrl.root.height - gap).coerceAtLeast(gap)
+            val rtl = hudCtrl.root.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            hudLp.x = (hudLp.x + if (rtl) dx else -dx).coerceIn(gap, maxX)
+            hudLp.y = (hudLp.y + dy).coerceIn(gap, maxY)
+            if (hudCtrl.root.isAttachedToWindow) windowManager.updateViewLayout(hudCtrl.root, hudLp)
+        }
         windowManager.addView(hudCtrl.root, hudLp)
         diagnosticsHud = hudCtrl
         diagnosticsHudLp = hudLp
 
-        // 9. L4/L6 `126.dp` Two-Tone Outward-Expanding Wing-Shell + Decoupled L5 Talk Composer
+        // 9. L4/L6 `162.dp` Two-Tone Outward-Expanding Wing-Shell + Decoupled L5 Talk Composer
         val builtTray = OverlayTrayBuilder.buildExpandableTray(
             context = this,
             dp = dp,
@@ -500,7 +525,7 @@ class GhostOverlayService : Service() {
                 syncOverlayUiFromState(r)
             },
             onScanScreen = {
-                handleVisionSubpanelCommand("snapshot", 0)
+                // /vision requests exactly one consent flow when it needs a frame.
                 val tw = trayWidgets
                 if (tw != null) {
                     sendOverlayChat("/vision", tw.chatReplyView, tw.chatInput)
@@ -534,7 +559,7 @@ class GhostOverlayService : Service() {
             },
         )
 
-        // 9A. `trayLayoutParams` — Dedicated constant-`126.dp`-high Wing-Shell window (ALWAYS `FLAG_NOT_FOCUSABLE`)
+        // 9A. `trayLayoutParams` — Dedicated constant-`162.dp`-high Wing-Shell window (ALWAYS `FLAG_NOT_FOCUSABLE`)
         val tLp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -554,7 +579,7 @@ class GhostOverlayService : Service() {
         trayLayoutParams = tLp
 
         // 9B. `talkComposerLp` — Decoupled L5 Antigravity-Style Talk Composer window
-        val composerWidthPx = (dm.widthPixels - (24 * dp).toInt()).coerceIn((220 * dp).toInt(), (312 * dp).toInt())
+        val composerWidthPx = (dm.widthPixels - (24 * dp).toInt()).coerceIn((220 * dp).toInt(), (424 * dp).toInt())
         val tcLp = WindowManager.LayoutParams(
             composerWidthPx,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -638,8 +663,18 @@ class GhostOverlayService : Service() {
     internal fun syncTouchHandlePosition(snaps: List<CompanionSnapshot>, dp: Float) {
         if (!windowsAttached) return
         val stage = shellView ?: return
-        if (snaps.isEmpty()) return
+        if (snaps.isEmpty()) {
+            // The last shell can also be recalled from Shelldex while the overlay is running.
+            if (companionTouchHandles.isNotEmpty()) {
+                companionTouchHandles.values.forEach { (view, _) -> runCatching { windowManager.removeView(view) } }
+                companionTouchHandles.clear()
+                stopSelf()
+            }
+            return
+        }
         val dm = resources.displayMetrics
+        val stageWidth = stage.width.takeIf { it > 0 } ?: dm.widthPixels
+        val stageHeight = stage.height.takeIf { it > 0 } ?: dm.heightPixels
         val liveIds = snaps.map { it.companionId }.toHashSet()
         val staleIds = companionTouchHandles.keys.filter { it !in liveIds }
         for (staleId in staleIds) {
@@ -649,15 +684,11 @@ class GhostOverlayService : Service() {
             runCatching { windowManager.removeView(fallbackHv) }
         }
         for (snap in snaps) {
-            val sx = if (snap.screenWidth > 0) dm.widthPixels.toFloat() / snap.screenWidth.toFloat() else 1f
-            val sy = if (snap.screenHeight > 0) dm.heightPixels.toFloat() / snap.screenHeight.toFloat() else 1f
-            val meta = stage.companionMetaFor(snap.companionId)
-            val sScale = ((meta?.get("size_scale") as? Number)?.toFloat() ?: abs(snap.scaleY)).coerceIn(0.01f, 2.50f)
-            // Base cell = `120.dp` -> `60.dp` at default `0.50f` (`100%`), minimum `48.dp` accessible touch target
-            val handleSizePx = (120f * dp * sScale).toInt().coerceIn((48 * dp).toInt(), (260 * dp).toInt())
+            val frame = stage.shellFrame(snap)
+            val handleSizePx = (frame.half * 2f).toInt().coerceAtLeast((ShellSizing.TOUCH_DP * dp).toInt())
             val halfHandle = handleSizePx * 0.5f
-            val targetX = (snap.x * sx - halfHandle).toInt().coerceIn(0, (dm.widthPixels - handleSizePx).coerceAtLeast(0))
-            val targetY = (snap.y * sy - handleSizePx * 0.92f).toInt().coerceIn(0, (dm.heightPixels - handleSizePx).coerceAtLeast(0))
+            val targetX = (frame.x - halfHandle).toInt().coerceIn(0, (stageWidth - handleSizePx).coerceAtLeast(0))
+            val targetY = (frame.centerY - halfHandle).toInt().coerceIn(0, (stageHeight - handleSizePx).coerceAtLeast(0))
             val existing = companionTouchHandles[snap.companionId]
             if (existing != null) {
                 val (hv, lp) = existing
@@ -688,7 +719,7 @@ class GhostOverlayService : Service() {
                     }
                     setOnTouchListener { _, ev ->
                         val handled = stage.handleCompanionTouch(cid, ev)
-                        if (handled) {
+                        if (handled && cid in companionTouchHandles) {
                             activeCompanionId = cid
                             if (ev.actionMasked != MotionEvent.ACTION_DOWN) {
                                 syncTouchHandlePosition(stage.currentSnapshots(), dp)
@@ -718,14 +749,11 @@ class GhostOverlayService : Service() {
         if (!windowsAttached || snaps.isEmpty()) return
         val dm = resources.displayMetrics
         val stage = shellView ?: return
+        val stageWidth = stage.width.takeIf { it > 0 } ?: dm.widthPixels
+        val stageHeight = stage.height.takeIf { it > 0 } ?: dm.heightPixels
         val activeSnap = snaps.firstOrNull { it.companionId == activeCompanionId } ?: snaps.first()
-        val sx = if (activeSnap.screenWidth > 0) dm.widthPixels.toFloat() / activeSnap.screenWidth.toFloat() else 1f
-        val sy = if (activeSnap.screenHeight > 0) dm.heightPixels.toFloat() / activeSnap.screenHeight.toFloat() else 1f
-        val mx = activeSnap.x * sx
-        val my = activeSnap.y * sy
+        val (mx, my, mascotHalf) = stage.shellFrame(activeSnap)
         val meta = stage.companionMetaFor(activeSnap.companionId)
-        val sScale = ((meta?.get("size_scale") as? Number)?.toFloat() ?: abs(activeSnap.scaleY)).coerceIn(0.15f, 2.50f)
-        val mascotHalf = 60f * dp * sScale
         val rawShellId = ((meta?.get("shell_id") as? String) ?: activeSnap.companionId.toString()).trim().lowercase().removeSuffix("_shimeji")
         val spriteTopRatio = if (rawShellId.endsWith("_24fps")) 0.24f else 0.18f
         val headCrownY = (my - mascotHalf * 2.0f + mascotHalf * 2.0f * spriteTopRatio).toInt()
@@ -739,12 +767,12 @@ class GhostOverlayService : Service() {
         val chatOpen = tw?.chatRow?.visibility == View.VISIBLE
 
         val expectedDrawerW = when {
-            tw?.visionGrid?.visibility == View.VISIBLE -> (132 * dp).toInt()
-            tw?.settingsGrid?.visibility == View.VISIBLE -> (172 * dp).toInt()
+            tw?.visionGrid?.visibility == View.VISIBLE -> (TrayMetrics.VISION * dp).toInt()
+            tw?.settingsGrid?.visibility == View.VISIBLE -> (TrayMetrics.SETTINGS * dp).toInt()
             else -> 0
         }
-        val wingW = tw?.root?.width?.takeIf { it > 0 } ?: ((46 * dp).toInt() + expectedDrawerW)
-        val wingH = tw?.root?.height?.takeIf { it > 0 } ?: (126 * dp).toInt()
+        val wingW = (TrayMetrics.SPINE * dp).toInt() + expectedDrawerW
+        val wingH = tw?.root?.height?.takeIf { it > 0 } ?: (TrayMetrics.HEIGHT * dp).toInt()
         val msgW = sb?.root?.width?.takeIf { it > 0 } ?: (196 * dp).toInt()
         val msgH = sb?.root?.height?.takeIf { it > 0 } ?: (68 * dp).toInt()
         val chatW = tw?.chatRow?.width?.takeIf { it > 0 } ?: (talkComposerLp?.width ?: (280 * dp).toInt())
@@ -752,12 +780,13 @@ class GhostOverlayService : Service() {
         val hoverW = hp?.root?.width?.takeIf { it > 0 } ?: (116 * dp).toInt()
         val hoverH = hp?.root?.height?.takeIf { it > 0 } ?: (24 * dp).toInt()
 
+        if (msgOpen) sb?.limitReadingHeight(stageHeight - (144 * dp).toInt() - if (chatOpen) chatH else 0)
         val placement = OverlaySatelliteMath.resolveShellChromeLayout(
             mascotX = mx,
             mascotY = my,
             mascotHalfPx = mascotHalf,
-            screenWidthPx = dm.widthPixels,
-            screenHeightPx = dm.heightPixels,
+            screenWidthPx = stageWidth,
+            screenHeightPx = stageHeight,
             dp = dp,
             wingOpen = wingOpen,
             wingWidthPx = wingW,
@@ -772,15 +801,15 @@ class GhostOverlayService : Service() {
             hoverHeightPx = hoverH,
         )
 
-        // 1. L1a Standalone Notification Bubble (proportionally scaled `28x27.dp * notifScale` above head crown)
+        // 1. L1a Unread message above the shell
         bubbleBadge?.takeIf { it.visibility == View.VISIBLE }?.let { bv ->
             bv.updateShellSizeDp((mascotHalf * 2f) / dp)
             val lp = bubbleBadgeLp ?: return@let
             val s = bv.notifScale
-            val bw = bv.width.takeIf { it > 0 } ?: (34f * dp * s).toInt()
-            val bh = bv.height.takeIf { it > 0 } ?: (32f * dp * s).toInt()
-            val bx = (mx + mascotHalf * 0.25f).toInt().coerceIn(marginPx, (dm.widthPixels - bw - marginPx).coerceAtLeast(marginPx))
-            val by = (headCrownY - bh + (2.5f * dp * s).toInt() - (4.5f * dp).toInt()).coerceIn(marginPx, (dm.heightPixels - bh - marginPx).coerceAtLeast(marginPx))
+            val bw = bv.width.takeIf { it > 0 } ?: (48f * dp * s.coerceAtLeast(1f)).toInt()
+            val bh = bv.height.takeIf { it > 0 } ?: (48f * dp * s.coerceAtLeast(1f)).toInt()
+            val bx = (mx + mascotHalf * 0.25f).toInt().coerceIn(marginPx, (stageWidth - bw - marginPx).coerceAtLeast(marginPx))
+            val by = (headCrownY - bh + (2.5f * dp * s).toInt() - (4.5f * dp).toInt()).coerceIn(marginPx, (stageHeight - bh - marginPx).coerceAtLeast(marginPx))
             if (abs(lp.x - bx) >= 3 || abs(lp.y - by) >= 3) {
                 lp.x = bx
                 lp.y = by
@@ -793,8 +822,8 @@ class GhostOverlayService : Service() {
             val lp = snoozePillLp ?: return@let
             val sw = sv.width.takeIf { it > 0 } ?: (38 * dp).toInt()
             val sh = sv.height.takeIf { it > 0 } ?: (34 * dp).toInt()
-            val sxPos = (mx - sw * 0.5f).toInt().coerceIn(marginPx, (dm.widthPixels - sw - marginPx).coerceAtLeast(marginPx))
-            val syPos = (headCrownY - sh - (4 * dp).toInt()).coerceIn(marginPx, (dm.heightPixels - sh - marginPx).coerceAtLeast(marginPx))
+            val sxPos = (mx - sw * 0.5f).toInt().coerceIn(marginPx, (stageWidth - sw - marginPx).coerceAtLeast(marginPx))
+            val syPos = (headCrownY - sh - (4 * dp).toInt()).coerceIn(marginPx, (stageHeight - sh - marginPx).coerceAtLeast(marginPx))
             if (abs(lp.x - sxPos) >= 3 || abs(lp.y - syPos) >= 3) {
                 lp.x = sxPos
                 lp.y = syPos
@@ -830,7 +859,7 @@ class GhostOverlayService : Service() {
             }
         }
 
-        // 5. L4/L6 `126.dp` Two-Tone Wing-Shell (`left-wing` / `right-wing` reversal)
+        // 5. L4/L6 `162.dp` Two-Tone Wing-Shell (`left-wing` / `right-wing` reversal)
         if (tw != null && wingOpen) {
             tw.setWingSide(placement.isLeftWing)
             val tLp = trayLayoutParams
@@ -852,16 +881,24 @@ class GhostOverlayService : Service() {
         }
     }
 
+    // MotionEvent.rawX/Y are display coordinates. Use the actual window location,
+    // including system bars, cutouts and rotation, for both feedback and release.
+    internal fun closeProximity(view: View, x: Float, y: Float, dp: Float): CloseTargetProximity {
+        val dm = resources.displayMetrics
+        val laidOut = view.isLaidOut && view.width > 0 && view.height > 0
+        if (laidOut) view.getLocationOnScreen(closeLocation)
+        val cx = if (laidOut) closeLocation[0] + view.width * .5f else dm.widthPixels * .5f
+        val cy = if (laidOut) closeLocation[1] + view.height * .5f else dm.heightPixels - 96f * dp
+        return OverlaySatelliteMath.computeCloseTargetProximity(x, y, cx, cy, 48f * dp)
+    }
+
     private fun handleMascotDragMove(rawX: Float, rawY: Float, dp: Float) {
         val ct = closeTargetView ?: return
         if (ct.visibility != View.VISIBLE) {
             ct.resetState()
             ct.visibility = View.VISIBLE
         }
-        val dm = resources.displayMetrics
-        val targetCx = dm.widthPixels * 0.5f
-        val targetCy = dm.heightPixels - (96f * dp)
-        val prox = OverlaySatelliteMath.computeCloseTargetProximity(rawX, rawY, targetCx, targetCy, 48f * dp)
+        val prox = closeProximity(ct, rawX, rawY, dp)
         if (ct.updateProximity(prox)) {
             triggerHaptic(35L)
         }
@@ -875,12 +912,9 @@ class GhostOverlayService : Service() {
             ct.resetState()
             return false
         }
-        val dm = resources.displayMetrics
-        val targetCx = dm.widthPixels * 0.5f
-        val targetCy = dm.heightPixels - (96f * dp)
-        val prox = OverlaySatelliteMath.computeCloseTargetProximity(rawX, rawY, targetCx, targetCy, 48f * dp)
+        val prox = closeProximity(ct, rawX, rawY, dp)
         ct.resetState()
-        if (!prox.isSnapped) return false
+        if (!prox.isSnapped || shellView?.companionMetaFor(cid)?.bool("is_pinned") == true) return false
 
         triggerHaptic(70L)
         val snapCount = shellView?.currentSnapshots()?.size ?: 1
@@ -895,11 +929,27 @@ class GhostOverlayService : Service() {
         return true
     }
 
+    private var pendingChatSnapshot: ((Boolean) -> Unit)? = null
+
+    internal fun finishChatSnapshot(captured: Boolean) {
+        val complete = pendingChatSnapshot
+        pendingChatSnapshot = null
+        complete?.invoke(captured)
+    }
+
     private fun sendOverlayChat(msg: String, replyTv: TextView, input: EditText) {
+        if (isAiStreaming) return
+        if (ScreenShare.owner != null && ScreenShare.frame == null && !OverlayAttachmentState.hasAttachment() &&
+            (!msg.startsWith("/") || msg.substringBefore(" ") == "/vision")) {
+            android.widget.Toast.makeText(this, "Waiting for the first screen frame. Try again in a moment.",
+                android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         isAiStreaming = true
         trayWidgets?.updateStreamingState?.invoke(true)
         speechBubble?.showThinking()
         val attachedThumb = OverlayAttachmentState.thumbnailBitmap
+        val attachedImage = OverlayAttachmentState.base64Jpeg
         val targetCid = activeCompanionId
         input.setText("")
         NativeEngine.executeRpcMap(
@@ -910,18 +960,25 @@ class GhostOverlayService : Service() {
         NativeEngine.executeRpcBg(
             engineHandle,
             "talk_bar.send",
-            mapOf("companion_id" to targetCid, "message" to msg),
+            chatParams(msg, attachedImage, targetCid),
         ) { res ->
             if (!windowsAttached) return@executeRpcBg
             val sCtrl = sensory
-            if (res.bool("trigger_vision_capture") && sCtrl != null && (sCtrl.localSandboxCapture || sCtrl.hasMediaProjection())) {
-                sCtrl.captureScreenshot()
-                val mm = NativeEngine.executeRpcMap(engineHandle, "ui.multimodal", mapOf("action" to "status"))
-                if (mm.bool("has_visual_capture")) {
+            if (res.bool("trigger_vision_capture") && sCtrl != null && !sCtrl.isRecordingClip && pendingChatSnapshot == null) {
+                pendingChatSnapshot = done@{ captured ->
+                    if (!windowsAttached) return@done
+                    if (!captured || targetCid != activeCompanionId) {
+                        isAiStreaming = false
+                        trayWidgets?.updateStreamingState?.invoke(false)
+                        speechBubble?.hide()
+                        input.setText(msg)
+                        replyTv.text = "Screen capture cancelled or unavailable."
+                        return@done
+                    }
                     NativeEngine.executeRpcBg(
                         engineHandle,
                         "talk_bar.send",
-                        mapOf("companion_id" to targetCid, "message" to msg),
+                        chatParams(msg, sCtrl.takeSnapshot(), targetCid),
                     ) { followRes ->
                         if (!windowsAttached) return@executeRpcBg
                         isAiStreaming = false
@@ -939,16 +996,27 @@ class GhostOverlayService : Service() {
                         } else {
                             speechBubble?.hide()
                         }
-                        OverlayAttachmentState.clear(0L)
+                        if (OverlayAttachmentState.base64Jpeg === attachedImage) OverlayAttachmentState.clear(0L)
                         trayWidgets?.updateAttachmentPreview?.invoke()
                         shellView?.syncFromEngine()
                         refreshWorldHud()
                     }
-                    return@executeRpcBg
                 }
+                when {
+                    sCtrl.localSandboxCapture || sCtrl.isLiveSharing -> finishChatSnapshot(sCtrl.captureScreenshot()["ok"] != false)
+                    sCtrl.hasMediaProjection() -> finishChatSnapshot(false)
+                    else -> handleVisionSubpanelCommand("snapshot", 0)
+                }
+                return@executeRpcBg
             }
             isAiStreaming = false
             trayWidgets?.updateStreamingState?.invoke(false)
+            if (res.isEmpty()) {
+                input.setText(msg)
+                speechBubble?.hide()
+                replyTv.text = "Couldn’t send. Try again."
+                return@executeRpcBg
+            }
             val reply = res.str("reply")
             replyTv.text = reply
             val activeAuthor = res.str("character_name").ifBlank { "Companion" }
@@ -963,11 +1031,8 @@ class GhostOverlayService : Service() {
             } else {
                 speechBubble?.hide()
             }
-            OverlayAttachmentState.clear(0L)
+            if (OverlayAttachmentState.base64Jpeg === attachedImage) OverlayAttachmentState.clear(0L)
             trayWidgets?.updateAttachmentPreview?.invoke()
-            if (res.bool("trigger_vision_capture")) {
-                handleVisionSubpanelCommand("snapshot", 0)
-            }
             shellView?.syncFromEngine()
             syncOverlayUiFromState(res)
         }
@@ -976,24 +1041,33 @@ class GhostOverlayService : Service() {
     private fun handleSensoryPort(port: ShellOverlayView.MultimodalPort) {
         when (port) {
             ShellOverlayView.MultimodalPort.MIC_VOICE -> {
-                sensory?.toggleMicVoice { spoken ->
-                    trayWidgets?.chatReplyView?.text = "Heard: $spoken"
-                    trayWidgets?.updateMicState?.invoke(false)
-                    refreshWorldHud()
-                }
-                trayWidgets?.updateMicState?.invoke(sensory?.isMicListening == true)
+                if (sensory?.isMicListening == true) sensory?.stopMicVoice()
+                else runCatching {
+                    startActivity(Intent(this, OverlayMicrophoneActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    })
+                }.onFailure { trayWidgets?.statusLabel?.text = "Microphone unavailable" }
             }
             ShellOverlayView.MultimodalPort.PHOTO_FILE_ATTACH -> {
                 OverlayImagePickerActivity.launchFromOverlay(this)
             }
             ShellOverlayView.MultimodalPort.SCREENSHOT -> handleVisionSubpanelCommand("snapshot", 0)
             ShellOverlayView.MultimodalPort.SCREEN_RECORDING -> {
-                val rec = sensory?.toggleClipCapture() == true
-                trayWidgets?.statusLabel?.text = if (rec) "Recording Clip..." else "Clip Saved"
+                val sens = sensory ?: return
+                when {
+                    sens.isRecordingClip -> {
+                        sens.stopClipCapture()
+                        refreshVisionBanner()
+                    }
+                    sens.localSandboxCapture -> trayWidgets?.statusLabel?.text = "Turn off local capture to record a screen clip"
+                    sens.hasMediaProjection() -> trayWidgets?.statusLabel?.text = "Finish the current capture first"
+                    else -> OverlayMediaProjectionActivity.launchFromOverlay(this, OverlayMediaProjectionActivity.MODE_CLIP)
+                }
             }
             ShellOverlayView.MultimodalPort.LIVE_SCREENSHARE -> {
-                if (sensory?.isLiveSharing == true) {
-                    handleVisionSubpanelCommand("stop", 0)
+                if (ScreenShare.owner != null) {
+                    ScreenShare.owner?.stopLiveScreenShare()
+                    refreshVisionBanner()
                 } else {
                     handleVisionSubpanelCommand("live_start", 0)
                 }
@@ -1003,12 +1077,19 @@ class GhostOverlayService : Service() {
 
     private fun handleVisionSubpanelCommand(cmd: String, hzArg: Int) {
         val sens = sensory ?: return
+        if (sens.isRecordingClip || (sens.hasMediaProjection() && !sens.isLiveSharing)) {
+            trayWidgets?.statusLabel?.text = "Finish the current capture first"
+            return
+        }
         when (cmd) {
             "snapshot" -> {
-                if (!sens.localSandboxCapture && !sens.hasMediaProjection()) {
+                if (ScreenShare.owner != null && pendingChatSnapshot == null) {
+                    showScreenshotDraft(ScreenShare.frame)
+                } else if (!sens.localSandboxCapture && !sens.hasMediaProjection()) {
                     OverlayMediaProjectionActivity.launchFromOverlay(this, OverlayMediaProjectionActivity.MODE_SNAPSHOT, sens.visionHz)
                 } else {
-                    sens.captureScreenshot()
+                    if (sens.captureScreenshot()["ok"] == true) onSnapshotReady(sens)
+                    else finishChatSnapshot(false)
                     refreshVisionBanner()
                 }
             }
@@ -1033,6 +1114,7 @@ class GhostOverlayService : Service() {
                 refreshVisionBanner()
             }
             "toggle_sandbox" -> {
+                if (sens.isLiveSharing) sens.stopLiveScreenShare()
                 sens.localSandboxCapture = !sens.localSandboxCapture
                 NativeEngine.executeRpcMap(engineHandle, "settings.update_cascade", mapOf("local_sandbox_capture" to sens.localSandboxCapture))
                 refreshVisionBanner()
@@ -1042,24 +1124,12 @@ class GhostOverlayService : Service() {
 
     private fun refreshVisionBanner() {
         val sens = sensory ?: return
-        val dom = sens.lastHeuristicSummary?.domain
-        val status = when {
-            sens.isLiveSharing -> "Live ${sens.visionHz}Hz" + (if (dom != null) " · $dom" else "")
-            dom != null -> "Ready · Last: $dom"
-            else -> "Screen Vision · Idle"
-        }
-        trayWidgets?.updateVisionStatus?.invoke(status, sens.isLiveSharing, sens.visionHz, sens.localSandboxCapture)
+        trayWidgets?.updateVisionStatus?.invoke(ScreenShare.owner != null, sens.isRecordingClip)
     }
 
     private fun handleDockCommand(command: String) {
         when (command) {
-            "toggle_stats" -> {
-                statsHudVisible = !statsHudVisible
-                diagnosticsHud?.root?.visibility = if (statsHudVisible) View.VISIBLE else View.GONE
-                NativeEngine.executeRpcMap(engineHandle, "lab.toggle_bounding_boxes")
-                shellView?.syncFromEngine()
-                refreshWorldHud()
-            }
+            "toggle_stats" -> setTelemetryEnabled(!statsHudVisible)
             "exit_overlay" -> {
                 val snaps = shellView?.currentSnapshots().orEmpty()
                 if (snaps.size <= 1) {
@@ -1095,7 +1165,7 @@ class GhostOverlayService : Service() {
 
     private fun cycleOverlayTheme() {
         val all = GhostThemeSpec.ALL_THEMES
-        val curTheme = NativeEngine.executeRpcMap(engineHandle, "engine.ping").str("theme", "Obsidian")
+        val curTheme = NativeEngine.executeRpcMap(engineHandle, "engine.ping").str("theme", com.ghostnshell.engine.DEFAULT_THEME)
         val curSpec = GhostThemeSpec.byName(curTheme)
         val curIdx = all.indexOf(curSpec).coerceAtLeast(0)
         themeIndex = (curIdx + 1) % all.size
@@ -1152,11 +1222,12 @@ class GhostOverlayService : Service() {
         val widgets = trayWidgets ?: return
         val wasChatOpen = widgets.chatRow.visibility == View.VISIBLE
 
-        // `widgets.root` is strictly the L4/L6 `126.dp` Wing-Shell; `widgets.chatRow` is the decoupled L5 Composer!
+        // `widgets.root` is strictly the L4/L6 `162.dp` Wing-Shell; `widgets.chatRow` is the decoupled L5 Composer!
         widgets.root.visibility = if (buttonBarOpen) View.VISIBLE else View.GONE
         widgets.buttonBarContainer.visibility = if (buttonBarOpen) View.VISIBLE else View.GONE
         widgets.benchScroll.visibility = if (buttonBarOpen && benchOpen) View.VISIBLE else View.GONE
         widgets.chatRow.visibility = if (chatOpen) View.VISIBLE else View.GONE
+        if (chatOpen && !wasChatOpen) widgets.chatRow.revealConversation(resources.displayMetrics.density)
 
         // Wing-Shell (`trayLayoutParams`) ALWAYS keeps `FLAG_NOT_FOCUSABLE`
         trayLayoutParams?.let { tLp ->
@@ -1190,13 +1261,16 @@ class GhostOverlayService : Service() {
         }
 
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        if (chatOpen) {
+        if (chatOpen && !wasChatOpen) {
             widgets.updateAttachmentPreview()
-            widgets.chatInput.post {
-                widgets.chatInput.requestFocus()
-                runCatching { imm?.showSoftInput(widgets.chatInput, InputMethodManager.SHOW_IMPLICIT) }
-            }
-        } else if (wasChatOpen) {
+            widgets.chatInput.requestFocus()
+            // Wait for the separate overlay window to acquire IME focus after its flags change.
+            widgets.chatInput.postDelayed({
+                if (widgets.chatRow.isShown && widgets.chatInput.hasFocus()) {
+                    runCatching { imm?.showSoftInput(widgets.chatInput, InputMethodManager.SHOW_IMPLICIT) }
+                }
+            }, 160L)
+        } else if (!chatOpen && wasChatOpen) {
             widgets.chatInput.clearFocus()
             runCatching { imm?.hideSoftInputFromWindow(widgets.chatInput.windowToken, 0) }
         }
@@ -1208,6 +1282,24 @@ class GhostOverlayService : Service() {
         } else {
             mainHandler.removeCallbacks(idleCollapseRunnable)
         }
+    }
+
+    private fun onSnapshotReady(controller: AndroidSensoryController) {
+        // Only an explicit /vision request sends immediately. Snap always opens a reviewable draft.
+        if (pendingChatSnapshot != null) finishChatSnapshot(true)
+        else showScreenshotDraft(controller.takeSnapshot())
+    }
+
+    private fun showScreenshotDraft(jpeg: String?) {
+        val preview = jpeg?.let { com.ghostnshell.ui.decodeBase64ThumbSafe(it) }
+        if (preview == null) {
+            android.widget.Toast.makeText(this, "No frame yet. Try another snapshot.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        OverlayAttachmentState.thumbnailBitmap = preview
+        OverlayAttachmentState.filename = "Screenshot"
+        OverlayAttachmentState.base64Jpeg = jpeg
+        onOverlayAttachmentReady()
     }
 
     internal fun onOverlayAttachmentReady() {
@@ -1223,19 +1315,40 @@ class GhostOverlayService : Service() {
         }
     }
 
-    internal fun onMediaProjectionGranted(resultCode: Int, data: Intent, mode: String, hz: Int) {
-        startForegroundNotification(includeMediaProjection = true)
+    internal fun onMicrophoneGranted() {
         val sens = sensory ?: return
-        val bound = sens.bindMediaProjection(resultCode, data)
-        if (!bound) return
+        if (sens.isMicListening) return
+        if (!startForegroundNotification(sens.hasMediaProjection(), includeMicrophone = true)) return
+        sens.toggleMicVoice(onTranscript = { spoken ->
+            trayWidgets?.chatReplyView?.text = "Heard: $spoken"
+            refreshWorldHud()
+        })
+    }
+
+    internal fun onMediaProjectionGranted(resultCode: Int, data: Intent, mode: String, hz: Int) {
+        val sens = sensory ?: return
+        if (sens.hasMediaProjection() || sens.localSandboxCapture ||
+            !startForegroundNotification(includeMediaProjection = true)) {
+            finishChatSnapshot(false)
+            return
+        }
+        if (!sens.bindMediaProjection(resultCode, data, waitForPicker = mode != OverlayMediaProjectionActivity.MODE_CLIP)) {
+            startForegroundNotification(includeMediaProjection = false)
+            finishChatSnapshot(false)
+            trayWidgets?.statusLabel?.text = "Screen capture could not start"
+            return
+        }
         sens.visionHz = hz.coerceIn(1, 5)
-        if (mode == OverlayMediaProjectionActivity.MODE_LIVE) {
-            sens.startLiveScreenShare(sens.visionHz)
-        } else {
-            mainHandler.postDelayed({
-                sens.captureScreenshot()
-                refreshVisionBanner()
-            }, 140L)
+        when (mode) {
+            OverlayMediaProjectionActivity.MODE_LIVE -> sens.startLiveScreenShare(sens.visionHz)
+            OverlayMediaProjectionActivity.MODE_CLIP -> {
+                if (sens.toggleClipCapture()) trayWidgets?.statusLabel?.text = "Recording clip…"
+            }
+            else -> {
+                // Leave the selected app visible while Android dismisses its picker.
+                if (trayWidgets?.root?.visibility == View.VISIBLE) idleCollapseRunnable.run()
+                sens.captureSingleFrame { onSnapshotReady(sens) }
+            }
         }
         refreshVisionBanner()
     }
@@ -1268,13 +1381,16 @@ class GhostOverlayService : Service() {
         val shellId = cur?.str("shell_id") ?: "ghostshell"
         val charName = cur?.optStr("name")?.takeIf { it.isNotBlank() }
             ?: shellId.replace('_', ' ').replaceFirstChar { it.uppercase() }
-        val sizeScale = cur?.numDouble("size_scale", 0.50)?.toFloat() ?: 0.50f
+        val sizeScale = cur?.numDouble("size_scale", ShellSizing.DEFAULT.toDouble())?.toFloat() ?: ShellSizing.DEFAULT
 
         // 1. Snooze `4.8s` Floating `Zzz` Wave (`View.GONE` after `4.8s`!)
         snoozePill?.updateSnoozeWave(isSnoozed && snoozeZzzVis, snoozeZzzRemMs)
 
         // 2. Sync Wing-Shell & Talk Composer chrome states
         trayWidgets?.let { tw ->
+            val recipient = charName.substringBefore(" (")
+            val hint = if (recipient.length <= 11 && resources.configuration.screenWidthDp >= 350) "Message $recipient" else "Message"
+            if (tw.chatInput.hint != hint) tw.chatInput.hint = hint
             tw.setExpandedModeUi(expandedMode)
             tw.updateSizeReadout(sizeScale)
             tw.syncDraftInput(draftText)
@@ -1282,8 +1398,8 @@ class GhostOverlayService : Service() {
             tw.updateCompanionToggleStates(
                 isPinned,
                 lightingEnabled,
-                sensory?.isLiveSharing == true,
-                sensory?.isMicListening == true,
+                ScreenShare.owner != null,
+                sensory?.isMicCapturing == true,
                 themeName,
             )
             if ((tw.root.visibility == View.VISIBLE) != buttonTrayOpen ||
@@ -1332,12 +1448,14 @@ class GhostOverlayService : Service() {
         val dp = resources.displayMetrics.density.coerceAtLeast(1f)
         shellView?.let { syncSatelliteWindowsPosition(it.currentSnapshots(), dp) }
 
+        diagnosticsHud?.root?.visibility = if (statsHudVisible) View.VISIBLE else View.GONE
         if (statsHudVisible) {
             val px = cur?.numDouble("x")?.toInt() ?: 0
             val py = cur?.numDouble("y")?.toInt() ?: 0
-            val act = cur?.str("action") ?: "Stand"
-            val hz = ws.obj("performance_mode")?.numInt("physics_hz") ?: 60
-            diagnosticsHud?.updateMetrics(px, py, act, hz, comps.size)
+            val act = locomotionPose(cur?.str("action").orEmpty(), cur?.numInt("locomotion_state") ?: 0)
+            val hz = ws.numInt("physics_hz", ws.obj("performance_mode")?.numInt("physics_hz") ?: 0)
+            diagnosticsHud?.applyTheme(themeName)
+            diagnosticsHud?.updateMetrics(px, py, act, hz, comps.size, shellView?.measuredFps ?: 0, charName.substringBefore(" ("))
         }
     }
 
@@ -1376,7 +1494,7 @@ class GhostOverlayService : Service() {
             syncDirectBuffer()
         }
         talkComposerLp?.let { tcLp ->
-            tcLp.width = (dm.widthPixels - (24 * dp).toInt()).coerceIn((220 * dp).toInt(), (312 * dp).toInt())
+            tcLp.width = (dm.widthPixels - (24 * dp).toInt()).coerceIn((220 * dp).toInt(), (424 * dp).toInt())
             trayWidgets?.chatRow?.let { cr -> runCatching { windowManager.updateViewLayout(cr, tcLp) } }
         }
         shellView?.syncFromEngine()
@@ -1388,7 +1506,6 @@ class GhostOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_UPGRADE_MEDIA_PROJECTION -> startForegroundNotification(includeMediaProjection = true)
             ACTION_ATTACHMENT_READY -> onOverlayAttachmentReady()
         }
         return START_STICKY
@@ -1398,6 +1515,7 @@ class GhostOverlayService : Service() {
         isActive = false
         if (activeInstance === this) activeInstance = null
         mainHandler.removeCallbacksAndMessages(null)
+        pendingChatSnapshot = null
         sensory?.release()
         if (windowsAttached) {
             runCatching { shellView?.let { windowManager.removeView(it) } }
@@ -1423,33 +1541,54 @@ class GhostOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun startForegroundNotification(includeMediaProjection: Boolean) {
+    private fun startForegroundNotification(
+        includeMediaProjection: Boolean,
+        includeMicrophone: Boolean = sensory?.isMicListening == true,
+    ): Boolean = try {
         val channelId = "ghostnshell_overlay_v2"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(NotificationManager::class.java)
+            val nm = checkNotNull(getSystemService(NotificationManager::class.java))
             nm.createNotificationChannel(NotificationChannel(channelId, "GhostNShell 2.0 Overlay", NotificationManager.IMPORTANCE_LOW))
             val notif = Notification.Builder(this, channelId)
                 .setContentTitle("GhostNShell 2.0 Active")
-                .setContentText(if (includeMediaProjection) "Floating companions & Live Screen Vision active" else "Floating companions & Living Light active")
+                .setContentText(when {
+                    includeMediaProjection && includeMicrophone -> "Sharing screen and listening"
+                    includeMediaProjection -> "Sharing screen"
+                    includeMicrophone -> "Listening for voice input"
+                    else -> "Floating companions & Living Light active"
+                })
                 .setSmallIcon(android.R.drawable.sym_def_app_icon)
                 .build()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val fgsType = if (includeMediaProjection) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-                } else {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                var types = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                } else 0
+                if (includeMediaProjection) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                if (includeMicrophone && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 }
-                startForeground(2001, notif, fgsType)
+                startForeground(2001, notif, types)
             } else {
                 startForeground(2001, notif)
             }
         }
+        true
+    } catch (e: SecurityException) {
+        trayWidgets?.statusLabel?.text = "Access unavailable. Try again from GhostShell."
+        false
     }
 
     companion object {
-        const val ACTION_UPGRADE_MEDIA_PROJECTION = "com.ghostnshell.overlay.UPGRADE_MEDIA_PROJECTION"
         const val ACTION_ATTACHMENT_READY = "com.ghostnshell.overlay.ACTION_ATTACHMENT_READY"
         const val EXTRA_PICK_ATTACHMENT = "com.ghostnshell.overlay.PICK_ATTACHMENT"
+
+        // Local diagnostics are opt-in for this process, independent of the engine's bounding boxes.
+        private val _telemetryEnabled = MutableStateFlow(false)
+        internal val telemetryEnabled: StateFlow<Boolean> get() = _telemetryEnabled
+        internal fun setTelemetryEnabled(enabled: Boolean) {
+            _telemetryEnabled.value = enabled
+            activeInstance?.refreshWorldHud()
+        }
 
         private val _activeFlow = MutableStateFlow(false)
         val activeFlow: StateFlow<Boolean> get() = _activeFlow

@@ -96,7 +96,7 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Harry & Female Draco (Slytherin Heiress) Duels & 8 Couple Stages",
+                    text = "Duel and relationship",
                     color = GhostGlassPalette.TextPrimary,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -106,12 +106,12 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     GlassPillButton(
-                        text = "Draco 24fps Heiress",
+                        text = "Draco · 24 fps",
                         selected = dracoVariant == "draco_24fps",
                         onClick = { dracoVariant = "draco_24fps" },
                     )
                     GlassPillButton(
-                        text = "Classic Draco Heiress",
+                        text = "Classic Draco",
                         selected = dracoVariant == "draco",
                         onClick = { dracoVariant = "draco" },
                     )
@@ -138,14 +138,15 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Couple Stage (${coupleIdx + 1}/8): $coupleLabel",
+                        text = "${coupleIdx + 1} / 8 · $coupleLabel",
+                        modifier = Modifier.weight(1f),
                         color = GhostGlassPalette.AccentRose,
                         fontSize = 12.5.sp,
                     )
                     GlassPillButton(
-                        text = "Advance Stage",
+                        text = "Advance",
                         icon = Icons.Rounded.Favorite,
-                        selected = true,
+                        primary = true,
                         onClick = {
                             val r = NativeEngine.executeRpcMap(engineHandle, "swarm.advance_couple_stage", mapOf("draco_variant" to dracoVariant, "wrap" to true))
                             statusBanner = "Stage -> ${r.str("stage_name")}"
@@ -162,14 +163,14 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
         // Straw Hat Crew Formations, Luffy Pairs, Bump Recoil & Item Scuffle W/L
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(text = "10 Straw Hat Formations, Luffy Pairs & Scuffles", color = GhostGlassPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(text = "Crew of 10", color = GhostGlassPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     for (fmt in listOf("Line", "Circle", "ApexVee")) {
                         GlassPillButton(
-                            text = "10 Crew: $fmt",
+                            text = "${if (fmt == "ApexVee") "V shape" else fmt}",
                             icon = Icons.Rounded.Groups,
                             onClick = {
                                 val r = NativeEngine.executeRpcMap(engineHandle, "swarm.spawn_straw_hats", mapOf("layout" to fmt))
@@ -179,7 +180,7 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
                         )
                     }
                     GlassPillButton(
-                        text = "Bump Recoil",
+                        text = "Bump",
                         onClick = {
                             val r = NativeEngine.executeRpcMap(engineHandle, "swarm.trigger_bump")
                             statusBanner = "Elastic bump recoil=${r.bool("bumped")}"
@@ -210,7 +211,7 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
                         )
                     }
                 }
-                if (scuffleBoard.isNotEmpty()) {
+                if (scuffleBoard.values.any { val row = it as? Map<*, *>; listOf("wins", "losses").any { key -> ((row?.get(key) as? Number)?.toInt() ?: 0) > 0 } }) {
                     Text(
                         text = "Scuffle W/L: " + scuffleBoard.entries.joinToString("  |  ") { (k, v) ->
                             val m = v as? Map<*, *>
@@ -226,7 +227,7 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
         // Scoped (ai_id, human_user_id) Nicknames, Personality & Linear O(N) Macro Engine
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = "Scoped Nickname (ai_id, human_user_id) & Linear Macro Engine", color = GhostGlassPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(text = "Names and shortcuts", color = GhostGlassPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassTextField(value = aiIdInput, onValueChange = { aiIdInput = it }, labelText = "AI Shell ID", modifier = Modifier.weight(1f))
                     GlassTextField(value = userIdInput, onValueChange = { userIdInput = it }, labelText = "Human User ID", modifier = Modifier.weight(1f))
@@ -234,9 +235,9 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
                 GlassTextField(value = nicknameInput, onValueChange = { nicknameInput = it }, labelText = "Scoped Nickname", modifier = Modifier.fillMaxWidth())
                 GlassTextField(value = personalityInput, onValueChange = { personalityInput = it }, labelText = "Personality Prompt", modifier = Modifier.fillMaxWidth(), singleLine = false)
                 GlassPillButton(
-                    text = "Save Scoped Identity",
+                    text = "Save name",
                     icon = Icons.Rounded.Save,
-                    selected = true,
+                    primary = true,
                     onClick = {
                         NativeEngine.executeRpcMap(engineHandle, "swarm.set_character_name", mapOf("ai_id" to aiIdInput, "human_user_id" to userIdInput, "nickname" to nicknameInput))
                         NativeEngine.executeRpcMap(engineHandle, "swarm.set_personality", mapOf("shell_id" to aiIdInput, "personality_prompt" to personalityInput))
@@ -246,7 +247,7 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
                 )
                 GlassTextField(value = macroTpl, onValueChange = { macroTpl = it }, labelText = "Macro Template ({{char}}, {{user}}, {{target}})", modifier = Modifier.fillMaxWidth())
                 GlassPillButton(
-                    text = "Evaluate O(N) Macro",
+                    text = "Test shortcut",
                     onClick = {
                         val r = NativeEngine.executeRpcMap(engineHandle, "swarm.substitute_macro", mapOf("template" to macroTpl, "char" to nicknameInput, "user" to userIdInput, "target" to "Harry"))
                         macroOut = r.str("rendered")
@@ -261,10 +262,10 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
         // Custom Behavior Creator (`single`, `subset`, `all` + `48/160/320/640` Foveated Tiers)
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = "Custom Behavior Creator (${customRules.size} Active Rules)", color = GhostGlassPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(text = "Behavior rules · ${customRules.size}", color = GhostGlassPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (sc in listOf("single", "subset", "pattern", "all")) {
-                        GlassPillButton(text = "Scope: $sc", selected = ruleScope == sc, onClick = { ruleScope = sc })
+                        GlassPillButton(text = sc, selected = ruleScope == sc, onClick = { ruleScope = sc })
                     }
                 }
                 if (ruleScope == "subset" || ruleScope == "pattern") {
@@ -285,8 +286,8 @@ fun SwarmBehaviorScreen(engineHandle: Long) {
                     GlassTextField(value = ruleSpeak, onValueChange = { ruleSpeak = it }, labelText = "Speak Macro", modifier = Modifier.weight(1.4f))
                 }
                 GlassPillButton(
-                    text = "Add Custom Swarm Rule",
-                    selected = true,
+                    text = "Add rule",
+                    primary = true,
                     onClick = {
                         val rawSpec = subsetIdsInput.trim()
                         val parsedSubset = rawSpec.split(",").map { it.trim() }.filter { it.isNotEmpty() }

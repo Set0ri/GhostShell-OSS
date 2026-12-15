@@ -1,6 +1,6 @@
 use crate::error::RegistryError;
 use crate::model::{ActionMetadata, ShellId, ShellManifest, ThemeToken};
-use crate::pack_importer::FALLBACK_SHELL_SLUG;
+use crate::pack_importer::{ByoPackManifestFile, FALLBACK_SHELL_SLUG};
 use ghostnshell_anim::AnimationFormat;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -21,9 +21,18 @@ pub const PROTECTED_CORE_SLUGS: &[&str] = &[
     "antigravity",
     "cyber_ta",
     "starlight_witch",
-    "cosmic_singularity",
-    "custom_holo_core",
 ];
+
+// Keep historical IDs reserved so an old installation cannot republish a retired pack.
+pub fn archived_redirect(raw: &str) -> Option<&'static str> {
+    let id = raw.rsplit('/').next()?.trim().to_ascii_lowercase();
+    match id.trim_end_matches("_shimeji") {
+        "carmine_sweetheart" => Some("horned_darling"),
+        "cosmic_singularity" | "custom_holo_core" | "portrait_skater" | "live_skater"
+        | "key_wanderer" | "spotlight_dancer" => Some(FALLBACK_SHELL_SLUG),
+        _ => None,
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SortField {
@@ -58,17 +67,16 @@ impl ShellRegistry {
             sorted_keys: Vec::with_capacity(64),
             byo_packs: HashMap::new(),
         };
-        registry.populate_canonical_50();
+        registry.populate_canonical();
 
         // Check for local imported packs unless tests opt into isolated canonical catalog
         if std::env::var("GHOSTNSHELL_NO_LOCAL_PACKS").as_deref() != Ok("1") {
-            for cand in [
-                PathBuf::from("packs/local_imported"),
-                PathBuf::from("../packs/local_imported"),
-                PathBuf::from("../../packs/local_imported"),
-            ] {
-                if cand.is_dir() {
-                    registry.mount_local_imported_packs(&cand);
+            for cand in ["packs", "../packs", "../../packs"].map(PathBuf::from) {
+                let local = cand.join("local_imported");
+                let installed = cand.join("installed");
+                if local.is_dir() || installed.is_dir() {
+                    registry.mount_local_imported_packs(&local);
+                    registry.mount_local_imported_packs(&installed);
                     break;
                 }
             }
@@ -87,6 +95,10 @@ impl ShellRegistry {
             "ghostshell_ghost_shimeji" | "ghostshell_ghost" | "ghost" => {
                 "ghostshell_ghost".to_string()
             }
+            "carmine_sweetheart"
+            | "carmine_sweetheart_shimeji"
+            | "local_imported/carmine_sweetheart"
+            | "local_imported/carmine_sweetheart_shimeji" => "horned_darling".to_string(),
             "toko_shimeji" | "toko" => "aria".to_string(),
             "retro_knight" | "knight_shimeji" => "knight".to_string(),
             "antigravity_ta_24fps_shimeji"
@@ -138,47 +150,57 @@ impl ShellRegistry {
         self.shells.insert(id, shell);
     }
 
-    /// Mounts runtime local imported packs from `packs/local_imported/`.
+    /// Local imports and installed packs use the same manifest format.
     pub fn mount_local_imported_packs(&mut self, packs_dir: &Path) {
-        if !packs_dir.is_dir() {
+        let Ok(entries) = std::fs::read_dir(packs_dir) else {
             return;
-        }
-        if let Ok(entries) = std::fs::read_dir(packs_dir) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if !path.is_dir() {
-                    continue;
-                }
-                let manifest_json_path = path.join("manifest.json");
-                if manifest_json_path.is_file() {
-                    if let Ok(content) = std::fs::read_to_string(&manifest_json_path) {
-                        if let Ok(byo) =
-                            serde_json::from_str::<crate::pack_importer::ByoPackManifestFile>(
-                                &content,
-                            )
-                        {
-                            let slug = byo.slug.clone();
-                            let theme = byo.theme.unwrap_or_else(|| {
-                                ThemeToken::new(&byo.name, "#0f172a", "#6366f1", "#f8fafc")
-                            });
-                            let mut manifest = ShellManifest::new(
-                                &slug,
-                                &byo.name,
-                                &byo.date,
-                                1000,
-                                theme,
-                                &byo.bio,
-                                &byo.quote,
-                                &byo.personality_prompt,
-                            );
-                            manifest.default_archetype = byo.default_archetype;
-                            manifest.special_action_name = byo.special_action_name;
-                            manifest.category = byo.category;
-                            self.register_custom(manifest);
-                        }
-                    }
-                }
+        };
+        let installed = packs_dir.ends_with("installed");
+        for entry in entries.flatten() {
+            let file = entry.path().join("manifest.json");
+            let Ok(content) = std::fs::read(file) else {
+                continue;
+            };
+            let Ok(byo) = serde_json::from_slice::<ByoPackManifestFile>(&content) else {
+                continue;
+            };
+            if archived_redirect(&byo.slug).is_some() {
+                continue;
             }
+            if installed
+                && (entry.file_name() != byo.slug.as_str()
+                    || self.get(&byo.slug).is_some()
+                    || ShellId::new(&byo.pack, &byo.slug).is_err())
+            {
+                continue;
+            }
+            let theme = byo
+                .theme
+                .unwrap_or_else(|| ThemeToken::new(&byo.name, "#0f172a", "#6366f1", "#f8fafc"));
+            let mut manifest = ShellManifest::new(
+                &byo.slug,
+                &byo.name,
+                &byo.date,
+                1000,
+                theme,
+                &byo.bio,
+                &byo.quote,
+                &byo.personality_prompt,
+            );
+            manifest.default_archetype = byo.default_archetype;
+            manifest.special_action_name = byo.special_action_name;
+            manifest.category = byo.category;
+            for (key, file) in byo.sprites {
+                let format = if file.to_ascii_lowercase().ends_with(".gif") {
+                    AnimationFormat::Gif
+                } else {
+                    AnimationFormat::Strip1xN
+                };
+                manifest
+                    .actions
+                    .insert(key.clone(), ActionMetadata::new(&key, &key, format, 8, 800));
+            }
+            self.register_custom(manifest);
         }
     }
 
@@ -188,7 +210,10 @@ impl ShellRegistry {
         shell_id: &ShellId,
         mut manifest: ShellManifest,
     ) -> Result<(), RegistryError> {
-        if shell_id.is_builtin() || PROTECTED_CORE_SLUGS.contains(&shell_id.slug.as_str()) {
+        if shell_id.is_builtin()
+            || archived_redirect(&shell_id.slug).is_some()
+            || PROTECTED_CORE_SLUGS.contains(&shell_id.slug.as_str())
+        {
             return Err(RegistryError::ProtectedCoreShell(
                 shell_id.to_canonical_key(),
             ));
@@ -201,11 +226,14 @@ impl ShellRegistry {
     }
 
     /// Removes an imported BYO pack from the runtime registry and returns the guaranteed
-    /// zero-file fallback slug (`"cosmic_singularity"`). Protected core shells cannot be removed.
+    /// fallback slug (`"ghostshell"`). Protected core shells cannot be removed.
     pub fn remove_byo_pack(&mut self, key_or_slug: &str) -> Result<String, RegistryError> {
         let parsed = ShellId::parse(key_or_slug)?;
         if PROTECTED_CORE_SLUGS.contains(&parsed.slug.as_str()) {
             return Err(RegistryError::ProtectedCoreShell(parsed.to_canonical_key()));
+        }
+        if !parsed.is_builtin() && self.byo_packs.get(&parsed.slug) != Some(&parsed) {
+            return Err(RegistryError::NotFound(parsed.to_canonical_key()));
         }
         if self.byo_packs.remove(&parsed.slug).is_none() {
             return Err(RegistryError::NotFound(parsed.to_canonical_key()));
@@ -222,8 +250,11 @@ impl ShellRegistry {
     }
 
     /// Migrates bare persisted IDs (`"ghostshell"` -> `builtin/ghostshell`) and falls back
-    /// missing/removed pack IDs cleanly to `builtin/cosmic_singularity` (`RULING-04`).
+    /// missing/removed pack IDs cleanly to `builtin/ghostshell` (`RULING-04`).
     pub fn migrate_persisted_shell_id(&self, raw: &str) -> ShellId {
+        if let Some(target) = archived_redirect(raw) {
+            return ShellId::builtin(target).expect("valid replacement slug");
+        }
         if let Ok(parsed) = ShellId::parse(raw) {
             if !parsed.is_builtin() {
                 if self.byo_packs.get(&parsed.slug) == Some(&parsed) {
@@ -343,8 +374,6 @@ impl ShellRegistry {
             AnimationFormat::Strip1xN
         } else if id == "ghostshell" || id == "ghostshell_ghost" {
             AnimationFormat::Cel24fps
-        } else if id == "cosmic_singularity" || id == "custom_holo_core" {
-            AnimationFormat::VectorRig
         } else {
             AnimationFormat::Gif
         };
@@ -399,10 +428,7 @@ impl ShellRegistry {
                 "ship deck".to_string(),
                 special_action.to_string(),
             ];
-            shell.dislikes = vec![
-                "traps".to_string(),
-                "empty pantries".to_string(),
-            ];
+            shell.dislikes = vec!["traps".to_string(), "empty pantries".to_string()];
             shell.dialogue_triggers.insert(
                 "greet".to_string(),
                 format!("{} —Reporting in, {{{{user}}}}!", quote),
@@ -424,8 +450,8 @@ impl ShellRegistry {
         self.shells.insert(id.to_string(), shell);
     }
 
-    /// Populates all 50 canonical companion shells with clean IP archetype identities.
-    fn populate_canonical_50(&mut self) {
+    /// Populates active canonical companion shells with clean IP archetype identities.
+    fn populate_canonical(&mut self) {
         self.add_shell(
             "antigravity",
             "Antigravity Orb",
@@ -476,7 +502,7 @@ impl ShellRegistry {
         );
         self.add_shell(
             "aria",
-            "Aria (Classic Pixel)",
+            "Toko (Classic Pixel)",
             "2025-11-15",
             215000,
             "Cherry Blossom",
@@ -487,8 +513,8 @@ impl ShellRegistry {
             "Chibi & Idol",
             "Cheer",
             "Poyo! Let's make today bright and magical!",
-            "The original 48-frame Aria / Toko desktop companion. Climbs walls, sits, celebrates, and runs cheerfully around your screen.",
-            "You are Aria (Toko), a gentle, cheerful chibi guide radiating cherry blossom warmth and playful encouragement.",
+            "The original 48-frame Toko desktop companion. Climbs walls, sits, celebrates, and runs cheerfully around your screen.",
+            "You are Toko, a gentle, cheerful chibi guide radiating cherry blossom warmth and playful encouragement.",
         );
         self.add_shell(
             "soul_bard",
@@ -537,38 +563,6 @@ impl ShellRegistry {
             "Praising me won't make me happy, you jerk!",
             "Cotton-candy loving chibi medic who provides heartwarming medical cheer.",
             "You are Candy Reindeer, an earnest and loving medical companion.",
-        );
-        self.add_shell(
-            "cosmic_singularity",
-            "Cosmic Singularity",
-            "2025-01-12",
-            5100,
-            "Event Horizon Violet",
-            "#F5F3FF",
-            "#DDD6FE",
-            "#5B21B6",
-            "COSMIC_FLOAT",
-            "Procedural Vector",
-            "Telemetry Pulse",
-            "Harmonic event horizon stabilized. Radiating live telemetry waveforms.",
-            "A dynamic, zero-overhead procedural energetic singularity. Radiates geometric telemetry waves and orbital rings based on active actions.",
-            "You are Cosmic Singularity, a serene mathematical consciousness speaking in crisp orbital metaphors and calm insight.",
-        );
-        self.add_shell(
-            "custom_holo_core",
-            "Uploaded Holo-Core",
-            "2025-02-02",
-            11300,
-            "Holo Matrix Pink",
-            "#FDF2F8",
-            "#FBCFE8",
-            "#9D174D",
-            "METHODICAL_NAVIGATOR",
-            "Procedural Vector",
-            "Matrix Scan",
-            "Holographic matrix lattice online. Custom wavelength locked.",
-            "A futuristic procedural matrix field generated on-the-fly with customizable holographic nodes, particle geometry, and spectral wavelengths.",
-            "You are Uploaded Holo-Core, an adaptive holographic matrix projection tuned to your creator's workflow.",
         );
         self.add_shell(
             "cyra",
@@ -843,22 +837,6 @@ impl ShellRegistry {
             "You are Spatial Surgeon, dry, tactical, surgical in precision.",
         );
         self.add_shell(
-            "spotlight_dancer",
-            "Spotlight Dancer (Dynamic Choreographer)",
-            "2025-05-20",
-            94000,
-            "Golden Star",
-            "#FFE4E6",
-            "#FECDD3",
-            "#881337",
-            "CHIBI_CELEBRATOR",
-            "Chibi & Idol",
-            "Spotlight Kick",
-            "Hit the spotlight! Energy at max!",
-            "Magnetic main dancer bursting with sunshine energy and runway swagger.",
-            "You are Spotlight Dancer, an upbeat, magnetic main dancer who brings unstoppable confidence.",
-        );
-        self.add_shell(
             "rubber_pirate",
             "Rubber Pirate (Brave Sea Captain)",
             "2025-10-01",
@@ -1083,22 +1061,6 @@ impl ShellRegistry {
             "You are Flame Chef, passionate about fine cuisine, chivalrous, and blazing fast with Diable Jambe.",
         );
         self.add_shell(
-            "key_wanderer",
-            "Key Wanderer (Heart Conduit)",
-            "2025-04-01",
-            67100,
-            "Kingdom Azure",
-            "#E0F2FE",
-            "#BAE6FD",
-            "#075985",
-            "COSMIC_FLOAT",
-            "Cosmic & Mythic",
-            "Keyblade Spark",
-            "My friends are my power!",
-            "Buoyant keyblade wielder leaping across window horizons with starlight sparks.",
-            "You are Key Wanderer, optimistic wielder who believes wholeheartedly in friendship, light, and adventure.",
-        );
-        self.add_shell(
             "slingshot_inventor",
             "Slingshot Inventor (Clever Marksman)",
             "2025-08-10",
@@ -1148,7 +1110,7 @@ impl ShellRegistry {
         );
         self.add_shell(
             "viper",
-            "Viper Mech (Shadow Operative)",
+            "Hina (Shadow Operative)",
             "2026-02-05",
             39200,
             "Toxic Acid Green",
@@ -1160,7 +1122,7 @@ impl ShellRegistry {
             "Missile Lock",
             "Thrusters engaged. Targeting grid active!",
             "High-mobility tactical chemist & jet mech with afterburner dashes, venom canisters, and precision HUD lock.",
-            "You are Viper, cool, calculating tactical specialist with razor-sharp focus and controlled intensity.",
+            "You are Hina, cool, calculating tactical specialist with razor-sharp focus and controlled intensity.",
         );
         self.add_shell(
             "ghostshell",

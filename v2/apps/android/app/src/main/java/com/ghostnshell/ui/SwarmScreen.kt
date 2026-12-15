@@ -1,5 +1,6 @@
 package com.ghostnshell.ui
 
+import com.ghostnshell.motion.AnimatedShellIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
  * 1. 4 Foveated Perception Tiers: Contact (48px), Near (160px), Social (320px), Ambient (640px).
  * 2. ReDoS-safe linear regex macro engine template testing (O(N) Thompson NFA).
  * 3. Treat foraging with clean Tier-A slugs (meat, coin, cake).
- * 4. Social pairing dynamics (Aria & Cyber TA, Vesper & Ignis).
+ * 4. Social pairing dynamics (Toko & Cyber TA, Vesper & Ignis).
  *
  * Strictly enforces ZERO borders (`border: none !important;` parity).
  */
@@ -70,7 +70,7 @@ fun SwarmScreen(
     // Personality & identity configuration with Tier-A clean slugs
     var aiIdInput by remember { mutableStateOf("aria") }
     var userIdInput by remember { mutableStateOf("default_user") }
-    var nicknameInput by remember { mutableStateOf("Aria") }
+    var nicknameInput by remember { mutableStateOf("Toko") }
     var personalityInput by remember { mutableStateOf("Gentle starlight companion who loves gazing at aurora skies and guiding travelers.") }
 
     // Macro template editor
@@ -116,7 +116,7 @@ fun SwarmScreen(
                         .background(theme.accentPrimary.copy(alpha = 0.22f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
+                    AnimatedShellIcon(
                         imageVector = Icons.Rounded.Groups,
                         contentDescription = "Swarm",
                         tint = theme.accentPrimary,
@@ -183,7 +183,7 @@ fun SwarmScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
+                    AnimatedShellIcon(
                         imageVector = Icons.Rounded.Fastfood,
                         contentDescription = "Treats",
                         tint = theme.accentPrimary,
@@ -255,7 +255,7 @@ fun SwarmScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
+                    AnimatedShellIcon(
                         imageVector = Icons.Rounded.AutoFixHigh,
                         contentDescription = "Macros",
                         tint = theme.accentPrimary,
@@ -288,7 +288,7 @@ fun SwarmScreen(
                             "swarm.substitute_macro",
                             mapOf(
                                 "template" to macroTpl,
-                                "char" to "Aria",
+                                "char" to "Toko",
                                 "target" to "Cyber TA",
                                 "user" to "Alex",
                             ),
@@ -296,7 +296,7 @@ fun SwarmScreen(
                         macroOut = res.str("rendered").ifBlank { res.str("result") }
                         if (macroOut.isBlank()) {
                             macroOut = macroTpl.replace("{{user}}", "Alex")
-                                .replace("{{char}}", "Aria")
+                                .replace("{{char}}", "Toko")
                                 .replace("{{target}}", "Cyber TA")
                         }
                     },

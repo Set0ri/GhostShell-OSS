@@ -1,5 +1,12 @@
 package com.ghostnshell.ui
 
+import com.ghostnshell.mobile.trackDock
+import com.ghostnshell.mobile.rememberDockState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.ghostnshell.sensory.ScreenShare
+import com.ghostnshell.motion.AnimatedShellIcon
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -13,6 +20,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,7 +44,11 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Checkroom
@@ -47,7 +59,6 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,36 +87,31 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ghostnshell.GhostShellBrandBadge
+import com.ghostnshell.mobile.*
 import com.ghostnshell.NativeEngine
 import com.ghostnshell.overlay.GhostOverlayService
 import kotlinx.coroutines.delay
 
 /**
- * Top-level mobile navigation destinations grouped into 5 primary ergonomic destinations.
+ * Retain saved ordinals. STAGE and WARDROBE share one dock destination.
  */
-enum class GhostMobileTab(
-    val label: String,
-    val icon: ImageVector,
-) {
-    STAGE("Stage", Icons.Rounded.Layers),
-    WARDROBE("Wardrobe", Icons.Rounded.Checkroom),
-    CHAT("Chat", Icons.Rounded.ChatBubble),
-    LAB("Lab", Icons.Rounded.AutoAwesome),
-    HUB("Hub", Icons.Rounded.Tune),
+enum class GhostMobileTab(val label: String) {
+    STAGE("Shells"),
+    WARDROBE("Shelldex"),
+    CHAT("Chat"),
+    LAB("Lab"),
+    HUB("Settings"),
 }
 
-/**
- * Nested sections inside the Hub destination (`Cascade`, `Budget`, `Swarm`, `Diagnostics`, `Onboard`).
- */
 enum class HubSubSection(
     val label: String,
     val subtitle: String,
 ) {
-    CASCADE("Cascade", "4-Tier Settings"),
-    BUDGET("Budget", "AI Economics"),
+    CASCADE("Prefs", "4-Tier Settings"),
+    BUDGET("Models", "Models & budget"),
     SWARM("Swarm", "Multi-Agent"),
-    DIAGNOSTICS("Diagnostics", "Engine Telemetry"),
-    ONBOARD("Onboard", "Quick Setup"),
+    DIAGNOSTICS("Stats", "Engine Telemetry"),
+    ONBOARD("Setup", "Quick Setup"),
 }
 
 /**
@@ -142,9 +148,11 @@ fun GhostMobileShellScaffold(
     onRequestPhotoAttach: () -> Unit = {},
     onClearAttachedPhoto: () -> Unit = {},
     onMicDictate: ((String) -> Unit) -> Unit = {},
-    onVisionCaptureTrigger: (() -> Unit)? = null,
+    onVisionCaptureTrigger: (suspend () -> String?)? = null,
+    micListening: Boolean = false,
     studioUploadedSprite: Pair<String, String>? = null,
     onRequestSpriteUpload: () -> Unit = {},
+    onClearSpriteUpload: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -152,6 +160,9 @@ fun GhostMobileShellScaffold(
     val theme = LocalGhostTheme.current
     val serviceActive by GhostOverlayService.activeFlow.collectAsState()
 
+    var stageCompanionId by remember(engineHandle) { mutableStateOf<Int?>(null) }
+    var homeTap by remember { mutableStateOf(0) }
+    var showVision by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
     var overlayPhase by remember {
         mutableStateOf<OverlayPhase>(if (serviceActive) OverlayPhase.Active else OverlayPhase.Idle)
@@ -196,7 +207,10 @@ fun GhostMobileShellScaffold(
                     running -> OverlayPhase.Active
                     overlayPhase is OverlayPhase.BlockedPermission &&
                         (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)) -> {
-                        OverlayPhase.Idle
+                        runCatching {
+                            startGhostOverlayService(context)
+                            OverlayPhase.Deploying
+                        }.getOrElse { OverlayPhase.Failed("Couldn’t show your shells. Try again.") }
                     }
                     overlayPhase is OverlayPhase.Active -> OverlayPhase.Idle
                     else -> overlayPhase
@@ -215,6 +229,7 @@ fun GhostMobileShellScaffold(
         }
     }
 
+    val tabStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > with(density) { 48.dp.roundToPx() }
 
@@ -232,17 +247,8 @@ fun GhostMobileShellScaffold(
             is OverlayPhase.Idle, is OverlayPhase.BlockedPermission, is OverlayPhase.Failed -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
                     overlayPhase = OverlayPhase.BlockedPermission(
-                        "Grant 'Display over other apps' permission to deploy desktop companions."
+                        "Choose GhostShell in Android settings and turn on Display over other apps. Return here to deploy."
                     )
-                    runCatching {
-                        val permIntent = Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:${context.packageName}"),
-                        ).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(permIntent)
-                    }
                 } else {
                     overlayPhase = OverlayPhase.Deploying
                     runCatching {
@@ -256,74 +262,28 @@ fun GhostMobileShellScaffold(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        RadialAuraBackdrop(modifier = Modifier.fillMaxSize()) {
+        val showingNotice = showVision || overlayPhase is OverlayPhase.BlockedPermission || overlayPhase is OverlayPhase.Failed
+        val dock = rememberDockState(activeTab, imeVisible || showingNotice || showThemePicker)
+        RadialAuraBackdrop(modifier = Modifier.fillMaxSize().then(
+            if (showingNotice) Modifier.clearAndSetSemantics {} else Modifier
+        )) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .consumeWindowInsets(WindowInsets.systemBars)
-                    .imePadding(),
+                    .imePadding().trackDock(dock),
             ) {
-                TopHeaderBar(
-                    themeName = theme.name,
-                    overlayPhase = overlayPhase,
-                    serviceActive = serviceActive,
-                    onOpenThemePicker = { showThemePicker = true },
-                    onOverlayAction = triggerOverlayAction,
-                )
-
-                val alertMessage = when (val phase = overlayPhase) {
-                    is OverlayPhase.BlockedPermission -> phase.message
-                    is OverlayPhase.Failed -> phase.message
-                    else -> null
-                }
-                AnimatedVisibility(visible = alertMessage != null) {
-                    if (alertMessage != null) {
-                        LiquidGlassCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                            elevated = true,
-                            cornerRadius = 16.dp,
-                            contentPadding = 12.dp,
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Warning,
-                                        contentDescription = "Overlay Notice",
-                                        tint = theme.accentSecondary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Text(
-                                        text = alertMessage,
-                                        color = theme.textPrimary,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    GlassPillButton(
-                                        text = if (overlayPhase is OverlayPhase.BlockedPermission) "Grant Access" else "Retry",
-                                        onClick = triggerOverlayAction,
-                                        selected = true,
-                                        compact = true,
-                                    )
-                                    GlassPillButton(
-                                        text = "Dismiss",
-                                        onClick = { overlayPhase = if (serviceActive) OverlayPhase.Active else OverlayPhase.Idle },
-                                        compact = true,
-                                    )
-                                }
-                            }
-                        }
+                if (activeTab != GhostMobileTab.STAGE && activeTab != GhostMobileTab.WARDROBE && activeTab != GhostMobileTab.CHAT && !imeVisible) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(when (activeTab) {
+                            GhostMobileTab.LAB -> "Lab"
+                            else -> "Settings"
+                        }, Modifier.weight(1f).padding(start = 5.dp), color = theme.textPrimary, fontSize = 25.sp,
+                            letterSpacing = (-.6).sp, fontWeight = FontWeight.Bold)
+                        CircleAction(Icons.Rounded.Palette, "Theme Picker", theme.accentTertiary) { showThemePicker = true }
                     }
                 }
 
@@ -333,45 +293,61 @@ fun GhostMobileShellScaffold(
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    when (activeTab) {
-                        GhostMobileTab.STAGE -> StageObserverScreen(
-                            engineHandle = engineHandle,
-                            activeThemeName = activeThemeName,
-                            onThemeChanged = onThemeChanged,
-                            onMicTrigger = onMicTrigger,
-                            onAttachTrigger = onAttachTrigger,
-                            onScreenshotTrigger = onScreenshotTrigger,
-                            onClipTrigger = onClipTrigger,
-                            onLiveShareTrigger = onLiveShareTrigger,
-                        )
-                        GhostMobileTab.WARDROBE -> WardrobeStoreScreen(
-                            engineHandle = engineHandle,
-                        )
-                        GhostMobileTab.CHAT -> ChatHistoryScreen(
-                            engineHandle = engineHandle,
-                            attachedPhoto = chatAttachedPhoto,
-                            onRequestPhotoAttach = onRequestPhotoAttach,
-                            onClearAttachedPhoto = onClearAttachedPhoto,
-                            onMicDictate = onMicDictate,
-                            onVisionCaptureTrigger = onVisionCaptureTrigger,
-                            onOpenBudget = {
-                                onSelectHubSubSection(HubSubSection.BUDGET)
-                                onSelectTab(GhostMobileTab.HUB)
-                            },
-                        )
-                        GhostMobileTab.LAB -> LabStudioScreen(
-                            engineHandle = engineHandle,
-                            uploadedSpriteBase64 = studioUploadedSprite,
-                            onRequestSpriteUpload = onRequestSpriteUpload,
-                        )
-                        GhostMobileTab.HUB -> HubSectionContent(
-                            engineHandle = engineHandle,
-                            activeThemeName = activeThemeName,
-                            onThemeChanged = onThemeChanged,
-                            subSection = hubSubSection,
-                            onSelectSubSection = onSelectHubSubSection,
-                            onNavigateToStage = { onSelectTab(GhostMobileTab.STAGE) },
-                        )
+                    tabStates.SaveableStateProvider(activeTab.name) {
+                        when (activeTab) {
+                            GhostMobileTab.STAGE, GhostMobileTab.WARDROBE -> StageObserverScreen(
+                                selectedCompanionId = stageCompanionId,
+                                openCollection = activeTab == GhostMobileTab.WARDROBE,
+                                homeTap = homeTap,
+                                onCompanionSelected = { stageCompanionId = it },
+                                active = serviceActive,
+                                busy = overlayPhase is OverlayPhase.Recalling || overlayPhase is OverlayPhase.Deploying,
+                                onToggle = triggerOverlayAction,
+                                engineHandle = engineHandle,
+                                activeThemeName = activeThemeName,
+                                onThemeChanged = onThemeChanged,
+                                onMicTrigger = onMicTrigger,
+                                onAttachTrigger = onAttachTrigger,
+                                onScreenshotTrigger = onScreenshotTrigger,
+                                onOpenVision = {
+                                    val owner = ScreenShare.owner
+                                    if (owner != null) owner.stopLiveScreenShare() else showVision = true
+                                },
+                                onVisionCaptureTrigger = onVisionCaptureTrigger,
+                                onClipTrigger = onClipTrigger,
+                                onLiveShareTrigger = onLiveShareTrigger,
+                            )
+                            GhostMobileTab.CHAT -> ChatHistoryScreen(
+                                onShowTheme = { showThemePicker = true },
+                                stageCompanionId = stageCompanionId,
+                                engineHandle = engineHandle,
+                                attachedPhoto = chatAttachedPhoto,
+                                onRequestPhotoAttach = onRequestPhotoAttach,
+                                onClearAttachedPhoto = onClearAttachedPhoto,
+                                onMicDictate = onMicDictate,
+                                onLiveShareTrigger = onLiveShareTrigger,
+                                micListening = micListening,
+                                onVisionCaptureTrigger = onVisionCaptureTrigger,
+                                onOpenBudget = {
+                                    onSelectHubSubSection(HubSubSection.BUDGET)
+                                    onSelectTab(GhostMobileTab.HUB)
+                                },
+                            )
+                            GhostMobileTab.LAB -> LabStudioScreen(
+                                engineHandle = engineHandle,
+                                uploadedSpriteBase64 = studioUploadedSprite,
+                                onRequestSpriteUpload = onRequestSpriteUpload,
+                                onClearSpriteUpload = onClearSpriteUpload,
+                            )
+                            GhostMobileTab.HUB -> HubSectionContent(
+                                engineHandle = engineHandle,
+                                activeThemeName = activeThemeName,
+                                onThemeChanged = onThemeChanged,
+                                subSection = hubSubSection,
+                                onSelectSubSection = onSelectHubSubSection,
+                                onNavigateToStage = { onSelectTab(GhostMobileTab.STAGE) },
+                            )
+                        }
                     }
                 }
 
@@ -380,14 +356,67 @@ fun GhostMobileShellScaffold(
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    FloatingBottomDock(
-                        activeTab = activeTab,
-                        onSelectTab = onSelectTab,
-                    )
+                    val tabs = remember { GhostMobileTab.entries.filterNot { it == GhostMobileTab.WARDROBE } }
+                    val selected = if (activeTab == GhostMobileTab.WARDROBE) GhostMobileTab.STAGE else activeTab
+                    PhoneDock(dock, tabs.indexOf(selected), theme.bgDeep, theme.chrome) {
+                        if (selected == GhostMobileTab.STAGE && tabs[it] == selected) homeTap++
+                        onSelectTab(tabs[it])
+                    }
                 }
             }
         }
 
+        if (showVision) {
+            ScreenPerceptionSheet(
+                engineHandle, onDismiss = { showVision = false },
+                onSnapshot = { showVision = false; onScreenshotTrigger() },
+                onShare = { showVision = false; onLiveShareTrigger() },
+                onModel = {
+                    showVision = false
+                    onSelectHubSubSection(HubSubSection.BUDGET)
+                    onSelectTab(GhostMobileTab.HUB)
+                },
+            )
+        }
+        val notice = when (val state = overlayPhase) {
+            is OverlayPhase.BlockedPermission -> state.message
+            is OverlayPhase.Failed -> state.message
+            else -> null
+        }
+        if (notice != null) {
+            val blocked = overlayPhase is OverlayPhase.BlockedPermission
+            val dismiss: () -> Unit = { overlayPhase = if (serviceActive) OverlayPhase.Active else OverlayPhase.Idle }
+            BackHandler { dismiss() }
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(.48f))
+                .clickable(onClickLabel = "Dismiss notice", onClick = dismiss)
+                .navigationBarsPadding().padding(14.dp), contentAlignment = Alignment.BottomCenter) {
+                LiquidGlassCard(Modifier.fillMaxWidth().clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null, onClick = {}), containerColorOverride = theme.effectiveCardColor(false).copy(alpha = 1f),
+                    contentPadding = 22.dp) {
+                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (blocked) DeploymentPreview(engineHandle)
+                        Text(if (blocked) "Allow floating shells" else "Couldn’t show shells", color = theme.textPrimary,
+                            fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text(notice, color = theme.textSecondary, fontSize = 15.sp, lineHeight = 22.sp)
+                        if (blocked) Text("Screen access is separate. Use Vision when you want to share.",
+                            color = theme.chrome.selectedText, fontSize = 14.sp, lineHeight = 19.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassPillButton("Dismiss", dismiss, Modifier.weight(1f))
+                            GlassPillButton(if (blocked) "Settings" else "Retry", {
+                                if (!blocked || Settings.canDrawOverlays(context)) triggerOverlayAction()
+                                else runCatching {
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:${context.packageName}")))
+                                }.onFailure {
+                                    overlayPhase = OverlayPhase.Failed("Open Android settings and allow GhostShell to display over other apps.")
+                                }
+                            }, Modifier.weight(1.25f), primary = true)
+                        }
+                    }
+                }
+            }
+        }
         AnimatedVisibility(
             visible = showThemePicker,
             enter = fadeIn(),
@@ -414,190 +443,6 @@ fun GhostMobileShellScaffold(
 }
 
 @Composable
-private fun TopHeaderBar(
-    themeName: String,
-    overlayPhase: OverlayPhase,
-    serviceActive: Boolean,
-    onOpenThemePicker: () -> Unit,
-    onOverlayAction: () -> Unit,
-) {
-    val theme = LocalGhostTheme.current
-    val subtitle = when (overlayPhase) {
-        is OverlayPhase.Active -> "$themeName | Overlay Live"
-        is OverlayPhase.Deploying -> "$themeName | Deploying..."
-        is OverlayPhase.Recalling -> "$themeName | Recalling..."
-        is OverlayPhase.BlockedPermission -> "$themeName | Permission Needed"
-        is OverlayPhase.Failed -> "$themeName | Retry Needed"
-        is OverlayPhase.Idle -> if (serviceActive) "$themeName | Overlay Live" else "$themeName | Studio Ready"
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            GhostShellBrandBadge(modifier = Modifier.size(34.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "GhostShell",
-                    color = theme.textPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = subtitle,
-                    color = if (serviceActive) theme.accentSecondary else theme.textSecondary,
-                    fontSize = 11.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onOpenThemePicker),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .shadow(8.dp, CircleShape, clip = false)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(theme.accentPrimary, theme.accentSecondary),
-                            ),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Palette,
-                        contentDescription = "Theme Picker",
-                        tint = if (theme.isLight) Color.White else Color(0xFF070B14),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-
-            OverlayDeployPill(
-                overlayPhase = overlayPhase,
-                onClick = onOverlayAction,
-            )
-        }
-    }
-}
-
-@Composable
-private fun OverlayDeployPill(
-    overlayPhase: OverlayPhase,
-    onClick: () -> Unit,
-) {
-    val label = when (overlayPhase) {
-        is OverlayPhase.Active -> "Recall"
-        is OverlayPhase.Deploying -> "Deploying"
-        is OverlayPhase.Recalling -> "Recalling"
-        is OverlayPhase.BlockedPermission -> "Permission"
-        is OverlayPhase.Failed -> "Retry"
-        is OverlayPhase.Idle -> "Deploy"
-    }
-    val icon = when (overlayPhase) {
-        is OverlayPhase.Active -> Icons.Rounded.Stop
-        is OverlayPhase.Deploying, is OverlayPhase.Recalling -> Icons.Rounded.Sync
-        is OverlayPhase.BlockedPermission, is OverlayPhase.Failed -> Icons.Rounded.Warning
-        is OverlayPhase.Idle -> Icons.Rounded.RocketLaunch
-    }
-    val busy = overlayPhase is OverlayPhase.Deploying || overlayPhase is OverlayPhase.Recalling
-    GlassPillButton(
-        text = label,
-        icon = icon,
-        selected = overlayPhase is OverlayPhase.Active,
-        enabled = !busy,
-        compact = true,
-        onClick = onClick,
-    )
-}
-
-@Composable
-private fun FloatingBottomDock(
-    activeTab: GhostMobileTab,
-    onSelectTab: (GhostMobileTab) -> Unit,
-) {
-    val theme = LocalGhostTheme.current
-    val dockShape = RoundedCornerShape(26.dp)
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .shadow(16.dp, dockShape, clip = false),
-        shape = dockShape,
-        color = theme.effectiveCardColor(elevated = true),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GhostMobileTab.entries.forEach { tab ->
-                val selected = tab == activeTab
-                val pillBg by animateColorAsState(
-                    targetValue = if (selected) theme.accentPrimary.copy(alpha = 0.20f) else Color.Transparent,
-                    label = "dockTab_${tab.name}",
-                )
-                val fgColor = if (selected) theme.accentPrimary else theme.textSecondary
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(pillBg)
-                        .clickable(role = Role.Tab, onClick = { onSelectTab(tab) })
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = tab.label,
-                        tint = fgColor,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = tab.label,
-                        color = if (selected) theme.textPrimary else theme.textSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * Non-recursive host for the 5 secondary mobile surfaces inside the `Hub` tab.
- */
-@Composable
 fun HubSectionContent(
     engineHandle: Long,
     activeThemeName: String,
@@ -608,23 +453,21 @@ fun HubSectionContent(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        LiquidGlassCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            elevated = false,
-            cornerRadius = 18.dp,
-            contentPadding = 10.dp,
-        ) {
-            GlassFlowPillGroup(
-                options = HubSubSection.entries.map { it.name to it.label },
-                selectedKey = subSection.name,
-                onSelect = { chosen ->
-                    HubSubSection.entries.firstOrNull { it.name == chosen }?.let(onSelectSubSection)
-                },
-                compact = true,
-            )
-        }
+        GlassSegmentedRow(
+            options = HubSubSection.entries.map { it.name to it.label },
+            selectedKey = subSection.name,
+            onSelect = { onSelectSubSection(HubSubSection.valueOf(it)) },
+            iconFor = { key ->
+                when (HubSubSection.valueOf(key)) {
+                    HubSubSection.CASCADE -> Icons.Rounded.Tune
+                    HubSubSection.BUDGET -> Icons.Rounded.Memory
+                    HubSubSection.SWARM -> Icons.Rounded.Groups
+                    HubSubSection.DIAGNOSTICS -> Icons.Rounded.BarChart
+                    HubSubSection.ONBOARD -> Icons.Rounded.RocketLaunch
+                }
+            },
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
 
         Box(
             modifier = Modifier

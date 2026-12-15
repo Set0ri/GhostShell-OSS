@@ -14,6 +14,7 @@
  *   Structured Error Ring Buffer.
  */
 
+import { spriteTransform } from '../sprite_orientation.js';
 import { icon } from '../icons.js';
 import {
   callRpc,
@@ -22,6 +23,8 @@ import {
   getOsTelemetry,
   getShellFallbackSvgDataUri,
   getShellSpriteUrl,
+  getShellBundle,
+  resolveCompanionSpriteFrame,
   registerResolvedShellBundle,
   showToast,
 } from '../rpc_client.js';
@@ -92,7 +95,13 @@ export async function renderLabStudioView(container) {
   const liveComps = snapsRes?.companions || [];
   const activeShellId = liveComps[0]?.shell_id || cascadeData?.resolved_preview?.main_shell_id || 'antigravity';
   const activeQaSpec = QA_BEHAVIOR_SUITE.find((b) => b.id === activeQaBehavior) || QA_BEHAVIOR_SUITE[14];
-  const qaSpriteUrl = getShellSpriteUrl(activeShellId, activeQaSpec.actionKey) || getShellSpriteUrl(activeShellId, 'idle');
+  const live = liveComps[0];
+  const sample = live?.active_action === activeQaSpec.id
+    ? resolveCompanionSpriteFrame(activeShellId, live)
+    : null;
+  const qaSpriteUrl = sample?.url || getShellSpriteUrl(activeShellId, activeQaSpec.actionKey) || getShellSpriteUrl(activeShellId, 'idle');
+  const qaStyle = spriteTransform(getShellBundle(activeShellId)?.folder_name || activeShellId,
+    sample?.descriptor.key || activeQaSpec.actionKey, qaSpriteUrl, sample ? live.facing_left : activeQaSpec.facingLeft);
   const qaBaseIdleUrl = getShellSpriteUrl(activeShellId, 'idle');
   const qaFallbackUri = getShellFallbackSvgDataUri(activeShellId, '#818cf8');
   const qaDescriptor = resolveActionDescriptor(liveComps[0]?.locomotion_state ?? 0, activeQaBehavior);
@@ -445,7 +454,7 @@ export async function renderLabStudioView(container) {
         <div class="qa-track-card">
           <div class="qa-track-label">${icon('sparkles', 12)} Active Behavior Preview (${escapeHtml(activeQaSpec.label)})</div>
           <div class="qa-stage-box">
-            <img id="qa-live-preview-img" class="qa-preview-img ${isStrip24FpsUrl(qaSpriteUrl, activeShellId) ? 'sprite-strip-24fps' : ''}" style="transform:scaleX(${activeQaSpec.facingLeft ? 1 : -1});" src="${escapeHtml(qaSpriteUrl)}" data-fallback="${escapeHtml(qaFallbackUri)}" alt="Live behavior sprite" draggable="false" />
+            <img id="qa-live-preview-img" class="qa-preview-img ${isStrip24FpsUrl(qaSpriteUrl, activeShellId) ? 'sprite-strip-24fps' : ''}" style="transform:${qaStyle.transform};transform-origin:${qaStyle.transformOrigin || "center"};" src="${escapeHtml(qaSpriteUrl)}" data-fallback="${escapeHtml(qaFallbackUri)}" alt="Live behavior sprite" draggable="false" />
           </div>
         </div>
       </div>

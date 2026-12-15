@@ -1,5 +1,11 @@
 package com.ghostnshell
 
+import com.ghostnshell.overlay.locomotionPose
+import com.ghostnshell.overlay.ScreenExplorer
+import com.ghostnshell.overlay.ScreenLedges
+import com.ghostnshell.overlay.Ledge
+import org.robolectric.annotation.GraphicsMode
+import com.ghostnshell.overlay.OverlayVectorIcons
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -21,6 +27,7 @@ import com.ghostnshell.engine.str
 import com.ghostnshell.overlay.GhostOverlayService
 import com.ghostnshell.overlay.ShellOverlayView
 import com.ghostnshell.sensory.AndroidSensoryController
+import com.ghostnshell.sensory.ScreenCaptureService
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,6 +71,145 @@ class GhostNShellRobolectricOverlayTest {
     }
 
     @Test
+    fun messageComposerAndShellStaySeparateWithKeyboardOpen() {
+        for (feet in 28..456 step 4) {
+            val placement = com.ghostnshell.overlay.OverlaySatelliteMath.resolveShellChromeLayout(
+                mascotX = 12f, mascotY = feet.toFloat(), mascotHalfPx = 11f,
+                screenWidthPx = 360, screenHeightPx = 464, dp = 1f,
+                wingOpen = false, wingWidthPx = 56, wingHeightPx = 162,
+                messageOpen = true, messageWidthPx = 336, messageHeightPx = 108,
+                chatOpen = true, chatWidthPx = 336, chatHeightPx = 64,
+            )
+            val reply = placement.messageY
+            val input = placement.talkY
+            assertTrue(reply >= 8 && reply + 108 <= 456)
+            assertTrue(input >= 8 && input + 64 <= 456)
+            assertTrue(reply + 108 <= input || input + 64 <= reply)
+            assertTrue(reply + 108 <= feet - 22 || reply >= feet)
+            assertTrue(input + 64 <= feet - 22 || input >= feet)
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun longMobileRepliesScrollWithoutLosingTheReplyAction() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dp = context.resources.displayMetrics.density
+        val bubble = com.ghostnshell.overlay.OverlaySpeechBubbleController(context, dp, onDismiss = {})
+        val message = "A small shell is perched above the keyboard. ".repeat(50).trim()
+        bubble.showOrUpdateSpeech("GhostShell", message)
+        bubble.limitReadingHeight((108 * dp).toInt())
+        val width = View.MeasureSpec.makeMeasureSpec((312 * dp).toInt(), View.MeasureSpec.AT_MOST)
+        bubble.root.measure(width, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        bubble.root.layout(0, 0, bubble.root.measuredWidth, bubble.root.measuredHeight)
+        assertEquals(message, bubble.bodyLabel.text.toString())
+        val reader = bubble.bodyLabel.parent as View
+        assertTrue("Reply ${bubble.bodyLabel.height}px must scroll within ${reader.height}px",
+            reader.canScrollVertically(1))
+        reader.scrollBy(0, (32 * dp).toInt())
+        assertTrue(reader.scrollY > 0)
+        assertTrue(bubble.root.measuredHeight < 285 * dp)
+        assertTrue(bubble.replyButton.height >= (48 * dp).toInt())
+        bubble.hide()
+    }
+
+    @Test
+    fun routesPreferBroadControlsAndRespectTheScreenEdges() {
+        val pixels = IntArray(128 * 160)
+        for (y in 76..104) for (x in 12..100) pixels[y * 128 + x] = 0xfffefefe.toInt()
+        for (y in 45..49) for (x in 32..42) pixels[y * 128 + x] = -1
+        val edges = ScreenLedges.findEdges(pixels, 128, 160)
+        assertEquals(listOf(76, 105), edges.map { it[2] })
+        assertTrue(ScreenLedges.findEdges(IntArray(128 * 160), 128, 160).isEmpty())
+        val journey = ScreenExplorer(0)
+        val card = Ledge("card", 36f, 405f, 980f)
+        val dock = Ledge("controls", 36f, 770f, 1410f)
+        assertEquals(listOf(dock, card), journey.plan(listOf(dock, card), 400f, 810, 1800, 25f, 0))
+        assertEquals(25f, journey.plan(emptyList(), 125f, 810, 1800, 25f, 0).single().left, .01f)
+        assertEquals(785f, journey.plan(emptyList(), 590f, 810, 1800, 25f, 1).single().left, .01f)
+        assertEquals("ClimbWall", locomotionPose("Stand", 6))
+        assertEquals("CeilingCrawl", locomotionPose("idle", 7))
+        assertEquals("CeilingHang", locomotionPose("CeilingHang", 7))
+        assertEquals("SitDangleLegs", locomotionPose("SitDangleLegs", 8))
+    }
+
+    @Test
+    fun dragCancellationPinningAndIndependentDiagnostics() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val controller = Robolectric.buildService(GhostOverlayService::class.java)
+        val service = controller.create().startCommand(0, 1).get()
+        try {
+            val engine = NativeEngine.getSharedHandleOrNull()
+            val stage = service.shellView!!
+            val density = service.resources.displayMetrics.density
+            val id = NativeEngine.executeRpcMap(engine, "engine.spawn_companion",
+                mapOf("shell_id" to "vesper")).numInt("companion_id")
+            stage.syncFromEngine()
+            service.syncTouchHandlePosition(stage.currentSnapshots(), density)
+            val handle = service.companionTouchHandles.getValue(id).first
+            val target = service.closeTargetView!!
+            val count = stage.currentSnapshots().size
+            val snap = stage.currentSnapshots().first { it.companionId == id }
+            val corner = snap.copy(x = 0f, y = 0f)
+            val frame = stage.shellFrame(corner)
+            assertEquals("Default is 60% of 36 dp", 21.6f * density, frame.half * 2, .01f)
+            assertEquals("Touch area stays 48 dp", (48 * density).toInt(), service.companionTouchHandles.getValue(id).second.width)
+            assertEquals(frame.half, frame.x, .001f)
+            assertEquals(frame.half, frame.centerY, .001f)
+            service.syncTouchHandlePosition(stage.currentSnapshots().map { if (it == snap) corner else it }, density)
+            val lp = service.companionTouchHandles.getValue(id).second
+            assertEquals(0, lp.x)
+            assertEquals(0, lp.y)
+            val hud = service.diagnosticsHud!!.root
+            GhostOverlayService.setTelemetryEnabled(true)
+            assertEquals(View.VISIBLE, hud.visibility)
+            assertFalse(stage.boundingBoxesEnabled)
+            NativeEngine.executeRpcMap(engine, "lab.toggle_bounding_boxes", mapOf("enabled" to true))
+            stage.syncFromEngine()
+            GhostOverlayService.setTelemetryEnabled(false)
+            assertEquals(View.GONE, hud.visibility)
+            assertTrue(stage.boundingBoxesEnabled)
+
+            fun drag(release: Int, pinned: Boolean = false) {
+                fun touch(action: Int, time: Long, x: Float, y: Float) {
+                    val event = MotionEvent.obtain(1000L, time, action, x, y, 0)
+                    try { assertTrue(handle.dispatchTouchEvent(event)) } finally { event.recycle() }
+                }
+                touch(MotionEvent.ACTION_DOWN, 1000, 20f, 20f)
+                touch(MotionEvent.ACTION_MOVE, 1050, 60f * density, 100f * density)
+                assertEquals(if (pinned) View.GONE else View.VISIBLE, target.visibility)
+                // Deliberately offset the window to catch display-vs-window coordinate regressions.
+                target.layout(120, 390, 440, 710)
+                val origin = IntArray(2)
+                target.getLocationOnScreen(origin)
+                val x = origin[0] + target.width / 2f
+                val y = origin[1] + target.height / 2f
+                touch(MotionEvent.ACTION_MOVE, 1100, x, y)
+                assertEquals(!pinned, target.isSnapped)
+                touch(release, 1150, x, y)
+                assertEquals(View.GONE, target.visibility)
+            }
+            drag(MotionEvent.ACTION_CANCEL)
+            assertEquals(count, stage.currentSnapshots().size)
+            fun pin() {
+                NativeEngine.executeRpcMap(engine, "ui.companion_control", mapOf("companion_id" to id, "command" to "pin"))
+                stage.syncFromEngine()
+            }
+            pin()
+            drag(MotionEvent.ACTION_UP, pinned = true)
+            assertEquals(count, stage.currentSnapshots().size)
+            pin()
+            drag(MotionEvent.ACTION_UP)
+            assertEquals(count - 1, stage.currentSnapshots().size)
+            assertFalse(service.companionTouchHandles.containsKey(id))
+            assertTrue(service.activeCompanionId != id)
+        } finally {
+            GhostOverlayService.setTelemetryEnabled(false)
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun testOverlayServiceApi34PassThroughFlags3CaseTrayAndRotation() {
         ShadowSettings.setCanDrawOverlays(true)
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -95,6 +241,9 @@ class GhostNShellRobolectricOverlayTest {
             assertTrue("Touch handle must be compact (not full-screen)", handleLp!!.width in 1..(120 * dp).toInt())
             assertTrue((handleLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0)
             assertTrue((handleLp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL) != 0)
+            val originFlag = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            assertEquals("Stage and handles share an inset origin",
+                stageLp.flags and originFlag, handleLp.flags and originFlag)
 
             val trayLp = service.trayLayoutParams!!
             assertTrue(
@@ -102,11 +251,15 @@ class GhostNShellRobolectricOverlayTest {
                 (trayLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0,
             )
 
-            // Verify API 34 runtime FGS upgrade to mediaProjection does not throw
-            val upgradeIntent = Intent(context, GhostOverlayService::class.java).apply {
-                action = GhostOverlayService.ACTION_UPGRADE_MEDIA_PROJECTION
+            // Dashboard capture now owns its foreground notification independently of the overlay.
+            val capture = Robolectric.buildService(ScreenCaptureService::class.java).create()
+            val intent = Intent(context, ScreenCaptureService::class.java)
+            try {
+                capture.get().onBind(intent).enterForeground()
+                capture.get().onUnbind(intent)
+            } finally {
+                capture.destroy()
             }
-            service.onStartCommand(upgradeIntent, 0, 2)
 
             // Push unread message -> verify standalone L1a notification bubble appears (with deferred speech)
             val h = NativeEngine.getSharedHandleOrNull()
@@ -210,6 +363,28 @@ class GhostNShellRobolectricOverlayTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun filledTrayArtRespondsAndSettles() {
+        for (glyph in OverlayVectorIcons.Glyph.entries) {
+            val drawable = OverlayVectorIcons.icon(glyph, android.graphics.Color.BLUE, 72)
+            drawable.setBounds(0, 0, 72, 72)
+            fun rendered(level: Int): Bitmap {
+                drawable.level = level
+                return Bitmap.createBitmap(72, 72, Bitmap.Config.ARGB_8888).also { drawable.draw(Canvas(it)) }
+            }
+            val rest = rendered(0)
+            assertTrue("Unstable resting frame for $glyph", rest.sameAs(rendered(10000)))
+            if (glyph in listOf(OverlayVectorIcons.Glyph.CHAT, OverlayVectorIcons.Glyph.EYE,
+                    OverlayVectorIcons.Glyph.SETTINGS, OverlayVectorIcons.Glyph.SCAN,
+                    OverlayVectorIcons.Glyph.CAMERA, OverlayVectorIcons.Glyph.SCREENSHARE,
+                    OverlayVectorIcons.Glyph.PIN, OverlayVectorIcons.Glyph.AT_SIGN)) {
+                assertFalse("No motion for $glyph", rest.sameAs(rendered(3500)))
+            }
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun testShellOverlayViewRealCanvasDrawAndPreSnapFlingScaling() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dir = newTempDir("gns_robo_stage_")
@@ -528,12 +703,31 @@ class GhostNShellRobolectricOverlayTest {
             assertEquals("Odd foldable half-width 541px must align to 16px H.264 macroblock", 0, AndroidSensoryController.alignVideoDimension(541, 240) % 16)
             assertEquals("1100px height must align to 16px H.264 macroblock", 0, AndroidSensoryController.alignVideoDimension(1100, 368) % 16)
 
+            val recordings = NativeEngine.getManagedRuntime(h)!!.multimodal.recordings
+            val before = recordings.size
             sensory.stopClipCapture()
-            val lastClipDur = NativeEngine.getManagedRuntime(h)!!.multimodal.recordings.last().numDouble("duration_secs")
-            assertTrue("Unstarted stopClipCapture duration must be bounded (< 5s, got $lastClipDur)", lastClipDur in 0.1..5.0)
+            assertEquals("Stopping an unstarted recording must not create a clip", before, recordings.size)
         } finally {
             Locale.setDefault(prevLocale)
             NativeEngine.destroy(h)
+        }
+    }
+
+    @Test
+    fun expandedTrayLeavesTheShellTappableOnNarrowPhones() {
+        for (width in listOf(320, 360, 412)) for (feet in listOf(64, 320, 630)) {
+            val x = width / 2
+            val placement = com.ghostnshell.overlay.OverlaySatelliteMath.resolveShellChromeLayout(
+                mascotX = x.toFloat(), mascotY = feet.toFloat(), mascotHalfPx = 30f,
+                screenWidthPx = width, screenHeightPx = 640, dp = 1f,
+                wingOpen = true, wingWidthPx = 220, wingHeightPx = 162,
+                messageOpen = true, messageWidthPx = 196, messageHeightPx = 64,
+                chatOpen = false, chatWidthPx = 288, chatHeightPx = 108,
+            )
+            assertTrue(placement.wingX in 8..(width - 228))
+            assertTrue(placement.wingY in 8..470)
+            assertTrue(placement.wingY + 162 <= feet - 60 || placement.wingY >= feet)
+            assertTrue(placement.messageY + 64 <= placement.wingY || placement.messageY >= placement.wingY + 162)
         }
     }
 
@@ -579,8 +773,8 @@ class GhostNShellRobolectricOverlayTest {
                 screenHeightPx = 2200,
                 dp = dp,
                 wingOpen = true,
-                wingWidthPx = (46 * dp).toInt(),
-                wingHeightPx = (126 * dp).toInt(),
+                wingWidthPx = (56 * dp).toInt(),
+                wingHeightPx = (162 * dp).toInt(),
                 messageOpen = true,
                 messageWidthPx = (180 * dp).toInt(),
                 messageHeightPx = (64 * dp).toInt(),
@@ -592,11 +786,11 @@ class GhostNShellRobolectricOverlayTest {
             assertTrue("Variant B must place Wing-Shell on left-wing when horizontal space fits", placement.isLeftWing)
             assertTrue(
                 "Variant B lateral clearance must be >= 18dp",
-                placement.messageX - (placement.wingX + (46 * dp).toInt()) >= (18 * dp).toInt(),
+                placement.messageX - (placement.wingX + (56 * dp).toInt()) >= (18 * dp).toInt(),
             )
 
-            // Resize companion to 175% -> touch handle scales up proportionally from 60dp default (0.50f)
-            assertEquals((60 * dp).toInt(), baseHandleWidth)
+            // The finger target starts larger than the compact shell and grows with it.
+            assertEquals((48 * dp).toInt(), baseHandleWidth)
             NativeEngine.executeRpcMap(h, "ui.companion_control", mapOf("companion_id" to cid, "command" to "set_size", "size_scale" to 1.75))
             stage.syncFromEngine()
             service.syncTouchHandlePosition(stage.currentSnapshots(), dp)

@@ -5,7 +5,9 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "shell": "node shell.js",
     "test": "node tests/run_all.js",
+    "test:workspace": "electron tests/workspace_smoke.js",
     "test:parity": "node tests/test_electron_parity.js",
     "test-run": "electron . --test-run",
     "screenshots": "electron ../scripts/visual/electron_capture_runner.js --stack=v1"
@@ -21,5 +23,12 @@
   "license": "MIT",
   "devDependencies": {
     "electron": "35.7.5"
+  },
+  "dependencies": {
+    "sharp": "0.34.5"
+  },
+  "allowScripts": {
+    "electron@35.7.5": true,
+    "sharp@0.34.5": true
   }
 }

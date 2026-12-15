@@ -304,18 +304,21 @@ async function runAllEmpiricalChecks() {
   settings.container = container;
   settings.render();
 
-  await check('Verify SettingsComponent renders all 6 category filter pills', () => {
-    const categories = ['all', 'swarm', 'ai', 'physics', 'items', 'system'];
+  await check('Verify SettingsComponent renders the seven category filters', () => {
+    const categories = ['all', 'swarm', 'ai', 'physics', 'items', 'system', 'companions'];
     for (const cat of categories) {
       assert.ok(
         container.innerHTML.includes(`data-settings-category-pill="${cat}"`),
         `Category pill for '${cat}' must be present in innerHTML`
       );
     }
-    assert.strictEqual(container._cachedPills.length, 6, 'Must cache exactly 6 pills');
+    assert.strictEqual(container._cachedPills.length, categories.length, 'One control per category');
   });
 
-  await check('Verify default active category is "all" and all section cards are visible', () => {
+  await check('Open on General and reveal all sections when All is selected', () => {
+    assert.strictEqual(settings.activeCategory, 'physics');
+    assert.strictEqual(container._cachedCards.find(card => card.getAttribute('data-settings-category') === 'ai').style.display, 'none');
+    settings.setCategoryFilter('all');
     assert.strictEqual(settings.activeCategory, 'all');
     assert.ok(container._cachedCards.length >= 6, `Expected >= 6 cards, found ${container._cachedCards.length}`);
     for (const card of container._cachedCards) {

@@ -88,6 +88,21 @@ impl FoveatedPerceptionSystem {
         x: f32,
         y: f32,
     ) -> Vec<SwarmNeighbor> {
+        let mut results = Vec::new();
+        self.scan_into(grid, origin_id, x, y, &mut results);
+        results
+    }
+
+    /// Reuse one scratch vector for all actors in a simulation pass.
+    pub fn scan_into(
+        &mut self,
+        grid: &SpatialHashGrid,
+        origin_id: u32,
+        x: f32,
+        y: f32,
+        results: &mut Vec<SwarmNeighbor>,
+    ) {
+        results.clear();
         grid.query_neighbors(
             origin_id,
             x,
@@ -96,7 +111,7 @@ impl FoveatedPerceptionSystem {
             &mut self.matches_buf,
         );
 
-        let mut results = Vec::with_capacity(self.matches_buf.len());
+        results.reserve(self.matches_buf.len());
         for m in &self.matches_buf {
             if let Some(tier) = SwarmFoveatedTier::classify_distance(m.distance) {
                 results.push(SwarmNeighbor {
@@ -114,6 +129,5 @@ impl FoveatedPerceptionSystem {
                 .total_cmp(&b.distance)
                 .then_with(|| a.companion_id.cmp(&b.companion_id))
         });
-        results
     }
 }

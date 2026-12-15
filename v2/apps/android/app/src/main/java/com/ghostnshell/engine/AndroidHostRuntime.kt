@@ -3,6 +3,8 @@ package com.ghostnshell.engine
 import java.io.File
 import kotlin.math.max
 
+internal const val DEFAULT_THEME = "GoogleLight"
+
 class AndroidHostRuntime(
     width: Int = 1080,
     height: Int = 2200,
@@ -29,7 +31,7 @@ class AndroidHostRuntime(
     var onboardingCompleted: Boolean = false
     var agyControllerEnabled: Boolean = true
     var autonomousMcpOptIn: Boolean = false
-    var activeThemeName: String = "Obsidian"
+    var activeThemeName: String = DEFAULT_THEME
     var checkpointSeq: Long = 0L
     private var nextCompanionId: Int = 1
     internal var nextItemId: Int = 1
@@ -447,7 +449,7 @@ class AndroidHostRuntime(
             linkedMapOf("width" to w, "height" to h, "screen_width" to w, "screen_height" to h)
         }
         "theme.set" -> {
-            val nextTheme = (params.optStr("theme") ?: params.optStr("theme_id") ?: "Obsidian").trim().ifEmpty { "Obsidian" }
+            val nextTheme = (params.optStr("theme") ?: params.optStr("theme_id") ?: DEFAULT_THEME).trim().ifEmpty { DEFAULT_THEME }
             activeThemeName = nextTheme
             saveState()
             linkedMapOf("ok" to true, "theme" to activeThemeName, "theme_id" to activeThemeName)
@@ -562,6 +564,10 @@ class AndroidHostRuntime(
         "ai.select_model" -> {
             val p = AiBudgetManager.normalizeProvider(params.str("provider")) ?: throw RpcException(-32602, "Invalid provider")
             val m = (params.optStr("model") ?: params.str("model_id")).ifBlank { throw RpcException(-32602, "model required") }
+            if (params.bool("make_active")) {
+                if (aiBudget.apiKeys[p].isNullOrBlank()) throw RpcException(-32602, "Save a key first")
+                aiBudget.preferredProvider = p
+            }
             aiBudget.selectedModels[p] = m
             saveState()
             linkedMapOf("success" to true, "provider" to p, "model" to m)

@@ -55,7 +55,9 @@ body.overlay-body {
   pointer-events: auto;
   cursor: grab;
   z-index: 20;
-  will-change: left, top, transform;
+  left: 0;
+  top: 0;
+  will-change: transform;
   border: none !important;
 }
 
@@ -462,6 +464,10 @@ body.overlay-body {
 .zzz-glyph.zzz-1 { stroke-width: 1.75; animation-delay: 0s; }
 .zzz-glyph.zzz-2 { stroke-width: 1.95; animation-delay: 0.44s; }
 .zzz-glyph.zzz-3 { stroke-width: 2.15; animation-delay: 0.88s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .zzz-glyph, .notif-svg-dot, .notif-svg-pulse-ring { animation: none !important; }
+}
 
 @keyframes snoozeZzzWave {
   0%, 100% {

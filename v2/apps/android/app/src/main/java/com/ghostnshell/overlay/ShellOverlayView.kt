@@ -70,9 +70,16 @@ class ShellOverlayView(
     private var snapshots: List<CompanionSnapshot> = emptyList()
     private var companionMeta: Map<Int, Map<String, Any?>> = emptyMap()
     private var worldItems: List<Map<String, Any?>> = emptyList()
-    private var boundingBoxesEnabled: Boolean = false
+    internal var boundingBoxesEnabled: Boolean = false
+        private set
     private var lightingEnabled: Boolean = true
+    // Only the native service owns routes. The in-app observer never drives them.
+    internal var explorer: ScreenExplorer? = null
     private var frameCounter: Int = 0
+    private var sampleStartNs = 0L
+    private var sampleFrames = 0
+    internal var measuredFps = 0
+        private set
     private var runningLoop: Boolean = false
     private var lastFrameNs: Long = 0L
 
@@ -111,6 +118,8 @@ class ShellOverlayView(
     private var activeCompanionId: Int = 0
     private var downX: Float = 0f
     private var downY: Float = 0f
+    private var grabOffsetX = 0f
+    private var grabOffsetY = 0f
     private var exceededDragThreshold: Boolean = false
     private var lastPreSnapVx: Float = 0f
     private var lastPreSnapVy: Float = 0f
@@ -129,11 +138,15 @@ class ShellOverlayView(
         syncFromEngine()
         runningLoop = true
         lastFrameNs = 0L
+        sampleStartNs = 0L
+        sampleFrames = 0
+        measuredFps = 0
         scheduleNextFrame()
     }
 
     override fun onDetachedFromWindow() {
         runningLoop = false
+        explorer?.stop()
         Choreographer.getInstance().removeFrameCallback(this)
         velocityTracker?.recycle()
         velocityTracker = null
@@ -144,6 +157,14 @@ class ShellOverlayView(
         if (!runningLoop) return
         val dt = if (lastFrameNs == 0L) (1f / 60f) else ((frameTimeNanos - lastFrameNs) / 1_000_000_000f).coerceIn(0.002f, 0.05f)
         lastFrameNs = frameTimeNanos
+        if (sampleStartNs == 0L) sampleStartNs = frameTimeNanos
+        else sampleFrames++
+        val sampleNs = frameTimeNanos - sampleStartNs
+        if (sampleNs >= 1_000_000_000L) {
+            measuredFps = kotlin.math.round(sampleFrames * 1_000_000_000.0 / sampleNs).toInt()
+            sampleStartNs = frameTimeNanos
+            sampleFrames = 0
+        }
 
         // Observer Mode never double-ticks while Floating Overlay Service is actively driving physics
         val shouldTickHere = !isObserverMode || !GhostOverlayService.isActive
@@ -154,6 +175,9 @@ class ShellOverlayView(
             syncMetadataFromEngine()
         }
         snapshots = NativeEngine.readSnapshotsZeroCopy(NativeEngine.getDirectBuffer(engineHandle))
+        if (frameCounter % 6 == 0) {
+            explorer?.update(this, android.os.SystemClock.uptimeMillis(), isReducedMotionEnabled())
+        }
         frameCounter++
         onFrameTick?.invoke(snapshots, frameCounter)
         invalidate()
@@ -191,6 +215,35 @@ class ShellOverlayView(
     private fun mapScaleY(snap: CompanionSnapshot): Float =
         if (height > 0 && snap.screenHeight > 0) height.toFloat() / snap.screenHeight.toFloat() else 1f
 
+    internal data class ShellFrame(val x: Float, val feet: Float, val half: Float) {
+        val centerY get() = feet - half
+    }
+
+    // The engine sends a foot position and lets wall walkers reach the very edge.
+    // Use one visible rectangle for the sprite, rings, touch window and floating controls.
+    internal fun shellFrame(snap: CompanionSnapshot): ShellFrame {
+        val dm = resources.displayMetrics
+        val w = (width.takeIf { it > 0 } ?: dm.widthPixels).toFloat()
+        val h = (height.takeIf { it > 0 } ?: dm.heightPixels).toFloat()
+        val scale = (companionMeta[snap.companionId]?.get("size_scale") as? Number)?.toFloat() ?: abs(snap.scaleY)
+        val half = (60f * density * scale.coerceIn(.1f, 2.5f)).coerceAtMost(minOf(w, h) / 2f)
+        val x = if (snap.screenWidth > 0) snap.x * w / snap.screenWidth else snap.x
+        val y = if (snap.screenHeight > 0) snap.y * h / snap.screenHeight else snap.y
+        return ShellFrame(x.coerceIn(half, w - half), y.coerceIn(half * 2f, h), half)
+    }
+
+    private fun rememberGrab(snap: CompanionSnapshot, x: Float, y: Float) {
+        val frame = shellFrame(snap)
+        downX = x
+        downY = y
+        // A forwarded event can arrive before layout, or after the shell has moved.
+        // Retain a grab offset only if the pointer actually landed inside this handle.
+        val radius = frame.half.coerceAtLeast(24f * density)
+        val inside = abs(x - frame.x) <= radius && abs(y - frame.centerY) <= radius
+        grabOffsetX = if (inside) frame.x - x else 0f
+        grabOffsetY = if (inside) frame.feet - y else 0f
+    }
+
     private fun isReducedMotionEnabled(): Boolean {
         val scale = runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
@@ -225,15 +278,14 @@ class ShellOverlayView(
         for (snap in snapshots) {
             val sx = mapScaleX(snap)
             val sy = mapScaleY(snap)
-            val drawX = snap.x * sx
-            val drawY = snap.y * sy
-            val shadowY = snap.contactShadowY * sy
+            val (drawX, drawY, effectiveHalf) = shellFrame(snap)
             val meta = companionMeta[snap.companionId]
+            val perched = snap.locomotionState == 8 && meta?.str("surface_id").orEmpty().isNotBlank()
+            val shadowY = if (perched) drawY - .34f * effectiveHalf else snap.contactShadowY * sy
             val shellId = meta?.str("shell_id") ?: "aria"
-            val actionName = meta?.str("action") ?: "Stand"
+            val actionName = locomotionPose(meta?.str("action").orEmpty(), snap.locomotionState)
             val isSnoozed = meta?.bool("is_snoozed") == true
             val sizeScale = ((meta?.get("size_scale") as? Number)?.toFloat() ?: abs(snap.scaleY)).coerceIn(0.01f, 2.50f)
-            val effectiveHalf = (baseHalf * sizeScale).coerceAtLeast(6f * density)
             val hook = spriteRenderer.resolveHook(shellId, actionName)
             val shellLightingOn = (meta?.get("lighting_enabled") as? Boolean) ?: lightingEnabled
 
@@ -326,7 +378,12 @@ class ShellOverlayView(
                 if (snap.facingLeft) 1f else -1f
             }
             canvas.translate(drawX, drawY)
-            val rotDeg = snap.rotation * (180f / Math.PI.toFloat())
+            val rotDeg = when {
+                reducedMotion -> 0f
+                perched -> sin(nowMs / 340.0).toFloat() * 3f
+                actionName == "CeilingHang" -> sin(nowMs / 415.0).toFloat() * 4f
+                else -> snap.rotation * (180f / Math.PI.toFloat())
+            }
             if (abs(rotDeg) > 0.05f) {
                 canvas.rotate(rotDeg, 0f, -effectiveHalf)
             }
@@ -478,12 +535,19 @@ class ShellOverlayView(
         }
     }
 
+    private val stageOrigin = IntArray(2)
+
     fun handleCompanionTouch(companionId: Int, event: MotionEvent): Boolean {
         if (companionId <= 0) return false
+        // The stage starts inside system bars. Keep raw coordinates for the dismiss target.
+        getLocationOnScreen(stageOrigin)
+        val x = event.rawX - stageOrigin[0]
+        val y = event.rawY - stageOrigin[1]
         if (snapshots.none { it.companionId == companionId }) syncFromEngine()
         if (snapshots.none { it.companionId == companionId }) return false
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             if (activeCompanionId != 0 && activeCompanionId != companionId) {
+                if (exceededDragThreshold) onDragEndScreen?.invoke(activeCompanionId, event.rawX, event.rawY, true)
                 NativeEngine.executeRpcMap(
                     engineHandle,
                     "ui.pointer_up",
@@ -491,13 +555,12 @@ class ShellOverlayView(
                 )
             }
             activeCompanionId = companionId
-            downX = event.rawX
-            downY = event.rawY
+            rememberGrab(snapshots.first { it.companionId == companionId }, x, y)
             exceededDragThreshold = false
             lastPreSnapVx = 0f
             lastPreSnapVy = 0f
             velocityTracker?.recycle()
-            val rawEv = MotionEvent.obtain(event.downTime, event.eventTime, MotionEvent.ACTION_DOWN, event.rawX, event.rawY, 0)
+            val rawEv = MotionEvent.obtain(event.downTime, event.eventTime, MotionEvent.ACTION_DOWN, x, y, 0)
             velocityTracker = VelocityTracker.obtain().also { it.addMovement(rawEv) }
             rawEv.recycle()
             NativeEngine.executeRpcMap(
@@ -508,34 +571,31 @@ class ShellOverlayView(
             return true
         }
         if (activeCompanionId != companionId) return false
-        return processTouchCoordinates(event.rawX, event.rawY, event, forceNearest = true)
+        return processTouchCoordinates(x, y, event, forceNearest = true)
     }
 
-    fun handleScreenTouch(event: MotionEvent): Boolean =
-        processTouchCoordinates(event.rawX, event.rawY, event, forceNearest = true)
+    fun handleScreenTouch(event: MotionEvent): Boolean {
+        getLocationOnScreen(stageOrigin)
+        return processTouchCoordinates(event.rawX - stageOrigin[0], event.rawY - stageOrigin[1], event, forceNearest = true)
+    }
 
     override fun onTouchEvent(event: MotionEvent): Boolean =
         processTouchCoordinates(event.x, event.y, event, forceNearest = false)
 
     private fun processTouchCoordinates(px: Float, py: Float, event: MotionEvent, forceNearest: Boolean): Boolean {
         if (snapshots.isEmpty()) syncFromEngine()
-        val baseHitHalf = 60f * density
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 val hit = snapshots.minByOrNull { s ->
-                    val sMul = ((companionMeta[s.companionId]?.get("size_scale") as? Number)?.toFloat() ?: abs(s.scaleY)).coerceIn(0.25f, 2.50f)
-                    val hh = baseHitHalf * sMul
-                    hypot(px - s.x * mapScaleX(s), py - (s.y * mapScaleY(s) - hh * mapScaleY(s)))
+                    val frame = shellFrame(s)
+                    hypot(px - frame.x, py - frame.centerY)
                 }
                 if (hit != null) {
-                    val sMul = ((companionMeta[hit.companionId]?.get("size_scale") as? Number)?.toFloat() ?: abs(hit.scaleY)).coerceIn(0.25f, 2.50f)
-                    val hitHalf = (baseHitHalf * sMul).coerceIn(24f * density, 150f * density)
-                    val hx = hit.x * mapScaleX(hit)
-                    val hy = hit.y * mapScaleY(hit) - hitHalf * mapScaleY(hit).coerceIn(0.45f, 1.0f)
-                    if (forceNearest || hypot(px - hx, py - hy) <= hitHalf * 1.85f) {
+                    val frame = shellFrame(hit)
+                    val hitHalf = frame.half.coerceAtLeast(24f * density)
+                    if (forceNearest || hypot(px - frame.x, py - frame.centerY) <= hitHalf * 1.85f) {
                         activeCompanionId = hit.companionId
-                        downX = px
-                        downY = py
+                        rememberGrab(hit, px, py)
                         exceededDragThreshold = false
                         lastPreSnapVx = 0f
                         lastPreSnapVy = 0f
@@ -566,14 +626,17 @@ class ShellOverlayView(
                     }
                     val dxDp = (px - downX) / density
                     val dyDp = (py - downY) / density
-                    if (hypot(px - downX, py - downY) >= dragThresholdPx) {
+                    // Stay in drag mode if a finger crosses back over its starting point.
+                    // A pinned shell can still be tapped, but must never acquire a drop target.
+                    if (companionMeta[activeCompanionId]?.bool("is_pinned") != true &&
+                        (exceededDragThreshold || hypot(px - downX, py - downY) >= dragThresholdPx)) {
                         exceededDragThreshold = true
                         openTrayCompanionId = null
                         onDragMoveScreen?.invoke(activeCompanionId, event.rawX, event.rawY)
                     }
                     val snap = snapshots.firstOrNull { it.companionId == activeCompanionId }
-                    val wx = if (snap != null) px / mapScaleX(snap) else px
-                    val wy = if (snap != null) py / mapScaleY(snap) else py
+                    val wx = if (snap != null) (px + grabOffsetX) / mapScaleX(snap) else px
+                    val wy = if (snap != null) (py + grabOffsetY) / mapScaleY(snap) else py
                     NativeEngine.executeRpcMap(
                         engineHandle,
                         "ui.pointer_move",
@@ -632,4 +695,24 @@ class ShellOverlayView(
 
     private fun parseHexColorSafe(hex: String): Int =
         runCatching { Color.parseColor(hex) }.getOrDefault(Color.rgb(129, 140, 248))
+}
+
+// A missing explicit action is reported as Stand. Use the live state before
+// resolving the sprite so the idle asset cannot mask locomotion.
+internal fun locomotionPose(action: String, state: Int): String {
+    if (action.isNotBlank() && action != "Stand" && !action.equals("idle", true)) return action
+    return when (state) {
+        1 -> "Walk"
+        2, 15 -> "Run"
+        3 -> "Jump"
+        4 -> "Fall"
+        5 -> "Land"
+        6 -> "ClimbWall"
+        7 -> "CeilingCrawl"
+        8 -> "Sit"
+        9 -> "Sleep"
+        12 -> "Cheer"
+        16 -> "FloorCrawl"
+        else -> "Stand"
+    }
 }

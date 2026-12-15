@@ -269,27 +269,20 @@ class FrameBuffer:
 
     def bounding_box(self, alpha_threshold: int = 8) -> Optional[Tuple[int, int, int, int]]:
         """Returns (min_x, min_y, max_x, max_y) inclusive of pixels with alpha >= threshold."""
-        min_x = self.width
-        min_y = self.height
-        max_x = -1
-        max_y = -1
-        w = self.width
-        px = self.pixels
-        for y in range(self.height):
-            row_off = y * w * 4
-            for x in range(w):
-                if px[row_off + x * 4 + 3] >= alpha_threshold:
-                    if x < min_x:
-                        min_x = x
-                    if x > max_x:
-                        max_x = x
-                    if y < min_y:
-                        min_y = y
-                    if y > max_y:
-                        max_y = y
-        if max_x < min_x:
+        # Translate the alpha plane once, then scan rows in native byte routines.
+        mask = self.pixels[3::4].translate(bytes(int(a >= alpha_threshold) for a in range(256)))
+        first = mask.find(1)
+        if first < 0:
             return None
-        return (min_x, min_y, max_x, max_y)
+        w = self.width
+        top, bottom = first // w, mask.rfind(1) // w
+        left, right = w, -1
+        for start in range(top*w, (bottom+1)*w, w):
+            x = mask.find(1, start, start+w)
+            if x >= 0:
+                left = min(left, x-start)
+                right = max(right, mask.rfind(1, x, start+w)-start)
+        return left, top, right, bottom
 
     def bottom_baseline_y(self, alpha_threshold: int = 16) -> Optional[int]:
         bbox = self.bounding_box(alpha_threshold=alpha_threshold)

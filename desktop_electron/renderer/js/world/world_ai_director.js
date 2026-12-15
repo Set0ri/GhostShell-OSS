@@ -38,8 +38,16 @@ class WorldAiDirector {
     this.heartbeatClock = options.heartbeatClock || null;
 
     this.enabled = options.enabled !== undefined ? Boolean(options.enabled) : true;
-    this.maxConcurrentItems = options.maxConcurrentItems || 3;
-    this.baseSpawnIntervalMs = options.baseSpawnIntervalMs || 25000;
+    this.maxConcurrentItems = options.maxConcurrentItems !== undefined
+      ? Math.max(1, Number(options.maxConcurrentItems) || 1)
+      : 1;
+    this.baseSpawnIntervalMs = options.baseSpawnIntervalMs !== undefined
+      ? Math.max(5000, Math.min(86400000, Number(options.baseSpawnIntervalMs) || 3600000))
+      : 3600000;
+    this.spawnJitterRatio = options.spawnJitterRatio !== undefined
+      ? Math.max(0, Math.min(0.5, Number(options.spawnJitterRatio)))
+      : 0.25; // ±25% randomness (~45–75 min for 1h default)
+    this.deferInitialSpawn = Boolean(options.deferInitialSpawn);
     this.dormancyIdleMs = options.dormancyIdleMs || 180000; // 3 min user inactivity -> RESTFUL_SLUMBER
     this.minGlobalSpeechGapMs = options.minGlobalSpeechGapMs || 12000;
 
@@ -47,6 +55,8 @@ class WorldAiDirector {
     this.excitement = 0.3;
     this.flowStateScore = 0.25;
     this.lastItemSpawnAtMs = 0;
+    this.nextItemSpawnAtMs = 0;
+    this._needsScheduleReset = false;
     this.lastSpeechAtMs = 0;
     this.lastSpeechShellId = null;
     this.totalGovernedSpawns = 0;
@@ -171,6 +181,7 @@ class WorldAiDirector {
       });
       if (spawnedDecision && spawnedDecision.shouldSpawn) {
         this.lastItemSpawnAtMs = nowMs;
+        this.nextItemSpawnAtMs = nowMs + this._sampleNextSpawnDelayMs(context.rng);
         this.totalGovernedSpawns++;
         context.onSpawnItem(spawnedDecision.itemType, spawnedDecision.x, spawnedDecision.y);
         if (wb) {
@@ -217,8 +228,18 @@ class WorldAiDirector {
       return { shouldSpawn: false, reason: 'PRIVACY_SHIELD_PAUSED' };
     }
 
+    if (this.nextItemSpawnAtMs === 0 && (this._needsScheduleReset || (this.deferInitialSpawn && this.lastItemSpawnAtMs === 0))) {
+      this.nextItemSpawnAtMs = nowMs + this._sampleNextSpawnDelayMs(rng);
+      this._needsScheduleReset = false;
+      return { shouldSpawn: false, reason: 'INTERVAL_COOLDOWN', nextSpawnAtMs: this.nextItemSpawnAtMs };
+    }
+
+    if (this.nextItemSpawnAtMs > 0 && nowMs < this.nextItemSpawnAtMs) {
+      return { shouldSpawn: false, reason: 'INTERVAL_COOLDOWN', nextSpawnAtMs: this.nextItemSpawnAtMs };
+    }
+
     const elapsed = nowMs - this.lastItemSpawnAtMs;
-    if (this.lastItemSpawnAtMs > 0 && elapsed < this.baseSpawnIntervalMs) {
+    if (this.lastItemSpawnAtMs > 0 && this.nextItemSpawnAtMs === 0 && elapsed < this.baseSpawnIntervalMs) {
       return { shouldSpawn: false, reason: 'INTERVAL_COOLDOWN' };
     }
 
@@ -262,6 +283,39 @@ class WorldAiDirector {
       y: -36,
       reason: 'DIRECTOR_APPROVED'
     };
+  }
+
+  _sampleNextSpawnDelayMs(rng = Math.random) {
+    const base = Math.max(5000, Number(this.baseSpawnIntervalMs) || 3600000);
+    const jitter = Math.max(0, Math.min(0.5, Number(this.spawnJitterRatio) || 0));
+    if (jitter <= 0) return Math.round(base);
+    const raw = typeof rng === 'function' ? Number(rng()) : Math.random();
+    const r = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : Math.random();
+    const factor = (1 - jitter) + (r * 2 * jitter);
+    return Math.max(5000, Math.round(base * factor));
+  }
+
+  setBaseSpawnIntervalMs(intervalMs) {
+    const parsed = Number(intervalMs);
+    const nextMs = (Number.isFinite(parsed) && parsed > 0)
+      ? Math.max(5000, Math.min(86400000, Math.round(parsed)))
+      : 3600000;
+    if (nextMs !== this.baseSpawnIntervalMs) {
+      this.baseSpawnIntervalMs = nextMs;
+      this.nextItemSpawnAtMs = 0;
+      this._needsScheduleReset = true;
+    }
+    return this.baseSpawnIntervalMs;
+  }
+
+  setSpawnIntervalSec(intervalSec) {
+    const parsed = Number(intervalSec);
+    return this.setBaseSpawnIntervalMs((Number.isFinite(parsed) && parsed > 0 ? parsed : 3600) * 1000);
+  }
+
+  resetSpawnSchedule() {
+    this.nextItemSpawnAtMs = 0;
+    this._needsScheduleReset = true;
   }
 
   _pickSafeDropX(screenW, cursorX, avoidRects, rng) {
@@ -492,6 +546,8 @@ class WorldAiDirector {
       flowStateScore: Number(this.flowStateScore.toFixed(2)),
       excitement: Number(this.excitement.toFixed(2)),
       maxConcurrentItems: this.maxConcurrentItems,
+      baseSpawnIntervalMs: this.baseSpawnIntervalMs,
+      nextItemSpawnAtMs: this.nextItemSpawnAtMs,
       totalGovernedSpawns: this.totalGovernedSpawns,
       lastSpeechShellId: this.lastSpeechShellId
     };

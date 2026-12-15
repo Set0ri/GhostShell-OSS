@@ -82,7 +82,7 @@ If an agent execution is interrupted, crashes, or suffers context window compact
 
 | Companion ID | Mascot Name | Locomotion State | Position (X, Y) | Screen Dimensions | Grounded | Facing |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: |
-| `1` | Aria / Toko | `IDLE` (0) | `(960.0, 1080.0)` | `1920 x 1080` | `true` | Right |
+| `1` | Toko | `IDLE` (0) | `(960.0, 1080.0)` | `1920 x 1080` | `true` | Right |
 
 ---
 

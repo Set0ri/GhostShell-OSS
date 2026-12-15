@@ -68,7 +68,10 @@
     padding: 2px 5px; border-radius: 6px; background: rgba(236, 72, 153, 0.88); color: #fff;
   }
   .badge-pass { padding: 5px 11px; border-radius: 999px; background: rgba(16, 185, 129, 0.22); color: #34d399; font-weight: 700; font-size: 0.8rem; }
+  button .hud-svg-icon { vertical-align: middle; pointer-events: none; }
 </style>
+<script src="./js/components/hud_icons.js"></script>
+<script defer src="../../v2/apps/shell_ui_rig/public/js/icon_motion.js"></script>
 </head>
 <body>
   <div class="glass-card top-bar">
@@ -80,8 +83,8 @@
       <select id="actionSelect"></select>
       <button id="playBtn" class="active">Pause (24 fps)</button>
       <button id="fpsBtn">24 FPS</button>
-      <button id="prevBtn">◀ Prev</button>
-      <button id="nextBtn">Next ▶</button>
+      <button id="prevBtn">Prev</button>
+      <button id="nextBtn">Next</button>
       <button id="onionBtn">Onion Skin: OFF</button>
       <span id="verdictBadge" class="badge-pass">PASS</span>
     </div>

@@ -342,7 +342,8 @@ export function buildFloatingTrayDom(comp, displayName, callbacks) {
       } else if (act === 'screenshot' || act === 'scan') {
         await callbacks.sensory.captureScreenAndSend(comp.id);
       } else if (act === 'record') {
-        await callbacks.sensory.recordScreenClip(comp.id, 8000);
+        if (callbacks.sensory.clipCapturing) callbacks.sensory.cancelScreenClip();
+        else await callbacks.sensory.recordScreenClip(comp.id, 8000);
       } else if (act === 'screenshare') {
         const r = await callbacks.sensory.toggleLiveScreenShare(comp.id);
         btn.classList.toggle('active', Boolean(r.active));
@@ -377,7 +378,7 @@ export function syncTrayChromeFrame(node, comp, ctx) {
   if (railNotifDot) {
     if (ctx.unreadCount > 0 && railNotifCount) {
       const compactCount = formatCompactBadgeCount(ctx.unreadCount);
-      railNotifCount.textContent = compactCount;
+      if (railNotifCount.textContent !== compactCount) railNotifCount.textContent = compactCount;
       railNotifDot.classList.toggle('is-nine-plus', compactCount === '9+');
     }
     railNotifDot.classList.toggle('is-visible', showRailBadge);
@@ -402,9 +403,12 @@ export function syncTrayChromeFrame(node, comp, ctx) {
   node.tray.classList.toggle('is-visible', ctx.trayOpenNow);
   node.tray.style.display = ctx.trayOpenNow ? 'block' : 'none';
   if (ctx.trayOpenNow && ctx.chromeLayout?.wing) {
-    node.tray.classList.remove('right-wing', 'left-wing', 'vertical-dock');
-    node.tray.classList.add(ctx.chromeLayout.wing.side);
-    node.tray.dataset.wingSide = ctx.chromeLayout.wing.side;
+    const { side } = ctx.chromeLayout.wing;
+    if (node.tray.dataset.wingSide !== side || !node.tray.classList.contains(side)) {
+      node.tray.classList.remove('right-wing', 'left-wing', 'vertical-dock');
+      node.tray.classList.add(side);
+      node.tray.dataset.wingSide = side;
+    }
     node.tray.style.left = `${Math.round(ctx.chromeLayout.wing.left - ctx.px)}px`;
     node.tray.style.top = `${Math.round(ctx.chromeLayout.wing.top - ctx.py)}px`;
     node.tray.style.right = 'auto';
@@ -418,7 +422,7 @@ export function syncTrayChromeFrame(node, comp, ctx) {
       const snoozeSecs = Math.min(300, 5 * (2 ** Math.min((comp.snooze_k || 1) - 1, 6)));
       snoozeLabel.textContent = `Bubble quiet for ${snoozeSecs}s`;
     } else {
-      snoozeLabel.textContent = '';
+      if (snoozeLabel.textContent) snoozeLabel.textContent = '';
     }
   }
 }

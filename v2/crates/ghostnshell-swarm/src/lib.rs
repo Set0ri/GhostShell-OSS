@@ -201,7 +201,10 @@ mod tests {
         assert!(OrbiGroupEngine::is_orbi_shell("orbi_pink_shimeji"));
         assert!(OrbiGroupEngine::is_orbi_shell("orbi_navy"));
         assert!(!OrbiGroupEngine::is_orbi_shell("ghostshell"));
-        assert!(OrbiGroupEngine::is_orbi_pair_assembled(["orbi_pink_shimeji", "orbi_navy_shimeji"]));
+        assert!(OrbiGroupEngine::is_orbi_pair_assembled([
+            "orbi_pink_shimeji",
+            "orbi_navy_shimeji"
+        ]));
         assert!(!OrbiGroupEngine::is_orbi_pair_assembled(["orbi_pink"]));
 
         let mut idx = 0;

@@ -189,9 +189,8 @@ pub fn build_dual_track_showcase(
         None => {
             // Attempt to derive from first frame if raw bytes are decodable, or synthesize
             if let Some(decoded) = try_decode_cel(&raw_cels[0], w, h) {
-                estimate_sprite_skeleton(&decoded, w, h).unwrap_or_else(|_| {
-                    crate::pose_mapper::synthesize_default_skeleton(w, h)
-                })
+                estimate_sprite_skeleton(&decoded, w, h)
+                    .unwrap_or_else(|_| crate::pose_mapper::synthesize_default_skeleton(w, h))
             } else {
                 crate::pose_mapper::synthesize_default_skeleton(w, h)
             }
@@ -260,9 +259,7 @@ pub fn try_decode_cel(raw: &str, width: u32, height: u32) -> Option<Vec<u8>> {
     let expected_len = (width as usize) * (height as usize) * 4;
 
     // Check hex
-    if clean.len() == expected_len * 2
-        && clean.chars().all(|c| c.is_ascii_hexdigit())
-    {
+    if clean.len() == expected_len * 2 && clean.chars().all(|c| c.is_ascii_hexdigit()) {
         return decode_hex_clean(clean);
     }
 

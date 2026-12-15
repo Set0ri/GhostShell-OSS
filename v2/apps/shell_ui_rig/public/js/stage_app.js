@@ -27,6 +27,7 @@ import {
   normalizeCollectibleType,
 } from './collectibles.js';
 import { RigFsmCoordinator } from './fsm.js';
+import { spriteTransform } from '../../../desktop/renderer/js/sprite_orientation.js';
 import { createSafeViewport, resolveShellChromeLayout } from './spatial_solver.js';
 import { RigCompanionActor } from './kinematics.js';
 import { CanvasSpritePlayer } from './sprite_player.js';
@@ -81,7 +82,7 @@ function buildFallbackAvatarSvg(accent = '#6366f1', label = 'G') {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-class ShellUiRigApp {
+export class ShellUiRigApp {
   constructor() {
     this.viewportFrameEl = /** @type {HTMLElement} */ (document.getElementById('rigViewportFrame'));
     this.stageEl = /** @type {HTMLElement} */ (document.getElementById('rigStageCanvas'));
@@ -92,7 +93,7 @@ class ShellUiRigApp {
     this.toastStackEl = /** @type {HTMLElement} */ (document.getElementById('rigToastStack'));
 
     this.coordinator = new RigFsmCoordinator();
-    /** @type {Map<number, { actor: RigCompanionActor, dom: any, streamAbort: AbortController | null, streamTimer: any, popcornUntilMs: number }>} */
+    /** @type {Map<number, { actor: RigCompanionActor, dom: any, streamAbort: AbortController | null, streamTimer: any, clipTimer?: number | null, popcornUntilMs: number }>} */
     this.entities = new Map();
     this.focusedCompanionId = 1;
     this.nextId = 1;
@@ -112,6 +113,7 @@ class ShellUiRigApp {
     this.unreadSnippetCursor = 0;
     this.chatFreqElapsedSec = 0;
     this.lastFrameMs = performance.now();
+    this.voiceOwner = null;
     this.speechRecSession = null;
     this.voiceFallbackTimer = null;
     this.voiceDemoCursor = 0;
@@ -832,6 +834,7 @@ class ShellUiRigApp {
     if (ent.streamAbort) {
       this.abortActiveStream(id);
     }
+    this.stopClipPreview(id);
     fsm.screenShareActive = false;
     fsm.closeAllUi(nowMs, false);
     fsm.clearUnreadNotifications();
@@ -1080,7 +1083,7 @@ class ShellUiRigApp {
       case 'bench_action': {
         const act = String(payload.action || 'idle');
         if (act === 'eat_popcorn') ent.popcornUntilMs = nowMs + 4800;
-        const isLoco = act === 'walk' || act === 'run' || act === 'climb';
+        const isLoco = ['walk', 'run', 'dash', 'climb', 'ceiling', 'crawl'].includes(act);
         actor.triggerExplicitAction(act, 4500, isLoco);
         if (isLoco) fsm.onLocomotionTriggered(nowMs);
         break;
@@ -1090,7 +1093,7 @@ class ShellUiRigApp {
         break;
       case 'toggle_share':
         fsm.screenShareActive = !fsm.screenShareActive;
-        this.showToast(fsm.screenShareActive ? 'Live Screen Share ON' : 'Live Screen Share OFF');
+        this.showToast(fsm.screenShareActive ? 'Screen sharing preview on' : 'Screen sharing preview off');
         break;
       case 'attach_photo':
         this.coordinator.enforceSingleActiveCompanion(id);
@@ -1098,8 +1101,24 @@ class ShellUiRigApp {
         if (this.viewportMode !== 'desktop') this.setImeOpen(true);
         dom.talkBarView.fileInputEl.click();
         break;
+      case 'record_clip': {
+        if (fsm.clipPreviewActive) {
+          this.stopClipPreview(id);
+          this.showToast('Clip preview cancelled');
+          break;
+        }
+        this.coordinator.enforceSingleActiveCompanion(id);
+        fsm.clipPreviewActive = true;
+        this.showToast('Previewing the 8s clip indicator. No screen is captured.');
+        ent.clipTimer = setTimeout(() => {
+          if (this.entities.get(id) !== ent) return;
+          this.stopClipPreview(id);
+          this.showToast('Clip preview complete');
+          this.syncNow();
+        }, 8000);
+        break;
+      }
       case 'snap_screen':
-      case 'record_clip':
       case 'scan_screen': {
         this.coordinator.enforceSingleActiveCompanion(id);
         fsm.acknowledgeUnreadToMessage();
@@ -1115,9 +1134,7 @@ class ShellUiRigApp {
           );
         } else {
           dom.speechHoverView.showSpeech(
-            cmd === 'snap_screen'
-              ? 'Captured stage frame — looks crisp with zero borders!'
-              : '8s motion clip queued for inspection.',
+            'Stage snapshot preview. No screen is captured.',
             false,
             true
           );
@@ -1142,6 +1159,8 @@ class ShellUiRigApp {
   despawnCompanion(id, respawnIfLast = true) {
     const ent = this.entities.get(id);
     if (!ent) return;
+    this.stopActiveVoiceSession(id);
+    this.stopClipPreview(id);
     this.abortActiveStream(id);
     ent.dom.rootEl.remove();
     ent.dom.speechHoverView.destroy();
@@ -1198,13 +1217,24 @@ class ShellUiRigApp {
     return out;
   }
 
+  stopClipPreview(id) {
+    const ent = this.entities.get(id);
+    if (!ent) return;
+    clearTimeout(ent.clipTimer);
+    ent.clipTimer = null;
+    this.coordinator.ensure(id).clipPreviewActive = false;
+  }
+
   stopActiveVoiceSession(id, announce = false) {
+    if (this.voiceOwner !== id) return;
+    this.voiceOwner = null;
     if (this.voiceFallbackTimer) {
       clearTimeout(this.voiceFallbackTimer);
       this.voiceFallbackTimer = null;
     }
     if (this.speechRecSession) {
       try {
+        this.speechRecSession.onstart = null;
         this.speechRecSession.onresult = null;
         this.speechRecSession.onerror = null;
         this.speechRecSession.onend = null;
@@ -1213,6 +1243,7 @@ class ShellUiRigApp {
       this.speechRecSession = null;
     }
     const fsm = this.coordinator.ensure(id);
+    fsm.micPending = false;
     if (fsm.micActive) {
       fsm.micActive = false;
       if (announce) this.showToast('Voice Mic muted');
@@ -1224,17 +1255,19 @@ class ShellUiRigApp {
     if (!ent) return;
     const fsm = this.coordinator.ensure(id);
 
-    if (fsm.micActive) {
+    if (this.voiceOwner === id) {
       this.stopActiveVoiceSession(id, true);
       this.syncNow();
       return;
     }
 
+    if (this.voiceOwner !== null) this.stopActiveVoiceSession(this.voiceOwner);
+    this.voiceOwner = id;
     this.coordinator.enforceSingleActiveCompanion(id);
     if (!fsm.chatOpen) {
       fsm.openTalkBar();
     }
-    fsm.micActive = true;
+    fsm.micPending = true;
     this.syncNow();
 
     const SpeechRec =
@@ -1254,7 +1287,15 @@ class ShellUiRigApp {
       let latestTranscript = '';
       let handledFinal = false;
 
+      rec.onstart = () => {
+        if (this.speechRecSession !== rec) return;
+        fsm.micPending = false;
+        fsm.micActive = true;
+        this.syncNow();
+        this.showToast('Listening for a command or message');
+      };
       rec.onresult = (event) => {
+        if (this.speechRecSession !== rec) return;
         let interim = '';
         let finalText = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -1273,29 +1314,27 @@ class ShellUiRigApp {
         }
       };
 
-      rec.onerror = () => {
-        if (!handledFinal && fsm.micActive) {
-          this.speechRecSession = null;
-          this.runSimulatedVoiceCommand(id);
-        }
+      rec.onerror = (event) => {
+        if (this.speechRecSession !== rec) return;
+        this.stopActiveVoiceSession(id);
+        this.showToast(event.error === 'not-allowed' ? 'Microphone access denied' : 'Voice input stopped');
+        this.syncNow();
       };
 
       rec.onend = () => {
+        if (this.speechRecSession !== rec) return;
         this.speechRecSession = null;
-        if (!handledFinal && fsm.micActive) {
-          this.stopActiveVoiceSession(id, false);
-          if (latestTranscript) {
-            this.processSpokenUtterance(id, latestTranscript);
-          }
-          this.syncNow();
-        }
+        this.stopActiveVoiceSession(id);
+        if (!handledFinal && latestTranscript) this.processSpokenUtterance(id, latestTranscript);
+        this.syncNow();
       };
 
       this.speechRecSession = rec;
       rec.start();
-      this.showToast('Voice Command listening — speak a command or message');
     } catch (_) {
-      this.runSimulatedVoiceCommand(id);
+      this.stopActiveVoiceSession(id);
+      this.showToast('Voice input could not start');
+      this.syncNow();
     }
   }
 
@@ -1303,13 +1342,12 @@ class ShellUiRigApp {
     const ent = this.entities.get(id);
     if (!ent) return;
     const sample = VOICE_DEMO_UTTERANCES[this.voiceDemoCursor++ % VOICE_DEMO_UTTERANCES.length];
-    this.showToast('Voice Command active — capturing voice cue...');
+    this.showToast('Simulating a voice command. No microphone is used.');
     ent.dom.talkBarView.setDictatedText(`${sample}...`, false);
     this.voiceFallbackTimer = setTimeout(() => {
       this.voiceFallbackTimer = null;
-      const fsm = this.coordinator.ensure(id);
-      if (!fsm.micActive) return;
-      fsm.micActive = false;
+      if (this.voiceOwner !== id) return;
+      this.stopActiveVoiceSession(id);
       ent.dom.talkBarView.setDictatedText('', false);
       this.processSpokenUtterance(id, sample);
     }, 920);
@@ -1411,7 +1449,7 @@ class ShellUiRigApp {
     const arg = (parts[1] || '').toLowerCase();
     const fsm = this.coordinator.ensure(id);
 
-    if (!fsm.micActive && !fsm.screenShareActive) {
+    if (!fsm.micActive && !fsm.micPending && !fsm.screenShareActive) {
       fsm.chatOpen = false;
       fsm.talkCompact = false;
       if (this.viewportMode !== 'desktop') this.setImeOpen(false);
@@ -1593,7 +1631,7 @@ class ShellUiRigApp {
       : promptBody;
 
     const fsm = this.coordinator.ensure(targetId);
-    if (!fsm.micActive && !fsm.screenShareActive) {
+    if (!fsm.micActive && !fsm.micPending && !fsm.screenShareActive) {
       fsm.chatOpen = false;
       fsm.talkCompact = false;
       if (this.viewportMode !== 'desktop') this.setImeOpen(false);
@@ -2258,10 +2296,6 @@ class ShellUiRigApp {
       const { actor, dom } = ent;
       const fsm = this.coordinator.ensure(id);
       const mascotRect = rectsById.get(id);
-      const neighborRects = [];
-      for (const [oid, r] of rectsById.entries()) {
-        if (oid !== id) neighborRects.push(r);
-      }
 
       const suppressSpeech = Boolean(
         fsm.isDragging ||
@@ -2329,10 +2363,17 @@ class ShellUiRigApp {
       const talkSize = dom.talkBarView.getMeasuredSize(fsm, this.viewportMode, this.tokens.uiScale);
       const { speechSize, hoverSize } = dom.speechHoverView.getMeasuredSizes(
         hasActiveSpeech,
-        !suppressHover,
+        !suppressHover && (dom.speechHoverView.isActorHovered || combinedHoverActive),
         talkSize ? talkSize.width : null
       );
 
+      // Only a talk bar or wing can collide with a neighbor in this solver.
+      const neighborRects = [];
+      if (wingSize || talkSize) {
+        for (const [oid, rect] of rectsById) {
+          if (oid !== id) neighborRects.push(rect);
+        }
+      }
       const solved = resolveShellChromeLayout({
         mascotRect,
         safeViewport: safeVp,
@@ -2359,11 +2400,6 @@ class ShellUiRigApp {
       dom.hitHaloEl.style.width = `${solved.hitHaloRect.width}px`;
       dom.hitHaloEl.style.height = `${solved.hitHaloRect.height}px`;
 
-      const flip = actor.facingLeft ? 1 : -1;
-      const sx = actor.impulseScaleX * flip;
-      const sy = actor.impulseScaleY;
-      dom.spriteEl.style.transform = `scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
-
       const bundle = this.assetCatalog.shells?.[actor.shellId]?.bundle || null;
       dom.spritePlayer.primeBundle(actor.shellId, bundle, actor.accent, actor.name);
       dom.spritePlayer.render({
@@ -2372,6 +2408,11 @@ class ShellUiRigApp {
         pose: actor.activePose || 'idle',
         bundle,
       });
+      const artUrl = dom.spritePlayer.lastReadyEntry?.img?.src;
+      Object.assign(dom.spriteEl.style, spriteTransform(
+        bundle?.folder_name || actor.shellId, actor.activePose, artUrl, actor.facingLeft,
+        actor.impulseScaleX, actor.impulseScaleY
+      ));
       if (actor.explicitAction && dom.spritePlayer.consumeOneShotCompletion(actor.explicitAction)) {
         actor.explicitAction = null;
         actor.explicitActionUntilMs = 0;
@@ -2489,7 +2530,7 @@ class ShellUiRigApp {
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+if (typeof window !== 'undefined') window.addEventListener('DOMContentLoaded', () => {
   const app = new ShellUiRigApp();
   /** @type {any} */ (window).__SHELL_RIG__ = app;
   app.init();

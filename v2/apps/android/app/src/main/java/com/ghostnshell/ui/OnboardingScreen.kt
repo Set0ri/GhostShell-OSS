@@ -1,5 +1,6 @@
 package com.ghostnshell.ui
 
+import com.ghostnshell.motion.AnimatedShellIcon
 import android.provider.Settings
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -121,18 +121,19 @@ fun OnboardingScreen(
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "1-Step Floating Companion Overlay Guide",
+                    text = "Show over other apps",
                     color = GhostGlassPalette.TextPrimary,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Enable 'Allow display over other apps' once so your companions walk, climb walls, and chat seamlessly over any mobile app.",
+                    text = "Allow GhostShell to float on your home screen and over apps. Drag a shell to move it or tap for tools.",
                     color = GhostGlassPalette.TextSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = 14.sp,
                 )
 
                 GhostShellIntroAnimatedSvg(
+                    showAction = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -142,15 +143,16 @@ fun OnboardingScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = if (overlayGranted) "Overlay Access: Granted" else "Overlay Access: Tap Grant & Deploy",
+                        text = if (overlayGranted) "Access granted" else "Permission needed",
+                        modifier = Modifier.weight(1f),
                         color = if (overlayGranted) GhostGlassPalette.AccentEmerald else GhostGlassPalette.AccentAmber,
-                        fontSize = 12.5.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     GlassPillButton(
-                        text = if (overlayGranted) "Deploy Floating Companion" else "Grant & Deploy",
+                        text = if (overlayGranted) "Deploy" else "Allow access",
                         icon = Icons.Rounded.Layers,
-                        selected = true,
+                        primary = true,
                         onClick = {
                             PermissionRequestActivity.launchOrStartOverlay(context)
                             statusBanner = "Floating companion overlay requested."
@@ -160,29 +162,29 @@ fun OnboardingScreen(
             }
         }
 
-        // 2. First-Run Local AI Onboarding
+        // 2. Offline chat
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
+                    AnimatedShellIcon(
                         imageVector = Icons.Rounded.Memory,
                         contentDescription = "Local Gemma Runtime",
                         tint = theme.accentSecondary,
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "First-Run Local AI Onboarding",
+                            text = "Offline chat",
                             color = GhostGlassPalette.TextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "Zero-cost static quotes & cloud APIs work immediately. Local quantized Gemma is 100% optional.",
+                            text = "Use Gemma on this device without a cloud connection.",
                             color = GhostGlassPalette.TextSecondary,
-                            fontSize = 12.5.sp,
+                            fontSize = 14.sp,
                         )
                     }
                 }
@@ -194,13 +196,13 @@ fun OnboardingScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = "Download Quantized Gemma ($modelId)",
+                            text = "Download Gemma",
                             color = GhostGlassPalette.TextPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                         )
                         Text(
-                            text = "Unchecked by default to preserve device storage.",
+                            text = "Optional download",
                             color = GhostGlassPalette.TextMuted,
                             fontSize = 12.sp,
                         )
@@ -221,11 +223,11 @@ fun OnboardingScreen(
             }
         }
 
-        // 3. Storage & Quantized Runtime Verification
+        // 3. Device storage
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Storage & Quantized Runtime Verification",
+                    text = "Device storage",
                     color = GhostGlassPalette.TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -240,9 +242,9 @@ fun OnboardingScreen(
                     ""
                 }
                 Text(
-                    text = "StatFs Usable Free Space: $freeGb GB  |  Required: $reqGb GB  |  Status: $status$progressDetail",
+                    text = "$freeGb GB free · $reqGb GB needed\n$status$progressDetail",
                     color = if (sufficient) GhostGlassPalette.AccentEmerald else GhostGlassPalette.AccentRose,
-                    fontSize = 12.5.sp,
+                    fontSize = 14.sp,
                 )
 
                 Row(
@@ -334,7 +336,7 @@ fun OnboardingScreen(
                         },
                     )
                     GlassPillButton(
-                        text = "Verify Weights File",
+                        text = "Verify download",
                         icon = Icons.Rounded.CheckCircle,
                         selected = status == "VerifiedReady",
                         onClick = {
@@ -358,7 +360,7 @@ fun OnboardingScreen(
                         },
                     )
                     GlassPillButton(
-                        text = "Skip & Enter Studio",
+                        text = "Skip for now",
                         icon = Icons.Rounded.FastForward,
                         selected = !checked,
                         onClick = {

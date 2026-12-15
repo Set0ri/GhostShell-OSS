@@ -1,3 +1,6 @@
+const WardrobeLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
+  : (typeof require === 'function' ? require('../shell_library.js') : null);
+
 /**
  * GhostShell 2.0 — "Choose your shell(s)" Wardrobe Component
  *
@@ -6,7 +9,7 @@
  *    (strictly zero `Straw Hats` / `All-Stars` preset buttons).
  *  - Single-line compact toolbar: `[ Search... ] + [ Auto-fitting Category Pills ] + [ Single-Icon Sort ]`
  *    where `#btnShellSort` is ONE single vector icon button switching states & directions on click:
- *      `popular_desc` -> `popular_asc` -> `newest_desc` -> `newest_asc` -> `az_asc` -> `az_desc`
+ *      `quality_desc` -> `popular_desc` -> `popular_asc` -> `newest_desc` -> `newest_asc` -> `az_asc` -> `az_desc`
  *  - Shell cards (`.pastel-shell-card`):
  *      - Static character sprite at rest (`.card-static-img` / frozen first-frame canvas for GIFs)
  *      - Unobstructed `idle` animation on `:hover` (`.card-hover-idle-img`)
@@ -34,9 +37,11 @@ const WardrobeDataModule = (typeof ALL_COMPANIONS !== 'undefined' && typeof PAST
     }
   : (typeof require !== 'undefined' ? require('../data.js') : { ALL_COMPANIONS: [], PASTEL_CARD_THEMES: {} });
 
-const PINNED_IDS = ['ghostshell_shimeji', 'ghostshell_ghost_shimeji'];
+const WardrobeRoster = typeof ShellRoster !== 'undefined' ? ShellRoster :
+  (typeof require === 'function' ? require('../shell_roster.js') : null);
+const PINNED_IDS = WardrobeRoster?.featuredIds || [];
 const rawComps = WardrobeDataModule.ALL_COMPANIONS || WardrobeDataModule.COMPANIONS || [];
-const pinned = rawComps.filter(s => PINNED_IDS.includes(s.id));
+const pinned = rawComps.filter(s => PINNED_IDS.includes(s.id)).sort(WardrobeRoster?.featuredFirst);
 const unpinned = rawComps.filter(s => !PINNED_IDS.includes(s.id));
 const WARDROBE_COMPANIONS = [...pinned, ...unpinned];
 const WARDROBE_PASTEL_THEMES = WardrobeDataModule.PASTEL_CARD_THEMES || {};
@@ -46,31 +51,31 @@ const CASING_VARIANTS = [
     id: 'alcove',
     label: 'Sanctuary Alcove',
     className: 'casing-alcove',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4zm2 0v16h12V4H6zm2 4a1 1 0 0 1 1-1h6a1 1 0 1 1 0 2H9a1 1 0 0 1-1-1zm0 4a1 1 0 0 1 1-1h6a1 1 0 1 1 0 2H9a1 1 0 0 1-1-1zm0 4a1 1 0 0 1 1-1h4a1 1 0 1 1 0 2H9a1 1 0 0 1-1-1z"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="alcove"><path d="M4 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4zm2 0v16h12V4H6zm2 4a1 1 0 0 1 1-1h6a1 1 0 1 1 0 2H9a1 1 0 0 1-1-1zm0 4a1 1 0 0 1 1-1h6a1 1 0 1 1 0 2H9a1 1 0 0 1-1-1zm0 4a1 1 0 0 1 1-1h4a1 1 0 1 1 0 2H9a1 1 0 0 1-1-1z"/></svg>`
   },
   {
     id: 'bubble',
     label: 'Liquid-Pearl Bubble',
     className: 'casing-bubble',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 8a3 3 0 0 1 3-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="bubbles"><circle cx="12" cy="12" r="9"/><path d="M9 8a3 3 0 0 1 3-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`
   },
   {
     id: 'monolith',
     label: 'Levitation Monolith',
     className: 'casing-monolith',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm-3 17h16a1 1 0 1 0 0-2H4a1 1 0 1 0 0 2z"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="monolith"><path d="M7 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm-3 17h16a1 1 0 1 0 0-2H4a1 1 0 1 0 0 2z"/></svg>`
   },
   {
     id: 'holo',
     label: 'Holo-Chamber',
     className: 'casing-holo',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5zm0 2.2L5 8.1v7.8l7 3.9 7-3.9V8.1L12 4.2zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="holo"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5zm0 2.2L5 8.1v7.8l7 3.9 7-3.9V8.1L12 4.2zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>`
   },
   {
     id: 'crystal',
     label: 'Crystal Prism',
     className: 'casing-crystal',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l8 7-8 13L4 9l8-7zm0 3.2L6.6 9 12 18.5 17.4 9 12 5.2z"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="crystal"><path d="M12 2l8 7-8 13L4 9l8-7zm0 3.2L6.6 9 12 18.5 17.4 9 12 5.2z"/></svg>`
   }
 ];
 
@@ -85,39 +90,44 @@ const CATEGORY_FILTERS = [
 
 const SORT_STATES = [
   {
+    id: 'quality_desc',
+    label: 'Best overall · Actions and animation',
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="star"><path d="M12 1.8 15.1 8l6.9 1-5 4.9 1.2 6.9L12 17.5l-6.2 3.3L7 13.9 2 9l6.9-1z"/></svg>`
+  },
+  {
     id: 'popular_desc',
     label: 'Most Downloaded ↓',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2.25 4.5A.75.75 0 0 1 3 3.75h14.25a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75Zm0 4.5A.75.75 0 0 1 3 8.25h9.75a.75.75 0 0 1 0 1.5H3A.75.75 0 0 1 2.25 9Zm15-.75A.75.75 0 0 1 18 9v10.19l2.47-2.47a.75.75 0 1 1 1.06 1.06l-3.75 3.75a.75.75 0 0 1-1.06 0l-3.75-3.75a.75.75 0 1 1 1.06-1.06l2.47 2.47V9a.75.75 0 0 1 .75-.75Zm-15 5.25a.75.75 0 0 1 .75-.75h9.75a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sortPopDesc"><path fill-rule="evenodd" d="M2.25 4.5A.75.75 0 0 1 3 3.75h14.25a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75Zm0 4.5A.75.75 0 0 1 3 8.25h9.75a.75.75 0 0 1 0 1.5H3A.75.75 0 0 1 2.25 9Zm15-.75A.75.75 0 0 1 18 9v10.19l2.47-2.47a.75.75 0 1 1 1.06 1.06l-3.75 3.75a.75.75 0 0 1-1.06 0l-3.75-3.75a.75.75 0 1 1 1.06-1.06l2.47 2.47V9a.75.75 0 0 1 .75-.75Zm-15 5.25a.75.75 0 0 1 .75-.75h9.75a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd"/></svg>`
   },
   {
     id: 'popular_asc',
     label: 'Least Downloaded ↑',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2.25 4.5A.75.75 0 0 1 3 3.75h14.25a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75Zm14.47 3.97a.75.75 0 0 1 1.06 0l3.75 3.75a.75.75 0 1 1-1.06 1.06L18 10.81V21a.75.75 0 0 1-1.5 0V10.81l-2.47 2.47a.75.75 0 1 1-1.06-1.06l3.75-3.75ZM2.25 9A.75.75 0 0 1 3 8.25h9.75a.75.75 0 0 1 0 1.5H3A.75.75 0 0 1 2.25 9Zm0 4.5a.75.75 0 0 1 .75-.75h5.25a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sortPopAsc"><path fill-rule="evenodd" d="M2.25 4.5A.75.75 0 0 1 3 3.75h14.25a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75Zm14.47 3.97a.75.75 0 0 1 1.06 0l3.75 3.75a.75.75 0 1 1-1.06 1.06L18 10.81V21a.75.75 0 0 1-1.5 0V10.81l-2.47 2.47a.75.75 0 1 1-1.06-1.06l3.75-3.75ZM2.25 9A.75.75 0 0 1 3 8.25h9.75a.75.75 0 0 1 0 1.5H3A.75.75 0 0 1 2.25 9Zm0 4.5a.75.75 0 0 1 .75-.75h5.25a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd"/></svg>`
   },
   {
     id: 'newest_desc',
     label: 'Newest Added ↓',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 5a7 7 0 1 0 0 14A7 7 0 0 0 9 5Zm.75 3.25a.75.75 0 0 0-1.5 0v3.85c0 .25.125.484.334.624l2.25 1.5a.75.75 0 1 0 .832-1.248L9.75 11.7V8.25Z" clip-rule="evenodd"/><path fill-rule="evenodd" d="M19.5 6a.75.75 0 0 1 .75.75v8.69l1.47-1.47a.75.75 0 1 1 1.06 1.06l-2.75 2.75a.75.75 0 0 1-1.06 0l-2.75-2.75a.75.75 0 1 1 1.06-1.06l1.47 1.47V6.75A.75.75 0 0 1 19.5 6Z" clip-rule="evenodd"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sortNewDesc"><path fill-rule="evenodd" d="M9 5a7 7 0 1 0 0 14A7 7 0 0 0 9 5Zm.75 3.25a.75.75 0 0 0-1.5 0v3.85c0 .25.125.484.334.624l2.25 1.5a.75.75 0 1 0 .832-1.248L9.75 11.7V8.25Z" clip-rule="evenodd"/><path fill-rule="evenodd" d="M19.5 6a.75.75 0 0 1 .75.75v8.69l1.47-1.47a.75.75 0 1 1 1.06 1.06l-2.75 2.75a.75.75 0 0 1-1.06 0l-2.75-2.75a.75.75 0 1 1 1.06-1.06l1.47 1.47V6.75A.75.75 0 0 1 19.5 6Z" clip-rule="evenodd"/></svg>`
   },
   {
     id: 'newest_asc',
     label: 'Oldest Added ↑',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 5a7 7 0 1 0 0 14A7 7 0 0 0 9 5Zm.75 3.25a.75.75 0 0 0-1.5 0v3.85c0 .25.125.484.334.624l2.25 1.5a.75.75 0 1 0 .832-1.248L9.75 11.7V8.25Z" clip-rule="evenodd"/><path fill-rule="evenodd" d="M19.5 18a.75.75 0 0 1-.75-.75V8.56l-1.47 1.47a.75.75 0 0 1-1.06-1.06l2.75-2.75a.75.75 0 0 1 1.06 0l2.75 2.75a.75.75 0 0 1-1.06 1.06l-1.47-1.47v8.69a.75.75 0 0 1-.75.75Z" clip-rule="evenodd"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sortNewAsc"><path fill-rule="evenodd" d="M9 5a7 7 0 1 0 0 14A7 7 0 0 0 9 5Zm.75 3.25a.75.75 0 0 0-1.5 0v3.85c0 .25.125.484.334.624l2.25 1.5a.75.75 0 1 0 .832-1.248L9.75 11.7V8.25Z" clip-rule="evenodd"/><path fill-rule="evenodd" d="M19.5 18a.75.75 0 0 1-.75-.75V8.56l-1.47 1.47a.75.75 0 0 1-1.06-1.06l2.75-2.75a.75.75 0 0 1 1.06 0l2.75 2.75a.75.75 0 0 1-1.06 1.06l-1.47-1.47v8.69a.75.75 0 0 1-.75.75Z" clip-rule="evenodd"/></svg>`
   },
   {
     id: 'az_asc',
     label: 'Name A → Z',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.5 4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5z"/><path d="M9.5 13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5z"/><path d="M17 5a1 1 0 0 1 1 1v9.584l1.293 -1.291a1 1 0 0 1 1.32 -.083l.094 .083a1 1 0 0 1 0 1.414l-3 3a1 1 0 0 1 -.112 .097l-.11 .071l-.114 .054l-.105 .035l-.149 .03l-.117 .006l-.075 -.003l-.126 -.017l-.111 -.03l-.111 -.044l-.098 -.052l-.096 -.067l-.09 -.08l-3 -3a1 1 0 0 1 1.414 -1.414l1.293 1.293v-9.586a1 1 0 0 1 1 -1"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sortAzAsc"><path d="M9.5 4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5z"/><path d="M9.5 13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5z"/><path d="M17 5a1 1 0 0 1 1 1v9.584l1.293 -1.291a1 1 0 0 1 1.32 -.083l.094 .083a1 1 0 0 1 0 1.414l-3 3a1 1 0 0 1 -.112 .097l-.11 .071l-.114 .054l-.105 .035l-.149 .03l-.117 .006l-.075 -.003l-.126 -.017l-.111 -.03l-.111 -.044l-.098 -.052l-.096 -.067l-.09 -.08l-3 -3a1 1 0 0 1 1.414 -1.414l1.293 1.293v-9.586a1 1 0 0 1 1 -1"/></svg>`
   },
   {
     id: 'az_desc',
     label: 'Name Z → A',
-    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.852 5.011l.058 -.007l.09 -.004l.075 .003l.126 .017l.111 .03l.111 .044l.098 .052l.104 .074l.082 .073l3 3a1 1 0 1 1 -1.414 1.414l-1.293 -1.292v9.585a1 1 0 0 1 -2 0v-9.585l-1.293 1.292a1 1 0 0 1 -1.32 .083l-.094 -.083a1 1 0 0 1 0 -1.414l3 -3q .053 -.054 .112 -.097l.11 -.071l.114 -.054l.105 -.035z"/><path d="M9.5 4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5z"/><path d="M9.5 13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5z"/></svg>`
+    svg: `<svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sortAzDesc"><path d="M16.852 5.011l.058 -.007l.09 -.004l.075 .003l.126 .017l.111 .03l.111 .044l.098 .052l.104 .074l.082 .073l3 3a1 1 0 1 1 -1.414 1.414l-1.293 -1.292v9.585a1 1 0 0 1 -2 0v-9.585l-1.293 1.292a1 1 0 0 1 -1.32 .083l-.094 -.083a1 1 0 0 1 0 -1.414l3 -3q .053 -.054 .112 -.097l.11 -.071l.114 -.054l.105 -.035z"/><path d="M9.5 4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5z"/><path d="M9.5 13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5z"/></svg>`
   }
 ];
 
-const DOWNLOAD_ICON_SVG = `<svg class="stat-dl-icon hud-svg-icon" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 2.25a.75.75 0 0 1 .75.75v11.69l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3a.75.75 0 0 1 .75-.75Zm-9 13.5a.75.75 0 0 1 .75.75v2.25a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5V16.5a.75.75 0 0 1 1.5 0v2.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V16.5a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd"/></svg>`;
-const DEPLOY_ROCKET_ICON_SVG = `<svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9.315 7.584C12.195 3.883 16.695 1.5 21.75 1.5a.75.75 0 0 1 .75.75c0 5.056-2.383 9.555-6.084 12.436A6.75 6.75 0 0 1 9.75 22.5a.75.75 0 0 1-.75-.75v-4.131A15.838 15.838 0 0 1 6.382 15H2.25a.75.75 0 0 1-.75-.75 6.75 6.75 0 0 1 7.815-6.666ZM15 6.75a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5Z" clip-rule="evenodd"/><path d="M5.26 17.242a.75.75 0 1 0-.897-1.203 5.243 5.243 0 0 0-2.05 5.022.75.75 0 0 0 .625.627 5.243 5.243 0 0 0 5.022-2.051.75.75 0 1 0-1.202-.897 3.744 3.744 0 0 1-3.008 1.51c0-1.23.592-2.323 1.51-3.008Z"/></svg>`;
+const DOWNLOAD_ICON_SVG = `<svg class="stat-dl-icon hud-svg-icon" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="download"><path fill-rule="evenodd" d="M12 2.25a.75.75 0 0 1 .75.75v11.69l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3a.75.75 0 0 1 .75-.75Zm-9 13.5a.75.75 0 0 1 .75.75v2.25a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5V16.5a.75.75 0 0 1 1.5 0v2.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V16.5a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd"/></svg>`;
+const DEPLOY_ROCKET_ICON_SVG = `<svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="rocket"><path fill-rule="evenodd" d="M9.315 7.584C12.195 3.883 16.695 1.5 21.75 1.5a.75.75 0 0 1 .75.75c0 5.056-2.383 9.555-6.084 12.436A6.75 6.75 0 0 1 9.75 22.5a.75.75 0 0 1-.75-.75v-4.131A15.838 15.838 0 0 1 6.382 15H2.25a.75.75 0 0 1-.75-.75 6.75 6.75 0 0 1 7.815-6.666ZM15 6.75a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5Z" clip-rule="evenodd"/><path d="M5.26 17.242a.75.75 0 1 0-.897-1.203 5.243 5.243 0 0 0-2.05 5.022.75.75 0 0 0 .625.627 5.243 5.243 0 0 0 5.022-2.051.75.75 0 1 0-1.202-.897 3.744 3.744 0 0 1-3.008 1.51c0-1.23.592-2.323 1.51-3.008Z"/></svg>`;
 
 const SHELL_SIGNATURE_AURAS = {
   ghostshell_shimeji: '#2DD4BF',
@@ -271,6 +281,10 @@ function resolveShellSignatureAura(shell, isLit = true) {
 
 function formatCleanShellTitle(shell, allShells = WARDROBE_COMPANIONS) {
   if (!shell) return 'GhostShell';
+  if (shell.id === 'orbi_navy_shimeji' || shell.id === 'orbi_pink_shimeji') {
+    const classic = WardrobeRoster?.firstRelease?.find(row => row.id === shell.id);
+    if (classic) return classic.name;
+  }
   if (shell.id === 'lucy_lounge_12fps_shimeji') return 'Lucy Lounge';
   if (shell.id === 'lucy_24fps_shimeji') return 'Lucy';
   const rawShort = String(shell.shortName || shell.name || 'GhostShell').trim();
@@ -283,6 +297,47 @@ function formatCleanShellTitle(shell, allShells = WARDROBE_COMPANIONS) {
   return hasClassicSibling ? `${baseName} · HD` : baseName;
 }
 
+// Feed dates are relative display values. Only use recorded pack credits here.
+function shellInfoRows(shell) {
+  const caps = shell.capabilities || {};
+  const credits = { ...shell.generation, ...caps.generation };
+  const field = value => typeof value === 'string' ? value.trim().slice(0, 120) : '';
+  const author = field(caps.packAuthor) || field(shell.author);
+  const created = field(credits.generated_on);
+  const date = created || field(caps.packDate) || field(shell.date);
+  const migration = author === 'Local Migration';
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
+    && new Date(date).toISOString().startsWith(date);
+  const actualDate = validDate && (created || (!migration && !(author === 'Community Creator' && date === '2026-01-01')));
+  const credit = field(credits.generated_by);
+  const knownAuthor = !migration && !['Community Creator', 'Local Studio'].includes(author) && author;
+  const tool = field(credits.image_tool);
+  const model = field(credits.image_model);
+  const rows = [
+    [created ? 'Generated' : 'Pack date', actualDate ? date : 'Unknown'],
+    [credit || !knownAuthor ? 'Generated by' : 'Pack author', credit || knownAuthor || 'Unknown'],
+    ['Pipeline', field(credits.animation_pipeline) || 'Unknown'],
+    ['Frame model', model || 'Unknown']
+  ];
+  const growth = globalThis.Growth?.get(shell);
+  if (growth) rows.unshift(['Evolving', growth.name + ' · Lv ' + growth.level], ['Experience', growth.total + ' XP · ' + growth.rarity]);
+  const score = WardrobeLibrary?.score(shell);
+  if (score) {
+    rows.push(['Overall rank', '#' + score.rank + ' · ' + score.total + '/100']);
+    rows.push(['Actions', score.actions + '/45'], ['Animation', score.animation + '/55']);
+  }
+  const available = WardrobeLibrary?.keys(shell) || [];
+  if (available.length) {
+    const slots = new Set(available.map(k => WardrobeLibrary.describe(k).slot).filter(Boolean));
+    rows.push(['HD slots', slots.size + '/110 · ' + available.length + ' clips']);
+  }
+  if (tool && tool !== model) rows.push(['Image tool', tool]);
+  if (caps.clips) rows.push(['Animations', new Set(Object.values(caps.clips)).size + ' GIFs']);
+  else if (caps.hasIdleStrip) rows.push(['Format', 'Sprite strips']);
+  else if (caps.hasShime1) rows.push(['Format', 'Shimeji frames']);
+  return rows;
+}
+
 class WardrobeComponent {
   constructor(app) {
     this.app = app;
@@ -291,7 +346,7 @@ class WardrobeComponent {
       : null;
     this.activeCategory = 'All';
     this.searchQuery = '';
-    this.sortIndex = 0; // default: popular_desc
+    this.sortIndex = 0; // default: quality_desc
     this.activeCasingId = (this.app && this.app.activeCasingId) || 'alcove';
     this.categories = CATEGORY_FILTERS.map(c => c.id);
     this.dossierModal = (app && app.dossierModal)
@@ -394,15 +449,32 @@ class WardrobeComponent {
 
   render() {
     if (!this.container) return;
+    this._closeInfo?.();
     const isSwarmMode = Boolean(this.app && this.app.swarmMode);
     const sortMeta = this.currentSort;
     const casingMeta = this.currentCasing;
+    const available = this._getAllCompanions();
+    const hasStarters = available.some(shell => WardrobeRoster?.releaseMember?.(shell));
+    const categories = hasStarters
+      ? [{id: 'Starters', label: 'Starters'}, ...CATEGORY_FILTERS.filter(cat =>
+          cat.id !== 'Procedural Vector' || available.some(item => item.category === cat.id && item.packSource))]
+      : [...CATEGORY_FILTERS];
+    if (available.some(s => globalThis.Growth?.get(s))) {
+      categories.splice(hasStarters ? 2 : 1, 0, { id: 'Evolving', label: 'Evolving' });
+    }
+    if (!this.initialFilterSet && hasStarters && available.some(s => s.packSource && WardrobeRoster.releaseMember(s)) &&
+        available.some(s => s.id === this.app?.currentShellId && WardrobeRoster.releaseMember(s))) {
+      this.activeCategory = 'Starters';
+    }
+    this.initialFilterSet = true;
+    this.categories = categories.map(cat => cat.id);
+    if (!this.categories.includes(this.activeCategory)) this.activeCategory = 'All';
 
     this.container.innerHTML = `
       <div class="wardrobe-header">
         <div class="wardrobe-title-row">
-          <span class="wardrobe-title">Choose your shell(s)</span>
-          <span class="wardrobe-count-badge" id="shellTotalBadge">${this.getFilteredCompanions().length}</span>
+          <span class="wardrobe-title">Shell collection</span>
+          <span class="wardrobe-count-badge" id="shellTotalBadge" aria-live="polite">${this.getFilteredCompanions().length}</span>
         </div>
 
         <div class="wardrobe-header-actions">
@@ -413,7 +485,7 @@ class WardrobeComponent {
             title="Open Shelldex · Pokédex &amp; Onboarding Island"
             aria-label="Open Shelldex"
           >
-            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="shelldex">
               <path d="M11.25 4.533A9.707 9.707 0 0 0 6 3a9.735 9.735 0 0 0-3.25.555.75.75 0 0 0-.5.707v14.25a.75.75 0 0 0 1 .707A8.237 8.237 0 0 1 6 18.75c1.995 0 3.823.707 5.25 1.886V4.533ZM12.75 20.636A8.214 8.214 0 0 1 18 18.75c.966 0 1.89.166 2.75.47a.75.75 0 0 0 1-.708V4.262a.75.75 0 0 0-.5-.707A9.735 9.735 0 0 0 18 3a9.707 9.707 0 0 0-5.25 1.533v16.103Z"/>
             </svg>
             <span>Shelldex</span>
@@ -426,12 +498,12 @@ class WardrobeComponent {
             title="Design & Animate Your Own Custom Shell"
             aria-label="Open Custom Shell Build Studio"
           >
-            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sparkles">
               <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>
               <path d="M5 3v4"/>
               <path d="M3 5h4"/>
             </svg>
-            <span>+ Build Shell</span>
+            <span>Build shell</span>
           </button>
 
           <label class="swarm-switch-capsule" id="btnDeploySwarm" title="Enable multi-shell Swarm stage & deployment">
@@ -447,55 +519,57 @@ class WardrobeComponent {
         </div>
       </div>
 
-      <div class="wardrobe-controls single-line-toolbar">
-        <div class="wardrobe-search-wrap">
-          <svg class="wardrobe-search-icon hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path fill-rule="evenodd" d="M10.5 3.75a6.75 6.75 0 1 0 0 13.5 6.75 6.75 0 0 0 0-13.5ZM2.25 10.5a8.25 8.25 0 1 1 14.59 5.28l4.69 4.69a.75.75 0 1 1-1.06 1.06l-4.69-4.69A8.25 8.25 0 0 1 2.25 10.5Z" clip-rule="evenodd"/>
-          </svg>
-          <input
-            type="text"
-            class="search-input-box compact-search"
-            id="wardrobeSearch"
-            placeholder="Search..."
-            value="${this.searchQuery.replace(/"/g, '&quot;')}"
-          />
+      <div class="wardrobe-unified-sheet" id="wardrobeUnifiedSheet">
+        <div class="wardrobe-controls single-line-toolbar">
+          <div data-shell-control class="wardrobe-search-wrap">
+            <svg class="wardrobe-search-icon hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="search">
+              <path fill-rule="evenodd" d="M10.5 3.75a6.75 6.75 0 1 0 0 13.5 6.75 6.75 0 0 0 0-13.5ZM2.25 10.5a8.25 8.25 0 1 1 14.59 5.28l4.69 4.69a.75.75 0 1 1-1.06 1.06l-4.69-4.69A8.25 8.25 0 0 1 2.25 10.5Z" clip-rule="evenodd"/>
+            </svg>
+            <input
+              type="text"
+              class="search-input-box compact-search"
+              id="wardrobeSearch"
+              placeholder="Search shells" aria-label="Search shells"
+              value="${this.searchQuery.replace(/"/g, '&quot;')}"
+            />
+          </div>
+
+          <div class="category-chips compact-single-row" id="categoryChips">
+            ${categories.map(cat => `
+              <button
+                class="category-chip ${cat.id === this.activeCategory ? 'active' : ''}"
+                data-cat="${cat.id}" aria-pressed="${cat.id === this.activeCategory}"
+                type="button"
+                title="${cat.id}"
+              >${cat.label}</button>
+            `).join('')}
+          </div>
+
+          <button
+            class="single-icon-sort-btn casing-selector-btn"
+            id="btnCasingSelector"
+            type="button"
+            data-casing-id="${casingMeta.id}"
+            title="Casing: ${casingMeta.label}"
+            aria-label="Casing: ${casingMeta.label}"
+          >
+            ${casingMeta.svg}
+          </button>
+
+          <button
+            class="single-icon-sort-btn"
+            id="btnShellSort"
+            type="button"
+            data-sort-state="${sortMeta.id}"
+            title="Sort: ${sortMeta.label}"
+            aria-label="Sort: ${sortMeta.label}"
+          >
+            ${sortMeta.svg}
+          </button>
         </div>
 
-        <div class="category-chips compact-single-row" id="categoryChips">
-          ${CATEGORY_FILTERS.map(cat => `
-            <button
-              class="category-chip ${cat.id === this.activeCategory ? 'active' : ''}"
-              data-cat="${cat.id}"
-              type="button"
-              title="${cat.id}"
-            >${cat.label}</button>
-          `).join('')}
-        </div>
-
-        <button
-          class="single-icon-sort-btn casing-selector-btn"
-          id="btnCasingSelector"
-          type="button"
-          data-casing-id="${casingMeta.id}"
-          title="Casing: ${casingMeta.label}"
-          aria-label="Casing: ${casingMeta.label}"
-        >
-          ${casingMeta.svg}
-        </button>
-
-        <button
-          class="single-icon-sort-btn"
-          id="btnShellSort"
-          type="button"
-          data-sort-state="${sortMeta.id}"
-          title="Sort: ${sortMeta.label}"
-          aria-label="Sort: ${sortMeta.label}"
-        >
-          ${sortMeta.svg}
-        </button>
+        <div class="wardrobe-grid${(this.activeCasingId && this.activeCasingId !== 'adaptive' && !(this.app && this.app.activeCasingId === 'adaptive')) ? ` ${casingMeta.className}` : ''}" id="wardrobeGrid"${this.activeCasingId ? ` data-casing="${(this.app && this.app.activeCasingId === 'adaptive') ? 'adaptive' : casingMeta.id}"` : ''}></div>
       </div>
-
-      <div class="wardrobe-grid${(this.activeCasingId && this.activeCasingId !== 'adaptive' && !(this.app && this.app.activeCasingId === 'adaptive')) ? ` ${casingMeta.className}` : ''}" id="wardrobeGrid"${this.activeCasingId ? ` data-casing="${(this.app && this.app.activeCasingId === 'adaptive') ? 'adaptive' : casingMeta.id}"` : ''}></div>
     `;
 
     this._bindEvents();
@@ -560,8 +634,10 @@ class WardrobeComponent {
       chips.querySelectorAll('.category-chip').forEach(chip => {
         chip.addEventListener('click', () => {
           this.activeCategory = chip.getAttribute('data-cat');
-          chips.querySelectorAll('.category-chip').forEach(c => c.classList.remove('active'));
-          chip.classList.add('active');
+          chips.querySelectorAll('.category-chip').forEach(c => {
+            c.classList.toggle('active', c === chip);
+            c.setAttribute('aria-pressed', String(c === chip));
+          });
           this.updateGrid();
         });
       });
@@ -599,8 +675,9 @@ class WardrobeComponent {
 
     const copy = list.slice();
     copy.sort((a, b) => {
-      // Keep GhostShell pinned first ONLY on default popular_desc with no search/filter if desired?
-      // Actually pure deterministic sort is cleanest and matches user expectations when toggling sort!
+      if (mode === 'quality_desc' && WardrobeLibrary) {
+        return WardrobeRoster?.featuredFirst(a, b) || WardrobeLibrary.compare(a, b);
+      }
       const ma = getMeta(a);
       const mb = getMeta(b);
       if (mode === 'popular_desc') {
@@ -659,7 +736,7 @@ class WardrobeComponent {
       : ((typeof window !== 'undefined' && Array.isArray(window.ALL_COMPANIONS) && window.ALL_COMPANIONS.length)
           ? window.ALL_COMPANIONS
           : (WardrobeDataModule.ALL_COMPANIONS || WardrobeDataModule.COMPANIONS || WARDROBE_COMPANIONS));
-    const pinnedItems = raw.filter(s => s && PINNED_IDS.includes(s.id));
+    const pinnedItems = raw.filter(s => s && PINNED_IDS.includes(s.id)).sort(WardrobeRoster?.featuredFirst);
     const unpinnedItems = raw.filter(s => s && !PINNED_IDS.includes(s.id));
     return [...pinnedItems, ...unpinnedItems];
   }
@@ -670,7 +747,7 @@ class WardrobeComponent {
     if (cat === filterCat) return true;
     const aliases = {
       'Straw Hat Pirates': ['Straw Hat Pirates', 'Adventures'],
-      'Anime Legends': ['Anime Legends', 'Magic & Academy', 'Legends & Knights', 'Cosmic & Mythic'],
+      'Anime Legends': ['Anime Legends', 'Magic & Academy', 'Legends & Knights', 'Cosmic & Mythic', 'Fantasy'],
       'Mascots & Cyber': ['Mascots & Cyber', 'Tech & City', 'Cyber & SciFi', 'Mecha & Pilots', 'Tech & Brawlers', 'Tech & Tactical', 'Arcane & Piltover', 'Arcane'],
       'Chibi & Idol': ['Chibi & Idol', 'Chibi & Mascots'],
       'Procedural Vector': ['Procedural Vector']
@@ -689,20 +766,122 @@ class WardrobeComponent {
       ? baseAll.filter(s => isAvailFn(s) || Boolean(s.isModularPack) || (this.app && (s.id === this.app.currentShellId || (typeof this.app.isShellDeployed === 'function' && this.app.isShellDeployed(s.id)))))
       : baseAll;
 
+    // Shell names can put a variant after a separator, e.g. Kaori · Ember Koi.
+    const terms = this.searchQuery.toLowerCase().split(/[\s·]+/).filter(Boolean);
     const filtered = activeBasePool.filter(shell => {
-      const matchesCat = this._matchesCategoryFilter(shell.category, this.activeCategory);
-      const q = this.searchQuery;
-      const matchesQuery = !q ||
-        shell.name.toLowerCase().includes(q) ||
-        shell.shortName.toLowerCase().includes(q) ||
-        shell.category.toLowerCase().includes(q);
-      return matchesCat && matchesQuery;
+      if (this.activeCategory === 'Evolving') {
+        if (!globalThis.Growth?.get(shell)) return false;
+      } else if (this.activeCategory === 'Starters') {
+        if (!WardrobeRoster?.releaseMember?.(shell) || (isAvailFn && !isAvailFn(shell))) return false;
+      } else if (!this._matchesCategoryFilter(shell.category, this.activeCategory)) return false;
+      if (!terms.length) return true;
+      const text = [shell.name, shell.shortName, formatCleanShellTitle(shell, baseAll), shell.category, globalThis.Growth?.get(shell) ? 'Evolving' : ''].join(' ').toLowerCase();
+      return terms.every(term => text.includes(term));
     });
 
+    if (this.activeCategory === 'Starters' && this.currentSort.id === 'quality_desc') {
+      return filtered.sort((a,b) => WardrobeRoster.releaseIds.indexOf(a.id) - WardrobeRoster.releaseIds.indexOf(b.id));
+    }
     return this._sortCompanions(filtered);
   }
 
+  updateSelection() {
+    // A selection does not change the results. Preserve decoded sprites, hover and focus.
+    const cards = this.container?.querySelectorAll('.pastel-shell-card');
+    if (!cards) return;
+    cards.forEach(card => {
+      const active = card.dataset.shellId === this.app.currentShellId;
+      if (active === card.classList.contains('active-card')) return;
+      card.classList.toggle('active-card', active);
+      card.querySelector('.card-shell-name').setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  _showInfo(button, shell) {
+    if (this._infoButton === button) {
+      clearTimeout(this._infoTimer);
+      return;
+    }
+    this._closeInfo?.();
+    const panel = document.createElement('div');
+    panel.id = 'shellCredits';
+    panel.setAttribute('popover', 'manual');
+    panel.setAttribute('role', 'tooltip');
+    const title = document.createElement('strong');
+    title.textContent = shell.name || shell.shortName;
+    const details = document.createElement('dl');
+    for (const [label, value] of shellInfoRows(shell)) {
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = label;
+      detail.textContent = value;
+      details.append(term, detail);
+    }
+    panel.append(title, details);
+    document.body.append(panel);
+    panel.showPopover();
+    this._infoButton = button;
+    button.setAttribute('aria-expanded', 'true');
+    button.setAttribute('aria-describedby', panel.id);
+    const position = () => {
+      const rect = button.getBoundingClientRect();
+      const card = button.closest('.pastel-shell-card').getBoundingClientRect();
+      const maxLeft = innerWidth - panel.offsetWidth - 10;
+      const maxTop = innerHeight - panel.offsetHeight - 10;
+      let top = rect.bottom - panel.offsetHeight;
+      let left = card.right + 8;
+      if (left > maxLeft) left = card.left - panel.offsetWidth - 8;
+      if (left < 10) {
+        left = rect.left + (rect.width - panel.offsetWidth) / 2;
+        top = rect.top - panel.offsetHeight - 6;
+        if (top < 10) top = rect.bottom + 6;
+      }
+      panel.style.left = Math.max(10, Math.min(left, maxLeft)) + 'px';
+      panel.style.top = Math.max(10, Math.min(top, maxTop)) + 'px';
+    };
+    position();
+
+    const events = new AbortController();
+    const options = { signal: events.signal, capture: true };
+    const close = this._closeInfo = () => {
+      clearTimeout(this._infoTimer);
+      events.abort();
+      panel.remove();
+      button.setAttribute('aria-expanded', 'false');
+      button.removeAttribute('aria-describedby');
+      this._infoButton = this._closeInfo = null;
+      this._infoPinned = false;
+    };
+    const leave = () => {
+      clearTimeout(this._infoTimer);
+      if (!this._infoPinned && document.activeElement !== button) {
+        this._infoTimer = setTimeout(close, 160);
+      }
+    };
+    button.addEventListener('pointerleave', leave, options);
+    button.addEventListener('blur', close, options);
+    panel.addEventListener('pointerenter', () => clearTimeout(this._infoTimer), options);
+    panel.addEventListener('pointerleave', leave, options);
+    document.addEventListener('pointerdown', e => {
+      if (!panel.contains(e.target) && !button.contains(e.target)) close();
+    }, options);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close();
+      }
+    }, options);
+    document.addEventListener('scroll', e => {
+      if (e.target === panel) return;
+      const rect = button.getBoundingClientRect();
+      if (document.activeElement === button && rect.bottom > 0 && rect.top < innerHeight) position();
+      else close();
+    }, options);
+    window.addEventListener('resize', close, options);
+  }
+
   updateGrid() {
+    this._closeInfo?.();
     if (typeof document === 'undefined' || !document.getElementById) return;
     const grid = document.getElementById('wardrobeGrid');
     if (!grid) return;
@@ -734,10 +913,27 @@ class WardrobeComponent {
     const totalBadge = document.getElementById('shellTotalBadge');
     if (totalBadge) totalBadge.textContent = String(sorted.length);
 
-    const isDark = this.app && this.app.currentTheme === 'GOOGLE_DARK';
-    const isNeon = this.app && this.app.currentTheme === 'NEON';
-    const isCatppuccin = this.app && this.app.currentTheme === 'CATPPUCCIN';
-    const isDarkGlass = this.app && this.app.currentTheme === 'DARK_GLASS';
+    if (!sorted.length) {
+      grid.innerHTML = `
+        <div class="collection-empty">
+          <span role="status">No shells match these filters.</span>
+          <button class="hud-pill-button" type="button">Clear filters</button>
+        </div>`;
+      grid.querySelector('button').addEventListener('click', () => {
+        const search = document.getElementById('wardrobeSearch');
+        search.value = this.searchQuery = '';
+        document.querySelector('#categoryChips [data-cat="All"]').click();
+        search.focus();
+      });
+      return;
+    }
+
+    const focused = document.activeElement;
+    const focusedCard = focused?.closest?.('.pastel-shell-card');
+    const focusId = focusedCard?.dataset.shellId;
+    const focusClass = focused?.classList.contains('card-deploy-btn') ? '.card-deploy-btn'
+      : focused?.classList.contains('card-info-btn') ? '.card-info-btn'
+      : focused?.classList.contains('card-edit-btn') ? '.card-edit-btn' : '.card-shell-name';
 
     const getMeta = WardrobeDataModule.getShellFeedMeta || ((s) => ({
       downloadsCompact: s.deploy_count || '1.2K',
@@ -760,6 +956,7 @@ class WardrobeComponent {
         ? window.isCompanionAssetAvailable
         : null);
 
+    const allLiveShells = this._getAllCompanions();
     grid.innerHTML = sorted.map(shell => {
       const isActive = Boolean(this.app && shell.id === this.app.currentShellId);
       const isCardDeployed = Boolean(
@@ -772,6 +969,7 @@ class WardrobeComponent {
         : this.app.isShellLightingEnabled(shell.id);
 
       const meta = getMeta(shell);
+      const localOnly = ['installed', 'local_imported'].includes(shell.packSource) && !shell.downloadUrl;
       const restSprite = getRest(shell);
       const idleSprite = getIdle(shell);
       const stripCls = idleSprite.is24FpsStrip
@@ -782,7 +980,6 @@ class WardrobeComponent {
                 ? 'sprite-strip-10fps'
                 : (idleSprite.is8FpsStrip ? 'sprite-strip-8fps' : '')));
 
-      const allLiveShells = this._getAllCompanions();
       const cleanDefaultTitle = formatCleanShellTitle(shell, allLiveShells);
       const cardTitleName = (this.app && this.app.cardStore && typeof this.app.cardStore.getCard === 'function')
         ? (this.app.cardStore.getCard(shell).isCustomized ? this.app.cardStore.getCard(shell).displayName : cleanDefaultTitle)
@@ -802,9 +999,9 @@ class WardrobeComponent {
           style="--shell-aura-color: ${signatureAura};"
         >
           <div class="card-top-bar card-top-badges">
-            <span class="card-shell-name" title="${shell.name}">
-              ${cardTitleName}
-            </span>
+            <button type="button" class="card-shell-name" title="${shell.name}" aria-pressed="${isActive}">
+              <span>${cardTitleName.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>
+            </button>
             ${isCardDeployed
               ? `<span class="card-deployed-pill" title="Deployed"><span class="card-deployed-dot"></span>Deployed</span>`
               : (!isInstalled
@@ -837,6 +1034,7 @@ class WardrobeComponent {
               <button
                 class="card-deploy-btn ${isCardDeployed ? 'deployed' : ''}${!isInstalled ? ' download-pack-btn' : ''}"
                 data-action-shell-id="${shell.id}"
+                aria-label="${isCardDeployed ? 'Recall' : isInstalled ? 'Deploy' : 'Download'} ${shell.shortName}"
                 type="button"
                 ${isDownloading ? 'disabled' : ''}
               >
@@ -850,12 +1048,18 @@ class WardrobeComponent {
           </div>
 
           <div class="card-footer-meta">
+            ${globalThis.Growth?.badge(shell) || ''}
             <span
               class="card-shell-stat"
-              title="${meta.downloadsExact} downloads · Released ${meta.exactDate}"
+              title="${localOnly ? 'Installed locally' : meta.downloadsExact + ' downloads'}"
             >
-              ${DOWNLOAD_ICON_SVG}<span>${meta.downloadsCompact}</span>
+              ${DOWNLOAD_ICON_SVG}<span>${localOnly ? 'Local' : meta.downloadsCompact}</span>
             </span>
+            <button class="card-info-btn" type="button" aria-label="Shell information" aria-expanded="false">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true" data-shell-icon="info">
+                <path fill-rule="evenodd" d="M10 1a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 1.7a7.3 7.3 0 1 1 0 14.6 7.3 7.3 0 0 1 0-14.6ZM9 9a1 1 0 0 1 2 0v5a1 1 0 0 1-2 0Zm1-4.5a1.18 1.18 0 1 1 0 2.36 1.18 1.18 0 0 1 0-2.36Z"/>
+              </svg>
+            </button>
             <button
               class="card-edit-btn"
               data-edit-shell-id="${shell.id}"
@@ -863,7 +1067,7 @@ class WardrobeComponent {
               title="Edit ${shell.shortName} Character Card"
               aria-label="Edit ${shell.shortName} Character Card"
             >
-              <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="pencil">
                 <path d="M12.085 6.5l5.415 5.415l-8.793 8.792a1 1 0 0 1 -.707 .293h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 .293 -.707zm5.406 -2.698a3.828 3.828 0 0 1 1.716 6.405l-.292 .293l-5.415 -5.415l.293 -.292a3.83 3.83 0 0 1 3.698 -.991"/>
               </svg>
             </button>
@@ -891,8 +1095,28 @@ class WardrobeComponent {
     }
 
     // Card click selects shell on pedestal
-    grid.querySelectorAll('.pastel-shell-card').forEach(card => {
+    grid.querySelectorAll('.pastel-shell-card').forEach((card, index) => {
+      const info = card.querySelector?.('.card-info-btn');
+      const shell = sorted[index];
+      if (info && shell) {
+        info.setAttribute('aria-label', 'About ' + shell.name);
+        info.addEventListener('pointerenter', e => {
+          if (e.pointerType !== 'touch') this._showInfo(info, shell);
+        });
+        info.addEventListener('focus', () => this._showInfo(info, shell));
+        info.addEventListener('click', e => {
+          e.stopPropagation();
+          if (this._infoButton === info && this._infoPinned) return this._closeInfo();
+          this._showInfo(info, shell);
+          this._infoPinned = true;
+        });
+        info.addEventListener('dblclick', e => e.stopPropagation());
+      }
+      if (focusId && card.dataset.shellId === focusId) {
+        card.querySelector(focusClass)?.focus({ preventScroll: true });
+      }
       card.addEventListener('click', (e) => {
+        if (e.target.closest('.growth-badge')) return this.app.shelldex.openLineage(shell.id);
         if (e.target.closest('.card-deploy-btn') || e.target.closest('.card-edit-btn')) return;
         const shellId = card.getAttribute('data-shell-id');
         if (this.app && typeof this.app.selectShell === 'function') {
@@ -901,7 +1125,7 @@ class WardrobeComponent {
       });
 
       card.addEventListener('dblclick', (e) => {
-        if (e.target.closest('.card-deploy-btn') || e.target.closest('.card-edit-btn')) return;
+        if (e.target.closest('.growth-badge, .card-deploy-btn, .card-edit-btn')) return;
         const shellId = card.getAttribute('data-shell-id');
         if (this.app && typeof this.app.openCharacterCard === 'function') {
           this.app.openCharacterCard(shellId);
@@ -955,6 +1179,6 @@ class WardrobeComponent {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { WardrobeComponent, CASING_VARIANTS, SORT_STATES, CATEGORY_FILTERS, DOWNLOAD_ICON_SVG, formatCleanShellTitle, resolveShellSignatureAura };
+  module.exports = { WardrobeComponent, shellInfoRows, CASING_VARIANTS, SORT_STATES, CATEGORY_FILTERS, DOWNLOAD_ICON_SVG, formatCleanShellTitle, resolveShellSignatureAura };
 }
 window.WardrobeComponent = WardrobeComponent;

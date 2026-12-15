@@ -3,6 +3,7 @@ package com.example.tinyavatar
 import android.content.Context
 import android.util.Log
 import com.example.ui.components.AvatarState
+import com.example.ui.components.CharacterAssets
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -229,7 +230,7 @@ class TinyAvatarAnimationPipeline(
         }
 
         fun isAntigravityWitchShell(shellId: String?): Boolean {
-            val norm = shellId?.trim()?.lowercase() ?: return false
+            val norm = CharacterAssets.playbackId(shellId?.trim()?.lowercase() ?: return false)
             return norm == "antigravity_witch_24fps_shimeji" || norm == "antigravity_witch_24fps" ||
                 norm == "antigravity_witch" || norm == "android_witch" || norm == "ag_witch"
         }
@@ -364,7 +365,7 @@ class TinyAvatarAnimationPipeline(
                 !isSustainedZeroTwoPlugsuitAction(actionName, shellId)
             ) return false
             val normAction = actionName?.trim()?.lowercase()
-            val normShell = shellId?.trim()?.lowercase()
+            val normShell = shellId?.trim()?.lowercase()?.let(CharacterAssets::playbackId)
             return normAction in TWENTY_FOUR_FRAME_CUSTOM_ACTIONS || normShell in TWENTY_FOUR_FPS_SHELL_IDS
         }
 
@@ -567,7 +568,7 @@ class TinyAvatarAnimationPipeline(
         get() = isChillAutoModeFlow.value
         set(value) { isChillAutoModeFlow.value = value }
 
-    val sizeScaleFlow = MutableStateFlow(0.50f)
+    val sizeScaleFlow = MutableStateFlow(com.ghostnshell.mobile.ShellSizing.DEFAULT)
     var sizeScale: Float
         get() = sizeScaleFlow.value
         set(value) { sizeScaleFlow.value = value }
@@ -1886,7 +1887,7 @@ class TinyAvatarAnimationPipeline(
     }
 
     internal fun getQuoteForState(state: AvatarState): String {
-        when (activeShellId) {
+        when (CharacterAssets.playbackId(activeShellId)) {
             "antigravity_ta_24fps_shimeji", "antigravity_ta_24fps" -> return when (state) {
                 AvatarState.IDLE -> listOf(
                     "🌌 Office hours are open at 24fps... d-don't stare at my overalls, focus on the code! 💗",

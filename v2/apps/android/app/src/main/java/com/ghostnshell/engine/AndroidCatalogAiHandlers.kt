@@ -1,5 +1,6 @@
 package com.ghostnshell.engine
 
+import com.ghostnshell.mobile.ShellSizing
 import java.io.File
 import kotlin.math.max
 
@@ -71,10 +72,10 @@ object AndroidCatalogAiHandlers {
         val q = params.str("query").trim().lowercase()
         val sortField = params.str("sort_field", "DownloadCount")
         val asc = params.str("sort_order", "Descending").lowercase().startsWith("asc")
-        val onlyAvailable = params["only_available"] == true
+        val onlyAvailable = params["available_only"] == true || params["only_available"] == true
         val baseCatalog = if (onlyAvailable) {
             rt.catalog.values.filter { s ->
-                ShellCatalogData.SHIPPED_CORE_18_IDS.contains(s.id) ||
+                ShellCatalogData.SHIPPED_CORE_18_IDS.contains(ShellCatalogData.normalizeShellId(s.id)) ||
                     rt.customShells.containsKey(s.id) ||
                     s.compiledSprites.isNotEmpty()
             }
@@ -94,7 +95,9 @@ object AndroidCatalogAiHandlers {
         }
         list = if (asc) list.sortedWith(cmp) else list.sortedWith(cmp.reversed())
         val totalCount = if (onlyAvailable) baseCatalog.size else rt.catalog.size
-        return linkedMapOf("total_catalog_count" to totalCount, "matched_count" to list.size, "shells" to list.map { it.toMap() })
+        return linkedMapOf("total_catalog_count" to totalCount, "matched_count" to list.size, "shells" to list.map {
+            it.toMap() + ("assets_available" to (rt.customShells.containsKey(it.id) || it.compiledSprites.isNotEmpty()))
+        })
     }
 
     fun handleGetShell(rt: AndroidHostRuntime, params: Map<String, Any?>): Map<String, Any?> {
@@ -304,10 +307,10 @@ object AndroidCatalogAiHandlers {
         val flatModels = ArrayList<Map<String, Any?>>()
         val provs = allProviders.map { p ->
             val hasKey = !keySnapshot[p].isNullOrBlank()
-            val pModels = if (hasKey || ep != null) {
+            val pModels = if ((force && hasKey) || ep != null) {
                 rt.aiBudget.fetchModelsForProvider(p, ep, forceRefresh = force)
             } else {
-                rt.aiBudget.curatedModels(p)
+                rt.aiBudget.knownModels(p)
             }
             if (hasKey) flatModels.addAll(pModels)
             synchronized(rt) {
@@ -324,7 +327,7 @@ object AndroidCatalogAiHandlers {
             allProviders.forEach { flatModels.addAll(rt.aiBudget.curatedModels(it)) }
         }
         return synchronized(rt) {
-            val activeProv = allProviders.firstOrNull { !rt.aiBudget.apiKeys[it].isNullOrBlank() } ?: "gemini"
+            val activeProv = rt.aiBudget.preferredProvider?.takeIf { !rt.aiBudget.apiKeys[it].isNullOrBlank() } ?: allProviders.firstOrNull { !rt.aiBudget.apiKeys[it].isNullOrBlank() } ?: "gemini"
             val activeModel = rt.aiBudget.selectedModels[activeProv] ?: "gemini-2.5-flash"
             val cap = rt.aiBudget.hardCapUsd
             val spend = rt.aiBudget.currentSpendUsd
@@ -358,6 +361,7 @@ object AndroidCatalogAiHandlers {
             rt.saveState()
             n
         }
+        if (params.bool("restore_only")) return mapOf("success" to true)
         val models = rt.aiBudget.fetchModelsForProvider(norm, params.optStr("endpoint_override"), forceRefresh = true)
         return synchronized(rt) {
             linkedMapOf("success" to true, "masked_key" to rt.aiBudget.getMaskedKey(norm), "models" to models)
@@ -542,9 +546,9 @@ object AndroidCatalogAiHandlers {
                 ?: params.optStr("user_name")?.trim()?.takeIf { it.isNotEmpty() }
                 ?: rt.cascade.userDisplayName.trim().ifEmpty { "Explorer" }
 
-            val attachedPreview = params.optStr("attached_image_base64")?.let { AiProviderHttpHelper.sanitizeBase64Payload(it, 131_072) }
+            val attachedPreview = params.optStr("attached_image_base64")?.let { it.takeIf { data -> data.length <= 131_072 }?.let { data -> AiProviderHttpHelper.sanitizeBase64Payload(data) } }
                 ?: (params.arr("images")?.firstOrNull() as? Map<*, *>)?.let { m ->
-                    (m["data_base64"] ?: m["base64"] ?: m["preview_base64"])?.toString()?.let { AiProviderHttpHelper.sanitizeBase64Payload(it, 131_072) }
+                    (m["data_base64"] ?: m["base64"] ?: m["preview_base64"])?.toString()?.let { it.takeIf { data -> data.length <= 131_072 }?.let { data -> AiProviderHttpHelper.sanitizeBase64Payload(data) } }
                 }
 
             if (msg.startsWith("/")) {
@@ -771,11 +775,7 @@ object AndroidCatalogAiHandlers {
                             }
                             "signature" -> rt.setAction(c.companionId, rec?.specialActionName ?: "Cheer", 3.5)
                             "size" -> {
-                                val nextScale = when {
-                                    c.sizeScale < 0.43f -> 0.50f
-                                    c.sizeScale < 0.62f -> 0.725f
-                                    else -> 0.375f
-                                }
+                                val nextScale = ShellSizing.presets[ShellSizing.nextIndex(c.sizeScale)]
                                 c.explicitSizeOverride = nextScale
                                 c.sizeScale = nextScale
                             }
@@ -916,6 +916,7 @@ object AndroidCatalogAiHandlers {
 
             val activeProv = explicitProv?.takeIf { epOverride != null || !rt.aiBudget.apiKeys[it].isNullOrBlank() }
                 ?: inferredOverrideProv?.takeIf { epOverride != null || !rt.aiBudget.apiKeys[it].isNullOrBlank() }
+                ?: rt.aiBudget.preferredProvider?.takeIf { !rt.aiBudget.apiKeys[it].isNullOrBlank() }
                 ?: listOf("gemini", "claude", "openrouter", "chatgpt").firstOrNull { !rt.aiBudget.apiKeys[it].isNullOrBlank() }
                 ?: explicitProv
                 ?: inferredOverrideProv
@@ -974,7 +975,7 @@ object AndroidCatalogAiHandlers {
                     "history" to historyMaps,
                 )
                 params["images"]?.let { qParams["images"] = it }
-                params.optBool("include_latest_visual")?.let { qParams["include_latest_visual"] = it }
+                qParams["include_latest_visual"] = params.optBool("include_latest_visual") ?: rawMsg.startsWith("/vision")
                 prep.epOverride?.let { qParams["endpoint_override"] = it }
                 val res = handleBudgetQuery(rt, qParams, priorHistory = prep.priorHistory, charName = prep.charName)
                 usedPaid = res.bool("used_paid_api")

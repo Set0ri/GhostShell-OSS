@@ -90,11 +90,11 @@ class SpriteAssetRenderer(private val context: Context) {
 
     fun loadPreviewBitmap(shellId: String): Bitmap? {
         val norm = ShellCatalogData.normalizeShellId(shellId)
-        loadStudioFrame(shellId, 0, maxDimPx = 128)?.let { return it }
+        loadStudioFrame(shellId, 0, maxDimPx = 384)?.let { return it }
         val dirs = candidateDirs(norm)
         for (dir in dirs) {
             for (name in listOf("preview.png", "idle.png", "shime1.png", "$dir.png")) {
-                loadAssetBitmap("characters/$dir/$name", maxDimPx = 128)?.let { return it }
+                loadAssetBitmap("characters/$dir/$name", maxDimPx = 384)?.let { return it }
             }
             for (stripPath in listOf("characters/$dir/sheets/idle_strip_part1.png", "characters/$dir/sheets/idle_strip.png", "characters/$dir/idle_strip.png")) {
                 val strip = loadStripBitmap(stripPath) ?: continue

@@ -687,6 +687,7 @@ struct ApiChatAttemptPlan {
 
 struct ChatExecutionPlan {
     cid: u32,
+    require_companion: bool,
     shell_id: String,
     char_name: String,
     macro_user: String,
@@ -735,6 +736,38 @@ fn prepare_chat_or_vision(
 ) -> Result<ChatExecutionPlan, Value> {
     let now_secs = HostRuntime::now_secs();
     let is_vision_ooda = method == "ai.vision_ooda";
+
+    // Capture sessions are bound to a live actor. Typed chat retains its
+    // normal @mention, auto-spawn and default-target behavior.
+    let require_companion = params.get("require_companion") == Some(&Value::Bool(true));
+    if require_companion {
+        let target = params
+            .get("companion_id")
+            .and_then(Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok());
+        if !target.is_some_and(|cid| rt.companion_shells.contains_key(&cid)) {
+            return Err(rpc_typed_err(
+                id,
+                RpcErrorCode::NotFound,
+                "Capture target is no longer present",
+            ));
+        }
+        let ambient = is_vision_ooda
+            && params
+                .get("message")
+                .and_then(Value::as_str)
+                .is_some_and(|s| s.starts_with("[OODA"));
+        if ambient
+            && (rt.engine.settings_store.cascade.do_not_disturb
+                || target.is_some_and(|cid| rt.engine.snoozed_companions.contains(&cid)))
+        {
+            return Err(rpc_typed_err(
+                id,
+                RpcErrorCode::Conflict,
+                "Observation paused",
+            ));
+        }
+    }
 
     // If `ai.vision_ooda` carries inline screenshot bytes, record into MultimodalHub immediately
     if is_vision_ooda {
@@ -811,7 +844,10 @@ fn prepare_chat_or_vision(
     // Parse optional `@<shell>` mention prefix (e.g. `@draco Hello!`)
     let mut mention_target: Option<String> = None;
     let mut effective_msg = raw_input_msg.to_string();
-    if let Some(after_at) = raw_input_msg.strip_prefix('@') {
+    if let Some(after_at) = raw_input_msg
+        .strip_prefix('@')
+        .filter(|_| !require_companion)
+    {
         let (tok, rest) = after_at
             .split_once(char::is_whitespace)
             .map(|(a, b)| (a.trim(), b.trim()))
@@ -1332,25 +1368,10 @@ fn prepare_chat_or_vision(
                     .and_then(infer_provider_from_model_id)
                     .filter(|&p| has_ep_override || rt.engine.ai_keys.has_key(p))
             })
-            .or_else(|| {
-                [
-                    AiProvider::Gemini,
-                    AiProvider::Claude,
-                    AiProvider::OpenRouter,
-                    AiProvider::ChatGpt,
-                ]
-                .into_iter()
-                .find(|&p| rt.engine.ai_keys.has_key(p))
-            })
+            .or_else(|| active_provider(rt))
             .or_else(|| has_ep_override.then_some(AiProvider::Gemini));
 
         if let Some(prov) = chosen_prov {
-            let default_model = match prov {
-                AiProvider::Gemini => "gemini-2.5-flash",
-                AiProvider::Claude => "claude-3-5-sonnet",
-                AiProvider::OpenRouter => "openrouter/auto",
-                AiProvider::ChatGpt => "gpt-4o-mini",
-            };
             let compatible_cascade_override =
                 cascade_model_override.filter(|ov| match infer_provider_from_model_id(ov) {
                     Some(inferred) => inferred == prov || prov == AiProvider::OpenRouter,
@@ -1359,7 +1380,7 @@ fn prepare_chat_or_vision(
             let raw_model = explicit_model_param
                 .or(compatible_cascade_override)
                 .or_else(|| rt.selected_models.get(prov.as_str()).cloned())
-                .unwrap_or_else(|| default_model.to_string());
+                .unwrap_or_else(|| default_model(prov).to_string());
             let model = rt.engine.ai_hub.resolve_alias(&raw_model);
             let hist_chars: usize = prior_history.iter().map(|(_, t)| t.len()).sum();
             let in_tok = ((system_prompt.len() + hist_chars + user_msg.len()) as u64 / 4).max(24)
@@ -1406,6 +1427,7 @@ fn prepare_chat_or_vision(
 
     Ok(ChatExecutionPlan {
         cid,
+        require_companion,
         shell_id,
         char_name,
         macro_user,
@@ -1588,6 +1610,12 @@ fn finalize_chat_or_vision(
             text
         }
     };
+
+    // Settle any completed provider work above, but never publish it to a
+    // different shell or recreate UI state for a removed actor.
+    if plan.require_companion && rt.companion_shells.get(&plan.cid) != Some(&plan.shell_id) {
+        return rpc_typed_err(id, RpcErrorCode::NotFound, "Capture target changed");
+    }
 
     let mut macro_ctx = HashMap::new();
     macro_ctx.insert("char", plan.char_name.as_str());
@@ -2240,18 +2268,43 @@ pub(crate) fn dispatch_provider_usage_unlocked(
     )
 }
 
-pub(crate) fn dispatch_get_hub_state_unlocked(
-    id: Value,
+const PROVIDERS: [AiProvider; 4] = [
+    AiProvider::Gemini,
+    AiProvider::Claude,
+    AiProvider::OpenRouter,
+    AiProvider::ChatGpt,
+];
+
+fn default_model(provider: AiProvider) -> &'static str {
+    match provider {
+        AiProvider::Gemini => "gemini-2.5-flash",
+        AiProvider::Claude => "claude-3-5-sonnet",
+        AiProvider::OpenRouter => "openrouter/auto",
+        AiProvider::ChatGpt => "gpt-4o-mini",
+    }
+}
+
+fn active_provider(rt: &HostRuntime) -> Option<AiProvider> {
+    rt.preferred_provider
+        .as_deref()
+        .and_then(AiProvider::from_str_loose)
+        .into_iter()
+        .chain(PROVIDERS)
+        .find(|&p| rt.engine.ai_keys.has_key(p))
+}
+
+type ProviderCatalog = (
+    AiProvider,
+    bool,
+    Option<String>,
+    Vec<ghostnshell_ai::ModelInfo>,
+);
+
+fn fetch_catalog(
     params: &Value,
-    runtime: &Arc<Mutex<HostRuntime>>,
-) -> Value {
-    let (ai_hub, ai_keys) = {
-        let guard = runtime.lock();
-        (
-            Arc::clone(&guard.engine.ai_hub),
-            Arc::clone(&guard.engine.ai_keys),
-        )
-    };
+    ai_hub: &ghostnshell_ai::DynamicAiModelHub,
+    ai_keys: &ghostnshell_ai::KeyStorage,
+) -> Vec<ProviderCatalog> {
     let live_refresh = params
         .get("live_refresh")
         .or_else(|| params.get("force_refresh"))
@@ -2262,24 +2315,13 @@ pub(crate) fn dispatch_get_hub_state_unlocked(
     }
     let ep_override = params.get("endpoint_override").and_then(|v| v.as_str());
     let now_u64 = HostRuntime::now_secs() as u64;
-    let providers = [
-        AiProvider::Gemini,
-        AiProvider::Claude,
-        AiProvider::OpenRouter,
-        AiProvider::ChatGpt,
-    ];
-    let mut fetched: Vec<(
-        AiProvider,
-        bool,
-        Option<String>,
-        Vec<ghostnshell_ai::ModelInfo>,
-    )> = Vec::with_capacity(4);
-    for p in providers {
+    let mut fetched = Vec::with_capacity(PROVIDERS.len());
+    for p in PROVIDERS {
         let has_key = ai_keys.has_key(p);
         let masked = ai_keys.get_masked_key(p);
         let models = if has_key {
             ai_hub
-                .fetch_models_for_provider_with_endpoint(p, &ai_keys, now_u64, ep_override)
+                .fetch_models_for_provider_with_endpoint(p, ai_keys, now_u64, ep_override)
                 .unwrap_or_default()
         } else {
             Vec::new()
@@ -2287,21 +2329,23 @@ pub(crate) fn dispatch_get_hub_state_unlocked(
         fetched.push((p, has_key, masked, models));
     }
 
-    let mut guard = runtime.lock();
+    fetched
+}
+
+fn hub_state(id: Value, guard: &mut HostRuntime, fetched: Vec<ProviderCatalog>) -> Value {
     let mut provider_states = Vec::with_capacity(4);
     let mut all_models = Vec::new();
-    let mut active_provider: Option<&'static str> = None;
+
     for (p, has_key, masked, models) in fetched {
-        if has_key && active_provider.is_none() {
-            active_provider = Some(p.as_str());
-        }
-        sync_discovered_model_rates(&mut guard, &models);
-        all_models.extend(models.clone());
+        sync_discovered_model_rates(guard, &models);
+
+        all_models.extend(models.iter().cloned());
         provider_states.push(json!({
             "provider": p.as_str(),
             "has_key": has_key,
             "masked_key": masked,
             "selected_model": guard.selected_models.get(p.as_str()).cloned(),
+            "default_model": default_model(p),
             "models": models,
         }));
     }
@@ -2316,7 +2360,7 @@ pub(crate) fn dispatch_get_hub_state_unlocked(
         json!({
             "providers": provider_states,
             "models": all_models,
-            "active_provider": active_provider.unwrap_or("gemini"),
+            "active_provider": active_provider(guard).unwrap_or(AiProvider::Gemini).as_str(),
             "antigravity_controller": {
                 "enabled": guard.agy_controller_enabled,
                 "autonomous_opt_in": guard.engine.inbound_mcp.is_autonomous_opt_in(),
@@ -2334,6 +2378,23 @@ pub(crate) fn dispatch_get_hub_state_unlocked(
             "gemma_status": guard.engine.get_gemma_status(),
         }),
     )
+}
+
+pub(crate) fn dispatch_get_hub_state_unlocked(
+    id: Value,
+    params: &Value,
+    runtime: &Arc<Mutex<HostRuntime>>,
+) -> Value {
+    let (ai_hub, ai_keys) = {
+        let guard = runtime.lock();
+        (
+            Arc::clone(&guard.engine.ai_hub),
+            Arc::clone(&guard.engine.ai_keys),
+        )
+    };
+    // Network reads finish before reacquiring the runtime lock.
+    let fetched = fetch_catalog(params, &ai_hub, &ai_keys);
+    hub_state(id, &mut runtime.lock(), fetched)
 }
 
 pub(crate) fn dispatch_list_models_unlocked(
@@ -2415,6 +2476,51 @@ pub(crate) fn dispatch_list_models_unlocked(
     )
 }
 
+fn save_error(id: Value) -> Value {
+    rpc_typed_err(
+        id,
+        RpcErrorCode::InternalError,
+        "Could not save provider settings",
+    )
+}
+
+// Called under the runtime lock, before any model discovery or cache changes.
+fn update_provider_key(
+    rt: &mut HostRuntime,
+    id: &Value,
+    provider: &str,
+    key: &str,
+) -> Result<(AiProvider, bool), Value> {
+    let Some(p) = AiProvider::from_str_loose(provider) else {
+        return Err(rpc_typed_err(
+            id.clone(),
+            RpcErrorCode::InvalidParams,
+            "unknown provider",
+        ));
+    };
+    let old_key = rt.engine.ai_keys.get_key(p);
+    let preferred = rt.preferred_provider.clone();
+    if key.trim().is_empty() {
+        rt.engine.ai_keys.remove_key(p);
+        if rt.preferred_provider.as_deref() == Some(p.as_str()) {
+            rt.preferred_provider = None;
+        }
+    } else {
+        rt.engine.ai_keys.set_key(p, key);
+    }
+    let persisted = rt.write_host_state().map_err(|_| {
+        rt.preferred_provider = preferred;
+        if let Some(old) = old_key {
+            rt.engine.ai_keys.set_key(p, &old);
+        } else {
+            rt.engine.ai_keys.remove_key(p);
+        }
+        save_error(id.clone())
+    })?;
+    rt.engine.ai_hub.invalidate_cache(Some(p));
+    Ok((p, persisted))
+}
+
 pub(crate) fn dispatch_set_key_unlocked(
     id: Value,
     params: &Value,
@@ -2433,18 +2539,17 @@ pub(crate) fn dispatch_set_key_unlocked(
         return handle_method_mut(id, "ai.set_key", params, &mut guard);
     }
 
-    let (ai_hub, ai_keys, prov_enum) = {
+    let (ai_hub, ai_keys, prov_enum, persisted) = {
         let mut guard = runtime.lock();
-        if let Err(e) = guard.engine.set_api_key(provider, key) {
-            return rpc_typed_err(id, RpcErrorCode::InvalidParams, e);
-        }
-        let p = AiProvider::from_str_loose(provider).unwrap();
-        guard.engine.ai_hub.invalidate_cache(Some(p));
-        guard.save_persisted_state();
+        let (p, persisted) = match update_provider_key(&mut guard, &id, provider, key) {
+            Ok(result) => result,
+            Err(error) => return error,
+        };
         (
             Arc::clone(&guard.engine.ai_hub),
             Arc::clone(&guard.engine.ai_keys),
             p,
+            persisted,
         )
     };
 
@@ -2455,12 +2560,19 @@ pub(crate) fn dispatch_set_key_unlocked(
         .unwrap_or_default();
 
     let mut guard = runtime.lock();
+    if guard.engine.ai_keys.get_key(prov_enum).as_deref() != Some(key.trim()) {
+        return rpc_typed_err(
+            id,
+            RpcErrorCode::Conflict,
+            "Provider settings changed during discovery",
+        );
+    }
     sync_discovered_model_rates(&mut guard, &models);
-    guard.save_persisted_state();
     rpc_ok(
         id,
         json!({
             "success": true,
+            "persisted": persisted,
             "masked_key": guard.engine.ai_keys.get_masked_key(prov_enum),
             "models": models,
         }),
@@ -2482,83 +2594,8 @@ impl HostRuntime {
             // View 3: AI Backend Hub, Talk Bar & Atomic Hard USD Budget Mode
             // =====================================================================
             "ai.get_hub_state" => {
-                let providers = [
-                    AiProvider::Gemini,
-                    AiProvider::Claude,
-                    AiProvider::OpenRouter,
-                    AiProvider::ChatGpt,
-                ];
-                let live_refresh = params
-                    .get("live_refresh")
-                    .or_else(|| params.get("force_refresh"))
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(false);
-                if live_refresh {
-                    rt.engine.ai_hub.invalidate_cache(None);
-                }
-                let ep_override = params.get("endpoint_override").and_then(|v| v.as_str());
-                let mut provider_states = Vec::new();
-                let mut all_models = Vec::new();
-                let mut active_provider: Option<&'static str> = None;
-                for p in providers {
-                    let has_key = rt.engine.ai_keys.has_key(p);
-                    if has_key && active_provider.is_none() {
-                        active_provider = Some(p.as_str());
-                    }
-                    let masked = rt.engine.ai_keys.get_masked_key(p);
-                    let models = if has_key {
-                        rt.engine
-                            .ai_hub
-                            .fetch_models_for_provider_with_endpoint(
-                                p,
-                                &rt.engine.ai_keys,
-                                now_secs as u64,
-                                ep_override,
-                            )
-                            .unwrap_or_default()
-                    } else {
-                        Vec::new()
-                    };
-                    sync_discovered_model_rates(rt, &models);
-                    all_models.extend(models.clone());
-                    provider_states.push(json!({
-                        "provider": p.as_str(),
-                        "has_key": has_key,
-                        "masked_key": masked,
-                        "selected_model": rt.selected_models.get(p.as_str()).cloned(),
-                        "models": models,
-                    }));
-                }
-
-                let cap = rt.engine.budget_engine.hard_cap_usd();
-                let spend = rt.engine.budget_engine.current_spend_usd();
-                let reserved = rt.engine.budget_engine.total_reserved_usd();
-                let remaining = rt.engine.budget_engine.remaining_budget_usd();
-                let fallbacks = rt.engine.budget_engine.fallback_invocations();
-
-                rpc_ok(
-                    id,
-                    json!({
-                        "providers": provider_states,
-                        "models": all_models,
-                        "active_provider": active_provider.unwrap_or("gemini"),
-                        "antigravity_controller": {
-                            "enabled": rt.agy_controller_enabled,
-                            "autonomous_opt_in": rt.engine.inbound_mcp.is_autonomous_opt_in(),
-                            "lease_hierarchy": "Autonomous < Scheduled < Antigravity(TTL) < UserGrab",
-                            "bridge_plugin": ".agents/plugins/ghostnshell-agy-bridge"
-                        },
-                        "budget": {
-                            "hard_cap_usd": cap,
-                            "current_spend_usd": spend,
-                            "reserved_usd": reserved,
-                            "remaining_usd": remaining,
-                            "utilization_ratio": if cap > 0.0 { ((spend + reserved) / cap).clamp(0.0, 1.0) } else { 1.0 },
-                            "fallback_invocations": fallbacks,
-                        },
-                        "gemma_status": rt.engine.get_gemma_status(),
-                    }),
-                )
+                let fetched = fetch_catalog(params, &rt.engine.ai_hub, &rt.engine.ai_keys);
+                hub_state(id, rt, fetched)
             }
 
             "ai.list_models" => {
@@ -2658,42 +2695,39 @@ impl HostRuntime {
                     .or_else(|| params.get("api_key"))
                     .and_then(|v| v.as_str())
                     .unwrap_or("");
+                let (p, persisted) = match update_provider_key(rt, &id, provider, key) {
+                    Ok(result) => result,
+                    Err(error) => return Some(error),
+                };
                 if key.trim().is_empty() {
-                    if let Some(p) = AiProvider::from_str_loose(provider) {
-                        rt.engine.ai_keys.remove_key(p);
-                        rt.engine.ai_hub.invalidate_cache(Some(p));
-                    }
-                    rt.save_persisted_state();
-                    return Some(rpc_ok(id, json!({ "success": true, "removed": true })));
+                    return Some(rpc_ok(
+                        id,
+                        json!({
+                            "success": true, "removed": true, "persisted": persisted
+                        }),
+                    ));
                 }
                 let ep_override = params.get("endpoint_override").and_then(|v| v.as_str());
-                match rt.engine.set_api_key(provider, key) {
-                    Ok(()) => {
-                        let p = AiProvider::from_str_loose(provider).unwrap();
-                        rt.engine.ai_hub.invalidate_cache(Some(p));
-                        let models = rt
-                            .engine
-                            .ai_hub
-                            .fetch_models_for_provider_with_endpoint(
-                                p,
-                                &rt.engine.ai_keys,
-                                now_secs as u64,
-                                ep_override,
-                            )
-                            .unwrap_or_default();
-                        sync_discovered_model_rates(rt, &models);
-                        rt.save_persisted_state();
-                        rpc_ok(
-                            id,
-                            json!({
-                                "success": true,
-                                "masked_key": rt.engine.ai_keys.get_masked_key(p),
-                                "models": models,
-                            }),
-                        )
-                    }
-                    Err(e) => rpc_typed_err(id, RpcErrorCode::InvalidParams, e),
-                }
+                let models = rt
+                    .engine
+                    .ai_hub
+                    .fetch_models_for_provider_with_endpoint(
+                        p,
+                        &rt.engine.ai_keys,
+                        now_secs as u64,
+                        ep_override,
+                    )
+                    .unwrap_or_default();
+                sync_discovered_model_rates(rt, &models);
+                rpc_ok(
+                    id,
+                    json!({
+                        "success": true,
+                        "persisted": persisted,
+                        "masked_key": rt.engine.ai_keys.get_masked_key(p),
+                        "models": models,
+                    }),
+                )
             }
 
             "ai.select_model" => {
@@ -2711,12 +2745,46 @@ impl HostRuntime {
                         "model required",
                     ));
                 };
-                rt.selected_models
-                    .insert(provider.to_lowercase(), model.to_string());
-                rt.save_persisted_state();
+                let previous_provider = rt.preferred_provider.clone();
+                // Existing callers can keep configuring models independently.
+                // Only explicit requests change the default chat provider.
+                if params.get("make_active").and_then(Value::as_bool) == Some(true) {
+                    let Some(p) = AiProvider::from_str_loose(provider) else {
+                        return Some(rpc_typed_err(
+                            id,
+                            RpcErrorCode::InvalidParams,
+                            "unknown provider",
+                        ));
+                    };
+                    if model.trim().is_empty() || !rt.engine.ai_keys.has_key(p) {
+                        return Some(rpc_typed_err(
+                            id,
+                            RpcErrorCode::InvalidParams,
+                            "configure a key and select a model first",
+                        ));
+                    }
+                    rt.preferred_provider = Some(p.as_str().to_string());
+                }
+                let provider_id = AiProvider::from_str_loose(provider)
+                    .map(|p| p.as_str().to_string())
+                    .unwrap_or_else(|| provider.to_lowercase());
+                let previous = rt
+                    .selected_models
+                    .insert(provider_id.clone(), model.to_string());
+                let Ok(persisted) = rt.write_host_state() else {
+                    rt.preferred_provider = previous_provider;
+                    if let Some(old) = previous {
+                        rt.selected_models.insert(provider_id, old);
+                    } else {
+                        rt.selected_models.remove(&provider_id);
+                    }
+                    return Some(save_error(id.clone()));
+                };
                 rpc_ok(
                     id,
-                    json!({ "success": true, "provider": provider, "model": model }),
+                    json!({
+                        "success": true, "provider": provider, "model": model, "persisted": persisted
+                    }),
                 )
             }
 
@@ -2838,37 +2906,34 @@ impl HostRuntime {
                     .unwrap_or(2048);
 
                 let rate_nano_per_m = 150_000_000u64;
-                let max_cost_nano = match ghostnshell_ai::div_ceil_nano_usd(max_tokens, rate_nano_per_m) {
-                    Ok(cost) => cost,
-                    Err(e) => {
-                        return Some(rpc_typed_err(
-                            id,
-                            RpcErrorCode::InvalidParams,
-                            format!("Overflow in token budget calculation: {}", e),
-                        ));
-                    }
-                };
+                let max_cost_nano =
+                    match ghostnshell_ai::div_ceil_nano_usd(max_tokens, rate_nano_per_m) {
+                        Ok(cost) => cost,
+                        Err(e) => {
+                            return Some(rpc_typed_err(
+                                id,
+                                RpcErrorCode::InvalidParams,
+                                format!("Overflow in token budget calculation: {}", e),
+                            ));
+                        }
+                    };
 
                 match rt.engine.budget_engine.reserve_nano(session, max_cost_nano) {
-                    Ok(res_id) => {
-                        rpc_ok(
-                            id,
-                            json!({
-                                "reservation_id": res_id.to_string(),
-                                "session": session,
-                                "max_tokens": max_tokens,
-                                "reserved_nano": max_cost_nano,
-                                "status": "active",
-                            }),
-                        )
-                    }
-                    Err(e) => {
-                        rpc_typed_err(
-                            id,
-                            RpcErrorCode::InvalidRequest,
-                            format!("Budget reservation failed: {}", e),
-                        )
-                    }
+                    Ok(res_id) => rpc_ok(
+                        id,
+                        json!({
+                            "reservation_id": res_id.to_string(),
+                            "session": session,
+                            "max_tokens": max_tokens,
+                            "reserved_nano": max_cost_nano,
+                            "status": "active",
+                        }),
+                    ),
+                    Err(e) => rpc_typed_err(
+                        id,
+                        RpcErrorCode::InvalidRequest,
+                        format!("Budget reservation failed: {}", e),
+                    ),
                 }
             }
 
@@ -2904,18 +2969,23 @@ impl HostRuntime {
 
                 let res_id = ghostnshell_ai::ReservationId(res_num);
                 let rate_nano_per_m = 150_000_000u64;
-                let actual_cost_nano = match ghostnshell_ai::div_ceil_nano_usd(actual_tokens, rate_nano_per_m) {
-                    Ok(cost) => cost,
-                    Err(e) => {
-                        return Some(rpc_typed_err(
-                            id,
-                            RpcErrorCode::InvalidParams,
-                            format!("Overflow in actual token cost calculation: {}", e),
-                        ));
-                    }
-                };
+                let actual_cost_nano =
+                    match ghostnshell_ai::div_ceil_nano_usd(actual_tokens, rate_nano_per_m) {
+                        Ok(cost) => cost,
+                        Err(e) => {
+                            return Some(rpc_typed_err(
+                                id,
+                                RpcErrorCode::InvalidParams,
+                                format!("Overflow in actual token cost calculation: {}", e),
+                            ));
+                        }
+                    };
 
-                match rt.engine.budget_engine.commit_nano(res_id, actual_cost_nano) {
+                match rt
+                    .engine
+                    .budget_engine
+                    .commit_nano(res_id, actual_cost_nano)
+                {
                     Ok(()) => {
                         rt.save_persisted_state();
 
@@ -2929,13 +2999,11 @@ impl HostRuntime {
                             }),
                         )
                     }
-                    Err(e) => {
-                        rpc_typed_err(
-                            id,
-                            RpcErrorCode::InvalidRequest,
-                            format!("Budget commit failed: {}", e),
-                        )
-                    }
+                    Err(e) => rpc_typed_err(
+                        id,
+                        RpcErrorCode::InvalidRequest,
+                        format!("Budget commit failed: {}", e),
+                    ),
                 }
             }
 
@@ -3042,4 +3110,32 @@ impl HostRuntime {
         };
         Some(resp)
     }
+}
+
+#[cfg(test)]
+#[test]
+fn preferred_provider_requires_a_key_and_preserves_model_only_configuration() {
+    let mut rt = HostRuntime::with_data_dir(800, 600, false, None, None);
+    let select = |rt: &mut HostRuntime, make_active| {
+        let params = json!({"provider":"claude", "model":"test-model", "make_active":make_active});
+        handle_method_mut(json!(1), "ai.select_model", &params, rt)
+    };
+    assert!(select(&mut rt, true).get("error").is_some());
+    assert_eq!(active_provider(&rt), None);
+    for provider in [AiProvider::Gemini, AiProvider::Claude] {
+        rt.engine.ai_keys.set_key(provider, "test-placeholder");
+    }
+    select(&mut rt, false);
+    assert_eq!(active_provider(&rt), Some(AiProvider::Gemini));
+    select(&mut rt, true);
+    assert_eq!(active_provider(&rt), Some(AiProvider::Claude));
+    handle_method_mut(
+        json!(2),
+        "ai.set_key",
+        &json!({"provider":"claude", "key":""}),
+        &mut rt,
+    );
+    assert_eq!(rt.preferred_provider, None);
+    assert_eq!(active_provider(&rt), Some(AiProvider::Gemini));
+    assert_eq!(rt.selected_models["claude"], "test-model");
 }

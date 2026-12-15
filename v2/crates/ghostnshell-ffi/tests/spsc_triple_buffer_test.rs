@@ -103,7 +103,10 @@ fn test_coupled_atomic_word_bitmasks_and_protocol() {
 
     // Step 3: Consumer begins snapshot read
     let active_idx = pool.begin_snapshot_read(&mut consumer_idx);
-    assert_eq!(active_idx, 0, "Consumer must acquire freshest frame (buffer 0)");
+    assert_eq!(
+        active_idx, 0,
+        "Consumer must acquire freshest frame (buffer 0)"
+    );
     assert_eq!(consumer_idx, 0);
     // Shared state now holds consumer's previous buffer (2), dirty bit cleared
     assert_eq!(pool.shared_state.load(Ordering::Acquire), 2);
@@ -155,7 +158,8 @@ fn test_lock_free_concurrency_exclusion_1000_iterations() {
             let active = pool.begin_snapshot_read(&mut consumer_idx);
             assert_eq!(active, consumer_idx);
 
-            let shared_after = (pool.shared_state.load(Ordering::Acquire) & BUFFER_INDEX_MASK) as usize;
+            let shared_after =
+                (pool.shared_state.load(Ordering::Acquire) & BUFFER_INDEX_MASK) as usize;
             assert_ne!(
                 producer_idx, consumer_idx,
                 "Mutual exclusion failed after consumer read at iteration {}",
@@ -220,9 +224,11 @@ fn test_lock_free_concurrency_exclusion_1000_iterations() {
                         snap.current_frame, snap.total_frames
                     );
                     assert_eq!(
-                        snap.x * 2.0, snap.y,
+                        snap.x * 2.0,
+                        snap.y,
                         "Torn read detected: y {} != x * 2 ({})",
-                        snap.y, snap.x * 2.0
+                        snap.y,
+                        snap.x * 2.0
                     );
                 }
             }
@@ -237,7 +243,10 @@ fn test_lock_free_concurrency_exclusion_1000_iterations() {
 
     producer_thread.join().expect("Producer panicked");
     let total_reads = consumer_thread.join().expect("Consumer panicked");
-    assert!(total_reads >= 100, "Verified at least 100 concurrent frames");
+    assert!(
+        total_reads >= 100,
+        "Verified at least 100 concurrent frames"
+    );
 }
 
 #[test]
@@ -262,7 +271,10 @@ fn test_poisoned_teardown_safety() {
     );
 
     // Verify buffer pool remains valid and queryable even when engine is poisoned
-    assert_eq!(engine.buffer_pool.shared_state.load(Ordering::Acquire) & DIRTY_FLAG, DIRTY_FLAG);
+    assert_eq!(
+        engine.buffer_pool.shared_state.load(Ordering::Acquire) & DIRTY_FLAG,
+        DIRTY_FLAG
+    );
 }
 
 #[test]
@@ -275,13 +287,22 @@ fn test_generational_handle_aba_rejection_and_teardown_retention() {
     let h1 = register_handle_for_test(HostRuntime::new(1080, 1920, false));
     assert!(h1 > 0);
     assert!(lookup_handle(h1).is_some());
-    assert!(destroy_handle_safe(h1), "unleased teardown should release cleanly");
-    assert!(lookup_handle(h1).is_none(), "retired handle must fail lookup");
+    assert!(
+        destroy_handle_safe(h1),
+        "unleased teardown should release cleanly"
+    );
+    assert!(
+        lookup_handle(h1).is_none(),
+        "retired handle must fail lookup"
+    );
 
     // Re-registering may reuse the free slot, but generation MUST advance (no ABA).
     let h2 = register_handle_for_test(HostRuntime::new(1080, 1920, false));
     assert_ne!(h1, h2);
-    assert!(lookup_handle(h1).is_none(), "stale generational handle must still fail lookup");
+    assert!(
+        lookup_handle(h1).is_none(),
+        "stale generational handle must still fail lookup"
+    );
     assert!(lookup_handle(h2).is_some());
 
     // Dangling lease teardown must poison, stop producer, and retain memory safely.
@@ -315,7 +336,10 @@ fn test_lease_acquire_guard_poison_before_release_and_nested_faults() {
     assert!(!consumer.is_poisoned());
 
     assert_eq!(consumer.begin_read(11), -1, "nested begin_read must fail");
-    assert!(consumer.is_poisoned(), "nested begin_read must poison channel");
+    assert!(
+        consumer.is_poisoned(),
+        "nested begin_read must poison channel"
+    );
     assert!(
         consumer.is_leased(),
         "nested failure must NOT clear outer thread's active lease"
@@ -335,7 +359,10 @@ fn test_lease_acquire_guard_poison_before_release_and_nested_faults() {
     let slot_fail = consumer2.begin_read_with_check(22, || false);
     assert_eq!(slot_fail, -1);
     assert!(consumer2.is_poisoned(), "guard Drop must set poisoned");
-    assert!(!consumer2.is_leased(), "guard Drop must release consumer_leased");
+    assert!(
+        !consumer2.is_leased(),
+        "guard Drop must release consumer_leased"
+    );
     assert_eq!(consumer2.begin_read(22), -1);
 
     // 3. Cross-thread consumer affinity violation poisons channel cleanly

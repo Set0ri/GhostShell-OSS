@@ -170,6 +170,7 @@ export function computeRgbaRegionHash(rgbaData, width, height, maskRect = null) 
 export class TrueAiOodaController {
   constructor({ onStateChange, isCompanionSnoozed } = {}) {
     this.enabled = false;
+    this.observationGeneration = 0;
     this.intervalMs = 15000;
     this.lastHash = null;
     this.lastWorkspaceContext = '';
@@ -208,13 +209,23 @@ export class TrueAiOodaController {
   }
 
   setTargetCompanion(companionId) {
-    if (Number.isFinite(Number(companionId)) && Number(companionId) > 0) {
-      this.targetCompanionId = Number(companionId);
-    }
+    const id = Number(companionId);
+    if (!Number.isFinite(id) || id === this.targetCompanionId || id < 0) return;
+    this.targetCompanionId = id;
+    this.cancelObservation();
+  }
+
+  cancelObservation() {
+    this.observationGeneration++;
+    this.lastHash = null;
+    this.lastWorkspaceContext = '';
+    if (this.enabled) this.scheduleNext(this.intervalMs);
   }
 
   setEnabled(flag) {
+    this.observationGeneration++;
     this.enabled = Boolean(flag);
+    if (!this.enabled) globalThis.window?.ghostHost?.setSensoryConsent?.('observe', false);
     if (this.enabled) {
       this.attachActivityListeners();
       this.recordUserActivity();
@@ -237,7 +248,10 @@ export class TrueAiOodaController {
     const clamped = Math.max(OODA_MIN_INTERVAL_MS, Math.min(maxCap, Math.round(delayMs)));
     this.intervalMs = clamped;
     this.timer = setTimeout(() => {
-      this.stepCycle().catch(() => {});
+      this.timer = null;
+      this.stepCycle().catch(() => {
+        if (!this.timer) this.scheduleNext(this.intervalMs);
+      });
     }, clamped);
   }
 
@@ -246,23 +260,33 @@ export class TrueAiOodaController {
    * Accepts optional `injectedObservation` for deterministic smoke testing.
    */
   async stepCycle(injectedObservation = null, nowMs = Date.now()) {
+    const target = this.targetCompanionId;
+    const generation = ++this.observationGeneration;
+    const cancelled = () => generation !== this.observationGeneration || this.isCompanionSnoozed?.(target);
+    const skip = (reason) => {
+      if (generation === this.observationGeneration) this.scheduleNext(this.intervalMs);
+      return { skipped: reason, intervalMs: this.intervalMs };
+    };
+    if (!target) return skip('companion_missing');
     if (!this._lastAutonomousSentByComp) {
       this._lastAutonomousSentByComp = new Map();
     }
-    if (typeof this.isCompanionSnoozed === 'function' && this.isCompanionSnoozed(this.targetCompanionId)) {
+    if (typeof this.isCompanionSnoozed === 'function' && this.isCompanionSnoozed(target)) {
       if (this.enabled) this.scheduleNext(this.intervalMs);
       return { skipped: 'companion_snoozed', intervalMs: this.intervalMs };
     }
     let targetIgnoredCount = 0;
     try {
       const snaps = await callRpc('engine.get_snapshots', {});
+      if (cancelled()) return skip('cancelled');
       if (snaps?.do_not_disturb) {
         if (this.enabled) this.scheduleNext(this.intervalMs);
         return { skipped: 'do_not_disturb', intervalMs: this.intervalMs };
       }
       const targetComp = (snaps?.companions || []).find(
-        (c) => Number(c.id ?? c.companion_id) === Number(this.targetCompanionId)
+        (c) => Number(c.id ?? c.companion_id) === Number(target)
       );
+      if (Array.isArray(snaps?.companions) && !targetComp) return skip('companion_missing');
       if (targetComp?.is_snoozed) {
         if (this.enabled) this.scheduleNext(this.intervalMs);
         return { skipped: 'companion_snoozed', intervalMs: this.intervalMs };
@@ -272,9 +296,11 @@ export class TrueAiOodaController {
         Number(targetComp?.unread_count || 0)
       );
       if (targetIgnoredCount === 0) {
-        this._lastAutonomousSentByComp.delete(this.targetCompanionId);
+        this._lastAutonomousSentByComp.delete(target);
       }
-    } catch (_) {}
+    } catch (_) {
+      return skip('snapshot_unavailable');
+    }
 
     const idleMs = nowMs - this.lastActivityAt;
     if (idleMs >= OODA_AFK_DORMANT_MS) {
@@ -287,6 +313,7 @@ export class TrueAiOodaController {
     this.isAfkDormant = false;
 
     const obs = injectedObservation || (await captureDesktopScreenshot());
+    if (cancelled()) return skip('cancelled');
     const perceptualHash = obs ? (obs.perceptual_hash || obs.regionsHash || null) : null;
     if (!obs || !obs.ok || !perceptualHash) {
       this.intervalMs = Math.min(OODA_MAX_INTERVAL_MS, Math.round(this.intervalMs * 1.5));
@@ -313,8 +340,8 @@ export class TrueAiOodaController {
 
     if (targetIgnoredCount >= 2) {
       const cooldownMs = computeIgnoredOodaCooldownMs(targetIgnoredCount, 25000);
-      const lastSentAt = this._lastAutonomousSentByComp.get(this.targetCompanionId) || nowMs;
-      this._lastAutonomousSentByComp.set(this.targetCompanionId, lastSentAt);
+      const lastSentAt = this._lastAutonomousSentByComp.get(target) || nowMs;
+      this._lastAutonomousSentByComp.set(target, lastSentAt);
       const elapsedSinceLast = nowMs - lastSentAt;
       if (elapsedSinceLast < cooldownMs) {
         const remainingMs = Math.max(OODA_MIN_INTERVAL_MS, cooldownMs - elapsedSinceLast);
@@ -322,8 +349,6 @@ export class TrueAiOodaController {
         return { skipped: 'ignored_shell_backoff', ignoredCount: targetIgnoredCount, intervalMs: this.intervalMs };
       }
     }
-
-    this.lastHash = perceptualHash;
 
     this.intervalMs = Math.max(OODA_MIN_INTERVAL_MS, Math.round(this.intervalMs * 0.65));
     const bytesLen = Number(obs.bytes_len ?? obs.byteSize ?? 0);
@@ -336,15 +361,18 @@ export class TrueAiOodaController {
       bytes_len: bytesLen,
       base64_jpeg: b64,
     });
+    if (cancelled()) return skip('cancelled');
     const ctxSuffix = workspaceCtx ? ` · ${workspaceCtx}` : '';
     const chatRes = await callRpc('ai.vision_ooda', {
-      companion_id: this.targetCompanionId,
+      companion_id: target, require_companion: true,
       message: `[OODA Workspace Shift hash=${String(perceptualHash).slice(0, 8)}${ctxSuffix}] Offer a brief in-character observation.`,
       images: b64 ? [{ mime_type: 'image/jpeg', data_base64: b64 }] : undefined,
     });
+    if (cancelled()) return skip('cancelled');
+    this.lastHash = perceptualHash;
     this.observationsSent += 1;
     if (this._lastAutonomousSentByComp) {
-      this._lastAutonomousSentByComp.set(this.targetCompanionId, nowMs);
+      this._lastAutonomousSentByComp.set(target, nowMs);
     }
     const postIgnoredCount = targetIgnoredCount + 1;
     const nextIntervalMs = postIgnoredCount >= 2
@@ -391,6 +419,7 @@ export class MultimodalSensoryController {
     this._pcmSampleRate = 48000;
     this._micAutoStopTimer = null;
     this._stoppingPcm = false;
+    this.sessions = new Map();
     this.lastTranscript = '';
     this.pendingAttachment = null;
     this.liveShareActive = false;
@@ -406,10 +435,61 @@ export class MultimodalSensoryController {
     this.onTranscriptReply = onTranscriptReply || null;
   }
 
+  get micCapturing() {
+    return Boolean(this.micListening && (this._audioStream || this.sessions.get('mic')?.started));
+  }
+
+  get clipCapturing() {
+    return this.mediaRecorder?.state === 'recording';
+  }
+
   setTargetCompanion(companionId) {
     if (Number(companionId) >= 1) {
       this.targetCompanionId = Number(companionId);
     }
+  }
+
+  // Session identity survives a manual Stop (final transcript) but not a
+  // cancellation, a second recording, or the disappearance of its actor.
+  _begin(channel, companionId) {
+    const session = {
+      companionId,
+      current: () => this.sessions.get(channel) === session,
+    };
+    this.sessions.set(channel, session);
+    return session;
+  }
+
+  cancelScreenClip() {
+    this.cancelCaptures(null, 'clip');
+  }
+
+  cancelCaptures(companionId = null, onlyChannel = null) {
+    for (const [channel, session] of this.sessions) {
+      if (onlyChannel && channel !== onlyChannel) continue;
+      if (companionId != null && Number(session.companionId) !== Number(companionId)) continue;
+      this.sessions.delete(channel);
+      if (channel === 'mic') {
+        const rec = this.recognition;
+        this.recognition = null;
+        this._micPending = null;
+        this._stoppingPcm = false;
+        try { rec?.abort?.(); } catch (_) {}
+        const listening = this.micListening;
+        void this._releaseAudio();
+        if (listening) callRpc('ui.multimodal', { action: 'mic_set', listening: false }).catch(() => {});
+      } else if (channel === 'share') {
+        this._cleanupLiveShareSampler();
+        callRpc('ui.multimodal', { action: 'live_screenshare', active: false, stream_id: 'display_primary', fps: 0 }).catch(() => {});
+      } else if (channel === 'file') {
+        session.stop?.();
+        this.pendingAttachment = null;
+      } else if (channel === 'clip') {
+        session.stop?.();
+        this.mediaRecorder = null;
+      }
+    }
+    this.onUpdate();
   }
 
   async _routeVoiceCommand(text, companionId = this.targetCompanionId) {
@@ -429,33 +509,32 @@ export class MultimodalSensoryController {
     }
   }
 
-  async ingestTranscript(text, companionId = this.targetCompanionId) {
+  async ingestTranscript(text, companionId = this.targetCompanionId, session = this._begin('mic', companionId)) {
     const clean = String(text || '').trim();
     if (!clean) return { ok: false };
     this.lastTranscript = clean;
     await callRpc('ui.multimodal', { action: 'mic_transcribed', text: clean });
+    if (!session.current()) return { ok: false, cancelled: true };
     await this._routeVoiceCommand(clean, companionId);
-    const chatRes = await callRpc('ai.chat', { companion_id: companionId, message: clean });
+    if (!session.current()) return { ok: false, cancelled: true };
+    const chatRes = await callRpc('ai.chat', { companion_id: companionId, require_companion: true, message: clean });
+    if (!session.current()) return { ok: false, cancelled: true };
     if (typeof this.onTranscriptReply === 'function') {
       try {
-        this.onTranscriptReply(clean, chatRes, companionId);
+        await this.onTranscriptReply({ companionId, transcript: clean, reply: chatRes?.reply, chatRes });
       } catch (_) {}
     }
     this.onUpdate();
     return { ok: true, transcript: clean, reply: chatRes?.reply, chatRes };
   }
 
-  async _stopAndTranscribePcm(companionId = this.targetCompanionId) {
-    if (this._stoppingPcm) return { listening: false, transcript: this.lastTranscript };
-    this._stoppingPcm = true;
+  async _releaseAudio() {
+    this.micListening = false;
+    this._pcmChunks = [];
     if (this._micAutoStopTimer) {
       clearTimeout(this._micAutoStopTimer);
       this._micAutoStopTimer = null;
     }
-    const chunks = this._pcmChunks.slice();
-    const sr = this._pcmSampleRate || 48000;
-    this._pcmChunks = [];
-
     try {
       if (this._audioProcessor) {
         this._audioProcessor.onaudioprocess = null;
@@ -468,18 +547,24 @@ export class MultimodalSensoryController {
     try {
       if (this._audioStream) this._audioStream.getTracks().forEach((t) => t.stop());
     } catch (_) {}
-    try {
-      if (this._audioCtx && typeof this._audioCtx.close === 'function') {
-        await this._audioCtx.close();
-      }
-    } catch (_) {}
-
+    const ctx = this._audioCtx;
     this._audioProcessor = null;
     this._audioSource = null;
     this._audioStream = null;
     this._audioCtx = null;
-    this.micListening = false;
+    this.onUpdate();
+    try { await ctx?.close?.(); } catch (_) {}
+  }
+
+  async _stopAndTranscribePcm(session) {
+    if (!session?.current() || this._stoppingPcm) return { listening: false };
+    this._stoppingPcm = true;
+    const chunks = this._pcmChunks;
+    const sr = this._pcmSampleRate || 48000;
+    await this._releaseAudio();
+    if (!session.current()) return { listening: false };
     await callRpc('ui.multimodal', { action: 'mic_set', listening: false }).catch(() => {});
+    if (!session.current()) return { listening: false };
     this.onUpdate();
 
     try {
@@ -490,59 +575,102 @@ export class MultimodalSensoryController {
       }
       showToast('Transcribing voice input...');
       const sttRes = await transcribeAudio({ wavBase64, mimeType: 'audio/wav' });
+      if (!session.current()) return { listening: false };
       const text = String(sttRes?.transcript || '').trim();
       if (sttRes?.ok && text) {
-        const ingested = await this.ingestTranscript(text, companionId);
+        const ingested = await this.ingestTranscript(text, session.companionId, session);
+        if (!session.current()) return { listening: false };
         showToast(`Voice sent: "${text.slice(0, 48)}"`);
         return { listening: false, transcript: text, reply: ingested?.reply };
       }
       showToast(sttRes?.error || 'No speech detected — try speaking closer to the microphone.');
       return { listening: false, transcript: '' };
     } finally {
-      this._stoppingPcm = false;
-      this.onUpdate();
+      if (session.current()) {
+        this._stoppingPcm = false;
+        this.onUpdate();
+      }
     }
   }
 
   async toggleSpeechRecognition(companionId = this.targetCompanionId) {
+    // The permission prompt and transcription can outlive a second click.
+    if (this._stoppingPcm) return { listening: false, busy: true };
+    if (this._micPending) return this._micPending;
+    const pending = this._micPending = this._toggleMic(companionId);
+    try {
+      return await pending;
+    } finally {
+      if (this._micPending === pending) this._micPending = null;
+    }
+  }
+
+  async _toggleMic(companionId) {
     if (this.micListening) {
       if (this._audioStream || this._audioCtx) {
-        return this._stopAndTranscribePcm(companionId);
+        return this._stopAndTranscribePcm(this.sessions.get('mic'));
       }
       this.micListening = false;
       if (this.recognition) {
         try {
+          // A final result can arrive between stop() and onend.
           this.recognition.stop();
-        } catch (_) {}
-        this.recognition = null;
+        } catch (_) {
+          this.recognition = null;
+        }
       }
-      await callRpc('ui.multimodal', { action: 'mic_set', listening: false });
       this.onUpdate();
+      await callRpc('ui.multimodal', { action: 'mic_set', listening: false });
       return { listening: false, transcript: this.lastTranscript };
     }
 
+    const session = this._begin('mic', companionId);
     const AudioCtxCtor =
       typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
     const canCapturePcm = Boolean(
       typeof window !== 'undefined' &&
         window.ghostHost &&
         typeof window.ghostHost.transcribeAudio === 'function' &&
-        navigator?.mediaDevices?.getUserMedia &&
+        globalThis.navigator?.mediaDevices?.getUserMedia &&
         AudioCtxCtor,
     );
 
     if (canCapturePcm) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            channelCount: 1,
-          },
-        });
-        const ctx = new AudioCtxCtor();
-        const source = ctx.createMediaStreamSource(stream);
-        const processor = ctx.createScriptProcessor(4096, 1, 1);
+        const consent = window.ghostHost.setSensoryConsent;
+        if (consent && !await consent('mic', true)) throw new Error('Microphone access was not granted.');
+        let stream;
+        try {
+          if (!session.current()) return { listening: false, cancelled: true };
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              channelCount: 1,
+            },
+            video: false,
+          });
+        } finally {
+          // Existing tracks stay live. A later getUserMedia needs a fresh request.
+          if (consent) await consent('mic', false).catch(() => {});
+        }
+        if (!session.current()) {
+          stream.getTracks().forEach(track => track.stop());
+          return { listening: false, cancelled: true };
+        }
+        this._audioStream = stream;
+        for (const track of stream.getTracks()) {
+          track.onended = () => {
+            if (!session.current() || this._audioStream !== stream) return;
+            this.sessions.delete('mic');
+            this._micPending = null;
+            void this._releaseAudio();
+            callRpc('ui.multimodal', { action: 'mic_set', listening: false }).catch(() => {});
+          };
+        }
+        const ctx = this._audioCtx = new AudioCtxCtor();
+        const source = this._audioSource = ctx.createMediaStreamSource(stream);
+        const processor = this._audioProcessor = ctx.createScriptProcessor(4096, 1, 1);
         this._pcmChunks = [];
         this._pcmSampleRate = ctx.sampleRate || 48000;
         processor.onaudioprocess = (ev) => {
@@ -555,25 +683,24 @@ export class MultimodalSensoryController {
         source.connect(processor);
         processor.connect(ctx.destination);
 
-        this._audioStream = stream;
-        this._audioCtx = ctx;
-        this._audioSource = source;
-        this._audioProcessor = processor;
         this.micListening = true;
+        this.onUpdate();
         await callRpc('ui.multimodal', { action: 'mic_set', listening: true });
+        if (!session.current()) return { listening: false };
         showToast('Listening... click Mic again to send (auto-sends after 5.5s)');
         this._micAutoStopTimer = setTimeout(() => {
           if (this.micListening) {
-            this._stopAndTranscribePcm(companionId).catch(() => {});
+            this._stopAndTranscribePcm(session).catch(() => {});
           }
         }, 5500);
         if (this._micAutoStopTimer && typeof this._micAutoStopTimer.unref === 'function') {
           this._micAutoStopTimer.unref();
         }
-        this.onUpdate();
         return { listening: true, mode: 'webaudio_pcm_wav' };
       } catch (micErr) {
-        this.micListening = false;
+        if (!session.current()) return { listening: false };
+        await this._releaseAudio();
+        if (!session.current()) return { listening: false };
         await callRpc('ui.multimodal', { action: 'mic_set', listening: false }).catch(() => {});
         showToast(`Microphone access unavailable: ${micErr?.message || 'check OS mic permissions'}`);
         this.onUpdate();
@@ -583,22 +710,35 @@ export class MultimodalSensoryController {
 
     const SpeechCtor =
       typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
-    this.micListening = true;
-    await callRpc('ui.multimodal', { action: 'mic_set', listening: true });
-
-    if (SpeechCtor) {
+    if (!SpeechCtor) {
+      showToast('Voice input is unavailable. Type a message instead.');
+      return { listening: false, error: 'unsupported' };
+    }
+    try {
+      this.micListening = true;
+      await callRpc('ui.multimodal', { action: 'mic_set', listening: true });
+      if (!session.current()) return { listening: false };
       const rec = new SpeechCtor();
       rec.continuous = false;
       rec.interimResults = false;
       rec.lang = 'en-US';
       let deliveredTranscript = false;
+      rec.onstart = () => {
+        if (session.current() && this.recognition === rec) {
+          session.started = true;
+          this.onUpdate();
+        }
+      };
       rec.onresult = async (ev) => {
+        if (!session.current() || this.recognition !== rec || deliveredTranscript) return;
         const text = ev.results?.[0]?.[0]?.transcript?.trim() || '';
         this.lastTranscript = text;
         this.micListening = false;
+        this.onUpdate();
         if (text) {
           deliveredTranscript = true;
-          await this.ingestTranscript(text, companionId);
+          await this.ingestTranscript(text, companionId, session);
+          if (!session.current()) return;
           showToast(`Voice sent: "${text.slice(0, 48)}"`);
         } else {
           await callRpc('ui.multimodal', { action: 'mic_set', listening: false });
@@ -606,12 +746,15 @@ export class MultimodalSensoryController {
         this.onUpdate();
       };
       rec.onerror = async () => {
+        if (!session.current() || this.recognition !== rec || deliveredTranscript) return;
         this.micListening = false;
-        await callRpc('ui.multimodal', { action: 'mic_set', listening: false });
-        showToast('Microphone unavailable in current audio environment — Talk Bar ready.');
         this.onUpdate();
+        await callRpc('ui.multimodal', { action: 'mic_set', listening: false });
+        if (session.current()) showToast('Microphone unavailable in current audio environment — Talk Bar ready.');
       };
       rec.onend = () => {
+        if (!session.current() || this.recognition !== rec) return;
+        this.recognition = null;
         if (this.micListening && !deliveredTranscript) {
           this.micListening = false;
           callRpc('ui.multimodal', { action: 'mic_set', listening: false }).catch(() => {});
@@ -621,21 +764,20 @@ export class MultimodalSensoryController {
         this.onUpdate();
       };
       this.recognition = rec;
-      try {
-        rec.start();
-        showToast('Listening for voice speech...');
-      } catch (_) {
-        this.micListening = false;
-        await callRpc('ui.multimodal', { action: 'mic_set', listening: false });
-      }
-    } else {
-      showToast('Mic port active (audio capture ready).');
+      rec.start();
+      showToast('Listening…');
+    } catch {
+      if (!session.current()) return { listening: false };
+      this.recognition = null;
+      this.micListening = false;
+      await callRpc('ui.multimodal', { action: 'mic_set', listening: false }).catch(() => {});
+      showToast('Could not start voice input. Check microphone access.');
     }
     this.onUpdate();
     return { listening: this.micListening };
   }
 
-  async attachFilePayload(payload = {}, companionId = this.targetCompanionId) {
+  async attachFilePayload(payload = {}, companionId = this.targetCompanionId, session = this._begin('file', companionId)) {
     const cleanName = String(payload.name || payload.filename || 'attachment.bin');
     const cleanMime = String(payload.mime || payload.mimeType || 'application/octet-stream').trim().toLowerCase();
     const cleanSize = Math.max(0, Number(payload.size ?? payload.sizeBytes ?? 0));
@@ -660,13 +802,15 @@ export class MultimodalSensoryController {
       size_bytes: cleanSize,
       preview_base64: previewBase64,
     });
+    if (!session.current()) return { ok: false, cancelled: true };
     const chatRes = await callRpc('ai.chat', {
-      companion_id: companionId,
+      companion_id: companionId, require_companion: true,
       message: `[Attached file: ${cleanName} (${cleanMime}, ${cleanSize} bytes)]`,
       images: cleanMime.startsWith('image/') && previewBase64
         ? [{ mime_type: cleanMime, data_base64: previewBase64 }]
         : undefined,
     });
+    if (!session.current()) return { ok: false, cancelled: true };
     showToast(`Attached ${cleanName} (${Math.max(1, Math.round(cleanSize / 1024))} KB)`);
     this.onUpdate();
     return { ...this.pendingAttachment, reply: chatRes?.reply };
@@ -678,32 +822,37 @@ export class MultimodalSensoryController {
         resolve(null);
         return;
       }
+      this.sessions.get('file')?.stop?.();
+      const session = this._begin('file', companionId);
       const input = document.createElement('input');
       input.type = 'file';
       input.style.display = 'none';
-      input.onchange = () => {
-        const file = input.files && input.files[0];
+      session.stop = input.oncancel = () => {
         input.remove();
-        if (!file) {
-          resolve(null);
-          return;
-        }
+        resolve({ ok: false, cancelled: true });
+      };
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        input.remove();
+        if (!file || !session.current()) return session.stop();
         const reader = new FileReader();
-        reader.onload = async () => {
-          const dataUrl = String(reader.result || '');
-          const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
-          const attached = await this.attachFilePayload(
-            {
-              name: file.name,
-              mime: file.type || 'application/octet-stream',
-              size: file.size,
-              base64,
-            },
-            companionId
-          );
-          resolve(attached);
+        session.stop = () => {
+          reader.abort();
+          resolve({ ok: false, cancelled: true });
         };
-        reader.onerror = () => resolve(null);
+        reader.onload = async () => {
+          if (!session.current()) return;
+          session.stop = null;
+          try {
+            const result = await this.attachFilePayload({
+              name: file.name, mime: file.type, size: file.size, dataUrl: reader.result,
+            }, companionId, session);
+            resolve(result);
+          } catch {
+            resolve({ ok: false, error: 'attachment_failed' });
+          }
+        };
+        reader.onerror = () => resolve({ ok: false, error: 'read_failed' });
         reader.readAsDataURL(file);
       };
       document.body.appendChild(input);
@@ -712,7 +861,9 @@ export class MultimodalSensoryController {
   }
 
   async captureScreenAndSend(companionId = this.targetCompanionId, customPrompt = '') {
-    const snap = await captureDesktopScreenshot();
+    const session = this._begin('screen', companionId);
+    const snap = await captureDesktopScreenshot({ userInitiated: true });
+    if (!session.current()) return { ok: false, cancelled: true };
     const b64 = snap?.base64_jpeg || snap?.base64Jpeg || '';
     if (!snap || !snap.ok || !b64) {
       const errMsg = snap?.error || 'Screen capture unavailable — grant display capture access first.';
@@ -736,71 +887,84 @@ export class MultimodalSensoryController {
       bytes_len: bytesLen,
       base64_jpeg: b64,
     });
+    if (!session.current()) return { ok: false, cancelled: true };
     const promptBody = String(customPrompt || '').trim() || 'What stands out on my screen?';
     const chatRes = await callRpc('ai.vision_ooda', {
-      companion_id: companionId,
+      companion_id: companionId, require_companion: true,
       message: `[Desktop Screenshot ${w}x${h}, hash=${hash}${ctxPart}] ${promptBody}`,
       images: [{ mime_type: 'image/jpeg', data_base64: b64 }],
     });
+    if (!session.current()) return { ok: false, cancelled: true };
     showToast(`Captured ${w}x${h} desktop screenshot`);
     this.onUpdate();
     return { ...snap, reply: chatRes?.reply, chatRes };
   }
 
   async recordScreenClip(companionId = this.targetCompanionId, durationMs = 2500) {
-    if (navigator?.mediaDevices?.getDisplayMedia && typeof MediaRecorder !== 'undefined') {
+    if (this.sessions.has('clip')) return { ok: false, busy: true };
+    const session = this._begin('clip', companionId);
+    const cancelled = { ok: false, cancelled: true };
+    let stream, timer;
+    let bytes = 0;
+    const fallback = !globalThis.navigator?.mediaDevices?.getDisplayMedia || typeof MediaRecorder === 'undefined';
+    try {
+      if (fallback) {
+        showToast('Screen recording is unavailable.');
+        return { ok: false, error: 'recording_unavailable' };
+      }
       try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
-        const chunks = [];
-        const recorder = new MediaRecorder(stream);
-        this.mediaRecorder = recorder;
-        recorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) chunks.push(e.data);
-        };
-        const done = new Promise((resolve) => {
-          recorder.onstop = async () => {
-            stream.getTracks().forEach((t) => t.stop());
-            const totalBytes = chunks.reduce((acc, b) => acc + b.size, 0);
-            const effectiveBytes = totalBytes || 512000;
-            await callRpc('ui.multimodal', {
-              action: 'screen_recording',
-              duration_secs: durationMs / 1000,
-              byte_size: effectiveBytes,
-              bytes_len: effectiveBytes,
-            });
-            await callRpc('ai.chat', {
-              companion_id: companionId,
-              message: `[Recorded ${(durationMs / 1000).toFixed(1)}s desktop video clip (${Math.max(1, Math.round(effectiveBytes / 1024))} KB)]`,
-            });
-            showToast(`Recorded ${(durationMs / 1000).toFixed(1)}s screen clip`);
-            this.onUpdate();
-            resolve({ ok: true, bytes: effectiveBytes });
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        if (!session.current()) return cancelled;
+        const recorder = this.mediaRecorder = new MediaRecorder(stream);
+        recorder.ondataavailable = event => { bytes += event.data?.size || 0; };
+        await new Promise((resolve, reject) => {
+          recorder.onstop = resolve;
+          recorder.onerror = reject;
+          session.stop = () => {
+            if (recorder.state !== 'inactive') recorder.stop();
           };
+          recorder.start();
+          timer = setTimeout(session.stop, durationMs);
+          this.onUpdate();
         });
-        recorder.start();
-        setTimeout(() => {
-          if (recorder.state !== 'inactive') recorder.stop();
-        }, durationMs);
-        return done;
-      } catch (_) {}
+      } catch (_) {
+        showToast('Screen recording cancelled or unavailable.');
+        return { ok: false, error: 'recording_unavailable' };
+      } finally {
+        clearTimeout(timer);
+        stream?.getTracks().forEach(track => track.stop());
+        if (session.current()) {
+          this.mediaRecorder = null;
+          this.onUpdate();
+        }
+      }
+      if (!session.current()) return cancelled;
+      if (!bytes) {
+        showToast('The recording contained no video.');
+        return { ok: false, error: 'empty_recording' };
+      }
+      const size = bytes;
+      await callRpc('ui.multimodal', {
+        action: 'screen_recording', duration_secs: durationMs / 1000,
+        byte_size: size, bytes_len: size,
+      });
+      if (!session.current()) return cancelled;
+      const length = (durationMs / 1000).toFixed(1);
+      await callRpc('ai.chat', {
+        companion_id: companionId, require_companion: true,
+        message: '[Recorded ' + length + 's desktop video clip (' + Math.max(1, Math.round(size / 1024)) + ' KB)]',
+      });
+      if (!session.current()) return cancelled;
+      showToast('Recorded ' + length + 's screen clip');
+      this.onUpdate();
+      return { ok: true, bytes: size, fallback };
+    } finally {
+      if (session.current()) this.sessions.delete('clip');
     }
-
-    await callRpc('ui.multimodal', {
-      action: 'screen_recording',
-      duration_secs: durationMs / 1000,
-      byte_size: 512000,
-      bytes_len: 512000,
-    });
-    await callRpc('ai.chat', {
-      companion_id: companionId,
-      message: `[Recorded ${(durationMs / 1000).toFixed(1)}s desktop video clip (500 KB)]`,
-    });
-    showToast('Screen clip registered with Multimodal Hub');
-    this.onUpdate();
-    return { ok: true, fallback: true };
   }
 
   _cleanupLiveShareSampler() {
+    this.sessions.delete('share');
     if (this.liveShareTimer) {
       clearInterval(this.liveShareTimer);
       this.liveShareTimer = null;
@@ -823,9 +987,11 @@ export class MultimodalSensoryController {
   }
 
   async sampleLiveShareFrame(companionId = this.targetCompanionId) {
-    if (!this.liveShareActive) return null;
-    let width = 160;
-    let height = 90;
+    const session = this.sessions.get('share');
+    if (!session || !this.liveShareActive) return null;
+    companionId = session.companionId;
+    const width = 160;
+    const height = 90;
     let b64 = '';
     let hash = null;
 
@@ -846,15 +1012,9 @@ export class MultimodalSensoryController {
       } catch (_) {}
     }
 
-    if (!b64) {
-      const snap = await captureDesktopScreenshot();
-      if (snap && snap.ok) {
-        width = snap.width || width;
-        height = snap.height || height;
-        b64 = snap.base64_jpeg || snap.base64Jpeg || '';
-        hash = snap.perceptual_hash || snap.regionsHash || null;
-      }
-    }
+    // The selected stream may be a single window. Wait for its next frame
+    // instead of substituting an unrelated full desktop capture.
+    if (!b64 || !session.current()) return null;
 
     await callRpc('ui.multimodal', {
       action: 'screenshare_frame',
@@ -865,13 +1025,14 @@ export class MultimodalSensoryController {
       base64_jpeg: b64,
     });
 
+    if (!session.current()) return null;
     if (hash) {
       const cmp = comparePerceptualHashes(this.lastLiveShareHash, hash, 4);
       const hadPrev = this.lastLiveShareHash !== null;
       this.lastLiveShareHash = hash;
       if (hadPrev && cmp.changed) {
         await callRpc('ai.chat', {
-          companion_id: companionId,
+          companion_id: companionId, require_companion: true,
           message: `[Live Screen Share Shift hash=${String(hash).slice(0, 8)}] Comment briefly on the updated screen.`,
           images: b64 ? [{ mime_type: 'image/jpeg', data_base64: b64 }] : undefined,
         });
@@ -881,8 +1042,9 @@ export class MultimodalSensoryController {
   }
 
   async toggleLiveScreenShare(companionId = this.targetCompanionId) {
-    if (this.liveShareActive || this.liveShareStream) {
+    if (this.sessions.has('share') || this.liveShareActive || this.liveShareStream) {
       this._cleanupLiveShareSampler();
+      this.onUpdate();
       await callRpc('ui.multimodal', {
         action: 'live_screenshare',
         active: false,
@@ -890,17 +1052,18 @@ export class MultimodalSensoryController {
         fps: 0,
       });
       showToast('Stopped live screen share');
-      this.onUpdate();
       return { ok: true, active: false };
     }
 
-    if (!navigator?.mediaDevices?.getDisplayMedia) {
+    if (!globalThis.navigator?.mediaDevices?.getDisplayMedia) {
       this._cleanupLiveShareSampler();
       showToast('Live screen share unavailable in this environment');
       this.onUpdate();
       return { ok: false, active: false, error: 'display_media_unavailable' };
     }
 
+    const session = this._begin('share', companionId);
+    const cancelled = { ok: false, active: false, cancelled: true };
     let stream = null;
     try {
       stream = await navigator.mediaDevices.getDisplayMedia({
@@ -908,12 +1071,18 @@ export class MultimodalSensoryController {
         audio: false,
       });
     } catch (_) {
+      if (!session.current()) return cancelled;
       this._cleanupLiveShareSampler();
       showToast('Live screen share cancelled or denied');
       this.onUpdate();
       return { ok: false, active: false, error: 'display_media_denied' };
     }
 
+    if (!session.current()) {
+      stream?.getTracks().forEach(track => track.stop());
+      return cancelled;
+    }
+    this.liveShareStream = stream;
     const tracks = stream && typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks() : [];
     if (!stream || tracks.length === 0) {
       this._cleanupLiveShareSampler();
@@ -922,10 +1091,11 @@ export class MultimodalSensoryController {
       return { ok: false, active: false, error: 'no_video_track' };
     }
 
-    this.liveShareStream = stream;
     this.liveShareActive = true;
+    this.onUpdate();
     const track = tracks[0];
     track.onended = () => {
+      if (!session.current()) return;
       this._cleanupLiveShareSampler();
       callRpc('ui.multimodal', { action: 'live_screenshare', active: false, fps: 0 }).catch(() => {});
       this.onUpdate();
@@ -948,23 +1118,34 @@ export class MultimodalSensoryController {
       } catch (_) {}
     }
 
-    await callRpc('ui.multimodal', {
-      action: 'live_screenshare',
-      active: true,
-      stream_id: 'display_primary',
-      fps: 15,
-    });
-    await this.sampleLiveShareFrame(companionId).catch(() => {});
-    this.liveShareTimer = setInterval(() => {
-      this.sampleLiveShareFrame(companionId).catch(() => {});
-    }, 2000);
-    if (this.liveShareTimer && typeof this.liveShareTimer.unref === 'function') {
-      this.liveShareTimer.unref();
+    try {
+      await callRpc('ui.multimodal', {
+        action: 'live_screenshare',
+        active: true,
+        stream_id: 'display_primary',
+        fps: 15,
+      });
+      if (!session.current()) return cancelled;
+      await this.sampleLiveShareFrame(companionId).catch(() => {});
+      if (!session.current()) return cancelled;
+      this.liveShareTimer = setInterval(() => {
+        this.sampleLiveShareFrame(companionId).catch(() => {});
+      }, 2000);
+      if (this.liveShareTimer && typeof this.liveShareTimer.unref === 'function') {
+        this.liveShareTimer.unref();
+      }
+      await callRpc('ai.chat', {
+        companion_id: companionId, require_companion: true,
+        message: '[Live Screen Share Started] Watch along with my workspace.',
+      });
+      if (!session.current()) return cancelled;
+    } catch {
+      if (!session.current()) return cancelled;
+      this._cleanupLiveShareSampler();
+      this.onUpdate();
+      await callRpc('ui.multimodal', { action: 'live_screenshare', active: false, fps: 0 }).catch(() => {});
+      return { ok: false, active: false, error: 'share_start_failed' };
     }
-    await callRpc('ai.chat', {
-      companion_id: companionId,
-      message: '[Live Screen Share Started] Watch along with my workspace.',
-    });
     showToast('Live screen share active (sampling frames)');
     this.onUpdate();
     return { ok: true, active: true };

@@ -42,7 +42,7 @@ object MobileUiFormatters {
         "orbi_navy" to CuratedShellCopy("Orbi Navy", "Tactical Mascot"),
         "orbi_pink" to CuratedShellCopy("Orbi Pink", "Pastel Mascot"),
         "pip" to CuratedShellCopy("Pip", "Woodland Slime"),
-        "aria" to CuratedShellCopy("Aria", "Classic Guide"),
+        "aria" to CuratedShellCopy("Toko", "Classic Guide"),
         "ignis" to CuratedShellCopy("Ignis", "Solar Ember"),
         "cyra" to CuratedShellCopy("Cyra", "Cyber Sentinel"),
         "draco" to CuratedShellCopy("Draco Malfoy", "Slytherin Heiress"),

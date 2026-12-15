@@ -3,7 +3,7 @@
  * Verifies:
  *  - Complete Setori removal (0 Setori DOM elements, scripts, or 404 requests)
  *  - Dedicated Shelldex tab in Left Rail
- *  - Minimal Pokédex (`Dex`) view with numbered cards, search, category pills & inspector
+ *  - Full-width collection and on-demand shell details
  *  - Floating Island (`Islands`) single diorama with cursor-anchored wheel zoom,
  *    island rotation, `+ New Egg` onboarding creator, and zero-shake hatch celebration
  *  - Zero-text Floating Island Gallery Grid (`6` islands)
@@ -29,6 +29,8 @@ function findBrowserExe() {
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
     process.env.CHROME_EXE,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
   ].filter(Boolean);
@@ -114,6 +116,7 @@ async function main() {
 
   const browserProc = spawn(exe, [
     '--headless=new',
+    '--mute-audio',
     '--disable-gpu',
     '--no-first-run',
     '--no-default-browser-check',
@@ -152,9 +155,10 @@ async function main() {
       }
     });
 
-    const evalJs = async (fnBody) => {
+    const evalJs = async (fnBody, userGesture = false) => {
       const res = await send('Runtime.evaluate', {
         expression: `(${fnBody})()`,
+        userGesture,
         returnByValue: true,
         awaitPromise: true,
       });
@@ -165,6 +169,15 @@ async function main() {
     };
 
     const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+    // Dispatch real pointer input to exercise hit testing through animated layers.
+    const clickAt = async (selector, u = .5, v = .5) => {
+      const rect = await evalJs(`() => document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().toJSON()`);
+      const point = { x: rect.x + rect.width * u, y: rect.y + rect.height * v };
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+      }
+    };
     const snap = async (filename) => {
       const cap = await send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(OUT_DIR, filename), Buffer.from(cap.data, 'base64'));
@@ -200,31 +213,139 @@ async function main() {
     assert.ok(bootAudit.hasShelldexBtn && bootAudit.hasWardrobeBtn, 'Shelldex entry buttons missing');
     console.log('[PASS] Zero Setori DOM/scripts & 6-item Left Rail verified:', JSON.stringify(bootAudit.railLabels));
 
-    // 2. Switch to Shelldex & test Minimal Pokédex (`Dex`) View
+    // A new selection or manual action should take over immediately.
+    const selection = await evalJs(async () => {
+      const app = window.ghostShellApp;
+      const stage = document.getElementById('stageMascot');
+      const original = app.currentShellId;
+      app.selectShell('orbi_pink_shimeji');
+      app.selectShell('antigravity_shimeji');
+      const until = performance.now() + 1200;
+      while (!stage.querySelector('.shell-gift') && performance.now() < until) await new Promise(requestAnimationFrame);
+      const single = stage.querySelectorAll('.shell-pose').length === 1 &&
+        stage.querySelectorAll('.shell-gift').length === 1 && app.currentShellId === 'antigravity_shimeji';
+      app.stage.setState('walk');
+      const interrupted = !stage.querySelector('.shell-pose, .shell-gift') &&
+        getComputedStyle(stage.querySelector('#stageMascotImg')).visibility === 'visible';
+      app.stage.setState('resting');
+      app.selectShell(original);
+      return { single, interrupted };
+    });
+    assert.deepStrictEqual(selection, { single: true, interrupted: true }, 'Manual actions take over from selection');
+
+    // 2. Browse the collection and open a shell without leaving the grid.
     await evalJs(() => document.querySelector('[data-tab="tab-shelldex"]').click());
     await delay(450);
 
-    const dexState = await evalJs(() => {
+    const dexState = await evalJs(async () => {
       const cards = document.querySelectorAll('#shelldexDexGrid .dex-specimen-card');
       const eggCard = document.querySelector('#shelldexDexGrid .dex-specimen-card.is-egg-entry');
-      const inspectorName = document.querySelector('.shelldex-inspector-name')?.textContent?.trim();
-      const firstNum = document.querySelector('.dex-specimen-card:not(.is-egg-entry) .dex-card-num')?.textContent?.trim();
-      return { cardCount: cards.length, hasEggBanner: Boolean(eggCard), inspectorName, firstNum };
+      const grid = document.getElementById('shelldexDexGrid');
+      const fullWidth = grid.clientWidth >= document.getElementById('shelldexContainer').clientWidth - 64;
+      const open = document.getElementById('dexDetails').open;
+      const coreNum = grid.querySelector('[data-dex-shell="ghostshell_shimeji"] .dex-card-num').textContent;
+      const prints = Array.from(grid.querySelectorAll('[data-dex-shell] .dex-print'));
+      const art = ['antigravity', 'ignis', 'vesper', 'kaori', 'ghostshell_ghost'].map(id =>
+        grid.querySelector('[data-dex-shell="' + id + '_shimeji"] .dex-print').dataset.art);
+      const leaders = prints.slice(0, 2).map(print => print.closest('[data-dex-shell]').dataset.dexShell);
+      const urls = new Set(prints.map(print => getComputedStyle(print.querySelector('.dex-sky')).backgroundImage));
+      await Promise.all([...urls].map(async src => {
+        const image = new Image();
+        image.src = src.slice(5, -2);
+        await image.decode();
+      }));
+      return { cardCount: cards.length, hasEggBanner: Boolean(eggCard), fullWidth, open, coreNum, art, leaders };
     });
-    assert.ok(dexState.cardCount >= 15, `Expected >=15 Dex cards, got ${dexState.cardCount}`);
+    assert.strictEqual(dexState.cardCount, 14, '13 active core shells plus the egg');
     assert.ok(dexState.hasEggBanner, 'Expected #000 Mystery Egg onboarding entry in Dex');
-    assert.strictEqual(dexState.firstNum, '#001');
+    assert.strictEqual(dexState.coreNum, '#001', 'Featured prints preserve catalog numbers');
+    assert.deepStrictEqual(dexState.leaders, ['ghostshell_shimeji', 'ghostshell_ghost_shimeji'],
+      'without Oden and Milk the two featured built-ins lead the collection');
+    assert.deepStrictEqual(dexState.art, ['tide', 'fire', 'lunar', 'ink', 'void']);
+    assert.ok(dexState.fullWidth && !dexState.open, 'The grid gets the full width on entry');
+    await snap('01_shelldex_dex.png');
 
-    // Click another specimen card & verify inspector updates
+    // Native pointer input exercises :hover and hit testing at the thumbnail edge.
+    const edge = await evalJs(() => {
+      const card = document.querySelector('[data-dex-shell="antigravity_shimeji"]');
+      card.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const rect = card.getBoundingClientRect();
+      return { x: rect.left, y: rect.top + rect.height / 2 };
+    });
+    for (const offset of [3, -3, 3, -3]) {
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: edge.x + offset, y: edge.y });
+      const state = await evalJs(async () => {
+        await new Promise(requestAnimationFrame);
+        const card = document.querySelector('[data-dex-shell="antigravity_shimeji"]');
+        return {
+          hovered: card.matches(':hover'),
+          transform: getComputedStyle(card.querySelector('.dex-print')).transform,
+          island: getComputedStyle(card.querySelector('.dex-land')).display,
+          sprite: card.querySelector('.dex-rest-img').naturalWidth > 0
+        };
+      });
+      assert.deepStrictEqual(state, { hovered: offset > 0, transform: 'none', island: 'none', sprite: true },
+        'Crossing Antigravity must keep the print still without adding a duplicate island');
+    }
+
+    // A live greeting covers only the selected card. Replay is interruptible.
+    // Verify native keyboard dismissal and click-away behavior.
     await evalJs(() => {
       const orbi = document.querySelector('[data-dex-shell="orbi_pink_shimeji"]');
       if (orbi) orbi.click();
     });
     await delay(250);
-    const updatedInspector = await evalJs(() => document.querySelector('.shelldex-inspector-name')?.textContent?.trim());
-    assert.ok(updatedInspector && updatedInspector.includes('Orbi'), `Expected Orbi in inspector, got ${updatedInspector}`);
-    await snap('01_shelldex_dex.png');
-    console.log('[PASS] Minimal Pokédex View verified (cards=' + dexState.cardCount + ', inspector=' + updatedInspector + ')');
+    const name = await evalJs(() => document.querySelector('#dexDetails:modal #dexDetailName')?.textContent);
+    assert.ok(name?.includes('Orbi'), 'Shell details show the requested shell');
+    assert.ok(await evalJs(async () => {
+      const dialog = document.getElementById('dexDetails');
+      dialog.querySelector('#btnDexReplay').click();
+      dialog.querySelector('#btnDexReplay').click();
+      const until = performance.now() + 1200;
+      while (!dialog.querySelector('.shell-gift') && performance.now() < until) await new Promise(requestAnimationFrame);
+      const actor = dialog.querySelector('.dex-actor');
+      const pose = actor.querySelector('.shell-pose');
+      if (!pose) return false;
+      const first = pose.toDataURL();
+      while (pose.isConnected && pose.toDataURL() === first && performance.now() < until) {
+        await new Promise(requestAnimationFrame);
+      }
+      return pose.isConnected && pose.toDataURL() !== first && document.querySelectorAll('.shell-pose').length === 1 &&
+        actor.querySelectorAll('.shell-gift').length === 1 &&
+        [actor, actor.parentElement].every(el => !el.getAnimations().some(animation =>
+          animation.effect.getKeyframes().some(key => key.transform))) &&
+        getComputedStyle(dialog.querySelector('.dex-idle')).visibility === 'hidden';
+    }), 'Rapid replay changes the drawn frames of one actor without moving the sprite box');
+    await snap('01_shelldex_details.png');
+    await clickAt('#dexDetails .dex-zoom');
+    await delay(600);
+    assert.ok(await evalJs(() => document.querySelector('#dexDetails').classList.contains('is-flipped')));
+    await clickAt('#dexDetails .dex-zoom', .18, .12);
+    assert.ok(await evalJs(() => !document.querySelector('#dexDetails').classList.contains('is-flipped')),
+      'Clicking the reverse returns to the artwork');
+    for (const type of ['keyDown', 'keyUp']) {
+      await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    }
+    const closed = await evalJs(async () => {
+      const dialog = document.getElementById('dexDetails');
+      const until = performance.now() + 1000;
+      while ((dialog.open || dialog.querySelector('.dex-print')) && performance.now() < until) {
+        await new Promise(requestAnimationFrame);
+      }
+      return {
+        open: dialog.open,
+        poses: document.querySelectorAll('.shell-pose, .shell-gift').length,
+        focus: document.activeElement.dataset.dexShell,
+      };
+    });
+    assert.deepStrictEqual(closed, { open: false, poses: 0, focus: 'orbi_pink_shimeji' }, 'Escape returns to the selected shell');
+    await evalJs(() => document.activeElement.click());
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await send('Input.dispatchMouseEvent', { type, x: 230, y: 380, button: 'left', clickCount: 1 });
+    }
+    await delay(100);
+    assert.ok(await evalJs(() => !document.getElementById('dexDetails').open), 'Clicking outside closes the dialog');
+    console.log('[PASS] Collection and shell details verified (' + dexState.cardCount + ' cards)');
 
     // Zero-border audit across Shelldex Dex view
     const borderOffendersDex = await evalJs(() => {
@@ -241,8 +362,62 @@ async function main() {
     assert.strictEqual(borderOffendersDex, 0, `Found ${borderOffendersDex} CSS border offenders in Shelldex`);
 
     // 3. Switch to Islands view -> verify onboarding egg, wheel zoom, rotation, `+ New Egg` popover
-    await evalJs(() => document.querySelector('[data-shelldex-mode="island"]').click());
-    await delay(400);
+    const eggSrc = await evalJs(async () => {
+      const card = document.querySelector('[data-dex-egg-island]');
+      const glass = card.querySelector('.dex-egg-art');
+      await glass.decode();
+      if (!card.querySelector('.egg-orbit')) throw Error('Missing jade print');
+      const src = glass.currentSrc;
+      card.click();
+      const choices = () => [...document.querySelectorAll('[data-place-egg]')].map(card => card.dataset.stone);
+      if (choices().join() !== 'moonwell,north-star,aurora-fold') throw Error('Unexpected starter trio: ' + choices());
+      document.querySelector('[data-action="more-eggs"]').click();
+      if (new Set(choices()).size !== 5 || choices().length !== 5) throw Error('Expected five different eggs');
+      // Every painting has its own light path, also measured by the hatch canvas.
+      const traces = new Set();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.translate(128, 141);
+      for (const choice of document.querySelectorAll('[data-place-egg]')) {
+        const img = choice.querySelector('img');
+        await img.decode();
+        if (!img.currentSrc.endsWith('/' + choice.dataset.stone + '.png')) throw Error('Mismatched egg art');
+        // The broad reflection must use the same silhouette as the painted egg.
+        const sheen = choice.querySelector('.egg-sheen');
+        if (!sheen || !getComputedStyle(sheen).maskImage.includes(img.currentSrc)) {
+          throw Error('Mismatched reflection mask for ' + choice.dataset.stone);
+        }
+        const line = choice.querySelector('.egg-inlay');
+        const length = line?.getTotalLength();
+        if (!(length > 0)) throw Error('Missing light path for ' + choice.dataset.stone);
+        traces.add(line.getAttribute('d'));
+        // A misregistered stroke can leave a bright line floating off the edge.
+        ctx.clearRect(-128, -141, 256, 256);
+        ctx.drawImage(img, ...EggArt.frame);
+        const pixels = ctx.getImageData(0, 0, 256, 256).data;
+        for (let i = 0; i <= 100; i++) {
+          const { x, y } = line.getPointAtLength(i * length / 100);
+          const pixel = Math.floor(y + 141) * 256 + Math.floor(x + 128);
+          if (pixels[4 * pixel + 3] < 200) throw Error('Light path leaves ' + choice.dataset.stone);
+        }
+      }
+      if (traces.size !== 5) throw Error('Each illustration needs its own light path');
+      document.querySelector('[data-action="more-eggs"]').click();
+      if (choices().length !== 3) throw Error('Expected to return to the starter trio');
+      // Incubation and egg flight belong to the explicit Island view.
+      const dex = window.ghostShellApp.shelldex;
+      dex.setViewMode('island');
+      document.getElementById('btnShelldexNewEgg').click();
+      document.querySelector('[data-place-egg="jade_kintsugi"]').click();
+      const flight = document.querySelector('.egg-flight');
+      if (Boolean(flight) === matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        throw Error('Egg flight must respect the motion preference');
+      }
+      if (flight) await Promise.all(flight.getAnimations().map(a => a.finished));
+      return src;
+    });
+    await delay(120);
 
     const islandEggCheck = await evalJs(() => {
       const vessel = document.getElementById('shelldexActiveVessel');
@@ -254,9 +429,12 @@ async function main() {
         title,
         scapeLoaded: Boolean(scapeImg && scapeImg.complete && scapeImg.naturalWidth > 200),
         vesselLoaded: Boolean(vesselImg && vesselImg.complete && vesselImg.naturalWidth > 32),
+        landed: !document.querySelector('.egg-flight') && getComputedStyle(vesselImg).visibility === 'visible',
+        src: vesselImg.currentSrc,
       };
     });
     assert.ok(islandEggCheck.isEgg && islandEggCheck.scapeLoaded && islandEggCheck.vesselLoaded, `Island egg check failed: ${JSON.stringify(islandEggCheck)}`);
+    assert.ok(islandEggCheck.landed && islandEggCheck.src === eggSrc, 'Only the original jade egg remains after landing');
     await snap('02_shelldex_island_egg.png');
 
     // Test mouse-wheel zoom-in on Shelldex stage
@@ -284,19 +462,143 @@ async function main() {
       hasBuildBtn: Boolean(document.getElementById('btnShelldexOpenBuildStudio')),
     }));
     assert.strictEqual(eggPopoverAudit.cards, 3);
+    assert.ok(await evalJs(() => {
+      const dex = window.ghostShellApp.shelldex;
+      const saved = dex.state.occupants[dex.activeIslandId];
+      if (dex.placeNewEgg('midnight_rose') !== null) return false;
+      dex.state.occupants[dex.activeIslandId] = { kind: 'egg', eggId: 'midnight_rose' };
+      const kept = !dex.hatchActiveIslandEgg() && dex.state.occupants[dex.activeIslandId].kind === 'egg';
+      dex.state.occupants[dex.activeIslandId] = saved;
+      return kept;
+    }), 'A missing local pack cannot place, consume or substitute an egg');
     assert.ok(eggPopoverAudit.hasBuildBtn);
     await evalJs(() => document.querySelector('[data-action="close-egg-popover"]').click());
     await delay(150);
 
-    // 4. Hatch onboarding egg -> verify clean Hatch Reveal -> Continue -> hatched shell on island
-    await evalJs(() => document.getElementById('shelldexActiveVessel').click());
-    await delay(250);
-    const revealInfo = await evalJs(() => ({
-      active: Boolean(document.getElementById('shelldexRevealOverlay')),
-      title: document.querySelector('.shelldex-reveal-title')?.textContent?.trim(),
-    }));
-    assert.ok(revealInfo.active && revealInfo.title, `Hatch reveal failed: ${JSON.stringify(revealInfo)}`);
+    // Let the first reveal run on its real clock. Interactions stay behind
+    // the modal until the greeting and can be skipped on subsequent plays.
+    const revealInfo = await evalJs(async () => {
+      const dex = window.ghostShellApp.shelldex;
+      document.getElementById('shelldexActiveVessel').click();
+      const dialog = document.getElementById('shelldexRevealOverlay');
+      const result = dialog.querySelector('.hatch-result');
+      const score = dialog.querySelector('audio');
+      const hidden = result.inert && document.activeElement.id === 'btnRevealSkip' &&
+        getComputedStyle(dialog.querySelector('.hatch-friend')).opacity === '0';
+      dex.update();
+      const until = performance.now() + 8000;
+      const friend = dialog.querySelector('.hatch-friend');
+      const clips = [];
+      let waveStart, islandPose;
+      while (result.inert && performance.now() < until) {
+        await new Promise(requestAnimationFrame);
+        const clip = friend.querySelector('.shell-pose')?.dataset.clip;
+        if (clip && clip !== clips.at(-1)) clips.push(clip);
+        if (clip === 'wave' && result.inert && !islandPose) {
+          waveStart = performance.now();
+          islandPose = friend.getBoundingClientRect();
+        }
+        if ((clip === 'sit_and_spin_head' || clip === 'wave') && getComputedStyle(friend).transform !== 'none') {
+          throw Error('The grounded character must use its own artwork for movement');
+        }
+      }
+      // Allow the short impact to pass between paints on a slow renderer.
+      if (clips.filter(name => name !== 'cheer').join() !== 'jump,fall,sit_and_spin_head,wave') {
+        throw Error('Missing GhostShell performance: ' + clips.join());
+      }
+      if (!islandPose || performance.now() - waveStart < 350) throw Error('Hold the wave on the island before framing it');
+      const firstPose = friend.getBoundingClientRect();
+      if (['x','y','width'].some(key => Math.abs(islandPose[key] - firstPose[key]) > 3)) {
+        throw Error('The character jumped when the card appeared');
+      }
+      const heard = !score.muted && score.currentTime > 3.9;
+      // The card keeps panning after its entrance. Only await the finite reveal.
+      const animations = result.getAnimations({ subtree: true });
+      await Promise.all(animations.filter(a => Number.isFinite(a.effect.getComputedTiming().endTime)).map(a => a.finished));
+      const print = result.querySelector('.hatch-print');
+      const pan = print.getAnimations().find(a => a.animationName === 'hatch-print-pan');
+      if (pan?.playState !== 'running' || pan.effect.getTiming().duration > 4000) {
+        throw Error('The unlock card should complete a sweep in each direction within four seconds');
+      }
+      const box = print.getBoundingClientRect();
+      if (box.height < innerHeight * .60 || box.bottom > result.querySelector('.hatch-caption').getBoundingClientRect().top) {
+        throw Error('Unlock card should fill the scene and clear the caption');
+      }
+      return {
+        hidden, heard, ready: dialog.matches(':modal') && !result.inert && document.activeElement.id === 'btnRevealContinue',
+        title: dialog.querySelector('.shelldex-reveal-title').textContent.trim(),
+        scene: dialog.dataset.scene,
+      };
+    }, true);
+    assert.deepStrictEqual(revealInfo, { hidden: true, heard: true, ready: true, title: 'GhostShell', scene: 'grove' });
     await snap('03_shelldex_island_hatched.png');
+    const flipped = () => evalJs(() => document.querySelector('.hatch-flip').getAttribute('aria-pressed') === 'true');
+    await clickAt('.hatch-flip', .5, .4);
+    assert.ok(await flipped(), 'Clicking the character turns the card');
+    await delay(530);
+    await snap('03b_shelldex_hatch_back.png');
+    for (const [u, v, back] of [[.06,.08,false], [.94,.92,true], [.5,.5,false]]) {
+      await clickAt('.hatch-flip', u, v);
+      assert.strictEqual(await flipped(), back, 'Rapid clicks must each turn the card once');
+      await delay(90);
+    }
+    await delay(500);
+
+    const plays = await evalJs(async () => {
+      const dex = window.ghostShellApp.shelldex;
+      const dialog = document.getElementById('shelldexRevealOverlay');
+      const saves = () => localStorage.getItem('ghostshell_shelldex_v1');
+      const original = saves();
+      const scenes = [];
+      const score = dialog.querySelector('audio');
+      const sound = document.getElementById('btnHatchSound');
+      const friend = dialog.querySelector('.hatch-friend');
+      const greet = dialog.querySelector('#btnHatchGreet');
+      const untilReady = performance.now() + 2000;
+      while (greet.disabled && performance.now() < untilReady) await new Promise(requestAnimationFrame);
+      dialog.dispatchEvent(new PointerEvent('pointermove', {
+        pointerType: 'mouse', clientX: innerWidth / 2 + 120, clientY: innerHeight * .32
+      }));
+      await new Promise(requestAnimationFrame);
+      if (!(Number(dialog.style.getPropertyValue('--look-x')) > 0)) throw Error('No response to pointer');
+      if (getComputedStyle(friend).rotate !== 'none') throw Error('Pointer parallax must not tilt the shell');
+      dialog.dispatchEvent(new PointerEvent('pointerleave'));
+      if (dialog.style.getPropertyValue('--look-x')) throw Error('Pointer did not settle');
+      const time = score.currentTime;
+      greet.focus();
+      greet.click();
+      const reply = dialog.querySelector('.hatch-reply');
+      const untilGift = performance.now() + 1200;
+      while ((!friend.querySelector('.shell-gift') || !reply.currentTime) && performance.now() < untilGift) {
+        await new Promise(requestAnimationFrame);
+      }
+      if (reply.muted || !reply.currentTime || !reply.currentSrc.endsWith('/hello-ghostshell.ogg')) {
+        throw Error('Expected a personal sound on greeting');
+      }
+      if (document.activeElement !== greet || !friend.querySelector('.shell-gift') ||
+          !friend.querySelector('.shell-pose') || score.currentTime < time || dialog.querySelector('.hatch-result').inert) {
+        throw Error('A greeting must play on its own without restarting the hatch');
+      }
+      sound.click();
+      if (!score.muted || !reply.muted || sound.getAttribute('aria-pressed') !== 'false') throw Error('Mute must work during playback');
+      for (const button of dialog.querySelectorAll('.hatch-replays button')) {
+        button.click();
+        const until = performance.now() + 2000;
+        while (score.currentTime === 0 && performance.now() < until) await new Promise(requestAnimationFrame);
+        if (!score.muted || score.error || !score.currentTime || !score.currentSrc.endsWith('/' + dialog.dataset.scene + '.ogg')) {
+          throw Error('Missing or unsynchronized score for ' + dialog.dataset.scene);
+        }
+        if (!reply.paused || friend.querySelector('.shell-pose, .shell-gift')) throw Error('Replaying the hatch must stop the previous greeting');
+        if (!dialog.querySelector('.hatch-result').inert || button.getAttribute('aria-pressed') !== 'true') break;
+        scenes.push(dialog.dataset.scene);
+        document.getElementById('btnRevealSkip').click();
+        if (dialog.querySelector('.hatch-print').getAnimations({subtree:true}).some(a =>
+          a.animationName === 'hatch-print-pan' || a.animationName === 'hatch-camera')) throw Error('Skip must stop the pan');
+        if (document.activeElement.id !== 'btnRevealContinue' || !score.paused) break;
+      }
+      return { scenes, unchanged: original === saves() && dex.hatchActiveIslandEgg() === null };
+    }, true);
+    assert.deepStrictEqual(plays, { scenes: ['grove', 'tide', 'blossom', 'stars', 'sun'], unchanged: true });
     await evalJs(() => document.getElementById('btnRevealContinue').click());
     await delay(250);
 
@@ -306,6 +608,34 @@ async function main() {
     }));
     assert.ok(postHatchState.firstEggHatched && postHatchState.isShellNow, `Post-hatch state invalid: ${JSON.stringify(postHatchState)}`);
     console.log('[PASS] Egg hatch & reveal flow verified:', revealInfo.title);
+
+    const secondScene = await evalJs(async () => {
+      const dex = window.ghostShellApp.shelldex;
+      dex.placeNewEgg('starlight_prism');
+      await document.querySelector('#shelldexActiveVessel img').decode();
+      document.getElementById('btnDockHatchEgg').click();
+      const dialog = document.getElementById('shelldexRevealOverlay');
+      const audio = dialog.querySelector('audio');
+      const sound = document.getElementById('btnHatchSound');
+      if (!audio.muted) throw Error('The hatch sound preference must persist');
+      sound.click();
+      if (audio.muted) throw Error('Re-enabling sound must work');
+      window.ghostShellApp.doNotDisturb = true;
+      await new Promise(requestAnimationFrame);
+      if (!audio.muted || !sound.disabled) throw Error('Do Not Disturb should silence the hatch');
+      window.ghostShellApp.doNotDisturb = false;
+      return dialog.dataset.scene;
+    }, true);
+    assert.strictEqual(secondScene, 'tide', 'replays do not advance the next hatch');
+    const escape = async () => {
+      for (const type of ['keyDown', 'keyUp']) {
+        await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      }
+      await delay(60);
+      return evalJs(() => document.activeElement.id);
+    };
+    assert.strictEqual(await escape(), 'btnRevealContinue', 'Escape skips the animation');
+    assert.strictEqual(await escape(), 'shelldexActiveVessel', 'Escape returns to the companion');
 
     // 5. Open Zero-Text Gallery Grid & verify all 6 islands + click-back
     await evalJs(() => document.querySelector('[data-action="open-gallery"]').click());
@@ -329,6 +659,101 @@ async function main() {
     const jumpedTitle = await evalJs(() => document.getElementById('shelldexIslandTitle')?.textContent?.trim());
     assert.strictEqual(jumpedTitle, 'Sakura Falls');
     console.log('[PASS] Zero-text Gallery Grid (6 islands) & click jump verified');
+
+    // Compact size and reduced motion must still give the player their companion.
+    await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 520, deviceScaleFactor: 1, mobile: false });
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    const compact = await evalJs(async () => {
+      const dex = window.ghostShellApp.shelldex;
+      document.querySelector('#btnShelldexNewEgg').click();
+      if (document.querySelectorAll('[data-place-egg]').length !== 5) throw Error('Expected all eggs after first hatch');
+      document.querySelector('[data-place-egg="jade_kintsugi"]').click();
+      if (document.querySelectorAll('[data-place-egg]').length !== 0) throw Error('Picker stayed open');
+      const jade = document.querySelector('#shelldexActiveVessel .egg-stone');
+      if (document.querySelector('.egg-flight') || jade.getAnimations({ subtree: true }).length) {
+        throw Error('Reduced motion must place the jade egg directly on the island, at rest');
+      }
+      dex.placeNewEgg('obsidian_rune');
+      await document.querySelector('#shelldexActiveVessel img').decode();
+      document.getElementById('btnDockHatchEgg').click();
+      const hatch = document.getElementById('shelldexRevealOverlay');
+      const fits = ['.hatch-print', '.hatch-rest', '#btnRevealContinue', '#btnRevealInspect', '#btnRevealDeploy'].every(selector => {
+        const el = hatch.querySelector(selector);
+        const r = el.getBoundingClientRect();
+        return getComputedStyle(el).visibility === 'visible' && r.width && r.height &&
+          r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+      });
+      return {
+        fits, scene: hatch.dataset.scene, instant: hatch.querySelector('#btnHatchGreet').disabled &&
+          !hatch.querySelector('.shell-pose, .shell-gift') && hatch.querySelector('audio').paused && !hatch.querySelector('.hatch-result').inert &&
+          !hatch.getAnimations({ subtree: true }).length
+      };
+    });
+    assert.deepStrictEqual(compact, { fits: true, scene: 'blossom', instant: true });
+    await snap('05_shelldex_reduced_hatch.png');
+    await clickAt('.hatch-flip');
+    assert.ok(await flipped(), 'The card still turns with reduced motion');
+    assert.ok(await evalJs(() => !document.querySelector('.hatch-turn').getAnimations().length));
+    for (const type of ['keyDown', 'keyUp']) {
+      await send('Input.dispatchKeyEvent', { type, key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
+    }
+    assert.ok(!await flipped(), 'Space flips the card back');
+    assert.ok(await evalJs(() => {
+      document.getElementById('btnRevealInspect').click();
+      return !document.getElementById('shelldexRevealOverlay') && document.getElementById('dexDetails').open &&
+        !document.querySelector('.hatch-exit, .hatch-return') &&
+        window.ghostShellApp.shelldex.selectedShellId === 'orbi_pink_shimeji';
+    }), 'Reduced motion opens the correct card without a flight');
+
+    await evalJs(() => document.getElementById('dexDetails').close());
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    // The optional HD artwork stays on the owner's machine. A clean
+    // checkout exercises the same transfer with a bundled character.
+    const withRose = fs.existsSync(path.join(__dirname, '../../packs/installed/yor_plugsuit_hd/special.gif'));
+    if (withRose) await evalJs(() => {
+      const app = window.ghostShellApp;
+      window.registerModularShellCatalog([{
+        slug: 'yor_plugsuit_hd', name: 'Yor HD', installed: true, packSource: 'installed'
+      }]);
+      const shell = window.ALL_COMPANIONS.find(s => s.id === 'yor_plugsuit_hd_shimeji');
+      if (!app.companions.some(s => s.id === shell.id)) app.companions.push(shell);
+    });
+    const collected = await evalJs(async () => {
+      const dex = window.ghostShellApp.shelldex;
+      const q = selector => document.querySelector(selector);
+      dex.setViewMode('dex');
+      q('#btnShelldexNewEgg').click();
+      const choices = [...document.querySelectorAll('[data-place-egg]')];
+      if (choices.length !== 5 || choices.filter(c => c.dataset.stone === 'moonwell').length !== 1) {
+        throw Error('The optional pack must not add a sixth egg');
+      }
+      (q('[data-place-egg="midnight_rose"]') || q('[data-place-egg="obsidian_rune"]')).click();
+      if (dex.viewMode !== 'dex' || q('#shelldexActiveVessel')) throw Error('Collection hatch switched to Island view');
+      const until = performance.now() + 9000;
+      while (q('.hatch-result').inert && performance.now() < until) await new Promise(requestAnimationFrame);
+      const scene = q('#shelldexRevealOverlay').dataset.scene;
+      const cardPose = q('.hatch-result .hatch-print .dex-print .hatch-friend .shell-pose');
+      if (!cardPose || q('.hatch-print').dataset.shell !== dex.selectedShellId) throw Error('Missing live unlock card');
+      if (q('.hatch-print .dex-rest-img')) throw Error('Duplicate character in print');
+      q('#btnRevealInspect').click();
+      const card = q('#dexDetails');
+      const moving = card.open && !!card.querySelector('.hatch-return') && !!card.querySelector('.hatch-exit');
+      const landed = performance.now() + 2000;
+      // The actor's first frame and the flight's finish event can arrive
+      // on consecutive ticks. The settled card should show only the actor.
+      const arrived = () => !!card.querySelector('.shell-pose') && !q('.hatch-exit, .hatch-return, .is-collecting');
+      while (!arrived() && performance.now() < landed) await new Promise(requestAnimationFrame);
+      const clean = arrived();
+      const id = dex.selectedShellId;
+      card.close();
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return { scene, id, moving, clean, returned: document.activeElement.dataset.dexShell === id };
+    }, true);
+    assert.deepStrictEqual(collected, {
+      scene: withRose ? 'rose' : 'blossom', id: withRose ? 'yor_plugsuit_hd_shimeji' : 'orbi_pink_shimeji',
+      moving: true, clean: true, returned: true
+    }, 'The character moves into the card, answers, then returns to its slot');
 
     assert.strictEqual(consoleErrors.length, 0, `Console errors: ${JSON.stringify(consoleErrors)}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors: ${JSON.stringify(pageErrors)}`);

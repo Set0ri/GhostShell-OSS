@@ -19,12 +19,7 @@ use std::time::Instant;
 
 #[test]
 fn test_pathological_backtracking_bombs_50k_chars() {
-    let bomb_patterns = [
-        "(a+)+$",
-        "(a|aa)+$",
-        "^([a-z]+)*$",
-        "(a*)*b",
-    ];
+    let bomb_patterns = ["(a+)+$", "(a|aa)+$", "^([a-z]+)*$", "(a*)*b"];
 
     let input_50k = format!("{}!", "a".repeat(50_000));
     assert_eq!(input_50k.len(), 50_001);
@@ -41,7 +36,10 @@ fn test_pathological_backtracking_bombs_50k_chars() {
             let t0 = Instant::now();
             let matched = re.is_match(std::hint::black_box(&input_50k));
             let elapsed = t0.elapsed();
-            assert!(!matched, "Pathological input ending in '!' must not match {pat}");
+            assert!(
+                !matched,
+                "Pathological input ending in '!' must not match {pat}"
+            );
             best_duration = best_duration.min(elapsed);
         }
 
@@ -90,7 +88,10 @@ fn test_empirical_linear_time_scaling_o_n() {
         timings.push(min_ns);
     }
 
-    println!("[LINEARITY AUDIT] Input Sizes: {:?}\nTimings (ns): {:?}", sizes, timings);
+    println!(
+        "[LINEARITY AUDIT] Input Sizes: {:?}\nTimings (ns): {:?}",
+        sizes, timings
+    );
 
     // Verify doubling ratios: for pure O(N), doubling input size doubles runtime (ratio ~ 2.0).
     // In practice with memory caches and CPU throttling, ratio should be < 3.5.
@@ -137,10 +138,7 @@ fn test_pattern_length_limit_512_bytes() {
     let err_513 = SafeLinearRegex::compile(&oversized_513);
     assert_eq!(
         err_513,
-        Err(RegexCompileError::PatternTooLong {
-            len: 513,
-            max: 512,
-        })
+        Err(RegexCompileError::PatternTooLong { len: 513, max: 512 })
     );
 
     // 3. Pattern of 10,000 bytes is strictly rejected without panic

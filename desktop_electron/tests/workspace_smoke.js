@@ -1,0 +1,1303 @@
+'use strict';
+
+// Run with npm run test:workspace. Use the real renderers in a hidden, in-memory
+// session. Only the native bridge is stubbed, so no shells or settings are saved.
+const { app, BrowserWindow, ipcMain } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+
+const { checkIconMotion, checkIconEntrances, checkIconBehaviors, checkDockMotion, checkDockMotionStopped } = require('./icon_motion');
+const desktop = path.resolve(__dirname, '..');
+const assets = fs.readdirSync(path.join(desktop, '../assets/characters'));
+const imported = path.join(desktop, '../packs/local_imported');
+const packs = fs.existsSync(imported) ? fs.readdirSync(imported) : [];
+const { readPackClips, readPackMotion, readPackManifest } = require('../pack_clips.js');
+const installedRoot = path.join(desktop, '../packs/installed');
+const installed = fs.existsSync(installedRoot)
+  ? fs.readdirSync(installedRoot).filter(slug => fs.existsSync(path.join(installedRoot, slug, 'idle.gif'))) : [];
+const extra = installed.map(slug => {
+  const dir = path.join(installedRoot, slug);
+  return { slug, id: slug + '_shimeji', name: slug, shortName: slug, packSource: 'installed', installed: true,
+    assetBasePath: '../../packs/installed/' + slug, capabilities: { clips: readPackClips(dir) } };
+});
+// Exercise real form selection when the optional Oden and Milk packs are present.
+for (const slug of ['nightlight_pastoral_hd', 'milk_pastoral_hd']) {
+  if (!packs.includes(slug)) continue;
+  const dir = path.join(desktop, '../packs/local_imported', slug);
+  const manifest = readPackManifest(dir);
+  const clips = readPackClips(dir, manifest);
+  extra.push({ slug, id: slug + '_shimeji', name: manifest.name, shortName: manifest.name,
+    packSource: 'local_imported', installed: true, assetBasePath: '../../packs/local_imported/' + slug,
+    capabilities: { clips, motion: readPackMotion(dir, manifest, clips) } });
+}
+const id = 'ghostshell_shimeji';
+const replies = {
+  'get-available-characters': [...assets, ...packs, ...installed],
+  'list-shell-modules': {
+    availableDirs: [...assets, ...packs, ...installed], localImportedPackDirs: packs,
+    installedPackDirs: [...packs, ...installed], strictInstalledPackDirs: installed,
+    shells: [...require('../../packs/registry.json').shells, ...extra]
+  },
+  'get-deployed-shells': [],
+  'deploy-shell': { ok: true },
+  'recall-shell': { ok: true },
+  'get-settings': { tutorial_intro_seen: true, active_shell_id: id, auto_item_spawns_enabled: false },
+  'window-is-maximized': false,
+  'window-get-bounds': { x: 0, y: 0, width: 1180, height: 780 },
+  'get-display-topology': {},
+  'sensory-get-permissions': { privacyShieldPaused: false },
+  'save-settings': { ok: true }
+};
+const swarmRequests = [];
+const appearanceWrites = [];
+for (const channel of Object.keys(replies)) ipcMain.handle(channel, (_, arg) => {
+  if (channel === 'deploy-shell' || channel === 'recall-shell') swarmRequests.push([channel, arg]);
+  if (channel === 'save-settings' && (arg?.theme || arg?.lighting_enabled !== undefined)) appearanceWrites.push(arg);
+  return replies[channel];
+});
+
+const { checkDashboardChat, checkShellControls, checkComposer, checkVisionControls, checkContextActions, mockBridge } = require('./shell_controls');
+const verifyBridge = mockBridge(ipcMain);
+ipcMain.handle('sensory-set-privacy-shield', (_, { paused }) => ({ success: true, privacyShieldPaused: paused }));
+const permissionRequests = [];
+ipcMain.handle('sensory-set-permission', (_, request) => {
+  permissionRequests.push(request.state);
+  return request.state === 'DENIED' ? { success: true } : { success: false, error: 'Test declined' };
+});
+let dropRequests = 0;
+ipcMain.on('broadcast-to-overlay', (_, request) => {
+  if (request.type === 'spawn-item') dropRequests++;
+});
+
+async function checkHub({ check, byId, settle, checkStage }) {
+  const hub = window.ghostShellApp;
+  await settle(() => byId('stageIsland') && byId('workspaceShell')?.textContent);
+  await byId('stageIsland').decode();
+  checkStage();
+  const pinned = ShellRoster.featuredIds.filter(id => hub.companions.some(s => s.id === id));
+  const number = id => '#' + String(pinned.indexOf(id) + 1).padStart(3, '0');
+  check(byId('stageDexNumber').textContent === number('ghostshell_shimeji'), 'initial catalog number');
+  check(byId('stageMascot').dataset.casing === 'adaptive', 'initial casing');
+  check(document.querySelectorAll('.nav-pill-btn[aria-current=page]').length === 1, 'current page');
+  for (const id of ['settingsContainer', 'labsContainer', 'shelldexContainer']) {
+    check(!byId(id).firstElementChild, id + ' waits for first use');
+  }
+
+  const starters = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')].map(el => el.dataset.shellId);
+  check(starters.slice(0, pinned.length).join() === pinned.join(), 'installed featured shells lead Starters');
+  document.querySelector('#categoryChips [data-cat=All]').click();
+  const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
+  const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
+  const files = gallery.map(el => hub.companions.find(c => c.id === el.dataset.shellId));
+  check(files.slice(0, pinned.length).map(s => s.id).join() === pinned.join(), 'featured shells lead All');
+  check(files.every((s, i) => !i || (ShellRoster.featuredFirst(files[i - 1], s) ||
+    ShellLibrary.compare(files[i - 1], s)) <= 0), 'full gallery in featured then review order');
+  files.sort(ShellLibrary.compare);
+  check(files[0].id === (files.some(f => f.id === 'crimson_ace_shimeji') ? 'crimson_ace_shimeji' : 'antigravity_witch_24fps_shimeji'), 'the first available shell matches the quality ranking');
+  if (['yor_plugsuit_hd', 'yor_plugsuit', 'lucy_netrunner_hd'].every(id => files.some(s => s.id === id + '_shimeji'))) {
+    check(files[7].id === 'yor_plugsuit_hd_shimeji' && files[10].id === 'yor_plugsuit_shimeji' &&
+      files[11].id === 'lucy_netrunner_hd_shimeji', 'both Yor variants and Lucy keep their review positions');
+  }
+  const info = card.closest('.pastel-shell-card').querySelector('.card-info-btn');
+  const original = hub.currentShellId;
+  info.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+  check(byId('shellCredits')?.matches(':popover-open'), 'hover reveals shell credits');
+  check(byId('shellCredits').textContent.includes('Frame model'), 'frame model is listed');
+  info.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  await settle(() => !byId('shellCredits'));
+  info.focus({ preventScroll: true });
+  // Chromium updates activeElement in hidden windows without sending a native focus event.
+  if (!document.hasFocus()) info.dispatchEvent(new FocusEvent('focus'));
+  check(info.getAttribute('aria-expanded') === 'true', 'keyboard opens shell credits');
+  info.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  check(!byId('shellCredits') && document.activeElement === info, 'escape dismisses without losing focus');
+  info.click();
+  check(byId('shellCredits') && hub.currentShellId === original, 'opening credits preserves selection');
+  info.click();
+  check(!byId('shellCredits'), 'second tap dismisses shell credits');
+  card.focus();
+  card.click();
+  check(card === document.activeElement && card.getAttribute('aria-pressed') === 'true', 'selection keeps focus');
+  check(byId('stageDexNumber').textContent === number('ghostshell_ghost_shimeji'), 'selection updates habitat');
+  check(byId('workspaceShell').textContent === hub.getCurrentShell().shortName, 'title follows selection');
+  const search = byId('wardrobeSearch');
+  search.value = 'no-match-000000';
+  search.dispatchEvent(new Event('input'));
+  document.querySelector('.collection-empty button').click();
+  check(search === document.activeElement && !search.value && byId('shellTotalBadge').textContent !== '0', 'clear filters');
+  hub.nav.toggleCollapsed(false);
+}
+
+async function checkThemePicker({ check, byId, settle, fits }) {
+  const hub = window.ghostShellApp;
+  const anchor = byId('themePicker');
+  const cycle = byId('btnTrayAppearance');
+  const toggle = byId('btnThemeMenu');
+  const menu = byId('themePopover');
+  const options = [...menu.querySelectorAll('[data-theme-option]')];
+  const selected = () => menu.querySelector('[aria-pressed=true]');
+  const pointer = type => (type === 'pointerenter' ? cycle : anchor)
+    .dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }));
+  const key = (el, key) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const start = hub.currentTheme;
+  const focus = document.activeElement;
+  pointer('pointerenter');
+  await settle(() => fits(menu));
+  check(hub.currentTheme === start && document.activeElement === focus, 'Hover opens without changing theme or focus');
+  check(menu.scrollHeight <= menu.clientHeight && options.length === 7 && options.every(fits),
+    'All theme controls fit at minimum window size');
+  for (const next of ['GOOGLE_DARK', 'NEON', 'CATPPUCCIN', 'DARK_GLASS', 'PORCELAIN', 'CATPPUCCIN_DUSK', 'GOOGLE_LIGHT']) {
+    cycle.click();
+    if (next === 'PORCELAIN' || next === 'CATPPUCCIN_DUSK') {
+      const style = getComputedStyle(document.documentElement);
+      check(style.getPropertyValue('--accent').trim().toLowerCase() === THEMES[next].accent.toLowerCase(),
+        next + ' loads its palette in the renderer');
+    }
+    check(hub.currentTheme === next && document.documentElement.dataset.theme === next &&
+      selected().dataset.themeOption === next && fits(menu), 'Click cycles once and keeps the picker synchronized');
+  }
+  pointer('pointerleave');
+  pointer('pointerenter');
+  byId('btnCycleTheme').click();
+  check(hub.currentTheme === 'GOOGLE_DARK', 'Cycle hint also advances the theme');
+  options[3].click();
+  check(hub.currentTheme === 'CATPPUCCIN' && !fits(menu) && document.activeElement === cycle,
+    'Direct selection closes and returns focus');
+  key(cycle, 'ArrowDown');
+  check(document.activeElement === selected(), 'Down opens at the active theme');
+  key(document.activeElement, 'End');
+  key(document.activeElement, 'ArrowDown');
+  check(document.activeElement === options[0] && hub.currentTheme === 'CATPPUCCIN', 'Browse without committing');
+  key(document.activeElement, 'Escape');
+  check(!fits(menu) && document.activeElement === cycle, 'Escape restores the cycle control');
+  cycle.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  check(fits(menu) && hub.currentTheme === 'CATPPUCCIN', 'Right-click opens independently of cycling');
+  const light = byId('lightingToggleBtn');
+  const before = hub.lightingEnabled;
+  const overrides = hub.shellLightingOverrides;
+  hub.shellLightingOverrides = { [hub.currentShellId]: before };
+  light.click();
+  check(light.checked !== before && hub.lightingEnabled === light.checked &&
+    hub.isShellLightingEnabled(hub.currentShellId) === before && fits(menu), 'Ambient light respects individual settings');
+  hub.shellLightingOverrides = overrides;
+  light.click();
+  check(hub.lightingEnabled === before, 'Restore lighting');
+  byId('btnMinimize').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  check(!fits(menu), 'Another header control dismisses the picker');
+  pointer('pointerenter');
+  await settle(() => fits(menu));
+  pointer('pointerleave');
+  await settle(() => !fits(menu));
+  toggle.click();
+  options[0].click();
+  check(hub.currentTheme === start && toggle.getAttribute('aria-expanded') === 'false', 'Return to original theme');
+}
+
+async function checkCompact({ check, byId, fits, settle, checkStage }) {
+  const hub = window.ghostShellApp;
+  await settle(() => innerWidth === 800 && byId('bottomNavBar').offsetWidth === 204);
+  // A greeting rotates the parent after selection, temporarily widening the
+  // sprite's bounding box. Measure its resting scale without pausing the strip.
+  const greetings = byId('stageMascotImg').parentElement.getAnimations()
+    .filter(a => Number.isFinite(a.effect.getComputedTiming().endTime));
+  await Promise.allSettled(greetings.map(a => a.finished));
+  checkStage();
+  const chips = [...document.querySelectorAll('#categoryChips button')];
+  const hasGrowth = hub.companions.some(s => Growth.get(s));
+  check(chips.length === (hasGrowth ? 7 : 6) && chips.every(fits), 'collection filters fit with the expanded rail');
+  check(fits(document.querySelector('#wardrobeGrid .card-avatar-circle')), 'first shell visible');
+  const pill = byId('stageStatePill');
+  pill.click();
+  const option = document.querySelector('#stageCustomDropdown button:nth-of-type(4)');
+  const box = option.getBoundingClientRect();
+  check(option.contains(document.elementFromPoint(box.x + 12, box.y + 10)), 'action picker extends beyond the stage');
+  check(byId('stageCustomDropdown').getBoundingClientRect().left > byId('stageMascotImg').getBoundingClientRect().right,
+    'action picker leaves the shell visible');
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  check(pill === document.activeElement && pill.getAttribute('aria-expanded') === 'false', 'picker restores focus');
+  let lightSurface;
+  for (const theme of ['GOOGLE_LIGHT', 'GOOGLE_DARK', 'NEON', 'DARK_GLASS', 'CATPPUCCIN', 'PORCELAIN', 'CATPPUCCIN_DUSK']) {
+    hub.applyTheme(theme);
+    check(fits(pill) && fits(byId('btnStageNext')), theme + ' stage controls');
+    const surface = getComputedStyle(byId('stageHeroBox')).backgroundImage;
+    if (theme === 'GOOGLE_LIGHT') lightSurface = surface;
+    else check(surface !== lightSurface, theme + ' has a distinct stage surface');
+    check(getComputedStyle(byId('stageShellName')).color === getComputedStyle(byId('workspaceName')).color,
+      theme + ' stage title follows the workspace text color');
+  }
+  hub.switchTab('tab-chat');
+  check([...byId('chatPromptChipsRow').children].every(fits), 'all starter prompts visible');
+  hub.switchTab('tab-shelldex');
+  const grid = byId('shelldexDexGrid');
+  check(!byId('dexDetails').open && grid.clientWidth >= byId('shelldexContainer').clientWidth - 48,
+    'collection spans the compact workspace until a shell is opened');
+  check(hub.shelldex.selectedShellId === hub.currentShellId, 'collection follows selection');
+  hub.switchTab('tab-stage');
+  hub.handleOverlayMessage({ type: 'shell-deployed', shellId: hub.currentShellId });
+  check(fits(byId('stageDepartedPill')), 'recall remains accessible');
+  hub.handleOverlayMessage({ type: 'shell-recalled', shellId: hub.currentShellId });
+  hub.setSwarmMode(true);
+  check(fits(byId('btnSwarmCheer')), 'swarm controls');
+  hub.setSwarmMode(false);
+}
+
+async function checkSwarmStage({ check, byId, input, fits, checkWidth, settle }) {
+  const hub = window.ghostShellApp;
+  hub.setSwarmMode(true);
+  const box = hub.stage.swarmSandbox;
+  const first = [...box.actors.values()][0];
+  const original = hub.currentShellId;
+  const click = id => byId(id).click();
+  checkWidth('swarmStageView', 'Swarm');
+  check(box.isRunning && box.actors.size === 3 && fits(first.el), 'Starter preview fits the compact stage');
+  click('btnSwarmScene');
+  check(byId('swarmStageView').dataset.scene === 'night', 'Cycle the landscape');
+  click('btnSwarmPause');
+  check(!box.isRunning, 'Pause stage movement');
+  const pointer = (type, x, y) => first.el.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, pointerId: 1, clientX: x, clientY: y, button: 0
+  }));
+  pointer('pointerdown', 400, 200);
+  pointer('pointermove', -200, 180);
+  pointer('pointerup', -200, 180);
+  first.el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  check(first.state === 'climb' && first.wallSide === 'left' && hub.currentShellId === original,
+    'Dragging to a wall starts a climb without selecting');
+  click('btnSwarmGather');
+  check(box.isRunning && first.targetX != null, 'Gather resumes stage movement');
+  click('btnSwarmDrop');
+  check(first.state === 'fall' && first.targetX == null, 'Sky drop interrupts gathering');
+  for (let i = 0; i < 50; i++) box.step(20);
+  click('btnSwarmCheer');
+  check(first.state === 'cheer', 'Cheer after landing');
+  document.querySelector('.swarm-lineup button').click();
+  check(hub.currentShellId === first.id && first.el.classList.contains('is-focused'), 'Lineup focuses an actor');
+  hub.selectShell(original, false);
+
+  click('btnSwarmEdit');
+  check(!box.isRunning && byId('swarmPicker').open && fits(byId('swarmApply')), 'Picker fits and suspends motion');
+  click('swarmClear');
+  check(byId('swarmApply').disabled, 'Prevent empty crews');
+  input(byId('swarmSearch'), 'invalid crew query');
+  check(fits(document.querySelector('.swarm-pick-empty')), 'Explain empty searches');
+  click('swarmUseStarters');
+  check(byId('swarmSearch').value === '' && !byId('swarmApply').disabled, 'Restore the starter set');
+  byId('swarmPicker').querySelector('footer button').click();
+  await settle(() => box.isRunning);
+  check(box.actors.size === 3 && !hub.deployedShells.size, 'Cancel preserves preview');
+  click('btnSwarmEdit');
+  const picker = document.querySelector('.swarm-pick-grid');
+  const id = picker.firstChild.dataset.crewId;
+  const second = picker.children[1].dataset.crewId;
+  click('swarmClear');
+  input(byId('swarmSearch'), picker.firstChild.title);
+  check(!picker.firstChild.hidden && [...picker.children].some(b => b.hidden), 'Filter by display name');
+  picker.firstChild.click();
+  click('swarmApply');
+  await settle(() => box.actors.size === 1 && box.isRunning);
+  check(hub.getSwarmPreview().join() === id && !hub.deployedShells.size, 'Only preview the edited crew');
+  click('btnDeployTop');
+  await settle(() => byId('swarmStageCountBadge').classList.contains('is-live'));
+  check([...hub.deployedShells].join() === id, 'Deploy exactly the preview');
+  click('btnSwarmEdit');
+  check(byId('swarmApply').textContent === 'Update desktop', 'Label live edits explicitly');
+  [...picker.children].find(b => b.dataset.crewId === second).click();
+  click('swarmApply');
+  await settle(() => box.actors.size === 2 && hub.deployedShells.size === 2);
+  click('btnDeployTop');
+  await settle(() => !byId('swarmStageCountBadge').classList.contains('is-live'));
+  check(hub.getSwarmPreview().join() === [id, second].join(), 'Recall retains the latest lineup');
+  click('btnSwarmPause');
+  check(!box.isRunning, 'Pause before resize');
+}
+
+async function checkSwarmResize({ check, byId, settle }) {
+  const hub = window.ghostShellApp;
+  const box = hub.stage.swarmSandbox;
+  const arena = byId('swarmArena');
+  await settle(() => box.bounds.width === arena.clientWidth && box.bounds.width > 800);
+  check(!box.isRunning && box.size > 120, 'Reflow actors even while paused');
+  for (const actor of box.actors.values()) {
+    const rect = actor.el.getBoundingClientRect();
+    const bounds = arena.getBoundingClientRect();
+    check(rect.left >= bounds.left && rect.right <= bounds.right && rect.bottom <= bounds.bottom,
+      'Resized actor stays inside arena');
+  }
+  byId('btnSwarmPause').click();
+  hub.switchTab('tab-settings');
+  check(!box.isRunning, 'Stop movement off stage');
+  hub.switchTab('tab-stage');
+  check(box.isRunning, 'Resume on return');
+  hub.setSwarmMode(false);
+  check(!box.isRunning, 'Stop movement in solo mode');
+}
+
+async function checkSettings({ check, byId, input, checkWidth }) {
+  const hub = window.ghostShellApp;
+  hub.switchTab('tab-settings');
+  const slider = byId('scaleSlider');
+  check([...document.querySelectorAll('.panel-disclosure summary')].every(summary =>
+    summary.querySelector('[data-shell-icon="chevronRight"]')), 'settings disclosures use animated chevrons');
+  check(slider.offsetWidth && !byId('temperatureSlider').offsetWidth, 'starts on General');
+  const sensing = byId('chkWindowSensing');
+  const automatic = byId('chkAutoWindowVisits');
+  check(sensing.checked && automatic.checked, 'spatial motion defaults are on');
+  automatic.click();
+  sensing.click();
+  check(automatic.disabled && !hub.settings.settings.window_sensing_enabled, 'sensing opt-out disables automation');
+  sensing.click();
+  check(!automatic.disabled && !automatic.checked, 'sensing keeps the separate idle preference');
+  automatic.click();
+  input(slider, '125');
+  check(slider.getAttribute('aria-valuetext') === '250%' && byId('settingsScaleDimensionBadge').textContent === '150px × 150px · Scaled to fit',
+    'dragging the size slider reports desktop dimensions when the preview is capped');
+  const fill = slider.style.getPropertyValue('--range-fill');
+  byId('btnScalePreset75').click();
+  check(fill !== slider.style.getPropertyValue('--range-fill') && byId('settingsScaleDimensionBadge').textContent === '45px × 45px',
+    'presets also move the fill and remove the fit notice');
+  check(slider.value === '37.5' && byId('btnScalePreset75').getAttribute('aria-pressed') === 'true',
+    'size presets keep exact half steps and update in place');
+  const search = byId('settingsSearchInput');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true }));
+  check(document.activeElement === search, 'find shortcut selects settings search');
+  input(search, 'crawling ceiling');
+  check(!byId('settingsResultCount').hidden && byId('chkCeilingCrawl').offsetWidth, 'terms can be reordered');
+  check(!byId('chkWallClimb').offsetWidth, 'a switch match excludes its sibling');
+  input(search, 'gravity');
+  check(byId('physicsDetails').open && byId('gravitySlider').offsetWidth && !byId('settingsFps60').offsetWidth,
+    'search opens only the matching advanced controls');
+  input(search, 'temperature');
+  check(byId('temperatureSlider').offsetWidth && !slider.offsetWidth, 'search crosses categories');
+  input(search, 'missing-setting-999');
+  check(!byId('settingsNoResults').hidden, 'empty settings search');
+  byId('settingsResetSearch').click();
+  check(document.activeElement === search && !byId('physicsDetails').open && slider.offsetWidth,
+    'clear restores focus, General and closed details');
+  const motion = document.querySelector('[data-settings-category-pill="physics"]');
+  motion.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  check(document.activeElement.dataset.settingsCategoryPill === 'swarm' &&
+    document.activeElement.getAttribute('aria-pressed') === 'true', 'section keys move selection and focus');
+  motion.click();
+  const lit = id => byId(id).getAttribute('aria-pressed') === 'true';
+  const originalLight = lit('btnSettingsQuickLighting');
+  byId('btnPreviewLightingToggle').click();
+  check(lit('btnSettingsQuickLighting') === originalLight && lit('btnPreviewLightingToggle') !== originalLight,
+    'preview lighting changes only the selected companion');
+  byId('btnSettingsQuickLighting').click();
+  byId('btnSettingsQuickLighting').click();
+  check(lit('btnPreviewLightingToggle') === originalLight, 'global lighting resets individual overrides');
+  byId('settingsFps60').click();
+  byId('btnSpatialPinned').click();
+  const stack = byId('viewportStack');
+  document.querySelector('[data-settings-category-pill="all"]').click();
+  stack.scrollTop = 375;
+  const bar = document.querySelector('.settings-category-filter-bar').getBoundingClientRect();
+  check(bar.top >= 54 && bar.top < 80, 'section bar follows the title bar on scroll');
+  for (const tab of document.querySelectorAll('[data-settings-category-pill]')) {
+    tab.click();
+    checkWidth('settingsContainer', tab.textContent);
+    if (tab.dataset.settingsCategoryPill === 'system') {
+      check(document.querySelector('[data-theme-val]').offsetWidth && !slider.offsetWidth, 'System shows themes');
+    }
+  }
+  document.querySelector('[data-settings-category-pill="system"]').click();
+  for (const theme of ['PORCELAIN', 'CATPPUCCIN_DUSK', 'GOOGLE_DARK']) {
+    const swatch = document.querySelector('[data-theme-val="' + theme + '"]');
+    check(swatch.scrollWidth <= swatch.clientWidth, theme + ' label fits the swatch');
+    swatch.focus();
+    swatch.click();
+    check(hub.currentTheme === theme && document.activeElement.dataset.themeVal === hub.currentTheme &&
+      document.activeElement.getAttribute('aria-pressed') === 'true', theme + ' selection keeps keyboard focus');
+  }
+}
+
+async function checkCollections({ check, byId, input, settle }) {
+  const settings = window.ghostShellApp.settings;
+  const tab = id => document.querySelector('[data-settings-category-pill="' + id + '"]').click();
+  tab('companions');
+  const roster = byId('fullFleetRosterGrid');
+  const group = roster.closest('[data-strip]');
+  const toggle = group.querySelector('.panel-strip-toggle');
+  const search = byId('fleetSearch');
+  check(roster.scrollWidth > roster.clientWidth && roster.scrollHeight === roster.clientHeight,
+    'large collections scroll horizontally on one line');
+  const [prev, next] = group.querySelectorAll('.strip-step');
+  await settle(() => !prev.hidden);
+  prev.disabled ? next.click() : prev.click();
+  await settle(() => !next.disabled && !prev.disabled);
+  toggle.click();
+  check(!roster.offsetWidth && toggle.getAttribute('aria-expanded') === 'false', 'collection collapses');
+  input(search, 'no-match-999');
+  check(group.querySelector('.strip-empty').offsetWidth && !next.offsetWidth, 'local empty result');
+  input(search, 'ghostshell');
+  check(roster.offsetWidth && [...roster.children].every(card =>
+    card.hidden || /ghostshell/i.test(card.dataset.keywords)), 'name and series search opens matching collection');
+  search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  check(!roster.offsetWidth && !search.value, 'clear restores collapsed collection');
+  byId('chkDuoMode').click();
+  const partners = byId('setting-partner-grid');
+  check(partners.childElementCount === roster.childElementCount - 1 &&
+    partners.childElementCount > 12, 'partner picker includes all other companions');
+  const last = partners.lastElementChild;
+  input(byId('partnerSearch'), last.querySelector('span').textContent);
+  check(last.offsetWidth && !roster.offsetWidth, 'partner search is independent of the collection');
+  byId('chkDuoMode').click();
+  settings.render();
+  check(!byId('fullFleetRosterGrid').offsetWidth, 'disclosure choice survives a settings update');
+  tab('items');
+  input(byId('intervalSearch'), '15m');
+  check(document.querySelector('[data-interval-preset="900"]').offsetWidth &&
+    !document.querySelector('[data-interval-preset="60"]').offsetWidth, 'interval presets can be searched');
+  tab('system');
+  const samples = [...document.querySelectorAll('[data-theme-val]')];
+  check(samples.length === 7 && samples.every((button, i) =>
+    button.offsetTop === samples[i < 4 ? 0 : 4].offsetTop && button.offsetHeight > 60) &&
+    samples[4].offsetTop > samples[0].offsetTop, 'seven themes fit the compact four-column layout');
+  byId('chkLocalSandbox').click();
+  await settle(() => byId('btnTriggerVisionScan').disabled);
+  check(byId('chkLocalSandbox').checked && window.ghostShellApp.labs.permissionGate.privacyShieldPaused, 'privacy pause blocks the snapshot test');
+  byId('chkLocalSandbox').click();
+  await settle(() => !byId('btnTriggerVisionScan').disabled);
+  byId('btnTriggerVisionScan').click();
+  await settle(() => byId('captureTestStatus').textContent.includes('succeeded'));
+  byId('btnVisionVideo').click();
+  check(document.activeElement === byId('labsPermission-video'), 'screen privacy opens the requested channel');
+  window.ghostShellApp.switchTab('tab-settings');
+}
+
+async function checkLabs({ check, byId, input, checkWidth, settle }) {
+  const hub = window.ghostShellApp;
+  hub.switchTab('tab-labs');
+  const labs = hub.labs;
+  const category = id => document.querySelector('[data-labs-category-pill="' + id + '"]').click();
+  category('spatial');
+  check(byId('labsFps60').getAttribute('aria-pressed') === 'true' &&
+    byId('btnDockedPlace').getAttribute('aria-pressed') === 'true', 'saved movement and frequency reach Labs');
+  byId('btnLabsSpawnCoin').click();
+  byId('btnAutoPhysics').click();
+  category('governor');
+  byId('labsModeEco').click();
+  hub.switchTab('tab-settings');
+  document.querySelector('[data-settings-category-pill="physics"]').click();
+  check(byId('settingsFps30').getAttribute('aria-pressed') === 'true' &&
+    byId('btnSpatialRoaming').getAttribute('aria-pressed') === 'true', 'Labs changes reach Settings');
+  hub.switchTab('tab-labs');
+  category('preview');
+  const arena = byId('labsQaArena');
+  check(byId('btnLabsQaShellPrev').querySelector('[data-shell-icon="arrowLeft"]') &&
+    byId('btnLabsQaShellNext').querySelector('[data-shell-icon="arrowRight"]'), 'lab arrows use Shell icons');
+  check(labs._qaRafId !== null && arena.offsetWidth, 'preview starts on entry');
+  const stage = byId('labsQaStage');
+  const actor = byId('labsQaActor');
+  const original = byId('labsQaBaseSpriteImg');
+  const simulation = labs.qaEngine;
+  const view = name => document.querySelector('[data-qa-view="' + name + '"]').click();
+  const scene = name => document.querySelector('[data-qa-scene="' + name + '"]').click();
+  check(!original.offsetWidth && arena.clientWidth === stage.clientWidth, 'Live uses the entire stage');
+  view('source');
+  check(!arena.offsetWidth && original.offsetWidth && byId('labsQaBaseViewport').clientWidth === stage.clientWidth,
+    'Source uses the entire stage');
+  view('compare');
+  check(Math.abs(arena.clientWidth * 2 - stage.clientWidth) <= 1 && actor.offsetWidth === original.offsetWidth,
+    'Compare uses the same scale on both sides');
+  for (const name of ['coast', 'roofs', 'grid']) {
+    scene(name);
+    const button = document.querySelector('[data-qa-scene="' + name + '"]');
+    check(button.getAttribute('aria-pressed') === 'true' && byId('labsQaBenchCard').dataset.scene === name,
+      'Scene selection follows the background');
+    if (name !== 'grid') {
+      const img = new Image();
+      img.src = 'assets/labs/' + name + '.webp';
+      await img.decode();
+      check(img.naturalWidth >= stage.clientWidth, 'Local panorama covers the stage');
+    }
+  }
+  check(byId('labsQaActor') === actor && byId('labsQaBaseSpriteImg') === original && simulation === labs.qaEngine,
+    'Changing scene or view preserves both animations');
+  checkWidth('labsQaBenchCard', 'Combined preview');
+  check(!byId('labsQaAssetFile').offsetWidth, 'developer details start hidden');
+  byId('toggleDevHud').click();
+  check(byId('labsQaAssetFile').offsetWidth && byId('labsQaGuideFloor').offsetWidth, 'developer details appear on demand');
+  byId('toggleDevHud').click();
+  byId('btnLabsQaSyncOverlay').click();
+  document.querySelector('[data-qa-group-id="walls"]').click();
+  const climb = document.querySelector('[data-qa-behavior-id="climb_left_wall"]');
+  check(climb.offsetWidth && byId('labsQaArena') === arena, 'action group preserves the simulation');
+  climb.click();
+  check(climb.getAttribute('aria-pressed') === 'true', 'action selected');
+  check(Math.abs(actor.getBoundingClientRect().left - arena.getBoundingClientRect().left) < 1,
+    'Climbing follows the comparison pane wall');
+  await Promise.all([byId('labsQaActorImg').decode(), original.decode()]);
+  view('live');
+  check(labs.activeQaBehavior === 'climb_left_wall' && arena.clientWidth === stage.clientWidth,
+    'Return to full width without changing the selected action');
+  const visible = () => [...document.querySelectorAll('[data-qa-behavior-id]')].filter(btn => btn.offsetWidth);
+  const walls = visible();
+  const row = climb.closest('[data-strip]');
+  const toggle = row.querySelector('.panel-strip-toggle');
+  toggle.click();
+  check(!climb.offsetWidth, 'preview row collapses');
+  input(byId('labsQaSearch'), 'walls climb');
+  check(climb.offsetWidth && row.querySelector('.panel-strip-count').textContent == visible().length,
+    'preview search restores matching row with filtered count');
+  input(byId('labsQaSearch'), '');
+  check(!climb.offsetWidth, 'clearing preview search restores disclosure');
+  toggle.click();
+  const list = row.querySelector('.panel-strip-list');
+  climb.focus();
+  climb.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+  check(document.activeElement === walls.at(-1) && list.scrollLeft > 0 && climb.getAttribute('aria-pressed') === 'true',
+    'End reveals the last action without playing it');
+  walls.at(-1).click();
+  byId('btnLabsQaNext').click();
+  check(walls[0].getAttribute('aria-pressed') === 'true', 'step wraps within the chosen group');
+  byId('btnLabsQaPrev').click();
+  check(walls.at(-1).getAttribute('aria-pressed') === 'true', 'previous stays in group');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true }));
+  const search = byId('labsQaSearch');
+  check(document.activeElement === search, 'find shortcut selects action search');
+  input(search, 'walk left');
+  check(visible().length && visible().every(btn => /walk/i.test(btn.textContent)), 'action search spans groups');
+  byId('btnLabsQaNext').click();
+  check(visible()[0].classList.contains('active'), 'step follows the filtered list');
+  byId('btnLabsQaAutoRun').click();
+  input(search, 'no-such-action');
+  check(!byId('labsQaEmpty').hidden && byId('btnLabsQaAutoRun').disabled && labs._qaAutoTimer === null,
+    'zero matches stops playback and disables controls');
+  search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  check(visible()[0] === walls[0] && arena === byId('labsQaArena'), 'escape restores group and preserves the live arena');
+  byId('btnLabsQaReset').click();
+  const center = el => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+  check(Math.abs(center(arena) - center(byId('labsQaActor'))) < 1 && labs.activeQaBehavior === 'Stand',
+    'reset centers the actor in the resized arena');
+  byId('btnLabsQaAutoRun').click();
+  check(labs._qaAutoTimer !== null, 'cycle starts');
+  document.querySelector('[data-labs-category-pill="telemetry"]').click();
+  check(labs._qaRafId === null && labs._qaAutoTimer === null, 'hidden preview stops both loops');
+  const bar = byId('boltzmannBarsStack').firstElementChild;
+  input(byId('labsBoltzmannTauSlider'), '80');
+  check(byId('labsTauVal').textContent === '0.80' && bar === byId('boltzmannBarsStack').firstElementChild,
+    'telemetry updates existing bars');
+  for (const tab of document.querySelectorAll('[data-labs-category-pill]')) {
+    tab.click();
+    checkWidth('labsContainer', tab.textContent);
+  }
+  category('simulators');
+  byId('btnSimulateStream').click();
+  await settle(() => !labs.isStreaming);
+  check(byId('simStreamText').offsetWidth && byId('simStreamText').textContent === labs.streamOutput,
+    'speech simulator displays the finished reply');
+  byId('btnSimulateTool').click();
+  check(byId('simToolText').offsetWidth && byId('simToolText').textContent === 'change_pose · Jump',
+    'tool simulator names the action it requested');
+  category('bench');
+  check(byId('labsLiveEventLog').querySelector('.labs-log-row'), 'preview actions appear in the log');
+  byId('btnClearLabsLog').click();
+  check(byId('labsLiveEventLog').querySelector('.labs-log-empty') && arena.isConnected, 'clear only refreshes the log');
+  const rest = document.querySelector('[data-behavior-group^="Rest"]');
+  const restToggle = rest.querySelector('.panel-strip-toggle');
+  check(!rest.querySelector('.panel-strip-list').offsetWidth, 'secondary actions initially collapsed');
+  input(byId('labsBehaviorSearchInput'), 'sit rest');
+  const sit = rest.querySelector('[data-action="Sit"]');
+  check(sit.offsetWidth && restToggle.getAttribute('aria-expanded') === 'true', 'search combines group and action names');
+  sit.click();
+  check(sit.getAttribute('aria-pressed') === 'true', 'triggered action gives feedback');
+  byId('labsBehaviorSearchInput').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  check(!sit.offsetWidth && byId('labsBehaviorSearchInput').value === '', 'Esc restores the original groups');
+  input(byId('labsBehaviorSearchInput'), 'missing-action-999');
+  check(!byId('labsNoActions').hidden, 'empty action search');
+  input(byId('labsBehaviorSearchInput'), 'walk');
+  check(byId('labsNoActions').hidden && document.querySelector('.behavior-action-chip:not([hidden])').offsetWidth,
+    'filtered actions');
+  document.querySelector('[data-labs-category-pill="preview"]').click();
+  check(labs._qaRafId !== null, 'preview resumes');
+  const previousShell = hub.currentShellId;
+  hub.selectShell('ghostshell_shimeji', false);
+  const ghostSize = byId('labsQaStage').clientHeight * 0.61 * 0.4;
+  for (const mode of ['live', 'source', 'compare']) {
+    view(mode);
+    if (mode !== 'source') check(Math.abs(byId('labsQaActor').offsetWidth - ghostSize) < 1, 'GhostShell live size in ' + mode);
+    if (mode !== 'live') check(Math.abs(byId('labsQaBaseSpriteImg').offsetHeight - ghostSize) < 1, 'GhostShell source size in ' + mode);
+  }
+  view('live');
+  hub.selectShell(previousShell, false);
+  hub.switchTab('tab-stage');
+  check(labs._qaRafId === null, 'preview stops when leaving Labs');
+}
+
+async function checkLabAccess({ check, byId, settle }) {
+  const hub = window.ghostShellApp;
+  hub.switchTab('tab-labs');
+  const originalAccess = hub.labs.permissionGate.getSnapshot();
+  byId('labsPowerTier').click();
+  check(hub.labs.activeCategory === 'governor', 'frame rate shortcut opens Performance');
+  const choose = state => {
+    const select = byId('labsPermission-video');
+    select.value = state;
+    select.dispatchEvent(new Event('change'));
+  };
+  choose('DENIED');
+  await settle(() => byId('labsChannel-video').disabled);
+  choose('SESSION_ONLY');
+  await settle(() => !byId('labsPermissionStatus').hidden);
+  check(byId('labsPermission-video').value === 'DENIED' && byId('labsChannel-video').disabled &&
+    byId('labsPermissionStatus').textContent === 'Test declined', 'access denial restores previous controls and explains why');
+  hub.handleOverlayMessage({ type: 'sensory-permissions-updated', config: originalAccess });
+  check(byId('labsPermission-video').value === originalAccess.permissions.video, 'external changes refresh Labs access');
+  hub.switchTab('tab-stage');
+}
+
+// Include optional editions even if the corresponding pack isn't installed.
+async function checkStillWorlds({ check }) {
+  // The starter and Evolving editions intentionally revisit their hatch environments.
+  const shared = {
+    yor_thorn_dress_hd_shimeji: 'midnight_rose',
+    lucy_netrunner_hd_shimeji: 'lunar',
+    zero_two_mesh_hd_v2_shimeji: 'orbi_pink',
+    nightlight_pastoral_hd_shimeji: 'ghostshell',
+    milk_pastoral_hd_shimeji: 'orbi_pink'
+  };
+  const scenes = new Set();
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  for (const [id, { art, motion, floor, planes }] of SHELLDEX_PRINTS) {
+    if (shared[id]) check(art === shared[id] && motion, `${id} must keep its hatch scene and motion`);
+    else check(!scenes.has(art) && motion, `${id} needs a distinct scene and motion`);
+    scenes.add(art);
+    const image = new Image();
+    image.src = `assets/shelldex/still-worlds/islands/${art}.webp`;
+    await image.decode();
+    check(image.width * 3 === image.height * 2, `${art} must fill a 2:3 card`);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
+    check(alpha(32, Math.round(floor * .96)) > 200 && alpha(32, 94) < 10,
+      `${art} needs a solid landing and transparent space below the island`);
+    image.src = `assets/shelldex/still-worlds/${art}.webp`;
+    await image.decode();
+    check(image.width * 3 === image.height * 2, `${art} background must match its island`);
+    for (const name of planes || []) {
+      if (name === 'sun' || name === 'ring') continue;
+      image.src = `assets/shelldex/still-worlds/depth/${art}-${name}.webp`;
+      await image.decode();
+      check(image.width * 3 === image.height * 2, `${art} ${name} must align with the card`);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const solid = rgba.filter((v, i) => i % 4 === 3 && v > 128).length;
+      const area = canvas.width * canvas.height;
+      check(name === 'sky' ? solid === area : solid > 5 && solid < area / 2,
+        `${art} ${name} needs an opaque sky or an isolated cutout`);
+    }
+  }
+}
+
+async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
+  const hub = window.ghostShellApp;
+  hub.switchTab('tab-shelldex');
+  const dex = hub.shelldex;
+  const grid = byId('shelldexDexGrid');
+  const search = byId('shelldexSearchInput');
+  const dialog = byId('dexDetails');
+  const prints = [...grid.querySelectorAll('[data-dex-shell]')];
+  const [first, second] = prints;
+  const pinned = ShellRoster.featuredIds.filter(id => prints.some(card => card.dataset.dexShell === id));
+  check(prints.slice(0, pinned.length).map(card => card.dataset.dexShell).join() === pinned.join(),
+    'the featured shells lead the Dex');
+  const ranked = prints.filter(card => !pinned.includes(card.dataset.dexShell));
+  const qualityOrder = hub.companions.filter(s => !pinned.includes(s.id)).sort(ShellLibrary.compare);
+  check(ranked.slice(0, 2).every((card, i) => card.dataset.dexShell === qualityOrder[i].id),
+    'the two highest rated shells follow the featured shells');
+  const evolving = prints.filter(card => card.querySelector('.growth-front'));
+  if (evolving.length) {
+    document.querySelector('[data-dex-cat=Evolving]').click();
+    check(prints.every(card => !card.hidden === evolving.includes(card)), 'only Evolving shells appear');
+    evolving[0].click();
+    byId('btnDexFlip').click();
+    check(byId('dexLineage').querySelectorAll('canvas').length === 5 &&
+      byId('dexLineage').textContent.includes('Next evolution at Lv 4'), 'new shells show the five ages and next evolution');
+    byId('btnDexClose').click();
+    await settle(() => !byId('dexDetailHabitat').childElementCount);
+    document.querySelector('[data-dex-cat=All]').click();
+  }
+  checkWidth('shelldexContainer', 'Dex');
+  for (const card of grid.querySelectorAll('[data-dex-shell]')) {
+    const edition = SHELLDEX_PRINTS.get(card.dataset.dexShell);
+    const print = card.querySelector('.dex-print');
+    if (edition) {
+      check(print.dataset.art === edition.art && print.dataset.motion === edition.motion,
+        card.dataset.dexShell + ' must show its own scene and motion');
+    } else {
+      check(print.dataset.art === 'classic', 'new packs fall back to their home island');
+    }
+  }
+  input(search, 'Masterpiece');
+  // The local HD pack can place another Masterpiece ahead of GhostShell.
+  const rose = grid.querySelector('[data-dex-shell="yor_plugsuit_hd_shimeji"]');
+  if (rose) check(!rose.hidden && rose.querySelector('[data-art="midnight_rose"]'), 'HD rose edition is searchable');
+  const ghost = grid.querySelector('[data-dex-shell="ghostshell_ghost_shimeji"]:not([hidden])');
+  ghost.click();
+  const zoom = dialog.querySelector('.dex-zoom');
+  const habitat = byId('dexDetailHabitat');
+  const land = habitat.querySelector('.dex-land');
+  check(dialog.open && dialog.dataset.art === 'void' && zoom.getAnimations().length &&
+    getComputedStyle(land).backgroundImage.includes('islands/void.webp') &&
+    habitat.querySelector('.dex-dust i') && habitat.querySelector('.dex-idle'),
+    'rarity search and single click animate the illustrated card with its transparent island');
+  const bounds = dialog.querySelector('.dex-detail-stage').getBoundingClientRect();
+  const point = (x, y) => zoom.dispatchEvent(new PointerEvent('pointermove', {
+    clientX: bounds.left + x * bounds.width, clientY: bounds.top + y * bounds.height,
+    bubbles: true, pointerType: 'mouse'
+  }));
+  const tilt = () => parseFloat(zoom.style.getPropertyValue('--dx')) || 0;
+  point(.64, .5);
+  check(dialog.classList.contains('is-inspecting'), 'the controls recede over the painting');
+  point(1, .5);
+  check(!dialog.classList.contains('is-inspecting') && !tilt(), 'the controls return at a stable edge');
+  await settle(() => tilt() > 0);
+  check(tilt() < .9, 'coalesced pointer events ease into the tilt');
+  await settle(() => tilt() > .92);
+  point(1.01, .5);
+  await new Promise(requestAnimationFrame);
+  check(tilt() > .85, 'crossing the edge by a few pixels does not snap the card flat');
+  point(1.5, .5);
+  await settle(() => tilt() === 0);
+  habitat.click();
+  check(!byId('dexReverse').inert && habitat.inert && !zoom.style.getPropertyValue('--dx'),
+    'turning the card recenters it and enables only the reverse');
+  byId('btnDexReplay').click();
+  check(byId('dexReverse').inert && !habitat.inert, 'replay restores the animated front');
+  byId('btnDexClose').click();
+  await settle(() => document.activeElement === ghost && !habitat.childElementCount);
+  check(search.value === 'Masterpiece', 'closing unloads the layers and preserves the filter');
+  input(search, '#003');
+  check(byId('shelldexTotalBadge').textContent === '1' && !dialog.open &&
+    grid.querySelector('[data-dex-shell]:not([hidden])').dataset.dexShell === dex.selectedShellId,
+    'catalog number picks the matching shell');
+  search.focus();
+  search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  check(dialog.matches(':modal') && byId('dexDetailNumber').textContent === '#003' &&
+    byId('btnDexNext').hidden && byId('btnDexPrevious').hidden, 'Enter opens the single result without arrows');
+  check(fits(byId('btnDexDeployShell')) && fits(byId('btnDexOpenCard')) && fits(byId('btnDexClose')),
+    'compact modal keeps actions and close visible');
+  byId('btnDexClose').click();
+  await settle(() => document.activeElement === grid.querySelector('[data-dex-shell]:not([hidden])'));
+  check(search.value === '#003', 'details keep the search');
+  input(search, 'missing-shell-999');
+  check(!byId('dexEmpty').hidden && !dialog.open, 'empty collection search');
+  byId('resetDexFilters').click();
+  check(document.activeElement === search && first.isConnected, 'clear keeps the grid and returns focus');
+  first.focus();
+  first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  check(document.activeElement === second && second.dataset.dexShell === dex.selectedShellId, 'keyboard selection');
+  // Move rapidly across three cards, ending on Moon Garden regardless of score order.
+  const ordered = Array.from(grid.querySelectorAll('[data-dex-shell]'));
+  const moon = ordered.findIndex(card => card.dataset.dexShell === 'vesper_shimeji');
+  check(moon >= 0, 'Moon Garden is in the collection');
+  ordered[(moon + ordered.length - 2) % ordered.length].click();
+  byId('btnDexNext').click();
+  byId('btnDexNext').click();
+  await settle(() => habitat.querySelector('[data-plane="wisteria"]'));
+  // Check the projected motion itself. The background recedes to the left,
+  // while the foreground follows the pointer without changing paint order.
+  point(.86, .5);
+  await settle(() => tilt() > .6);
+  const shift = selector => new DOMMatrix(getComputedStyle(habitat.querySelector(selector)).transform).m41;
+  const positions = ['[data-plane="sky"]', '[data-plane="moon"]', '.dex-land', '[data-plane="colonnade"]',
+    '.dex-card-sprite-box', '[data-plane="wisteria"]'].map(shift);
+  check(positions[1] < 0 && positions[2] > 0 &&
+    positions.every((value, i) => !i || value > positions[i - 1]) &&
+    getComputedStyle(habitat.querySelector('.dex-land')).backgroundImage.includes('lunar-plinth.webp') &&
+    !habitat.querySelector('[data-plane="whale"]'), 'Moon Garden preserves six levels of parallax without stale artwork');
+  check(getComputedStyle(habitat.querySelector('.dex-sky')).display === 'none',
+    'diorama removes the duplicate painting');
+  byId('btnDexClose').click();
+  await settle(() => !habitat.childElementCount);
+  input(search, 'Orbi');
+  const results = grid.querySelectorAll('[data-dex-shell]:not([hidden])');
+  results[0].click();
+  check(dialog.open && !byId('btnDexNext').hidden, 'multiple results enable navigation');
+  byId('btnDexAbout').click();
+  check(!byId('dexDetailBio').hidden && byId('dexDetailBio').textContent, 'show biography');
+  byId('btnDexPrevious').click();
+  check(dex.selectedShellId === results[results.length - 1].dataset.dexShell && byId('dexDetailBio').hidden,
+    'previous wraps within filtered results and resets the biography');
+  dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  check(dex.selectedShellId === results[0].dataset.dexShell, 'arrow keys wrap inside the dialog');
+  byId('btnDexNext').click();
+  byId('btnDexClose').click();
+  await settle(() => document.activeElement === results[1]);
+  check(first.isConnected && search.value === 'Orbi', 'return to the last viewed shell without rebuilding the shelf');
+  input(search, '');
+  byId('btnShelldexNewEgg').click();
+  check(byId('shelldexEggPopover'), 'egg picker opens');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  check(document.activeElement === byId('btnShelldexNewEgg') && !dex.eggPickerOpen, 'picker returns focus');
+  document.querySelectorAll('[data-dex-shell]')[2].click();
+  const island = byId('btnDexViewIsland').dataset.jumpIsland;
+  check(byId('dexDetails').open && island, 'opening an entry resolves its habitat');
+  byId('btnDexViewIsland').click();
+  check(!document.querySelector(':modal') && dex.viewMode === 'island' && dex.activeIslandId === island,
+    'habitat link exits the dialog and opens the correct island');
+  checkWidth('shelldexContainer', 'Island');
+  const islandZoom = dex.cam.targetZoom;
+  document.querySelector('[data-zoom="in"]').click();
+  check(dex.cam.targetZoom > islandZoom, 'zoom in');
+  document.querySelector('[data-zoom="reset"]').click();
+  check(dex.cam.targetZoom === islandZoom, 'reset zoom');
+  dex.setViewMode('dex');
+  const shell = document.querySelector('[data-dex-shell]');
+  shell.focus();
+  shell.click();
+  byId('btnDexDeployShell').click();
+  await settle(() => document.querySelector('[data-dex-shell].is-deployed'));
+  check(hub.currentShellId === shell.dataset.dexShell && !byId('dexDetails').open, 'deploy from shell details');
+  document.querySelector('[data-dex-shell].is-deployed').click();
+  check(byId('btnDexDeployShell').textContent.trim() === 'Recall', 'deployed shell offers recall');
+  byId('btnDexDeployShell').click();
+  await settle(() => !document.querySelector('[data-dex-shell].is-deployed'));
+  document.querySelector('[data-dex-shell]').click();
+  byId('btnDexOpenCard').click();
+  check(hub.currentTab === 'tab-charcard' && !document.querySelector(':modal'), 'edit exits shell details');
+  hub.switchTab('tab-stage');
+}
+
+async function checkQuickTour({ check, byId, fits, settle }) {
+  const hub = window.ghostShellApp;
+  const tour = hub.tutorialModal;
+  const original = hub.currentShellId;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calls = [];
+  // Count explicit requests without deploying onto the test runner's desktop.
+  tour.app = {
+    currentShellId: 'ghostshell_shimeji', deployedShells: new Set(), companions: hub.companions,
+    toggleShellDeployment: async id => { calls.push(id); },
+  };
+  try {
+    byId('btnTrayAppearance').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    check(fits(byId('btnIntroDemoTop')), 'Quick tour is reachable in the theme picker');
+    byId('btnIntroDemoTop').click();
+    const dialog = byId('tutorialIntroModalOverlay');
+    check(dialog.matches(':modal') && fits(byId('tourNext')), 'tour opens over the current view');
+    const steps = [...dialog.querySelectorAll('.tutorial-scrubber-pill')];
+    const current = () => steps.findIndex(b => b.getAttribute('aria-current') === 'step');
+    check(steps.length === 5 && current() === 0, 'tour begins with shell selection');
+    if (reduced) {
+      for (const step of steps) {
+        step.click();
+        check(!dialog.getAnimations({ subtree: true }).length && byId('btnScrubLoop').hidden,
+          'reduced motion uses static instructions');
+        check(fits(byId('tutorialActorRoot')) || fits(dialog.querySelector('.tour-egg')), 'poster shows the action');
+      }
+    } else {
+      byId('btnScrubLoop').click();
+      check(tour.tracks.every(a => a.playState === 'paused'), 'pause stops every track');
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      check(current() === 1 && tour.tracks.every(a => a.playState === 'paused'), 'arrow navigation keeps the pause');
+      // Compare the shared artwork on either side of every automatic cut.
+      // Seek while paused so this works independently of the display refresh rate.
+      const joins = [
+        ['.tour-left', '.tour-right', '.tour-egg-print', '.tour-egg'],
+        ['#mockDeviceFrame', '.tour-plinth', '#tutorialActorRoot'],
+        ['#tutorialActorRoot'],
+        ['#tutorialActorRoot'],
+      ];
+      const bounds = selector => {
+        const element = dialog.querySelector(selector);
+        const { x, y, width, height } = element.getBoundingClientRect();
+        check(width > 0 && height > 0 && +getComputedStyle(element).opacity > .99, selector + ' visible at join');
+        return [x, y, width, height];
+      };
+      tour.go(0);
+      for (const [i, selectors] of joins.entries()) {
+        for (const a of tour.tracks) a.currentTime = a.effect.getTiming().duration - .01;
+        const outgoing = selectors.flatMap(bounds);
+        tour.go(i + 1, true);
+        for (const a of tour.tracks) a.currentTime = 0;
+        const incoming = selectors.flatMap(bounds);
+        check(incoming.every((v, j) => Math.abs(v - outgoing[j]) < .5), 'continuous tour join ' + (i + 1));
+      }
+      steps[1].click();
+      byId('btnScrubLoop').click();
+      const finishStep = () => steps[current()].firstElementChild.getAnimations()[0].finish();
+      finishStep();
+      await settle(() => current() === 2);
+      steps.at(-1).click();
+      finishStep();
+      await settle(() => byId('btnScrubLoop').title === 'Replay tour');
+      byId('btnScrubLoop').click();
+      check(current() === 0, 'replay starts at the beginning');
+      steps.at(-1).click();
+    }
+    check(!calls.length && fits(byId('btnPopOutLive')), 'previews cannot deploy a shell');
+    const deploy = byId('btnPopOutLive');
+    deploy.click();
+    deploy.click();
+    await settle(() => !dialog.open);
+    check(calls.join() === 'ghostshell_shimeji' && !tour.tracks.length, 'one deployment and no surviving tracks');
+    check(document.activeElement === byId('btnTrayAppearance'), 'tour restores focus to the appearance menu');
+    if (hub.currentTab === 'tab-stage') {
+      // The tour can open during a greeting. Closing it must leave the
+      // original selection visible, with its idle frame restored.
+      const sprite = byId('stageMascotImg');
+      const active = sprite.parentElement.getAnimations().filter(a => Number.isFinite(a.effect.getComputedTiming().endTime));
+      await Promise.allSettled(active.map(a => a.finished));
+      await settle(() => !sprite.classList.contains('is-performing'));
+      check(hub.currentShellId === original && fits(sprite), 'closing the tour preserves the stage companion');
+    }
+    tour.app.deployedShells.add('orbi_pink_shimeji');
+    tour.show();
+    byId('btnScrubHome').click();
+    byId('btnPopOutLive').click();
+    check(!dialog.open && calls.length === 1, 'replaying the tour preserves an existing deployment');
+  } finally {
+    tour.hide();
+    tour.app = hub;
+  }
+}
+
+async function checkReducedMotion({ check, byId }) {
+  const hub = window.ghostShellApp;
+  hub.stage.triggerJump();
+  check(!byId('stageMascotImg').getAnimations().some(a => a.id === 'stageFeedback'), 'reduced motion skips hop');
+  hub.switchTab('tab-shelldex');
+  document.querySelector('[data-dex-shell]').click();
+  const dialog = byId('dexDetails');
+  check(dialog.open && !dialog.getAnimations({ subtree: true }).length &&
+    !dialog.querySelector('.dex-plane, .dex-dust, .dex-idle'), 'reduced motion skips zoom, particles, floating and idle playback');
+  byId('btnDexClose').click();
+  hub.shelldex.setViewMode('island');
+  hub.shelldex.setZoom(1.4);
+  check(hub.shelldex.cam.zoom === 1.4 && hub.shelldex._rafId === null, 'direct zoom without ambient loop');
+}
+
+async function checkOverlay({ check, byId, settle }) {
+  const overlay = window.ghostShellOverlay;
+  await settle(() => overlay.companionManager.getActiveCompanion());
+  const dock = overlay.actionDock;
+  overlay.showActionDock(false);
+  check(byId('actionDockWing').dataset.reveal === 'dock', 'reveal rail on entry');
+  for (const right of [false, true]) {
+    dock.setExpandedMode('controls');
+    dock.setPosition(110, 110, false, right);
+    const wing = byId('actionDockWing');
+    check(wing.dataset.reveal === 'drawer', 'expand drawer only');
+    const rail = byId('dockPrimaryBar');
+    check(right ? rail.offsetLeft === 0 : rail.offsetLeft > 0, 'rail stays next to shell');
+    byId('dockQuickPin').focus();
+    dock.setUnreadCount(right ? 2 : 3);
+    check(document.activeElement === byId('dockQuickPin'), 'dock focus after refresh');
+    check(byId('actionDockWing').dataset.reveal === 'none', 'skip re-entry on refresh');
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    check(!dock.isExpanded && document.activeElement === byId('dockBtnSettings'), 'Escape returns to rail');
+  }
+}
+
+async function checkPairMenu({ check, settle }) {
+  const overlay = window.ghostShellOverlay;
+  await settle(() => overlay.companionManager.getActiveCompanion());
+  const manager = overlay.companionManager;
+  const prior = manager.getActiveCompanion();
+  const menu = overlay.contextMenu;
+  const actor = (id, x) => {
+    const c = manager.deployCompanion(id + '_shimeji', {x, y: 200, dropFromTop: false});
+    c.physics.isDeploymentDrop = false;
+    c.physics.triggerAction('Stand');
+    return c;
+  };
+  const ace = actor('crimson_ace', 160);
+  const zero = actor('masked_tactician', 240);
+  const green = actor('emerald_empress', 480);
+  const play = (a,b,action) => {
+    menu.show(120,120,a);
+    const select = menu.container.querySelector('.duo-partner select');
+    check(select && select.options.length >= (action === 'duo_knight_oath' ? 2 : 1), 'explicit partner picker ' + JSON.stringify(
+      [...manager.companions.values()].map(c => [c.id, c.shell.assetDir, c.physics.state, manager.pairPartners(c).length])));
+    const ix = manager.pairPartners(a).indexOf(b);
+    check(ix >= 0, 'desired partner is available');
+    select.value = String(ix);
+    select.dispatchEvent(new Event('change'));
+    check(!menu.container.querySelector('[data-action="couple_kiss"]'), 'no romantic menu for this duo');
+    menu.container.querySelector('[data-action="' + action + '"]').click();
+    check(a._pairSession && a._pairSession === b._pairSession, 'both chosen partners started');
+  };
+  play(ace, zero, 'duo_knight_oath');
+  await settle(() => ace.spriteImg.src.includes('duo_kallen_zero_knight_oath') && ace.spriteImg.naturalWidth);
+  check(zero.mascotEl.style.opacity === '0', 'single shared drawing');
+  manager.recallCompanion(ace.id);
+  check(!zero._pairSession && zero.mascotEl.style.opacity !== '0', 'recall restores partner');
+  play(green, zero, 'duo_pizza');
+  await settle(() => [green, zero].some(c => c.spriteImg.src.includes('duo_cc_zero_pizza_banter') && c.spriteImg.naturalWidth));
+  manager.recallCompanion(green.id);
+  const guest = actor('plugsuit_pilot_zero', 480);
+  play(guest, zero, 'duo_pizza');
+  check(document.querySelector('.pair-prop svg') && !guest._pairSession.joint, 'different pairs use their own poses and a shared slice');
+  manager.recallCompanion(guest.id);
+  check(!document.querySelector('.pair-prop'), 'shared props clear on recall');
+  manager.recallCompanion(zero.id);
+  const mage = actor('scarlet_duelist', 255);
+  const peer = actor('serpent_heiress', 311);
+  menu.pairPartner = peer;
+  menu.show(120, 120, mage);
+  menu.container.querySelector('[data-action="couple_dance"]').click();
+  await settle(() => mage.spriteImg.src.includes('couple_dance') && mage.spriteImg.naturalWidth);
+  check(peer.mascotEl.style.opacity === '0', 'couple animation has only one visible sprite');
+  manager.recallCompanion(mage.id);
+  manager.recallCompanion(peer.id);
+  for (const id of ['cosmic_singularity', 'custom_holo_core', 'key_wanderer',
+    'live_skater', 'portrait_skater', 'spotlight_dancer']) {
+    check(!findCompanion(id), 'archived shell absent from overlay ' + id);
+  }
+  check(findCompanion('carmine_sweetheart').id === 'horned_darling_shimeji', 'old save resolves to merged shell');
+  manager.focusCompanion(prior.id);
+}
+
+async function checkReply({ check, byId }) {
+  const overlay = window.ghostShellOverlay;
+  overlay.actionDock.setExpandedMode('vision');
+  check(getComputedStyle(byId('visionTileVoice')).animationName === 'none', 'no stagger');
+  overlay.actionDock.hide();
+  overlay.speechBubble.show('Ready to help', true);
+  check(byId('speechBubbleText').textContent === 'Ready to help', 'whole message appears immediately');
+  overlay.showTalkBar(true, { keepSpeechBubble: true });
+  check(byId('overlayTalkBar').offsetWidth === 288 && overlay.speechBubble.isVisible, 'paired composer');
+}
+
+async function checkOverlayScale({ check, byId, settle, fits }) {
+  const overlay = window.ghostShellOverlay;
+  const companion = overlay.companionManager.getActiveCompanion();
+  const p = companion.physics;
+  overlay.heartbeatClock.stop();
+  p.stop();
+  p.isPinned = true;
+  p.isFacingRight = false;
+  p.tick();
+  // A narrow, off-center silhouette with known padding, independent of installed packs.
+  const frame = document.createElement('canvas');
+  frame.width = frame.height = 256;
+  frame.getContext('2d').fillRect(64, 32, 96, 192);
+  companion.morphToShell({ ...companion.shell, assetDir: '', avatar: frame.toDataURL() }, { preserveState: true });
+  await settle(() => companion.spriteBounds?.left === 0.25 && companion.spriteBounds?.bottom === 0.875);
+  const rect = id => byId(id).getBoundingClientRect();
+  const near = (actual, expected, label) =>
+    check(Math.abs(actual - expected) <= 1, label + ' expected ' + expected + ', got ' + actual);
+  p.x = 290;
+  p.y = p.floorY;
+  for (const mode of [null, 'vision', 'controls']) {
+    overlay.actionDock.setExpandedMode(mode);
+    for (const scale of [0.01, 0.5, 0.725, 2.5, 0.375]) {
+      overlay.handleDashboardMessage({ type: 'scale-updated', scale });
+      const box = companion.mascotEl.getBoundingClientRect();
+      const wing = rect('actionDockWing');
+      near(box.bottom, innerHeight, 'scale keeps feet on the floor without a physics tick');
+      near(box.x + box.width / 4 - wing.right, 10, 'gap from visible left edge');
+      near(wing.bottom, Math.min(innerHeight - 12, box.y + box.height * 0.875), 'dock baseline');
+    }
+  }
+  p.x = 10;
+  overlay.setScale(2.5);
+  near(rect('actionDockWing').left - (p.x + p.width * 0.625), 10, 'left wall flips the expanded drawer');
+  p.isFacingRight = true;
+  p.tick();
+  near(rect('actionDockWing').left - (p.x + p.width * 0.75), 10, 'mirrored padding follows facing direction');
+  p.isFacingRight = false;
+  p.tick();
+  p.x = p.rightWallX;
+  overlay.setScale(0.01);
+  overlay.setScale(2.5);
+  near(companion.mascotEl.getBoundingClientRect().right, innerWidth - 10, 'right wall stays attached');
+  overlay.actionDock.hide();
+  p.x = 280;
+  overlay.speechBubble.show('This reply wraps to a second line to exercise the combined height of both controls.');
+  overlay.showTalkBar(true, { keepSpeechBubble: true });
+  await settle(() => !byId('overlayTalkBar').getAnimations().length);
+  for (const scale of [0.5, 2.5, 0.725]) {
+    overlay.setScale(scale);
+    const bar = rect('overlayTalkBar');
+    const bubble = rect('shimejiSpeechBubble');
+    near(bar.x + bar.width / 2, p.x + p.width * 0.4375, 'composer tracks visible center');
+    near(p.y + p.height / 8 - bar.bottom, 7, 'composer clears crown');
+    near(bar.top - bubble.bottom, 7, 'paired reply stays above composer');
+  }
+  p.y = 5;
+  overlay.setScale(0.5);
+  near(rect('shimejiSpeechBubble').top, p.y + p.height * 0.875 + 7, 'pair flips below visible feet');
+  p.y = 110;
+  overlay.setScale(2.5);
+  check(rect('overlayTalkBar').right < p.x + p.width / 4 && fits(byId('shimejiSpeechBubble')),
+    'pair moves beside a tall companion on a short display');
+  overlay.closeAllChromeToIdle();
+  p.x = 10;
+  p.y = 10;
+  overlay.setScale(0.01);
+  await settle(() => companion.canShowHoverCard());
+  companion.showHoverCard();
+  await settle(() => !companion.hoverCard.getAnimations().length);
+  check(fits(companion.hoverCard) && companion.hoverCard.getBoundingClientRect().top > p.y + p.height,
+    'hover card stays on screen at the top left');
+  overlay.showActionDock(false);
+  p.x = 380;
+  p.y = 480;
+  overlay.setDisplayTopology(window.DisplayTopology.computeVirtualDesktopTopology([
+    { id: 1, bounds: { x: 0, y: 0, width: 400, height: 520 } },
+    { id: 2, bounds: { x: 400, y: 0, width: 400, height: 520 } }
+  ]));
+  overlay.setScale(2.5);
+  check(p.activeMonitorId === 1 && rect('actionDockWing').right < 400,
+    'growing near a display seam keeps both the shell and dock on the original monitor');
+  overlay.setDisplayTopology(null);
+  overlay.setScale(0.5);
+}
+
+async function checkFrameViewerMotion({ check, byId, settle }) {
+  const play = byId('playBtn');
+  const icon = el => el.querySelector('svg[data-shell-icon]');
+  check(icon(byId('prevBtn')).dataset.shellIcon === 'chevronLeft' &&
+    icon(byId('nextBtn')).dataset.shellIcon === 'chevronRight', 'frame navigation uses Shell icons');
+  check(icon(play).dataset.shellIcon === 'pause', 'viewer starts in playback mode');
+  play.click();
+  check(icon(play).dataset.shellIcon === 'play', 'pausing swaps the playback glyph');
+  await settle(() => icon(play).getAnimations({ subtree: true }).length > 0);
+  play.click();
+  check(icon(play).dataset.shellIcon === 'pause', 'play resumes');
+}
+
+async function main() {
+  const win = new BrowserWindow({
+    show: false, frame: false, width: 1180, height: 780,
+    webPreferences: {
+      partition: 'workspace-smoke', backgroundThrottling: false, sandbox: true,
+      preload: path.join(desktop, 'preload.js')
+    }
+  });
+  const wc = win.webContents;
+  const load = file => win.loadFile(path.join(desktop, 'renderer', file));
+  wc.debugger.attach();
+  const motion = value => wc.debugger.sendCommand('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value }]
+  });
+  const run = async fn => {
+    await wc.executeJavaScript(`(${fn})({
+      check(ok, message) { if (!ok) throw new Error(message); },
+      byId: id => document.getElementById(id),
+      input(control, value) {
+        control.value = value;
+        control.dispatchEvent(new Event('input', { bubbles: true }));
+      },
+      checkWidth(id, name) {
+        const el = document.getElementById(id);
+        if (!el.clientWidth || el.scrollWidth > el.clientWidth + 1) throw new Error(name.trim() + ' must fit the compact workspace');
+      },
+      checkStage() {
+        const rect = id => document.getElementById(id).getBoundingClientRect();
+        const center = id => rect(id).left + rect(id).width / 2;
+        for (const id of ['stageIsland', 'stageMascotImg', 'stageShellName']) {
+          if (Math.abs(center(id) - center('stageHeroBox')) > 1) throw new Error(id + ' must be centered on the stage');
+        }
+        const sprite = document.getElementById('stageMascotImg');
+        if (Math.abs(rect('stageMascotImg').width - sprite.offsetWidth * .66) > 1) throw new Error('Unexpected hero preview scale');
+        if (rect('stageMascotImg').bottom > rect('stageShellName').top) throw new Error('Caption overlaps the shell');
+      },
+      fits(el) {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth &&
+          r.top >= 0 && r.bottom <= innerHeight && getComputedStyle(el).visibility !== 'hidden';
+      },
+      async settle(ready) {
+        // Keep the same two-second budget on high-refresh displays.
+        const deadline = performance.now() + 2000;
+        while (performance.now() < deadline) {
+          await new Promise(requestAnimationFrame);
+          if (ready()) return;
+        }
+        throw new Error('Timed out waiting for ' + ready);
+      }
+    })`);
+    console.log('PASS', fn.name);
+  };
+
+  await load('index.html');
+  await motion('no-preference');
+  await run(checkIconMotion);
+  await run(checkIconEntrances);
+  await run(checkIconBehaviors);
+  await run(checkHub);
+  win.setContentSize(800, 520);
+  appearanceWrites.length = 0;
+  await run(checkThemePicker);
+  const themes = appearanceWrites.filter(w => w.theme).map(w => w.theme);
+  if (themes.join() !== 'GOOGLE_DARK,NEON,CATPPUCCIN,DARK_GLASS,PORCELAIN,CATPPUCCIN_DUSK,GOOGLE_LIGHT,GOOGLE_DARK,CATPPUCCIN,GOOGLE_LIGHT') {
+    throw new Error('Unexpected theme writes ' + themes.join());
+  }
+  const lights = appearanceWrites.filter(w => w.lighting_enabled !== undefined);
+  if (lights.length !== 2 || Object.keys(lights[0].shell_lighting_overrides).length !== 1) {
+    throw new Error('Lighting switch did not preserve per-shell overrides');
+  }
+  await run(checkQuickTour);
+  await run(checkCompact);
+  swarmRequests.length = 0;
+  await run(checkSwarmStage);
+  const [first, second, recallFirst, recallSecond] = swarmRequests;
+  if (swarmRequests.length !== 4 || first[0] !== 'deploy-shell' || second[0] !== 'deploy-shell' ||
+      recallFirst[0] !== 'recall-shell' || recallSecond[0] !== 'recall-shell' ||
+      first[1] !== recallFirst[1] || second[1] !== recallSecond[1]) throw new Error('Unexpected crew requests');
+  win.setContentSize(1180, 780);
+  await run(checkSwarmResize);
+  win.setContentSize(800, 520);
+  await run(checkSettings);
+  await run(checkCollections);
+  await run(checkLabs);
+  // Use the actual renderer catalog so installed overrides and bundled packs
+  // resolve against the same folders the user sees.
+  const previewFiles = await wc.executeJavaScript(`(() => {
+    const hub = window.ghostShellApp;
+    return hub.availableSwarmShells().flatMap(shell =>
+      hub.labs._getAllQaBehaviorDefs(shell).map(action =>
+        hub.labs._resolveQaBaseSprite(shell, action, null)));
+  })()`);
+  for (const src of new Set(previewFiles)) {
+    if (!fs.existsSync(path.resolve(desktop, 'renderer', src))) throw new Error('Missing Labs source ' + src);
+  }
+  console.log('PASS', previewFiles.length, 'Labs source selections');
+  await run(checkLabAccess);
+  if (permissionRequests.join() !== 'DENIED,SESSION_ONLY') throw new Error('Unexpected permission requests');
+  if (dropRequests !== 1) throw new Error('Each click should drop exactly one item');
+  await run(checkStillWorlds);
+  await run(checkShelldex);
+  await motion('reduce');
+  await run(checkReducedMotion);
+  await run(checkQuickTour);
+  await run(checkIconMotion);
+  await run(checkIconEntrances);
+  await run(checkDashboardChat);
+  replies['get-deployed-shells'] = [id];
+  await load('overlay.html');
+  await motion('no-preference');
+  await run(checkOverlay);
+  await run(checkDockMotion);
+  await motion('reduce');
+  await run(checkDockMotionStopped);
+  await motion('no-preference');
+  await run(checkOverlayScale);
+  await motion('reduce');
+  await run(checkReply);
+  await load('overlay.html');
+  await run(checkPairMenu);
+  replies['get-deployed-shells'] = [];
+  await load('overlay.html');
+  await run(checkShellControls);
+  await run(checkComposer);
+  await run(checkVisionControls);
+  await run(checkContextActions);
+  verifyBridge();
+  await load('frame_viewer.html');
+  await motion('no-preference');
+  await run(checkFrameViewerMotion);
+}
+
+app.whenReady().then(main).then(() => app.exit(0)).catch(error => {
+  console.error(error);
+  app.exit(1);
+});

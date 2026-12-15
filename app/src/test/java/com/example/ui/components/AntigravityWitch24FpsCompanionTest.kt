@@ -167,10 +167,10 @@ class AntigravityWitch24FpsCompanionTest {
     }
 
     @Test
-    fun assetsOnDisk_containAll31FullStrips93ThirdStripsAnd744FramesAndDecodeCleanly() {
+    fun assetsOnDisk_decodeAll31FullStripsAnd48ShimeFrames() {
         val assetDir = listOf(
-            File("../assets/characters/antigravity_witch_24fps"),
-            File("assets/characters/antigravity_witch_24fps")
+            File("../assets/characters/starlight_witch"),
+            File("assets/characters/starlight_witch")
         ).firstOrNull { it.exists() }
         assertNotNull("Missing Android asset dir for antigravity_witch_24fps", assetDir)
 
@@ -180,6 +180,7 @@ class AntigravityWitch24FpsCompanionTest {
         for (i in 1..48) {
             val shime = File(assetDir, "shime$i.png")
             assertTrue("Missing antigravity_witch_24fps/shime$i.png", shime.exists() && shime.length() > 200L)
+            assertNotNull("Cannot decode $shime", ImageIO.read(shime))
         }
 
         for (actDef in CompanionActionRegistry.getActionsForShell("antigravity_witch_24fps_shimeji")) {
@@ -189,6 +190,7 @@ class AntigravityWitch24FpsCompanionTest {
             assertNotNull(decodedFull)
             assertEquals(6144, decodedFull.width)
             assertEquals(256, decodedFull.height)
+            assertVisibleCells(decodedFull, actDef.key)
         }
     }
 
@@ -292,8 +294,8 @@ class AntigravityWitch24FpsCompanionTest {
 
             // Verify validation_summary.json & Zero-Border frame viewer exist inside Android character asset directory
             val assetDir = listOf(
-                File("../assets/characters/antigravity_witch_24fps"),
-                File("assets/characters/antigravity_witch_24fps")
+                File("../assets/characters/starlight_witch"),
+                File("assets/characters/starlight_witch")
             ).firstOrNull { it.exists() }
             if (assetDir != null) {
                 val valJson = File(assetDir, "validation_summary.json")

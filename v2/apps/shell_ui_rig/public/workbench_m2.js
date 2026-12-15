@@ -166,7 +166,7 @@ export class WorkbenchM2Lab {
         <div class="m2-lab-header">
           <div class="m2-lab-title-group">
             <h2>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg data-shell-icon="play" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polygon points="5 3 19 12 5 21 5 3"></polygon>
               </svg>
               M2 Animation &amp; Studio Pipeline Lab
@@ -238,7 +238,7 @@ export class WorkbenchM2Lab {
               <span style="font-size:12px;color:#64748b;">Facing Lag: <strong id="m2FacingLagVal" style="color:#f8fafc;">0.00ms</strong></span>
             </div>
             <button type="button" class="m2-btn primary" id="m2ReverseFacingBtn">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg data-shell-icon="reverseFacing" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M16 3h5v5"></path><path d="M4 20L21 3"></path>
                 <path d="M21 16v5h-5"></path><path d="M15 15l6 6"></path>
               </svg>

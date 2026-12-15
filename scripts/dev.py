@@ -8,6 +8,7 @@ Subcommands:
   - doctor      Inspect local Node, Electron, Rust/Cargo, Python, and Android/ADB toolchains.
   - install     Install desktop/rig npm dependencies (and optionally build Rust `host_bridge`).
   - run         Launch Desktop 2.0 (`v2`), Desktop 1.0 (`v1`), or Interactive Shell UI Rig (`rig`).
+  - shell       Plan, create and deploy a local Desktop 1.0 shell.
   - serve       Start the Live Progressive Workbench & Component Test Server (`http://127.0.0.1:4173`).
   - android     Run unit tests, assemble APK, or install onto a connected device (`v2` or `v1`).
   - check       Run OSS hygiene gates, static zero-border UI lint, and optional Cargo check.
@@ -110,7 +111,8 @@ def query_version_line(exe_path: str | None, args: Sequence[str] = ("--version",
 
 def ensure_npm_installed(app_dir: Path, force_ci: bool = False) -> int:
     electron_pkg = app_dir / "node_modules" / "electron"
-    if electron_pkg.exists() and not force_ci:
+    needs_loom = app_dir == DESKTOP_V1_DIR and not (electron_pkg.parent / "sharp").exists()
+    if electron_pkg.exists() and not needs_loom and not force_ci:
         return 0
     npm_bin = resolve_executable("npm")
     if not npm_bin:
@@ -264,6 +266,25 @@ def cmd_run(args: argparse.Namespace) -> int:
         if rc != 0:
             return rc
     return run_step([npm_bin, "run", "electron"], cwd=SHELL_RIG_DIR, label="Launching GhostShell 2.0 Shell UI Rig")
+
+
+def cmd_shell(args: argparse.Namespace) -> int:
+    node = resolve_executable("node")
+    if not node:
+        print("Install Node.js to use ShellLoom HD.", file=sys.stderr)
+        return 1
+    if args.action != "plan":
+        result = ensure_npm_installed(DESKTOP_V1_DIR)
+        if result:
+            return result
+    cmd = [node, str(DESKTOP_V1_DIR / "shell.js"), args.action]
+    if args.action == "create":
+        cmd.extend([args.name, "--from", str(args.folder.resolve())])
+        if args.deploy:
+            cmd.append("--deploy")
+    elif args.action == "deploy":
+        cmd.append(args.slug)
+    return run_step(cmd)
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
@@ -524,6 +545,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--target", choices=["v2", "v1", "rig"], default="v2")
     p_run.add_argument("--skip-install", action="store_true", help="Skip automatic npm ci / host_bridge build checks.")
     p_run.set_defaults(func=cmd_run)
+
+    p_shell = sub.add_parser("shell", help="Create and deploy local Desktop 1.0 shells with ShellLoom HD.")
+    p_shell.set_defaults(func=cmd_shell)
+    actions = p_shell.add_subparsers(dest="action", required=True)
+    actions.add_parser("plan", help="Print the turnaround and drawing guides.")
+    create = actions.add_parser("create", help="Build a local shell from idle, walk and run artwork.")
+    create.add_argument("name")
+    create.add_argument("--from", dest="folder", type=Path, required=True)
+    create.add_argument("--deploy", action="store_true", help="Show the new companion on the desktop.")
+    actions.add_parser("deploy", help="Show a previously created shell.").add_argument("slug")
 
     p_srv = sub.add_parser(
         "serve",

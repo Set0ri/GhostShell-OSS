@@ -10,13 +10,21 @@ import { is24FpsStripShell, isStrip24FpsUrl, resolveActionDescriptor } from './s
 
 let nextHttpId = 1;
 const assetCache = {
-  shells: {},
+  shells: Object.create(null),
   eatPopcorn: null,
 };
 
 export async function callRpc(method, params = {}) {
   if (window.ghostHost && typeof window.ghostHost.rpc === 'function') {
-    return window.ghostHost.rpc(method, params);
+    const result = await window.ghostHost.rpc(method, params);
+    if (method === 'catalog.import_pack' || method === 'catalog.remove_pack') {
+      const id = result?.shell_id || params.shell_id;
+      if (id) {
+        invalidateShellAsset(id);
+        invalidateShellAsset(id.split('/').pop());
+      }
+    }
+    return result;
   }
   const id = nextHttpId++;
   const res = await fetch('http://127.0.0.1:17420/', {
@@ -31,63 +39,90 @@ export async function callRpc(method, params = {}) {
   return payload.result;
 }
 
-export async function ensureShellAssets(shellIds) {
-  const unique = Array.from(new Set((shellIds || []).filter(Boolean)));
-  const missing = unique.filter((id) => !assetCache.shells[id]);
-  if (missing.length > 0 && window.ghostHost && typeof window.ghostHost.resolveAssets === 'function') {
-    const resolved = await window.ghostHost.resolveAssets(missing);
-    Object.assign(assetCache.shells, resolved.shells || {});
-    if (resolved.eat_popcorn) {
-      assetCache.eatPopcorn = resolved.eat_popcorn;
+// A batch owns only the IDs that still point at it. Import or removal
+// detaches one ID without discarding unrelated shells from the same read.
+const pendingAssets = new Map();
+const assetKey = id => String(id).toLowerCase();
+let latestBatch;
+
+async function resolveBatch(ids, batch) {
+  const current = id => pendingAssets.get(assetKey(id)) === batch;
+  const resolved = await window.ghostHost?.resolveAssets?.(ids);
+  if (latestBatch === batch && resolved?.eat_popcorn && ids.some(current)) {
+    assetCache.eatPopcorn = resolved.eat_popcorn;
+  }
+  for (const id of ids) {
+    if (!current(id)) continue;
+    const key = assetKey(id);
+    const bundle = resolved?.shells?.[id] ?? resolved?.shells?.[key];
+    if (bundle) {
+      assetCache.shells[key] = bundle;
+      continue;
     }
-  }
-  const stillMissing = unique.filter((id) => !assetCache.shells[id] && !isProceduralRigShell(id));
-  for (const customId of stillMissing) {
+    if (isProceduralRigShell(id)) continue;
     try {
-      const detail = await callRpc('catalog.get_shell', { shell_id: customId });
+      const detail = await callRpc('catalog.get_shell', { shell_id: id });
+      if (!current(id)) continue;
       const sprites = detail?.compiled_sprites || detail?.shell?.compiled_sprites;
-      if (sprites && typeof sprites === 'object') {
-        const stripB64 = sprites.strip_png_base64 || sprites.idle_png_base64;
-        const idleB64 = sprites.idle_png_base64 || stripB64;
-        if (idleB64) {
-          const idleUri = `data:image/png;base64,${idleB64}`;
-          const stripUri = stripB64 ? `data:image/png;base64,${stripB64}` : idleUri;
-          assetCache.shells[customId] = {
-            shell_id: customId,
-            preview_url: idleUri,
-            idle_url: idleUri,
-            walk_url: stripUri,
-            strip_sheets: stripB64 ? { idle: stripUri, walk: stripUri } : {},
-          };
-        }
-      }
-    } catch (_) {}
+      const strip = sprites?.strip_png_base64 || sprites?.idle_png_base64;
+      if (!strip) continue;
+      const idleUri = 'data:image/png;base64,' + (sprites.idle_png_base64 || strip);
+      const stripUri = 'data:image/png;base64,' + strip;
+      assetCache.shells[key] = {
+        shell_id: id, preview_url: idleUri, idle_url: idleUri, walk_url: stripUri,
+        strip_sheets: { idle: stripUri, walk: stripUri },
+      };
+    } catch (_) { /* Missing custom bundles can be retried on the next request. */ }
   }
+}
+
+export async function ensureShellAssets(shellIds) {
+  const missing = new Map();
+  const waits = new Set();
+  for (const id of shellIds || []) {
+    if (!id || getShellBundle(id)) continue;
+    const key = assetKey(id);
+    const pending = pendingAssets.get(key);
+    if (pending) waits.add(pending.promise);
+    else missing.set(key, id);
+  }
+  if (missing.size) {
+    const batch = {};
+    latestBatch = batch;
+    for (const key of missing.keys()) pendingAssets.set(key, batch);
+    batch.promise = resolveBatch([...missing.values()], batch).finally(() => {
+      for (const key of missing.keys()) {
+        if (pendingAssets.get(key) === batch) pendingAssets.delete(key);
+      }
+      if (latestBatch === batch) latestBatch = null;
+    });
+    waits.add(batch.promise);
+  }
+  if (waits.size) await Promise.all(waits);
   return assetCache;
 }
 
+export function isShellAssetPending(shellId) {
+  return pendingAssets.has(assetKey(shellId));
+}
+
 export function getShellBundle(shellId) {
-  if (!shellId) return null;
-  return assetCache.shells[shellId] || assetCache.shells[String(shellId).toLowerCase()] || null;
+  return shellId ? assetCache.shells[assetKey(shellId)] || null : null;
 }
 
 export function registerResolvedShellBundle(shellId, bundle) {
-  if (shellId && bundle && typeof bundle === 'object') {
-    const lower = String(shellId).toLowerCase();
-    assetCache.shells[shellId] = bundle;
-    assetCache.shells[lower] = bundle;
-    if (bundle.shell_id) {
-      assetCache.shells[bundle.shell_id] = bundle;
-    }
+  if (!shellId || !bundle || typeof bundle !== 'object') return;
+  for (const id of [shellId, bundle.shell_id].filter(Boolean)) {
+    pendingAssets.delete(assetKey(id));
+    assetCache.shells[assetKey(id)] = bundle;
   }
 }
 
 export function invalidateShellAsset(shellId) {
   if (!shellId) return;
-  const raw = String(shellId);
-  const lower = raw.toLowerCase();
-  delete assetCache.shells[raw];
-  delete assetCache.shells[lower];
+  const key = assetKey(shellId);
+  pendingAssets.delete(key);
+  delete assetCache.shells[key];
 }
 
 export function isShellAssetInstalled(shellId) {
@@ -105,7 +140,7 @@ export function getPopcornBundle() {
 
 export function isProceduralRigShell(shellId) {
   const id = String(shellId || '').toLowerCase();
-  if (id === 'cosmic_singularity' || id === 'custom_holo_core' || id === 'vector_knight') {
+  if (id === 'vector_knight') {
     return true;
   }
   const bundle = getShellBundle(shellId);
@@ -120,7 +155,8 @@ export function getShellSpriteUrl(shellId, variant = 'preview_url') {
 
   const cleanId = String(shellId || 'aria').trim().toLowerCase();
 
-  // Procedural vector rigs render inline SVG data URIs
+  // Older saves may request an archived rig's preview before catalog migration.
+  // Provide a placeholder without marking the rig as available.
   if (cleanId === 'cosmic_singularity' || cleanId === 'custom_holo_core' || cleanId === 'vector_knight') {
     return getShellFallbackSvgDataUri(cleanId, cleanId === 'vector_knight' ? '#ef4444' : '#818cf8');
   }
@@ -212,6 +248,46 @@ export function getShellSpriteUrl(shellId, variant = 'preview_url') {
   return `${baseDir}/${variant}.gif`;
 }
 
+// A named command can outlive the motion it started. Only let it select
+// art while the corresponding physical phase is still active.
+const MOTION_PHASES = new Map([
+  ['stand', [0]], ['idle', [0]], ['standup', [0]],
+  ['walk', [1, 2, 14]], ['run', [1, 2]], ['dash', [1, 2, 15]], ['foragingdash', [1, 2, 15]],
+  ['jump', [3]], ['bounce', [3]], ['flip', [3]], ['fall', [4]], ['balloon', [10]],
+  ['land', [5]], ['landing', [5]], ['trip', [5]], ['climb', [6]], ['climbwall', [6]],
+  ['grabwall', [6]], ['pullwindow', [6]], ['peekedge', [6]], ['ceilingcrawl', [7]],
+  ['ceilinghang', [7]], ['ceiling', [7]], ['crawl', [16]], ['floorcrawl', [16]],
+  ['leftwallclimb', [6]], ['rightwallclimb', [6]], ['highjump', [3]],
+]);
+
+// Bench names, physics commands and shipped filenames use different spellings.
+// Prefer a dedicated animation before falling back to the broader pose family.
+const RIG_GESTURES = new Set(['wave', 'dance', 'read', 'drinktea', 'sitdanglelegs']);
+const CLIP_NAMES = new Map([
+  ['sitdanglelegs', 'sit_and_dangle_legs'], ['sitlookup', 'sit_and_look_up'],
+  ['climbwall', 'climb_wall'], ['grabwall', 'grab_wall'], ['ceilinghang', 'grab_ceiling'],
+  ['ceilingcrawl', 'climb_ceiling'], ['trip', 'tripping'], ['bounce', 'bouncing'],
+  ['peekedge', 'peek'], ['pullwindow', 'pull_window'], ['splitclone', 'split_clone'],
+  ['drinktea', 'drink_tea'], ['castspell', 'cast_spell'], ['posevictory', 'victory'],
+  ['spin', 'twirl'], ['land', 'landing'],
+]);
+
+function resolveClip(bundle, action, desc, preferStrip) {
+  const actions = bundle.actions || {};
+  const sheets = bundle.strip_sheets || {};
+  const find = key => {
+    if (!key) return null;
+    const sheet = Object.hasOwn(sheets, key) && sheets[key];
+    const url = Object.hasOwn(actions, key) && actions[key];
+    return (preferStrip && sheet) || url || sheet;
+  };
+  const key = action.replace(/_(left|right)$/, '');
+  const compact = key.replaceAll('_', '');
+  return find(action) || (key !== action && find(key)) ||
+    (key !== compact && find(compact)) || find(CLIP_NAMES.get(compact)) ||
+    find(desc.stripKey) || find(desc.key);
+}
+
 /**
  * Resolves the exact frame or animated sprite URL for a live companion snapshot
  * across 24fps horizontal PNG strips (`sheets/<action>_strip.png`), 24fps cel GIFs,
@@ -219,49 +295,41 @@ export function getShellSpriteUrl(shellId, variant = 'preview_url') {
  * and recipe props.
  */
 export function resolveCompanionSpriteFrame(shellId, comp, elapsedSec = 0) {
-  const desc = resolveActionDescriptor(comp.locomotion_state, comp.active_action, comp.is_dragging);
+  let rawActionKey = String(comp.active_action || '').trim().toLowerCase();
+  const phases = MOTION_PHASES.get(rawActionKey.replace(/_(left|right)$/, '').replaceAll('_', ''));
+  if (comp.is_dragging || (phases && comp.locomotion_state != null && !phases.includes(Number(comp.locomotion_state)))) {
+    rawActionKey = '';
+  }
+  const desc = resolveActionDescriptor(comp.locomotion_state, rawActionKey, comp.is_dragging);
   const bundle = getShellBundle(shellId);
   const stripShell = is24FpsStripShell(shellId) || Boolean(bundle?.is_24fps_strip_shell);
 
   if (bundle) {
-    const stripSheets = bundle.strip_sheets || {};
-    const requestedStripKey = desc.stripKey || desc.key;
-    if (stripSheets[requestedStripKey] && (stripShell || requestedStripKey === 'gear_5_transform' || requestedStripKey === 'eva_entry_plug_boarding')) {
-      const stripUrl = stripSheets[requestedStripKey];
-      return { url: stripUrl, descriptor: desc, isStrip24Fps: isStrip24FpsUrl(stripUrl, shellId) };
+    if (bundle.rig_manifest?.keyframes && RIG_GESTURES.has(rawActionKey)) {
+      desc.key = rawActionKey;
     }
-
-    const shimeMap = bundle.shime_frames || bundle.shime_map || bundle.shime_urls || null;
-    const hasShimePoses = Boolean(shimeMap && Object.keys(shimeMap).length > 0);
-    const actionMap = bundle.actions || null;
-    const rawActionKey = String(comp.active_action || '').trim().toLowerCase();
-    const fallbackActionKey =
-      desc.key === 'floor_crawl' ? 'crawl'
-        : desc.key === 'land' ? 'landing'
-        : desc.key === 'balloon' ? 'fall'
-        : desc.key;
-    const directActionUrl =
-      desc.key !== 'eat_popcorn'
-        ? (actionMap && (actionMap[rawActionKey] || actionMap[requestedStripKey] || actionMap[desc.key] || actionMap[fallbackActionKey])) ||
-          bundle[`${rawActionKey}_url`] ||
-          bundle[`${desc.key}_url`] ||
-          bundle[`${fallbackActionKey}_url`] ||
-          null
-        : null;
+    const shimeMap = bundle.shime_frames || bundle.shime_map || bundle.shime_urls;
+    const fallback = desc.key === 'floor_crawl' ? 'crawl'
+      : desc.key === 'land' ? 'landing' : desc.key === 'balloon' ? 'fall' : desc.key;
+    const directActionUrl = resolveClip(bundle, rawActionKey, desc, stripShell) ||
+      bundle[`${rawActionKey}_url`] || bundle[`${desc.key}_url`] || bundle[`${fallback}_url`] ||
+      bundle.actions?.[fallback] || null;
     const isStripDirect = Boolean(directActionUrl && isStrip24FpsUrl(directActionUrl, shellId));
     const isAnimatedMediaDirect = Boolean(directActionUrl && /\.(?:gif|webp|apng)(?:\?|$)/i.test(directActionUrl));
 
-    // 1. Dedicated animated GIF/WebP or 24fps horizontal strip
-    if (directActionUrl && (isStripDirect || isAnimatedMediaDirect)) {
+    // Explicit stills also outrank unrelated numbered cels from legacy packs.
+    if (directActionUrl && (isStripDirect || isAnimatedMediaDirect || bundle.declared_stills?.includes(directActionUrl))) {
       return {
         url: directActionUrl,
         descriptor: desc,
+        timeIndependent: true,
         isStrip24Fps: isStripDirect,
+        includesPopcorn: desc.isPopcorn,
       };
     }
 
     // 2. Classic Shimeji poses (shime1..48.png): step dynamically through multi-pose loops!
-    if (hasShimePoses && Array.isArray(desc.shimeFrames) && desc.shimeFrames.length > 0) {
+    if (shimeMap && Array.isArray(desc.shimeFrames) && desc.shimeFrames.length > 0) {
       const fps = desc.key === 'run' || desc.key === 'dash' || desc.key === 'duel' ? 10 : 6;
       const frameIdx = Math.floor(Math.max(0, elapsedSec) * fps) % desc.shimeFrames.length;
       const shimeNum = desc.shimeFrames[frameIdx];

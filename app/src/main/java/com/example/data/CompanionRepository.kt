@@ -36,11 +36,11 @@ class CompanionRepository(private val companionDao: CompanionDao) {
             companionDao.insertProfile(CompanionProfile())
         } else {
             var updated = existingProfile
-            if (existingProfile.name == "Aria" || existingProfile.name == "Toko" || existingProfile.name == "Luffy") {
-                updated = updated.copy(name = "GhostShell")
+            if (existingProfile.name == "Aria") {
+                updated = updated.copy(name = "Toko")
             }
-            if (existingProfile.selectedShellId == "aria_shimeji" || existingProfile.selectedShellId == "toko_shimeji" || existingProfile.selectedShellId == "luffy_shimeji") {
-                updated = updated.copy(selectedShellId = "ghostshell_shimeji")
+            if (existingProfile.selectedShellId == "aria_shimeji") {
+                updated = updated.copy(selectedShellId = "toko_shimeji")
             }
             if (updated.userName == "Alex" || updated.userName == "User") {
                 updated = updated.copy(userName = "")

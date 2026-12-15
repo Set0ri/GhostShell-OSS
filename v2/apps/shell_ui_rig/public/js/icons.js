@@ -4,7 +4,7 @@
  * Zero raw Unicode emojis anywhere in the Shell UI or Rig Workbench.
  */
 
-const LUCIDE_PATHS = Object.freeze({
+export const LUCIDE_PATHS = Object.freeze({
   sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1-1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/><path d="M5 3v4"/><path d="M3 5h4"/>',
   messageCircle: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
   eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
@@ -60,7 +60,7 @@ const LUCIDE_PATHS = Object.freeze({
  * Sculpted Modern Minimal Filled Icon Set (`FILLED_TRAY_PATHS`) for the 3-Button Tray & Outward Matrices.
  * Uses crisp solid silhouettes with precision negative-space cutouts (`fill-rule="evenodd"`).
  */
-const FILLED_TRAY_PATHS = Object.freeze({
+export const FILLED_TRAY_PATHS = Object.freeze({
   trayTalk:
     '<path fill-rule="evenodd" clip-rule="evenodd" d="M12 3C6.48 3 2.2 6.58 2.2 11.2c0 2.52 1.32 4.77 3.45 6.27-.24 1.32-.85 2.52-1.52 3.32-.24.29.01.73.38.67 1.78-.28 3.55-.96 4.74-1.74.88.25 1.8.38 2.75.38 5.52 0 9.8-3.58 9.8-8.9C21.8 6.58 17.52 3 12 3ZM8.3 10a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3ZM12 10a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3ZM15.7 10a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"/>',
   hoverChatBubble:
@@ -124,8 +124,9 @@ const FILLED_TRAY_PATHS = Object.freeze({
  * @returns {string}
  */
 export function icon(name, size = 16) {
-  const inner = LUCIDE_PATHS[name] || LUCIDE_PATHS.sparkles;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  if (!Object.hasOwn(LUCIDE_PATHS, name)) name = 'sparkles';
+  const inner = LUCIDE_PATHS[name];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-shell-icon="${name}">${inner}</svg>`;
 }
 
 /**
@@ -135,6 +136,7 @@ export function icon(name, size = 16) {
  * @returns {string}
  */
 export function filledIcon(name, size = 16) {
-  const inner = FILLED_TRAY_PATHS[name] || FILLED_TRAY_PATHS.traySparkles;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${inner}</svg>`;
+  if (!Object.hasOwn(FILLED_TRAY_PATHS, name)) name = 'traySparkles';
+  const inner = FILLED_TRAY_PATHS[name];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="${name}">${inner}</svg>`;
 }

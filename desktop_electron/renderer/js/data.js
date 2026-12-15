@@ -6,10 +6,6 @@
 const PASTEL_CARD_THEMES = {
   luffy_shimeji: { bg: '#FEF3C7', circle: '#FDE68A', text: '#78350F' },
   toko_shimeji: { bg: '#F3E8FF', circle: '#E9D5FF', text: '#581C87' },
-  cosmic_singularity_shimeji: { bg: '#EDE9FE', circle: '#DDD6FE', text: '#4C1D95' },
-  cosmic_singularity: { bg: '#EDE9FE', circle: '#DDD6FE', text: '#4C1D95' },
-  custom_holo_core_shimeji: { bg: '#ECFEFF', circle: '#CFFAFE', text: '#155E75' },
-  custom_holo_core: { bg: '#ECFEFF', circle: '#CFFAFE', text: '#155E75' },
   gojo_shimeji: { bg: '#EDE9FE', circle: '#DDD6FE', text: '#4C1D95' },
   zero_two_shimeji: { bg: '#FFE4E6', circle: '#FECDD3', text: '#881337' },
   jennie_shimeji: { bg: '#FCE7F3', circle: '#FBCFE8', text: '#831843' },
@@ -294,8 +290,8 @@ const COMPANIONS = [
   },
   {
     id: 'viper_shimeji',
-    name: 'Viper Mech',
-    shortName: 'Viper',
+    name: 'Hina (Classic)',
+    shortName: 'Hina (Classic)',
     category: 'Mascots & Cyber',
     deploy_count: '39.2k',
     special_action_name: 'Missile Lock',
@@ -351,30 +347,6 @@ const COMPANIONS = [
     avatar: '../../assets/characters/antigravity/idle.png',
     quote: "Zero g parameters verified. Hovering stable. 🌌",
     bio: "Zero-gravity singularity agent. Floats friction-free with particle ripples and cosmic glow."
-  },
-  {
-    id: 'cosmic_singularity_shimeji',
-    name: 'Cosmic Singularity',
-    shortName: 'Singularity',
-    category: 'Procedural Vector',
-    deploy_count: '88.4k',
-    special_action_name: 'Orbital Event Horizon',
-    assetDir: 'cosmic_singularity',
-    avatar: '../../assets/characters/cosmic_singularity/idle.gif',
-    quote: "Event horizon stable. Ready to orchestrate in zero gravity.",
-    bio: "Procedural vector singularity core with orbiting gravitational rings and reactive particle jets."
-  },
-  {
-    id: 'custom_holo_core_shimeji',
-    name: 'Custom Holo-Core',
-    shortName: 'Holo-Core',
-    category: 'Procedural Vector',
-    deploy_count: '64.2k',
-    special_action_name: 'Prism Matrix Sync',
-    assetDir: 'custom_holo_core',
-    avatar: '../../assets/characters/custom_holo_core/idle.gif',
-    quote: "Holographic lattice synchronized. Standing by for desktop synthesis.",
-    bio: "Adaptive holographic procedural rig with crystalline facets and fluid spectral motion."
   },
   {
     id: 'ghostshell_shimeji',
@@ -789,12 +761,25 @@ const EXTENDED_COMPANIONS = [
 
 const ALL_COMPANIONS = [...COMPANIONS, ...EXTENDED_COMPANIONS];
 
+const catalogRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('./shell_roster.js');
 function findCompanion(shellId) {
+  shellId = catalogRoster.resolve(shellId);
   if (!shellId) return null;
   const normalized = String(shellId).toLowerCase().trim();
   if (!normalized) return null;
   let aliasId = normalized;
-  if (normalized === 'retro_knight') {
+  // A display name may follow the installed edition. Saved IDs never change.
+  if (normalized === 'luffy' || normalized === 'hina') {
+    const preferred = normalized === 'luffy' ? 'luffy_reed_hd_v2_shimeji' : 'viper_lantern_3x_shimeji';
+    const installed = ALL_COMPANIONS.find(s => s.id === preferred && s.packSource === 'installed');
+    if (installed && catalogRoster.releaseMember(installed)) return installed;
+    if (normalized === 'hina') aliasId = 'viper_shimeji';
+  } else if (normalized.endsWith(' classic')) {
+    const classic = catalogRoster.firstRelease.find(row =>
+      row.profile === 'classic' && row.name.toLowerCase() === normalized);
+    if (classic) aliasId = classic.id;
+    if (normalized === 'hina classic') aliasId = 'viper_shimeji';
+  } else if (normalized === 'retro_knight') {
     aliasId = 'knight_shimeji';
   } else if (normalized === 'gear5_luffy_24fps' || normalized === 'luffy_gear5') {
     aliasId = 'luffy_gear5_24fps_shimeji';
@@ -877,6 +862,7 @@ function findCompanion(shellId) {
   return ALL_COMPANIONS.find(s =>
     s.id === shellId ||
     s.id.toLowerCase() === aliasId ||
+    (s.storeSlug && s.storeSlug + '_shimeji' === aliasId) ||
     s.id.toLowerCase() === `${aliasId}_shimeji` ||
     (s.shortName && s.shortName.toLowerCase() === aliasId) ||
     (s.assetDir && s.assetDir.toLowerCase() === aliasId)
@@ -970,6 +956,32 @@ const THEMES = {
     accent: '#38BDF8',
     accentHover: '#818CF8',
     shadowAlpha: '0.45'
+  },
+  PORCELAIN: {
+    name: 'PORCELAIN',
+    displayName: 'Porcelain',
+    surfaceBg: '#F8F9FB',
+    surfaceCard: '#FFFFFF',
+    surfacePill: '#EFF1F4',
+    surfacePillHover: '#E4E8EE',
+    textPrimary: '#24272E',
+    textSecondary: '#58616E',
+    accent: '#185ABC',
+    accentHover: '#134897',
+    shadowAlpha: '0.08'
+  },
+  CATPPUCCIN_DUSK: {
+    name: 'CATPPUCCIN_DUSK',
+    displayName: 'Catppuccin Dusk',
+    surfaceBg: '#161620',
+    surfaceCard: '#232331',
+    surfacePill: '#303042',
+    surfacePillHover: '#3B3B50',
+    textPrimary: '#ECEAF9',
+    textSecondary: '#B6B5CE',
+    accent: '#CBB6FF',
+    accentHover: '#E0CEFF',
+    shadowAlpha: '0.32'
   }
 };
 
@@ -1005,7 +1017,7 @@ const SHIME_FRAME_ASSET_DIRS = new Set((() => {
 const findShell = findCompanion;
 
 const SHIPPED_CORE_ASSET_DIRS = new Set([
-  'antigravity', 'aria', 'cosmic_singularity', 'custom_holo_core', 'cyber_ta',
+  'antigravity', 'aria', 'cyber_ta',
   'cyra', 'ghostshell', 'ghostshell_ghost', 'ignis', 'kaori', 'orbi_navy',
   'orbi_pink', 'starlight_witch', 'vesper', 'viper'
 ]);
@@ -1066,7 +1078,11 @@ function _inspectPackCapsNode(fs, path, packDir) {
       stripFrames = Math.round(dims.width / dims.height);
     }
   }
+  const pack = require('../../pack_clips.js');
+  const manifest = pack.readPackManifest(packDir);
+  const clips = !hasIdleStrip && manifest.motion ? pack.readPackClips(packDir, manifest) : null;
   return {
+    ...(clips ? { clips, motion: pack.readPackMotion(packDir, manifest, clips) } : {}),
     hasShime1: fs.existsSync(path.join(packDir, 'shime1.png')),
     hasIdleStrip,
     hasWalkStrip,
@@ -1191,15 +1207,28 @@ function getShellAssetBasePath(shellOrDir) {
 
 const FEED_ANCHOR_EPOCH_MS = Date.UTC(2026, 10, 3, 12, 0, 0);
 
+// The store and older personal manifests may still carry the former display names.
+const releaseDisplayNames = Object.freeze({
+  aria_reef_3x: 'Toko', viper_lantern_3x: 'Hina', ruby_pastoral_hd: 'Eris',
+  nightlight_pastoral_hd: 'Oden', rubber_pirate: 'Luffy (Classic)',
+  ...Object.fromEntries(catalogRoster.firstRelease.filter(row => row.hd)
+    .map(row => [row.id.replace(/_shimeji$/, ''), row.name])),
+});
+
 function registerModularShellCatalog(shells) {
   if (!Array.isArray(shells) || shells.length === 0) return 0;
   let added = 0;
   for (const mod of shells) {
     if (!mod || !mod.slug) continue;
     const slug = String(mod.slug).trim().toLowerCase();
-    const id = mod.id || `${slug}_shimeji`;
+    if (catalogRoster.resolve(slug) !== slug || (mod.id && catalogRoster.resolve(mod.id) !== mod.id)) continue;
     const isLocalSource = mod.packSource === 'local_imported' || (typeof mod.assetBasePath === 'string' && mod.assetBasePath.startsWith('../../packs/local_imported/'));
     const isStrictSource = mod.packSource === 'installed' || (typeof mod.assetBasePath === 'string' && mod.assetBasePath.startsWith('../../packs/installed/'));
+    // A bundled shell can have a historical ID (Toko retains its original save ID).
+    // Keep deployments and favorites attached to the same catalog object.
+    const bundled = isStrictSource && mod.capabilities?.clips &&
+      (COMPANIONS.find(c => c.assetDir === slug) || EXTENDED_COMPANIONS.find(c => c.assetDir === slug));
+    const id = bundled?.id || mod.id || slug + '_shimeji';
     if (isLocalSource) {
       LOCAL_IMPORTED_PACK_DIRS.add(slug);
       INSTALLED_PACK_DIRS.add(slug);
@@ -1224,12 +1253,24 @@ function registerModularShellCatalog(shells) {
         text: mod.palette.text || '#1E293B'
       };
     }
+    const displayName = Object.hasOwn(releaseDisplayNames, slug) ? releaseDisplayNames[slug] : null;
     const existing = ALL_COMPANIONS.find(c => c.id === id || (c.storeSlug && c.storeSlug === slug));
     if (existing) {
+      if (bundled) {
+        existing.name = mod.name || existing.name;
+        existing.shortName = mod.shortName || mod.name || existing.shortName;
+        existing.special_action_name = mod.specialActionName || existing.special_action_name;
+        existing.bio = mod.bio || existing.bio;
+        existing.quote = mod.quote || existing.quote;
+      }
+      if (displayName) existing.name = existing.shortName = displayName;
       existing.isModularPack = true;
       existing.storeSlug = slug;
       existing.packSource = mod.packSource || existing.packSource || (LOCAL_IMPORTED_PACK_DIRS.has(slug) ? 'local_imported' : (STRICT_INSTALLED_PACK_DIRS.has(slug) ? 'installed' : null));
       if (mod.capabilities) existing.capabilities = mod.capabilities;
+      if (mod.generation) existing.generation = mod.generation;
+      if (mod.author) existing.author = mod.author;
+      if (mod.date) existing.date = mod.date;
       existing.downloadUrl = mod.downloadUrl || existing.downloadUrl;
       existing.sha256 = mod.sha256 || existing.sha256;
       existing.sizeBytes = mod.sizeBytes || existing.sizeBytes;
@@ -1238,8 +1279,8 @@ function registerModularShellCatalog(shells) {
     }
     const entry = {
       id,
-      name: mod.name || slug,
-      shortName: mod.shortName || mod.name || slug,
+      name: displayName || mod.name || slug,
+      shortName: displayName || mod.shortName || mod.name || slug,
       category: mod.category || 'Modular Packs',
       deploy_count: mod.deploy_count || '120.0k',
       deployCountNum: parseDeployCount(mod.deploy_count || '120.0k'),
@@ -1249,6 +1290,9 @@ function registerModularShellCatalog(shells) {
       storeSlug: slug,
       packSource: mod.packSource || (LOCAL_IMPORTED_PACK_DIRS.has(slug) ? 'local_imported' : (STRICT_INSTALLED_PACK_DIRS.has(slug) ? 'installed' : null)),
       capabilities: mod.capabilities || PACK_CAPABILITIES.get(slug) || null,
+      generation: mod.generation,
+      author: mod.author,
+      date: mod.date,
       fps: mod.fps || 24,
       isModularPack: true,
       downloadUrl: mod.downloadUrl || '',
@@ -1302,7 +1346,7 @@ function isCompanionAssetAvailable(shellOrId) {
   if (!shell) return false;
   if (shell.id === 'toko_shimeji') return true;
   const rawDir = String(shell.assetDir || '').trim().toLowerCase();
-  if (!rawDir) return false;
+  if (!rawDir || catalogRoster.resolve(rawDir) !== rawDir) return false;
   const dir = resolvePhysicalCharDir(rawDir);
   if (AVAILABLE_ASSET_DIRS.has(rawDir) || AVAILABLE_ASSET_DIRS.has(dir)) return true;
   if (typeof require === 'function' && typeof __dirname === 'string') {
@@ -1329,7 +1373,7 @@ function isCompanionAssetAvailable(shellOrId) {
 
 function getAvailableCompanions(list = ALL_COMPANIONS) {
   const items = Array.isArray(list) ? list : ALL_COMPANIONS;
-  return items.filter(isCompanionAssetAvailable);
+  return items.filter(isCompanionAssetAvailable).sort(catalogRoster.featuredFirst);
 }
 
 function setAvailableAssetDirs(dirs) {
@@ -1343,6 +1387,181 @@ function setAvailableAssetDirs(dirs) {
     }
   }
   return changed;
+}
+
+// Aliases are valid for playback but shouldn't repeat a clip in the picker.
+function getPackActionNames(shell) {
+  const clips = shell && shell.capabilities && shell.capabilities.clips;
+  if (!clips) return [];
+  // Prefer a matching filename, but keep a named alternate when a pack
+  // redirects the default action to another drawing (e.g. fall → fall_front).
+  const shown = new Set();
+  return Object.keys(clips).filter(id => {
+    const file = clips[id];
+    const base = file.replace(/\.gif$/i, '');
+    if (shown.has(file) || (id !== base && clips[base] === file)) return false;
+    shown.add(file);
+    return true;
+  });
+}
+
+// Keep the standard engine IDs for compatibility with the action library.
+const YOR_PLUGSUIT_LABELS = Object.freeze({
+  tease: 'Buckle tap',
+  kiss: 'Wink & kiss',
+  fan_peek: 'Fan peek',
+  over_shoulder: 'Look back',
+  hair_tuck: 'Hair tuck',
+  heart_spell: 'Heart spell',
+  star_eyes: 'Starry eyes',
+  special: 'Rose spell',
+  eat_popcorn: 'Popcorn',
+  meat: 'Berry tart',
+  meat_feast: 'Dessert tray',
+  duel: 'Star wand',
+  highkick: 'High kick',
+  pistol: 'Quick jab',
+  dawn_punch: 'Rising punch',
+  gatling: 'One-two',
+  spinslash: 'Rose spin',
+  liberation: 'Ascension',
+  split_clone: 'Trio',
+  pull_window: 'Pull edge',
+  ceiling: 'Ceiling hang',
+  dragged: 'Picked up',
+  resting: 'Idle',
+  crawl: 'Floor crawl',
+  jump_front: 'Jump · front',
+  fall_front: 'Fall · front',
+  fall_side: 'Fall · side',
+  landing_front: 'Landing · front',
+});
+
+function packActionLabel(id, shell) {
+  if (/^typing(?:_[34])?$/.test(id)) {
+    const names = {
+      lucy_netrunner_hd: ['Glass keys', 'Moon terminal'],
+      zero_two_mesh_hd_v2: ['Pilot console', 'Lap keyboard'],
+      raven_paper_4x: ['Midnight Glass', 'Eclipse', 'Spellbook'],
+      raven_etching_4x: ['Midnight Glass', 'Eclipse', 'Spellbook']
+    }[shell?.assetDir];
+    const layout = names?.[id === 'typing' ? 0 : id === 'typing_3' ? 1 : 2];
+    if (layout) return 'Typing · ' + layout;
+  }
+  if (shell?.assetDir === 'ruby_pastoral_hd') {
+    if (id.startsWith('leotard_')) return 'Leotard · ' + packActionLabel(id.slice(8), shell);
+    if (/^typing(?:_[34])?$/.test(id)) return 'Giant keys · ' + (id.split('_')[1] || '2');
+    if (id === 'descend') return 'Poppy glide';
+    if (id === 'dragged') return 'Picked up';
+    if (id === 'skirt_off') return 'Take skirt off';
+    if (id === 'skirt_on') return 'Put skirt back on';
+    if (id === 'skirt_on_and_dance') return 'Put skirt on and dance';
+  }
+  if (/^yor_(?:plugsuit(?:_hd)?|thorn_dress_hd)$/.test(shell?.assetDir) && Object.hasOwn(YOR_PLUGSUIT_LABELS, id)) {
+    return YOR_PLUGSUIT_LABELS[id];
+  }
+  const text = String(id).replace(/[_-]/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// The dashboard and overlay share an origin. Keep the chosen form separate
+// from the shell ID, deployment and saved island assignments.
+const evolutionStages = ['baby', 'adolescent', 'adult', 'ancient', 'legendary'];
+const activeForms = new Map();
+function packForm(shell, selection) {
+  const forms = shell?.capabilities?.motion?.forms;
+  if (!forms) return 'adolescent';
+  const growing = globalThis.Growth?.get(shell);
+  if (growing) return growing.form;
+  const key = 'ghostshell.form.' + shell.assetDir;
+  const valid = age => age === 'adolescent' || (evolutionStages.includes(age) && forms[age]?.['idle.gif']);
+  if (valid(selection)) {
+    activeForms.set(key, selection);
+    try { globalThis.window?.localStorage?.setItem(key, selection); } catch (_) { /* Session only. */ }
+  } else if (!activeForms.has(key)) {
+    let saved;
+    try { saved = globalThis.window?.localStorage?.getItem(key); } catch (_) { /* No browser storage. */ }
+    activeForms.set(key, valid(saved) ? saved : 'adolescent');
+  }
+  return activeForms.get(key);
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('storage', e => {
+    if (e.key === null) activeForms.clear();
+    else if (e.key.startsWith('ghostshell.form.')) activeForms.delete(e.key);
+  });
+}
+function packArtwork(shell, gif) {
+  const motion = shell?.capabilities?.motion;
+  return motion?.forms?.[packForm(shell)]?.[gif] || motion?.alternates?.[gif] || gif;
+}
+
+// This pack uses the same timed artwork slots as evolution packs, but its
+// forms are reversible costumes. Keep the stored slot and shell ID stable.
+function namedPackForm(shell) {
+  if (shell?.assetDir !== 'luffy_gear5_toon_6x' ||
+      !shell.capabilities?.motion?.forms?.legendary?.['idle.gif']) return null;
+  const labels = { adolescent: 'Gear 5 Toon', legendary: 'Black Nika' };
+  const selected = packForm(shell);
+  const next = selected === 'legendary' ? 'adolescent' : 'legendary';
+  return { labels, selected, next, title: 'Luffy · ' + labels[selected] };
+}
+
+// A GIF pack can supply exact actions or explicit fallbacks without a fixed-rate strip.
+function resolvePackClip(shell, state, physics = null) {
+  const file = packTargetClip(shell, state, physics);
+  const shown = file && physics?.displayPackClip ? physics.displayPackClip(file) : file;
+  return packArtwork(shell, shown);
+}
+
+function packTargetClip(shell, state, physics) {
+  const clips = shell && shell.capabilities && shell.capabilities.clips;
+  if (!clips || !clips.idle) return null;
+  const named = key => {
+    const id = String(key || '').toLowerCase().replace(/\.gif$/, '');
+    return Object.prototype.hasOwnProperty.call(clips, id) ? clips[id] : null;
+  };
+  if (physics && physics.isDragging) return named('dragged') || clips.idle;
+  const key = String(state || '').toLowerCase();
+  // A controlled descent has its own drawing. Normal jumps and falls keep
+  // their existing trajectory and pose, even on packs with a glide.
+  if (key === 'balloon' && named('descend')) return named('descend');
+  if (!physics) {
+    const plain = key.replace(/_(left|right)$/, '');
+    let motion = plain;
+    if (plain === 'move') motion = 'run';
+    else if (key.startsWith('ceiling_')) motion = 'ceiling';
+    else if (key.startsWith('crawl_floor')) motion = 'crawl';
+    else if (key.startsWith('climb_') || key.startsWith('grab_')) motion = 'climb';
+    else if (key.startsWith('wall_jump') || key.startsWith('jump_')) motion = 'jump';
+    else if (key.startsWith('float_')) motion = 'balloon';
+    return named(key) || named(motion) || clips.idle;
+  }
+  if (physics.floatOnFall && (key === 'balloon' || key === 'fall')) {
+    if (physics.frontAir || Math.abs(physics.vx) < 0.45) return named('fall_front') || named('balloon') || clips.idle;
+    return named('balloon') || named('fall') || clips.idle;
+  }
+  if (physics.frontAir && ['jump', 'fall', 'land'].includes(key)) {
+    const phase = key === 'land' ? 'landing' : key;
+    return named(phase + '_front') || named(phase) || clips.idle;
+  }
+  if (key === 'run' && physics.currentFallbackGif === 'dash.gif') return named('dash') || named('run') || clips.idle;
+  // The physics engine calls its ceiling state "crawl" and floor movement "floor_crawl".
+  if (key === 'crawl') return named('ceiling') || named('crawl') || clips.idle;
+  if (key === 'floor_crawl') return named('crawl') || clips.idle;
+  if (key === 'ledge_dangle') {
+    if (physics.surfaceRoute?.goal.hang) return named('ceiling') || named('sit') || clips.idle;
+    if (physics.perchTypingClip && physics.surfaceRoute?.phase === 'perch') return physics.perchTypingClip;
+    return named('ledge_dangle') || named('sit') || clips.idle;
+  }
+  if (key === 'land') return named('landing') || clips.idle;
+  if (key === 'cheer' || key === 'meat_feast') {
+    // Preview IDs name a physical drawing even if the normal action has an alias.
+    if (physics.currentFallbackGif === physics.currentActionName + '.gif' &&
+        Object.values(clips).includes(physics.currentFallbackGif)) return physics.currentFallbackGif;
+    return named(physics.currentActionName) || named(physics.currentFallbackGif) || named(key) || clips.idle;
+  }
+  return named(key) || named(physics.currentFallbackGif) || clips.idle;
 }
 
 function hasShimeFrames(assetDir) {
@@ -1472,20 +1691,24 @@ const CLIMB_FACES_RIGHT_ASSET_DIRS = new Set([
 
 /**
  * Computes horizontal CSS scaleX flip for a sprite frame.
- * Most sprites natively face left (scaleX = isFacingRight ? -1 : 1),
- * except climb strips whose native artwork faces right (cyber_ta).
+ * Most sprites face left in the original drawing. Eris’s two outfits
+ * share right-facing locomotion, as do some packs' wall-climb strips.
  */
 function getSpriteFacingScaleX(assetDir, state, isFacingRight, isMultiCharVignette = false) {
   if (isMultiCharVignette) return 1;
   const normDir = String(assetDir || '').toLowerCase().trim();
   const normState = String(state || '').toLowerCase().trim();
   const facingRight = Boolean(isFacingRight);
+  // Oden and Soot were drawn facing Milk on their right.
+  if (normDir === 'nightlight_pastoral_hd') return facingRight ? 1 : -1;
   const isClimbState = (
     normState === 'climb' ||
     normState === 'climbing_wall' ||
     normState === '6'
   );
-  if (isClimbState && CLIMB_FACES_RIGHT_ASSET_DIRS.has(normDir)) {
+  const rubyStride = normDir === 'ruby_pastoral_hd' &&
+    /^(?:leotard_)?(?:walk|run)(?:_left|_right)?$/.test(normState);
+  if (rubyStride || (isClimbState && CLIMB_FACES_RIGHT_ASSET_DIRS.has(normDir))) {
     return facingRight ? 1 : -1;
   }
   return facingRight ? -1 : 1;
@@ -1669,7 +1892,8 @@ function getStaticRestSpriteInfo(shell, assetRoot = ASSET_REL_ROOT) {
     if (hasShimeFrames(dir)) {
       return { url: `${basePath}/shime1.png`, needsCanvasFreeze: false };
     }
-    return { url: `${basePath}/idle.gif`, needsCanvasFreeze: true };
+    const idleFile = shell.capabilities?.motion?.forms ? packArtwork(shell, 'idle.gif') : 'idle.gif';
+    return { url: `${basePath}/${idleFile}`, needsCanvasFreeze: true };
   }
   const rawAvatar = shell.avatar || `${basePath}/idle.gif`;
   const resolvedUrl = rawAvatar.includes('/') ? rawAvatar : `${basePath}/${rawAvatar}`;
@@ -1703,6 +1927,10 @@ function getHoverIdleSpriteInfo(shell, assetRoot = ASSET_REL_ROOT) {
       is10FpsStrip: false,
       is8FpsStrip: false
     };
+  }
+  if (shell.capabilities?.motion?.forms) {
+    return { url: `${basePath}/${packArtwork(shell, 'idle.gif')}`, stripFps: 0,
+      is24FpsStrip: false, is12FpsStrip: false, is10FpsStrip: false, is8FpsStrip: false };
   }
   if (uses24FpsSpriteStrips(dir)) {
     const stripFps = getStripFrameCount(shell, 'idle');
@@ -1800,7 +2028,6 @@ const SHELL_HEAD_TOP_RATIOS = {
   bamboo_guardian: 0.125,
   candy_reindeer: 0.102,
   carmine_pilot: 0.137,
-  carmine_sweetheart: 0.102,
   chronobreak_scout: 0.285,
   cola_cyborg: 0.078,
   cozy_hoodie_chibi: 0.082,
@@ -1816,17 +2043,14 @@ const SHELL_HEAD_TOP_RATIOS = {
   hex_sheriff: 0.285,
   horned_darling: 0.102,
   impact_brawler: 0.277,
-  key_wanderer: 0.109,
   lavender_fist: 0.074,
   limitless_sorcerer: 0.113,
-  live_skater: 0.18,
   loose_cannon: 0.312,
   lunar_lounger: 0.137,
   masked_tactician: 0.246,
   moon_guardian: 0.22,
   ocean_paladin: 0.074,
   plugsuit_pilot_zero: 0.238,
-  portrait_skater: 0.18,
   prism_netrunner: 0.238,
   rubber_pirate: 0.188,
   ruby_idol: 0.102,
@@ -1839,7 +2063,6 @@ const SHELL_HEAD_TOP_RATIOS = {
   slingshot_inventor: 0.078,
   soul_bard: 0.082,
   spatial_surgeon: 0.121,
-  spotlight_dancer: 0.102,
   steam_brawler: 0.22,
   steam_bruiser: 0.22,
   sun_liberator: 0.238,
@@ -1989,6 +2212,13 @@ if (typeof module !== 'undefined') {
     ZERO_TWO_PLUGSUIT_ACTION_FRAMES,
     getStripFrameCount,
     CLIMB_FACES_RIGHT_ASSET_DIRS,
+    getPackActionNames,
+    packActionLabel,
+    resolvePackClip,
+    packArtwork,
+    packForm,
+    namedPackForm,
+    evolutionStages,
     getSpriteFacingScaleX,
     SHELL_RELEASE_DAYS_MAP,
     FEED_ANCHOR_EPOCH_MS,

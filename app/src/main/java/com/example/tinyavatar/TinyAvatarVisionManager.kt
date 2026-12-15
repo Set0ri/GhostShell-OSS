@@ -1,13 +1,13 @@
 package com.example.tinyavatar
 
-import android.app.ActivityOptions
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import android.media.projection.MediaProjection
-import android.os.Build
 import android.util.Base64
 import android.util.Log
 import androidx.compose.ui.platform.ComposeView
@@ -41,6 +41,168 @@ class TinyAvatarVisionManager(
     @Volatile
     private var latestCapturedScreenBase64: String? = null
     private var visionLoopJob: Job? = null
+    private var clipJob: Job? = null
+    private var clipDraft: java.lang.ref.WeakReference<Bitmap>? = null
+    private var clipOwner: String? = null
+
+    init {
+        GhostShellEngineHub.permissionGate.onPrivacyShieldChange("overlay-clip") { paused ->
+            if (paused) scope.launch(Dispatchers.Main.immediate) {
+                ScreenshotHelperActivity.cancel(service)
+                cancelClip()
+                clearClipDraft()
+            }
+        }
+    }
+
+    fun dispose() {
+        GhostShellEngineHub.permissionGate.offPrivacyShieldChange("overlay-clip")
+        cancelClip()
+    }
+
+    fun cancelClip() {
+        clipJob?.cancel()
+    }
+
+    private fun clearClipDraft() {
+        if (attachedImageBitmapFlow.value != null && attachedImageBitmapFlow.value === clipDraft?.get()) {
+            attachedImageBase64Flow.value = null
+            attachedImageBitmapFlow.value = null
+            service.updateSatelliteWindows()
+        }
+        clipDraft = null
+        clipOwner = null
+    }
+
+    fun allowDraft(): Boolean {
+        if (attachedImageBitmapFlow.value == null || attachedImageBitmapFlow.value !== clipDraft?.get()) return true
+        if (clipOwner == service.selectedShellId && evaluateUserScreenCaptureGate("video")) return true
+        clearClipDraft()
+        return false
+    }
+
+    private fun clipStatus(message: String) {
+        bubbleSpeechTextFlow.value = message
+        showBubbleFlow.value = true
+        isBubbleCollapsedFlow.value = false
+        onSetSpeechTicks(260)
+        service.updateSatelliteWindows()
+    }
+
+    fun toggleClip() {
+        if (clipJob != null) {
+            cancelClip()
+            clipStatus("Clip cancelled.")
+            return
+        }
+        if (attachedImageBase64Flow.value != null) {
+            clipStatus("Send or remove the current attachment first.")
+            return
+        }
+        if (!evaluateUserScreenCaptureGate("video")) return
+        val owner = service.selectedShellId
+        val local = useLocalCaptureFlow.value
+        val shared = continuousSession
+        if (local || shared != null) {
+            recordClip(owner, local, shared, null)
+        } else if (service.projectionForeground) {
+            clipStatus("Finish the current screen capture first.")
+        } else {
+            ScreenshotHelperActivity.request(service) { projection ->
+                if (projection == null) clipStatus("Screen clip cancelled.")
+                else recordClip(owner, false, null, projection)
+            }
+        }
+    }
+
+    // Match the desktop clip format. The Android composer accepts a single
+    // image, so place the four keyframes in reading order in a draft.
+    private fun recordClip(owner: String, local: Boolean, shared: ScreenCaptureEngine.ContinuousSession?, projection: MediaProjection?) {
+        var session: ScreenCaptureEngine.ContinuousSession? = shared
+        fun allowed() = service.selectedShellId == owner && !service.isSnoozedFlow.value &&
+            (shared == null || shared === continuousSession) && local == useLocalCaptureFlow.value &&
+            evaluateUserScreenCaptureGate("video")
+
+        val job = scope.launch(Dispatchers.Main.immediate) {
+            try {
+                if (!allowed()) return@launch
+                if (projection != null) {
+                    session = ScreenCaptureEngine.ContinuousSession(projection, service.resources.displayMetrics) { stopped ->
+                        scope.launch { if (session === stopped) cancelClip() }
+                    }
+                    if (session?.init() != true) {
+                        clipStatus("Screen recording could not start.")
+                        return@launch
+                    }
+                }
+                val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+                var sheet: Bitmap? = null
+                val complete = sampleScreenClip(android.os.SystemClock::elapsedRealtime, capture = {
+                    if (!allowed()) return@sampleScreenClip null
+                    val frame = if (local) service.getComposeViewForCapture()?.let(::localFrame)
+                    else withTimeoutOrNull(2000L) {
+                        var next = session?.captureFrame()
+                        while (next == null) {
+                            delay(50)
+                            next = session?.captureFrame()
+                        }
+                        next
+                    }
+                    if (frame == null) clipStatus("Could not read the screen. Try recording again.")
+                    frame
+                }) { index, frame ->
+                    if (index == 0) {
+                        service.isRecordingClipFlow.value = true
+                        val scale = minOf(1f, 960f / maxOf(frame.width, frame.height))
+                        sheet = Bitmap.createBitmap(2 * (frame.width * scale).toInt().coerceAtLeast(1),
+                            2 * (frame.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                    }
+                    val image = checkNotNull(sheet)
+                    val w = image.width / 2
+                    val h = image.height / 2
+                    val x = (index % 2) * w
+                    val y = (index / 2) * h
+                    Canvas(image).drawBitmap(frame, null, Rect(x, y, x + w, y + h), paint)
+                    frame.recycle()
+                }
+                if (!complete) return@launch
+                val image = checkNotNull(sheet)
+                val encoded = withContext(Dispatchers.Default) {
+                    val bytes = ByteArrayOutputStream()
+                    check(image.compress(Bitmap.CompressFormat.JPEG, 85, bytes))
+                    Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+                }
+                if (!allowed()) return@launch
+                if (attachedImageBase64Flow.value != null) {
+                    clipStatus("Clip discarded to keep your newer attachment.")
+                    return@launch
+                }
+                clipDraft = java.lang.ref.WeakReference(image)
+                clipOwner = owner
+                attachedImageBitmapFlow.value = image
+                attachedImageBase64Flow.value = encoded
+                service.activeSubmenuFlow.value = "TALK"
+                service.showMenuFlow.value = false
+                service.showTrayFlow.value = false
+                service.trayModeFlow.value = ""
+                clipStatus("8s clip attached. Review the four frames before sending.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("TinyAvatarVisionManager", "Screen clip failed", e)
+                clipStatus("Screen clip failed. Try again.")
+            } finally {
+                if (projection != null) {
+                    session?.cleanup() ?: projection.stop()
+                    session = null
+                    TinyAvatarNotificationManager.demoteFromMediaProjection(service)
+                }
+                service.isRecordingClipFlow.value = false
+            }
+        }
+        clipJob = job
+        job.invokeOnCompletion { if (clipJob === job) clipJob = null }
+    }
 
     private fun evaluateUserScreenCaptureGate(modalityId: String = "screenshot"): Boolean {
         val verdict = GhostShellEngineHub.permissionGate.evaluateAccess(
@@ -84,20 +246,17 @@ class TinyAvatarVisionManager(
     }
 
     fun startVisionSharingFlow() {
+        if (clipJob != null) {
+            clipStatus("Stop the clip before starting another capture.")
+            return
+        }
         val mode = visionModeFlow.value
         val modalityToCheck = if (mode == "ONESHOT") "screenshot" else "liveshare"
         // Allow user-initiated ONESHOT or live screen sharing unless Privacy Shutter / DENIED blocks it
-        if (!evaluateUserScreenCaptureGate(if (mode == "ONESHOT") "screenshot" else "screenshot")) {
+        if (!evaluateUserScreenCaptureGate(modalityToCheck)) {
             isVisionActiveFlow.value = false
             return
         }
-        if (modalityToCheck == "liveshare") {
-            val curPerm = GhostShellEngineHub.permissionGate.getPermission("liveshare")
-            if (curPerm == SensoryPermissionState.UNASKED) {
-                GhostShellEngineHub.permissionGate.setPermission("liveshare", SensoryPermissionState.SESSION_ONLY)
-            }
-        }
-        val name = profileStateFlow.value.name
         when (mode) {
             "ONESHOT" -> {
                 bubbleSpeechTextFlow.value = "Capturing screen snapshot..."
@@ -117,36 +276,18 @@ class TinyAvatarVisionManager(
             if (visionModeFlow.value == "ONESHOT") {
                 triggerLocalOverlayCapture(service.getComposeViewForCapture())
             } else {
+                isVisionActiveFlow.value = true
                 startLocalVisionLoop()
             }
         } else {
-            val intent = Intent(service, ScreenshotHelperActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-            }
-            val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                ActivityOptions.makeBasic().apply {
-                    setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-                }.toBundle()
-            } else {
-                null
-            }
-            try {
-                val pendingIntent = PendingIntent.getActivity(
-                    service,
-                    1337,
-                    intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                pendingIntent.send()
-                Log.d("TinyAvatarVisionManager", "[DEBUG] startVisionSharingFlow - Sent PendingIntent for ScreenshotHelperActivity")
-            } catch (_: Exception) {
-                try {
-                    service.startActivity(intent, options)
-                    Log.d("TinyAvatarVisionManager", "[DEBUG] startVisionSharingFlow - Started ScreenshotHelperActivity via service.startActivity")
-                } catch (e: Exception) {
-                    Log.e("TinyAvatarVisionManager", "[ERROR] startVisionSharingFlow - Failed to start ScreenshotHelperActivity: ${e.message}", e)
-                    bubbleSpeechTextFlow.value = "Couldn't launch screen capture permission: ${e.localizedMessage}"
-                    showBubbleFlow.value = true
+            val owner = service.selectedShellId
+            ScreenshotHelperActivity.request(service) { projection ->
+                if (projection != null && (service.selectedShellId != owner || service.isSnoozedFlow.value ||
+                        !evaluateUserScreenCaptureGate(modalityToCheck))) {
+                    projection.stop()
+                    TinyAvatarNotificationManager.demoteFromMediaProjection(service)
+                } else {
+                    service.onVisionPermissionResult(mode, projection)
                 }
             }
         }
@@ -207,10 +348,14 @@ class TinyAvatarVisionManager(
 
     fun initContinuousSharing(projection: MediaProjection): Boolean {
         Log.d("TinyAvatarVisionManager", "[DEBUG] initContinuousSharing - Starting continuous sharing session")
-        cleanupContinuousSharing()
+        cleanupContinuousSharing(keepProjectionType = true)
 
         val dm = service.resources.displayMetrics
-        val session = ScreenCaptureEngine.ContinuousSession(projection, dm)
+        val session = ScreenCaptureEngine.ContinuousSession(projection, dm) { stopped ->
+            scope.launch(Dispatchers.Main) {
+                if (continuousSession === stopped) service.stopVisionSharing()
+            }
+        }
         if (session.init()) {
             continuousSession = session
             Log.i("TinyAvatarVisionManager", "[SUCCESS] initContinuousSharing - Continuous session initialized successfully")
@@ -218,11 +363,20 @@ class TinyAvatarVisionManager(
         } else {
             Log.e("TinyAvatarVisionManager", "[ERROR] initContinuousSharing - Failed to initialize continuous session")
             session.cleanup()
+            TinyAvatarNotificationManager.demoteFromMediaProjection(service)
             return false
         }
     }
 
+    private fun grantLiveSession() {
+        val gate = GhostShellEngineHub.permissionGate
+        if (gate.getPermission("liveshare") == SensoryPermissionState.UNASKED) {
+            gate.setPermission("liveshare", SensoryPermissionState.SESSION_ONLY)
+        }
+    }
+
     fun startVisionLoop() {
+        grantLiveSession()
         visionLoopJob?.cancel()
         visionLoopJob = scope.launch(Dispatchers.Default) {
             var lastAnalysisTime = 0L
@@ -381,6 +535,14 @@ class TinyAvatarVisionManager(
         }
     }
 
+    private fun localFrame(view: ComposeView): Bitmap? = try {
+        Bitmap.createBitmap(view.width.coerceAtLeast(200), view.height.coerceAtLeast(200), Bitmap.Config.ARGB_8888)
+            .also { view.draw(android.graphics.Canvas(it)) }
+    } catch (e: Exception) {
+        Log.e("TinyAvatarVisionManager", "Unable to capture the overlay", e)
+        null
+    }
+
     fun triggerLocalOverlayCapture(composeView: ComposeView?) {
         Log.d("TinyAvatarVisionManager", "[DEBUG] triggerLocalOverlayCapture - Initiating local secure sandbox capture")
         scope.launch(Dispatchers.Default) {
@@ -393,19 +555,7 @@ class TinyAvatarVisionManager(
                     return@launch
                 }
 
-                val bitmap: Bitmap? = withContext(Dispatchers.Main) {
-                    try {
-                        val width = composeView.width.coerceAtLeast(200)
-                        val height = composeView.height.coerceAtLeast(200)
-                        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                        val canvas = android.graphics.Canvas(bmp)
-                        composeView.draw(canvas)
-                        bmp
-                    } catch (e: Exception) {
-                        Log.e("TinyAvatarVisionManager", "Failed to render view onto canvas: ${e.message}", e)
-                        null
-                    }
-                }
+                val bitmap = withContext(Dispatchers.Main) { localFrame(composeView) }
 
                 if (bitmap == null) {
                     withContext(Dispatchers.Main) {
@@ -437,6 +587,7 @@ class TinyAvatarVisionManager(
     }
 
     fun startLocalVisionLoop() {
+        grantLiveSession()
         Log.d("TinyAvatarVisionManager", "[DEBUG] startLocalVisionLoop - Spawning permission-less continuous capture loop")
         visionLoopJob?.cancel()
         visionLoopJob = scope.launch(Dispatchers.Default) {
@@ -574,7 +725,12 @@ class TinyAvatarVisionManager(
         }
     }
 
-    fun cleanupContinuousSharing() {
+    fun cleanupContinuousSharing(keepProjectionType: Boolean = false) {
+        cancelClip()
+        val gate = GhostShellEngineHub.permissionGate
+        if (gate.getPermission("liveshare") == SensoryPermissionState.SESSION_ONLY) {
+            gate.setPermission("liveshare", SensoryPermissionState.UNASKED)
+        }
         Log.d("TinyAvatarVisionManager", "[DEBUG] cleanupContinuousSharing - Cancelling loop job and clearing session")
         visionLoopJob?.cancel()
         visionLoopJob = null
@@ -585,6 +741,6 @@ class TinyAvatarVisionManager(
         } catch (e: Exception) {
             Log.e("TinyAvatarVisionManager", "[ERROR] cleanupContinuousSharing - Error cleaning up: ${e.message}", e)
         }
-        TinyAvatarNotificationManager.demoteFromMediaProjection(service)
+        if (!keepProjectionType) TinyAvatarNotificationManager.demoteFromMediaProjection(service)
     }
 }

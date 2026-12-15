@@ -1,5 +1,6 @@
 package com.ghostnshell.ui
 
+import com.ghostnshell.motion.AnimatedShellIcon
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,7 +28,6 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +58,7 @@ import com.ghostnshell.overlay.SpriteAssetRenderer
  *
  * Exposes:
  * 1. 68-shell catalog grid with search bar and 4-way sort (DownloadCount, Date, Name, Theme).
- * 2. Tier-A CC-BY-4.0 defaults: Aria, GhostShell, Cyber TA, Vesper, Ignis.
+ * 2. Tier-A CC-BY-4.0 defaults: Toko, GhostShell, Cyber TA, Vesper, Ignis.
  * 3. Detail sheet with 24fps preview and instant "Spawn to Stage" / "Recall" actions.
  * 4. Bounded 32MB SpriteCache for instant cel rendering.
  *
@@ -90,7 +90,7 @@ fun ShellSelectorScreen(
             listOf(
                 ShellRecord(
                     id = "aria",
-                    name = "Aria Starlight",
+                    name = "Toko",
                     date = "2026-11-01",
                     downloadCount = 14200L,
                     themeName = "Aurora",
@@ -219,7 +219,7 @@ fun ShellSelectorScreen(
                         .background(theme.accentPrimary.copy(alpha = 0.22f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
+                    AnimatedShellIcon(
                         imageVector = Icons.Rounded.Checkroom,
                         contentDescription = "Wardrobe",
                         tint = theme.accentPrimary,
@@ -280,7 +280,7 @@ fun ShellSelectorScreen(
                         .clickable(role = Role.Button, onClick = { searchQuery = "" }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
+                    AnimatedShellIcon(
                         imageVector = Icons.Rounded.Clear,
                         contentDescription = "Clear",
                         tint = theme.textSecondary,
@@ -362,7 +362,7 @@ fun ShellSelectorScreen(
                             GlassPillButton(
                                 text = "Spawn to Stage",
                                 icon = Icons.Rounded.PlayArrow,
-                                selected = true,
+                                primary = true,
                                 onClick = {
                                     NativeEngine.executeRpcMap(
                                         engineHandle,

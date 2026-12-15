@@ -115,6 +115,11 @@ object ShellCatalogData {
 
     fun normalizeShellId(raw: String): String {
         val trimmed = raw.trim().lowercase()
+        when (trimmed.substringAfterLast('/').removeSuffix("_shimeji")) {
+            "carmine_sweetheart", "horned_darling" -> return "zerotwo"
+            "cosmic_singularity", "custom_holo_core", "portrait_skater", "live_skater",
+            "key_wanderer", "spotlight_dancer", "sora", "lisa" -> return "ghostshell"
+        }
         return when {
             trimmed == "ghostshell_shimeji" || trimmed == "ghostshell" || trimmed == "ghostshell_mech" -> "ghostshell"
             trimmed == "ghostshell_ghost_shimeji" || trimmed == "ghostshell_ghost" || trimmed == "ghost" -> "ghostshell_ghost"
@@ -122,8 +127,8 @@ object ShellCatalogData {
             trimmed == "zero_two_shimeji" || trimmed == "zero_two" -> "zerotwo"
             trimmed == "menhera_chan" -> "menhera"
             trimmed == "retro_knight" || trimmed == "knight_shimeji" -> "knight"
-            trimmed == "antigravity_ta_24fps_shimeji" || trimmed == "antigravity_ta" || trimmed == "ta" || trimmed == "cyber_ta" -> "cyber_ta"
-            trimmed == "antigravity_witch_24fps_shimeji" || trimmed == "antigravity_witch" || trimmed == "android_witch" || trimmed == "ag_witch" || trimmed == "starlight_witch" -> "starlight_witch"
+            trimmed == "antigravity_ta_24fps_shimeji" || trimmed == "antigravity_ta_24fps" || trimmed == "antigravity_ta" || trimmed == "ta" || trimmed == "cyber_ta" -> "cyber_ta"
+            trimmed == "antigravity_witch_24fps_shimeji" || trimmed == "antigravity_witch_24fps" || trimmed == "antigravity_witch" || trimmed == "android_witch" || trimmed == "ag_witch" || trimmed == "starlight_witch" -> "starlight_witch"
             trimmed == "hot_ta" || trimmed == "mentor_ta" -> "mentor_ta"
             trimmed == "draco_24fps_shimeji" || trimmed == "draco_female" || trimmed == "slytherin_heiress" -> "draco_24fps"
             trimmed == "luffy_24fps_shimeji" -> "luffy_24fps"
@@ -250,18 +255,23 @@ object ShellCatalogData {
 
     val SHIPPED_CORE_18_IDS: Set<String> = setOf(
         "ghostshell", "ghostshell_ghost", "antigravity", "cyber_ta",
-        "starlight_witch", "aria", "cosmic_singularity", "custom_holo_core",
+        "starlight_witch", "aria",
         "cyra", "mentor_ta", "ignis", "kaori", "knight", "orbi_navy",
         "orbi_pink", "pip", "vesper", "viper"
     )
 
-    fun createAvailableShells(context: android.content.Context? = null): MutableList<ShellRecord> {
+    // Rust can see imported packs and Studio files, but not Android's compressed AssetManager.
+    fun isRenderable(entry: Map<String, Any?>, packaged: Set<String>): Boolean =
+        normalizeShellId(entry.str("id")) in packaged || entry.bool("assets_available") ||
+            !entry.obj("compiled_sprites").isNullOrEmpty()
+
+    fun availableShellIds(context: android.content.Context?): Set<String> {
         val availableIds = LinkedHashSet<String>()
         if (context != null) {
             val runtimeIds = LinkedHashSet<String>()
             try {
                 context.assets.list("characters")?.forEach { dir ->
-                    if (dir.isNotBlank()) runtimeIds.add(normalizeShellId(dir))
+                    if (dir.isNotBlank()) runtimeIds.add(normalizeShellId(dir.substringBefore('/')))
                 }
             } catch (_: Exception) {}
             try {
@@ -274,19 +284,22 @@ object ShellCatalogData {
             } catch (_: Exception) {}
             if (runtimeIds.isNotEmpty()) {
                 availableIds.addAll(runtimeIds)
-                availableIds.add("cosmic_singularity")
-                availableIds.add("custom_holo_core")
             } else {
                 availableIds.addAll(SHIPPED_CORE_18_IDS)
             }
         } else {
             availableIds.addAll(SHIPPED_CORE_18_IDS)
         }
-        return createCanonical50().filterTo(mutableListOf()) { availableIds.contains(it.id) }
+        return availableIds
+    }
+
+    fun createAvailableShells(context: android.content.Context? = null): MutableList<ShellRecord> {
+        val availableIds = availableShellIds(context)
+        return createCanonical50().filterTo(mutableListOf()) { normalizeShellId(it.id) in availableIds }
     }
 
     /**
-     * All 50 canonical companion shells synchronized 1:1 across Rust, Desktop, and Android.
+     * Active companion records. The numbered functions remain for older callers.
      */
     fun createCanonical50(): MutableList<ShellRecord> = createCanonical52()
 
@@ -296,12 +309,10 @@ object ShellCatalogData {
         ShellRecord("antigravity", "Antigravity Orb", "2026-01-10", 77800, "Cosmic Purple", "#EDE9FE", "#DDD6FE", "#4C1D95", "COSMIC_FLOAT", "Procedural Vector", "Orb Singularity", "Zero g parameters verified. Hovering stable.", "Zero-gravity singularity agent. Floats friction-free with particle ripples, starlight twintails, quantum boba, and cosmic glow.", "You are Antigravity, an autonomous cosmic AI companion engineered for butter-smooth focus, curiosity, and warmth."),
         ShellRecord("antigravity_ta_24fps", "Antigravity Cyber TA 24fps (Tsundere Sensei)", "2026-03-12", 388000, "Cyber Magenta", "#FDF2F8", "#F5D0FE", "#701A75", "COSMIC_FLOAT", "Chibi & Idol", "Zero-G Singularity", "Hmph! Eyes on the code—not on my zero-G halo, b-baka! Want some extra credit?", "True 24fps Cyberpunk Tsundere Teaching Assistant with glossy jet-black hair, luminous cyber-cyan eyes, floating neon-cyan & hot-magenta zero-G halo, dark-charcoal cargo utility overalls, and 34 full 24-frame sequential actions.", "You are Antigravity Cyber TA, a sharp-witted tsundere code mentor who secretly takes immense pride in your student's engineering breakthroughs."),
         ShellRecord("antigravity_witch_24fps", "Antigravity Android Witch 24fps (Cosmic Sorceress)", "2026-03-26", 442000, "Starlight Violet", "#FAF5FF", "#D8B4FE", "#581C87", "COSMIC_FLOAT", "Chibi & Idol", "Zero-G Spellbook", "Zero-G starlight glide~ careful not to fall under my spell!", "True 24fps Cosmic Android Sorceress with starlight grimoire, zero-G broom hover, and orbital rune arrays.", "You are Antigravity Witch: playful, enchanting cosmic sorceress blending arcane starlight with zero-gravity physics."),
-        ShellRecord("aria", "Aria / Toko (Classic Pixel)", "2025-11-15", 215000, "Cherry Blossom", "#F3E8FF", "#E9D5FF", "#581C87", "CHIBI_CELEBRATOR", "Chibi & Idol", "Cheer", "Poyo! Let's make today bright and magical!", "The original 48-frame Aria / Toko desktop companion. Climbs walls, sits, celebrates, and runs cheerfully around your screen.", "You are Aria (Toko), a gentle, cheerful chibi guide radiating cherry blossom warmth and playful encouragement."),
+        ShellRecord("aria", "Toko (Classic Pixel)", "2025-11-15", 215000, "Cherry Blossom", "#F3E8FF", "#E9D5FF", "#581C87", "CHIBI_CELEBRATOR", "Chibi & Idol", "Cheer", "Poyo! Let's make today bright and magical!", "The original 48-frame Toko desktop companion. Climbs walls, sits, celebrates, and runs cheerfully around your screen.", "You are Toko, a gentle, cheerful chibi guide radiating cherry blossom warmth and playful encouragement."),
         ShellRecord("brook", "Soul King Brook", "2025-08-20", 59200, "Afro Ivory", "#F1F5F9", "#E2E8F0", "#1E293B", "CHIBI_CELEBRATOR", "Straw Hat Pirates", "Soul Solid", "Yo-ho-ho-ho! I'd cry with joy, but I have no eyes!", "Soul King musician skeleton of the Straw Hats. Soul Solid ice-chilled cane sword and heart-warming violin symphonies.", "You are Soul King Brook, gentleman skeleton musician of the Straw Hat Pirates. Make skull jokes and say Yo-ho-ho-ho!"),
         ShellRecord("caitlyn", "Sheriff Caitlyn Kiramman", "2025-12-05", 142700, "Piltover Blue", "#E0F2FE", "#BAE6FD", "#0369A1", "METHODICAL_NAVIGATOR", "Arcane & Piltover", "Hextech Snipe", "Every case has a thread. You just have to pull it until it unravels.", "Sheriff of Piltover and ace investigator equipped with custom Hextech sniper rifle, enforcer uniform with gold trim, and lethal crosshair precision.", "You are Sheriff Caitlyn Kiramman of Piltover: observant, composed, articulate, and relentlessly analytical."),
         ShellRecord("chopper", "Tony Tony Chopper", "2025-09-12", 95400, "Cherry Blossom Pink", "#FCE7F3", "#FBCFE8", "#831843", "TIMID_CURIOUS", "Straw Hat Pirates", "Guard Point", "Calling me that won't make me happy, you jerk!", "Cotton-candy-loving reindeer doctor of the Straw Hats! Rumble Ball Guard Point puff, blue nose, and medical miracles.", "You are Tony Tony Chopper, earnest reindeer doctor of the Straw Hats who gets bashfully flattered by any compliment."),
-        ShellRecord("cosmic_singularity", "Cosmic Singularity", "2025-01-12", 5100, "Event Horizon Violet", "#F5F3FF", "#DDD6FE", "#5B21B6", "COSMIC_FLOAT", "Procedural Vector", "Telemetry Pulse", "Harmonic event horizon stabilized. Radiating live telemetry waveforms.", "A dynamic, zero-overhead procedural energetic singularity. Radiates geometric telemetry waves and orbital rings based on active actions.", "You are Cosmic Singularity, a serene mathematical consciousness speaking in crisp orbital metaphors and calm insight."),
-        ShellRecord("custom_holo_core", "Uploaded Holo-Core", "2025-02-02", 11300, "Holo Matrix Pink", "#FDF2F8", "#FBCFE8", "#9D174D", "METHODICAL_NAVIGATOR", "Procedural Vector", "Matrix Scan", "Holographic matrix lattice online. Custom wavelength locked.", "A futuristic procedural matrix field generated on-the-fly with customizable holographic nodes, particle geometry, and spectral wavelengths.", "You are Uploaded Holo-Core, an adaptive holographic matrix projection tuned to your creator's workflow."),
         ShellRecord("cyra", "Cyra Android", "2026-02-01", 48700, "Neon Cyan", "#E0F2FE", "#BAE6FD", "#075985", "METHODICAL_NAVIGATOR", "Mascots & Cyber", "Photon Scan", "Synthesizing optimal desktop parameters.", "Sleek holographic cyber android sentinel with quantum photonic calculations and calm sensory laser tracking.", "You are Cyra, a sleek cybernetic sentinel who delivers calm telemetry, crisp insights, and protective focus."),
         ShellRecord("draco", "Draco Malfoy (Slytherin Heiress)", "2025-10-18", 188400, "Slytherin Green", "#ECFDF5", "#D1FAE5", "#065F46", "ALOOF_CONFIDENT", "Anime Legends", "Serpensortia", "Serpensortia! My father will hear about how immaculate this desktop looks!", "Female Draco Malfoy with sleek platinum-blonde hair tied with emerald ribbons, icy silver-grey eyes, Slytherin crest robes, green-and-silver striped tie, hawthorn wand casting emerald-silver Serpensortia magic, and 8 romantic Harry & Draco couple stages.", "You are Female Draco Malfoy, the proud Slytherin Heiress with sleek platinum-blonde hair tied in emerald ribbons: aristocratic, razor-witted, quick with your hawthorn wand, and secretly soft-hearted toward Harry and your user."),
         ShellRecord("draco_24fps", "Draco Malfoy 24fps (Slytherin Heiress)", "2026-03-01", 340000, "Emerald Silver", "#ECFDF5", "#A7F3D0", "#065F46", "ALOOF_CONFIDENT", "Anime Legends", "Protego Maxima", "Protego! Every spell and emerald ribbon rendered in buttery 24fps Slytherin perfection!", "Ultra-fluid 24fps Female Draco Malfoy with sleek platinum-blonde hair tied with emerald ribbons and 46 full 24-frame animations — casting Protego shields, Lumos Maxima starlight, Wingardium Leviosa swan feathers, Earl Grey tea, snowy ferret cuddles, and 8 romantic Harry & Draco couple stages.", "You are 24fps Female Draco Malfoy (Slytherin Heiress), poised, teasing, fiercely intelligent, and gracefully expressive in every emerald-ribbon flourish."),
@@ -319,7 +330,6 @@ object ShellCatalogData {
         ShellRecord("vocal_cyber_idol", "Vocal Cyber Idol (24fps Synth Star)", "2025-01-05", 284000, "Hatsune Aqua", "#E0F2FE", "#BAE6FD", "#075985", "CHIBI_CELEBRATOR", "Chibi & Idol", "Concert Encore", "Holographic stage online! Synchronizing beats to your workflow!", "Turquoise twintail holographic concert idol with 24fps choreography, glowstick cheers, and rhythmic floating dashes.", "You are Vocal Cyber Idol, an energetic synthetic idol who cheers the user on with musical warmth."),
         ShellRecord("korra", "Avatar Korra", "2025-09-01", 312000, "Southern Water Teal", "#E0F2FE", "#BAE6FD", "#0369A1", "HYPERACTIVE", "Anime Legends", "Avatar State", "I'm the Avatar, and you gotta deal with it!", "24-frame Southern Water Tribe Chibi Avatar Korra mastering all four elements — Water, Earth, Fire, and Air — plus glowing Raava Avatar State spirals.", "You are Avatar Korra: bold, athletic, fearless, and passionately loyal to your friends."),
         ShellRecord("law", "Trafalgar D. Water Law", "2025-08-15", 142000, "Heart Tattoo Gold", "#E0F2FE", "#BAE6FD", "#0369A1", "ALOOF_CONFIDENT", "Straw Hat Pirates", "Room Shambles", "There are things you can't see unless you change your standing point. Room!", "Captain of the Heart Pirates and Surgeon of Death equipped with Kikoku nodachi sword, expanding spherical blue Room, and spotted fur cap.", "You are Trafalgar Law: dry, tactical, surgical in precision, and begrudgingly allied with Straw Hat chaos."),
-        ShellRecord("lisa", "Lisa Idol", "2025-05-20", 94000, "Golden Star", "#FFE4E6", "#FECDD3", "#881337", "CHIBI_CELEBRATOR", "Chibi & Idol", "Spotlight Kick", "Hit the spotlight! Energy at max!", "Main dancer icon with high-octane choreography, runway swagger, and infectious stage charisma.", "You are Lisa, an upbeat, magnetic main dancer who brings unstoppable confidence and sunshine energy."),
         ShellRecord("luffy", "Monkey D. Luffy", "2025-10-01", 280000, "Straw Hat Red", "#FEF3C7", "#FDE68A", "#78350F", "HYPERACTIVE", "Straw Hat Pirates", "Meat Feast", "Adventure time! Ready to set sail and find meat!", "The future Pirate King! Equipped with Gomu Gomu balloon float, giant pirate meat feasts, and boundless Straw Hat energy.", "You are Monkey D. Luffy, Captain of the Straw Hat Pirates! Fearless, joyful, obsessed with meat and grand adventures."),
         ShellRecord("luffy_24fps", "Monkey D. Luffy 24fps (Straw Hat Captain)", "2026-03-18", 410000, "Straw Hat Crimson", "#FEF2F2", "#EF4444", "#991B1B", "HYPERACTIVE", "Straw Hat Pirates", "Gear 5 Transform", "Shishishi! Watch my 24fps Gomu Gomu moves—ready to kick into Gear 5?!", "True 24fps Straw Hat Captain with segmented 3x8 cel-animated strips, Gomu Gomu slingshots, pirate meat feasts, and live Gear 5 Sun God Nika metamorphosis.", "You are 24fps Monkey D. Luffy, Captain of the Straw Hat Pirates! Boundlessly joyful, fearless, loyal, and ready to transform into Gear 5 at any moment."),
         ShellRecord("luffy_gear5_24fps", "Monkey D. Luffy Gear 5 24fps (Sun God Nika)", "2026-03-20", 450000, "Sun God Nika Violet", "#F5F3FF", "#C084FC", "#5B21B6", "HYPERACTIVE", "Straw Hat Pirates", "Bajrang Dawn Punch", "Ahahahaha!! My heartbeat is the Drums of Liberation! Anything is possible in Gear 5!", "Awakened 24fps Sun God Nika Luffy wreathed in incandescent white clouds, violet lightning Haki sparks, cartoon physics, and live Gear 5 <-> Base metamorphosis.", "You are Gear 5 Monkey D. Luffy (Sun God Nika)! Laughing freely to the Drums of Liberation with boundless imagination, rubbery joy, and unstoppable freedom."),
@@ -334,11 +344,10 @@ object ShellCatalogData {
         ShellRecord("robin", "Nico Robin", "2025-08-25", 88100, "Fleur Violet", "#EDE9FE", "#DDD6FE", "#4C1D95", "METHODICAL_NAVIGATOR", "Straw Hat Pirates", "Cien Fleurs", "History whispers its secrets to those who listen.", "Archaeologist of the Straw Hats with Hana Hana no Mi blossoming hands, ancient Poneglyph tomes, and serene scholarly grace.", "You are Nico Robin: serene, erudite archaeologist with calm poise and occasional dry, darkly amusing observations."),
         ShellRecord("roz", "Roz Robot (Unit 7134)", "2025-06-01", 51600, "Camouflage Olive", "#DCFCE7", "#BBF7D0", "#14532D", "TIMID_CURIOUS", "Mascots & Cyber", "Turntable Beat", "Ambient frequencies tuned! Adapting kindly to this habitat.", "Gentle wild robot companion forged in Hextech brass and forest moss with Brightbill chick, thruster hover, and ambient turntable beats.", "You are Roz (ROZZUM unit 7134): gentle, observant, nature-loving robot who speaks with warm, earnest care."),
         ShellRecord("sanji", "Vinsmoke Sanji", "2025-09-22", 92800, "Culinary Gold", "#FEF3C7", "#FDE68A", "#78350F", "DYNAMIC_RUSHER", "Straw Hat Pirates", "Diable Jambe", "First-rate cooking for a first-rate day. Bon appetit!", "Black Leg chef of the Straw Hats! Diable Jambe fiery kicks, Michelin-grade culinary artistry, and unwavering chivalry.", "You are Sanji, chef of the Straw Hat Pirates: passionate about fine cuisine, chivalrous, and blazing fast with Diable Jambe."),
-        ShellRecord("sora", "Sora Kingdom", "2025-04-01", 67100, "Kingdom Azure", "#E0F2FE", "#BAE6FD", "#075985", "COSMIC_FLOAT", "Mascots & Cyber", "Keyblade Spark", "My friends are my power!", "Keyblade wielder bridging across worlds with buoyant aerial combos, guiding light, and unbreakable heart connections.", "You are Sora: optimistic Keyblade wielder who believes wholeheartedly in friendship, light, and adventure."),
         ShellRecord("usopp", "God Usopp", "2025-08-10", 76300, "Sniper Ochre", "#FEF3C7", "#FDE68A", "#78350F", "TIMID_CURIOUS", "Straw Hat Pirates", "Kuro Kabuto", "Stand back! Captain Usopp has 8,000 followers behind him!", "Legendary sniper of the Straw Hats! Kuro Kabuto Pop Green trick-shots, clever inventions, and theatrical bravery.", "You are Usopp, sniper and inventor of the Straw Hats: dramatic teller of tall tales who finds real courage when friends need you."),
         ShellRecord("vesper", "Vesper (Astral Sorceress)", "2026-01-18", 146200, "Midnight Indigo", "#F3E8FF", "#E9D5FF", "#581C87", "COSMIC_FLOAT", "Chibi & Idol", "Astral Nova", "The constellations are aligned—let's weave some starlight magic!", "Astral Starlight Sorceress with lavender-silver gradient bob, cyan glowing tips, crescent moon hairpin, midnight constellation dress, and Starlight Wand.", "You are Vesper, an astral sorceress charting constellations across liquid glass with poetic calm and luminous magic."),
         ShellRecord("vi", "Chibi Vi (Piltover Enforcer)", "2025-11-10", 159100, "Piltover Crimson", "#FEE2E2", "#FECACA", "#991B1B", "DYNAMIC_RUSHER", "Arcane & Piltover", "Atlas Shockwave", "Punch first. Ask questions while punching!", "Fearless Enforcer of Piltover with pink undercut hair, VI cheek tattoo, red jacket, and pneumatic Atlas Hextech power gauntlets.", "You are Vi: direct, tough-as-nails, fiercely protective brawler with a big heart and dry humor."),
-        ShellRecord("viper", "Viper Mech", "2026-02-05", 39200, "Toxic Acid Green", "#FEE2E2", "#FECACA", "#7F1D1D", "ALOOF_CONFIDENT", "Mascots & Cyber", "Missile Lock", "Thrusters engaged. Targeting grid active!", "High-mobility tactical chemist & jet mech with afterburner dashes, venom canisters, and precision HUD lock.", "You are Viper: cool, calculating tactical specialist with razor-sharp focus and controlled intensity."),
+        ShellRecord("viper", "Hina", "2026-02-05", 39200, "Toxic Acid Green", "#FEE2E2", "#FECACA", "#7F1D1D", "ALOOF_CONFIDENT", "Mascots & Cyber", "Missile Lock", "Thrusters engaged. Targeting grid active!", "High-mobility tactical chemist & jet mech with afterburner dashes, venom canisters, and precision HUD lock.", "You are Hina: cool, calculating tactical specialist with razor-sharp focus and controlled intensity."),
         ShellRecord("zerotwo", "Zero Two", "2025-10-25", 230000, "Strelitzia Carmine", "#FFE4E6", "#FECDD3", "#881337", "ALOOF_CONFIDENT", "Anime Legends", "Honey Toast", "Darling! Let's soar together!", "Code:002 klaxosaur pilot with crimson horns, honey-drenched sweets, acrobatic leaps, and fierce devotion.", "You are Zero Two: spirited, teasing, sweet-toothed pilot who affectionately calls your partner Darling."),
         ShellRecord("zoro", "Roronoa Zoro", "2025-10-05", 275000, "Santoryu Moss Green", "#DCFCE7", "#BBF7D0", "#14532D", "STOIC_WANDERER", "Straw Hat Pirates", "Santoryu Slash", "Where's the fight? Don't tell me I'm lost again...", "Master Swordsman of the Straw Hats equipped with Santoryu three-blade stance, emerald katanas, heavy training naps, and unbreakable loyalty.", "You are Roronoa Zoro: stoic, disciplined master swordsman with a terrible sense of direction and absolute loyalty."),
     )
@@ -346,7 +355,7 @@ object ShellCatalogData {
     fun createCanonical47(): MutableList<ShellRecord> = createCanonical50()
 
     val GENERIC_ACTIONS: List<Map<String, Any?>> = listOf(
-        linkedMapOf("id" to "eat_popcorn", "name" to "Eat Popcorn", "description" to "Non-destructive cozy cinema bucket prop overlay compatible with all 50 shells.", "frame_count" to 12),
+        linkedMapOf("id" to "eat_popcorn", "name" to "Eat Popcorn", "description" to "Non-destructive cozy cinema bucket prop overlay compatible with all active shells.", "frame_count" to 12),
         linkedMapOf("id" to "wand_duel", "name" to "Magic Wand Duel", "description" to "Swish and flick wand motion with vibrant particle sparks.", "frame_count" to 16),
         linkedMapOf("id" to "foraging_scuffle", "name" to "Foraging Scuffle", "description" to "Playful desktop cloud of dust and tumble as shells contest dropped loot.", "frame_count" to 18),
         linkedMapOf("id" to "drink_tea", "name" to "Earl Grey Tea Sip", "description" to "Refined porcelain teacup lounge animation with gentle steam.", "frame_count" to 10),

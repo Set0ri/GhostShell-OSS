@@ -10,3 +10,4 @@ window.addEventListener('storage', (ev) => {
 const layer = document.getElementById('overlay-canvas-layer');
 const controller = new OverlayStageController(layer, { isDesktopOverlayWindow: true });
 controller.start();
+window.addEventListener('pagehide', () => controller.stop(), { once: true });

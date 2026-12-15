@@ -1,10 +1,9 @@
-/**
- * Mascot Stage Component matching Android screencap_main.png and PedestalWidget
- * - Floating speech bubble positioned comfortably (>30px clearance) above the head
- * - Left/Right chevrons for rapid companion cycling
- * - Ground shadow & glowing disc
- * - Interactive state selector pill cycling actions with real animations
- */
+/** Live shell preview, Shelldex habitat and multi-shell sandbox. */
+const StageCrewView = typeof SwarmStage !== 'undefined' ? SwarmStage : require('./swarm_stage.js');
+const StageLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary : require('../shell_library.js');
+const StageRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('../shell_roster.js');
+const StageForms = typeof namedPackForm === 'function'
+  ? { namedPackForm, packForm, evolutionStages } : require('../data.js');
 
 class StageComponent {
   _resolveDir(rawDir) {
@@ -312,7 +311,17 @@ class StageComponent {
     return 4500;
   }
 
+  _stateLabel(state, shell = this.app?.getCurrentShell?.()) {
+    if (!shell?.capabilities?.clips) return this.stateLabels[state] || state;
+    const label = typeof packActionLabel === 'function' ? packActionLabel : require('../data.js').packActionLabel;
+    return label(state, shell);
+  }
+
   _getCharacterCustomActions(shell) {
+    if (shell && shell.capabilities && shell.capabilities.clips) {
+      const names = typeof getPackActionNames === 'function' ? getPackActionNames : require('../data.js').getPackActionNames;
+      return names(shell).filter(id => id !== 'idle' && !this.states.includes(id));
+    }
     const coupleActions = [
       'couple_bump', 'couple_flirt', 'couple_scarf', 'couple_ask_ball',
       'couple_dance', 'couple_sit_together', 'couple_cuddle', 'couple_kiss'
@@ -540,7 +549,7 @@ class StageComponent {
     }
     if (shell.assetDir === 'orbi_pink' || shell.assetDir === 'orbi_navy' || shell.id === 'orbi_pink_shimeji' || shell.id === 'orbi_navy_shimeji') {
       return [
-        'snow_day_custom', 'hello', 'cry',
+        ...StageLibrary.keys(shell).filter(id => id !== 'idle' && !this.states.includes(id)),
         'orbi_snow_day_play', 'orbi_binary_orbit', 'orbi_confetti_cheer',
         'orbi_raincloud_comfort', 'orbi_sync_dash', 'orbi_cozy_nap'
       ];
@@ -615,11 +624,11 @@ class StageComponent {
     const charCustomActions = this._getCharacterCustomActions(curShell);
 
     const standardOptions = this.states.map(st => `
-      <option value="${st}" ${st === this.currentState ? 'selected' : ''}>${this.stateLabels[st] || st}</option>
+      <option value="${st}" ${st === this.currentState ? 'selected' : ''}>${this._stateLabel(st, curShell)}</option>
     `).join('');
 
     const charCustomOptions = charCustomActions.map(act => `
-      <option value="${act}" ${act === this.currentState ? 'selected' : ''}>${this.stateLabels[act] || act}</option>
+      <option value="${act}" ${act === this.currentState ? 'selected' : ''}>${this._stateLabel(act, curShell)}</option>
     `).join('');
 
     const xmlOptions = this.xmlActionOptions.map(act => `
@@ -634,7 +643,7 @@ class StageComponent {
       <optgroup label="Standard States">
         ${standardOptions}
       </optgroup>
-      ${charCustomActions.length > 0 ? `<optgroup label="Character & Couple Actions">${charCustomOptions}</optgroup>` : ''}
+      ${charCustomActions.length > 0 ? `<optgroup label="${curShell?.capabilities?.clips ? 'Pack animations' : 'Character & Couple Actions'}">${charCustomOptions}</optgroup>` : ''}
       <optgroup label="Shimeji-ee XML Actions">
         ${xmlOptions}
       </optgroup>
@@ -644,27 +653,39 @@ class StageComponent {
 
   _buildCustomDropdownHtml(curShell) {
     const charCustomActions = this._getCharacterCustomActions(curShell);
+    const forms = curShell?.capabilities?.motion?.forms;
+    let picker = '';
+    if (forms && !globalThis.Growth?.get(curShell)) {
+      const named = StageForms.namedPackForm(curShell);
+      const selected = StageForms.packForm(curShell);
+      picker = `<div class="dropdown-group-header">${named || globalThis.Growth?.eligible(curShell) ? 'Forms' : 'Evolution'}</div>` +
+        StageForms.evolutionStages.filter(age => age === 'adolescent' || forms[age]).map(age => `
+          <button type="button" tabindex="-1" class="dropdown-opt-item" data-form="${age}"
+                  aria-pressed="${selected === age}">${named?.labels[age] || age[0].toUpperCase() + age.slice(1)}${selected === age ? ' ✓' : ''}</button>
+        `).join('');
+    }
     return `
+      ${picker}
       <div class="dropdown-group-header">Standard States</div>
       ${this.states.map(st => `
-        <div class="dropdown-opt-item ${st === this.currentState ? 'active' : ''}" data-state="${st}">
-          ${this.stateLabels[st] || st}
-        </div>
+        <button type="button" tabindex="-1" class="dropdown-opt-item ${st === this.currentState ? 'active' : ''}" data-state="${st}">
+          ${this._stateLabel(st, curShell)}
+        </button>
       `).join('')}
       ${charCustomActions.length > 0 ? `
-        <div class="dropdown-group-header">Character & Couple Actions</div>
+        <div class="dropdown-group-header">${curShell?.capabilities?.clips ? 'Pack animations' : 'Character & Couple Actions'}</div>
         ${charCustomActions.map(act => `
-          <div class="dropdown-opt-item ${act === this.currentState ? 'active' : ''}" data-state="${act}">
-            ${this.stateLabels[act] || act}
-          </div>
+          <button type="button" tabindex="-1" class="dropdown-opt-item ${act === this.currentState ? 'active' : ''}" data-state="${act}">
+            ${this._stateLabel(act, curShell)}
+          </button>
         `).join('')}
       ` : ''}
       <div class="dropdown-group-header">Shimeji-ee XML Actions</div>
       <div class="dropdown-opt-scroll">
         ${this.xmlActionOptions.map(act => `
-          <div class="dropdown-opt-item ${act === this.currentState ? 'active' : ''}" data-state="${act}">
+          <button type="button" tabindex="-1" class="dropdown-opt-item ${act === this.currentState ? 'active' : ''}" data-state="${act}">
             ${act}
-          </div>
+          </button>
         `).join('')}
       </div>
     `;
@@ -677,12 +698,27 @@ class StageComponent {
     optItems.forEach(item => {
       item.addEventListener('click', (e) => {
         e.stopPropagation();
+        const form = item.getAttribute('data-form');
+        if (form) {
+          const shell = this.app.getCurrentShell();
+          StageForms.packForm(shell, form);
+          if (StageForms.namedPackForm(shell)) {
+            // A form switch keeps the current action, including a live desktop action.
+            this.update();
+          } else {
+            dropdown.innerHTML = this._buildCustomDropdownHtml(shell);
+            this._bindDropdownOptionItems(dropdown);
+            this.setState('resting', { autoReturnToIdle: false });
+          }
+          this._setPickerOpen(false, true);
+          this.app.wardrobe?.updateGrid?.();
+          return;
+        }
         const targetState = item.getAttribute('data-state');
         if (targetState) {
+          if (targetState !== 'resting') globalThis.Growth?.earn(this.app.getCurrentShell(), 'play');
           this.setState(targetState);
-          if (dropdown.classList && typeof dropdown.classList.add === 'function') {
-            dropdown.classList.add('hidden');
-          }
+          this._setPickerOpen(false, true);
         }
       });
     });
@@ -826,6 +862,8 @@ class StageComponent {
     if (!SandboxCls) return null;
 
     this.swarmSandbox = new SandboxCls(null, {
+      sizes: this.app?.shellSizes,
+      nameOf: StageCrewView.nameOf,
       getShellById: (id) => {
         if (this.app && Array.isArray(this.app.companions)) {
           const hit = this.app.companions.find(c => c.id === id);
@@ -879,7 +917,9 @@ class StageComponent {
         }
 
         let src;
-        if (st === 'fall') {
+        if (shell.capabilities?.clips?.idle) {
+          src = this._getAvatarForState(shell, st);
+        } else if (st === 'fall') {
           src = `${dir}/fall.gif`;
         } else if (st === 'sit') {
           src = `${dir}/sit.gif`;
@@ -932,27 +972,19 @@ class StageComponent {
       this.container.classList.toggle('swarm-mode-active', isSwarm);
     }
 
-    const sandbox = this._ensureSwarmSandbox();
-    if (!sandbox) return;
-
-    if (isSwarm) {
+    if (isSwarm && swarmView?.querySelector) {
+      const sandbox = this._ensureSwarmSandbox();
       const arena = document.getElementById('swarmArena');
-      if (arena && sandbox.container !== arena) {
+      if (!sandbox || !arena) return;
+      if (sandbox.container !== arena) {
         sandbox.attach(arena);
+        this.swarmView = StageCrewView.mount(this, swarmView);
       }
-      const deployedIds = (this.app && this.app.deployedShells instanceof Set && this.app.deployedShells.size > 0)
-        ? Array.from(this.app.deployedShells)
-        : [this.app && this.app.currentShellId ? this.app.currentShellId : 'ghostshell_shimeji'];
-      sandbox.syncShells(deployedIds);
-      sandbox.start();
-
-      const countBadge = document.getElementById('swarmStageCountBadge');
-      if (countBadge) {
-        const realCount = (this.app && this.app.deployedShells instanceof Set) ? this.app.deployedShells.size : 0;
-        countBadge.textContent = realCount > 0 ? `${realCount} Deployed` : 'Preview Sandbox';
-      }
+      const ids = this.app.deployedShells.size ? [...this.app.deployedShells] : this.app.getSwarmPreview();
+      sandbox.syncShells(ids);
+      this.swarmView.sync(ids);
     } else {
-      sandbox.stop();
+      this.swarmSandbox?.stop();
     }
 
     if (this.app && this.app.header && typeof this.app.header.update === 'function') {
@@ -981,6 +1013,44 @@ class StageComponent {
     return `${(lastSpace > 18 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\s~-]+$/, '')}…`;
   }
 
+  _syncIdentity(shell, card) {
+    if (typeof document === 'undefined') return;
+    this._selectionChanged = this._shownShellId && this._shownShellId !== shell.id;
+    this._shownShellId = shell.id;
+    if (this._selectionChanged || this._isSoloPedestalDeparted(shell)) this._stopGreeting?.();
+    const name = document.getElementById('stageShellName');
+    const quote = document.getElementById('stageDialogueBubble');
+    if (name) {
+      const form = !card.isCustomized && StageForms.namedPackForm(shell);
+      name.textContent = form?.title || card.displayName || shell.name;
+      name.title = name.textContent;
+    }
+    if (quote) quote.textContent = this._formatShortPedestalLine(card.quote || shell.quote);
+
+    const dex = this.app.shelldex;
+    const image = document.getElementById('stageIsland');
+    if (!image || !dex || !dex.getHabitat) return;
+    const { number, island } = dex.getHabitat(shell.id);
+    document.getElementById('stageDexNumber').textContent = number ? `#${number}` : 'Pack';
+    document.getElementById('stageIslandName').textContent = island.name;
+    if (image.getAttribute('src') === island.scapeUrl) return;
+    image.src = island.scapeUrl;
+    this.container.style.setProperty('--habitat-accent', island.accent);
+    this.container.style.setProperty('--habitat-floor', `${island.stageFloor ?? island.anchor.y}%`);
+    this._animate(image, [
+      { opacity: 0.35, scale: '0.965' },
+      { opacity: 1, scale: '1' }
+    ], 300);
+  }
+
+  _animate(element, frames, duration, easing = 'cubic-bezier(.2,.75,.35,1)') {
+    // Keep the sprite ticker and any CSS strip animation running independently.
+    if (!element.animate) return;
+    element.getAnimations().find(animation => animation.id === 'stageFeedback')?.cancel();
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    element.animate(frames, { id: 'stageFeedback', duration, easing });
+  }
+
   render() {
     const curShell = this.app.getCurrentShell();
     const cardInfo = this._getShellCardInfo(curShell);
@@ -997,101 +1067,94 @@ class StageComponent {
     this._mascotStripAltPhase = false;
 
     const lightingEnabled = this._isShellLightingEnabled(curShell);
-    const deployedCount = (this.app && this.app.deployedShells instanceof Set) ? this.app.deployedShells.size : 0;
-    const shortQuote = this._formatShortPedestalLine(cardInfo.quote || curShell.quote);
 
     this.container.innerHTML = `
       <div class="stage-single-view ${isSwarm ? 'hidden' : ''}" id="stageSingleView">
-        <div class="stage-pedestal-topbar">
-          <button
-            class="stage-charcard-icon-btn"
-            id="btnStageCharCard"
-            type="button"
-            title="Edit Character Card"
-            aria-label="Edit Character Card"
-          >
-            <svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12.085 6.5l5.415 5.415l-8.793 8.792a1 1 0 0 1 -.707 .293h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 .293 -.707zm5.406 -2.698a3.828 3.828 0 0 1 1.716 6.405l-.292 .293l-5.415 -5.415l.293 -.292a3.83 3.83 0 0 1 3.698 -.991"/>
-            </svg>
-          </button>
-        </div>
+        <div class="stage-pedestal-footer">
+          <div class="stage-habitat">
+            <span id="stageDexNumber"></span>
+            <span id="stageIslandName"></span>
+          </div>
+          <h1 class="stage-shell-title" id="stageShellName" aria-live="polite"></h1>
+          <div class="stage-embedded-quote" id="stageDialogueBubble"></div>
 
+          <div class="stage-actions">
+            <div class="stage-action-picker">
+              <button type="button" class="state-selector-pill" id="stageStatePill"
+                      aria-expanded="false" aria-controls="stageCustomDropdown" title="Choose an animation">
+                <span class="state-pill-sparkle" aria-hidden="true">
+                  <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" data-shell-icon="sparkles">
+                    <path d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z"/>
+                  </svg>
+                </span>
+                <span class="state-pill-label" id="stageStateLabel">${this._stateLabel(this.currentState)}</span>
+                <svg class="state-pill-arrow hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="chevronDown">
+                  <path fill-rule="evenodd" d="M12.53 16.28a.75.75 0 0 1-1.06 0l-7.5-7.5a.75.75 0 0 1 1.06-1.06L12 14.69l6.97-6.97a.75.75 0 1 1 1.06 1.06l-7.5 7.5Z" clip-rule="evenodd"/>
+                </svg>
+              </button>
+              <select class="state-selector-select" id="stageStateSelect" style="display: none;">
+                ${optionsHtml}
+              </select>
+              <div class="stage-custom-dropdown hidden" id="stageCustomDropdown">
+                ${this._buildCustomDropdownHtml(curShell)}
+              </div>
+            </div>
+            <button
+              class="stage-charcard-icon-btn"
+              id="btnStageCharCard"
+              type="button"
+              title="Edit Character Card"
+              aria-label="Edit Character Card"
+            >
+              <svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="pencil">
+                <path d="M12.085 6.5l5.415 5.415l-8.793 8.792a1 1 0 0 1 -.707 .293h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 .293 -.707zm5.406 -2.698a3.828 3.828 0 0 1 1.716 6.405l-.292 .293l-5.415 -5.415l.293 -.292a3.83 3.83 0 0 1 3.698 -.991"/>
+              </svg>
+              <span>Edit card</span>
+            </button>
+          </div>
+        </div>
         <div class="stage-middle-row">
-          <div class="chevron-circle-btn" id="btnStagePrev" title="Previous Shell" aria-label="Previous Shell">
-            <svg class="hud-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <button type="button" class="chevron-circle-btn" id="btnStagePrev" title="Previous Shell" aria-label="Previous Shell">
+            <svg class="hud-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="chevronLeft">
               <path fill-rule="evenodd" d="M7.72 12.53a.75.75 0 0 1 0-1.06l7.5-7.5a.75.75 0 1 1 1.06 1.06L9.31 12l6.97 6.97a.75.75 0 1 1-1.06 1.06l-7.5-7.5Z" clip-rule="evenodd"/>
             </svg>
-          </div>
+          </button>
 
+          <!-- The island WebPs have opaque night skies. Keep dark outlines around the lit artwork on light surfaces. -->
+          <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+            <filter id="stageIslandMatte" color-interpolation-filters="sRGB">
+              <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  6 12 2 0 -1" />
+              <feGaussianBlur stdDeviation="2" />
+              <feComponentTransfer>
+                <feFuncA type="linear" slope="4" intercept="-.25" />
+              </feComponentTransfer>
+              <feComposite in="SourceGraphic" operator="in" />
+            </filter>
+          </svg>
+          <img class="stage-island" id="stageIsland" alt="" draggable="false" />
           ${(() => { const departed = this._isSoloPedestalDeparted(curShell); return `
           <div class="stage-mascot-center ${lightingEnabled ? '' : 'lighting-disabled'}${departed ? ' is-deployed-departed' : ''}${this.activeCasingId && this.activeCasingId !== 'adaptive' ? ` casing-${this.activeCasingId}` : ''}" id="stageMascot"${this.activeCasingId ? ` data-casing="${this.activeCasingId}"` : ''}>
             <div class="ground-shadow"></div>
             <div class="pedestal-disc"></div>
-            <img class="mascot-avatar-img${stripCls}" id="stageMascotImg" src="${avatarSrc}" data-fallback-src="${safeFallbackSrc}" alt="${curShell.name}" aria-hidden="${departed ? 'true' : 'false'}" />
-            <button type="button" class="stage-departed-pill" id="stageDepartedPill" title="Click to recall to pedestal">${typeof HudIcons !== 'undefined' && typeof HudIcons.render === 'function' ? HudIcons.render('power', { size: 12 }) : ''}<span id="stageDepartedText">${curShell.name} on desktop — Recall</span></button>
+            <button type="button" class="stage-interact" aria-label="Play with shell"></button>
+            <div class="stage-actor">
+              <img class="mascot-avatar-img${stripCls}" id="stageMascotImg" src="${avatarSrc}" data-fallback-src="${safeFallbackSrc}" alt="${curShell.name}" aria-hidden="${departed ? 'true' : 'false'}" />
+            </div>
+            <button type="button" class="stage-departed-pill" id="stageDepartedPill" title="Click to recall to pedestal">${typeof HudIcons !== 'undefined' && typeof HudIcons.render === 'function' ? HudIcons.render('power', { size: 12 }) : ''}<span id="stageDepartedText">Recall shell</span></button>
           </div>`; })()}
 
-          <div class="chevron-circle-btn" id="btnStageNext" title="Next Shell" aria-label="Next Shell">
-            <svg class="hud-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <button type="button" class="chevron-circle-btn" id="btnStageNext" title="Next Shell" aria-label="Next Shell">
+            <svg class="hud-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="chevronRight">
               <path fill-rule="evenodd" d="M16.28 11.47a.75.75 0 0 1 0 1.06l-7.5 7.5a.75.75 0 0 1-1.06-1.06L14.69 12 7.72 5.03a.75.75 0 0 1 1.06-1.06l7.5 7.5Z" clip-rule="evenodd"/>
             </svg>
-          </div>
-        </div>
-
-        <div class="stage-pedestal-footer">
-          <div class="stage-shell-title" id="stageShellName">${cardInfo.displayName || curShell.name}</div>
-          <div class="stage-embedded-quote" id="stageDialogueBubble">${shortQuote}</div>
-
-          <div class="state-selector-pill" id="stageStatePill">
-            <span class="state-pill-sparkle" aria-hidden="true">
-              <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z"/>
-              </svg>
-            </span>
-            <span class="state-pill-label" id="stageStateLabel">${this.stateLabels[this.currentState] || this.currentState}</span>
-            <svg class="state-pill-arrow hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path fill-rule="evenodd" d="M12.53 16.28a.75.75 0 0 1-1.06 0l-7.5-7.5a.75.75 0 0 1 1.06-1.06L12 14.69l6.97-6.97a.75.75 0 1 1 1.06 1.06l-7.5 7.5Z" clip-rule="evenodd"/>
-            </svg>
-            <select class="state-selector-select" id="stageStateSelect" style="display: none;">
-              ${optionsHtml}
-            </select>
-            <div class="stage-custom-dropdown hidden" id="stageCustomDropdown">
-              ${this._buildCustomDropdownHtml(curShell)}
-            </div>
-          </div>
+          </button>
         </div>
       </div>
 
-      <div class="swarm-stage-view ${isSwarm ? '' : 'hidden'}" id="swarmStageView">
-        <div class="swarm-stage-topbar">
-          <div class="swarm-stage-title-group">
-            <span class="swarm-stage-live-dot"></span>
-            <span class="swarm-stage-title">Swarm Stage</span>
-            <span class="swarm-stage-badge" id="swarmStageCountBadge">${deployedCount > 0 ? `${deployedCount} Deployed` : 'Preview Sandbox'}</span>
-          </div>
-          <div class="swarm-stage-hover-tools">
-            <button class="swarm-stage-tool-btn" id="btnSwarmDrop" type="button" title="Sky-drop swarm from top">
-              <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path fill-rule="evenodd" d="M12 2.25a.75.75 0 0 1 .75.75v11.69l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3a.75.75 0 0 1 .75-.75Zm-9 13.5a.75.75 0 0 1 .75.75v2.25a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5V16.5a.75.75 0 0 1 1.5 0v2.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V16.5a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd"/>
-              </svg>
-              <span>Sky Drop</span>
-            </button>
-            <button class="swarm-stage-tool-btn" id="btnSwarmCheer" type="button" title="Cheer all active shells">
-              <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z"/>
-              </svg>
-              <span>Cheer</span>
-            </button>
-          </div>
-        </div>
-        <div class="swarm-arena" id="swarmArena">
-          <div class="swarm-arena-ambient" aria-hidden="true"></div>
-          <div class="swarm-arena-horizon" aria-hidden="true"></div>
-          <div class="swarm-arena-floor-glow" aria-hidden="true"></div>
-        </div>
-      </div>
+      ${StageCrewView.markup(isSwarm)}
     `;
 
+    this._syncIdentity(curShell, cardInfo);
     this._bindEvents();
     const mascotImg = (typeof document !== 'undefined') ? document.getElementById('stageMascotImg') : null;
     if (mascotImg) {
@@ -1101,10 +1164,6 @@ class StageComponent {
     if (stageMascot && stageMascot.classList) {
       stageMascot.classList.toggle('lighting-disabled', !this._isShellLightingEnabled(curShell));
       stageMascot.classList.toggle('is-deployed-departed', this._isSoloPedestalDeparted(curShell));
-    }
-    const departedText = (typeof document !== 'undefined') ? document.getElementById('stageDepartedText') : null;
-    if (departedText) {
-      departedText.textContent = `${curShell.name} on desktop — Recall`;
     }
 
     this.applyScale(this.app ? this.app.scale : 0.50);
@@ -1179,6 +1238,23 @@ class StageComponent {
         : true);
     if (shell.isModularPack && !isAvail) {
       return `../../assets/store_previews/${shell.storeSlug || physDir}/idle.gif`;
+    }
+    if (shell.capabilities && shell.capabilities.clips) {
+      const resolve = typeof resolvePackClip === 'function' ? resolvePackClip : require('../data.js').resolvePackClip;
+      // The picker previews the literal drawing. Physics may substitute a
+      // glide for a balloon when the companion is on the desktop.
+      const hdBalloon = state === 'balloon' && StageRoster.firstRelease.some(row => row.hd && row.id === shell.id);
+      if ((hdBalloon || shell.capabilities.motion?.forms) && shell.capabilities.clips[state]) {
+        const art = typeof packArtwork === 'function' ? packArtwork : require('../data.js').packArtwork;
+        return dir + '/' + art(shell, shell.capabilities.clips[state]);
+      }
+      return dir + '/' + resolve(shell, state);
+    }
+    // Preserve Snow Day and the paired actions, but use the classic Orbi's
+    // own run, jump and landing files before the generic physics fallbacks.
+    if ((physDir === 'orbi_pink' || physDir === 'orbi_navy') && state !== 'special') {
+      const file = StageLibrary.file(shell, state);
+      if (file) return dir + '/' + file;
     }
     if (physDir === 'cosmic_singularity' || physDir === 'custom_holo_core') {
       const stLower = String(state || '').toLowerCase();
@@ -1423,7 +1499,8 @@ class StageComponent {
           }
           return;
         }
-        this.triggerJump();
+        globalThis.Growth?.earn(curShell, 'tap');
+        this.triggerJump(true);
       });
       stageMascot.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -1459,26 +1536,6 @@ class StageComponent {
       });
     }
 
-    const btnSwarmCheer = document.getElementById('btnSwarmCheer');
-    if (btnSwarmCheer && typeof btnSwarmCheer.addEventListener === 'function') {
-      btnSwarmCheer.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (this.swarmSandbox && typeof this.swarmSandbox.triggerSwarmCheer === 'function') {
-          this.swarmSandbox.triggerSwarmCheer();
-        }
-      });
-    }
-
-    const btnSwarmDrop = document.getElementById('btnSwarmDrop');
-    if (btnSwarmDrop && typeof btnSwarmDrop.addEventListener === 'function') {
-      btnSwarmDrop.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (this.swarmSandbox && typeof this.swarmSandbox.triggerSwarmDrop === 'function') {
-          this.swarmSandbox.triggerSwarmDrop();
-        }
-      });
-    }
-
     const selectEl = document.getElementById('stageStateSelect');
     if (selectEl && typeof selectEl.addEventListener === 'function') {
       selectEl.addEventListener('change', (e) => {
@@ -1489,23 +1546,45 @@ class StageComponent {
     const pill = document.getElementById('stageStatePill');
     const dropdown = document.getElementById('stageCustomDropdown');
     if (pill && dropdown && typeof pill.addEventListener === 'function') {
-      pill.addEventListener('click', (e) => {
-        if (e.target.closest('#stageCustomDropdown')) return;
-        dropdown.classList.toggle('hidden');
+      pill.addEventListener('click', () => {
+        this._setPickerOpen(dropdown.classList.contains('hidden'), true);
       });
-
       this._bindDropdownOptionItems(dropdown);
 
+      const picker = pill.parentElement;
+      picker?.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          this._setPickerOpen(false, true);
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (dropdown.classList.contains('hidden')) return this._setPickerOpen(true, true);
+          const items = Array.from(dropdown.querySelectorAll('.dropdown-opt-item'));
+          const next = items.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+          items[(next + items.length) % items.length]?.focus();
+        }
+      });
+      picker?.addEventListener('focusout', (e) => {
+        if (!picker.contains(e.relatedTarget)) this._setPickerOpen(false);
+      });
       if (!this._outsideClickHandler) {
         this._outsideClickHandler = (e) => {
-          const p = document.getElementById('stageStatePill');
-          const d = document.getElementById('stageCustomDropdown');
-          if (p && d && !p.contains(e.target)) {
-            d.classList.add('hidden');
-          }
+          if (!e.target.closest?.('.stage-action-picker')) this._setPickerOpen(false);
         };
         document.addEventListener('click', this._outsideClickHandler);
       }
+    }
+  }
+
+  _setPickerOpen(open, focus = false) {
+    const pill = document.getElementById('stageStatePill');
+    const dropdown = document.getElementById('stageCustomDropdown');
+    dropdown.classList.toggle('hidden', !open);
+    pill.setAttribute('aria-expanded', String(open));
+    if (focus) {
+      const target = open
+        ? dropdown.querySelector('.dropdown-opt-item.active') || dropdown.querySelector('.dropdown-opt-item')
+        : pill;
+      target?.focus();
     }
   }
 
@@ -1548,7 +1627,7 @@ class StageComponent {
 
     const labelEl = (typeof document !== 'undefined') ? document.getElementById('stageStateLabel') : null;
     if (labelEl) {
-      labelEl.textContent = this.stateLabels[state] || state;
+      labelEl.textContent = this._stateLabel(state);
     }
 
     const dropdown = (typeof document !== 'undefined') ? document.getElementById('stageCustomDropdown') : null;
@@ -1655,16 +1734,26 @@ class StageComponent {
     return nextShell;
   }
 
-  triggerJump() {
+  triggerJump(interact = false) {
     if (typeof document === 'undefined') return;
     const mascotImg = document.getElementById('stageMascotImg');
     if (!mascotImg) return;
-    mascotImg.style.transform = 'translateY(-28px) scale(1.15) rotate(4deg)';
-    setTimeout(() => {
-      mascotImg.style.transform = 'translateY(0px) scale(1) rotate(0deg)';
-    }, 350);
-
+    this._stopGreeting?.();
     const curShell = this.app && typeof this.app.getCurrentShell === 'function' ? this.app.getCurrentShell() : null;
+    const selected = this._selectionChanged;
+    this._selectionChanged = false;
+    if ((selected || interact) && curShell && this.app.currentTab === 'tab-stage' && !this.app.swarmMode &&
+        ['resting', 'idle'].includes(this.currentState) && typeof ShellGreeting !== 'undefined') {
+      this._stopGreeting = ShellGreeting.play(mascotImg.parentElement, mascotImg, curShell, 55);
+    } else {
+      this._animate(mascotImg, [
+        { translate: '0 0', easing: 'ease-out' },
+        { translate: '0 -14px', offset: 0.45, easing: 'ease-in' },
+        { translate: '0 0' }
+      ], 360, 'linear');
+    }
+    // Keep the newly selected companion's own line until explicitly played with.
+    if (selected) return;
     const isCyberTa = Boolean(curShell && curShell.assetDir === 'antigravity_ta_24fps');
     const isAndroidWitch = Boolean(curShell && curShell.assetDir === 'antigravity_witch_24fps');
     const isYorForger = Boolean(curShell && curShell.assetDir === 'yor_forger_24fps');
@@ -1797,12 +1886,11 @@ class StageComponent {
       this.currentState = 'resting';
     }
 
-    const bubble = (typeof document !== 'undefined') ? document.getElementById('stageDialogueBubble') : null;
-    if (bubble) bubble.textContent = this._formatShortPedestalLine(curShell.quote);
+    this._syncIdentity(curShell, this._getShellCardInfo(curShell));
 
     const labelEl = (typeof document !== 'undefined') ? document.getElementById('stageStateLabel') : null;
     if (labelEl) {
-      labelEl.textContent = this.stateLabels[this.currentState] || this.currentState;
+      labelEl.textContent = this._stateLabel(this.currentState);
     }
 
     const img = (typeof document !== 'undefined') ? document.getElementById('stageMascotImg') : null;
@@ -1839,20 +1927,17 @@ class StageComponent {
     const stageMascot = (typeof document !== 'undefined') ? document.getElementById('stageMascot') : null;
     if (stageMascot && stageMascot.classList) {
       stageMascot.classList.toggle('lighting-disabled', !this._isShellLightingEnabled(curShell));
-      stageMascot.classList.toggle('is-deployed-departed', this._isSoloPedestalDeparted(curShell));
-    }
-    const departedText = (typeof document !== 'undefined') ? document.getElementById('stageDepartedText') : null;
-    if (departedText) {
-      departedText.textContent = `${curShell.name} on desktop — Recall`;
-    }
-
-    const cardInfo = this._getShellCardInfo(curShell);
-    const nameEl = (typeof document !== 'undefined') ? document.getElementById('stageShellName') : null;
-    if (nameEl) {
-      nameEl.textContent = cardInfo.displayName || curShell.name;
-    }
-    if (bubble) {
-      bubble.textContent = this._formatShortPedestalLine(cardInfo.quote || curShell.quote);
+      const departed = this._isSoloPedestalDeparted(curShell);
+      const wasAway = stageMascot.classList.contains('is-deployed-departed');
+      stageMascot.classList.toggle('is-deployed-departed', departed);
+      if (wasAway !== departed) {
+        const arriving = departed ? document.getElementById('stageDepartedPill') : img;
+        if (arriving) this._animate(arriving, [
+          { translate: '0 -8px', opacity: 0 },
+          { translate: '0 0', opacity: 1 }
+        ], 220);
+      }
+      img?.setAttribute?.('aria-hidden', String(departed));
     }
 
     if (this.app && this.app.header && typeof this.app.header.update === 'function') {

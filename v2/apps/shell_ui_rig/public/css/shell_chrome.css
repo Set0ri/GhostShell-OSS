@@ -488,6 +488,10 @@
   animation: snoozeZzzWave 2.3s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .zzz-glyph, .notif-svg-dot, .notif-svg-pulse-ring { animation: none !important; }
+}
+
 .zzz-glyph.zzz-1 {
   stroke-width: 1.75;
   animation-delay: 0s;

@@ -1,3 +1,13 @@
+const TypingController = typeof ShellTyping !== 'undefined' ? ShellTyping : require('./typing.js').ShellTyping;
+const StoryController = typeof ShellStories !== 'undefined' ? ShellStories : require('./relationships.js').ShellStories;
+const StoryClips = typeof ShellStoryClips !== 'undefined' ? ShellStoryClips : require('./story_clips.js');
+const NeighborController = typeof Encounters !== 'undefined' ? Encounters : require('./encounters.js').Encounters;
+const OverlaySizes = typeof ShellSizes !== 'undefined' ? ShellSizes : require('./shell_sizes.js').ShellSizes;
+const OverlayPairs = typeof PairPlay !== 'undefined' ? PairPlay
+  : (typeof require === 'function' ? require('./pair_play.js') : null);
+const OverlayLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
+  : (typeof require === 'function' ? require('./shell_library.js') : null);
+
 /**
  * Overlay Application Orchestrator for GhostShell Electron
  * Coordinates Multi-Companion Swarm Kinematics, Action Dock Wing, Speech Bubble, and Talk Bar.
@@ -101,10 +111,6 @@ const resolveGear5TransformTargetFunc = (typeof resolveGear5TransformTarget !== 
   ? resolveGear5TransformTarget
   : (typeof require !== 'undefined' ? (require('./data.js').resolveGear5TransformTarget || (() => null)) : () => null);
 
-const ShellHeadTopRatiosMap = (typeof SHELL_HEAD_TOP_RATIOS !== 'undefined')
-  ? SHELL_HEAD_TOP_RATIOS
-  : (typeof require !== 'undefined' ? (require('./data.js').SHELL_HEAD_TOP_RATIOS || {}) : {});
-
 const getShellHeadTopRatioFunc = (typeof getShellHeadTopRatio !== 'undefined')
   ? getShellHeadTopRatio
   : (typeof require !== 'undefined' ? (require('./data.js').getShellHeadTopRatio || (() => 0.22)) : () => 0.22);
@@ -138,7 +144,69 @@ const computeIgnoredShellCooldownMsFunc = (typeof computeIgnoredShellCooldownMs 
   ? computeIgnoredShellCooldownMs
   : (typeof require !== 'undefined' ? (require('./data.js').computeIgnoredShellCooldownMs || _fallbackComputeIgnoredCooldownMs) : _fallbackComputeIgnoredCooldownMs);
 
-const _RUNTIME_SPRITE_HEAD_RATIOS = new Map();
+// Canvas only sees the first frame of an animated <img>. Include the rest
+// of a local GIF's poses once, with bounded work for large imported clips.
+async function includeGifFrames(src, ctx, dw, dh) {
+  if (typeof ImageDecoder === 'undefined' || !/^file:.*\.gif$/i.test(src)) return;
+  let decoder;
+  try {
+    const response = await fetch(src);
+    if (!response.ok || Number(response.headers.get('Content-Length')) > 16 * 1024 * 1024) return;
+    decoder = new ImageDecoder({ type: 'image/gif', data: await response.arrayBuffer() });
+    await decoder.tracks.ready;
+    const count = decoder.tracks.selectedTrack.frameCount;
+    const { width, height } = ctx.canvas;
+    for (let i = 1; i < Math.min(count, 120); i++) {
+      const { image } = await decoder.decode({ frameIndex: i });
+      try {
+        ctx.drawImage(image, (width - dw) / 2, (height - dh) / 2, dw, dh);
+      } finally {
+        image.close();
+      }
+    }
+  } catch {
+    // Keep the already drawn first frame if the extra frames are unavailable.
+  } finally {
+    decoder?.close();
+  }
+}
+
+// Composite poses in the same square as the rendered sprite so the controls
+// stay still through the animation, even when a hand or foot extends outward.
+async function measureSpriteBounds(img) {
+  const { naturalWidth: w, naturalHeight: h } = img;
+  if (!w || !h || typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  const size = 256;
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext?.('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+
+  const src = img.currentSrc || img.src;
+  const strip = /_strip\.png$/i.test(src) && w > h;
+  const frames = strip ? Math.round(w / h) : 1;
+  const frameW = w / frames;
+  const scale = size / Math.max(frameW, h);
+  const dw = frameW * scale;
+  const dh = h * scale;
+  for (let i = 0; i < frames; i++) {
+    ctx.drawImage(img, i * frameW, 0, frameW, h, (size - dw) / 2, (size - dh) / 2, dw, dh);
+  }
+  await includeGifFrames(src, ctx, dw, dh);
+  const { data } = ctx.getImageData(0, 0, size, size);
+  let left = size, top = size, right = 0, bottom = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (data[(y * size + x) * 4 + 3] <= 16) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x + 1);
+      top = Math.min(top, y);
+      bottom = y + 1;
+    }
+  }
+  if (!right) return null;
+  return { left: left / size, right: right / size, top: top / size, bottom: bottom / size };
+}
 
 const OverlayContextMenuClass = (typeof OverlayContextMenu !== 'undefined')
   ? OverlayContextMenu
@@ -164,7 +232,7 @@ function _appHudIcon(name, size = 14, extraClass = '', strokeWidth = 2.0) {
   if (HudIconsLib && typeof HudIconsLib.renderHudIcon === 'function') {
     return HudIconsLib.renderHudIcon(name, size, extraClass, strokeWidth);
   }
-  return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>`;
+  return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="status"><circle cx="12" cy="12" r="8"/></svg>`;
 }
 
 const _EMOJI_STRIP_RE = /(?:\p{Extended_Pictographic}|\uFE0F|\u200D|[\u2600-\u27BF])/gu;
@@ -299,6 +367,7 @@ class CompanionInstance {
       bounceFactor: options.bounceFactor !== undefined ? options.bounceFactor : (appCfg && appCfg.currentBounceFactor !== undefined ? appCfg.currentBounceFactor : 0.40),
       wallClimbEnabled: options.wallClimbEnabled !== undefined ? options.wallClimbEnabled : (appCfg && appCfg.wallClimbEnabled !== undefined ? appCfg.wallClimbEnabled : true),
       ceilingWalkEnabled: options.ceilingWalkEnabled !== undefined ? options.ceilingWalkEnabled : (appCfg && appCfg.ceilingWalkEnabled !== undefined ? appCfg.ceilingWalkEnabled : true),
+      ...appCfg?.travelSettings,
       paceFactor: (options.paceFactor !== undefined)
         ? options.paceFactor
         : (appCfg && appCfg.currentPaceFactor !== undefined ? appCfg.currentPaceFactor : 1.0),
@@ -348,6 +417,9 @@ class CompanionInstance {
 
     this.mascotEl = null;
     this.spriteImg = null;
+    this._boundsBySrc = new Map();
+    this.spriteBounds = null;
+    this.spriteMirrored = false;
     this.headBadge = null;
     this.snoozePill = null;
     this._snoozePillTimer = null;
@@ -369,16 +441,23 @@ class CompanionInstance {
   }
 
   getHeadTopRatio() {
-    const dir = String((this.shell && this.shell.assetDir) || '').trim().toLowerCase();
-    if (dir && _RUNTIME_SPRITE_HEAD_RATIOS.has(dir)) {
-      return _RUNTIME_SPRITE_HEAD_RATIOS.get(dir);
-    }
-    return getShellHeadTopRatioFunc(this.shell);
+    return this.spriteBounds?.top ?? getShellHeadTopRatioFunc(this.shell);
   }
 
-  getHeadCrownOffsetPx() {
-    const h = Number(this.scaledH) || Math.max(8, Math.round(120 * (Number(this.scale) || 0.5)));
-    return Math.max(0, Math.round(h * this.getHeadTopRatio()));
+  getVisibleBounds(x, y, width = this.scaledW, height = this.scaledH) {
+    const bounds = this.spriteBounds;
+    if (!bounds) return { left: x, right: x + width, top: y, bottom: y + height, centerX: x + width / 2 };
+    const left = x + Math.round(width * (this.spriteMirrored ? 1 - bounds.right : bounds.left));
+    const right = x + Math.round(width * (this.spriteMirrored ? 1 - bounds.left : bounds.right));
+    return {
+      left, right, centerX: (left + right) / 2,
+      top: y + Math.round(height * bounds.top),
+      bottom: y + Math.round(height * bounds.bottom)
+    };
+  }
+
+  getHeadCrownOffsetPx(height = this.scaledH) {
+    return Math.max(0, Math.round(height * this.getHeadTopRatio()));
   }
 
   getNotifScale() {
@@ -391,19 +470,26 @@ class CompanionInstance {
     return getUiChromeScaleFunc(h);
   }
 
-  _syncCrownCeilingFlip(yPos = null) {
-    const y = (typeof yPos === 'number' && Number.isFinite(yPos))
-      ? yPos
-      : (this.physics ? Number(this.physics.y) : NaN);
-    if (!Number.isFinite(y)) return;
-    const badgeRisePx = Math.round(24.5 * (this.notifScale || 1) + 4.5);
-    const shiftDown = (y + (this.headCrownOffsetPx || 0) - badgeRisePx) < 6;
-    if (this._lastCrownShiftDown === shiftDown) return;
-    this._lastCrownShiftDown = shiftDown;
-    for (const el of [this.headBadge, this.hoverCard, this.snoozePill]) {
-      if (el && el.classList && typeof el.classList.toggle === 'function') {
-        el.classList.toggle('shift-down', shiftDown);
+  _syncCrownCeilingFlip(y = this.physics.y, x = this.physics.x) {
+    const area = this.physics.activeMonitorWorkArea;
+    const top = area?.y ?? 0;
+    const rise = Math.max(30, 26 * this.uiChromeScale + 5, 24.5 * this.notifScale + 4.5);
+    const shiftDown = y + this.headCrownOffsetPx - rise < top + 6;
+    if (this._lastCrownShiftDown !== shiftDown) {
+      this._lastCrownShiftDown = shiftDown;
+      for (const el of [this.headBadge, this.hoverCard, this.snoozePill]) {
+        el?.classList?.toggle?.('shift-down', shiftDown);
       }
+    }
+
+    // CSS knows each pill's actual width, including the changing unread count.
+    const style = this.mascotEl?.style;
+    if (style?.setProperty) {
+      const center = x + this._crownCenterX;
+      const minX = area?.x ?? 0;
+      const maxX = minX + (area?.width ?? this.physics.windowWidth);
+      style.setProperty('--crown-room-left', `${center - minX}px`);
+      style.setProperty('--crown-room-right', `${maxX - center}px`);
     }
   }
 
@@ -411,6 +497,10 @@ class CompanionInstance {
     this.headCrownOffsetPx = this.getHeadCrownOffsetPx();
     this.notifScale = this.getNotifScale();
     this.uiChromeScale = this.getUiChromeScale();
+    const { centerX, bottom } = this.getVisibleBounds(0, 0);
+    this._crownCenterX = centerX;
+    this.mascotEl?.style.setProperty?.('--shell-center-x', `${centerX}px`);
+    this.mascotEl?.style.setProperty?.('--shell-feet-y', `${bottom}px`);
     const cssVal = `${this.headCrownOffsetPx}px`;
     const notifScaleVal = this.notifScale.toFixed(3);
     const uiScaleVal = this.uiChromeScale.toFixed(3);
@@ -430,44 +520,20 @@ class CompanionInstance {
     this._syncCrownCeilingFlip();
   }
 
-  _probeCustomSpriteHeadTopRatio(imgEl) {
-    if (!imgEl || !this.shell || !this.shell.assetDir) return;
-    const dir = String(this.shell.assetDir).trim().toLowerCase();
-    if (!dir || Object.prototype.hasOwnProperty.call(ShellHeadTopRatiosMap, dir) || _RUNTIME_SPRITE_HEAD_RATIOS.has(dir)) {
-      return;
+  async _onSpriteLoaded() {
+    const src = this.spriteImg.currentSrc || this.spriteImg.src;
+    if (!this._boundsBySrc.has(src)) {
+      // Unreadable images retain the catalog crown and frame edges.
+      this._boundsBySrc.set(src, measureSpriteBounds(this.spriteImg).catch(() => null));
     }
-    try {
-      const nw = Number(imgEl.naturalWidth) || 0;
-      const nh = Number(imgEl.naturalHeight) || 0;
-      if (nw <= 0 || nh <= 0 || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
-      const frameH = nh;
-      const frameW = Math.min(nw, nh);
-      const canvas = document.createElement('canvas');
-      if (!canvas || typeof canvas.getContext !== 'function') return;
-      const sample = 64;
-      canvas.width = sample;
-      canvas.height = sample;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx || typeof ctx.drawImage !== 'function' || typeof ctx.getImageData !== 'function') return;
-      ctx.clearRect(0, 0, sample, sample);
-      ctx.drawImage(imgEl, 0, 0, frameW, frameH, 0, 0, sample, sample);
-      const data = ctx.getImageData(0, 0, sample, sample).data;
-      let topRow = -1;
-      for (let y = 0; y < sample && topRow < 0; y++) {
-        const rowBase = y * sample * 4;
-        for (let x = 0; x < sample; x++) {
-          if (data[rowBase + x * 4 + 3] > 16) {
-            topRow = y;
-            break;
-          }
-        }
-      }
-      if (topRow >= 0) {
-        const ratio = Math.max(0.02, Math.min(0.55, Number((topRow / sample).toFixed(3))));
-        _RUNTIME_SPRITE_HEAD_RATIOS.set(dir, ratio);
-        this._syncHeadCrownOffset();
-      }
-    } catch (_) {}
+    const pending = this._boundsBySrc.get(src);
+    const bounds = await pending;
+    if (this.spriteImg.src !== src || this._boundsBySrc.get(src) !== pending) return;
+    this.spriteBounds = bounds;
+    this._syncHeadCrownOffset();
+    if (this.isFocused) {
+      this.manager.updateAttachedUI(this.physics.x, this.physics.y, this.physics.isDragging);
+    }
   }
 
   applyScale(scale) {
@@ -485,33 +551,42 @@ class CompanionInstance {
       this.spriteImg.style.maxWidth = `${this.scaledW}px`;
       this.spriteImg.style.maxHeight = `${this.scaledH}px`;
     }
-    this._syncHeadCrownOffset();
-    if (this.physics) {
-      this.physics.width = this.scaledW;
-      this.physics.height = this.scaledH;
-      if (this.physics.displayTopology && typeof this.physics._refreshMonitorSurfaceBounds === 'function') {
-        const floorOffset = (this.manager && this.manager.currentFloorOffset !== undefined) ? this.manager.currentFloorOffset : 0;
-        this.physics.floorOffset = floorOffset;
-        if (typeof window !== 'undefined') {
-          this.physics.windowHeight = window.innerHeight;
-          this.physics.windowWidth = window.innerWidth;
-        }
-        this.physics._refreshMonitorSurfaceBounds();
-        if (this.physics.y > this.physics.floorY) {
-          this.physics.y = this.physics.floorY;
-        }
-      } else if (typeof window !== 'undefined') {
-        const floorOffset = (this.manager && this.manager.currentFloorOffset !== undefined) ? this.manager.currentFloorOffset : 0;
-        this.physics.windowHeight = window.innerHeight;
-        this.physics.windowWidth = window.innerWidth;
-        this.physics.floorOffset = floorOffset;
-        this.physics.floorY = window.innerHeight - this.scaledH - floorOffset;
-        this.physics.rightWallX = window.innerWidth - this.scaledW - 10;
-        if (this.physics.y > this.physics.floorY) {
-          this.physics.y = this.physics.floorY;
-        }
+    const p = this.physics;
+    if (p) {
+      const onFloor = Math.abs(p.y - p.floorY) < 1;
+      const atRightWall = Math.abs(p.x - p.rightWallX) < 1;
+      const windowWidth = globalThis.window?.innerWidth || p.windowWidth;
+      const windowHeight = globalThis.window?.innerHeight || p.windowHeight;
+      const area = p.activeMonitorWorkArea;
+      // Keep growth near a seam from moving the frame center onto the next monitor.
+      if (area && !p.isDragging && this.scaledW > p.width) {
+        p.x = Math.min(p.x, area.x + area.width - this.scaledW - 10);
+        p.y = Math.min(p.y, p.floorY + p.height - this.scaledH);
+      }
+      p.width = this.scaledW;
+      p.height = this.scaledH;
+      p.setBoundaries({
+        windowWidth, windowHeight,
+        floorOffset: this.manager?.currentFloorOffset ?? p.floorOffset,
+        rightWallX: Math.max(p.leftWallX, windowWidth - p.width - 10)
+      });
+      if (!p.isDragging) {
+        p.x = atRightWall ? p.rightWallX : Math.max(p.leftWallX, Math.min(p.x, p.rightWallX));
+        p.y = onFloor ? p.floorY : Math.min(p.y, p.floorY);
+      }
+      if (p.surfaceRoute) p.setTravelSettings({});
+      if (this.mascotEl) {
+        this.mascotEl.style.left = `${Math.round(p.x)}px`;
+        this.mascotEl.style.top = `${Math.round(p.y)}px`;
+      }
+      if (this.lightRig?.lastTickArgs) {
+        this.lightRig.update({
+          ...this.lightRig.lastTickArgs, x: p.x, y: p.y, floorY: p.floorY,
+          size: p.width, now: performance.now()
+        });
       }
     }
+    this._syncHeadCrownOffset();
     if (this.isFocused && this.manager && this.physics) {
       this.manager.updateAttachedUI(this.physics.x, this.physics.y, Boolean(this.physics.isDragging));
     }
@@ -614,11 +689,22 @@ class CompanionInstance {
     this.mascotEl.appendChild(this.hoverCard);
     this.mascotEl.appendChild(this.snoozePill);
     this.mascotEl.appendChild(this.spriteImg);
+    this.rig = OverlayLibrary?.record(this.shell)?.rig;
+    if (this.rig && typeof drawShellRig === 'function') {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      canvas.className = 'shimeji-sprite-img';
+      canvas.setAttribute('aria-label', this.shell.name);
+      this.rigCtx = canvas.getContext('2d');
+      if (this.rigCtx) {
+        this.mascotEl.appendChild(canvas);
+        this.spriteImg.style.display = 'none';
+        this._paintRig();
+      }
+    }
     container.appendChild(this.mascotEl);
     this._syncHeadCrownOffset();
-    this.spriteImg.onload = () => {
-      this._probeCustomSpriteHeadTopRatio(this.spriteImg);
-    };
+    this.spriteImg.onload = () => this._onSpriteLoaded();
 
     // Living light: floor contact shadow (in the shared layer) + signature aura/motes (in mascot)
     this.lightRig = CompanionLightingLib
@@ -690,12 +776,13 @@ class CompanionInstance {
       this.hoverCard.classList.toggle('is-combined-notif', hasUnread);
     }
 
+    const meter = globalThis.Growth?.hover(this.shell) || '';
     if (hasUnread) {
       const countLabel = this.unreadCount > 9 ? '9+' : String(this.unreadCount);
       const talkSvg = (HudIconsLib && typeof HudIconsLib.renderFilledTrayIcon === 'function')
         ? HudIconsLib.renderFilledTrayIcon('hoverChatBubble', 12, 'hover-notif-svg hover-notif-icon')
         : _appHudIcon('hoverChatBubble', 12, 'hover-notif-svg hover-notif-icon', 0);
-      this.hoverCard.innerHTML = `<span class="hover-name hover-card-name">${shortName}</span><span class="hover-notif-group">${talkSvg}<span class="hover-notif-badge hover-notif-count">${countLabel}</span></span>`;
+      this.hoverCard.innerHTML = `<span class="hover-name hover-card-name">${shortName}</span><span class="hover-notif-group">${talkSvg}<span class="hover-notif-badge hover-notif-count">${countLabel}</span></span>${meter}`;
       return;
     }
 
@@ -709,7 +796,7 @@ class CompanionInstance {
     const metaHtml = activeStateLabel
       ? `<span class="hover-meta"><span class="hover-sep hover-card-sep" aria-hidden="true"></span><span class="hover-state-text hover-card-mood">${activeStateLabel}</span></span>`
       : '';
-    this.hoverCard.innerHTML = `<span class="hover-status-dot hover-card-dot"></span><span class="hover-name hover-card-name">${shortName}</span>${metaHtml}`;
+    this.hoverCard.innerHTML = `<span class="hover-status-dot hover-card-dot"></span><span class="hover-name hover-card-name">${shortName}</span>${metaHtml}${meter}`;
   }
 
   _updateStatusIndicators(state = null) {
@@ -755,6 +842,10 @@ class CompanionInstance {
     if (s.endsWith('.gif')) {
       const actName = s.slice(s.lastIndexOf('/') + 1, -4);
       const base = s.slice(0, s.lastIndexOf('/'));
+      if (OverlayLibrary?.record(this.shell)) {
+        const existing = OverlayLibrary.file(this.shell, actName, true);
+        return existing ? base + '/' + existing : srcUrl;
+      }
       return `${base}/sheets/${actName}_strip.png`;
     }
     return s;
@@ -810,6 +901,34 @@ class CompanionInstance {
     }
   }
 
+  _paintRig() {
+    const ctx = this.rigCtx;
+    if (!ctx) return;
+    const key = OverlayLibrary.rigAction(this.physics);
+    const now = performance.now();
+    if (this._rigAction !== key) {
+      this._rigAction = key;
+      this._rigSince = now;
+    }
+    ctx.canvas.style.transform = this.spriteImg.style.transform;
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.save();
+    const drawn = drawShellRig(ctx, this.rig, key, (now - this._rigSince) / 1000, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+    if (!drawn) {
+      ctx.canvas.remove();
+      this.rigCtx = null;
+      this.spriteImg.style.display = '';
+    }
+  }
+
+  _usesIndexedPose() {
+    if (!OverlayLibrary?.record(this.shell)) return false;
+    const p = this.physics;
+    return OverlayLibrary.record(this.shell).rig || this.shell.isModularPack || p?.surfaceRoute ||
+      (p?.state === PhysicsState.CHEER && OverlayLibrary.file(this.shell, p.currentActionName));
+  }
+
   _getSpriteForState(state) {
     const physDir = this._physAssetDir();
     if (!physDir) {
@@ -817,6 +936,17 @@ class CompanionInstance {
     }
 
     const dir = this._baseAssetDir(physDir);
+
+    if (!this.shell.capabilities?.clips && this._usesIndexedPose() &&
+        (state !== PhysicsState.MEAT_FEAST || OverlayLibrary.record(this.shell).rig)) {
+      const source = OverlayLibrary.fromState(this.shell, state, this.physics, uses24FpsSpriteStripsFunc(physDir));
+      if (source) return dir + '/' + source;
+    }
+
+    if (this.shell.capabilities && this.shell.capabilities.clips) {
+      const resolve = typeof resolvePackClip === 'function' ? resolvePackClip : require('./data.js').resolvePackClip;
+      return dir + '/' + resolve(this.shell, state, this.physics);
+    }
 
     // Curated strip-pipeline walk/run GIFs override shime pose stepping (e.g. Jinx, Nami, Law, Zoro)
     const runGifName = (this.physics && this.physics.currentFallbackGif === 'dash.gif') ? 'dash.gif' : 'run.gif';
@@ -1026,8 +1156,33 @@ class CompanionInstance {
     }
   }
 
+  _updatePerchGuide() {
+    const p = this.physics;
+    const target = p.isDragging && !this.manager?.overlayApp?.isOverDragCloseTarget && p.dragLanding?.().target;
+    if (!target) {
+      if (this._perchGuide) this._perchGuide.hidden = true;
+      return;
+    }
+    if (!this._perchGuide) {
+      const parent = this.mascotEl?.parentElement;
+      if (!parent) return;
+      this._perchGuide = document.createElement('div');
+      this._perchGuide.className = 'window-perch-guide';
+      this._perchGuide.setAttribute('aria-hidden', 'true');
+      parent.appendChild(this._perchGuide);
+    }
+    const { goal, win } = target;
+    const guide = this._perchGuide;
+    const width = Math.min(win.width, Math.max(84, p.width * 1.4));
+    guide.style.width = width + 'px';
+    guide.style.left = Math.max(win.x, Math.min(win.x + win.width - width, goal.x + (p.width - width) / 2)) + 'px';
+    guide.style.top = Math.max(0, win.topLedgeY - 2) + 'px';
+    guide.hidden = false;
+  }
+
   _bindPhysics() {
     this.physics.on('tick', (data) => {
+      if (data.isDragging || (this._perchGuide && !this._perchGuide.hidden)) this._updatePerchGuide();
       if (this.consciousness && typeof this.consciousness.updateLocation === 'function') {
         this.consciousness.updateLocation({
           x: data.x,
@@ -1040,13 +1195,22 @@ class CompanionInstance {
       }
       if (this.mascotEl && this.mascotEl.style) {
         this.mascotEl.style.left = `${data.x}px`;
-        this.mascotEl.style.top = `${data.y}px`;
-        this._syncCrownCeilingFlip(data.y);
+        // Ruby's keycaps sit at 95% of the frame. Her resting hands meet a
+        // window ledge at 76%. Keep that contact without changing the route.
+        const typingOffset = this.physics.perchTypingClip && data.state === 'ledge_dangle' ? 0.19 * this.physics.height : 0;
+        this.mascotEl.style.top = `${data.y - typingOffset}px`;
+        this._syncCrownCeilingFlip(data.y, data.x);
 
         // Multi-pose frame animation loops with discrete frame indexing
         if (this.spriteImg && this.shell.assetDir) {
           const isFalling = (data.state === PhysicsState.FALL || data.state === PhysicsState.BALLOON || (data.actionName && data.actionName.includes('Fall')) || data.actionName === 'Tripping' || data.actionName === 'Thrown');
-          if (data.state === PhysicsState.MEAT_FEAST) {
+          if (this.shell.capabilities?.clips || this._usesIndexedPose()) {
+            const clip = this._getSpriteForState(data.state);
+            if (this.spriteImg.getAttribute?.('src') !== clip) {
+              this.spriteImg.src = clip;
+              this._syncStripClass(clip);
+            }
+          } else if (data.state === PhysicsState.MEAT_FEAST) {
             const expectedSpecial = this._getSpriteForState(PhysicsState.MEAT_FEAST);
             const expectedFilename = expectedSpecial.split('/').pop();
             if (!this.spriteImg.src.endsWith(expectedFilename)) {
@@ -1177,10 +1341,17 @@ class CompanionInstance {
         );
         if (this.spriteImg) {
           const physDir = this._physAssetDir();
-          const scaleX = getSpriteFacingScaleXFunc(physDir, data.state, data.isFacingRight, isMultiCharVignette);
+          const frontView = this.physics.frontAir || /_front\.gif$/.test(data.fallbackGif || '') ||
+            (physDir === 'ruby_pastoral_hd' && (data.isDragging || data.state === PhysicsState.BALLOON));
+          const scaleX = frontView ? 1 : getSpriteFacingScaleXFunc(physDir, data.state, data.isFacingRight, isMultiCharVignette);
+          if (this.spriteMirrored !== (scaleX < 0)) {
+            this.spriteMirrored = scaleX < 0;
+            this._syncHeadCrownOffset();
+          }
           this.spriteImg.style.transform = CompanionLightingLib
             ? CompanionLightingLib.spriteTransform(scaleX, squash)
             : `scaleX(${scaleX})`;
+          this._paintRig();
         }
 
         // Restore companion visibility if a combined couple_*/duo_*/trio_* vignette has ended
@@ -1209,6 +1380,13 @@ class CompanionInstance {
           }
         }
         this.mascotEl.style.transform = isDangling ? '' : 'none';
+        const route = this.physics?.surfaceRoute;
+        if (route || this.mascotEl.style.rotate || this.mascotEl.style.transformOrigin) {
+          const lean = isDangling ? route?.lean : 0;
+          this.mascotEl.style.rotate = lean ? lean.toFixed(2) + 'deg' : '';
+          this.mascotEl.style.transformOrigin = isDangling && route
+            ? '50% ' + (route.goal.hang ? '6%' : '76%') : '';
+        }
       }
 
       // Update attached floating UI (Action Dock Wing, Talk Bar, Speech Bubble) for focused companion
@@ -1962,6 +2140,7 @@ class CompanionInstance {
     }
 
     const app = this.manager ? this.manager.overlayApp : null;
+    globalThis.Growth?.earn(this.shell, 'tap');
     if (app && app.worldBlackboard && typeof app.worldBlackboard.recordUserActivity === 'function') {
       app.worldBlackboard.recordUserActivity('tap');
     }
@@ -2040,7 +2219,7 @@ class CompanionInstance {
   }
 
   syncAttentiveHold() {
-    if (!this.physics || typeof this.physics.setAttentiveHold !== 'function') return;
+    if (this._scene || !this.physics || typeof this.physics.setAttentiveHold !== 'function') return;
     this.physics.setAttentiveHold(this.isAttentiveHoldActive());
   }
 
@@ -2959,6 +3138,8 @@ class CompanionInstance {
       this._gear5TransformTimer = null;
     }
     this.shell = nextShell;
+    this.spriteBounds = null;
+    this._boundsBySrc.clear();
     this.id = (options && options.preserveInstanceId) ? this.id : nextShell.id;
 
     if (this.physics) {
@@ -3032,9 +3213,13 @@ class CompanionInstance {
   }
 
   destroy() {
+    clearTimeout(this._ledgeTimer);
+    this._perchGuide?.remove();
     this._clearHoverTimers();
     this._clearNotifTimers();
+    this._boundsBySrc.clear();
     if (this.spriteImg) {
+      this.spriteImg.onload = null;
       const ticker = (typeof getSharedSpriteStripTickerFunc === 'function') ? getSharedSpriteStripTickerFunc() : null;
       if (ticker && typeof ticker.releaseElement === 'function') {
         ticker.releaseElement(this.spriteImg);
@@ -3068,6 +3253,7 @@ class MultiCompanionManager {
     this.companions = new Map(); // shellId -> CompanionInstance
     this.activeCompanionId = null;
     this.proximityInterval = null;
+    this.typing = new TypingController(this);
     this.isZenMode = false;
     this.lightingEnabled = true;
     this.shellLightingOverrides = {};
@@ -3078,8 +3264,51 @@ class MultiCompanionManager {
     this.dracoHarrySyncEnabled = true;
     this.wallJumpAcrobaticsEnabled = true;
     this.proximityInteractionsEnabled = true;
+    this.encounters = new NeighborController(this);
+    this.stories = new StoryController(this, StoryClips);
     this._isCoTriggering = false;
     this._groupTimers = new Set();
+    this._greetingTimers = new Set();
+    this._hasDeliveredFirstDeployIntro = false;
+  }
+
+  _trackGreetingTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      if (this._greetingTimers) this._greetingTimers.delete(id);
+      if (typeof fn === 'function') fn();
+    }, delayMs);
+    if (id && typeof id.unref === 'function') {
+      id.unref();
+    }
+    if (this._greetingTimers) {
+      this._greetingTimers.add(id);
+    }
+    return id;
+  }
+
+  _buildFirstDeployIntroMessage(shell) {
+    const fallbackName = _stripEmojis((shell && (shell.name || shell.shortName)) || 'GhostShell') || 'GhostShell';
+    const shortName = _stripEmojis((shell && (shell.shortName || shell.name)) || fallbackName) || fallbackName;
+    let rawQuote = _stripEmojis((shell && shell.quote) || '');
+    if (this.overlayApp && this.overlayApp.cardStore && typeof this.overlayApp.cardStore.getCard === 'function' && shell && shell.id) {
+      try {
+        const card = this.overlayApp.cardStore.getCard(shell.id);
+        const cardLine = _stripEmojis((card && (card.greeting || card.quote)) || '');
+        if (cardLine) rawQuote = cardLine;
+      } catch (_) {}
+    }
+    if (!rawQuote) {
+      return `Hi, I'm ${fallbackName}! Click me anytime to chat or look at your screen together.`;
+    }
+    if (rawQuote.length < 28) {
+      const cleaned = rawQuote.replace(/[.!?]+$/, '');
+      return `Hi, I'm ${fallbackName}! ${cleaned}. Click me anytime to chat or share your screen.`;
+    }
+    const lowerQ = rawQuote.toLowerCase();
+    const mentionsSelf = lowerQ.includes(shortName.toLowerCase())
+      || lowerQ.includes(fallbackName.toLowerCase())
+      || lowerQ.includes('ghost & shell');
+    return mentionsSelf ? rawQuote : `Hi, I'm ${fallbackName}! ${rawQuote}`;
   }
 
   _trackGroupTimer(fn, delayMs) {
@@ -3165,10 +3394,12 @@ class MultiCompanionManager {
   }
 
   setDesktopWindows(windows) {
-    this.latestDesktopWindows = Array.isArray(windows) ? windows : [];
+    const enabled = this.overlayApp?.windowSensingEnabled !== false && !this.overlayApp?.permissionGate?.privacyShieldPaused;
+    this.latestDesktopWindows = enabled && Array.isArray(windows) ? windows : [];
     this.companions.forEach(comp => {
       if (typeof comp.setDesktopWindows === 'function') {
         comp.setDesktopWindows(this.latestDesktopWindows);
+        if (comp.physics?.isDragging) comp._updatePerchGuide?.();
       }
     });
   }
@@ -3420,7 +3651,7 @@ class MultiCompanionManager {
       x: spawnX,
       y: spawnY,
       fps: (this.overlayApp && this.overlayApp.currentFps) ? this.overlayApp.currentFps : 24,
-      scale: (this.overlayApp && this.overlayApp.currentScale !== undefined) ? this.overlayApp.currentScale : 0.50,
+      scale: this.overlayApp?.shellSizes?.get(shell.id) ?? this.overlayApp?.currentScale ?? 0.50,
       paceFactor: (this.overlayApp && this.overlayApp.currentPaceFactor !== undefined) ? this.overlayApp.currentPaceFactor : 1.0,
       floorOffset: this.currentFloorOffset,
       isDeploymentDrop: isDeploymentDrop,
@@ -3432,6 +3663,8 @@ class MultiCompanionManager {
     });
 
     this.companions.set(canonicalId, companion);
+    // The tracker can publish before the first companion finishes loading.
+    if (this.latestDesktopWindows?.length) companion.setDesktopWindows(this.latestDesktopWindows);
     if (this.overlayApp && this.overlayApp.heartbeatClock && !this.overlayApp.heartbeatClock.isRunning) {
       this.overlayApp.heartbeatClock.start();
     }
@@ -3457,20 +3690,32 @@ class MultiCompanionManager {
 
     this.focusCompanion(canonicalId);
 
-    // Initial greeting if this is the first companion or newly joined
-    if (this.overlayApp.speechBubble) {
+    if (this.overlayApp.speechBubble && !initialCoords?.skipGreeting) {
+      const isFirstShellFirstDeploy = count === 0 && !this._hasDeliveredFirstDeployIntro;
+      if (isFirstShellFirstDeploy) {
+        this._hasDeliveredFirstDeployIntro = true;
+      }
       const showGreeting = () => {
         if (this.activeCompanionId === canonicalId) {
           const c = this.companions.get(canonicalId);
-          if (c && c.physics && (c.physics.isSnoozed || c.physics.state === 'sleep')) return;
-          const cleanGreeting = _stripEmojis(shell.quote || '');
+          if (!c || (c.physics && (c.physics.isSnoozed || c.physics.state === 'sleep'))) return;
+          const cleanGreeting = isFirstShellFirstDeploy
+            ? this._buildFirstDeployIntroMessage(shell)
+            : _stripEmojis(shell.quote || '');
           if (!cleanGreeting) return;
+          const trayOpen = Boolean(
+            (this.overlayApp.actionDock && this.overlayApp.actionDock.isVisible) ||
+            this.overlayApp.isTalkBarVisible ||
+            (this.overlayApp.talkBar && this.overlayApp.talkBar.isVisible)
+          );
           if (this.overlayApp && typeof this.overlayApp.dispatchDialogue === 'function') {
-            this.overlayApp.dispatchDialogue(cleanGreeting, true, { author: _stripEmojis(shell.shortName || shell.name), autonomous: true }, canonicalId);
-          } else if (
-            !(this.overlayApp.actionDock && this.overlayApp.actionDock.isVisible) &&
-            !this.overlayApp.isTalkBarVisible
-          ) {
+            this.overlayApp.dispatchDialogue(cleanGreeting, true, {
+              author: _stripEmojis(shell.shortName || shell.name),
+              autonomous: true,
+              forceOpenBubble: Boolean(isFirstShellFirstDeploy && !trayOpen),
+              isFirstDeployIntro: Boolean(isFirstShellFirstDeploy)
+            }, canonicalId);
+          } else if (!trayOpen) {
             this.overlayApp.speechBubble.show(cleanGreeting, true, { author: _stripEmojis(shell.shortName || shell.name) });
           }
         }
@@ -3482,25 +3727,18 @@ class MultiCompanionManager {
         const onLand = (newState) => {
           if (!greeted && (newState === PhysicsState.LAND || newState === PhysicsState.IDLE)) {
             greeted = true;
-            const landTimer = setTimeout(showGreeting, 300);
-            if (landTimer && typeof landTimer.unref === 'function') landTimer.unref();
+            this._trackGreetingTimer(showGreeting, 300);
           }
         };
         companion.physics.on('stateChange', onLand);
-        const fallbackGreetingTimer = setTimeout(() => {
+        this._trackGreetingTimer(() => {
           if (!greeted) {
             greeted = true;
             showGreeting();
           }
         }, 8000);
-        if (fallbackGreetingTimer && typeof fallbackGreetingTimer.unref === 'function') {
-          fallbackGreetingTimer.unref();
-        }
       } else {
-        const initGreetingTimer = setTimeout(showGreeting, 500);
-        if (initGreetingTimer && typeof initGreetingTimer.unref === 'function') {
-          initGreetingTimer.unref();
-        }
+        this._trackGreetingTimer(showGreeting, 500);
       }
     }
 
@@ -3513,6 +3751,9 @@ class MultiCompanionManager {
     const comp = this.companions.get(targetKey);
     if (!comp) return;
 
+    if (comp._scene) this.stories.finish(false);
+    if (comp._typing) this.typing.stop(comp);
+    if (comp._pairSession) OverlayPairs.finish(comp._pairSession);
     comp.destroy();
     this.companions.delete(targetKey);
     if (this.overlayApp && this.overlayApp.worldBlackboard && typeof this.overlayApp.worldBlackboard.emitEvent === 'function') {
@@ -3554,6 +3795,7 @@ class MultiCompanionManager {
       if (remaining.length > 0) {
         this.focusCompanion(remaining[0]);
       } else {
+        this.overlayApp?.resetCompanionSession?.();
         this.activeCompanionId = null;
         if (this.overlayApp && typeof this.overlayApp.hideActionDock === 'function') {
           this.overlayApp.hideActionDock();
@@ -3584,6 +3826,9 @@ class MultiCompanionManager {
   focusCompanion(shellId, notifyDashboard = true) {
     const targetKey = this._resolveDeployedKey(shellId);
     if (!targetKey) return;
+    if (this.activeCompanionId && this.activeCompanionId !== targetKey) {
+      this.overlayApp?.resetCompanionSession?.();
+    }
     this.activeCompanionId = targetKey;
 
     this.companions.forEach((comp, id) => {
@@ -3594,6 +3839,7 @@ class MultiCompanionManager {
     });
 
     const activeComp = this.companions.get(targetKey);
+    if (activeComp && this.overlayApp?.shellSizes) this.overlayApp.currentScale = activeComp.scale;
     if (activeComp && this.overlayApp.talkBar) {
       this.overlayApp.talkBar.setCharacterName(activeComp.shell.shortName || activeComp.shell.name);
     }
@@ -3950,6 +4196,10 @@ class MultiCompanionManager {
 
     const morphOptions = hasTargetCollision ? { ...options, preserveInstanceId: true } : options;
     comp.morphToShell(nextShell, morphOptions);
+    if (this.overlayApp?.shellSizes) {
+      comp.applyScale(this.overlayApp.shellSizes.get(comp.id));
+      if (wasActive) this.overlayApp.refreshScaleUI();
+    }
 
     if (rekeyed && options.notifyDashboard !== false && this.overlayApp && typeof this.overlayApp.notifyDashboard === 'function') {
       this.overlayApp.notifyDashboard({
@@ -4043,6 +4293,23 @@ class MultiCompanionManager {
     if (!comp || !comp.physics) return;
     const normAction = (actionName || '').toLowerCase().trim();
 
+    if (normAction.startsWith('story_')) return !options.autonomous && this.stories.play(comp, normAction.slice(6));
+    if (comp._scene) {
+      if (options.autonomous) return false;
+      this.stories.finish(false);
+    }
+    if (normAction === 'typing' || normAction === 'type_on_keyboard') return this.typing.start(comp);
+    if (comp._typing) {
+      if (options.autonomous) return false;
+      this.typing.stop(comp);
+    }
+    if (comp._pairSession) OverlayPairs.finish(comp._pairSession);
+    if (OverlayLibrary?.record(comp.shell) && OverlayPairs?.pairAction(normAction)) {
+      const peers = this.pairPartners(comp);
+      const peer = peers.find(c => (!options.partnerId || c.id === options.partnerId) &&
+        this.pairOptions(comp, c).some(item => item.id === normAction));
+      return peer ? this.playPair(comp, peer, normAction) : false;
+    }
     if (this._isCoTriggering || options.soloOnly || options.internalSync) {
       comp.physics.triggerAction(actionName, options);
       this._scheduleGear5AutoMorph(comp, normAction, options);
@@ -4214,7 +4481,8 @@ class MultiCompanionManager {
   }
 
   checkProximityInteraction() {
-    if (this.companions.size < 2) return;
+    if (!this.proximityInteractionsEnabled || this.companions.size < 2 || this.stories.session) return;
+    if (this.stories.check()) return;
 
     const list = Array.from(this.companions.values());
     const now = performance.now();
@@ -4258,42 +4526,25 @@ class MultiCompanionManager {
         const c1 = list[i];
         const c2 = list[j];
 
-        if (c1.physics.isDragging || c2.physics.isDragging) continue;
-        if (c1.physics.isSnoozed || c2.physics.isSnoozed) continue;
-        if (c1.physics.stackCarrier || c2.physics.stackCarrier) continue;
-        if (
-          c1.physics.isDeploymentDrop || c2.physics.isDeploymentDrop ||
-          c1.physics.state === 'balloon' || c1.physics.state === 'fall' ||
-          c2.physics.state === 'balloon' || c2.physics.state === 'fall'
-        ) continue;
-        if ((c1.physics.customActionHoldRemainingMs || 0) > 0 || (c2.physics.customActionHoldRemainingMs || 0) > 0) continue;
-
-        const dist = Math.hypot(c1.physics.x - c2.physics.x, c1.physics.y - c2.physics.y);
-
-        let hasDispersed = false;
-        // Anti-crowding dispersion: if colliding head-on within 50px
-        if (dist < 50 && Math.abs(c1.physics.y - c2.physics.y) < 30) {
-          if (c1.physics.isFacingRight !== c2.physics.isFacingRight) {
-            hasDispersed = true;
-            // One companion hops or both turn around to scatter
-            if (Math.random() < 0.45) {
-              const leaper = (c1.physics.archetype && c1.physics.archetype.jumpChance > (c2.physics.archetype?.jumpChance || 0.1)) ? c1 : c2;
-              leaper.physics.triggerAction('jump');
-            } else {
-              c1.physics.isFacingRight = !c1.physics.isFacingRight;
-              c2.physics.isFacingRight = !c2.physics.isFacingRight;
-            }
-          }
-        }
-
-        // Proximity interaction trigger: < 110px
-        if (dist < 110) {
+        if (!NeighborController.free(c1) || !NeighborController.free(c2) ||
+            this.encounters.cooling(c1) || this.encounters.cooling(c2) ||
+            c1.physics.isPinned || c2.physics.isPinned ||
+            !NeighborController.sameFloor(c1.physics, c2.physics)) continue;
+        // Moving pairs are handled at the faster steering cadence.
+        if (NeighborController.speed(c1.physics) || NeighborController.speed(c2.physics)) continue;
+        const dx = NeighborController.center(c2.physics) - NeighborController.center(c1.physics);
+        const dist = Math.abs(dx);
+        const size = (c1.physics.width + c2.physics.width) / 2;
+        const facing = c1.physics.isFacingRight === (dx > 0) && c2.physics.isFacingRight !== (dx > 0);
+        if (dist < Math.max(70, size * 1.83)) {
           // Cooldown 10 seconds per pair (or initial banter on first encounter)
           if ((now - c1.lastBanterTime > 10000 && now - c2.lastBanterTime > 10000) || c1.lastBanterTime <= 0 || c2.lastBanterTime <= 0) {
             c1.lastBanterTime = now;
             c2.lastBanterTime = now;
 
-            if (hasDispersed) {
+            if (dist < size * .84 && facing && !this.isZenMode) {
+              c1.physics.isFacingRight = dx < 0;
+              c2.physics.isFacingRight = dx > 0;
               // Show collision banter without overriding anti-crowding leap or reversed direction
               let line = '';
               const id1 = c1.shell.id;
@@ -4331,7 +4582,7 @@ class MultiCompanionManager {
                   this.overlayApp.speechBubble.show(line, true);
                 }
                 if (this.overlayApp.speechBubble && this.overlayApp.speechBubble.isVisible) {
-                  const midX = (c1.physics.x + c2.physics.x) / 2 + 60;
+                  const midX = (NeighborController.center(c1.physics) + NeighborController.center(c2.physics)) / 2;
                   const midY = Math.min(c1.physics.y, c2.physics.y);
                   this.overlayApp.speechBubble.updatePosition(midX, midY);
                 }
@@ -4926,7 +5177,7 @@ class MultiCompanionManager {
         this.overlayApp.speechBubble.show(line, true);
       }
       if (this.overlayApp.speechBubble && this.overlayApp.speechBubble.isVisible) {
-        const midX = (c1.physics.x + c2.physics.x) / 2 + 60;
+        const midX = (NeighborController.center(c1.physics) + NeighborController.center(c2.physics)) / 2;
         const midY = Math.min(c1.physics.y, c2.physics.y);
         this.overlayApp.speechBubble.updatePosition(midX, midY);
       }
@@ -4963,7 +5214,7 @@ class MultiCompanionManager {
         this.overlayApp.speechBubble.show(banter, true);
       }
       if (this.overlayApp.speechBubble && this.overlayApp.speechBubble.isVisible) {
-        const midX = (c1.physics.x + c2.physics.x) / 2 + 60;
+        const midX = (NeighborController.center(c1.physics) + NeighborController.center(c2.physics)) / 2;
         const midY = Math.min(c1.physics.y, c2.physics.y);
         this.overlayApp.speechBubble.updatePosition(midX, midY);
       }
@@ -5198,6 +5449,10 @@ class MultiCompanionManager {
     return runners;
   }
 
+  pairPartners(comp) { return OverlayPairs?.partners(this, comp) || []; }
+  pairOptions(comp, peer) { return peer ? OverlayPairs.options(comp.shell, peer.shell, this) : []; }
+  playPair(comp, peer, id) { return OverlayPairs.start(this, comp, peer, id); }
+
   triggerGroupBehavior(behaviorId, primaryComp = null) {
     const norm = String(behaviorId || '').toLowerCase().trim();
     const anchor = primaryComp || this.getActiveCompanion();
@@ -5275,7 +5530,7 @@ class MultiCompanionManager {
         this.overlayApp.speechBubble.show(line1, true, { author: c1.shell.shortName || c1.shell.name, zIndex: 1010 });
       }
       if (this.overlayApp.speechBubble && this.overlayApp.speechBubble.isVisible) {
-        const midX = (c1.physics.x + c2.physics.x) / 2 + 60;
+        const midX = (NeighborController.center(c1.physics) + NeighborController.center(c2.physics)) / 2;
         const midY = Math.min(c1.physics.y, c2.physics.y);
         this.overlayApp.speechBubble.updatePosition(midX, midY, false, { zIndex: 1010 });
       }
@@ -5289,7 +5544,7 @@ class MultiCompanionManager {
             this.overlayApp.speechBubble.show(line2, true, { author: c2.shell.shortName || c2.shell.name, zIndex: 1020, offsetX: 20 });
           }
           if (this.overlayApp.speechBubble && this.overlayApp.speechBubble.isVisible) {
-            const midX = (c1.physics.x + c2.physics.x) / 2 + 60;
+            const midX = (NeighborController.center(c1.physics) + NeighborController.center(c2.physics)) / 2;
             const midY = Math.min(c1.physics.y, c2.physics.y);
             this.overlayApp.speechBubble.updatePosition(midX, midY, false, { zIndex: 1020, offsetX: 20 });
           }
@@ -5309,7 +5564,7 @@ class MultiCompanionManager {
   }
 
   setScale(scale) {
-    this.companions.forEach(comp => comp.applyScale(scale));
+    this.companions.forEach(comp => comp.applyScale(this.overlayApp?.shellSizes?.get(comp.id) ?? scale));
   }
 
   setPaceFactor(pace) {
@@ -5381,7 +5636,9 @@ class MultiCompanionManager {
       }
       if (settings.is_docked !== undefined) {
         p.isPinned = Boolean(settings.is_docked);
+        if (p.isPinned && p.surfaceRoute) p.setState(PhysicsState.IDLE);
       }
+      p.setTravelSettings?.(settings);
     });
     if (settings.draco_harry_sync_enabled !== undefined) {
       this.dracoHarrySyncEnabled = Boolean(settings.draco_harry_sync_enabled);
@@ -5389,6 +5646,8 @@ class MultiCompanionManager {
     if (settings.wall_jump_acrobatics_enabled !== undefined) {
       this.wallJumpAcrobaticsEnabled = Boolean(settings.wall_jump_acrobatics_enabled);
     }
+    this.stories.configure(settings);
+    if (settings.type_along !== undefined) this.typing.configure(settings.type_along);
     if (settings.proximity_interactions_enabled !== undefined) {
       this.proximityInteractionsEnabled = Boolean(settings.proximity_interactions_enabled);
     }
@@ -5402,8 +5661,9 @@ class MultiCompanionManager {
     const items = itemsList || (this.overlayApp.itemSpawner ? this.overlayApp.itemSpawner.getActiveItems() : []);
     if (!items || items.length === 0) return;
 
-    const companions = Array.from(this.companions.values()).filter(c => 
-      c.physics &&
+    const companions = Array.from(this.companions.values()).filter(c =>
+      c.physics && !c._scene && !c._pairSession && !c._typing &&
+      !c.physics.surfaceRoute &&
       !c.physics.isPinned &&
       !c.physics.isSnoozed &&
       !c.physics.isAttentiveHold &&
@@ -5573,6 +5833,10 @@ class MultiCompanionManager {
   }
 
   destroy() {
+    if (this._greetingTimers && this._greetingTimers.size > 0) {
+      this._greetingTimers.forEach(t => clearTimeout(t));
+      this._greetingTimers.clear();
+    }
     if (this._groupTimers && this._groupTimers.size > 0) {
       this._groupTimers.forEach(t => clearTimeout(t));
       this._groupTimers.clear();
@@ -5610,13 +5874,16 @@ class OverlayApp {
     this.currentShellId = 'ghostshell_shimeji';
     this.currentTheme = 'GOOGLE_LIGHT';
     this.currentFps = 24;
-    this.currentScale = 0.50;
+    this.shellSizes = new OverlaySizes();
+    this.currentScale = this.shellSizes.defaultScale;
     this.currentPaceFactor = 1.0;
     this.currentGravity = 0.85;
     this.currentBounceFactor = 0.40;
     this.currentFriction = 0.90;
     this.wallClimbEnabled = true;
     this.ceilingWalkEnabled = true;
+    this.windowSensingEnabled = true;
+    this.autoWindowVisits = true;
     this.lightingEnabled = true;
     this.shellLightingOverrides = {};
     this.isDocked = false;
@@ -5630,6 +5897,9 @@ class OverlayApp {
     this.doNotDisturb = false;
     this.isLiveShareActive = false;
     this.isClipRecording = false;
+    this._chatRequest = null;
+    this._visionRequest = null;
+    this._liveSession = null;
     this.currentFloorOffset = 0;
     this.displayTopology = null;
     this.taskbarAutoHide = false;
@@ -5657,7 +5927,16 @@ class OverlayApp {
         worldBlackboard: this.worldBlackboard,
         captureScreenFn: async (opts) => {
           if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.captureScreenThumbnail === 'function') {
-            return await window.ghostShellApi.captureScreenThumbnail(opts);
+            const res = await window.ghostShellApi.captureScreenThumbnail(opts);
+            if (res && typeof res === 'object') {
+              if (res.success === false && res.errorCode) {
+                const capErr = new Error(res.error || `Capture blocked (${res.errorCode})`);
+                capErr.code = res.errorCode;
+                throw capErr;
+              }
+              return typeof res.data === 'string' ? res.data : null;
+            }
+            return typeof res === 'string' ? res : null;
           }
           return null;
         }
@@ -5670,12 +5949,22 @@ class OverlayApp {
 
     // 1. Initialize Multi-Companion Coordinator
     this.companionManager = new MultiCompanionManager(this);
+    if (typeof window !== 'undefined') window.addEventListener?.('input', e => {
+      if (e.isTrusted && e.inputType && e.target?.type !== 'password') {
+        if (e.inputType === 'insertText') globalThis.Growth?.earn(this.companionManager.getActiveCompanion()?.shell, 'typing');
+        this.companionManager.typing.activity({local:true});
+      }
+    });
 
     this.worldAiDirector = (WorldAiDirectorModule && WorldAiDirectorModule.WorldAiDirector)
       ? new WorldAiDirectorModule.WorldAiDirector({
         worldBlackboard: this.worldBlackboard,
         governor: this.resourceGovernor,
-        heartbeatClock: this.heartbeatClock
+        heartbeatClock: this.heartbeatClock,
+        baseSpawnIntervalMs: 3600000,
+        spawnJitterRatio: 0.25,
+        maxConcurrentItems: 1,
+        deferInitialSpawn: true
       })
       : null;
 
@@ -5706,6 +5995,7 @@ class OverlayApp {
         }
       },
       onDismiss: () => {
+        if (this.talkBar?.replyContext) this.talkBar.setReplyContext(null);
         if (this.speechBubble) {
           this.speechBubble.isChatOpen = false;
           this.speechBubble.isWingOpen = false;
@@ -5736,7 +6026,7 @@ class OverlayApp {
         }
       },
       onQuickReply: (promptText) => {
-        this.handleUserWhisper(promptText, Boolean(this.talkBar && this.talkBar.visionAttached));
+        this.handleUserWhisper(promptText, false);
       },
       onLayoutRequest: () => {
         const active = this.companionManager ? this.companionManager.getActiveCompanion() : null;
@@ -5786,7 +6076,8 @@ class OverlayApp {
       onToggleTrueAiAdaptive: (enabled) => this.setTrueAiAdaptiveMode(enabled),
       onSetTrueAiCadence: (seconds) => this.setTrueAiCadence(seconds),
       onSpawnItem: (type) => this.spawnItem(type),
-      onExpandChange: () => {
+      onExpandChange: (_, mode) => {
+        if (mode !== 'vision' && this.isClipRecording) this._cancelVisionRequest();
         const active = this.companionManager ? this.companionManager.getActiveCompanion() : null;
         if (active && active.physics) {
           this.updateAttachedUI(active.physics.x, active.physics.y, active.physics.isDragging);
@@ -5798,15 +6089,12 @@ class OverlayApp {
             preserveSpeechBubble: Boolean(this.speechBubble && this.speechBubble.isWingOpen)
           });
         } else {
+          if (this.isClipRecording) this._cancelVisionRequest();
           if (this.speechBubble && this.speechBubble.isWingOpen) {
             this.speechBubble.setWingOpen?.(false);
             this.speechBubble.isVariantB = false;
           }
-          if (!this.isTalkBarVisible && (!this.speechBubble || !this.speechBubble.isVisible)) {
-            this.arbitrateVisibility('none');
-          } else {
-            this.arbitrateVisibility('none');
-          }
+          this.arbitrateVisibility('none');
         }
       }
     }) : null;
@@ -5816,7 +6104,8 @@ class OverlayApp {
       characterName: 'Luffy',
       cadence: this.currentCadence,
       onCadenceChange: (cadence) => this.handleCadenceChange(cadence),
-      onSendMessage: (text, vision) => this.handleUserWhisper(text, vision),
+      onSendMessage: (text, vision, attachment) => this.handleUserWhisper(text, vision, attachment),
+      onStopGeneration: () => this.stopGeneration(),
       onSlashCommand: (rawCmd) => this.handleSlashCommand(rawCmd),
       onDismiss: () => this.closeAllChromeToIdle(),
       onHeightChange: () => {
@@ -5828,7 +6117,7 @@ class OverlayApp {
       onVisionToggle: (attached) => {
         if (attached && this.permissionGate && this.permissionGate.privacyShieldPaused) {
           if (this.talkBar) {
-            this.talkBar.visionAttached = false;
+            this.talkBar.clearAttachment();
             this.talkBar.render();
           }
           if (this.speechBubble) {
@@ -5895,7 +6184,7 @@ class OverlayApp {
         }
       },
       isAutoSpawnEnabled: true,
-      spawnIntervalSec: 15,
+      spawnIntervalSec: 3600,
       spawnerMode: this.worldAiDirector ? 'WORLD_AI' : 'FIXED_INTERVAL',
       useExternalHeartbeat: Boolean(this.heartbeatClock),
       lightingEnabled: this.lightingEnabled
@@ -5917,8 +6206,14 @@ class OverlayApp {
     this.heartbeatClock.subscribe(Stratum.KINEMATICS, 'companions_kinematics', (tick) => {
       if (!this.companionManager || !this.companionManager.companions) return;
       const dtSec = (tick && typeof tick === 'object') ? tick.dtSec : tick;
+      this.companionManager.stories?.tick(dtSec);
+      this.companionManager.typing?.tick();
+      if (!this.resourceGovernor || this.resourceGovernor.isChannelActive('swarm_choreography')) {
+        this.companionManager.encounters?.tick(dtSec);
+      }
+      if (OverlayPairs && this.companionManager.companions.values) OverlayPairs.tick(this.companionManager, dtSec);
       this.companionManager.companions.forEach((comp) => {
-        if (comp && comp.physics && comp.physics.isRunning && comp.physics.isExternallyDriven) {
+        if (comp && !comp._scene && comp.physics && comp.physics.isRunning && comp.physics.isExternallyDriven) {
           comp.physics.tick(dtSec);
         }
       });
@@ -5935,6 +6230,7 @@ class OverlayApp {
       const nowMs = (tick && typeof tick === 'object' && tick.nowMs !== undefined)
         ? tick.nowMs
         : (fallbackNowMs !== undefined ? fallbackNowMs : performance.now());
+      this._maybeVisitWindow(nowMs);
       if (this.worldBlackboard && typeof this.worldBlackboard.updateSpatial === 'function') {
         const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1920;
         const winH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 1080;
@@ -6122,6 +6418,7 @@ class OverlayApp {
 
     // 2. Update Winner Stats
     if (winnerId) {
+      globalThis.Growth?.earn(this.companionManager?.companions?.get(winnerId)?.shell, 'find');
       if (!this.itemStats.by_shell[winnerId]) {
         this.itemStats.by_shell[winnerId] = {
           coinsCollected: 0,
@@ -6297,17 +6594,21 @@ class OverlayApp {
     };
   }
 
-  /**
-   * 1:1 Parity with Canonical Shell UI Rig spatial_solver.js & Android MascotActionDockWing.kt
-   * Calculates dynamic lateral attachment of Two-Tone Outward-Expanding 3-Button Tray (126px locked height).
-   * Preferred left-wing (isRightWing = false: Spine hugs shell, Drawer expands leftward), flipping to right-wing near left screen edge.
-   */
+  // Resolve the monitor from the physics frame, then attach controls to its visible pixels.
+  _attachmentBounds(x, y, options = {}) {
+    const active = this.companionManager?.getActiveCompanion();
+    const size = Math.max(8, Math.round(120 * this.currentScale));
+    const width = options.mascotWidth || active?.physics?.width || size;
+    const height = options.mascotHeight || active?.physics?.height || size;
+    const vp = this.getMonitorViewportBounds(x, y, width, height, options);
+    const bounds = active?.getVisibleBounds?.(x, y, width, height)
+      ?? { left: x, right: x + width, top: y, bottom: y + height, centerX: x + width / 2 };
+    const crown = options.headCrownOffsetPx ?? active?.getHeadCrownOffsetPx?.(height) ?? 0;
+    return { ...bounds, crownY: y + Number(crown), vp };
+  }
+
   calculateAttachedDockPosition(mascotX, mascotY, options = {}) {
-    const activeComp = this.companionManager ? this.companionManager.getActiveCompanion() : null;
-    const defaultSize = Math.max(8, Math.round(120 * (Number(this.currentScale) || 0.50)));
-    const mascotWidth = options.mascotWidth || (activeComp && activeComp.physics ? activeComp.physics.width : defaultSize);
-    const mascotHeight = options.mascotHeight || (activeComp && activeComp.physics ? activeComp.physics.height : defaultSize);
-    const vp = this.getMonitorViewportBounds(mascotX, mascotY, mascotWidth, mascotHeight, options);
+    const { left, right, top, bottom, centerX, vp } = options.anchor || this._attachmentBounds(mascotX, mascotY, options);
     const gap = options.gap !== undefined ? options.gap : 10;
 
     const dockEl = options.dockEl || ((typeof document !== 'undefined') ? document.getElementById('actionDockWing') : null);
@@ -6333,28 +6634,26 @@ class OverlayApp {
     const dockHeight = options.dockHeight || 126;
 
     const maxDrawerW = options.dockWidth ? dockWidth : Math.max(dockWidth, 172);
-    const canFitLeftFull = (mascotX - maxDrawerW - gap >= vp.minX + 12);
-    const canFitLeft = (mascotX - dockWidth - gap >= vp.minX + 12);
-    const canFitRight = (mascotX + mascotWidth + gap + maxDrawerW <= vp.maxX - 12) || (mascotX + mascotWidth + gap + dockWidth <= vp.maxX - 12);
+    const canFitLeftFull = (left - maxDrawerW - gap >= vp.minX + 12);
+    const canFitLeft = (left - dockWidth - gap >= vp.minX + 12);
+    const canFitRight = right + gap + dockWidth <= vp.maxX - 12;
+    const dockTop = Math.max(vp.minY + 12, Math.min(vp.maxY - 12, bottom) - dockHeight);
 
     let rightBlocked = false;
     let leftBlocked = false;
     if (options.avoidSwarmOverlap !== false && this.companionManager && this.companionManager.companions && this.companionManager.companions.size > 1) {
       const activeId = this.companionManager.activeCompanionId;
-      const rightX1 = mascotX + mascotWidth + gap;
+      const rightX1 = right + gap;
       const rightX2 = rightX1 + dockWidth;
-      const leftX1 = mascotX - dockWidth - gap;
-      const leftX2 = mascotX - gap;
+      const leftX1 = left - dockWidth - gap;
+      const leftX2 = left - gap;
       for (const [id, comp] of this.companionManager.companions.entries()) {
         if (id === activeId || !comp.physics) continue;
-        const ox = comp.physics.x;
-        const oy = comp.physics.y;
-        if (canFitRight && ox >= rightX1 - 20 && ox <= rightX2 + 20 && Math.abs(oy - mascotY) < 140) {
-          rightBlocked = true;
-        }
-        if (canFitLeft && ox >= leftX1 - 20 && ox <= leftX2 + 20 && Math.abs(oy - mascotY) < 140) {
-          leftBlocked = true;
-        }
+        const { x, y, width, height } = comp.physics;
+        const other = comp.getVisibleBounds(x, y, width, height);
+        if (other.bottom < dockTop || other.top > dockTop + dockHeight) continue;
+        if (other.right >= rightX1 - 20 && other.left <= rightX2 + 20) rightBlocked = true;
+        if (other.right >= leftX1 - 20 && other.left <= leftX2 + 20) leftBlocked = true;
       }
     }
 
@@ -6363,35 +6662,33 @@ class OverlayApp {
     let isVerticalDock = false;
 
     if (canFitLeftFull && !leftBlocked) {
-      dockX = mascotX - dockWidth - gap;
+      dockX = left - dockWidth - gap;
       isRightWing = false;
     } else if (canFitRight && !rightBlocked) {
-      dockX = mascotX + mascotWidth + gap;
+      dockX = right + gap;
       isRightWing = true;
     } else if (canFitLeft && !leftBlocked) {
-      dockX = mascotX - dockWidth - gap;
+      dockX = left - dockWidth - gap;
       isRightWing = false;
     } else if (canFitRight && !canFitLeft) {
-      dockX = mascotX + mascotWidth + gap;
+      dockX = right + gap;
       isRightWing = true;
     } else if (!canFitRight && canFitLeft) {
-      dockX = mascotX - dockWidth - gap;
+      dockX = left - dockWidth - gap;
       isRightWing = false;
     } else {
       isVerticalDock = true;
       isRightWing = false;
-      dockX = mascotX + (mascotWidth / 2) - (dockWidth / 2);
+      dockX = centerX - (dockWidth / 2);
     }
 
-    let dockY;
+    let dockY = dockTop;
     if (isVerticalDock) {
-      if (mascotY > vp.minY + (vp.height / 2)) {
-        dockY = mascotY - dockHeight - gap;
+      if (top - vp.minY > vp.maxY - bottom) {
+        dockY = top - dockHeight - gap;
       } else {
-        dockY = mascotY + mascotHeight + gap;
+        dockY = bottom + gap;
       }
-    } else {
-      dockY = mascotY + mascotHeight - dockHeight;
     }
 
     dockX = Math.max(vp.minX + 12, Math.min(vp.maxX - dockWidth - 12, dockX));
@@ -6406,15 +6703,7 @@ class OverlayApp {
    * Calculates dynamic vertical attachment of L5 Antigravity-style Talk Bar (288px width, 7px snug gap above crown).
    */
   calculateAttachedTalkBarPosition(mascotX, mascotY, options = {}) {
-    const activeComp = this.companionManager ? this.companionManager.getActiveCompanion() : null;
-    const defaultSize = Math.max(8, Math.round(120 * (Number(this.currentScale) || 0.50)));
-    const mascotWidth = options.mascotWidth || (activeComp && activeComp.physics ? activeComp.physics.width : defaultSize);
-    const mascotHeight = options.mascotHeight || (activeComp && activeComp.physics ? activeComp.physics.height : defaultSize);
-    const vp = this.getMonitorViewportBounds(mascotX, mascotY, mascotWidth, mascotHeight, options);
-    const headCrownOffsetPx = options.headCrownOffsetPx !== undefined
-      ? (Number(options.headCrownOffsetPx) || 0)
-      : ((activeComp && typeof activeComp.getHeadCrownOffsetPx === 'function') ? activeComp.getHeadCrownOffsetPx() : 0);
-    const crownY = mascotY + headCrownOffsetPx;
+    const { left, right, centerX, crownY, bottom, vp } = options.anchor || this._attachmentBounds(mascotX, mascotY, options);
     const snugGap = options.gap !== undefined ? options.gap : 7;
     const margin = 12;
 
@@ -6424,7 +6713,7 @@ class OverlayApp {
     const talkDims = (this.talkBar && typeof this.talkBar.getDimensions === 'function') ? this.talkBar.getDimensions() : { w: 288, h: 78 };
     const talkBarHeight = options.talkBarHeight || ((talkBarEl && talkBarEl.offsetHeight > 0) ? talkBarEl.offsetHeight : talkDims.h);
 
-    let talkBarX = Math.round(mascotX + (mascotWidth * 0.5) - (talkBarWidth * 0.5));
+    let talkBarX = Math.round(centerX - talkBarWidth / 2);
     talkBarX = Math.max(vp.minX + margin, Math.min(vp.maxX - talkBarWidth - margin, talkBarX));
 
     const isPaired = Boolean(
@@ -6434,30 +6723,24 @@ class OverlayApp {
       options.avoidSpeechBubble !== false
     );
 
-    let talkBarY;
-    let isBelow = false;
-
-    if (isPaired) {
-      const speechDims = this.speechBubble.getDimensions();
-      const speechH = speechDims.h || 54;
-      const totalAbove = speechH + 7 + talkBarHeight + snugGap;
-      if (crownY - totalAbove >= vp.minY + margin) {
-        talkBarY = Math.round(crownY - talkBarHeight - snugGap);
-        isBelow = false;
-      } else {
-        // Near ceiling: place L2 at feet + 7px and L5 7px below L2 so L5 is ALWAYS 7px below L2 with 0px overlap!
-        talkBarY = Math.round(mascotY + mascotHeight + snugGap + speechH + 7);
-        isBelow = true;
+    const speechHeight = isPaired ? (this.speechBubble.getDimensions().h || 54) + 7 : 0;
+    const stackHeight = speechHeight + talkBarHeight;
+    const above = crownY - snugGap - stackHeight;
+    const below = bottom + snugGap;
+    const minY = vp.minY + margin;
+    const maxY = vp.maxY - margin - stackHeight;
+    const isBelow = above < minY && below <= maxY;
+    let stackY = isBelow ? below : above;
+    if (above < minY && below > maxY) {
+      // A large companion on a short display may only have room at its side.
+      if (left - snugGap - talkBarWidth >= vp.minX + margin) {
+        talkBarX = left - snugGap - talkBarWidth;
+      } else if (right + snugGap + talkBarWidth <= vp.maxX - margin) {
+        talkBarX = right + snugGap;
       }
-    } else if (crownY - talkBarHeight - snugGap >= vp.minY + margin) {
-      talkBarY = Math.round(crownY - talkBarHeight - snugGap);
-      isBelow = false;
-    } else {
-      talkBarY = Math.round(mascotY + mascotHeight + snugGap);
-      isBelow = true;
+      stackY = (crownY + bottom - stackHeight) / 2;
     }
-
-    talkBarY = Math.max(vp.minY + margin, Math.min(vp.maxY - talkBarHeight - margin, talkBarY));
+    const talkBarY = Math.round(Math.max(minY, Math.min(maxY, stackY)) + speechHeight);
 
     return { x: talkBarX, y: talkBarY, width: talkBarWidth, height: talkBarHeight, isBelow };
   }
@@ -6467,16 +6750,7 @@ class OverlayApp {
    * Solves L2 Speech Bubble across Standalone, Paired Chat (.is-chat-paired), and Scenario 1 Variant B (side-by-side with 3-Button Wing).
    */
   calculateAttachedSpeechBubblePosition(mascotX, mascotY, dockPos, talkBarPos, options = {}) {
-    const activeComp = this.companionManager ? this.companionManager.getActiveCompanion() : null;
-    const defaultSize = Math.max(8, Math.round(120 * (Number(this.currentScale) || 0.50)));
-    const mascotWidth = options.mascotWidth || (activeComp && activeComp.physics ? activeComp.physics.width : defaultSize);
-    const mascotHeight = options.mascotHeight || (activeComp && activeComp.physics ? activeComp.physics.height : defaultSize);
-    const vp = this.getMonitorViewportBounds(mascotX, mascotY, mascotWidth, mascotHeight, options);
-    const headCrownOffsetPx = options.headCrownOffsetPx !== undefined
-      ? (Number(options.headCrownOffsetPx) || 0)
-      : ((activeComp && typeof activeComp.getHeadCrownOffsetPx === 'function') ? activeComp.getHeadCrownOffsetPx() : 0);
-    const crownY = mascotY + headCrownOffsetPx;
-    const shellCenterX = mascotX + mascotWidth * 0.5;
+    const { left, right, centerX: shellCenterX, crownY, bottom, vp } = options.anchor || this._attachmentBounds(mascotX, mascotY, options);
     const margin = 12;
 
     const dims = (this.speechBubble && typeof this.speechBubble.getDimensions === 'function')
@@ -6510,7 +6784,7 @@ class OverlayApp {
       let y = Math.round(crownY - h - headClearance);
       let flippedBelow = false;
       if (y < vp.minY + margin) {
-        y = Math.round(mascotY + mascotHeight + 12);
+        y = Math.round(bottom + 12);
         flippedBelow = true;
       }
 
@@ -6518,7 +6792,7 @@ class OverlayApp {
       let needsVerticalStack = false;
       if (!dockPos.isRightWing) {
         // Wing is on LEFT of shell -> glide L2 to the RIGHT of wing with >= 18px clearance
-        const minLeft = Math.max(dockPos.x + dockPos.width + clearance, mascotX - 2);
+        const minLeft = Math.max(dockPos.x + dockPos.width + clearance, left - 2);
         if (minLeft + w <= vp.maxX - margin) {
           x = Math.round(minLeft);
         } else {
@@ -6526,7 +6800,7 @@ class OverlayApp {
         }
       } else {
         // Wing is on RIGHT of shell -> glide L2 to the LEFT of wing with >= 18px clearance
-        const maxLeft = Math.min(dockPos.x - clearance - w, mascotX + mascotWidth + 2 - w);
+        const maxLeft = Math.min(dockPos.x - clearance - w, right + 2 - w);
         if (maxLeft >= vp.minX + margin) {
           x = Math.round(maxLeft);
         } else {
@@ -6536,7 +6810,7 @@ class OverlayApp {
 
       if (needsVerticalStack) {
         const clusterTop = Math.min(crownY, dockPos.y);
-        const clusterBottom = Math.max(mascotY + mascotHeight, dockPos.y + dockPos.height);
+        const clusterBottom = Math.max(bottom, dockPos.y + dockPos.height);
         x = Math.max(vp.minX + margin, Math.min(vp.maxX - w - margin, Math.round(shellCenterX - w * 0.5)));
         if (clusterTop - h - clearance >= vp.minY + margin) {
           y = Math.round(clusterTop - h - clearance);
@@ -6559,7 +6833,7 @@ class OverlayApp {
     let y = Math.round(crownY - h - 11);
     let flippedBelow = false;
     if (y < vp.minY + margin) {
-      const belowY = Math.round(mascotY + mascotHeight + 12);
+      const belowY = Math.round(bottom + 12);
       if (belowY + h <= vp.maxY - margin) {
         y = belowY;
         flippedBelow = true;
@@ -6575,7 +6849,8 @@ class OverlayApp {
    * Updates all attached UI coordinates synchronously alongside physics tick or drag.
    */
   updateAttachedUI(mascotX, mascotY, isDragging = false) {
-    const dockPos = this.calculateAttachedDockPosition(mascotX, mascotY);
+    const anchor = this._attachmentBounds(mascotX, mascotY);
+    const dockPos = this.calculateAttachedDockPosition(mascotX, mascotY, { anchor });
     this.lastAttachedDockCoords = {
       x: dockPos.x,
       y: dockPos.y,
@@ -6598,7 +6873,7 @@ class OverlayApp {
       }
     }
 
-    const talkBarPos = this.calculateAttachedTalkBarPosition(mascotX, mascotY);
+    const talkBarPos = this.calculateAttachedTalkBarPosition(mascotX, mascotY, { anchor });
     this.lastAttachedTalkBarCoords = {
       x: talkBarPos.x,
       y: talkBarPos.y,
@@ -6618,18 +6893,15 @@ class OverlayApp {
     }
 
     if (this.speechBubble) {
-      const activeComp = this.companionManager ? this.companionManager.getActiveCompanion() : null;
-      const defaultSize = Math.max(8, Math.round(120 * (Number(this.currentScale) || 0.50)));
-      const curW = (activeComp && activeComp.physics) ? activeComp.physics.width : defaultSize;
-      this.speechBubble.lastX = mascotX + (curW / 2);
-      this.speechBubble.lastY = mascotY;
+      this.speechBubble.lastX = anchor.centerX;
+      this.speechBubble.lastY = anchor.crownY;
 
       if (this.speechBubble.isVisible && typeof this.speechBubble.applySpatialLayout === 'function') {
-        const speechPos = this.calculateAttachedSpeechBubblePosition(mascotX, mascotY, dockPos, talkBarPos);
+        const speechPos = this.calculateAttachedSpeechBubblePosition(mascotX, mascotY, dockPos, talkBarPos, { anchor });
         this.lastAttachedSpeechCoords = speechPos;
         this.speechBubble.applySpatialLayout(speechPos, Boolean(isDragging));
       } else if (typeof this.speechBubble.updatePosition === 'function') {
-        this.speechBubble.updatePosition(mascotX + (curW / 2), mascotY, Boolean(isDragging));
+        this.speechBubble.updatePosition(anchor.centerX, anchor.crownY, Boolean(isDragging));
       }
     }
   }
@@ -6737,6 +7009,22 @@ class OverlayApp {
 
   applyPhysicsSettings(settings = {}) {
     if (!settings) return;
+    if (settings.window_sensing_enabled !== undefined) {
+      this.windowSensingEnabled = Boolean(settings.window_sensing_enabled);
+      if (!this.windowSensingEnabled) this._clearWindowMotion();
+    }
+    if (settings.auto_window_visits !== undefined) {
+      this.autoWindowVisits = Boolean(settings.auto_window_visits);
+      if (!this.autoWindowVisits) {
+        this.companionManager?.companions?.forEach(c => {
+          if (c.physics?.surfaceRoute?.automatic) c.physics.stopSurfaceVisit();
+        });
+      }
+    }
+    this.travelSettings ||= {};
+    for (const key of ['yor_walk_steps', 'yor_run_steps', 'window_perch_seconds', 'window_sensing_enabled']) {
+      if (settings[key] !== undefined) this.travelSettings[key] = settings[key];
+    }
     if (settings.gravity !== undefined) this.currentGravity = Math.max(0.05, Number(settings.gravity) || 0.85);
     if (settings.bounce_factor !== undefined) this.currentBounceFactor = Math.max(0, Math.min(1.0, Number(settings.bounce_factor)));
     if (settings.friction !== undefined) this.currentFriction = Math.max(0.1, Math.min(1.0, Number(settings.friction)));
@@ -6796,6 +7084,7 @@ class OverlayApp {
       try {
         const cfg = await window.ghostShellApi.getSettings();
         if (cfg) {
+          globalThis.Growth?.configure(cfg);
           if (cfg.active_shell_id) this.currentShellId = cfg.active_shell_id;
           if (cfg.theme) this.currentTheme = cfg.theme;
           if (cfg.fps) {
@@ -6818,9 +7107,8 @@ class OverlayApp {
           if (cfg.item_stats) {
             this.itemStats = cfg.item_stats;
           }
-          if (cfg.scale !== undefined) {
-            this.setScale(cfg.scale, { persist: false, notifyDashboard: false });
-          }
+          this.shellSizes = new OverlaySizes(cfg.scale, cfg.shell_scale_overrides);
+          this.setScale(this.shellSizes.defaultScale);
           if (cfg.pace_factor !== undefined) {
             this.setPaceFactor(cfg.pace_factor);
           }
@@ -6837,6 +7125,20 @@ class OverlayApp {
             this.setDoNotDisturb(cfg.do_not_disturb, { persist: false, notifyDashboard: false });
           }
           this.applyPhysicsSettings(cfg);
+          if (cfg.auto_item_spawns_enabled !== undefined && this.itemSpawner) {
+            this.itemSpawner.setAutoSpawnEnabled(Boolean(cfg.auto_item_spawns_enabled));
+          }
+          if (cfg.item_spawn_interval_sec !== undefined) {
+            const intervalSec = Number(cfg.item_spawn_interval_sec);
+            if (Number.isFinite(intervalSec) && intervalSec > 0) {
+              if (this.itemSpawner) {
+                this.itemSpawner.setSpawnInterval(intervalSec);
+              }
+              if (this.worldAiDirector && typeof this.worldAiDirector.setBaseSpawnIntervalMs === 'function') {
+                this.worldAiDirector.setBaseSpawnIntervalMs(intervalSec * 1000);
+              }
+            }
+          }
           if (cfg.mute_level !== undefined) {
             this.setMuteLevel(cfg.mute_level);
           } else if (cfg.speech_cadence) {
@@ -7035,6 +7337,7 @@ class OverlayApp {
           hadActiveDrag = true;
           comp._isPointerDown = false;
           comp.physics.endDrag();
+          if (comp.physics.surfaceRoute) this._followWindow(comp);
           if (typeof comp.syncAttentiveHold === 'function') {
             comp.syncAttentiveHold();
           }
@@ -7139,6 +7442,7 @@ class OverlayApp {
         '#dragCloseTarget',
         '.drag-close-target',
         '.spawned-item',
+        '.shared-story-art',
         '.scuffle-clash-effect'
       ];
       const combinedInteractiveSelector = interactiveSelectors.join(', ');
@@ -7297,7 +7601,9 @@ class OverlayApp {
     }
 
     if (action === 'lighting') {
-      this.toggleLighting();
+      // The dock follows the focused shell when the user has customized lighting.
+      if (Object.keys(this.shellLightingOverrides || {}).length) this.toggleShellLighting();
+      else this.toggleLighting();
       return;
     }
 
@@ -7934,8 +8240,27 @@ class OverlayApp {
     return this.doNotDisturb;
   }
 
-  applyScalePreset(targetScale) {
-    return this.setScale(targetScale, { persist: true, notifyDashboard: true });
+  applyScalePreset(targetScale, companion = this.companionManager.getActiveCompanion()) {
+    const id = companion?.id || companion?.shell?.id;
+    if (!id) return this.currentScale;
+    const patch = { [id]: OverlaySizes.clamp(targetScale) };
+    this.applyShellSizes(patch);
+    globalThis.window?.ghostShellApi?.saveSettings?.({ shell_scale_overrides: patch });
+    return patch[id];
+  }
+
+  applyShellSizes(patch) {
+    this.shellSizes.merge(patch);
+    const manager = this.companionManager;
+    const active = manager.getActiveCompanion();
+    for (const id of Object.keys(patch || {})) {
+      const comp = manager.companions.get(id);
+      if (!comp) continue;
+      const scale = this.shellSizes.get(id);
+      if (comp === active) this.beginResize();
+      if (comp.scale !== scale) comp.applyScale(scale);
+      if (comp === active) this.refreshScaleUI();
+    }
   }
 
   toggleCompanionSnooze(comp = null) {
@@ -7951,6 +8276,7 @@ class OverlayApp {
     if (this.contextMenu && this.contextMenu.isOpen && typeof this.contextMenu.hide === 'function') {
       this.contextMenu.hide();
     }
+    this.resetCompanionSession();
     target.setSnoozed(true);
     if (this.actionDock) {
       this.actionDock.isSnoozed = true;
@@ -7986,7 +8312,7 @@ class OverlayApp {
   triggerSignatureReaction(comp = null) {
     const target = comp || (this.companionManager ? this.companionManager.getActiveCompanion() : null);
     if (!target) return;
-    const sigAction = (target.shell && target.shell.special_action_id) || 'meat_feast';
+    const sigAction = target.shell?.special_action_id || 'special';
     if (this.companionManager && typeof this.companionManager.handleCompanionAction === 'function') {
       this.companionManager.handleCompanionAction(target, sigAction);
     } else if (target.physics) {
@@ -7998,103 +8324,156 @@ class OverlayApp {
     this.cycleTheme();
   }
 
-  handleVisionTileAction(vAct) {
-    const act = String(vAct || '').toLowerCase();
-    const active = this.companionManager ? this.companionManager.getActiveCompanion() : null;
-
-    if (act === 'voice') {
-      if (this.actionDock && this.actionDock.isVisible) {
-        this.actionDock.hide();
-      }
-      const pairExisting = Boolean(this.speechBubble && this.speechBubble.isVisible);
-      this.showTalkBar(true, { keepSpeechBubble: pairExisting });
-      if (this.talkBar && typeof this.talkBar.toggleMic === 'function' && !this.talkBar.isListening) {
-        this.talkBar.toggleMic();
-      }
-      return;
+  async _captureVisionFrame(modalityId = 'screenshot') {
+    if (this.sensoryRegistry && typeof this.sensoryRegistry.capture === 'function') {
+      const percept = await this.sensoryRegistry.capture(modalityId, { userInitiated: true });
+      const dataUrl = (percept && (percept.dataUrl || percept.previewDataUrl || (percept.payload && percept.payload.dataUrl))) || null;
+      return dataUrl;
     }
-
-    if (act === 'snap') {
-      if (this.actionDock && this.actionDock.isVisible) {
-        this.actionDock.hide();
+    if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.captureScreenThumbnail === 'function') {
+      const cap = await window.ghostShellApi.captureScreenThumbnail({
+        modalityId,
+        maxWidth: modalityId === 'video' ? 512 : 1024,
+        maxHeight: modalityId === 'video' ? 288 : 576,
+        quality: 72,
+        userInitiated: true
+      });
+      if (cap && cap.success === false && cap.errorCode) {
+        const capErr = new Error(cap.error || `Screen capture blocked (${cap.errorCode}).`);
+        capErr.code = cap.errorCode;
+        throw capErr;
       }
-      if (this.sensoryRegistry && typeof this.sensoryRegistry.capture === 'function') {
-        this.sensoryRegistry.capture('screenshot', { userInitiated: true }).catch(() => {});
-      }
-      const pairExisting = Boolean(this.speechBubble && this.speechBubble.isVisible);
-      this.showTalkBar(true, { keepSpeechBubble: pairExisting });
-      if (this.talkBar && typeof this.talkBar.attachFile === 'function') {
-        this.talkBar.attachFile('Screen Snap.png', true);
-      }
-      return;
-    }
-
-    if (act === 'attach') {
-      if (this.actionDock && this.actionDock.isVisible) {
-        this.actionDock.hide();
-      }
-      const pairExisting = Boolean(this.speechBubble && this.speechBubble.isVisible);
-      this.showTalkBar(true, { keepSpeechBubble: pairExisting });
-      if (this.talkBar && typeof this.talkBar.openFilePicker === 'function') {
-        this.talkBar.openFilePicker();
-      }
-      return;
-    }
-
-    if (act === 'live') {
-      this.isLiveShareActive = !this.isLiveShareActive;
-      if (this.actionDock) {
-        this.actionDock.isLiveShareActive = this.isLiveShareActive;
-        if (this.actionDock.isVisible) {
-          this.actionDock.render();
-        }
-      }
-      if (this.isLiveShareActive && this.sensoryRegistry && typeof this.sensoryRegistry.capture === 'function') {
-        this.sensoryRegistry.capture('screenshot', { userInitiated: true }).catch(() => {});
-      }
-      return;
-    }
-
-    if (act === 'clip') {
-      if (this.isClipRecording) return;
-      this.isClipRecording = true;
-      if (this.actionDock) {
-        this.actionDock.isClipRecording = true;
-        if (this.actionDock.isVisible) {
-          this.actionDock.render();
-        }
-      }
-      if (this.sensoryRegistry && typeof this.sensoryRegistry.capture === 'function') {
-        this.sensoryRegistry.capture('screenshot', { userInitiated: true }).catch(() => {});
-      }
-      const clipDoneTimer = setTimeout(() => {
-        this.isClipRecording = false;
-        if (this.actionDock) {
-          this.actionDock.isClipRecording = false;
-          if (this.actionDock.isVisible) {
-            this.actionDock.render();
+      if (cap && cap.success && typeof cap.data === 'string') {
+        if (Array.isArray(cap.windows) && cap.windows.length > 0) {
+          this.latestDesktopWindows = cap.windows;
+          if (this.companionManager && typeof this.companionManager.setDesktopWindows === 'function') {
+            this.companionManager.setDesktopWindows(cap.windows);
           }
         }
-        if (this.talkBar && typeof this.talkBar.attachFile === 'function' && this.isTalkBarVisible) {
-          this.talkBar.attachFile('Desktop Clip (8s).webm', true);
-        } else if (active) {
-          this.dispatchDialogue('8-second desktop clip captured and analyzed.', true, {
-            author: active.shell.shortName || active.shell.name,
-            forceOpenBubble: !(this.actionDock && this.actionDock.isVisible)
-          }, active.id);
-        }
-      }, 1200);
-      if (clipDoneTimer && typeof clipDoneTimer.unref === 'function') {
-        clipDoneTimer.unref();
+        return cap.data;
       }
+      if (typeof cap === 'string') return cap;
+    }
+    return null;
+  }
+
+  _syncVisionTiles() {
+    this.isLiveShareActive = Boolean(this._liveSession);
+    this.isClipRecording = this._visionRequest?.type === 'clip';
+    if (!this.actionDock) return;
+    this.actionDock.isLiveShareActive = this.isLiveShareActive;
+    this.actionDock.shareStarted = Boolean(this._liveSession?.started);
+    this.actionDock.isClipRecording = this.isClipRecording;
+    this.actionDock.clipStarted = Boolean(this._visionRequest?.started);
+    if (this.actionDock.isVisible) this.actionDock.render();
+  }
+
+  _cancelVisionRequest() {
+    const request = this._visionRequest;
+    if (!request) return;
+    this._visionRequest = null;
+    request.controller.abort();
+    this._syncVisionTiles();
+  }
+
+  stopLiveShare() {
+    const session = this._liveSession;
+    if (!session) return;
+    this._liveSession = null;
+    if (!session.wasEnabled) this.sensoryRegistry.setModalityEnabled('liveshare', false);
+    this._syncVisionTiles();
+    if (session.startedEngine && this.trueAiEngine.isRunning) this.trueAiEngine.stop('Live Share stopped');
+  }
+
+  _checkVisionPermissions() {
+    if (this.permissionGate?.privacyShieldPaused) this._clearWindowMotion();
+    const allowed = id => this.permissionGate.evaluateAccess(id, { userInitiated: true }).allowed;
+    if (!allowed('liveshare')) this.stopLiveShare();
+    if (this._chatRequest?.modality && !allowed(this._chatRequest.modality)) this.stopGeneration();
+    if (this._visionRequest && !allowed(this.isClipRecording ? 'video' : 'screenshot')) this._cancelVisionRequest();
+    const attachment = this.talkBar?.attachment;
+    if ((attachment?.screen && !allowed('screenshot')) || (attachment?.videoClipFrames && !allowed('video'))) {
+      this.talkBar.clearAttachment();
+      if (this.talkBar.isVisible) this.talkBar.render();
+    }
+  }
+
+  async handleVisionTileAction(vAct) {
+    const act = String(vAct || '').toLowerCase();
+    const active = this.companionManager?.getActiveCompanion();
+    if (!active) return;
+    const author = _stripEmojis(active.shell?.shortName || active.shell?.name || 'Vision');
+    const openComposer = () => {
+      this.actionDock?.hide();
+      this.showTalkBar(true, { keepSpeechBubble: Boolean(this.speechBubble?.isVisible) });
+    };
+
+    if (act === 'live') {
+      if (this._liveSession) return this.stopLiveShare();
+      const access = this.permissionGate?.evaluateAccess('liveshare', { userInitiated: true });
+      if (!access?.allowed || !this.trueAiEngine || !this.sensoryRegistry) {
+        this.actionDock?.hide();
+        this.speechBubble?.show(access?.message || 'Live Share is unavailable.', true, { author });
+        return;
+      }
+      // Keep consent local to this session. Never change saved permissions or start
+      // a second capture loop alongside the AI engine's existing observation loop.
+      if (!window.confirm('Share screen snapshots with your companion’s AI until you turn off Live Share or switch companions?')) return;
+      this.trueAiEngine.recordUserActivity();
+      this._liveSession = {
+        startedEngine: !this.trueAiEngine.isRunning,
+        wasEnabled: Boolean(this.resourceGovernor?.getChannel('liveshare')?.enabled)
+      };
+      this.sensoryRegistry.setModalityEnabled('liveshare', true);
+      this._syncVisionTiles();
+      if (this._liveSession.startedEngine) this.trueAiEngine.start();
+      else this.trueAiEngine.executeOodaCycle();
       return;
     }
 
+    const cancelClip = act === 'clip' && this.isClipRecording;
+    this._cancelVisionRequest();
+    if (cancelClip) return;
     if (act === 'scan') {
-      if (this.actionDock && this.actionDock.isVisible) {
-        this.actionDock.hide();
+      this.actionDock?.hide();
+      return this.triggerVisionScan();
+    }
+    if (act === 'voice' || act === 'attach') {
+      openComposer();
+      if (act === 'attach') this.talkBar.openFilePicker();
+      else if (!this.talkBar.isListening) return this.talkBar.toggleVoiceListening();
+      return;
+    }
+    if (act !== 'snap' && act !== 'clip') return;
+
+    const clip = act === 'clip';
+    if (!clip) this.actionDock?.hide();
+    const request = this._visionRequest = { type: act, controller: new AbortController() };
+    this._syncVisionTiles();
+    try {
+      if (clip) {
+        const recording = await this.sensoryRegistry.recordChatClip(8000, request.controller.signal, () => {
+          if (this._visionRequest !== request) return;
+          request.started = true;
+          this._syncVisionTiles();
+        });
+        if (this._visionRequest !== request) return;
+        this._cancelVisionRequest();
+        openComposer();
+        this.talkBar.attachFile('8s Clip · 4 frames', true, { videoClipFrames: recording.frames.map(f => f.dataUrl) });
+      } else {
+        const frame = await this._captureVisionFrame('screenshot');
+        if (this._visionRequest !== request) return;
+        if (!frame) throw new Error('Screen capture failed. Check screen recording access and try again.');
+        openComposer();
+        this.talkBar.attachFile('Screen Snap', true, { screen: true, screenshotBase64: frame });
       }
-      this.triggerVisionScan();
+    } catch (err) {
+      if (this._visionRequest !== request) return;
+      this.actionDock?.hide();
+      this.speechBubble?.show(err.message || 'Screen capture blocked.', true, { author });
+    } finally {
+      if (this._visionRequest === request) this._cancelVisionRequest();
     }
   }
 
@@ -8142,7 +8521,7 @@ class OverlayApp {
         return true;
       }
       case '/hover':
-        this.setHoverModalEnabled(!this.hoverModalEnabled);
+        this.setHoverModalEnabled(arg === 'on' || (arg !== 'off' && !this.hoverModalEnabled));
         return true;
       case '/snooze':
       case '/sleep':
@@ -8164,7 +8543,7 @@ class OverlayApp {
         this.cycleOverlayTheme();
         return true;
       case '/light':
-        this.toggleLighting();
+        this.handleQuickAction('lighting');
         return true;
       case '/signature':
         this.triggerSignatureReaction(active);
@@ -8204,132 +8583,193 @@ class OverlayApp {
     }
   }
 
-  async triggerVisionScan() {
-    const active = this.companionManager ? this.companionManager.getActiveCompanion() : null;
-    if (active && active.physics) {
-      this.updateAttachedUI(active.physics.x, active.physics.y, false);
-    }
-    const shieldPaused = Boolean(this.permissionGate && this.permissionGate.privacyShieldPaused);
-    if (shieldPaused) {
-      if (this.speechBubble) {
-        this.speechBubble.setChatPaired?.(false);
-        this.speechBubble.setWingOpen?.(false);
-        this.speechBubble.show('Privacy Shutter is active -- screen perception paused.', true, { author: 'Privacy Gate', chatPaired: false });
-      }
-      return;
-    }
+  _clearWindowMotion() {
+    this._scanTicket = (this._scanTicket || 0) + 1;
+    this.latestDesktopWindows = [];
+    this.companionManager?.setDesktopWindows?.([]);
+    this._nextWindowVisit = this._nextPastoralVisit = null;
+  }
 
-    const author = (active && active.shell && (active.shell.shortName || active.shell.name)) || 'Perception Scan';
-    if (this.speechBubble) {
-      this.speechBubble.setChatPaired?.(false);
-      this.speechBubble.setWingOpen?.(false);
-      this.speechBubble.show('Scanning desktop workspace and open windows...', true, { author, chatPaired: false });
-    }
-
-    try {
-      let screenshotBase64 = null;
-      let windows = Array.isArray(this.latestDesktopWindows) ? this.latestDesktopWindows : [];
-      let activeWindow = null;
-
-      if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.captureScreenThumbnail === 'function') {
-        const cap = await window.ghostShellApi.captureScreenThumbnail({
-          maxWidth: 1024,
-          maxHeight: 576,
-          quality: 72,
-          userInitiated: true
-        });
-        if (cap && cap.success) {
-          screenshotBase64 = cap.data || null;
-          if (Array.isArray(cap.windows) && cap.windows.length > 0) windows = cap.windows;
-          if (cap.activeWindow) activeWindow = cap.activeWindow;
-        } else if (cap && cap.errorCode) {
-          if (this.speechBubble) {
-            this.speechBubble.show(cap.error || `Screen capture blocked (${cap.errorCode}).`, true, { author, chatPaired: false });
-          }
-          return;
-        }
-      }
-
-      if (windows.length === 0 && typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.getDesktopWindows === 'function') {
-        const winRes = await window.ghostShellApi.getDesktopWindows();
-        if (winRes && Array.isArray(winRes.windows)) windows = winRes.windows;
-      }
-      if (!activeWindow && windows.length > 0) {
-        activeWindow = windows.find(w => w.isForeground) || windows[0];
-      }
-      if (windows.length > 0) {
-        this.latestDesktopWindows = windows;
-        if (this.companionManager && typeof this.companionManager.setDesktopWindows === 'function') {
-          this.companionManager.setDesktopWindows(windows);
-        }
-      }
-
-      const shellId = active ? active.id : (this.currentShellId || 'ghostshell_shimeji');
-      if (active && active.consciousness && typeof active.consciousness.feed === 'function') {
-        active.consciousness.feed({
-          type: 'VISION_SCAN',
-          origin: 'EXTERNAL',
-          modality: 'screenshot',
-          summary: activeWindow ? `Desktop vision scan: ${activeWindow.title}` : 'Desktop vision scan',
-          salience: 0.72,
-          drivesDelta: { curiosity: 0.16 }
-        });
-      }
-
-      if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.queryTrueAi === 'function') {
-        const res = await window.ghostShellApi.queryTrueAi({
-          shellId,
-          screenshotBase64,
-          prompt: 'User triggered desktop vision scan. Observe visible windows, respond briefly in character, and jump/climb onto a window ledge or the top screen ledge to dangle legs.',
-          context: {
-            userInitiated: true,
-            windows,
-            activeWindow,
-            screenW: (typeof window !== 'undefined' ? window.innerWidth : 1920),
-            screenH: (typeof window !== 'undefined' ? window.innerHeight : 1080),
-            pos: (active && active.physics) ? { x: active.physics.x, y: active.physics.y } : null
-          }
-        });
-        const decision = (res && res.decision) || null;
-        if (decision) {
-          if (this.speechBubble && decision.speech && !(this.actionDock && this.actionDock.isVisible) && !this.isTalkBarVisible) {
-            this.speechBubble.show(decision.speech, true, { author, proactiveTip: decision.proactive_tip, chatPaired: false });
-          }
-          if (active && active.physics && decision.companion_action) {
-            active.physics.triggerAction(decision.companion_action, {
-              targetWindow: decision.target_window || decision.targetWindow || (activeWindow && activeWindow.title) || null
-            });
-          }
-          return;
-        }
-      }
-
-      if (active && active.physics) {
-        active.physics.triggerAction(windows.length > 0 ? 'jump_to_window_ledge' : 'jump_to_top_ledge', {
-          targetWindow: activeWindow ? activeWindow.title : null
-        });
-      }
-      if (this.speechBubble) {
-        this.speechBubble.show(
-          activeWindow ? `Spotted ${activeWindow.title} -- hopping onto the ledge!` : 'Hopping up to the top screen ledge!',
-          true,
-          { author, chatPaired: false }
-        );
-      }
-    } catch (err) {
-      if (this.speechBubble) {
-        this.speechBubble.show(`Vision scan completed with local fallback: ${err.message}`, true, { author, chatPaired: false });
-      }
+  _maybeVisitWindow(now) {
+    const manager = this.companionManager;
+    if (!this.autoWindowVisits || !this.windowSensingEnabled || this.permissionGate?.privacyShieldPaused ||
+        this.isMuteMode() || manager?.isZenMode ||
+        this.talkBar?.isVisible || this.actionDock?.isVisible || this.contextMenu?.isOpen || this.speechBubble?.isVisible ||
+        !manager?.latestDesktopWindows?.length) return;
+    // One visitor at a time. Use the existing spatial heartbeat and cached
+    // bounds, with a quiet interval after deployment and each visit.
+    this._nextWindowVisit ??= now + 18000;
+    this._nextPastoralVisit ??= now + 10000;
+    const regularDue = now >= this._nextWindowVisit;
+    const pastoralDue = now >= this._nextPastoralVisit;
+    if (!regularDue && !pastoralDue) return;
+    if (regularDue) this._nextWindowVisit = now + 3000;
+    if (pastoralDue) this._nextPastoralVisit = now + 3000;
+    const companions = [...manager.companions.values()];
+    if (companions.some(c => c.physics?.surfaceRoute)) return;
+    const eligible = companions.filter(c => {
+      const p = c.physics;
+      const pastoral = p?.assetDir === 'ruby_pastoral_hd' && p.shell?.capabilities?.clips?.ledge_dangle;
+      if (pastoral ? !pastoralDue : !regularDue) return false;
+      return (p?.state === 'idle' || (pastoral && p.state === 'sit')) &&
+        Math.abs(p.y - p.floorY) < 3 && p.paceFactor > 0 &&
+        !c.isAttentiveHoldActive?.() && !c._scene && !c._typing && !c._pairSession && !p.isAttentiveHold && !p.isPinned && !p.isDragging &&
+        !p.isSnoozed && !p.isZenMode && !p.frontFlight && !p.qaHoldMode && !(p.customActionHoldRemainingMs > 0) &&
+        !p.stackCarrier && !p._raceSpeedOverride && !p.actionQueue?.length;
+    });
+    // Ruby gets extra seated visits without taking another shell's turn.
+    eligible.sort((a,b) => Number(a.id === this._lastWindowVisitor) - Number(b.id === this._lastWindowVisitor));
+    for (const visitor of eligible) {
+      const p = visitor.physics;
+      const pastoral = p.assetDir === 'ruby_pastoral_hd' && p.shell?.capabilities?.clips?.ledge_dangle;
+      if (!p.visitWindow?.(true, Boolean(pastoral))) continue;
+      p.surfaceRoute.automatic = true;
+      this._lastWindowVisitor = visitor.id;
+      this._followWindow(visitor);
+      if (pastoral) this._nextPastoralVisit = now + (p.perchSeconds ?? 12) * 1000 + 18000 + Math.random() * 12000;
+      else this._nextWindowVisit = now + 75000 + Math.random() * 45000;
+      break;
     }
   }
 
-  async handleUserWhisper(text, visionAttached) {
+  async visitWindow(companion, preferClimb) {
+    const p = companion?.physics;
+    const api = globalThis.window?.ghostShellApi;
+    const tell = text => this.speechBubble?.show(text, true, { author: companion?.shell?.shortName, chatPaired: false });
+    if (!p) return;
+    if (this.permissionGate?.privacyShieldPaused) return tell('Window sensing is paused by the Privacy Shutter.');
+    if (!this.windowSensingEnabled) return tell('Turn on Window sensing in Settings → General.');
+    if (p.isPinned || p.isSnoozed || p.isDragging) return tell('Unpin, wake or release me first.');
+    const ticket = this._scanTicket = (this._scanTicket || 0) + 1;
+    const state = p.state;
+    try {
+      const info = await api.getDesktopWindows();
+      if (ticket !== this._scanTicket || !this.windowSensingEnabled || this.permissionGate?.privacyShieldPaused ||
+          this.companionManager.companions.get(companion.id) !== companion || p.state !== state) return;
+      if (!Array.isArray(info?.windows)) return tell('Window positions are unavailable.');
+      this.companionManager.setDesktopWindows(info.windows);
+      if (!p.visitWindow(preferClimb)) return tell('I need a clear edge. Try moving a window down a little.');
+      this._followWindow(companion);
+    } catch (_) {
+      if (ticket === this._scanTicket) tell('Window positions are unavailable.');
+    }
+  }
+
+  _followWindow(companion) {
+    const api = globalThis.window?.ghostShellApi;
+    // The Windows taskbar tracker already streams updates every 400 ms.
+    if (api?.platform === 'darwin') this._trackScannedWindow(companion, api);
+  }
+
+  async triggerVisionScan() {
+    const active = this.companionManager?.getActiveCompanion();
+    const p = active?.physics;
+    const api = typeof window !== 'undefined' && window.ghostShellApi;
+    const author = active?.shell?.shortName || 'Visual Scan';
+    const tell = message => {
+      this.speechBubble?.setChatPaired?.(false);
+      this.speechBubble?.setWingOpen?.(false);
+      this.speechBubble?.show(message, true, { author, chatPaired: false });
+    };
+    if (!p) return tell('Deploy a companion first.');
+    if (!this.windowSensingEnabled) return tell('Turn on Window sensing in Settings → General.');
+    if (this.permissionGate?.privacyShieldPaused) return tell('Privacy Shutter is on. Visual Scan is paused.');
+    if (p.isPinned || p.isDragging || p.isSnoozed) return tell('Unpin, release or wake me before scanning.');
+    this.updateAttachedUI(p.x, p.y, false);
+    tell('Looking for a clear window edge…');
+    const ticket = this._scanTicket = (this._scanTicket || 0) + 1;
+    const stillCurrent = () => ticket === this._scanTicket &&
+      active === this.companionManager?.getActiveCompanion() && !this.permissionGate?.privacyShieldPaused;
+    try {
+      // Let the dock clear before looking for edges. The main process returns
+      // rectangles only and enforces the same consent rules as screen capture.
+      await new Promise(resolve => setTimeout(resolve, 160));
+      if (!stillCurrent()) return;
+      const result = await api.captureScreenThumbnail({
+        surfaceScan: true, userInitiated: true, maxWidth: 1440, maxHeight: 1000
+      });
+      if (!stillCurrent()) return;
+      if (!result?.success) return tell(result?.error || 'Visual Scan could not read the desktop.');
+      const wins = result.windows || [];
+      this.latestDesktopWindows = wins;
+      this.companionManager.setDesktopWindows(wins);
+      const key = String(result.panelWindowId || wins[0]?.hwnd || '');
+      const last = active._lastSurfaceScan;
+      const next = last?.key === key && Date.now()-last.time < 45000 ? last.index+1 : 0;
+      const visit = p.visitSurface(result.panels || [], result.panelWindowId, next);
+      if (!visit) return tell('No clear ledge here. Try moving a window down or making me smaller.');
+      active._lastSurfaceScan = {key, index: next % visit.count, time: Date.now()};
+      const where = visit.panel ? 'the panel' : 'the window';
+      const motion = visit.climb ? 'Climbing' : 'Jumping to';
+      const extra = result.boundsOnly
+        ? ' Window edges only. Screen Recording access enables panel detection.'
+        : visit.count > 1 ? ' Scan again for another edge.' : '';
+      tell(motion + ' ' + where + '.' + extra);
+      this._followWindow(active);
+      return visit;
+    } catch (_) {
+      if (stillCurrent()) tell('Visual Scan failed. Try again with a window in view.');
+    }
+  }
+
+  _trackScannedWindow(active, api) {
+    // Refresh bounds during a visit, never take another screenshot. Serialize
+    // requests so a slow window query cannot overtake the next one.
+    clearTimeout(active._ledgeTimer);
+    const p = active.physics;
+    const route = p.surfaceRoute;
+    const current = () => route && route === p.surfaceRoute &&
+      this.companionManager?.companions?.get(active.id) === active;
+    const follow = async () => {
+      if (!current()) return;
+      if (!this.windowSensingEnabled || this.permissionGate?.privacyShieldPaused) {
+        p.stopSurfaceVisit();
+        return;
+      }
+      try {
+        const info = await api.getDesktopWindows();
+        if (current() && Array.isArray(info?.windows)) {
+          this.latestDesktopWindows = info.windows;
+          this.companionManager.setDesktopWindows(info.windows);
+        }
+      } catch (_) { /* The regular tracker can also supply the next update. */ }
+      if (current()) active._ledgeTimer = setTimeout(follow, 320);
+    };
+    if (api.getDesktopWindows) active._ledgeTimer = setTimeout(follow, 320);
+  }
+
+  resetCompanionSession() {
+    this.stopGeneration();
+    this.stopLiveShare();
+    this._cancelVisionRequest();
+    this._scanTicket = (this._scanTicket || 0) + 1;
+    this.talkBar?.stopListening();
+    this.talkBar?.clearAttachment();
+    this.talkBar?.setReplyContext(null);
+  }
+
+  stopGeneration() {
+    const request = this._chatRequest;
+    if (!request) return;
+    this._chatRequest = null;
+    if (request.sent) globalThis.window?.ghostShellApi?.cancelChatMessage?.(request.id)?.catch?.(console.warn);
+    this.talkBar?.setBusy(false);
+    if (this.speechBubble?.isThinking) this.speechBubble.hide();
+  }
+
+  async handleUserWhisper(text, visionAttached, attachment = {}) {
+    this.stopGeneration();
+    const request = this._chatRequest = {
+      id: globalThis.crypto.randomUUID(), sent: false,
+      modality: attachment.videoClipFrames ? 'video' : attachment.screen ? 'screenshot' : null
+    };
     const curComp = this.companionManager.getActiveCompanion();
     if (curComp && typeof curComp.resetIgnoredAutonomousBackoff === 'function') {
       curComp.resetIgnoredAutonomousBackoff();
     }
     const name = _stripEmojis(curComp ? (curComp.shell.shortName || curComp.shell.name) : 'Companion');
     const id = curComp ? curComp.shell.id : 'ghostshell_shimeji';
+    if (text?.trim()) globalThis.Growth?.earn(curComp?.shell, 'chat');
 
     if (this.worldBlackboard) {
       if (typeof this.worldBlackboard.recordUserActivity === 'function') {
@@ -8363,7 +8803,7 @@ class OverlayApp {
       this.talkBar.setBusy(true);
     }
 
-    let reply = `Shishishi! I heard you: "${text}"! Ready for action!`;
+    let reply;
 
     const consciousnessContext = (curComp && curComp.consciousness && typeof curComp.consciousness.samplePromptContext === 'function')
       ? curComp.consciousness.samplePromptContext()
@@ -8371,35 +8811,35 @@ class OverlayApp {
     const personaBlock = (this.cardStore && typeof this.cardStore.buildPromptPersonaBlock === 'function')
       ? this.cardStore.buildPromptPersonaBlock(curComp ? curComp.shell : id)
       : '';
-    let screenshotBase64 = null;
-    if (visionAttached && this.sensoryRegistry && typeof this.sensoryRegistry.capture === 'function') {
-      try {
-        const percept = await this.sensoryRegistry.capture('screenshot', { userInitiated: true });
-        if (percept && percept.payload && percept.payload.dataUrl) {
-          screenshotBase64 = percept.payload.dataUrl;
-        }
-      } catch (_) {}
-    }
-
-    if (typeof window !== 'undefined' && window.ghostShellApi && (typeof window.ghostShellApi.sendMultimodalChatMessage === 'function' || typeof window.ghostShellApi.sendChatMessage === 'function')) {
-      try {
-        const res = (typeof window.ghostShellApi.sendMultimodalChatMessage === 'function')
-          ? await window.ghostShellApi.sendMultimodalChatMessage({
-            shellId: id,
-            text,
-            consciousnessContext,
-            personaBlock,
-            screenshotBase64
-          })
-          : await window.ghostShellApi.sendChatMessage(id, text);
-        if (res && res.text) reply = res.text;
-      } catch (err) {
-        console.warn('Error sending whisper chat:', err);
+    const selectedModel = this.talkBar?.models?.[this.talkBar.modelIdx];
+    let { screenshotBase64 = null, videoClipFrames = null, fileText = null } = attachment;
+    try {
+      if (visionAttached && !screenshotBase64 && !videoClipFrames) {
+        screenshotBase64 = await this._captureVisionFrame('screenshot');
+        if (request !== this._chatRequest) return;
+        if (!screenshotBase64) throw new Error('Screen capture failed. Check your screen recording permissions.');
       }
-    }
-
-    if (this.talkBar && typeof this.talkBar.setBusy === 'function') {
-      this.talkBar.setBusy(false);
+      const api = globalThis.window?.ghostShellApi;
+      if (!api) throw new Error('Chat is unavailable.');
+      request.sent = true;
+      const result = api.sendMultimodalChatMessage
+        ? await api.sendMultimodalChatMessage({
+          requestId: request.id, shellId: id, text, model: selectedModel,
+          consciousnessContext, personaBlock, screenshotBase64, videoClipFrames, fileText, replyTo: attachment.replyTo
+        })
+        : await api.sendChatMessage(id, text, selectedModel);
+      if (request !== this._chatRequest) return;
+      if (!result?.text) throw new Error(result?.error || 'Could not send the message. Please try again.');
+      reply = result.text;
+    } catch (err) {
+      if (request !== this._chatRequest) return;
+      this.speechBubble?.show(err.message || 'Could not send the message.', true, { author: name, chatPaired: keepChatPaired });
+      return;
+    } finally {
+      if (request === this._chatRequest) {
+        this._chatRequest = null;
+        this.talkBar?.setBusy(false);
+      }
     }
 
     const cleanReply = _stripEmojis(reply) || reply;
@@ -8437,7 +8877,7 @@ class OverlayApp {
   }
 
   cycleTheme() {
-    const themeOrder = ['GOOGLE_LIGHT', 'GOOGLE_DARK', 'NEON', 'CATPPUCCIN', 'DARK_GLASS'];
+    const themeOrder = Object.keys(ThemesData);
     const curIdx = themeOrder.indexOf(this.currentTheme);
     const nextTheme = themeOrder[(curIdx + 1) % themeOrder.length];
     this.setTheme(nextTheme);
@@ -8471,7 +8911,12 @@ class OverlayApp {
 
   handleDashboardMessage(msg) {
     if (!msg) return;
+    if (msg.type === 'shell-growth') {
+      globalThis.Growth?.overlay(this, msg);
+      return;
+    }
     if (msg.type === 'deploy-shell') {
+      if (msg.localPack) registerModularShellCatalogFunc([msg.localPack]);
       this.companionManager.deployCompanion(msg.shellId);
     } else if (msg.type === 'recall-shell') {
       this.companionManager.recallCompanion(msg.shellId);
@@ -8520,15 +8965,22 @@ class OverlayApp {
         : this.companionManager.getActiveCompanion();
       if (targetComp) {
         const opts = msg.options || {};
+        if (opts.endPackPreview && (targetComp.shell?.id !== msg.shellId || !targetComp.physics?._qaRepeatAction?.startsWith('clip_'))) return;
         if (typeof this.companionManager.handleCompanionAction === 'function') {
           this.companionManager.handleCompanionAction(targetComp, msg.action, opts);
         } else {
           targetComp.physics.triggerAction(msg.action, opts);
         }
       }
+    } else if (msg.type === 'typing-activity') {
+      this.companionManager.typing?.activity(msg);
+    } else if (msg.type === 'shell-sizes') {
+      this.applyShellSizes(msg.patch);
     } else if (msg.type === 'scale-updated' && msg.scale !== undefined) {
       this.setScale(msg.scale, { persist: false, notifyDashboard: false });
     } else if (msg.type === 'settings-updated' && msg.settings) {
+      if (msg.settings.evolution_enabled !== undefined) globalThis.Growth?.toggle(this, msg.settings.evolution_enabled);
+      if (msg.settings.shell_scale_overrides) this.applyShellSizes(msg.settings.shell_scale_overrides);
       if (msg.settings.scale !== undefined) {
         this.setScale(msg.settings.scale, { persist: false, notifyDashboard: false });
       }
@@ -8557,10 +9009,23 @@ class OverlayApp {
       }
       this.applyPhysicsSettings(msg.settings);
       if (msg.settings.auto_item_spawns_enabled !== undefined && this.itemSpawner) {
-        this.itemSpawner.setAutoSpawnEnabled(msg.settings.auto_item_spawns_enabled);
+        const wasEnabled = Boolean(this.itemSpawner.isAutoSpawnEnabled);
+        const nextEnabled = Boolean(msg.settings.auto_item_spawns_enabled);
+        this.itemSpawner.setAutoSpawnEnabled(nextEnabled);
+        if (!wasEnabled && nextEnabled && this.worldAiDirector && typeof this.worldAiDirector.resetSpawnSchedule === 'function') {
+          this.worldAiDirector.resetSpawnSchedule();
+        }
       }
-      if (msg.settings.item_spawn_interval_sec !== undefined && this.itemSpawner) {
-        this.itemSpawner.setSpawnInterval(msg.settings.item_spawn_interval_sec);
+      if (msg.settings.item_spawn_interval_sec !== undefined) {
+        if (this.itemSpawner) {
+          this.itemSpawner.setSpawnInterval(msg.settings.item_spawn_interval_sec);
+        }
+        if (this.worldAiDirector && typeof this.worldAiDirector.setBaseSpawnIntervalMs === 'function') {
+          const sec = Number(msg.settings.item_spawn_interval_sec);
+          if (Number.isFinite(sec) && sec > 0) {
+            this.worldAiDirector.setBaseSpawnIntervalMs(sec * 1000);
+          }
+        }
       }
       if (msg.settings.item_stats !== undefined) {
         this.itemStats = msg.settings.item_stats;
@@ -8581,12 +9046,14 @@ class OverlayApp {
       }
       if (msg.settings.sensory_permissions_config && this.permissionGate && typeof this.permissionGate.hydrate === 'function') {
         this.permissionGate.hydrate(msg.settings.sensory_permissions_config);
+        this._checkVisionPermissions();
       }
     } else if (msg.type === 'vision-scan') {
       this.triggerVisionScan();
     } else if (msg.type === 'sensory-permissions-updated' && msg.config) {
       if (this.permissionGate && typeof this.permissionGate.hydrate === 'function') {
         this.permissionGate.hydrate(msg.config);
+        this._checkVisionPermissions();
       }
     } else if (msg.type === 'shell-module-installed') {
       if (msg.slug) markPackInstalledFunc(msg.slug);
@@ -8687,6 +9154,8 @@ class OverlayApp {
     } else if (msg.type === 'governor-channel-updated' && msg.channelId) {
       if (this.resourceGovernor) {
         if (msg.enabled !== undefined && typeof this.resourceGovernor.setChannelEnabled === 'function') {
+          if (!msg.enabled && msg.channelId === 'liveshare') this.stopLiveShare();
+          if (!msg.enabled && msg.channelId === 'video' && this.isClipRecording) this._cancelVisionRequest();
           this.resourceGovernor.setChannelEnabled(msg.channelId, msg.enabled);
         }
         if (msg.priority !== undefined && typeof this.resourceGovernor.setChannelPriority === 'function') {
@@ -8696,10 +9165,12 @@ class OverlayApp {
     } else if (msg.type === 'sensory-permission-updated' && msg.modalityId && msg.state) {
       if (this.permissionGate && typeof this.permissionGate.setPermission === 'function') {
         this.permissionGate.setPermission(msg.modalityId, msg.state);
+        this._checkVisionPermissions();
       }
     } else if (msg.type === 'privacy-shield-updated' && msg.paused !== undefined) {
       if (this.permissionGate && typeof this.permissionGate.setPrivacyShield === 'function') {
         this.permissionGate.setPrivacyShield(msg.paused);
+        this._checkVisionPermissions();
       }
     } else if (msg.type === 'request-engine-telemetry') {
       this.notifyDashboard({
@@ -8987,8 +9458,9 @@ class OverlayApp {
     el.style.display = 'flex';
     if (typeof requestAnimationFrame !== 'undefined') {
       requestAnimationFrame(() => {
+        if (!this.isAnyDragging()) return;
         el.classList.add('visible');
-        el.classList.remove('drag-over');
+        el.classList.toggle('drag-over', Boolean(this.isOverDragCloseTarget));
       });
     } else {
       el.classList.add('visible');
@@ -9094,26 +9566,38 @@ class OverlayApp {
   }
 
   setScale(scale, options = {}) {
-    this.currentScale = Math.max(0.01, Math.min(2.5, Number(scale) || 0.50));
-    this.companionManager.setScale(this.currentScale);
-    if (this.actionDock && typeof this.actionDock.setScale === 'function') {
-      if (typeof this.actionDock.setScale === 'function') {
-      this.actionDock.setScale(this.currentScale);
+    // Legacy untargeted updates affect only shells using the default.
+    const ratio = this.shellSizes.defaultScale = OverlaySizes.clamp(scale);
+    this.beginResize();
+    this.companionManager.setScale(ratio);
+    this.refreshScaleUI();
+    const api = globalThis.window?.ghostShellApi;
+    if (options.persist && api) {
+      api.saveSettings?.({ scale: ratio });
+      if (options.notifyDashboard) api.notifyDashboard?.({ type: 'scale-updated', scale: ratio });
     }
+    return ratio;
+  }
+
+  beginResize() {
+    // Keep the controls in lockstep with the sprite while the slider moves.
+    const root = typeof document !== 'undefined' && document.getElementById('overlayRoot');
+    if (root?.classList && typeof requestAnimationFrame === 'function') {
+      root.classList.add('resizing');
+      cancelAnimationFrame(this._resizeFrame);
+      this._resizeFrame = requestAnimationFrame(() => {
+        this._resizeFrame = requestAnimationFrame(() => root.classList.remove('resizing'));
+      });
     }
+  }
+
+  refreshScaleUI() {
     const active = this.companionManager.getActiveCompanion();
+    this.currentScale = active?.scale ?? this.shellSizes.defaultScale;
+    this.actionDock?.setScale?.(this.currentScale);
     if (active && active.physics) {
       this.updateAttachedUI(active.physics.x, active.physics.y, active.physics.isDragging);
     }
-    if (options.persist && typeof window !== 'undefined' && window.ghostShellApi) {
-      if (typeof window.ghostShellApi.saveSettings === 'function') {
-        window.ghostShellApi.saveSettings({ scale: this.currentScale });
-      }
-      if (options.notifyDashboard && typeof window.ghostShellApi.notifyDashboard === 'function') {
-        window.ghostShellApi.notifyDashboard({ type: 'scale-updated', scale: this.currentScale });
-      }
-    }
-    return this.currentScale;
   }
 
   notifyDashboard(data) {

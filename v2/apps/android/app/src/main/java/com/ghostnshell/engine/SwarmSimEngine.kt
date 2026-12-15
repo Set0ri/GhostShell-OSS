@@ -1,5 +1,6 @@
 package com.ghostnshell.engine
 
+import com.ghostnshell.mobile.ShellSizing
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -23,7 +24,7 @@ class CompanionEntity(
     var vy: Float = 0f
     var scaleX: Float = 1f
     var scaleY: Float = 1f
-    var sizeScale: Float = 0.50f
+    var sizeScale: Float = ShellSizing.DEFAULT
     var explicitSizeOverride: Float? = null
     var rotation: Float = 0f
     var stateFlags: Int = 1
@@ -520,7 +521,7 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
             val movingLeft = dx < 0f
             if (c.facingLeft != movingLeft) {
                 c.facingLeft = movingLeft
-                if (c.locomotionState == 1 || c.locomotionState == 2 || c.locomotionState == 15 || c.locomotionState == 16) {
+                if (stackLinks.containsKey(c.companionId) || c.locomotionState == 1 || c.locomotionState == 2 || c.locomotionState == 15 || c.locomotionState == 16) {
                     c.vx = if (movingLeft) -abs(c.vx) else abs(c.vx)
                 }
             }
@@ -604,7 +605,7 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
             recordScuffleStat(winner.shellId, "items_collected", 1)
             if (contenders.size >= 2) {
                 recordScuffleStat(winner.shellId, "wins", 1)
-                if (!cascade.doNotDisturb) {
+                if (maySpeakAutomatically(cascade, winner)) {
                     winner.speechText = "Got the ${item.itemType}!"
                     winner.userInitiatedSpeech = false
                     winner.ui.bubble.messageModalOpen = true
@@ -628,7 +629,9 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                 triggerOrbiGroupStage(pink, navy, nowSec, cascade)
             }
         }
-        if (nowSec - lastGenericGroupInteractionSec >= 18.0 && stackLinks.isEmpty() && activeGroupRace == null && activeLeapfrog == null) {
+        // A formation moves the whole group. Let both partners finish recoil first.
+        if (nowSec - lastGenericGroupInteractionSec >= 18.0 && stackLinks.isEmpty() &&
+            activeGroupRace == null && activeLeapfrog == null && companions.none { nowSec - it.lastBumpSec < .30 }) {
             var closePairFound = false
             for (i in 0 until companions.size) {
                 val a = companions[i]
@@ -785,8 +788,10 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
         navy.actionUntilSec = nowSec + 4.5
         pink.auraIntensity = 0.72f
         navy.auraIntensity = 0.72f
-        if (!cascade.doNotDisturb) {
+        if (maySpeakAutomatically(cascade, pink)) {
             pink.speechText = stage.pinkLine; pink.userInitiatedSpeech = false; pink.ui.bubble.messageModalOpen = true
+        }
+        if (maySpeakAutomatically(cascade, navy)) {
             navy.speechText = stage.navyLine; navy.userInitiatedSpeech = false; navy.ui.bubble.messageModalOpen = true
         }
         orbiAssembled = true
@@ -890,7 +895,7 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                 "Leapfrog! $names are vaulting across the taskbar!"
             }
         }
-        if (!cascade.doNotDisturb) {
+        if (maySpeakAutomatically(cascade, leader)) {
             leader.speechText = dialogue
             leader.userInitiatedSpeech = false
             leader.ui.bubble.messageModalOpen = true
@@ -898,6 +903,9 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
         syncDirectBuffer()
         return true
     }
+
+    private fun maySpeakAutomatically(cascade: SettingsCascadeKt, shell: CompanionEntity): Boolean =
+        !cascade.doNotDisturb && cascade.resolveEffective(shell.shellId, companions.firstOrNull() === shell).speechCadence != "None"
 
     private fun stepGenericGroupBehaviors(nowSec: Double, dt: Float, cascade: SettingsCascadeKt) {
         if (dt <= 0f) return
@@ -960,7 +968,7 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                         r.actionUntilSec = nowSec + 3.0
                     }
                 }
-                if (winner != null && !cascade.doNotDisturb) {
+                if (winner != null && maySpeakAutomatically(cascade, winner)) {
                     winner.speechText = "Won the sprint race! High five!"
                     winner.userInitiatedSpeech = false
                     winner.ui.bubble.messageModalOpen = true
@@ -981,7 +989,7 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                         c.currentActionName = "cheer"
                         c.actionUntilSec = nowSec + 2.5
                     }
-                    if (!cascade.doNotDisturb && activeList.isNotEmpty()) {
+                    if (activeList.isNotEmpty() && maySpeakAutomatically(cascade, activeList[0])) {
                         activeList[0].speechText = "Leapfrog relay complete! High five!"
                         activeList[0].userInitiatedSpeech = false
                         activeList[0].ui.bubble.messageModalOpen = true

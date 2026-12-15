@@ -1,6 +1,12 @@
 package com.ghostnshell.ui
 
-import android.os.SystemClock
+import com.ghostnshell.motion.AnimatedShellIcon
+import com.ghostnshell.engine.numInt
+import com.ghostnshell.engine.bool
+import com.ghostnshell.overlay.GhostOverlayService
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,17 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,21 +48,9 @@ import androidx.compose.ui.unit.sp
 import com.ghostnshell.NativeEngine
 import com.ghostnshell.engine.SpriteCache
 import com.ghostnshell.sensory.CrashDiagnosticStore
-import java.util.Locale
 import kotlinx.coroutines.delay
 
-/**
- * GhostNShell 2.0 — Milestone M4 Diagnostics & SPSC Telemetry Screen (`DiagnosticsScreen.kt`)
- *
- * Exposes:
- * 1. Real-time 120Hz physics tick rate gauge & frame interval jitter readout.
- * 2. SPSC triple-buffer lease statistics (active slot 0..2, producer sequence, missed frames).
- * 3. Memory breakdown: JVM Heap, Direct Pinned Buffer (48KB), 32MB SpriteCache utilization.
- * 4. Runtime mode indicator: Native Rust JNI vs Managed AndroidHostRuntime.
- * 5. Crash report inspector backed by CrashDiagnosticStore.
- *
- * Strictly enforces ZERO borders (`border: none !important;` parity).
- */
+/** Runtime settings are targets. Heap and sprite memory are sampled on device. */
 @Composable
 fun DiagnosticsScreen(
     engineHandle: Long = 0L,
@@ -70,13 +59,7 @@ fun DiagnosticsScreen(
     val context = LocalContext.current
     val theme = LocalGhostTheme.current
 
-    // Live telemetry counters
-    var tickHz by remember { mutableFloatStateOf(120.0f) }
-    var tickMs by remember { mutableFloatStateOf(8.33f) }
-    var activeSlot by remember { mutableIntStateOf(0) }
-    var producerSeq by remember { mutableLongStateOf(0L) }
-    var missedFrames by remember { mutableLongStateOf(0L) }
-
+    var world by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     // Memory counters
     var jvmUsedMb by remember { mutableLongStateOf(0L) }
     var jvmMaxMb by remember { mutableLongStateOf(0L) }
@@ -94,22 +77,8 @@ fun DiagnosticsScreen(
     // 1-second telemetry loop
     LaunchedEffect(engineHandle) {
         val rt = Runtime.getRuntime()
-        var lastTime = SystemClock.elapsedRealtimeNanos()
-        var simulatedSeq = 100L
-
         while (true) {
-            val now = SystemClock.elapsedRealtimeNanos()
-            val dtNs = (now - lastTime).coerceAtLeast(1L)
-            lastTime = now
-
-            val rawHz = 1_000_000_000.0 / dtNs.toDouble()
-            tickHz = (rawHz.toFloat()).coerceIn(30.0f, 144.0f)
-            tickMs = (dtNs / 1_000_000.0f).coerceIn(1.0f, 33.3f)
-
-            simulatedSeq += 120L
-            producerSeq = simulatedSeq
-            activeSlot = ((simulatedSeq / 120L) % 3L).toInt()
-
+            if (engineHandle != 0L) world = NativeEngine.executeRpcAsync(engineHandle, "engine.get_world_state")
             jvmUsedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L)
             jvmMaxMb = rt.maxMemory() / (1024L * 1024L)
             spriteCacheKb = SpriteCache.sizeKb()
@@ -132,6 +101,7 @@ fun DiagnosticsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -142,7 +112,7 @@ fun DiagnosticsScreen(
                         .background(theme.accentPrimary.copy(alpha = 0.22f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
+                    AnimatedShellIcon(
                         imageVector = Icons.Rounded.Speed,
                         contentDescription = "Diagnostics",
                         tint = theme.accentPrimary,
@@ -151,15 +121,15 @@ fun DiagnosticsScreen(
                 }
                 Column {
                     Text(
-                        text = "Engine Diagnostics & Telemetry",
+                        text = "Performance",
                         color = theme.textPrimary,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "120Hz Physics & SPSC Datapath Monitor",
+                        text = "Rendering and memory",
                         color = theme.textSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = 13.sp,
                     )
                 }
             }
@@ -175,129 +145,25 @@ fun DiagnosticsScreen(
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
-                    text = if (NativeEngine.isJniLoaded) "Native Rust JNI" else "Managed Fallback",
+                    text = if (NativeEngine.isJniLoaded && NativeEngine.getManagedRuntime(engineHandle) == null) "Native" else "Managed",
                     color = if (NativeEngine.isJniLoaded) theme.accentSecondary else theme.accentPrimary,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
         }
 
-        // Section 1: Real-time 120Hz Physics Gauge
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+        OverlayDiagnostics(engineHandle)
+        LiquidGlassCard(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Physics Tick Rate & Latency",
-                    color = theme.textPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MetricBox(
-                        title = "Tick Rate",
-                        value = String.format(Locale.US, "%.1f Hz", tickHz),
-                        accentColor = theme.accentSecondary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    MetricBox(
-                        title = "Frame Interval",
-                        value = String.format(Locale.US, "%.2f ms", tickMs),
-                        accentColor = theme.accentPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    MetricBox(
-                        title = "Target Cadence",
-                        value = "120.0 Hz",
-                        accentColor = theme.textSecondary,
-                        modifier = Modifier.weight(1f),
-                    )
+                Text("Rendering targets", color = theme.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val fps = world.numInt("target_fps")
+                    val hz = world.numInt("physics_hz")
+                    MetricBox("Frame rate", if (fps > 0) "$fps fps" else "—", theme.accentPrimary, Modifier.weight(1f))
+                    MetricBox("Physics", if (hz > 0) "$hz Hz" else "—", theme.textPrimary, Modifier.weight(1f))
                 }
-            }
-        }
-
-        // Section 2: SPSC Triple-Buffer Datapath Stats
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Sync,
-                        contentDescription = "SPSC",
-                        tint = theme.accentPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "SPSC Triple-Buffer Lease Status",
-                        color = theme.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Text(
-                    text = "Lock-free DirectByteBuffer swap between background physics thread and MainLooper consumer.",
-                    color = theme.textSecondary,
-                    fontSize = 11.5.sp,
-                )
-
-                // 3 Slot Indicators
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    for (slotIdx in 0..2) {
-                        val isLeased = slotIdx == activeSlot
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (isLeased) theme.accentPrimary.copy(alpha = 0.25f)
-                                    else theme.cardElevated
-                                )
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "Slot $slotIdx",
-                                    color = if (isLeased) theme.accentPrimary else theme.textSecondary,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isLeased) FontWeight.Bold else FontWeight.Medium,
-                                )
-                                Text(
-                                    text = if (isLeased) "CONSUMER LEASE" else "IDLE / BUFFER",
-                                    color = if (isLeased) theme.textPrimary else theme.textMuted,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = "Producer Sequence: $producerSeq",
-                        color = theme.textSecondary,
-                        fontSize = 11.5.sp,
-                    )
-                    Text(
-                        text = "Missed Frames: $missedFrames",
-                        color = if (missedFrames > 0) Color(0xFFF87171) else theme.accentSecondary,
-                        fontSize = 11.5.sp,
-                    )
-                }
+                Text("Change these targets in Device settings.", color = theme.textSecondary, fontSize = 14.sp)
             }
         }
 
@@ -308,14 +174,14 @@ fun DiagnosticsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
+                    AnimatedShellIcon(
                         imageVector = Icons.Rounded.Memory,
                         contentDescription = "Memory",
                         tint = theme.accentPrimary,
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = "Memory Breakdown & Cache Accounting",
+                        text = "Memory in use",
                         color = theme.textPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -327,21 +193,14 @@ fun DiagnosticsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     MetricBox(
-                        title = "JVM Heap",
+                        title = "App memory",
                         value = "$jvmUsedMb / $jvmMaxMb MB",
                         accentColor = theme.accentPrimary,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     MetricBox(
-                        title = "Pinned SPSC",
-                        value = "48 KB",
-                        accentColor = theme.accentSecondary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    MetricBox(
-                        title = "SpriteCache",
+                        title = "Shell artwork",
                         value = "${spriteCacheKb / 1024} / ${spriteCacheMaxKb / 1024} MB",
                         accentColor = theme.textPrimary,
                         modifier = Modifier.weight(1f),
@@ -380,14 +239,14 @@ fun DiagnosticsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
+                        AnimatedShellIcon(
                             imageVector = Icons.Rounded.BugReport,
                             contentDescription = "Crash",
                             tint = if (pendingCrash != null) Color(0xFFF87171) else theme.accentSecondary,
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Crash Diagnostic Store",
+                            text = "Crash report",
                             color = theme.textPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -396,14 +255,13 @@ fun DiagnosticsScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GlassPillButton(
-                            text = "Refresh",
-                            icon = Icons.Rounded.Refresh,
+                            text = "Refresh", compact = true,
                             onClick = { refreshTick++ },
                         )
                         if (pendingCrash != null) {
                             GlassPillButton(
                                 text = "Clear",
-                                icon = Icons.Rounded.Delete,
+                                compact = true,
                                 onClick = {
                                     CrashDiagnosticStore.clearReport(context)
                                     pendingCrash = null
@@ -432,9 +290,9 @@ fun DiagnosticsScreen(
                     }
                 } else {
                     Text(
-                        text = "Zero pending crash reports. Engine and JVM MainLooper operating with clean state.",
+                        text = "No crash reports to review.",
                         color = theme.textSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = 13.sp,
                     )
                 }
             }
@@ -458,7 +316,7 @@ private fun MetricBox(
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = title, color = theme.textSecondary, fontSize = 11.sp)
+            Text(text = title, color = theme.textSecondary, fontSize = 13.sp)
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = value,
@@ -467,5 +325,48 @@ private fun MetricBox(
                 fontWeight = FontWeight.SemiBold,
             )
         }
+    }
+}
+
+/** Same controls in Settings and Lab. The engine owns the debug geometry flag. */
+@Composable
+internal fun OverlayDiagnostics(engineHandle: Long) {
+    val theme = LocalGhostTheme.current
+    val telemetry by GhostOverlayService.telemetryEnabled.collectAsState()
+    val active by GhostOverlayService.activeFlow.collectAsState()
+    var boxes by remember(engineHandle) { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    LaunchedEffect(engineHandle, active) {
+        boxes = NativeEngine.executeRpcMap(engineHandle, "engine.get_world_state").bool("bounding_boxes_enabled")
+    }
+    LiquidGlassCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Overlay diagnostics", color = theme.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            DiagnosticToggle("Telemetry", "Frame rate, memory and shell position.", telemetry) {
+                GhostOverlayService.setTelemetryEnabled(it)
+            }
+            DiagnosticToggle("Bounding boxes", "Show shell bounds and interaction zones.", boxes) { enabled ->
+                val state = NativeEngine.executeRpcMap(engineHandle, "lab.toggle_bounding_boxes", mapOf("enabled" to enabled))
+                boxes = state.bool("bounding_boxes_enabled", boxes)
+                error = boxes != enabled
+                GhostOverlayService.activeInstance?.shellView?.syncFromEngine()
+            }
+            if (error) Text("Couldn’t change the bounding boxes.", color = theme.textPrimary, fontSize = 13.sp)
+            if (!active && (telemetry || boxes)) Text("Choose Deploy in Shells to see the overlay.",
+                color = theme.textSecondary, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticToggle(label: String, hint: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val theme = LocalGhostTheme.current
+    Row(Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(label, color = theme.textPrimary, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+            Text(hint, color = theme.textSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        androidx.compose.material3.Switch(checked = enabled, onCheckedChange = null)
     }
 }

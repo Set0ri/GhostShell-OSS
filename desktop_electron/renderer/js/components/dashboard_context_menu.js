@@ -1,8 +1,10 @@
 /**
  * Elevated Liquid-Paper Main Dashboard Context Menu Component
  * Spawns on right-click on Wardrobe companion cards or Stage Pedestal mascot.
- * Strictly zero borders, elevated translucent paper with blur(24px).
+ * Shares the theme picker’s elevated paper surface and workspace icons.
  */
+
+const DashboardIcons = typeof HudIcons !== 'undefined' ? HudIcons : require('./hud_icons.js');
 
 class DashboardContextMenu {
   constructor(app) {
@@ -115,27 +117,27 @@ class DashboardContextMenu {
       {
         id: 'toggle_deploy',
         label: isDeployed ? 'Recall from Desktop' : 'Deploy to Desktop',
-        icon: isDeployed ? '⏻' : '🚀',
+        icon: isDeployed ? 'recall' : 'deploy',
         danger: isDeployed,
-        sub: isDeployed ? 'Remove roaming overlay shell' : 'Spawn roaming desktop shell'
+        sub: isDeployed ? 'Bring this shell back' : 'Let this shell roam'
       },
       {
         id: 'dossier',
         label: 'View Character Dossier',
-        icon: '📜',
+        icon: 'user',
         sub: 'Lore, quotes & special actions'
       },
       {
         id: 'stage',
         label: 'Set as Active Stage Mascot',
-        icon: '🌟',
-        sub: 'Focus on pedestal hero stage'
+        icon: 'sparkles',
+        sub: 'Show this shell on stage'
       },
       {
         id: 'chat',
         label: 'Open Conversational Terminal',
-        icon: '💬',
-        sub: 'Direct AI dialogue terminal'
+        icon: 'chat',
+        sub: 'Chat with this shell'
       }
     ];
 
@@ -147,8 +149,8 @@ class DashboardContextMenu {
       actions.splice(1, 0, {
         id: 'toggle_shell_lighting',
         label: isShellLit ? 'Turn Off Shell Lighting' : 'Turn On Shell Lighting',
-        icon: isShellLit ? '🌙' : '✨',
-        sub: isShellLit ? 'Disable aura, motes & shadow for this shell' : 'Enable aura, motes & shadow for this shell',
+        icon: isShellLit ? 'moon' : 'sun',
+        sub: isShellLit ? 'Hide glow and shadow' : 'Show glow and shadow',
         shortcut: 'L'
       });
     }
@@ -210,6 +212,14 @@ class DashboardContextMenu {
       ? `../../assets/characters/${shell.assetDir}/idle.gif`
       : '../../assets/characters/ghostshell/preview.png');
 
+    const size = this.app?.shellSizes?.get(shell.id) ?? 0.5;
+    const controls = this.app?.setShellScale ? `
+      <div class="card-shell-sizes" role="group" aria-label="Size for this shell only">
+        <span>Size</span>
+        ${[75, 100, 145].map(percent =>
+          `<button type="button" data-size="${percent}" aria-pressed="${Math.abs(size - percent/200) < .001}">${percent}%</button>`
+        ).join('')}
+      </div>` : '';
     this.container.innerHTML = `
       <div class="dashboard-context-header">
         <div class="dashboard-context-avatar-circle">
@@ -220,16 +230,16 @@ class DashboardContextMenu {
           <div class="dashboard-context-sub">${shell.category || 'Embodied AI'}</div>
         </div>
       </div>
-      <div class="dashboard-context-divider"></div>
+      ${controls}
       <div class="dashboard-context-items">
         ${actions.map(act => `
-          <div class="dashboard-context-item ${act.danger ? 'danger-item' : ''}" data-action="${act.id}">
-            <span class="dashboard-item-icon">${act.icon}</span>
-            <div class="dashboard-item-text">
+          <button type="button" class="dashboard-context-item ${act.danger ? 'danger-item' : ''}" data-action="${act.id}">
+            <span class="dashboard-item-icon">${DashboardIcons.renderHudIcon(act.icon, 17)}</span>
+            <span class="dashboard-item-text">
               <span class="dashboard-item-label">${act.label}</span>
               <span class="dashboard-item-sub">${act.sub}</span>
-            </div>
-          </div>
+            </span>
+          </button>
         `).join('')}
       </div>
     `;
@@ -246,6 +256,13 @@ class DashboardContextMenu {
     this.container.style.left = `${clamped.x}px`;
     this.container.style.top = `${clamped.y}px`;
 
+    if (controls) this.container.querySelectorAll('.card-shell-sizes button').forEach(button => {
+      button.addEventListener('click', e => {
+        e.stopPropagation();
+        this.app.setShellScale(shell.id, Number(button.dataset.size) / 200);
+        this.hide();
+      });
+    });
     const items = this.container.querySelectorAll('.dashboard-context-item');
     items.forEach(item => {
       item.addEventListener('click', (e) => {

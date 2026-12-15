@@ -14,6 +14,7 @@
  */
 
 import { icon } from '../icons.js';
+import { syncMediaIcon } from '../media_icon.js';
 import { SLASH_COMMANDS } from '../types.js';
 
 export class TalkBarView {
@@ -495,7 +496,7 @@ export class TalkBarView {
       return;
     }
 
-    const targetPlaceholder = fsm.micActive
+    const targetPlaceholder = fsm.micPending ? "Starting voice input…" : fsm.micActive
       ? `Listening for voice command...`
       : `Ask ${actor.name} or type / for commands...`;
     if (this.inputEl.placeholder !== targetPlaceholder) {
@@ -503,6 +504,7 @@ export class TalkBarView {
     }
 
     this.micBtn.classList.toggle('is-active', Boolean(fsm.micActive));
+    syncMediaIcon(this.micBtn, 'listening', fsm.micActive);
     const protectedActive = fsm.micActive || fsm.screenShareActive;
     this.protectedBadgeEl.style.display = protectedActive ? 'inline-flex' : 'none';
     if (protectedActive) {

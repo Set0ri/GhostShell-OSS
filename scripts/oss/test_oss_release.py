@@ -18,6 +18,7 @@ Usage:
 """
 
 import argparse
+import tempfile
 import hashlib
 import json
 import os
@@ -46,8 +47,6 @@ def bold(text: str) -> str: return color(text, "1")
 EXPECTED_CORE_SHELLS = [
     "antigravity",
     "aria",
-    "cosmic_singularity",
-    "custom_holo_core",
     "cyber_ta",
     "cyra",
     "ghostshell",
@@ -237,37 +236,16 @@ class ReleaseTestRunner:
             re.IGNORECASE,
         )
 
-        # Compute Git object store size (packed + loose) so fresh CI clones work cleanly
-        git_dir = self.target / ".git"
-        if git_dir.exists():
-            try:
-                proc = subprocess.run(
-                    ["git", "count-objects", "-v"],
-                    cwd=str(self.target),
-                    capture_output=True,
-                    text=True,
-                    timeout=10,
-                    check=False,
-                )
-                if proc.returncode == 0:
-                    loose_kib = 0
-                    pack_kib = 0
-                    for raw in proc.stdout.splitlines():
-                        if raw.startswith("size:"):
-                            loose_kib = int(raw.split(":", 1)[1].strip())
-                        elif raw.startswith("size-pack:"):
-                            pack_kib = int(raw.split(":", 1)[1].strip())
-                    self.git_pack_bytes = (loose_kib + pack_kib) * 1024
-            except Exception:
-                pass
-            if self.git_pack_bytes == 0:
-                pack_dir = git_dir / "objects" / "pack"
-                if pack_dir.exists():
-                    for f in pack_dir.glob("*.pack"):
-                        try:
-                            self.git_pack_bytes += f.stat().st_size
-                        except Exception:
-                            pass
+        # Measure the actual release tree at the same compression level on
+        # a shallow clone, a full clone and the checkout used for staging.
+        # The full historical object store has its own verify_hygiene gate.
+        if (self.target / ".git").exists():
+            tree = subprocess.check_output(["git", "write-tree"], cwd=self.target)
+            with tempfile.TemporaryFile() as out:
+                subprocess.run(["git", "pack-objects", "--stdout", "--revs", "--no-reuse-object",
+                                "--compression=9", "--threads=1"], cwd=self.target,
+                               input=tree, stdout=out, check=True, timeout=240)
+                self.git_pack_bytes = out.tell()
 
         target_str = str(self.target)
         target_len = len(target_str)
@@ -458,8 +436,8 @@ class ReleaseTestRunner:
         res.elapsed = time.time() - t0
         self.record(res)
 
-        # T1-ASSET-02: 16 Physical Core Companions
-        res = TestResult("T1-ASSET-02", "Exact 16 Physical Core Companion Folders", 1)
+        # T1-ASSET-02: 13 Physical Core Companions
+        res = TestResult("T1-ASSET-02", "Exact 13 Physical Core Companion Folders", 1)
         t0 = time.time()
         chars_dir = self.target / "assets" / "characters"
         if chars_dir.exists():
@@ -667,15 +645,15 @@ class ReleaseTestRunner:
         res.elapsed = time.time() - t0
         self.record(res)
 
-        # T2-HYG-10: Total Repository Size (< 105 MB)
-        res = TestResult("T2-HYG-10", "Total Repository Size (< 105 MB)", 2)
+        # T2-HYG-10: Packed release tree (< 105 MiB)
+        res = TestResult("T2-HYG-10", "Packed release tree (< 105 MiB)", 2)
         t0 = time.time()
         total_mb = self.total_bytes / (1024 * 1024)
         pack_mb = self.git_pack_bytes / (1024 * 1024)
         self.log(f"Uncompressed tree size: {total_mb:.2f} MB, Git pack size: {pack_mb:.2f} MB")
         effective_size_mb = pack_mb if pack_mb > 0 else total_mb
         if effective_size_mb > 105.0:
-            res.fail(f"Total repository size ({effective_size_mb:.2f} MB) exceeds 105 MB ceiling")
+            res.fail(f"Packed release tree ({effective_size_mb:.2f} MB) exceeds 105 MB ceiling")
         res.elapsed = time.time() - t0
         self.record(res)
 

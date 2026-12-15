@@ -40,7 +40,7 @@ function _dossierIcon(name, size = 14) {
   if (_DossierHudIcons && typeof _DossierHudIcons.renderHudIcon === 'function') {
     return _DossierHudIcons.renderHudIcon(name, size);
   }
-  return `<svg class="hud-svg-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>`;
+  return `<svg class="hud-svg-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="status"><circle cx="12" cy="12" r="8"/></svg>`;
 }
 
 function _autoGrowField(el, minPx = 68) {
@@ -185,7 +185,7 @@ class DossierModalComponent {
       this.container.style.display = 'none';
       this.container.innerHTML = `
         <div class="dossier-card" id="dossierCard">
-          <button class="dossier-close-btn" id="dossierBtnClose" type="button">✕</button>
+          <button class="dossier-close-btn" id="dossierBtnClose" type="button" aria-label="Close dossier">${_dossierIcon('close', 16)}</button>
           <div class="dossier-avatar-wrap">
             <img class="dossier-avatar-img" src="${avatarSrc}" alt="${this._escape(card.displayName)}" />
           </div>
@@ -282,6 +282,7 @@ class DossierModalComponent {
     const availList = (_CharCardDataMod.getAvailableCompanions)
       ? _CharCardDataMod.getAvailableCompanions(_CharCardDataMod.ALL_COMPANIONS || [])
       : (_CharCardDataMod.ALL_COMPANIONS || []);
+    const growth = globalThis.Growth?.get(shell);
     const allShells = (availList && availList.length ? availList : (_CharCardDataMod.ALL_COMPANIONS || []));
 
     host.innerHTML = `
@@ -289,7 +290,7 @@ class DossierModalComponent {
         <!-- Top Navigation & Action Row -->
         <div class="charcard-topbar">
           <button type="button" class="charcard-back-btn" id="btnCharCardBack">
-            <svg class="hud-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <svg class="hud-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="arrowLeft">
               <path fill-rule="evenodd" d="M11.03 3.97a.75.75 0 0 1 0 1.06l-6.22 6.22H21a.75.75 0 0 1 0 1.5H4.81l6.22 6.22a.75.75 0 1 1-1.06 1.06l-7.5-7.5a.75.75 0 0 1 0-1.06l7.5-7.5a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd"/>
             </svg>
             <span>Back</span>
@@ -298,11 +299,11 @@ class DossierModalComponent {
           <div class="charcard-topbar-actions">
             <span class="workspace-saved-pill" id="charCardSaveStatus">${card.isCustomized ? 'Custom Card' : 'Canon Default'}</span>
             <button type="button" class="charcard-secondary-btn" id="btnCharCardReset" title="Restore canon character defaults">
-              <svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4.755 10.059a7.5 7.5 0 0 1 12.548-3.364l1.903 1.903h-3.183a.75.75 0 1 0 0 1.5h4.992a.75.75 0 0 0 .75-.75V4.356a.75.75 0 0 0-1.5 0v3.18l-1.9-1.9A9 9 0 0 0 3.306 9.67a.75.75 0 1 0 1.45.388Zm15.408 3.352a.75.75 0 0 0-.919.53 7.5 7.5 0 0 1-12.548 3.364l-1.902-1.903h3.183a.75.75 0 0 0 0-1.5H2.984a.75.75 0 0 0-.75.75v4.992a.75.75 0 0 0 1.5 0v-3.18l1.9 1.9a9 9 0 0 0 15.059-4.035.75.75 0 0 0-.53-.918Z" clip-rule="evenodd"/></svg>
+              <svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="refresh"><path fill-rule="evenodd" d="M4.755 10.059a7.5 7.5 0 0 1 12.548-3.364l1.903 1.903h-3.183a.75.75 0 1 0 0 1.5h4.992a.75.75 0 0 0 .75-.75V4.356a.75.75 0 0 0-1.5 0v3.18l-1.9-1.9A9 9 0 0 0 3.306 9.67a.75.75 0 1 0 1.45.388Zm15.408 3.352a.75.75 0 0 0-.919.53 7.5 7.5 0 0 1-12.548 3.364l-1.902-1.903h3.183a.75.75 0 0 0 0-1.5H2.984a.75.75 0 0 0-.75.75v4.992a.75.75 0 0 0 1.5 0v-3.18l1.9 1.9a9 9 0 0 0 15.059-4.035.75.75 0 0 0-.53-.918Z" clip-rule="evenodd"/></svg>
               <span>Reset</span>
             </button>
             <button type="button" class="charcard-secondary-btn" id="btnCharCardSpecial" title="Preview signature move">
-              <svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd"/></svg>
+              <svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="zap"><path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd"/></svg>
               <span>${this._escape(shell.special_action_name || 'Action')}</span>
             </button>
             <button type="button" class="charcard-primary-save-btn" id="btnCharCardSave">Save</button>
@@ -332,12 +333,13 @@ class DossierModalComponent {
               />
             </div>
             <div class="charcard-hero-titles">
-              <span class="charcard-series-pill">${this._escape(card.series)}</span>
+              <span class="charcard-series-pill">${growth ? 'Evolving · ' + growth.rarity : this._escape(card.series)}</span>
               <h2 class="charcard-hero-name" id="charCardHeroTitle">${this._escape(card.displayName)}</h2>
               <span class="charcard-hero-bond">Bond: ${this._escape(card.effectiveRelationship)} · Archetype: ${this._escape(card.archetype)}</span>
             </div>
           </div>
 
+          ${globalThis.Growth?.lineage(shell) || ''}
           <div class="dossier-foraging-badge inline-foraging-strip" id="charCardForagingStrip">
             <span class="foraging-stat">${_dossierIcon('backpack', 13)} ${stats.totalItems} Items</span>
             <span class="foraging-stat">${_dossierIcon('coin', 13)} ${stats.coins}</span>
@@ -438,6 +440,7 @@ class DossierModalComponent {
       </div>
     `;
 
+    if (growth) globalThis.Growth.paintLineage(host, shell);
     this._bindInlineEvents(host, shell, idleSprite, stripCls);
     this.refreshAutoGrow(host);
   }

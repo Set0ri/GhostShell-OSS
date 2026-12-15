@@ -126,14 +126,14 @@ runTest('1.8 Scale boundary and edge cases (1% to 250%, 0%, -50%, 500%, NaN, und
     assert.strictEqual(mockEls.scaleSlider.value, 1, 'Slider value at 0.01 should be 1');
     assert.strictEqual(mockEls.scaleValLabel.textContent, '2% (8px)', 'Relative label at 0.01 should be 2% (8px)');
     assert.strictEqual(mockEls.settingsScalePreviewImg.style.width, '8px', 'Preview image min clamp should be 8px');
-    assert.ok(mockEls.settingsScaleDimensionBadge.textContent.includes('0.01x'), 'Dimension badge should reflect 0.01x');
+    assert.strictEqual(mockEls.settingsScaleDimensionBadge.textContent, '8px × 8px');
 
     // 250% boundary (2.50)
     s.updatePreviewScale(2.50);
     assert.strictEqual(mockEls.scaleSlider.value, 250, 'Slider value at 2.50 should be 250');
     assert.strictEqual(mockEls.scaleValLabel.textContent, '500% (300px)', 'Relative label at 2.50 should be 500% (300px)');
     assert.strictEqual(mockEls.settingsScalePreviewImg.style.width, '96px', 'Preview image max clamp should be 96px');
-    assert.ok(mockEls.settingsScaleDimensionBadge.textContent.includes('2.5x'), 'Dimension badge should reflect 2.5x');
+    assert.strictEqual(mockEls.settingsScaleDimensionBadge.textContent, '300px × 300px · Scaled to fit');
 
     // Canonical 3 presets: 75% (0.375 -> 45px), 100% (0.50 -> 60px), 145% (0.725 -> 87px)
     s.updatePreviewScale(0.375);
@@ -159,7 +159,7 @@ runTest('1.8 Scale boundary and edge cases (1% to 250%, 0%, -50%, 500%, NaN, und
     s.updatePreviewScale(undefined);
     assert.strictEqual(mockEls.scaleSlider.value, 50, 'Undefined defaults to canonical 0.50 (slider 50)');
     assert.strictEqual(mockEls.scaleValLabel.textContent, '100% (60px)', 'Undefined label defaults to 100% (60px)');
-    assert.ok(mockEls.settingsScaleDimensionBadge.textContent.includes('60px × 60px (0.5x)'), 'Badge reflects 60px × 60px (0.5x)');
+    assert.strictEqual(mockEls.settingsScaleDimensionBadge.textContent, '60px × 60px');
   } finally {
     if (origDoc !== undefined) global.document = origDoc;
     else delete global.document;

@@ -6,7 +6,7 @@
   "default_author": "Set0ri",
   "copyright": "Copyright (c) 2024-2026 Set0ri & GhostShell Contributors",
   "generated_at": "2026-11-30T02:15:49.239842+00:00",
-  "total_assets": 1477,
+  "total_assets": 1457,
   "assets": {
     "brand/final_exo_hood/ghostnshell_exo_hood.ico": {
       "sha256": "0d0e97fc9da509a2a6d6cb87246889b8a20033300b07d2e9bc3971a80f7d7bb0",
@@ -108,8 +108,8 @@
       "license": "CC-BY-4.0"
     },
     "brand/final_exo_hood/svg/ghostnshell-construction-grid.svg": {
-      "sha256": "6e3932d5073a7e52d7b4593d533368befe9f54c73656b015a599dfe430dbe176",
-      "size_bytes": 4091,
+      "sha256": "3cfad2b5cc06047f9fe3e1ebd7dcd82937993966becb2fc4999fd98c74aa568c",
+      "size_bytes": 4070,
       "width": null,
       "height": null,
       "mime_type": "image/svg+xml",
@@ -351,8 +351,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/antigravity/shell.toml": {
-      "sha256": "bfb31d6d80f580a3fac2cc1fcddec42f773da158e6dc80cde2fe9292a5c25a0c",
-      "size_bytes": 923,
+      "sha256": "7d74bb810ca877392bc34b1fdb51600c6305a41feff2ce994de3d07911c5d626",
+      "size_bytes": 886,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -657,8 +657,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/aria/shell.toml": {
-      "sha256": "4063149ddca2c9d71f9ffd52d975514e16c9e6eb0843b452da168c9a41e3f837",
-      "size_bytes": 866,
+      "sha256": "2f311c1474d6b99021748d0086ceb900047671b1c4d3071da4937fb6f166169e",
+      "size_bytes": 829,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -1358,132 +1358,6 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "characters/cosmic_singularity/cosmic_singularity_rig.json": {
-      "sha256": "59b0381868d05fedb5ab46d47c987bbfd90fd1a39c42a8c61b1dd001084961df",
-      "size_bytes": 17569,
-      "width": null,
-      "height": null,
-      "mime_type": "application/json",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/cosmic_singularity/cosmic_singularity_rig_strip.png": {
-      "sha256": "9783f9a975f168bc322f153644aa67c25adeb98a37283745d2b2501f929e4fdf",
-      "size_bytes": 3750,
-      "width": 1536,
-      "height": 128,
-      "mime_type": "image/png",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/cosmic_singularity/idle.gif": {
-      "sha256": "4aebbeb81a8b0be9a79aa9a221d9ec2b3c8254a66f7ab5cab759a59da897f927",
-      "size_bytes": 3702,
-      "width": 128,
-      "height": 128,
-      "mime_type": "image/gif",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/cosmic_singularity/preview.png": {
-      "sha256": "1a9ab22afaface16810823e3352195869c8265d1b09e7f084c73903176335bfb",
-      "size_bytes": 448,
-      "width": 128,
-      "height": 128,
-      "mime_type": "image/png",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/cosmic_singularity/shell.toml": {
-      "sha256": "88cf133e09ad8d6bd9ef509d7f59413641f6ec96ce49be1865dcd114b4307e29",
-      "size_bytes": 536,
-      "width": null,
-      "height": null,
-      "mime_type": "text/plain",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/cosmic_singularity/walk.gif": {
-      "sha256": "b2480f39131fba60b0854a29147f928e6fdc5fd2a93cf7e4d5b6bf75d0a54a22",
-      "size_bytes": 6478,
-      "width": 128,
-      "height": 128,
-      "mime_type": "image/gif",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/cosmic_singularity/walk.hook.json": {
-      "sha256": "64e388ead132b3d953127a868c9da4c06e2b7d1892a55d94e1401aee566f52d2",
-      "size_bytes": 251,
-      "width": null,
-      "height": null,
-      "mime_type": "application/json",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/custom_holo_core/custom_holo_core_rig.json": {
-      "sha256": "1a7ae8207d9c2bde4227987acbc50fe99ddebde2e998e5540330153f49a99995",
-      "size_bytes": 17558,
-      "width": null,
-      "height": null,
-      "mime_type": "application/json",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/custom_holo_core/custom_holo_core_rig_strip.png": {
-      "sha256": "2b09bbfd65c8d36d9ebd2ab5f0369c061150efccfd78bb9f8788c64d116f5c00",
-      "size_bytes": 3750,
-      "width": 1536,
-      "height": 128,
-      "mime_type": "image/png",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/custom_holo_core/idle.gif": {
-      "sha256": "6db3c397116c3d80495cfe37fdbba422e2b0d357dac71dd741f18c39ace17d72",
-      "size_bytes": 3702,
-      "width": 128,
-      "height": 128,
-      "mime_type": "image/gif",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/custom_holo_core/preview.png": {
-      "sha256": "3d26c7efcd96e0f02a769701cf48bc26871ba891ae30a45ef8fd5df82cc59683",
-      "size_bytes": 448,
-      "width": 128,
-      "height": 128,
-      "mime_type": "image/png",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/custom_holo_core/shell.toml": {
-      "sha256": "270f30d8d7b3429d2ecc617e6b3d422b5d247df03eb72c85cd99968015af8f3f",
-      "size_bytes": 525,
-      "width": null,
-      "height": null,
-      "mime_type": "text/plain",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/custom_holo_core/walk.gif": {
-      "sha256": "1325b59fa4c0a353e2943e14daee360ac8a701c6e109b0488780bb738ca5b293",
-      "size_bytes": 6478,
-      "width": 128,
-      "height": 128,
-      "mime_type": "image/gif",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "characters/custom_holo_core/walk.hook.json": {
-      "sha256": "b8e9f8c159a92df3cf22e1369d2170c4777a66e38b3cfd8235d5bfb22c920c57",
-      "size_bytes": 244,
-      "width": null,
-      "height": null,
-      "mime_type": "application/json",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
     "characters/cyber_ta/Antigravity_ta_24fps_shell_1k.png": {
       "sha256": "2abd83f15a445bbd9f68a5e23027e76956209ddfad879a9c93232c4838193387",
       "size_bytes": 152989,
@@ -2025,8 +1899,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/cyber_ta/shell.toml": {
-      "sha256": "073fd2d200ce7d3a1ec92a7c108c1643ba460604ce3fd7183fada224796f53ed",
-      "size_bytes": 930,
+      "sha256": "e9cf722cc6993531198a0c009086d2bb25be761bcaebcdc348828bef301d1103",
+      "size_bytes": 893,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -3015,8 +2889,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/cyra/shell.toml": {
-      "sha256": "4c3dfc5c5337c3fb3461a385dddd611d7d5d5dfb777196f5347b72f6c69a2d28",
-      "size_bytes": 864,
+      "sha256": "36579d01692294ef11c71d84ff4490689a7c872dc61183c39836532d39e139fa",
+      "size_bytes": 827,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -3321,8 +3195,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/ghostshell/shell.toml": {
-      "sha256": "b6631ca73ac4136b2d23473619e90e8c7c79e2ab63675a9edfe001eacb222d8a",
-      "size_bytes": 930,
+      "sha256": "32dd3844dfeb9cbd3b3bf9875368dd910e210565770be2d90eaf9f7cf9a6d306",
+      "size_bytes": 893,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -4500,8 +4374,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/ghostshell_ghost/shell.toml": {
-      "sha256": "0677f30e294801490f1be45a8d2ac290f673843b6051e321d693b3c08ae4cbee",
-      "size_bytes": 918,
+      "sha256": "1651277a9c5016ea10495dfd28cc067674667c158117682ef1831cda1e6e71a8",
+      "size_bytes": 881,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -5742,8 +5616,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/ignis/shell.toml": {
-      "sha256": "0ae8324b861d19c5f9beab8ade533fdc7087f10713e33faa868e43ff96fac134",
-      "size_bytes": 894,
+      "sha256": "5c3391c4490e3951a47a96c0ccb0fe954ff625ae76153e588b13e67564d882e1",
+      "size_bytes": 857,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -7038,8 +6912,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/kaori/shell.toml": {
-      "sha256": "de4a28b7b95f0cc80bfc51b7d399b43a914e08d6118c673d56f3490dbaee97aa",
-      "size_bytes": 898,
+      "sha256": "25763d6f8b1888b07922dcc9eae97d16dd166c25eccfab2622582d088a19e45e",
+      "size_bytes": 861,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -8226,8 +8100,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/orbi_navy/shell.toml": {
-      "sha256": "314646c33e39669b8d9efce0b8ef5184f262a1475effa02d08c95d8f2588f39d",
-      "size_bytes": 914,
+      "sha256": "e4d742fb6184ba9f7ce9af10d4baad56afb8963d527b0383ffc6207fbd2275e0",
+      "size_bytes": 877,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -9054,8 +8928,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/orbi_pink/shell.toml": {
-      "sha256": "d0c41627f9b12e9fe72f50324eb2385efd67a813c6182ccdda153a8eb61c7174",
-      "size_bytes": 914,
+      "sha256": "433e37759b63387607b9890a9d0bf04544b904d3ae11ed3d3ac3f1495ace3946",
+      "size_bytes": 877,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -10089,8 +9963,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/starlight_witch/shell.toml": {
-      "sha256": "66f655fd97042f05e6f7f2d4632a553eec6a2018b11888e79dac7c7874d2a92b",
-      "size_bytes": 950,
+      "sha256": "f565cc0cd082c278aa24ec1c27612472190525039b4754c2f5b45e641b4f8049",
+      "size_bytes": 913,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -11403,8 +11277,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/vesper/shell.toml": {
-      "sha256": "1ebecda0d04b5261e77ad3870578d209419816ba88bb322659f00b67ca3ad068",
-      "size_bytes": 910,
+      "sha256": "27b2aee2f59d54043e632ecd5c785a983e5af77da1e58e2b80401f6e10590534",
+      "size_bytes": 873,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -12294,8 +12168,8 @@
       "license": "CC-BY-4.0"
     },
     "characters/viper/shell.toml": {
-      "sha256": "61ffcd2902a9bcf63849e2976fb028573fb1a20918bbfc3fa336597ea194e0e5",
-      "size_bytes": 893,
+      "sha256": "e98279f3144537883cd501fc8d14b25baad2130bc845126f3707cee905c49c5d",
+      "size_bytes": 853,
       "width": null,
       "height": null,
       "mime_type": "text/plain",
@@ -12393,8 +12267,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/registry.json": {
-      "sha256": "aeb057b15170fa222785ec5f8123cb804fb989189763fc33eb1a6fc3e222ccca",
-      "size_bytes": 40985,
+      "sha256": "b65758bda34c7c4e23e8b5040b72b38c211417a1033423053b3fadc406a97cb0",
+      "size_bytes": 66674,
       "width": null,
       "height": null,
       "mime_type": "application/json",
@@ -12438,8 +12312,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/candy_reindeer/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "a3bbd788a1eed235db0c631dd64b99f6dea3d6199ff17472210c3fea0e719baa",
+      "size_bytes": 1683,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12447,8 +12321,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/candy_reindeer/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "e962428e129a4dae213f4e2538c1e50ae6897b917404c5f66fce4d20f4c52b79",
+      "size_bytes": 1462,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12467,24 +12341,6 @@
     "store_previews/carmine_pilot/preview.png": {
       "sha256": "eaa0e1c0742402c4918270251cb51bf59d15e39b2a5ece844dd3b74ad2e0009b",
       "size_bytes": 900,
-      "width": 64,
-      "height": 64,
-      "mime_type": "image/png",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "store_previews/carmine_sweetheart/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
-      "width": 64,
-      "height": 64,
-      "mime_type": "image/gif",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "store_previews/carmine_sweetheart/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12510,8 +12366,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/cola_cyborg/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "a5ab70617d60c72adbf4fe13d540dd896bfc8fead260904f69bfebb66d377241",
+      "size_bytes": 1179,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12519,8 +12375,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/cola_cyborg/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "faaa22795917784e3d71793fdb9109c5a03f95069de0433625a0bae8bb49ad16",
+      "size_bytes": 1051,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12528,8 +12384,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/cozy_hoodie_chibi/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "7a9c3a3c5ad54e5d0e2bf10602d75a6dd1f89d75a30534841b833c2d98f684ff",
+      "size_bytes": 5919,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12537,8 +12393,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/cozy_hoodie_chibi/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "0502e4309e4ec4aeb30575c96d78ced39ab612e74c942afcbd4b4db6068625af",
+      "size_bytes": 1154,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12618,8 +12474,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/flame_chef/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "aa9efaabac7088b96dfab86bc1b67d22a1e2aeb4490b9573ae1733a0f0804ec7",
+      "size_bytes": 1183,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12627,8 +12483,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/flame_chef/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "969c23842cadaa80e7967bce1c7968b91ceb7e1162620139246a0a062451abd9",
+      "size_bytes": 909,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12654,8 +12510,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/flora_archaeologist/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "d5c729eaedb6698bd28e58bf706d3253976b642b3ea3e14b7fdf22140ae6a9f5",
+      "size_bytes": 1136,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12663,8 +12519,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/flora_archaeologist/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "a80612bdd4b8d2e82f2d0e0f775fe4083ffcc883ad349346c0e333f7a26f28cc",
+      "size_bytes": 888,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12672,8 +12528,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/forest_automaton/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "3a67797d0d040a1838d8ca1543d7503f54a94eb39c24150d1865c5475c2ad9d9",
+      "size_bytes": 1537,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12681,8 +12537,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/forest_automaton/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "95808d1938aaaadfa03aef55eb6d759e00551ebeb9792b4a1fbbabf1a598032d",
+      "size_bytes": 1277,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12726,8 +12582,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/horned_darling/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "aa3e70204222cc73adb54d32926998e358e1c649f3bd1a66736a4552f854df6c",
+      "size_bytes": 1787,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12735,8 +12591,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/horned_darling/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "74c46b5f0886cbf5d55c0ceed06b94fb01fb0d205ec9c591eb7b1cff1bbb320c",
+      "size_bytes": 1428,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12761,27 +12617,9 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "store_previews/key_wanderer/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
-      "width": 64,
-      "height": 64,
-      "mime_type": "image/gif",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "store_previews/key_wanderer/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
-      "width": 64,
-      "height": 64,
-      "mime_type": "image/png",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
     "store_previews/lavender_fist/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "f3f087608743e99da8a6d2b3fce29c70d2ad17c972ac973901e8fe8e1c75a46f",
+      "size_bytes": 1367,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12789,8 +12627,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/lavender_fist/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "1fe59b1d5979db6f42c4340712df8917f1079b34ef65252d017e243083fe4cf2",
+      "size_bytes": 1171,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12798,8 +12636,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/limitless_sorcerer/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "b1997437a0e8f306c749b09d9f3c140f5047a7a4b4e347b8d55a50ad5e15aabd",
+      "size_bytes": 1217,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12807,8 +12645,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/limitless_sorcerer/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "4d6ad9f856dc8260e38804c82227421b51ee0d2918f3dc06a9cc31288d89a262",
+      "size_bytes": 1088,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12888,8 +12726,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/ocean_paladin/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "99d4b591c47a1dbeedcec8aa5786eb786baffa9969a6fc8bf139452b8c4cdb97",
+      "size_bytes": 1551,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12897,8 +12735,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/ocean_paladin/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "e82efec1a586469c514fd92b8b8318771fb4a3937452b827c6c2621d97eb7020",
+      "size_bytes": 1191,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -12960,8 +12798,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/ruby_idol/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "b57313752d979ee8b087b2db1a1ed765a08b63d4642e4ebd6feb9b01729a4a89",
+      "size_bytes": 1335,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -12969,8 +12807,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/ruby_idol/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "618ab62f90cfe8f4ff3f8453b845cddb9059a252ffa769a9be0f0c04297370d4",
+      "size_bytes": 1257,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -13068,8 +12906,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/skate_cadet/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "bc99c0a62aba21b0c7da91cc7a37c120c7c4d48b835abefcfc1d5cbe47734797",
+      "size_bytes": 1221,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -13077,8 +12915,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/skate_cadet/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "831311ca30bf3d5071093c3aaa010cc562e2eb0d789c6d45ea5ca66866c647b2",
+      "size_bytes": 1159,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -13086,8 +12924,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/slingshot_inventor/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "48da521a62347fe036cdcb2bbdbcae5a790454c801b5fccee006fccf5dc5f97c",
+      "size_bytes": 1295,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -13095,8 +12933,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/slingshot_inventor/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "014a23e8c05c69352a900b8b6592aae801ce51e35bbb6c4274f2c5df91cdd629",
+      "size_bytes": 1103,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -13104,8 +12942,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/soul_bard/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "55302a8fe8efbebf6bf43dad1500662e9e92c6dd6909f246791c1cec23b8d88a",
+      "size_bytes": 1065,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -13113,8 +12951,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/soul_bard/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "9394e36173cf3d88368701525530609d96c01745d5695062276a60e849d239cd",
+      "size_bytes": 975,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -13139,27 +12977,9 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "store_previews/spotlight_dancer/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
-      "width": 64,
-      "height": 64,
-      "mime_type": "image/gif",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
-    "store_previews/spotlight_dancer/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
-      "width": 64,
-      "height": 64,
-      "mime_type": "image/png",
-      "author": "Set0ri",
-      "license": "CC-BY-4.0"
-    },
     "store_previews/steam_brawler/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "64f86c7ebc2366459e6b512caf3bbe61b125de10ab14939c20e29cc14d76819b",
+      "size_bytes": 3760,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -13167,8 +12987,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/steam_brawler/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "dd8aea3e936b6ff031166454c45ddee4f27a039336430ff650f3ca8d32fc0ec5",
+      "size_bytes": 926,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -13176,8 +12996,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/steam_bruiser/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "64f86c7ebc2366459e6b512caf3bbe61b125de10ab14939c20e29cc14d76819b",
+      "size_bytes": 3760,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -13185,8 +13005,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/steam_bruiser/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "dd8aea3e936b6ff031166454c45ddee4f27a039336430ff650f3ca8d32fc0ec5",
+      "size_bytes": 926,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -13230,8 +13050,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/triple_blade_wanderer/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "73c1c238a5fb5f77516e9af0b2feb7f5a512fb705cb745fe71874c807eafcf30",
+      "size_bytes": 1060,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -13239,8 +13059,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/triple_blade_wanderer/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "15268019e121086cd40c3d749650f780a7268fd87a16eb15a8391a61b35adb20",
+      "size_bytes": 946,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -13248,8 +13068,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/vocal_cyber_idol/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "65cec4d533c302af4e31799c1754e9b9464759d8a72ee26fb2a463ebb452524c",
+      "size_bytes": 5410,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -13257,8 +13077,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/vocal_cyber_idol/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "5eb56bf778d453528889a0f14e90e1f2e6b09700a32843a391aab087459a6352",
+      "size_bytes": 1131,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",
@@ -13266,8 +13086,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/weather_navigator/idle.gif": {
-      "sha256": "a390fdeacae6e133803d7c7dec0d135e845cf152a9a1108bdc5c31208419e250",
-      "size_bytes": 171,
+      "sha256": "58ad2f1a14ee6a0bb6746ce447343e7227b9d4f14253d78fb5f3ed0ec6180c4c",
+      "size_bytes": 1097,
       "width": 64,
       "height": 64,
       "mime_type": "image/gif",
@@ -13275,8 +13095,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/weather_navigator/preview.png": {
-      "sha256": "09c61d0be6995b04e0253895e95a88510e1d262893123f6ad80baabf33fec3a7",
-      "size_bytes": 348,
+      "sha256": "7abe3f6c6b2289c57f6743708b9027b17e62975603688760e12e07575a846a2f",
+      "size_bytes": 1103,
       "width": 64,
       "height": 64,
       "mime_type": "image/png",

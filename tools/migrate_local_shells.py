@@ -52,7 +52,6 @@ MIGRATION_MAP: Dict[str, Tuple[str, str, str, str, Tuple[str, str, str], str, st
     "korra": ("elemental_champion", "Elemental Champion", "HYPERACTIVE", "Anime Legends", ("#E0F2FE", "#BAE6FD", "#0369A1"), "Elemental Surge", "All four elements balanced and ready!", "Master of all four elements with energetic athletic stunts and spirited courage."),
     "kuro_okami_12fps": ("shadow_wolf", "Shadow Wolf", "STOIC_WANDERER", "Mascots & Cyber", ("#0F172A", "#334155", "#F8FAFC"), "Shadow Prowl", "Silent guardian of the midnight screen.", "Mystic nocturnal wolf spirit padding stealthily across dark-mode surfaces."),
     "law": ("spatial_surgeon", "Spatial Surgeon", "ALOOF_CONFIDENT", "Tech & Tactical", ("#E0F2FE", "#BAE6FD", "#0369A1"), "Spatial Swap", "Zone active. Relocating your distractions cleanly.", "Cool, calculating tactical surgeon with dry wit and spatial boundary control."),
-    "lisa": ("spotlight_dancer", "Spotlight Dancer", "CHIBI_CELEBRATOR", "Chibi & Idol", ("#FFE4E6", "#FECDD3", "#881337"), "Spotlight Kick", "Hit the spotlight! Energy at maximum!", "Magnetic main dancer bursting with sunshine energy and runway swagger."),
     "lucy_24fps": ("prism_netrunner", "Prism Netrunner", "ALOOF_CONFIDENT", "Cyber & SciFi", ("#F5F3FF", "#DDD6FE", "#5B21B6"), "Neural Fiber Hack", "Looking past the neon skyline to the moon.", "Netrunner specialist with pastel prism hair diving through desktop data streams."),
     "lucy_lounge_12fps": ("lunar_lounger", "Lunar Lounger", "STOIC_WANDERER", "Cyber & SciFi", ("#1E1B4B", "#312E81", "#E0E7FF"), "Moon Gazing", "Peaceful rooftop breeze under moonlight.", "Contemplative cyber companion lounging comfortably on your active window edges."),
     "luffy": ("rubber_pirate", "Rubber Pirate", "HYPERACTIVE", "Adventures", ("#FEF3C7", "#FDE68A", "#78350F"), "Feast Boost", "Adventure time! Full stamina ahead!", "Joyful rubber pirate captain who stretches, climbs, and laughs across your screen."),
@@ -68,18 +67,14 @@ MIGRATION_MAP: Dict[str, Tuple[str, str, str, str, Tuple[str, str, str], str, st
     "rei_ayanami_24fps": ("plugsuit_pilot_zero", "Plugsuit Pilot Zero", "STOIC_WANDERER", "Mecha & Pilots", ("#F0F9FF", "#7DD3FC", "#075985"), "Unit Zero Sync", "If I am ordered to protect your focus... I will.", "Quiet, contemplative pilot casting hexagonal prism wards."),
     "robin": ("flora_archaeologist", "Flora Archaeologist", "METHODICAL_NAVIGATOR", "Adventures", ("#EDE9FE", "#DDD6FE", "#4C1D95"), "Petal Storm", "History whispers its secrets to those who listen.", "Scholarly archaeologist sprouting blossoming floral hands to catch loose windows."),
     "roxie": ("skate_cadet", "Skate Cadet", "CHIBI_CELEBRATOR", "Mascots & Cyber", ("#ECFDF5", "#6EE7B7", "#065F46"), "Roller Dash", "Rolling through! Keep your balance!", "Energetic roller patrol cadet skating seamlessly around desktop obstacles."),
-    "roxie_live": ("live_skater", "Live Skater", "CHIBI_CELEBRATOR", "Mascots & Cyber", ("#ECFDF5", "#6EE7B7", "#065F46"), "Live Routine", "Live and responsive on your screen!", "Interactive responsive skater reacting to clicks with agile spins."),
-    "roxie_portrait": ("portrait_skater", "Portrait Skater", "CHIBI_CELEBRATOR", "Mascots & Cyber", ("#ECFDF5", "#6EE7B7", "#065F46"), "Portrait Glance", "Display-ready with crisp companion poise.", "Vertical portrait edition optimized for side-docked cards and mobile screens."),
     "roz": ("forest_automaton", "Forest Automaton", "TIMID_CURIOUS", "Mascots & Cyber", ("#DCFCE7", "#BBF7D0", "#14532D"), "Nature Turntable", "Ambient frequencies tuned to this desktop habitat.", "Gentle brass-and-moss robot communicating with soft nature chimes."),
     "sanji": ("flame_chef", "Flame Chef", "DYNAMIC_RUSHER", "Adventures", ("#FEF3C7", "#FDE68A", "#78350F"), "Ember Kick", "First-rate culinary art for a productive day!", "Chivalrous gourmet chef performing blazing acrobatic kicks across the taskbar."),
-    "sora": ("key_wanderer", "Key Wanderer", "COSMIC_FLOAT", "Cosmic & Mythic", ("#E0F2FE", "#BAE6FD", "#075985"), "Starlight Key Spark", "My friends are my strength!", "Buoyant starlight key wielder leaping across window horizons with starlight sparks."),
     "usopp": ("slingshot_inventor", "Slingshot Inventor", "TIMID_CURIOUS", "Adventures", ("#FEF3C7", "#FDE68A", "#78350F"), "Trick Slingshot", "Captain of 8,000 helpful background routines!", "Dramatic gadget inventor launching clever botanical capsule solutions."),
     "vi": ("impact_brawler", "Impact Brawler", "DYNAMIC_RUSHER", "Tech & City", ("#FEE2E2", "#FECACA", "#991B1B"), "Pneumatic Shockwave", "Punch first. Ask questions while punching!", "Fearless enforcer with pneumatic heavy gauntlets breaking through blockers."),
     "yor_forger_24fps": ("thorn_assassin", "Thorn Assassin", "ALOOF_CONFIDENT", "Anime Legends", ("#1C1917", "#E11D48", "#F8FAFC"), "Thorn Stiletto", "Pardon me—ensuring pristine security for your screen.", "Graceful rose assassin balancing razor-sharp poise with endearing gentleness."),
     "yorha_2b_24fps": ("automata_blade", "Automata Blade", "STOIC_WANDERER", "Mecha & Pilots", ("#18181B", "#71717A", "#FAFAFA"), "Pod Salvo", "Everything that lives is designed to end. We persist.", "Sleek combat android executing high-speed blade flurries with drone support."),
     "yoruichi_24fps": ("flash_goddess", "Flash Goddess", "DYNAMIC_RUSHER", "Anime Legends", ("#3B0764", "#C084FC", "#FAF5FF"), "Thunder Flash", "Too slow! Try to keep up with this speed!", "Legendary thunder martial artist darting faster than subpixel eye tracking."),
     "zero_lelouch_24fps": ("masked_tactician", "Masked Tactician", "ALOOF_CONFIDENT", "Anime Legends", ("#18181B", "#9333EA", "#F5F3FF"), "Absolute Command", "Checkmate. The workspace moves according to plan.", "Masked strategic mastermind orchestrating multi-window chess moves."),
-    "zero_two": ("carmine_sweetheart", "Carmine Sweetheart", "ALOOF_CONFIDENT", "Anime Legends", ("#FFE4E6", "#FECDD3", "#881337"), "Honey Kiss", "Partner! Let's make today sweet!", "Teasing crimson-horned sweetheart enjoying sweet honey toast."),
     "zero_two_plugsuit_12fps": ("carmine_pilot", "Carmine Pilot", "ALOOF_CONFIDENT", "Mecha & Pilots", ("#FFE4E6", "#FB7185", "#881337"), "Crimson Sync", "Synchronized in the cockpit—ready to launch!", "Pilot companion in combat suit synchronizing flight controls with high passion."),
     "sailor_moon_12fps": ("moon_guardian", "Moon Guardian", "COSMIC_FLOAT", "Anime Legends", ("#FEF3C7", "#FDE68A", "#92400E"), "Lunar Crescent", "By moonlight, every desktop bug stays cleanly resolved.", "Silver crystal guardian floating at 12fps with celestial ribbon twirls and crescent leaps."),
     "zerotwo": ("horned_darling", "Horned Darling", "ALOOF_CONFIDENT", "Anime Legends", ("#FFE4E6", "#FECDD3", "#881337"), "Honey Toast", "Found you, partner!", "Classic horn-tapping companion full of playful devotion and acrobatic leaps."),
@@ -89,7 +84,7 @@ MIGRATION_MAP: Dict[str, Tuple[str, str, str, str, Tuple[str, str, str], str, st
 # Fallback aliases if a variant doesn't have its own directory
 SOURCE_FALLBACKS: Dict[str, str] = {
     "luffy_gears": "luffy_gears_24fps",
-    "zero_two": "zerotwo",
+    "zerotwo": "zero_two",
 }
 
 def generate_shell_toml(clean_slug: str, info: Tuple) -> str:
@@ -347,13 +342,14 @@ def build_pack_repo_and_previews(
     }
     if pack_repo_dir and not dry_run:
         (pack_repo_dir / "registry.json").write_text(json.dumps(registry_doc, indent=2) + "\n", encoding="utf-8")
-        (pack_repo_dir / "README.md").write_text(
-            "# GhostShell Modular Shell Packs\n\n"
-            "Official downloadable companion expansion packs for GhostShell OSS.\n"
-            f"Contains {len(registry_entries)} modular character packs (`packs/<slug>/` and `zips/<slug>.zip`).\n",
-            encoding="utf-8",
-        )
-        (pack_repo_dir / "LICENSE").write_text("Creative Commons Attribution 4.0 International (CC-BY-4.0)\n", encoding="utf-8")
+        if not (pack_repo_dir / "README.md").exists():
+            (pack_repo_dir / "README.md").write_text(
+                "# Shelldex\n\n"
+                "Official downloadable companion expansion packs for GhostShell OSS.\n"
+                f"Contains {len(registry_entries)} modular character packs (`packs/<slug>/` and `zips/<slug>.zip`).\n",
+                encoding="utf-8",
+            )
+        # Pack terms come from the artist. Never add a blanket license when importing.
         print(f"[+] Built modular packs repo at {pack_repo_dir} ({len(registry_entries)} packs)")
     if previews_dir and not dry_run:
         previews_dir.mkdir(parents=True, exist_ok=True)
@@ -366,7 +362,7 @@ def main():
     parser = argparse.ArgumentParser(description="Migrate local shells into packs/local_imported/")
     parser.add_argument("--source", type=str, default=None, help="Path to character source root")
     parser.add_argument("--dest", type=str, default=None, help="Destination directory (defaults to packs/local_imported)")
-    parser.add_argument("--build-pack-repo", type=str, default=None, help="Build standalone GhostShell-shell-packs repository at this path")
+    parser.add_argument("--build-pack-repo", type=str, default=None, help="Build standalone Shelldex repository at this path")
     parser.add_argument("--build-store-previews", type=str, default=None, help="Generate compact animated store_previews/ into this path")
     parser.add_argument("--dry-run", action="store_true", help="Simulate migration without copying")
     args = parser.parse_args()
@@ -467,7 +463,7 @@ def main():
         status = "[DRY-RUN]" if args.dry_run else "[MIGRATED]"
         print(f"  {status} {src_slug:25} -> {clean_slug:25} ({copied_for_shell} assets)")
 
-    print(f"\n[+] Migration complete: {migrated_count}/50 shells migrated ({total_files_copied} files copied).")
+    print(f"\n[+] Migration complete: {migrated_count}/{len(MIGRATION_MAP)} shells migrated ({total_files_copied} files copied).")
 
 if __name__ == "__main__":
     main()

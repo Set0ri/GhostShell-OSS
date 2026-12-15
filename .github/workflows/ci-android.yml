@@ -5,6 +5,9 @@ on:
     branches: [main, master, "release/**"]
     paths:
       - "app/**"
+      - "shared/android/**"
+      - "desktop_electron/renderer/assets/shelldex/still-worlds/*.webp"
+      - "scripts/oss/android-prints.cjs"
       - "v2/apps/android/**"
       - "v2/crates/**"
       - "assets/**"
@@ -15,6 +18,9 @@ on:
     branches: [main, master]
     paths:
       - "app/**"
+      - "shared/android/**"
+      - "desktop_electron/renderer/assets/shelldex/still-worlds/*.webp"
+      - "scripts/oss/android-prints.cjs"
       - "v2/apps/android/**"
       - "v2/crates/**"
       - "assets/**"

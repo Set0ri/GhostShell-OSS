@@ -354,7 +354,7 @@ impl CharacterStudioStateMachine {
             return Err("Must provide at least one reference image");
         }
         if let Some(y) = custom_anchor_y {
-            if !y.is_finite() || y < 0.0 || y > 4320.0 {
+            if !y.is_finite() || !(0.0..=4320.0).contains(&y) {
                 return Err("Ground anchor Y must be a finite number within [0.0, 4320.0]");
             }
         }
@@ -408,7 +408,7 @@ impl CharacterStudioStateMachine {
             return Err("Must provide at least one reference image");
         }
         if let Some(y) = custom_anchor_y {
-            if !y.is_finite() || y < 0.0 || y > 4320.0 {
+            if !y.is_finite() || !(0.0..=4320.0).contains(&y) {
                 return Err("Ground anchor Y must be a finite number within [0.0, 4320.0]");
             }
         }

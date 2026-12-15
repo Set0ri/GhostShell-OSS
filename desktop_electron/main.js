@@ -1,7 +1,12 @@
 const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, desktopCapturer, session } = require('electron');
+const { desktopWindows, motionBounds } = require('./window_geometry');
+const roster = require('./renderer/js/shell_roster.js');
+const ShellGrowth = require('./renderer/js/shell_growth.js');
+const { ShellSizes } = require('./renderer/js/shell_sizes.js');
+const mediaAccess = require('./media_permissions').mediaPermissions(require('electron'));
 const path = require('path');
 const fs = require('fs');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const { PermissionGate } = require('./renderer/js/sensory/permission_gate.js');
 const { computeVirtualDesktopTopology } = require('./renderer/js/physics/display_topology.js');
 
@@ -18,12 +23,56 @@ let mainWindow = null;
 let overlayWindow = null;
 let tray = null;
 let deployedShells = new Set();
+const keyActivity = require('./typing_activity.js').typingActivity(active => {
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.webContents.send('overlay-message', { type: 'typing-activity', active });
+  }
+});
 const isTestRun = process.argv.includes('--test-run');
+const isSingleShotUtility = isTestRun ||
+  process.argv.includes('--capture-snapshot') ||
+  process.argv.includes('--capture-overlay');
+let gotSingleInstanceLock = true;
+if (app && !isSingleShotUtility && typeof app.requestSingleInstanceLock === 'function') {
+  gotSingleInstanceLock = app.requestSingleInstanceLock();
+  if (!gotSingleInstanceLock) {
+    app.quit();
+  } else {
+    app.on('second-instance', (_event, argv) => {
+      showAndFocusDashboard();
+      deployFromCommandLine(argv);
+    });
+  }
+}
 const settingsPath = process.env.GHOSTSHELL_SETTINGS_PATH || (app ? path.join(app.getPath('userData'), 'desktop_settings.json') : path.join(__dirname, 'desktop_settings.json'));
 
+function installedStarter(id) {
+  const entry = roster.firstRelease.find(row => row.id === id);
+  if (entry?.profile === 'classic' && !entry.modular) {
+    const assets = path.join(__dirname, '..', 'assets', 'characters', entry.assetDir);
+    return ['idle', 'walk', 'run'].every(action => fs.existsSync(path.join(assets, action + '.gif')));
+  }
+  const pack = path.join(__dirname, '..', 'packs', 'installed', id.replace(/_shimeji$/, ''));
+  if (entry?.modular) {
+    return ['installed', 'local_imported'].some(folder => {
+      const dir = path.join(__dirname, '..', 'packs', folder, entry.assetDir);
+      return ['manifest.json', 'idle.gif', 'walk.gif', 'run.gif'].every(file => fs.existsSync(path.join(dir, file)));
+    });
+  }
+  if (roster.releaseIds.includes(id)) {
+    const { readPackManifest, readPackClips, readPackMotion } = require('./pack_clips.js');
+    const manifest = readPackManifest(pack);
+    const clips = readPackClips(pack, manifest);
+    const motion = entry.hd ? readPackMotion(pack, manifest, clips) : null;
+    return roster.releaseMember({ id, capabilities: { clips, motion } });
+  }
+  return fs.existsSync(path.join(pack, 'manifest.json')) && fs.existsSync(path.join(pack, 'idle.gif'));
+}
+
 const DEFAULT_SETTINGS = {
-  active_shell_id: 'ghostshell_shimeji',
+  active_shell_id: roster.releaseIds.find(installedStarter) || 'ghostshell_shimeji',
   theme: 'GOOGLE_LIGHT',
+  evolution_enabled: true,
   scale: 0.50,
   fps: 24,
   governor_profile: 'CLEAN',
@@ -43,7 +92,11 @@ const DEFAULT_SETTINGS = {
   lighting_enabled: true,
   shell_lighting_overrides: {},
   wall_climb_enabled: true,
+  window_sensing_enabled: true,
+  auto_window_visits: true,
   ceiling_walk_enabled: true,
+  auto_item_spawns_enabled: true,
+  item_spawn_interval_sec: 3600,
   sensory_permissions_config: null,
   governor_config: null
 };
@@ -95,7 +148,7 @@ function loadSettings() {
     if (fs.existsSync(settingsPath)) {
       const data = fs.readFileSync(settingsPath, 'utf8');
       const parsed = JSON.parse(data);
-      const { settings, migrated } = migrateShellUiRigV2Settings(parsed);
+      const { settings, migrated } = migrateShellUiRigV2Settings(roster.readSettings(parsed));
       cachedSettings = settings;
       if (migrated) {
         try {
@@ -107,7 +160,9 @@ function loadSettings() {
   } catch (err) {
     console.error('Error reading desktop_settings.json:', err);
   }
-  cachedSettings = { ...DEFAULT_SETTINGS };
+  // Preview the starter crew only on a fresh profile. Deploy still needs
+  // an explicit click and an existing profile retains its single/swarm choice.
+  cachedSettings = { ...DEFAULT_SETTINGS, swarm_mode_enabled: Object.values(roster.starters).every(installedStarter) };
   return { ...cachedSettings };
 }
 
@@ -119,11 +174,29 @@ try {
   }
 } catch (_) {}
 
+const THEME_WINDOW_BG = {
+  GOOGLE_LIGHT: '#EFF3FA',
+  GOOGLE_DARK: '#151D31',
+  NEON: '#13182D',
+  CATPPUCCIN: '#1E1E2E',
+  DARK_GLASS: '#131F37',
+  PORCELAIN: '#F8F9FB',
+  CATPPUCCIN_DUSK: '#161620'
+};
+
+function getWindowBackgroundColor(theme) {
+  return THEME_WINDOW_BG[theme] || THEME_WINDOW_BG.GOOGLE_LIGHT;
+}
+
 function saveSettings(newSettings) {
   try {
     const cur = loadSettings();
     const merged = { ...cur, ...newSettings };
     cachedSettings = merged;
+    if (cur.window_sensing_enabled !== merged.window_sensing_enabled) resetWindowTracking();
+    if (process.platform === 'darwin' && newSettings && newSettings.theme && mainWindow && !mainWindow.isDestroyed() && typeof mainWindow.setBackgroundColor === 'function') {
+      mainWindow.setBackgroundColor(getWindowBackgroundColor(merged.theme));
+    }
     const dir = path.dirname(settingsPath);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
@@ -150,30 +223,66 @@ function loadAppIcon() {
   return null;
 }
 
-function loadTrayIcon() {
+const trayIconCache = { empty: null, deployed: null };
+
+function loadTrayIcon(isDeployed = false) {
+  const key = isDeployed ? 'deployed' : 'empty';
+  if (trayIconCache[key] && !trayIconCache[key].isEmpty()) {
+    return trayIconCache[key];
+  }
+  const stem = isDeployed ? 'tray-deployed' : 'tray-empty';
+  const p1x = path.join(__dirname, 'assets', `${stem}.png`);
+  const p2x = path.join(__dirname, 'assets', `${stem}@2x.png`);
+  if (process.platform === 'darwin' && (fs.existsSync(p1x) || fs.existsSync(p2x))) {
+    try {
+      const trayImg = nativeImage.createEmpty();
+      if (fs.existsSync(p1x)) {
+        trayImg.addRepresentation({
+          scaleFactor: 1.0,
+          width: 18,
+          height: 18,
+          buffer: fs.readFileSync(p1x)
+        });
+      }
+      if (fs.existsSync(p2x)) {
+        trayImg.addRepresentation({
+          scaleFactor: 2.0,
+          width: 36,
+          height: 36,
+          buffer: fs.readFileSync(p2x)
+        });
+      }
+      if (!trayImg.isEmpty()) {
+        if (typeof trayImg.setTemplateImage === 'function') {
+          trayImg.setTemplateImage(true);
+        }
+        trayIconCache[key] = trayImg;
+        return trayImg;
+      }
+    } catch (_) {}
+  }
+
   let baseIcon = loadAppIcon();
   if (!baseIcon || baseIcon.isEmpty()) {
     baseIcon = nativeImage.createFromBuffer(Buffer.alloc(16 * 16 * 4, 128), { width: 16, height: 16 });
   }
-  if (process.platform === 'darwin') {
-    try {
-      const trayImg = nativeImage.createEmpty();
-      trayImg.addRepresentation({
-        scaleFactor: 1.0,
-        width: 18,
-        height: 18,
-        buffer: baseIcon.resize({ width: 18, height: 18, quality: 'best' }).toPNG()
-      });
-      trayImg.addRepresentation({
-        scaleFactor: 2.0,
-        width: 36,
-        height: 36,
-        buffer: baseIcon.resize({ width: 36, height: 36, quality: 'best' }).toPNG()
-      });
-      if (!trayImg.isEmpty()) return trayImg;
-    } catch (_) {}
-  }
+  trayIconCache[key] = baseIcon;
   return baseIcon;
+}
+
+function updateTrayIcon() {
+  if (!tray || (typeof tray.isDestroyed === 'function' && tray.isDestroyed())) return;
+  try {
+    const isDeployed = deployedShells.size > 0;
+    tray.setImage(loadTrayIcon(isDeployed));
+    tray.setToolTip(
+      isDeployed
+        ? `GhostShell-OSS (${deployedShells.size} deployed)`
+        : 'GhostShell-OSS (Standby)'
+    );
+  } catch (err) {
+    console.warn('[GhostShell Electron] Could not update tray icon:', err);
+  }
 }
 
 function createMainWindow() {
@@ -187,6 +296,7 @@ function createMainWindow() {
   const winH = Math.max(520, Math.min(screenH, initialSettings.window_height || 780));
   const appIcon = loadAppIcon();
   const icoPath = path.join(__dirname, 'assets', 'ghostshell.ico');
+  const isMac = process.platform === 'darwin';
 
   mainWindow = new BrowserWindow({
     title: 'GhostShell',
@@ -197,10 +307,11 @@ function createMainWindow() {
     x: wa.x + Math.round((screenW - winW) / 2),
     y: wa.y + Math.round((screenH - winH) / 2),
     frame: false,
-    transparent: true,
+    transparent: !isMac,
+    roundedCorners: true,
     hasShadow: true,
     resizable: true,
-    backgroundColor: '#00000000',
+    backgroundColor: isMac ? getWindowBackgroundColor(initialSettings.theme) : '#00000000',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -1123,8 +1234,10 @@ function createMainWindow() {
       setTimeout(() => {
         app.exit(0);
       }, 800);
+    } else if (process.argv.some(arg => arg.startsWith('--loom-deploy='))) {
+      deployFromCommandLine(process.argv);
     } else if (process.argv.includes('--deploy')) {
-      const activeId = initialSettings.active_shell_id || 'ghostshell_shimeji';
+      const activeId = initialSettings.active_shell_id || DEFAULT_SETTINGS.active_shell_id;
       console.log(`[GhostShell Electron] Auto-deploying shell on launch: ${activeId}`);
       deployedShells.add(activeId);
       createOverlayWindow();
@@ -1137,25 +1250,147 @@ function createMainWindow() {
 }
 
 let taskbarTrackerProc = null;
+let macWindowTrackerTimer = null;
+let latestMacWindowsFetchedAtMs = 0;
 let cachedTaskbarInfo = null;
 let latestDesktopWindows = [];
 let cachedWindowsSignature = '';
 
+const MAC_WINDOW_JXA_SCRIPT = [
+  'ObjC.import("CoreGraphics");',
+  'ObjC.import("AppKit");',
+  'var ws = $.NSWorkspace.sharedWorkspace;',
+  'var front = ws.frontmostApplication;',
+  'var frontPid = front ? Number(front.processIdentifier) : -1;',
+  'var raw = $.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, $.kCGNullWindowID);',
+  'var list = ObjC.deepUnwrap(ObjC.castRefToObject(raw)) || [];',
+  'var wins = [];',
+  'for (var i = 0; i < list.length && wins.length < 12; i++) {',
+  '  var w = list[i];',
+  '  if (!w || Number(w.kCGWindowLayer) !== 0) continue;',
+  '  var owner = String(w.kCGWindowOwnerName || "");',
+  '  var name = String(w.kCGWindowName || "");',
+  '  var b = w.kCGWindowBounds || {};',
+  '  var ww = Math.round(Number(b.Width || 0));',
+  '  var hh = Math.round(Number(b.Height || 0));',
+  '  if (ww < 160 || hh < 100) continue;',
+  '  if (owner === "Window Server" || owner === "Dock" || owner === "Control Center") continue;',
+  '  var title = name ? (owner && name.indexOf(owner) === -1 ? owner + " - " + name : name) : owner;',
+  '  if (!title || /GhostShell/i.test(owner) || Number(w.kCGWindowOwnerPID) === ' + process.pid + ') continue;',
+  '  wins.push({',
+  '    hwnd: Number(w.kCGWindowNumber || 0),',
+  '    title: title.slice(0, 80),',
+  '    owner: owner,',
+  '    x: Math.round(Number(b.X || 0)),',
+  '    y: Math.round(Number(b.Y || 0)),',
+  '    width: ww,',
+  '    height: hh,',
+  '    topLedgeY: Math.round(Number(b.Y || 0)),',
+  '    leftEdgeX: Math.round(Number(b.X || 0)),',
+  '    rightEdgeX: Math.round(Number(b.X || 0)) + ww,',
+  '    isForeground: Number(w.kCGWindowOwnerPID) === frontPid,',
+  '    zIndex: wins.length',
+  '  });',
+  '}',
+  // osascript returns the final expression on stdout. console.log uses stderr.
+  'JSON.stringify(wins);'
+].join('\n');
+
+let windowTrackingGeneration = 0;
+let pendingWindowQuery = null;
+const trackerScript = path.join(__dirname, '..', 'tools', 'taskbar_tracker.py');
+
+function canTrackWindows() {
+  return !mainPermissionGate.privacyShieldPaused && cachedSettings?.window_sensing_enabled !== false;
+}
+
+function publishWindows(windows) {
+  latestDesktopWindows = windows;
+  const bounds = motionBounds(windows);
+  const signature = JSON.stringify(bounds);
+  if (signature === cachedWindowsSignature) return;
+  cachedWindowsSignature = signature;
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.webContents.send('overlay-message', { type: 'desktop-windows-updated', windows: bounds });
+  }
+}
+
+function resetWindowTracking() {
+  stopTaskbarTracker();
+  latestMacWindowsFetchedAtMs = 0;
+  publishWindows([]);
+  if (overlayWindow && !overlayWindow.isDestroyed()) startTaskbarTracker();
+}
+
+// One-shot queries are shared by concurrent visits. Ignore late replies after
+// the shutter closes, even if it was opened again before a helper returned.
+function readWindowList() {
+  if (pendingWindowQuery) return pendingWindowQuery;
+  const mac = process.platform === 'darwin';
+  if (isTestRun || (!mac && (process.platform !== 'win32' || !fs.existsSync(trackerScript)))) return Promise.resolve([]);
+  const generation = windowTrackingGeneration;
+  const args = mac ? ['-l', 'JavaScript', '-e', MAC_WINDOW_JXA_SCRIPT] : [trackerScript, '--once', '--physical-windows'];
+  pendingWindowQuery = new Promise(resolve => {
+    execFile(mac ? 'osascript' : 'python', args, { windowsHide: true, timeout: 1800 }, (error, stdout) => {
+      if (generation !== windowTrackingGeneration || error) return resolve([]);
+      try {
+        const parsed = JSON.parse(String(stdout).trim());
+        resolve(desktopWindows(mac ? parsed : parsed.windows, screen));
+      } catch (_) { resolve([]); }
+    });
+  }).finally(() => {
+    if (generation === windowTrackingGeneration) pendingWindowQuery = null;
+  });
+  return pendingWindowQuery;
+}
+
+async function refreshWindowList() {
+  if (!canTrackWindows()) return [];
+  const generation = windowTrackingGeneration;
+  const windows = await readWindowList();
+  if (generation !== windowTrackingGeneration || !canTrackWindows()) return [];
+  latestMacWindowsFetchedAtMs = Date.now();
+  publishWindows(windows);
+  return windows;
+}
+
+function queryMacDesktopWindows(force = false) {
+  if (!canTrackWindows()) return Promise.resolve([]);
+  if (process.platform !== 'darwin' || isTestRun || (!force && Date.now() - latestMacWindowsFetchedAtMs < 1800)) {
+    return Promise.resolve(latestDesktopWindows);
+  }
+  return refreshWindowList();
+}
+
 function startTaskbarTracker() {
+  if (process.platform === 'darwin') {
+    if (macWindowTrackerTimer || isTestRun || !canTrackWindows()) return;
+    queryMacDesktopWindows(true).catch(() => {});
+    macWindowTrackerTimer = setInterval(() => {
+      if (overlayWindow && !overlayWindow.isDestroyed() && deployedShells.size > 0) {
+        queryMacDesktopWindows(false).catch(() => {});
+      }
+    }, 3500);
+    if (macWindowTrackerTimer && typeof macWindowTrackerTimer.unref === 'function') {
+      macWindowTrackerTimer.unref();
+    }
+    return;
+  }
   if (process.platform !== 'win32') return;
   if (taskbarTrackerProc) return;
 
-  const trackerScript = path.join(__dirname, '..', 'tools', 'taskbar_tracker.py');
   if (!fs.existsSync(trackerScript)) return;
 
   try {
-    taskbarTrackerProc = spawn('python', [trackerScript], {
+    const args = [trackerScript, canTrackWindows() ? '--physical-windows' : '--taskbar-only'];
+    const tracker = taskbarTrackerProc = spawn('python', args, {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'ignore']
     });
 
     let buffer = '';
-    taskbarTrackerProc.stdout.on('data', (chunk) => {
+    tracker.stdout.on('data', (chunk) => {
+      if (tracker !== taskbarTrackerProc) return;
       buffer += chunk.toString();
       const lines = buffer.split('\n');
       buffer = lines.pop();
@@ -1166,40 +1401,28 @@ function startTaskbarTracker() {
         try {
           const parsed = JSON.parse(trimmed);
           if (parsed && parsed.type === 'taskbar-update') {
-            if (parsed.hasTray !== false) {
-              cachedTaskbarInfo = parsed;
+            const { windows, ...taskbar } = parsed;
+            if (taskbar.hasTray !== false) {
+              cachedTaskbarInfo = taskbar;
               if (overlayWindow && !overlayWindow.isDestroyed()) {
-                overlayWindow.webContents.send('overlay-message', {
-                  type: 'taskbar-update',
-                  taskbar: parsed
-                });
+                overlayWindow.webContents.send('overlay-message', { type: 'taskbar-update', taskbar });
               }
             }
-            if (Array.isArray(parsed.windows)) {
-              latestDesktopWindows = parsed.windows;
-              const winSig = JSON.stringify(latestDesktopWindows);
-              if (winSig !== cachedWindowsSignature) {
-                cachedWindowsSignature = winSig;
-                if (overlayWindow && !overlayWindow.isDestroyed()) {
-                  overlayWindow.webContents.send('overlay-message', {
-                    type: 'desktop-windows-updated',
-                    windows: latestDesktopWindows
-                  });
-                }
-              }
-            }
+            if (canTrackWindows() && Array.isArray(windows)) publishWindows(desktopWindows(windows, screen));
           }
         } catch (e) {}
       }
     });
 
-    taskbarTrackerProc.on('exit', () => {
+    const onStop = () => {
+      if (tracker !== taskbarTrackerProc) return;
       taskbarTrackerProc = null;
-    });
-
-    taskbarTrackerProc.on('error', (err) => {
+      publishWindows([]);
+    };
+    tracker.on('exit', onStop);
+    tracker.on('error', err => {
       console.warn('[GhostShell] Taskbar tracker process error:', err.message);
-      taskbarTrackerProc = null;
+      onStop();
     });
   } catch (err) {
     console.warn('[GhostShell] Failed to spawn taskbar tracker:', err.message);
@@ -1207,6 +1430,12 @@ function startTaskbarTracker() {
 }
 
 function stopTaskbarTracker() {
+  windowTrackingGeneration++;
+  pendingWindowQuery = null;
+  if (macWindowTrackerTimer) {
+    clearInterval(macWindowTrackerTimer);
+    macWindowTrackerTimer = null;
+  }
   if (taskbarTrackerProc) {
     try {
       taskbarTrackerProc.kill();
@@ -1304,6 +1533,7 @@ function createOverlayWindow() {
   startTaskbarTracker();
 
   overlayWindow.webContents.on('did-finish-load', () => {
+    keyActivity.update(loadSettings().type_along === true && !isTestRun);
     const freshTopology = getCurrentDisplayTopology();
     overlayWindow.webContents.send('overlay-message', {
       type: 'display-topology-updated',
@@ -1313,10 +1543,10 @@ function createOverlayWindow() {
       type: 'sync-deployed-shells',
       deployedShells: Array.from(deployedShells)
     });
-    if (latestDesktopWindows.length > 0) {
+    if (canTrackWindows() && latestDesktopWindows.length > 0) {
       overlayWindow.webContents.send('overlay-message', {
         type: 'desktop-windows-updated',
-        windows: latestDesktopWindows
+        windows: motionBounds(latestDesktopWindows)
       });
     }
     if (cachedTaskbarInfo) {
@@ -1343,8 +1573,10 @@ function createOverlayWindow() {
   });
 
   overlayWindow.on('closed', () => {
+    keyActivity.update(false);
     overlayWindow = null;
     deployedShells.clear();
+    updateTrayIcon();
     stopTaskbarTracker();
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('dashboard-message', { type: 'overlay-closed' });
@@ -1382,8 +1614,19 @@ function showAndFocusDashboard(targetTab = null) {
 }
 
 function deployTopSwarmFromMenu() {
-  const top3 = ['ghostshell_shimeji', 'kaori_shimeji', 'toko_shimeji'];
+  const library = require('./renderer/js/shell_library.js');
+  const companions = require('./renderer/js/data.js').ALL_COMPANIONS;
+  const available = new Set(listAvailableCharacterDirs());
+  // The main process has no renderer catalog. Include installed modular IDs
+  // even when the built-in companion list does not contain them.
+  const ranked = companions.filter(c => available.has(library.id(c))).sort(library.compare).map(c => c.id);
+  const installed = new Set(ranked);
+  for (const id of [...roster.releaseIds, ...Object.values(roster.starters)]) {
+    if (installedStarter(id)) installed.add(id);
+  }
+  const top3 = roster.starterSwarm(installed, ranked);
   top3.forEach(id => deployedShells.add(id));
+  updateTrayIcon();
   createOverlayWindow();
   if (overlayWindow && !overlayWindow.isDestroyed()) {
     if (process.platform === 'darwin') {
@@ -1406,6 +1649,7 @@ function deployTopSwarmFromMenu() {
 
 function recallAllFromMenu() {
   deployedShells.clear();
+  updateTrayIcon();
   if (overlayWindow && !overlayWindow.isDestroyed()) {
     overlayWindow.webContents.send('overlay-message', {
       type: 'sync-deployed-shells',
@@ -1519,10 +1763,11 @@ function createMacApplicationMenu() {
 
 function createTray() {
   try {
-    const trayIcon = loadTrayIcon();
+    const isDeployed = deployedShells.size > 0;
+    const trayIcon = loadTrayIcon(isDeployed);
 
     tray = new Tray(trayIcon);
-    tray.setToolTip('GhostShell-OSS');
+    updateTrayIcon();
 
     const contextMenu = Menu.buildFromTemplate([
       {
@@ -1597,7 +1842,7 @@ function listAvailableCharacterDirs() {
       }
     } catch (_) { /* Ignore FS lookup errors */ }
   }
-  return Array.from(dirs);
+  return Array.from(dirs).filter(id => roster.resolve(id) === id);
 }
 
 function listPackSubdirs(rootDir) {
@@ -1611,7 +1856,7 @@ function listPackSubdirs(rootDir) {
       }
     }
   } catch (_) {}
-  return Array.from(dirs).sort();
+  return Array.from(dirs).filter(id => roster.resolve(id) === id).sort();
 }
 
 function listStrictlyInstalledPackDirs() {
@@ -1666,7 +1911,15 @@ function inspectPackCapabilities(packDir) {
       stripFrames = Math.round(dims.width / dims.height);
     }
   }
+  const { readPackManifest, readPackClips, readPackMotion } = require('./pack_clips.js');
+  const manifest = readPackManifest(packDir);
+  const clips = hasIdleStrip ? null : readPackClips(packDir, manifest);
   return {
+    clips,
+    motion: readPackMotion(packDir, manifest, clips),
+    generation: manifest.generation,
+    packAuthor: manifest.author,
+    packDate: manifest.date,
     hasShime1: fs.existsSync(path.join(packDir, 'shime1.png')),
     hasIdleStrip,
     hasWalkStrip,
@@ -1701,7 +1954,7 @@ function readModularStoreRegistry() {
     }
   }
 
-  const shells = Array.isArray(reg.shells) ? [...reg.shells] : [];
+  const shells = Array.isArray(reg.shells) ? reg.shells.filter(s => s && roster.resolve(s.slug) === s.slug) : [];
   const seenSlugs = new Set(shells.map(s => String(s && s.slug || '').trim().toLowerCase()).filter(Boolean));
 
   for (const baseDir of [
@@ -1713,7 +1966,7 @@ function readModularStoreRegistry() {
       for (const entry of fs.readdirSync(baseDir, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;
         const slug = entry.name.toLowerCase();
-        if (seenSlugs.has(slug)) continue;
+        if (seenSlugs.has(slug) || roster.resolve(slug) !== slug) continue;
         const packDir = path.join(baseDir, entry.name);
         const manifestPath = path.join(packDir, 'manifest.json');
         const hasIdle = fs.existsSync(path.join(packDir, 'idle.gif'));
@@ -1809,9 +2062,6 @@ ipcMain.handle('list-shell-modules', async (event) => {
 
 ipcMain.handle('install-shell-module', async (event, slugArg) => {
   validateSenderFrame(event);
-  const crypto = require('crypto');
-  const os = require('os');
-  const { execFile } = require('child_process');
   const rawSlug = typeof slugArg === 'object' && slugArg ? slugArg.slug : slugArg;
   const slug = String(rawSlug || '').trim().toLowerCase();
   if (!/^[a-z0-9_]+$/.test(slug)) {
@@ -1825,58 +2075,8 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
     return { success: false, error: `Unknown modular shell pack: ${slug}` };
   }
 
-  const destDir = path.join(repoRoot, 'packs', 'installed', slug);
-  const siblingZip = path.join(repoRoot, '..', 'GhostShell-shell-packs', 'zips', `${slug}.zip`);
-  let tempZip = null;
   try {
-    let zipSourcePath = null;
-    if (fs.existsSync(siblingZip)) {
-      zipSourcePath = siblingZip;
-    } else if (entry.downloadUrl) {
-      const resp = await fetch(entry.downloadUrl);
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status} downloading pack ${slug}`);
-      }
-      const arrBuf = await resp.arrayBuffer();
-      tempZip = path.join(os.tmpdir(), `ghostshell-pack-${slug}-${Date.now()}.zip`);
-      fs.writeFileSync(tempZip, Buffer.from(arrBuf));
-      zipSourcePath = tempZip;
-    } else {
-      throw new Error(`Pack archive not found locally or remotely for ${slug}`);
-    }
-
-    if (entry.sha256) {
-      const actualHash = crypto.createHash('sha256').update(fs.readFileSync(zipSourcePath)).digest('hex');
-      if (actualHash.toLowerCase() !== String(entry.sha256).toLowerCase()) {
-        throw new Error(`SHA-256 verification failed for ${slug}`);
-      }
-    }
-
-    if (fs.existsSync(destDir)) {
-      fs.rmSync(destDir, { recursive: true, force: true });
-    }
-    fs.mkdirSync(destDir, { recursive: true });
-
-    const extractScript = [
-      'import os, sys, zipfile',
-      'zp, dd = sys.argv[1], os.path.realpath(sys.argv[2])',
-      'os.makedirs(dd, exist_ok=True)',
-      'with zipfile.ZipFile(zp, "r") as zf:',
-      '  for m in zf.infolist():',
-      '    if m.is_dir(): continue',
-      '    out = os.path.realpath(os.path.join(dd, m.filename))',
-      '    if not out.startswith(dd + os.sep): raise RuntimeError("Unsafe zip path")',
-      '    os.makedirs(os.path.dirname(out), exist_ok=True)',
-      '    with zf.open(m, "r") as s, open(out, "wb") as d: d.write(s.read())'
-    ].join('\n');
-
-    await new Promise((resolve, reject) => {
-      const pyBin = process.platform === 'win32' ? 'python' : 'python3';
-      execFile(pyBin, ['-c', extractScript, zipSourcePath, destDir], { windowsHide: true }, (err, _so, se) => {
-        if (err) reject(new Error(se || err.message));
-        else resolve();
-      });
-    });
+    await require('../shared/shelldex.cjs').install(repoRoot, slug);
 
     const installedPackDirs = listInstalledPackDirs();
     const localImportedPackDirs = listLocalImportedPackDirs();
@@ -1909,10 +2109,6 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
     };
   } catch (err) {
     return { success: false, ok: false, slug, error: err.message };
-  } finally {
-    if (tempZip && fs.existsSync(tempZip)) {
-      try { fs.unlinkSync(tempZip); } catch (_) {}
-    }
   }
 });
 
@@ -2021,29 +2217,13 @@ ipcMain.handle('get-display-topology', async (event) => {
 
 ipcMain.handle('get-desktop-windows', async (event) => {
   validateSenderFrame(event);
-  if (latestDesktopWindows.length === 0 && process.platform === 'win32') {
-    const trackerScript = path.join(__dirname, '..', 'tools', 'taskbar_tracker.py');
-    if (fs.existsSync(trackerScript)) {
-      await new Promise((resolve) => {
-        try {
-          const { execFile } = require('child_process');
-          execFile('python', [trackerScript, '--once'], { windowsHide: true, timeout: 1800 }, (_err, stdout) => {
-            try {
-              const parsed = JSON.parse(String(stdout || '').trim());
-              if (parsed && Array.isArray(parsed.windows)) {
-                latestDesktopWindows = parsed.windows;
-              }
-            } catch (_) {}
-            resolve();
-          });
-        } catch (_) {
-          resolve();
-        }
-      });
-    }
+  if (!canTrackWindows()) return { success: false, windows: [], activeWindow: null };
+  if (process.platform === 'darwin' || (process.platform === 'win32' && !taskbarTrackerProc)) {
+    await refreshWindowList();
   }
-  const activeWindow = latestDesktopWindows.find(w => w.isForeground) || latestDesktopWindows[0] || null;
-  return { success: true, windows: latestDesktopWindows, activeWindow };
+  const windows = canTrackWindows() ? motionBounds(latestDesktopWindows) : [];
+  const activeWindow = windows.find(w => w.isForeground) || windows[0] || null;
+  return { success: true, windows, activeWindow };
 });
 
 ipcMain.on('window-close', (event) => {
@@ -2077,6 +2257,7 @@ ipcMain.on('broadcast-to-dashboard', (event, data) => {
     if (deployedShells.has(data.fromShellId)) {
       deployedShells.delete(data.fromShellId);
       deployedShells.add(data.toShellId);
+      updateTrayIcon();
     }
     if (data.wasActive) {
       saveSettings({ active_shell_id: data.toShellId });
@@ -2092,6 +2273,24 @@ ipcMain.on('broadcast-to-dashboard', (event, data) => {
   }
 });
 
+// Serialize grants here so the dashboard and overlay cannot double-count
+// a shared event or overwrite the other shell's progress.
+ipcMain.on('shell-activity', (event, activity) => {
+  if (!isTrustedSenderFrame(event)) return;
+  const settings = loadSettings();
+  const grant = ShellGrowth.grant(settings, activity);
+  if (!grant) return;
+  const shell_growth = { ...settings.shell_growth, [grant.id]: grant.entry };
+  if (!saveSettings({ shell_growth }).success) {
+    cachedSettings = settings;
+    return;
+  }
+  for (const [win, channel] of [[mainWindow, 'dashboard-message'], [overlayWindow, 'overlay-message']]) {
+    if (!win || win.isDestroyed()) continue;
+    win.webContents.send(channel, { type: 'shell-growth', grant, feedback: win.webContents === event.sender });
+  }
+});
+
 ipcMain.handle('get-settings', async (event) => {
   validateSenderFrame(event);
   return loadSettings();
@@ -2099,7 +2298,26 @@ ipcMain.handle('get-settings', async (event) => {
 
 ipcMain.handle('save-settings', async (event, settings) => {
   validateSenderFrame(event);
+  // A settings form can still hold an older snapshot of the host-owned ledger.
+  if (settings && Object.hasOwn(settings, 'shell_growth')) delete settings.shell_growth;
+  const patch = settings?.shell_scale_overrides;
+  if (patch) {
+    const cur = loadSettings();
+    const sizes = new ShellSizes(cur.scale, cur.shell_scale_overrides);
+    sizes.merge(patch);
+    const saved = saveSettings({ ...settings, shell_scale_overrides: sizes.overrides });
+    if (!saved.success) return saved;
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents !== event.sender) {
+      mainWindow.webContents.send('dashboard-message', { type: 'shell-sizes', patch });
+    }
+    if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.webContents !== event.sender) {
+      overlayWindow.webContents.send('overlay-message', { type: 'settings-updated', settings });
+    }
+    return saved;
+  }
   const res = saveSettings(settings);
+  if (res.success && settings.type_along !== undefined) keyActivity.update(
+    settings.type_along === true && !!overlayWindow && !overlayWindow.isDestroyed() && !isTestRun);
   // Propagate to overlay if active
   if (overlayWindow && !overlayWindow.isDestroyed()) {
     overlayWindow.webContents.send('overlay-message', { type: 'settings-updated', settings });
@@ -2112,16 +2330,83 @@ ipcMain.handle('get-deployed-shells', async (event) => {
   return Array.from(deployedShells);
 });
 
+// Only the dashboard can submit artwork. The renderer never supplies a path,
+// a pack manifest or the bytes written at the final approval step.
+const loom = require('./shell_loom');
+const loomDrafts = new WeakMap();
+ipcMain.handle('loom-preview', async (event, action, input) => {
+  validateSenderFrame(event);
+  if (event.sender !== mainWindow?.webContents || !loom.keys.includes(action)) throw Error('Invalid preview request.');
+  const draft = loomDrafts.get(event.sender) || {};
+  if (draft.busy) throw Error('Wait for the current preview.');
+  loomDrafts.set(event.sender, draft);
+  draft.busy = true;
+  try {
+    const bytes = input === 'sample'
+      ? loom.readSource(path.join(__dirname, '..', 'assets', 'characters', 'ghostshell'), action)
+      : input instanceof Uint8Array && input.byteLength <= loom.plan.limit ? Buffer.from(input) : null;
+    const result = await loom.render(action, bytes);
+    const token = require('node:crypto').randomUUID();
+    draft[action] = { ...result, token };
+    return { token, frames: result.frames, src: 'data:image/gif;base64,' + result.gif.toString('base64') };
+  } catch (error) {
+    return { error: error.message };
+  } finally {
+    draft.busy = false;
+  }
+});
+
+ipcMain.handle('loom-create', (event, name, tokens) => {
+  validateSenderFrame(event);
+  if (event.sender !== mainWindow?.webContents) throw Error('Invalid creation request.');
+  const draft = loomDrafts.get(event.sender);
+  if (!draft || draft.busy || !loom.keys.every(key => draft[key] && draft[key].token === tokens?.[key])) {
+    return { error: 'Review each motion again before deploying.' };
+  }
+  try {
+    const shell = loom.install(name, draft);
+    loomDrafts.delete(event.sender);
+    return deployLocalShell(shell);
+  } catch (error) {
+    return { error: error.message };
+  }
+});
+
+function deployFromCommandLine(argv) {
+  const arg = argv.find(value => value.startsWith('--loom-deploy='));
+  if (!arg) return;
+  try {
+    deployLocalShell(loom.installed(arg.slice('--loom-deploy='.length)));
+  } catch (error) {
+    console.warn('[ShellLoom]', error.message);
+  }
+}
+
+function deployLocalShell({slug, name, target}) {
+  const id = slug + '_shimeji';
+  return deployShell(id, {
+    id, slug, name, shortName: name, category: 'BYO Pack', installed: true,
+    packSource: 'local_imported', assetBasePath: '../../packs/local_imported/' + slug,
+    capabilities: inspectPackCapabilities(target)
+  });
+}
+
 ipcMain.handle('deploy-shell', async (event, shellId) => {
   validateSenderFrame(event);
+  return deployShell(shellId);
+});
+
+function deployShell(shellId, localPack) {
   console.log(`[GhostShell Electron] Deploying shell: ${shellId}`);
   deployedShells.add(shellId);
+  updateTrayIcon();
   createOverlayWindow();
 
   if (overlayWindow && !overlayWindow.isDestroyed()) {
     overlayWindow.show();
     overlayWindow.webContents.send('overlay-message', {
       type: 'deploy-shell',
+      localPack,
       shellId,
       deployedShells: Array.from(deployedShells)
     });
@@ -2130,6 +2415,7 @@ ipcMain.handle('deploy-shell', async (event, shellId) => {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('dashboard-message', {
       type: 'shell-deployed',
+      localPack,
       shellId,
       deployed: true,
       deployedShells: Array.from(deployedShells)
@@ -2137,12 +2423,13 @@ ipcMain.handle('deploy-shell', async (event, shellId) => {
   }
 
   return { deployed: true, shellId, deployedShells: Array.from(deployedShells) };
-});
+}
 
 ipcMain.handle('recall-shell', async (event, shellId) => {
   validateSenderFrame(event);
   console.log(`[GhostShell Electron] Recalling shell: ${shellId}`);
   deployedShells.delete(shellId);
+  updateTrayIcon();
 
   if (overlayWindow && !overlayWindow.isDestroyed()) {
     overlayWindow.webContents.send('overlay-message', {
@@ -2183,22 +2470,28 @@ ipcMain.handle('trigger-action', async (event, { shellId, action, options }) => 
 
 ipcMain.handle('sensory-get-permissions', async (event) => {
   validateSenderFrame(event);
-  return mainPermissionGate.toPersistedObject();
+  return mainPermissionGate.getSnapshot();
 });
 
 ipcMain.handle('sensory-set-permission', async (event, { modalityId, state } = {}) => {
   validateSenderFrame(event);
   try {
+    if (['screenshot', 'video', 'liveshare'].includes(modalityId) && ['GRANTED', 'SESSION_ONLY'].includes(state)
+        && !mainPermissionGate.privacyShieldPaused && !await mediaAccess.screen({
+          interactive: true, detail: 'Allow the companion to observe your display while this channel is enabled?'
+        })) {
+      return { success: false, error: 'Screen access was not granted.', config: mainPermissionGate.getSnapshot() };
+    }
     const updated = mainPermissionGate.setPermission(modalityId, state);
     const persisted = mainPermissionGate.toPersistedObject();
     saveSettings({ sensory_permissions_config: persisted });
     if (overlayWindow && !overlayWindow.isDestroyed()) {
-      overlayWindow.webContents.send('overlay-message', { type: 'sensory-permissions-updated', config: persisted });
+      overlayWindow.webContents.send('overlay-message', { type: 'sensory-permissions-updated', config: mainPermissionGate.getSnapshot() });
     }
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('dashboard-message', { type: 'sensory-permissions-updated', config: persisted });
+      mainWindow.webContents.send('dashboard-message', { type: 'sensory-permissions-updated', config: mainPermissionGate.getSnapshot() });
     }
-    return { success: true, modalityId, state: updated, config: persisted };
+    return { success: true, modalityId, state: updated, config: mainPermissionGate.getSnapshot() };
   } catch (err) {
     return { success: false, errorCode: err.code || 'PERMISSION_ERROR', error: err.message };
   }
@@ -2207,21 +2500,22 @@ ipcMain.handle('sensory-set-permission', async (event, { modalityId, state } = {
 ipcMain.handle('sensory-set-privacy-shield', async (event, { paused } = {}) => {
   validateSenderFrame(event);
   const next = mainPermissionGate.setPrivacyShieldPaused(Boolean(paused));
+  resetWindowTracking();
   const persisted = mainPermissionGate.toPersistedObject();
   saveSettings({ sensory_permissions_config: persisted });
   if (overlayWindow && !overlayWindow.isDestroyed()) {
-    overlayWindow.webContents.send('overlay-message', { type: 'sensory-permissions-updated', config: persisted });
+    overlayWindow.webContents.send('overlay-message', { type: 'sensory-permissions-updated', config: mainPermissionGate.getSnapshot() });
   }
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('dashboard-message', { type: 'sensory-permissions-updated', config: persisted });
+    mainWindow.webContents.send('dashboard-message', { type: 'sensory-permissions-updated', config: mainPermissionGate.getSnapshot() });
   }
-  return { success: true, privacyShieldPaused: next, config: persisted };
+  return { success: true, privacyShieldPaused: next, config: mainPermissionGate.getSnapshot() };
 });
 
 ipcMain.handle('capture-screen-thumbnail', async (event, options = {}) => {
   validateSenderFrame(event);
   try {
-    const modalityId = (options && options.modalityId) || 'screenshot';
+    const modalityId = options?.surfaceScan ? 'screenshot' : (options?.modalityId || 'screenshot');
     const activeWindowTitle = (options && options.activeWindowTitle) || '';
     const verdict = mainPermissionGate.evaluateAccess(modalityId, {
       activeWindowTitle,
@@ -2235,13 +2529,24 @@ ipcMain.handle('capture-screen-thumbnail', async (event, options = {}) => {
       };
     }
 
-    const maxWidth = (options && options.maxWidth) || 1024;
-    const maxHeight = (options && options.maxHeight) || 576;
+    if (options.surfaceScan && !canTrackWindows()) {
+      return { success: false, error: 'Turn on Window sensing in Settings → General to scan for ledges.' };
+    }
+    if (process.platform === 'darwin') await queryMacDesktopWindows(Boolean(options.surfaceScan));
+
+    const maxEdge = Number(options && options.maxEdge) || 0;
+    const maxWidth = (options && options.maxWidth) || (maxEdge > 0 ? maxEdge : 1024);
+    const maxHeight = (options && options.maxHeight) || (maxEdge > 0 ? Math.round(maxEdge * 9 / 16) : 576);
     const quality = (options && options.quality) || 72;
 
-    const windows = Array.isArray(latestDesktopWindows) ? latestDesktopWindows : [];
-    const activeWindow = windows.find(w => w && w.isForeground) || windows[0] || null;
-    const foregroundTitle = activeWindowTitle || (activeWindow && activeWindow.title) || '';
+    // Keep sensitive-window redaction for separately requested captures even
+    // when motion tracking is off. Never publish or cache that one-shot result.
+    const tracking = canTrackWindows();
+    const sourceWindows = tracking ? latestDesktopWindows : await readWindowList();
+    const foreground = sourceWindows.find(w => w.isForeground) || sourceWindows[0];
+    const windows = tracking ? sourceWindows : [];
+    const activeWindow = tracking ? foreground || null : null;
+    const foregroundTitle = activeWindowTitle || foreground?.title || '';
     if (foregroundTitle && mainPermissionGate.isWindowTitleSensitive(foregroundTitle) && !options.ignoreWindowRedaction) {
       return {
         success: false,
@@ -2250,43 +2555,176 @@ ipcMain.handle('capture-screen-thumbnail', async (event, options = {}) => {
       };
     }
 
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width: maxWidth, height: maxHeight }
+    if (options.surfaceScan && !windows.length) return { success: true, windows, panels: [] };
+    // Clip and Live Share ask once at session start, never once per frame.
+    const allowed = await mediaAccess.screen({
+      interactive: options.userInitiated === true,
+      confirmed: modalityId === 'liveshare' || modalityId === 'video',
+      detail: options.surfaceScan && process.platform === 'win32'
+        ? 'Inspect the current display locally to find panel edges. No image will be sent.' : undefined
     });
+    const screenAccessStatus = mediaAccess.status('screen');
+    if (!allowed) {
+      if (options.surfaceScan) return { success: true, windows, panels: [], boundsOnly: true, screenAccessStatus };
+      const mac = process.platform === 'darwin';
+      return {
+        success: false, screenAccessStatus, windows, activeWindow,
+        errorCode: mac ? 'MACOS_SCREEN_PERMISSION_REQUIRED' : 'SCREEN_PERMISSION_REQUIRED',
+        error: mac ? 'Allow Screen Recording in System Settings, then reopen GhostShell and retry.' : 'Screen capture cancelled.'
+      };
+    }
+    const current = mainPermissionGate.evaluateAccess(modalityId, { activeWindowTitle: foregroundTitle, userInitiated: options.userInitiated === true });
+    if (!current.allowed) return { success: false, errorCode: current.code, error: current.message };
+    let sources;
+    try {
+      sources = await desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: { width: maxWidth, height: maxHeight }
+      });
+    } catch (err) {
+      if (options.surfaceScan) return { success: true, windows, panels: [], boundsOnly: true };
+      throw err;
+    }
 
     if (sources && sources.length > 0) {
-      const thumb = sources[0].thumbnail;
-      const jpegBuffer = thumb.toJPEG(quality);
+      let selectedSource = sources[0];
+      try {
+        if (screen && typeof screen.getCursorScreenPoint === 'function' && typeof screen.getDisplayNearestPoint === 'function') {
+          const targetDisplay = options.surfaceScan && activeWindow
+            ? screen.getDisplayMatching(activeWindow)
+            : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+          if (targetDisplay && targetDisplay.id !== undefined) {
+            const matched = sources.find(s => String(s.display_id) === String(targetDisplay.id));
+            if (matched) selectedSource = matched;
+          }
+        }
+      } catch (_) {}
+
+      const thumb = selectedSource.thumbnail;
+      const thumbSize = thumb ? thumb.getSize() : { width: 0, height: 0 };
+      if (options.surfaceScan) {
+        // Analyze only on explicit request. Do not encode, store or send pixels to the renderer.
+        const display = screen.getAllDisplays().find(d => String(d.id) === String(selectedSource.display_id));
+        const eligible = display && activeWindow === windows[0] && thumb && !thumb.isEmpty();
+        const panels = eligible ? require('./window_panels.js').findPanelLedges(
+          thumb.toBitmap(), thumbSize.width, thumbSize.height, display.bounds, activeWindow
+        ) : [];
+        return { success: true, windows, panels, panelWindowId: activeWindow?.hwnd, boundsOnly: !eligible };
+      }
+      const jpegBuffer = (thumb && !thumb.isEmpty()) ? thumb.toJPEG(quality) : Buffer.alloc(0);
+      if (!jpegBuffer || jpegBuffer.length < 32 || thumbSize.width <= 0 || thumbSize.height <= 0) {
+        return {
+          success: false,
+          errorCode: process.platform === 'darwin' ? 'MACOS_SCREEN_PERMISSION_REQUIRED' : 'EMPTY_SCREEN_CAPTURE',
+          screenAccessStatus,
+          windows,
+          activeWindow,
+          error: process.platform === 'darwin'
+            ? 'Screen capture returned an empty frame. Grant Screen Recording permission in System Settings -> Privacy & Security -> Screen & System Audio Recording, then relaunch.'
+            : 'Screen capture returned an empty frame.'
+        };
+      }
       const base64Data = jpegBuffer.toString('base64');
       return {
         success: true,
         data: `data:image/jpeg;base64,${base64Data}`,
-        width: thumb.getSize().width,
-        height: thumb.getSize().height,
+        width: thumbSize.width,
+        height: thumbSize.height,
         bytes: jpegBuffer.length,
+        screenAccessStatus,
         windows,
         activeWindow,
         timestamp: Date.now()
       };
     }
-    return { success: false, error: 'No screen sources available' };
+    if (options.surfaceScan) return { success: true, windows, panels: [], boundsOnly: true };
+    return { success: false, error: 'No screen sources available', windows, activeWindow };
   } catch (err) {
     console.error('[GhostShell Electron] Error capturing screen thumbnail:', err);
     return { success: false, error: err.message };
   }
 });
 
-ipcMain.handle('send-chat-message', async (event, {
+let dictating = false;
+ipcMain.handle('start-dictation', async event => {
+  validateSenderFrame(event);
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const focused = () => win && !win.isDestroyed() && win.isFocused() && (win === overlayWindow || win === mainWindow);
+  if (!focused() || dictating) return false;
+  if (process.platform === 'darwin') {
+    // macOS Dictation handles its own authorization, audio and insertion.
+    Menu.sendActionToFirstResponder('startDictation:');
+    return true;
+  }
+  if (process.platform !== 'win32') return false;
+  dictating = true;
+  try {
+    if (!await mediaAccess.microphone('Windows Speech Recognition will listen for one phrase for up to 10 seconds and insert it in your draft.')) return false;
+    if (!focused()) return false;
+    // Local recognition only. The command is fixed and receives no renderer input.
+    const script = [
+      "$ErrorActionPreference = 'Stop'",
+      '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
+      'Add-Type -AssemblyName System.Speech',
+      '$engine = New-Object System.Speech.Recognition.SpeechRecognitionEngine',
+      'try {',
+      '  $engine.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar))',
+      '  $engine.SetInputToDefaultAudioDevice()',
+      '  $result = $engine.Recognize([TimeSpan]::FromSeconds(8))',
+      '  if ($result) { [Console]::Write($result.Text) }',
+      '} finally { $engine.Dispose() }'
+    ].join('\n');
+    const exe = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const text = await new Promise(resolve => {
+      execFile(exe, ['-NoProfile', '-NonInteractive', '-Command', script],
+        { windowsHide: true, timeout: 10000 }, (err, output) => resolve(err ? '' : output.trim()));
+    });
+    if (!focused() || !text) return false;
+    event.sender.insertText(text);
+    return true;
+  } finally {
+    dictating = false;
+  }
+});
+
+// Scope cancellation to the originating window. Dashboard messages may omit requestId.
+const pendingChats = new Map();
+ipcMain.handle('cancel-chat-message', (event, requestId) => {
+  validateSenderFrame(event);
+  pendingChats.get(event.sender)?.get(requestId)?.abort();
+});
+
+ipcMain.handle('send-chat-message', async (event, payload = {}) => {
+  validateSenderFrame(event);
+  const { sender } = event;
+  const { requestId } = payload;
+  if (!requestId) return sendChatMessage(payload);
+  const requests = pendingChats.get(sender) || new Map();
+  pendingChats.set(sender, requests);
+  const controller = new AbortController();
+  requests.set(requestId, controller);
+  const abort = () => controller.abort();
+  sender.once('destroyed', abort);
+  try {
+    return await sendChatMessage(payload, controller.signal);
+  } finally {
+    sender.removeListener('destroyed', abort);
+    requests.delete(requestId);
+    if (!requests.size) pendingChats.delete(sender);
+  }
+});
+
+async function sendChatMessage({
   shellId = 'ghostshell_shimeji',
   text = '',
-  model = 'gemini-3.8-flash-high',
+  model = 'gemini-2.5-flash',
   consciousnessContext = '',
   personaBlock = '',
   screenshotBase64 = null,
-  videoClipFrames = null
-} = {}) => {
-  validateSenderFrame(event);
+  videoClipFrames = null,
+  fileText = null,
+  replyTo = null
+}, signal) {
   let apiKey = process.env.GEMINI_API_KEY || '';
   let openrouterKey = process.env.OPENROUTER_API_KEY || '';
   let savedCfg = null;
@@ -2313,16 +2751,23 @@ ipcMain.handle('send-chat-message', async (event, {
     effectivePersona = profileParts.join('\n');
   }
 
-  if (apiKey) {
+  const local = model === 'local-companion';
+  const claude = /^Claude Sonnet 4\.6$/i.test(model);
+  const modelEndpoint = /pro/i.test(model) ? 'gemini-2.5-pro' : 'gemini-2.5-flash';
+  let prompt = replyTo ? 'In reply to "' + replyTo + '":\n' + text : text;
+  if (fileText != null) prompt += '\n\nAttached file contents:\n' + fileText;
+  if (claude && !openrouterKey) {
+    return { success: false, error: 'Claude requires an OpenRouter key. Add one in Settings or switch to Gemini.' };
+  }
+  if (!local && apiKey && !claude) {
     try {
-      const modelEndpoint = (model && model.includes('pro')) ? 'gemini-2.5-pro' : 'gemini-2.5-flash';
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelEndpoint}:generateContent?key=${apiKey}`;
       const contextLines = [
         `You are the embodied desktop companion "${shellId}". Speak in character, with warmth, energy, and brevity (under 3 sentences, plain text without raw emojis).`
       ];
       if (effectivePersona) contextLines.push(effectivePersona);
       if (consciousnessContext) contextLines.push(`Internal Consciousness Stream: ${consciousnessContext}`);
-      contextLines.push(`User whispers: "${text}"`);
+      contextLines.push(`User whispers: "${prompt}"`);
 
       const parts = [{ text: contextLines.join('\n\n') }];
       const appendJpegDataUrl = (dataUrl) => {
@@ -2347,6 +2792,7 @@ ipcMain.handle('send-chat-message', async (event, {
 
       const res = await fetch(endpoint, {
         method: 'POST',
+        signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
@@ -2358,24 +2804,38 @@ ipcMain.handle('send-chat-message', async (event, {
         if (outText) {
           return { success: true, text: outText.trim(), modelUsed: modelEndpoint };
         }
+      } else {
+        const errBody = await res.text().catch(() => '');
+        console.warn('[GhostShell Electron] send-chat-message Gemini HTTP error:', res.status, errBody.slice(0, 240));
       }
     } catch (err) {
+      if (signal?.aborted) return { cancelled: true };
       console.warn('[GhostShell Electron] send-chat-message Gemini API error, trying fallback:', err.message);
     }
   }
 
-  if (openrouterKey) {
+  if (signal?.aborted) return { cancelled: true };
+  if (!local && openrouterKey) {
     try {
-      const orModel = (model && model.includes('pro')) ? 'google/gemini-2.5-pro' : 'google/gemini-2.5-flash';
+      const orModel = claude ? 'anthropic/claude-sonnet-4.6' : 'google/' + modelEndpoint;
       const msgContent = [{
         type: 'text',
-        text: `You are the embodied desktop companion "${shellId}". ${effectivePersona}\n\n${consciousnessContext ? `Context: ${consciousnessContext}\n\n` : ''}User: "${text}"\nReply in under 3 concise sentences with plain text (no raw emojis).`
+        text: `You are the embodied desktop companion "${shellId}". ${effectivePersona}\n\n${consciousnessContext ? `Context: ${consciousnessContext}\n\n` : ''}User: "${prompt}"\nReply in under 3 concise sentences with plain text (no raw emojis).`
       }];
-      if (screenshotBase64 && typeof screenshotBase64 === 'string') {
+      if (Array.isArray(videoClipFrames) && videoClipFrames.length > 0) {
+        videoClipFrames.slice(0, 4).forEach((frameUrl) => {
+          if (typeof frameUrl === 'string' && frameUrl.trim()) {
+            msgContent.push({ type: 'image_url', image_url: { url: frameUrl } });
+          }
+        });
+      } else if (screenshotBase64?.startsWith('data:application/pdf;')) {
+        msgContent.push({ type: 'file', file: { filename: 'attachment.pdf', file_data: screenshotBase64 } });
+      } else if (screenshotBase64 && typeof screenshotBase64 === 'string') {
         msgContent.push({ type: 'image_url', image_url: { url: screenshotBase64 } });
       }
       const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
+        signal,
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${openrouterKey}`
@@ -2388,10 +2848,37 @@ ipcMain.handle('send-chat-message', async (event, {
         if (orText) {
           return { success: true, text: String(orText).trim(), modelUsed: orModel };
         }
+      } else {
+        const orErrBody = await orRes.text().catch(() => '');
+        console.warn('[GhostShell Electron] send-chat-message OpenRouter HTTP error:', orRes.status, orErrBody.slice(0, 240));
       }
     } catch (err) {
+      if (signal?.aborted) return { cancelled: true };
       console.warn('[GhostShell Electron] send-chat-message OpenRouter fallback failed:', err.message);
     }
+  }
+
+  if (signal?.aborted) return { cancelled: true };
+  if (!local && signal && (apiKey || openrouterKey)) {
+    return { success: false, error: 'No reply from the selected model. Check your connection and API key, then try again.' };
+  }
+  if (local && (fileText != null || screenshotBase64 || videoClipFrames)) {
+    return { success: false, error: 'Local chat supports text only. Choose a vision model to analyze attachments.' };
+  }
+  if (signal && (fileText != null || screenshotBase64 || videoClipFrames)) {
+    return { success: false, error: 'Add a Gemini or OpenRouter key in Settings to analyze attachments.' };
+  }
+
+  const hasVisionPayload = Boolean(screenshotBase64 || (Array.isArray(videoClipFrames) && videoClipFrames.length > 0));
+  if (hasVisionPayload) {
+    if (process.platform === 'darwin' && latestDesktopWindows.length === 0) {
+      await queryMacDesktopWindows(false);
+    }
+    const fgWin = latestDesktopWindows.find(w => w && w.isForeground) || latestDesktopWindows[0] || null;
+    const visionReply = fgWin && fgWin.title
+      ? `Screen frame captured! I see "${fgWin.title}" open right now. Add a Gemini API key in Settings -> AI for full visual analysis of what is on screen.`
+      : 'Screen frame captured cleanly! Add a Gemini API key in Settings -> AI for full visual analysis of your desktop.';
+    return { success: true, text: visionReply, modelUsed: model, isLocalFallback: true, visionCaptured: true };
   }
 
   let hasBothDracoAndHarry = false;
@@ -2578,11 +3065,14 @@ ipcMain.handle('send-chat-message', async (event, {
   ];
   const picked = pool[Math.floor(Math.random() * pool.length)];
   return { success: true, text: picked, modelUsed: model, isLocalFallback: true };
-});
+}
 
 ipcMain.handle('true-ai-query', async (event, { shellId = 'ghostshell_shimeji', screenshotBase64 = null, prompt = '', context = {} } = {}) => {
   validateSenderFrame(event);
   const queryStartMs = Date.now();
+  if (process.platform === 'darwin' && (!context || !Array.isArray(context.windows) || context.windows.length === 0) && latestDesktopWindows.length === 0) {
+    await queryMacDesktopWindows(false);
+  }
   let apiKey = process.env.GEMINI_API_KEY || '';
   let openrouterKey = process.env.OPENROUTER_API_KEY || '';
   let deployedShells = [];
@@ -3250,8 +3740,9 @@ ipcMain.handle('true-ai-query', async (event, { shellId = 'ghostshell_shimeji', 
     ? ctxWindows.slice(0, 8).map((w, i) => `${i + 1}. "${w.title}" at (${w.x},${w.y}) ${w.width}x${w.height} topLedgeY=${w.topLedgeY}${w.isForeground ? ' [FOREGROUND]' : ''}`).join('\n')
     : 'No regular app windows detected (clean desktop wallpaper).';
 
-  const systemPrompt = `You are the embodied Windows desktop companion "${shellId}" living directly on top of the user's screen.
-Analyze the desktop screenshot and the exact logical pixel layout of open Windows application frames below:
+  const platformLabel = process.platform === 'darwin' ? 'macOS' : (process.platform === 'win32' ? 'Windows' : 'Linux');
+  const systemPrompt = `You are the embodied ${platformLabel} desktop companion "${shellId}" living directly on top of the user's screen.
+Analyze the desktop screenshot and the exact logical pixel layout of open ${platformLabel} application frames below:
 Screen dimensions: ${context?.screenW || 1920}x${context?.screenH || 1080} DIPs. Companion position: ${context?.pos ? `(${context.pos.x}, ${context.pos.y})` : 'on taskbar floor'}.
 Open Windows:
 ${windowLayoutSummary}
@@ -3300,8 +3791,11 @@ Output valid JSON only with keys:
       });
 
       const data = await res.json();
-      if (data.candidates && data.candidates[0] && data.candidates[0].content) {
-        const rawJson = data.candidates[0].content.parts[0].text;
+      if (res.ok && data.candidates && data.candidates[0] && data.candidates[0].content) {
+        const rawJson = String(data.candidates[0].content.parts[0].text || '')
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/```\s*$/i, '')
+          .trim();
         const parsed = JSON.parse(rawJson);
         const usage = data.usageMetadata || { promptTokenCount: 280, candidatesTokenCount: 50, totalTokenCount: 330 };
         return {
@@ -3339,9 +3833,13 @@ Output valid JSON only with keys:
         })
       });
       const orData = await orRes.json();
-      const rawJson = orData.choices && orData.choices[0] && orData.choices[0].message && orData.choices[0].message.content;
+      const rawJson = orRes.ok && orData.choices && orData.choices[0] && orData.choices[0].message && orData.choices[0].message.content;
       if (rawJson) {
-        const parsed = JSON.parse(rawJson);
+        const cleanJson = String(rawJson)
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/```\s*$/i, '')
+          .trim();
+        const parsed = JSON.parse(cleanJson);
         const usage = orData.usage || { prompt_tokens: 280, completion_tokens: 60, total_tokens: 340 };
         return {
           success: true,
@@ -3388,6 +3886,7 @@ Output valid JSON only with keys:
 });
 
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
   if (session && session.defaultSession) {
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
       callback(false);
@@ -3469,5 +3968,6 @@ app.on('window-all-closed', () => {
 });
 
 app.on('will-quit', () => {
+  keyActivity.update(false);
   stopTaskbarTracker();
 });

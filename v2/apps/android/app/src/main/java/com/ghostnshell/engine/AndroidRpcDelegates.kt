@@ -124,7 +124,7 @@ object AndroidRpcDelegates {
         }
         "swarm.substitute_macro" -> {
             val tpl = params.str("template", "Hello {{user}}, {{char}} sees {{target}}!")
-            val cVal = params.str("char", "Aria")
+            val cVal = params.str("char", "Toko")
             val uVal = params.optStr("user") ?: rt.cascade.userDisplayName
             val tVal = params.str("target", "Draco")
             val rendered = SafeLinearMacroEngineKt.substitute(tpl, mapOf("char" to cVal, "character_name" to cVal, "user" to uVal, "user_name" to uVal, "target" to tVal))

@@ -177,13 +177,23 @@ fn test_compaction_interruption_matrix_power_cut_scenarios() {
         std::fs::create_dir_all(&sub_dir).unwrap();
 
         let mut pp = PingPongWalManager::new(&sub_dir).unwrap();
-        let p1 = CheckpointPayload { checkpoint_seq: 1, latest_git_commit_sha: "init_p1".to_string(), ..Default::default() };
+        let p1 = CheckpointPayload {
+            checkpoint_seq: 1,
+            latest_git_commit_sha: "init_p1".to_string(),
+            ..Default::default()
+        };
         pp.append(&p1).unwrap();
 
         // Simulate crash in Step 1: write b"GINV" to wal_1.wal, but leave ckpt_1 untouched
         let wal_1 = sub_dir.join("wal_1.wal");
-        let mut f = OpenOptions::new().create(true).write(true).truncate(true).open(&wal_1).unwrap();
-        f.write_all(&WAL_INVALIDATION_SENTINEL.to_le_bytes()).unwrap();
+        let mut f = OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(&wal_1)
+            .unwrap();
+        f.write_all(&WAL_INVALIDATION_SENTINEL.to_le_bytes())
+            .unwrap();
         f.sync_all().unwrap();
         drop(f);
         drop(pp);
@@ -194,7 +204,11 @@ fn test_compaction_interruption_matrix_power_cut_scenarios() {
         assert_eq!(recovered.current_seq, 1);
 
         // Subsequent append in epoch 0 must work
-        let p2 = CheckpointPayload { checkpoint_seq: 2, latest_git_commit_sha: "init_p2".to_string(), ..Default::default() };
+        let p2 = CheckpointPayload {
+            checkpoint_seq: 2,
+            latest_git_commit_sha: "init_p2".to_string(),
+            ..Default::default()
+        };
         let s2 = recovered.append(&p2).unwrap();
         assert_eq!(s2, 2);
 
@@ -209,13 +223,23 @@ fn test_compaction_interruption_matrix_power_cut_scenarios() {
         std::fs::create_dir_all(&sub_dir).unwrap();
 
         let mut pp = PingPongWalManager::new(&sub_dir).unwrap();
-        let p1 = CheckpointPayload { checkpoint_seq: 1, latest_git_commit_sha: "step2_p1".to_string(), ..Default::default() };
+        let p1 = CheckpointPayload {
+            checkpoint_seq: 1,
+            latest_git_commit_sha: "step2_p1".to_string(),
+            ..Default::default()
+        };
         pp.append(&p1).unwrap();
 
         // Step 1: write b"GINV" to wal_1
         let wal_1 = sub_dir.join("wal_1.wal");
-        let mut f = OpenOptions::new().create(true).write(true).truncate(true).open(&wal_1).unwrap();
-        f.write_all(&WAL_INVALIDATION_SENTINEL.to_le_bytes()).unwrap();
+        let mut f = OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(&wal_1)
+            .unwrap();
+        f.write_all(&WAL_INVALIDATION_SENTINEL.to_le_bytes())
+            .unwrap();
         f.sync_all().unwrap();
         drop(f);
 
@@ -235,7 +259,11 @@ fn test_compaction_interruption_matrix_power_cut_scenarios() {
 
         // PingPongWalManager::new must have cleared the sentinel in active_wal (wal_1)
         // Now append frame 2
-        let p2 = CheckpointPayload { checkpoint_seq: 2, latest_git_commit_sha: "step2_p2".to_string(), ..Default::default() };
+        let p2 = CheckpointPayload {
+            checkpoint_seq: 2,
+            latest_git_commit_sha: "step2_p2".to_string(),
+            ..Default::default()
+        };
         let s2 = recovered.append(&p2).unwrap();
         assert_eq!(s2, 2);
 
@@ -244,7 +272,10 @@ fn test_compaction_interruption_matrix_power_cut_scenarios() {
         let second_rec = PingPongWalManager::new(&sub_dir).unwrap();
         assert_eq!(second_rec.current_epoch, 1);
         assert_eq!(second_rec.current_seq, 2);
-        assert_eq!(second_rec.current_checkpoint.latest_git_commit_sha, "step2_p2");
+        assert_eq!(
+            second_rec.current_checkpoint.latest_git_commit_sha,
+            "step2_p2"
+        );
     }
 
     // Scenario C: Power cut AFTER Step 3 (wal_1 truncated to 0 bytes, but in-memory epoch not updated)
@@ -253,7 +284,11 @@ fn test_compaction_interruption_matrix_power_cut_scenarios() {
         std::fs::create_dir_all(&sub_dir).unwrap();
 
         let mut pp = PingPongWalManager::new(&sub_dir).unwrap();
-        let p1 = CheckpointPayload { checkpoint_seq: 1, latest_git_commit_sha: "step3_p1".to_string(), ..Default::default() };
+        let p1 = CheckpointPayload {
+            checkpoint_seq: 1,
+            latest_git_commit_sha: "step3_p1".to_string(),
+            ..Default::default()
+        };
         pp.append(&p1).unwrap();
 
         // Write ckpt_1 with epoch 1, and truncate wal_1 to 0 bytes
@@ -263,7 +298,12 @@ fn test_compaction_interruption_matrix_power_cut_scenarios() {
         std::fs::write(&ckpt_1, serde_json::to_string_pretty(&c1_payload).unwrap()).unwrap();
 
         let wal_1 = sub_dir.join("wal_1.wal");
-        let _ = OpenOptions::new().create(true).write(true).truncate(true).open(&wal_1).unwrap();
+        let _ = OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(&wal_1)
+            .unwrap();
         drop(pp);
 
         // Recovery: ckpt_1 (epoch 1) is selected, wal_1 is empty, should cleanly start
@@ -271,7 +311,11 @@ fn test_compaction_interruption_matrix_power_cut_scenarios() {
         assert_eq!(recovered.current_epoch, 1);
         assert_eq!(recovered.current_seq, 1);
 
-        let p2 = CheckpointPayload { checkpoint_seq: 2, latest_git_commit_sha: "step3_p2".to_string(), ..Default::default() };
+        let p2 = CheckpointPayload {
+            checkpoint_seq: 2,
+            latest_git_commit_sha: "step3_p2".to_string(),
+            ..Default::default()
+        };
         let s2 = recovered.append(&p2).unwrap();
         assert_eq!(s2, 2);
     }
@@ -288,10 +332,18 @@ fn test_torn_write_and_crc32_corruption_on_active_parity_log() {
     let temp_dir = create_clean_temp_dir("torn_write_active");
 
     let mut pp = PingPongWalManager::new(&temp_dir).unwrap();
-    let p1 = CheckpointPayload { checkpoint_seq: 1, latest_git_commit_sha: "good_frame_1".to_string(), ..Default::default() };
+    let p1 = CheckpointPayload {
+        checkpoint_seq: 1,
+        latest_git_commit_sha: "good_frame_1".to_string(),
+        ..Default::default()
+    };
     pp.append(&p1).unwrap();
 
-    let p2 = CheckpointPayload { checkpoint_seq: 2, latest_git_commit_sha: "good_frame_2".to_string(), ..Default::default() };
+    let p2 = CheckpointPayload {
+        checkpoint_seq: 2,
+        latest_git_commit_sha: "good_frame_2".to_string(),
+        ..Default::default()
+    };
     pp.append(&p2).unwrap();
 
     let active_wal = pp.active_wal_path();
@@ -299,7 +351,8 @@ fn test_torn_write_and_crc32_corruption_on_active_parity_log() {
     // Append 7 bytes of garbage (incomplete frame header)
     {
         let mut f = OpenOptions::new().append(true).open(&active_wal).unwrap();
-        f.write_all(&[0x4C, 0x41, 0x57, 0x47, 0x03, 0x00, 0x00]).unwrap();
+        f.write_all(&[0x4C, 0x41, 0x57, 0x47, 0x03, 0x00, 0x00])
+            .unwrap();
         f.flush().unwrap();
     }
     drop(pp);
@@ -307,14 +360,21 @@ fn test_torn_write_and_crc32_corruption_on_active_parity_log() {
     // Rehydration must ignore the incomplete 7-byte torn header and restore frame 2
     let mut recovered = PingPongWalManager::new(&temp_dir).unwrap();
     assert_eq!(recovered.current_seq, 2);
-    assert_eq!(recovered.current_checkpoint.latest_git_commit_sha, "good_frame_2");
+    assert_eq!(
+        recovered.current_checkpoint.latest_git_commit_sha,
+        "good_frame_2"
+    );
 
     // Compact to next epoch (epoch 1)
     recovered.checkpoint_and_compact().unwrap();
     assert_eq!(recovered.current_epoch, 1);
 
     // Append in epoch 1
-    let p3 = CheckpointPayload { checkpoint_seq: 3, latest_git_commit_sha: "good_frame_3_ep1".to_string(), ..Default::default() };
+    let p3 = CheckpointPayload {
+        checkpoint_seq: 3,
+        latest_git_commit_sha: "good_frame_3_ep1".to_string(),
+        ..Default::default()
+    };
     recovered.append(&p3).unwrap();
 
     let active_wal_1 = recovered.active_wal_path();
@@ -333,7 +393,8 @@ fn test_torn_write_and_crc32_corruption_on_active_parity_log() {
         f.write_all(&pre_header).unwrap();
         f.write_all(&bad_header_crc.to_le_bytes()).unwrap();
         f.write_all(&serialized).unwrap();
-        f.write_all(&calculate_crc32(&serialized).to_le_bytes()).unwrap();
+        f.write_all(&calculate_crc32(&serialized).to_le_bytes())
+            .unwrap();
         f.flush().unwrap();
     }
     drop(recovered);
@@ -341,7 +402,10 @@ fn test_torn_write_and_crc32_corruption_on_active_parity_log() {
     // Rehydration must reject frame 4 due to bad header CRC and stay at frame 3
     let second_rec = PingPongWalManager::new(&temp_dir).unwrap();
     assert_eq!(second_rec.current_seq, 3);
-    assert_eq!(second_rec.current_checkpoint.latest_git_commit_sha, "good_frame_3_ep1");
+    assert_eq!(
+        second_rec.current_checkpoint.latest_git_commit_sha,
+        "good_frame_3_ep1"
+    );
 
     cleanup_temp_dir(&temp_dir);
 }

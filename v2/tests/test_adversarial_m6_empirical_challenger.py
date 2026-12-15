@@ -31,11 +31,12 @@ def get_ffprobe() -> str:
     """Discovers ffprobe binary via tools/demo_video/ffmpeg_utils.py."""
     sys.path.insert(0, str(REPO_ROOT))
     from tools.demo_video.ffmpeg_utils import find_ffmpeg
-    ffmpeg = find_ffmpeg()
-    ffprobe = ffmpeg.replace("ffmpeg.exe", "ffprobe.exe").replace("ffmpeg.EXE", "ffprobe.exe")
-    if not os.path.exists(ffprobe):
-        raise FileNotFoundError(f"ffprobe not found at {ffprobe}")
-    return ffprobe
+    ffmpeg = Path(find_ffmpeg())
+    sibling = ffmpeg.with_name("ffprobe.exe" if os.name == "nt" else "ffprobe")
+    for candidate in (os.environ.get("FFPROBE_PATH"), sibling, shutil.which("ffprobe")):
+        if candidate and os.access(candidate, os.X_OK) and Path(candidate).is_file():
+            return str(candidate)
+    raise FileNotFoundError("Install ffprobe or set FFPROBE_PATH")
 
 
 def probe_media(file_path: Path) -> dict:

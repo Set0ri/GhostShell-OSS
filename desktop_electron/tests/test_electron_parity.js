@@ -85,8 +85,8 @@ console.log('===============================================================');
 // -------------------------------------------------------------
 console.log('\n--- System 1: Main Dashboard & Companion Hub ---');
 
-runTest('Verify 24 companion registry entries and pastel themes', () => {
-  assert.strictEqual(COMPANIONS.length, 24, 'Must register 24 companion shells matching Android');
+runTest('Verify 22 companion registry entries and pastel themes', () => {
+  assert.strictEqual(COMPANIONS.length, 22, 'Must register 22 companion shells matching Android');
   COMPANIONS.forEach(shell => {
     assert.ok(shell.id, 'Shell must have an ID');
     assert.ok(shell.name, 'Shell must have a name');
@@ -682,7 +682,8 @@ runTest('Verify LabsComponent performance modes, budget, and behavior test bench
 
   // Autonomous tools simulation test cases
   labs.simulateToolCall();
-  assert.ok(labs.toolOutput.includes('[PASSED in'));
+  assert.strictEqual(labs.toolOutput, 'change_pose · Jump');
+  assert.strictEqual(labs.activeBehavior, 'Jumping');
 
   // Live telemetry updater
   labs.updateTelemetry({ x: 550, y: 720, state: 'walk', fps: 90 });
@@ -941,13 +942,13 @@ runTest('Verify DashboardContextMenu actions and dynamic deploy/recall state', (
   const luffyActions = menu.getActionList(luffy, true);
   assert.strictEqual(luffyActions.length, 4);
   assert.strictEqual(luffyActions[0].label, 'Recall from Desktop');
-  assert.strictEqual(luffyActions[0].icon, '⏻');
+  assert.strictEqual(luffyActions[0].icon, 'recall');
   assert.strictEqual(luffyActions[0].danger, true);
 
   // Undeployed shell (Zoro) shows "Deploy to Desktop" with rocket icon
   const zoroActions = menu.getActionList(zoro, false);
   assert.strictEqual(zoroActions[0].label, 'Deploy to Desktop');
-  assert.strictEqual(zoroActions[0].icon, '🚀');
+  assert.strictEqual(zoroActions[0].icon, 'deploy');
   assert.strictEqual(zoroActions[0].danger, false);
 
   // Test dispatching
@@ -2353,10 +2354,10 @@ runTest('Verify SettingsComponent renders all 8 elevated cards matching Android 
   // 6. Card 5: Screen Vision & Privacy
   assert.ok(html.includes('id="inputApiKey"'), 'Must render API key input');
   assert.ok(html.includes('id="btnToggleApiKey"'), 'Must render eye reveal button');
-  assert.ok(html.includes('id="btnVisionSnapshot"'), 'Must render Snapshot mode chip');
-  assert.ok(html.includes('id="btnVisionStream"'), 'Must render Stream mode chip');
+  assert.ok(html.includes('id="btnVisionSnapshot"'), 'Must link to screenshot access');
+  assert.ok(html.includes('id="btnVisionStream"'), 'Must link to live sharing access');
   assert.ok(html.includes('id="btnTriggerVisionScan"'), 'Must render Trigger snapshot now button');
-  assert.ok(html.includes('id="chkLocalSandbox"'), 'Must render Local sandbox switch');
+  assert.ok(html.includes('id="chkLocalSandbox"'), 'Must render screen capture pause switch');
 
   // 7. Card 6: Privileges & Diagnostics
   assert.ok(html.includes('id="chkStayOnTop"'), 'Must render Always on top switch');
@@ -2406,7 +2407,7 @@ runTest('Verify all 8 archetypes and mapping of all 24 registered companions in 
   });
 
   // Verify all 24 registered companions map cleanly to an archetype
-  assert.strictEqual(COMPANIONS.length, 24, 'Must evaluate all 24 registered companions');
+  assert.strictEqual(COMPANIONS.length, 22, 'Must evaluate all 22 registered companions');
   COMPANIONS.forEach(shell => {
     const arch = BehaviorArchetypes.getArchetypeForShell(shell.id);
     assert.ok(arch, `Shell ${shell.id} must resolve to an archetype`);
@@ -2736,6 +2737,8 @@ runTest('Verify Talk Bar borderless Antigravity composer, attachment chip, mic r
   const talkBar = new OverlayTalkBarComponent({
     container: mockContainer,
     characterName: 'Zoro',
+    isVisible: true,
+    SpeechRecognition: class { start() {} abort() {} },
     visionAttached: true
   });
   talkBar.render();
@@ -2751,10 +2754,16 @@ runTest('Verify Talk Bar borderless Antigravity composer, attachment chip, mic r
   assert.strictEqual(talkBar.isListening, false);
   talkBar.toggleVoiceListening();
   assert.strictEqual(talkBar.isListening, true);
+  const recognition = talkBar.recognition;
+  assert.ok(!mockContainer.innerHTML.includes('is-recording'), 'Wait for microphone permission');
+  recognition.onstart();
   assert.ok(mockContainer.innerHTML.includes('is-recording'), 'Must mark mic button as recording when listening');
+  assert.ok(mockContainer.innerHTML.includes('data-shell-live="listening"'));
 
   // Stop listening
   talkBar.toggleVoiceListening();
+  recognition.onstart();
+  assert.ok(!mockContainer.innerHTML.includes('data-shell-live'), 'Ignore late events after stopping');
   assert.strictEqual(talkBar.isListening, false);
   assert.ok(!mockContainer.innerHTML.includes('is-recording'), 'Must clear recording class when idle');
 });
@@ -5011,9 +5020,9 @@ runTest('Verify TrueAiEngine swarm wingmen orientation towards lead and timer cl
 
 
 // -------------------------------------------------------------
-// System 31: Shell UI Chat Input Bar Parity (Gemini 3.8 Flash UI)
+// System 31: Shell UI Chat Input Bar Parity
 // -------------------------------------------------------------
-console.log('\n--- System 31: Shell UI Chat Input Bar Parity (Gemini 3.8 Flash UI) ---');
+console.log('\n--- System 31: Shell UI Chat Input Bar Parity ---');
 
 runTest('Verify ChatComponent renders .shell-chat-input-card, placeholder, and borderless layout', () => {
   const mockContainer = { innerHTML: '' };
@@ -5048,13 +5057,13 @@ runTest('Verify Model Selector Dropdown options and model selection state', () =
   chat.container = mockContainer;
   chat.render();
 
-  assert.strictEqual(chat.activeModel, 'gemini-3.8-flash-high');
-  assert.strictEqual(chat.activeModelName, 'Gemini 3.8 Flash');
-  assert.strictEqual(chat.activeModelTier, 'High');
+  assert.strictEqual(chat.activeModel, 'gemini-2.5-flash');
+  assert.strictEqual(chat.activeModelName, 'Gemini 2.5 Flash');
+  assert.strictEqual(chat.activeModelTier, '');
 
-  assert.ok(mockContainer.innerHTML.includes('data-model="gemini-3.8-flash-high"'));
-  assert.ok(mockContainer.innerHTML.includes('data-model="gemini-3.8-pro-high"'));
-  assert.ok(mockContainer.innerHTML.includes('data-model="gemini-1.5-flash"'));
+  assert.ok(mockContainer.innerHTML.includes('data-model="gemini-2.5-flash"'));
+  assert.ok(mockContainer.innerHTML.includes('data-model="gemini-2.5-pro"'));
+  assert.ok(mockContainer.innerHTML.includes('data-model="Claude Sonnet 4.6"'));
   assert.ok(mockContainer.innerHTML.includes('data-model="local-companion"'));
 });
 
@@ -7908,8 +7917,8 @@ runTest('Verify index.html, style.css, and overlay.css implement volumetric auro
   assert.ok(styleCss.includes('--glass-blur: blur('), 'style.css must define --glass-blur CSS variable');
   assert.ok(styleCss.includes('.window-ambient-glow'), 'style.css must style .window-ambient-glow');
   assert.ok(styleCss.includes('backdrop-filter: var(--glass-blur);'), 'style.css must apply backdrop-filter: var(--glass-blur) to cards and containers');
-  assert.ok(styleCss.includes('[data-theme="CATPPUCCIN"] .dashboard-context-menu'), 'style.css must style .dashboard-context-menu for CATPPUCCIN');
-  assert.ok(styleCss.includes('[data-theme="DARK_GLASS"] .dashboard-context-menu'), 'style.css must style .dashboard-context-menu for DARK_GLASS');
+  assert.match(styleCss, /\.dashboard-context-menu,[^{]+\{[^}]*background: var\(--menu-paper\)/,
+    'The dashboard context menu uses the current palette in every theme');
 
   // 3. Explicit glass blur tokens in overlay.css for DARK_GLASS and CATPPUCCIN
   assert.ok(overlayCss.includes('[data-theme="DARK_GLASS"]') && overlayCss.includes('--glass-blur-live: blur(48px) saturate(128%)'), 'overlay.css must define matte-velvet glass blur for DARK_GLASS');
@@ -7952,13 +7961,15 @@ runTest('Verify WardrobeComponent.updateGrid renders translucent glass cards in 
     assert.ok(cssContent.includes('[data-theme="CATPPUCCIN"] #wardrobeGrid .pastel-shell-card'), 'style.css must define CATPPUCCIN Mocha frosted shell card gradient');
     assert.ok(cssContent.includes('[data-theme="CATPPUCCIN"] #wardrobeGrid .pastel-shell-card.active-card'), 'style.css must define CATPPUCCIN active shell card glow');
 
-    // 3. HeaderComponent 5-theme indicator labels
+    // 3. HeaderComponent theme indicator labels
     const header = new HeaderComponent(mockApp);
     assert.strictEqual(header._getThemeButtonLabel('GOOGLE_LIGHT'), '● Dark');
     assert.strictEqual(header._getThemeButtonLabel('GOOGLE_DARK'), '✨ Neon');
     assert.strictEqual(header._getThemeButtonLabel('NEON'), '☕ Catppuccin');
     assert.strictEqual(header._getThemeButtonLabel('CATPPUCCIN'), '💎 Glass');
-    assert.strictEqual(header._getThemeButtonLabel('DARK_GLASS'), '☼ Light');
+    assert.strictEqual(header._getThemeButtonLabel('DARK_GLASS'), 'Porcelain');
+    assert.strictEqual(header._getThemeButtonLabel('PORCELAIN'), 'Catppuccin Dusk');
+    assert.strictEqual(header._getThemeButtonLabel('CATPPUCCIN_DUSK'), '☼ Light');
   } finally {
     if (origDoc !== undefined) global.document = origDoc;
     else delete global.document;
@@ -8758,7 +8769,7 @@ function withM4MockDom(fn) {
   }
 }
 
-runTest('Verify SettingsComponent renders category filter bar with all 6 category pills and filters cards without DOM removal', () => {
+runTest('Verify SettingsComponent renders category filter bar with all 7 category pills and filters cards without DOM removal', () => {
   withM4MockDom(() => {
     const container = createM4MockElement('div');
     const dummyShell = { id: 'luffy_shimeji', name: 'Luffy', shortName: 'Luffy', category: 'Straw Hat Pirates' };
@@ -8772,14 +8783,14 @@ runTest('Verify SettingsComponent renders category filter bar with all 6 categor
 
     const html = container.innerHTML;
     assert.ok(html.includes('class="settings-category-filter-bar"'), 'Must render category filter bar');
-    const requiredPills = ['all', 'swarm', 'ai', 'physics', 'items', 'system'];
+    const requiredPills = ['all', 'swarm', 'ai', 'physics', 'items', 'system', 'companions'];
     for (const pill of requiredPills) {
       assert.ok(html.includes(`data-settings-category-pill="${pill}"`), `Must render category pill for ${pill}`);
     }
 
     // Verify all semantic categories exist in cards
-    assert.ok(html.includes('data-settings-category="all swarm"'), 'Hero Profile card must have all swarm category');
-    assert.ok(html.includes('data-settings-category="swarm"'), 'Swarm Fleet Manager card must have swarm category');
+    assert.ok(html.includes('data-settings-category="companions"'), 'Companions should have a dedicated category');
+    assert.ok(html.includes('data-settings-category="swarm"'), 'Behavior card must have swarm category');
     assert.ok(html.includes('data-settings-category="ai"'), 'AI & Chat card must have ai category');
     assert.ok(html.includes('data-settings-category="physics"'), 'Physics card must have physics category');
     assert.ok(html.includes('data-settings-category="items"'), 'Items card must have items category');
@@ -9541,7 +9552,7 @@ runTest('Verify Kaori runtime deployment sky-drop, landing.gif touchdown, walk/r
     assert.ok(regKt.includes('CompanionShell.KAORI_SHIMEJI') && regKt.includes('"kaori_shimeji"'), 'CompanionShellRegistry.kt must register KAORI_SHIMEJI');
     assert.ok(mapperKt.includes('object KaoriFrameMapper') && mapperKt.includes('KOI_BLAZE_FRAMES'), 'KaoriFrameMapper.kt must define KOI_BLAZE_FRAMES');
     assert.ok(spriteKt.includes('"kaori_shimeji" -> KaoriFrameMapper.mapFrame'), 'AvatarSprite.kt must route kaori_shimeji through KaoriFrameMapper');
-    assert.ok(actRegKt.includes('"kaori_shimeji" ->') && actRegKt.includes('actions/koi_blaze/frame_'), 'CompanionActionRegistry.kt must register kaori_shimeji with Koi Blaze frames');
+    assert.ok(actRegKt.includes('"kaori_shimeji" ->') && actRegKt.includes('frames("koi_blaze", 10)'), 'CompanionActionRegistry.kt must register kaori_shimeji with Koi Blaze frames');
     assert.ok(lightKt.includes('"kaori" to LightProfile(auraRgb = 0xA78BFA, accentRgb = 0xFB923C, motes = 5)'), 'CompanionLighting.kt must match Desktop kaori light profile 1:1');
   } finally {
     if (origDoc !== undefined) global.document = origDoc;
@@ -9687,7 +9698,7 @@ runTest('Verify Avatar Korra runtime deployment sky-drop, landing.gif touchdown,
     assert.ok(regKt.includes('CompanionShell.KORRA_SHIMEJI') && regKt.includes('"korra_shimeji"'), 'CompanionShellRegistry.kt must register KORRA_SHIMEJI');
     assert.ok(mapperKt.includes('object KorraFrameMapper') && mapperKt.includes('AVATAR_STATE_FRAMES'), 'KorraFrameMapper.kt must define AVATAR_STATE_FRAMES');
     assert.ok(spriteKt.includes('"korra_shimeji" -> KorraFrameMapper.mapFrame'), 'AvatarSprite.kt must route korra_shimeji through KorraFrameMapper');
-    assert.ok(actRegKt.includes('"korra_shimeji" -> korraActions()') && actRegKt.includes('frames24(') && actRegKt.includes('(0..23).map { "actions/four_elements/frame_$it.png" }'), 'CompanionActionRegistry.kt must register korra_shimeji with 24-frame customActionFrames');
+    assert.ok(actRegKt.includes('"korra_shimeji" -> korraActions()') && actRegKt.includes('List(count) { "actions/$action/frame_$it.png" }') && actRegKt.includes('frames("four_elements", 24)'), 'CompanionActionRegistry.kt must register korra_shimeji with 24-frame customActionFrames');
     assert.ok(lightKt.includes('"korra" to LightProfile(auraRgb = 0x38BDF8, accentRgb = 0xFB923C, motes = 6)'), 'CompanionLighting.kt must match Desktop korra light profile 1:1');
     assert.ok(pipeKt.includes('TWENTY_FOUR_FRAME_CUSTOM_ACTIONS') && pipeKt.includes('"raava_avatar_spiral"'), 'TinyAvatarAnimationPipeline.kt must pace Korra 24-frame custom actions');
   } finally {
@@ -9772,11 +9783,12 @@ runTest('Verify SettingsComponent renders all 8 numbered vertical-scroll section
   assert.ok(mockContainer.innerHTML.includes('id="btnSettingsQuickLighting"'), 'Settings header must render #btnSettingsQuickLighting');
   assert.ok(mockContainer.innerHTML.includes('id="chkLightingEnabled"'), 'Settings Section 01 must render #chkLightingEnabled');
   assert.ok(mockContainer.innerHTML.includes('id="btnPreviewLightingToggle"'), 'Settings scale preview stage must render #btnPreviewLightingToggle');
-  assert.ok(mockContainer.innerHTML.includes('full-fleet-grid compact'), 'Full fleet roster must start in compact non-scrolling mode');
-
-  settings.fleetExpanded = true;
-  settings.render();
-  assert.ok(mockContainer.innerHTML.includes('full-fleet-grid expanded'), 'Full fleet roster must expand cleanly to full vertical height');
+  assert.ok(mockContainer.innerHTML.includes('data-strip="fleet"'), 'Companions use a single collection row');
+  assert.ok(mockContainer.innerHTML.includes('id="fleetSearch"'), 'Companions have a local search');
+  assert.ok(mockContainer.innerHTML.includes('id="partnerSearch"'), 'Partners have a separate local search');
+  assert.strictEqual((mockContainer.innerHTML.match(/data-select-partner=/g) || []).length,
+    settings.getAllCompanions().filter(sh => sh.id !== settings.app.getCurrentShell().id).length,
+    'Partners include the full collection except the active shell');
 });
 
 runTest('Verify LabsComponent renders all 5 numbered vertical-scroll sections inside .labs-scroll-stack, filters categories, and preserves scrollTop', () => {
@@ -10189,7 +10201,7 @@ runTest('Verify draco_24fps_shimeji catalog registration, lighting, archetype & 
   const { LIGHT_PROFILES } = require('../renderer/js/lighting/companion_lighting.js');
   const { getArchetypeForShell } = require('../renderer/js/physics/behavior_archetypes.js');
 
-  assert.strictEqual(COMPANIONS.length, 24, 'Core COMPANIONS length invariant must stay 24');
+  assert.strictEqual(COMPANIONS.length, 22, 'Core COMPANIONS length invariant must stay 22');
   const draco24 = ALL_COMPANIONS.find(c => c.id === 'draco_24fps_shimeji');
   assert.ok(draco24, 'draco_24fps_shimeji must be registered in ALL_COMPANIONS');
   assert.ok(EXTENDED_COMPANIONS.some(c => c.id === 'draco_24fps_shimeji'), 'draco_24fps_shimeji must live in EXTENDED_COMPANIONS');
@@ -10455,17 +10467,24 @@ runTest('Verify draco_24fps_shimeji plays 24fps GIFs across all base/stage state
 });
 
 // ============================================================================
-// SYSTEM 67: CORE ROSTER SWAP (cosmic_singularity & custom_holo_core; knight/pip/hot_ta removed)
-// ============================================================================
-console.log('\n--- System 67: Core Roster Swap (cosmic_singularity & custom_holo_core) ---');
-
-runTest('Verify cosmic_singularity & custom_holo_core registered with themes and removed shells absent from core roster', () => {
-  const { ALL_COMPANIONS, PASTEL_CARD_THEMES, findCompanion } = require('../renderer/js/data.js');
-  for (const sid of ['cosmic_singularity_shimeji', 'custom_holo_core_shimeji']) {
-    const s = findCompanion(sid);
-    assert.ok(s, `${sid} must resolve in ALL_COMPANIONS`);
-    assert.ok(PASTEL_CARD_THEMES[sid], `PASTEL_CARD_THEMES must define ${sid}`);
+// SYSTEM 67: Archived shells and merged save IDs
+runTest('Retired shells stay out of the roster and Carmine resolves to Horned Darling', () => {
+  const { ALL_COMPANIONS, findCompanion, registerModularShellCatalog } = require('../renderer/js/data.js');
+  const roster = require('../renderer/js/shell_roster.js');
+  for (const slug of ['cosmic_singularity', 'custom_holo_core', 'key_wanderer',
+    'portrait_skater', 'live_skater', 'spotlight_dancer', 'carmine_sweetheart']) {
+    assert.ok(!ALL_COMPANIONS.some(s => s.assetDir === slug));
+    assert.strictEqual(registerModularShellCatalog([{ slug, installed: true }]), 0);
   }
+  const old = 'carmine_sweetheart_shimeji', current = 'horned_darling_shimeji';
+  assert.strictEqual(findCompanion(old).id, current);
+  const migrated = roster.readSettings({ active_shell_id: old, deployed_shells: [old, current, 'live_skater'],
+    shell_scale_overrides: { [old]: .72 }, shell_lighting_overrides: { [old]: true, [current]: false } });
+  assert.strictEqual(migrated.active_shell_id, current);
+  assert.deepStrictEqual(migrated.deployed_shells, [current]);
+  assert.strictEqual(migrated.shell_scale_overrides[current], .72);
+  assert.strictEqual(migrated.shell_lighting_overrides[current], false);
+  assert.strictEqual(roster.readSettings({active_shell_id:'cosmic_singularity_shimeji'}).active_shell_id, 'ghostshell_shimeji');
   for (const gone of ['knight_shimeji', 'retro_knight', 'hot_ta_shimeji', 'mentor_ta', 'pip_shimeji']) {
     assert.strictEqual(ALL_COMPANIONS.some((c) => c.id === gone || c.assetDir === gone), false, `${gone} must not exist in core OSS ALL_COMPANIONS`);
   }
@@ -10507,7 +10526,7 @@ function readPngDimensions(pngPath) {
 
 runTest('Verify antigravity_ta_24fps_shimeji catalog, Cyberpunk 77 outfit invariants, lighting, archetype & uses24FpsSpriteStrips', () => {
   const dataLib = require('../renderer/js/data.js');
-  assert.strictEqual(COMPANIONS.length, 24, 'Core COMPANIONS length must remain strictly 24');
+  assert.strictEqual(COMPANIONS.length, 22, 'Core COMPANIONS length must remain strictly 22');
 
   const ta = findCompanion('antigravity_ta_24fps_shimeji');
   assert.ok(ta, 'findCompanion must resolve antigravity_ta_24fps_shimeji');
@@ -10826,7 +10845,7 @@ runTest('Verify Luffy 24fps & Gear 5 24fps registry, aliases, 100% 29-action str
   const { resolveGear5TransformTarget, uses24FpsSpriteStrips, usesFull24FpsGifs } = require('../renderer/js/data.js');
   const { LIGHT_PROFILES } = require('../renderer/js/lighting/companion_lighting.js');
 
-  assert.strictEqual(COMPANIONS.length, 24, 'COMPANIONS length must remain strictly 24');
+  assert.strictEqual(COMPANIONS.length, 22, 'COMPANIONS length must remain strictly 22');
   const legacyLuffy = findCompanion('luffy_shimeji');
   assert.ok(legacyLuffy && (legacyLuffy.assetDir === 'luffy' || legacyLuffy.assetDir === 'ghostshell'), 'Legacy luffy_shimeji must remain untouched');
   assert.strictEqual(uses24FpsSpriteStrips('luffy'), false, 'Legacy luffy must not be forced onto 24fps strips');
@@ -11302,7 +11321,7 @@ runTest('System 70: Chibi Rei Ayanami 24fps Evangelion strips, runtime actions, 
   const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu.js');
   const { TrueAiEngine } = require('../renderer/js/ai/true_ai_engine.js');
 
-  assert.strictEqual(COMPANIONS.length, 24, 'Base COMPANIONS length must remain 24');
+  assert.strictEqual(COMPANIONS.length, 22, 'Base COMPANIONS length must remain 22');
   const rei = findCompanion('rei_ayanami_24fps_shimeji');
   assert.ok(rei, 'rei_ayanami_24fps_shimeji must exist in ALL_COMPANIONS');
   assert.strictEqual(rei.assetDir, 'rei_ayanami_24fps');
@@ -11655,7 +11674,7 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
   const lightingMod = require('../renderer/js/lighting/companion_lighting.js');
   const { getArchetypeForShell } = require('../renderer/js/physics/behavior_archetypes.js');
 
-  assert.strictEqual(COMPANIONS.length, 24, 'Base COMPANIONS length must remain strictly 24');
+  assert.strictEqual(COMPANIONS.length, 22, 'Base COMPANIONS length must remain strictly 22');
 
   const witch = findCompanion('antigravity_witch_24fps_shimeji');
   assert.ok(witch, 'findCompanion must resolve antigravity_witch_24fps_shimeji');
@@ -12794,7 +12813,7 @@ runTest('Verify DC Raven 24fps (raven_24fps_shimeji) 31-action parity, aliases, 
   const lightingMod = require('../renderer/js/lighting/companion_lighting.js');
   const { getArchetypeForShell } = require('../renderer/js/physics/behavior_archetypes.js');
 
-  assert.strictEqual(COMPANIONS.length, 24, 'Base COMPANIONS length must remain strictly 24');
+  assert.strictEqual(COMPANIONS.length, 22, 'Base COMPANIONS length must remain strictly 22');
 
   const raven = findCompanion('raven_24fps_shimeji');
   assert.ok(raven, 'findCompanion must resolve raven_24fps_shimeji');
@@ -13005,7 +13024,7 @@ runTest('Verify Yor Forger 24fps (yor_forger_24fps_shimeji) 31-action parity, al
   const lightingMod = require('../renderer/js/lighting/companion_lighting.js');
   const { getArchetypeForShell } = require('../renderer/js/physics/behavior_archetypes.js');
 
-  assert.strictEqual(COMPANIONS.length, 24, 'Base COMPANIONS length must remain strictly 24');
+  assert.strictEqual(COMPANIONS.length, 22, 'Base COMPANIONS length must remain strictly 22');
 
   const yor = findCompanion('yor_forger_24fps_shimeji');
   assert.ok(yor, 'findCompanion must resolve yor_forger_24fps_shimeji');
@@ -13240,7 +13259,7 @@ runTest('Verify Lucy (Cyberpunk 2077 / Edgerunners Netrunner 24fps) 31-action pa
   const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu.js');
   const { StageComponent } = require('../renderer/js/components/stage.js');
 
-  assert.strictEqual(dataMod.COMPANIONS.length, 24, 'COMPANIONS invariant must stay 24');
+  assert.strictEqual(dataMod.COMPANIONS.length, 22, 'COMPANIONS invariant must stay 22');
   const lucy = dataMod.findShell('lucy_24fps_shimeji');
   assert.ok(lucy && lucy.id === 'lucy_24fps_shimeji');
   assert.strictEqual(lucy.assetDir, 'lucy_24fps');
@@ -13465,7 +13484,7 @@ runTest('Verify Code Geass 24fps Trio (Kallen Kozuki, C.C., Zero / Lelouch) 29-a
   const { StageComponent } = require('../renderer/js/components/stage.js');
   const { TrueAiEngine } = require('../renderer/js/ai/true_ai_engine.js');
 
-  assert.strictEqual(dataMod.COMPANIONS.length, 24, 'COMPANIONS invariant must stay 24');
+  assert.strictEqual(dataMod.COMPANIONS.length, 22, 'COMPANIONS invariant must stay 22');
 
   const core21 = [
     'idle', 'walk', 'run', 'dash', 'sit', 'meat', 'meat_feast', 'sleep',
@@ -13887,7 +13906,7 @@ runTest('Verify Yoruichi Shihoin 24fps (yoruichi_24fps_shimeji) 31-action parity
   const { StageComponent } = require('../renderer/js/components/stage.js');
   const { TrueAiEngine } = require('../renderer/js/ai/true_ai_engine.js');
 
-  assert.strictEqual(dataMod.COMPANIONS.length, 24, 'COMPANIONS invariant must stay 24');
+  assert.strictEqual(dataMod.COMPANIONS.length, 22, 'COMPANIONS invariant must stay 22');
 
   const shellId = 'yoruichi_24fps_shimeji';
   const assetDir = 'yoruichi_24fps';
@@ -14099,7 +14118,7 @@ runTest('Lucy (Night City Lounge 12fps): 12.00 FPS CSS strips, non-destructive c
   const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu.js');
   const { StageComponent } = require('../renderer/js/components/stage.js');
 
-  assert.strictEqual(dataMod.COMPANIONS.length, 24, 'COMPANIONS invariant must stay 24');
+  assert.strictEqual(dataMod.COMPANIONS.length, 22, 'COMPANIONS invariant must stay 22');
   // Verify non-destructive coexistence: canonical 'lucy' still resolves to 24fps shell
   assert.strictEqual(dataMod.findShell('lucy').id, 'lucy_24fps_shimeji');
 
@@ -14280,7 +14299,7 @@ runTest('Lucy (Night City Lounge 12fps): 12.00 FPS CSS strips, non-destructive c
     assert.strictEqual(valSummary.actions.run.kinematic_audit.smooth_velocity_ok, true);
   }
   assert.ok(shellRegKt.includes('CompanionShell.LUCY_LOUNGE_12FPS_SHIMEJI') && shellRegKt.includes('"lucy_12fps"'));
-  assert.ok(actionRegKt.includes('lucyLounge12FpsActions()') && actionRegKt.includes('frames12('));
+  assert.ok(actionRegKt.includes('lucyLounge12FpsActions()') && actionRegKt.includes('frames("idle", 12)'));
   assert.ok(avatarSpriteKt.includes('FULL_12FPS_STRIP_SHELLS') && avatarSpriteKt.includes('LucyLounge12FpsFrameMapper.mapFrame'));
   assert.ok(atlasCacheKt.includes('Lucy_lounge_12fps_shell_1k.png'));
   assert.ok(mapper12Kt.includes('object LucyLounge12FpsFrameMapper'));
@@ -14309,11 +14328,11 @@ runTest('System 78: Default-closed 60px Left Rail, Combined Top-Right Capsule, P
     indexHtml.includes('class="bottom-nav-bar left-rail collapsed" id="bottomNavBar"'),
     'index.html must default #bottomNavBar to closed/collapsed (.collapsed)'
   );
-  assert.strictEqual(RAIL_NAV_ITEMS.length, 5, 'Left Rail must have 5 1-word items');
+  assert.strictEqual(RAIL_NAV_ITEMS.length, 6, 'Left Rail must have 6 1-word items');
   assert.deepStrictEqual(
     RAIL_NAV_ITEMS.map(i => i.label),
-    ['Deploy', 'Chat', 'Profile', 'Settings', 'Labs'],
-    'Left Rail labels must be exact 1-word names: Deploy, Chat, Profile, Settings, Labs'
+    ['Deploy', 'Shelldex', 'Chat', 'Profile', 'Settings', 'Labs'],
+    'Left Rail must include Shelldex between Deploy and Chat'
   );
 
   const mockNavClasses = new Set();
@@ -14356,8 +14375,8 @@ runTest('System 78: Default-closed 60px Left Rail, Combined Top-Right Capsule, P
   nav.toggleCollapsed();
   assert.strictEqual(nav.isCollapsed, true, 'toggleCollapsed() again must return rail to closed 60px state');
 
-  // 2. Wardrobe Choose your shell(s) + Swarm Switch ONLY + Single-Icon Directional Sort + Static-to-Hover-Idle + [⬇] Stats
-  assert.strictEqual(SORT_STATES.length, 6, 'Single-icon directional sort must cycle 6 states');
+  // 2. Wardrobe shell collection + Swarm switch + Single-Icon Directional Sort + Static-to-Hover-Idle + [⬇] Stats
+  assert.strictEqual(SORT_STATES.length, 7, 'Single-icon directional sort must cycle 7 states');
   const mockWardrobeEl = { innerHTML: '', querySelectorAll: () => [] };
   const wardrobe = new WardrobeComponent({
     currentShellId: 'luffy_shimeji',
@@ -14370,7 +14389,7 @@ runTest('System 78: Default-closed 60px Left Rail, Combined Top-Right Capsule, P
   });
   wardrobe.container = mockWardrobeEl;
   wardrobe.render();
-  assert.ok(mockWardrobeEl.innerHTML.includes('Choose your shell(s)'), 'Wardrobe header must read Choose your shell(s)');
+  assert.ok(mockWardrobeEl.innerHTML.includes('Shell collection'), 'Wardrobe must label the shell collection');
   assert.ok(mockWardrobeEl.innerHTML.includes('id="swarmModeToggle"'), 'Wardrobe header must include Swarm switch');
   assert.strictEqual(mockWardrobeEl.innerHTML.includes('Straw Hats'), false, 'Wardrobe header must NOT include cluttering Straw Hats button');
   assert.strictEqual(mockWardrobeEl.innerHTML.includes('All-Stars'), false, 'Wardrobe header must NOT include cluttering All-Stars button');
@@ -14519,7 +14538,7 @@ runTest('System 79: Unified Filled Minimal Vector Icon System (Heroicons 24/soli
   assert.ok(mockHeaderEl.innerHTML.includes('fill="currentColor"'), 'Top-Right Tray HTML must render filled currentColor SVGs');
 
   // 4. Wardrobe 6-state Sort, Search & Download icons use filled 24x24 SVGs
-  assert.strictEqual(SORT_STATES.length, 6);
+  assert.strictEqual(SORT_STATES.length, 7);
   for (const st of SORT_STATES) {
     assert.ok(st.svg.includes('fill="currentColor"'), `SORT_STATES[${st.id}] must use filled currentColor SVG`);
     assert.strictEqual(st.svg.includes('fill="none"'), false, `SORT_STATES[${st.id}] must NOT use stroked fill="none"`);
@@ -15024,8 +15043,8 @@ runTest('System 87.1: Zero Two Combat Suit (zero_two_plugsuit_12fps_shimeji) coe
   const { StageComponent } = require('../renderer/js/components/stage.js');
   const { TrueAiEngine } = require('../renderer/js/ai/true_ai_engine.js');
 
-  // 1. Coexistence: COMPANIONS.length remains 24 and legacy zero_two_shimeji is completely untouched
-  assert.strictEqual(COMPANIONS.length, 24, 'COMPANIONS.length invariant must remain 24');
+  // 1. Coexistence: COMPANIONS.length remains 22 and legacy zero_two_shimeji is completely untouched
+  assert.strictEqual(COMPANIONS.length, 22, 'COMPANIONS.length invariant must remain 22');
   assert.ok(EXTENDED_COMPANIONS.some(c => c.id === 'zero_two_plugsuit_12fps_shimeji'), 'EXTENDED_COMPANIONS must register zero_two_plugsuit_12fps_shimeji');
 
   const legacyZeroTwo = findCompanion('zero_two_shimeji');
@@ -15213,7 +15232,7 @@ runTest('System 87.1: Zero Two Combat Suit (zero_two_plugsuit_12fps_shimeji) coe
 
   assert.ok(shellsKt.includes('ZERO_TWO_PLUGSUIT_12FPS_SHIMEJI') && shellsKt.includes('"zero_two_plugsuit_12fps"'));
   assert.ok(shellRegKt.includes('CompanionShell.ZERO_TWO_PLUGSUIT_12FPS_SHIMEJI') && shellRegKt.includes('"zero_two_plugsuit"'));
-  assert.ok(actionRegKt.includes('zeroTwoPlugsuit12FpsActions()') && actionRegKt.includes('frames8(') && actionRegKt.includes('frames10('));
+  assert.ok(actionRegKt.includes('zeroTwoPlugsuit12FpsActions()') && actionRegKt.includes('frames("idle", 8)') && actionRegKt.includes('frames("darling_beckon_wink", 10)'));
   assert.ok(avatarSpriteKt.includes('ZERO_TWO_VARIABLE_STRIP_SHELLS') && avatarSpriteKt.includes('ZeroTwoPlugsuit12FpsFrameMapper.mapFrame'));
   assert.ok(mapperKt.includes('object ZeroTwoPlugsuit12FpsFrameMapper'));
   assert.ok(behaviorKt.includes('"strelizia_stampede_awakening"') && behaviorKt.includes('"pistil_cockpit_arch"'));
@@ -15630,14 +15649,14 @@ runTest('System 93: Left side panel is flush part of window frame and Deploy/The
   const panelsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
 
-  // 1. GhostShell 1.0 Desktop: Flush left rail + right #workspaceFrameMain column containing #viewportStack > #headerBar
+  // 1. GhostShell 1.0 Desktop: Flush left rail + right #workspaceFrameMain column containing stationary #headerBar above #viewportStack
   const navPos = indexHtml.indexOf('id="bottomNavBar"');
   const mainColPos = indexHtml.indexOf('id="workspaceFrameMain"');
-  const viewportPos = indexHtml.indexOf('id="viewportStack"');
   const headerPos = indexHtml.indexOf('id="headerBar"');
+  const viewportPos = indexHtml.indexOf('id="viewportStack"');
   const tabStagePos = indexHtml.indexOf('id="tab-stage"');
-  assert.ok(navPos > 0 && mainColPos > navPos && viewportPos > mainColPos && headerPos > viewportPos && tabStagePos > headerPos,
-    'index.html must place flush #bottomNavBar on the left and non-fixed #headerBar inside scrolling #viewportStack on the right');
+  assert.ok(navPos > 0 && mainColPos > navPos && headerPos > mainColPos && viewportPos > headerPos && tabStagePos > viewportPos,
+    'index.html must place flush #bottomNavBar on the left and stationary #headerBar inside #workspaceFrameMain before scrolling #viewportStack');
 
   const winFrameBlock = styleCss.slice(styleCss.indexOf('#windowFrame.window-frame'), styleCss.indexOf('#windowFrame.window-frame') + 260);
   assert.ok(winFrameBlock.includes('padding: 0 !important;') && winFrameBlock.includes('gap: 0 !important;'),
@@ -15647,9 +15666,13 @@ runTest('System 93: Left side panel is flush part of window frame and Deploy/The
   assert.ok(railBlock.includes('border-radius: 0 !important;') && railBlock.includes('box-shadow: none !important;'),
     '#bottomNavBar.left-rail must have border-radius: 0 and box-shadow: none to be part of the window frame');
 
-  const headerBlock = styleCss.slice(styleCss.indexOf('#headerBar.header-bar,'), styleCss.indexOf('#headerBar.header-bar,') + 420);
-  assert.ok(headerBlock.includes('position: relative !important;') && !headerBlock.includes('position: absolute'),
-    '#headerBar must be in-flow position: relative inside #workspaceFrameMain (never floating over modal content)');
+  const headerBlock = styleCss.slice(styleCss.indexOf('#headerBar.header-bar,'), styleCss.indexOf('#headerBar.header-bar,') + 680);
+  assert.ok(
+    headerBlock.includes('position: absolute !important;') &&
+    headerBlock.includes('top: 0 !important;') &&
+    headerBlock.includes('background: var(--bg-header) !important;') &&
+    headerBlock.includes('backdrop-filter: blur('),
+    '#headerBar must be pinned at top of #workspaceFrameMain with frosted translucent background and blur');
 
   const capsuleBlock = styleCss.slice(styleCss.indexOf('.top-right-capsule {'), styleCss.indexOf('.top-right-capsule {') + 340);
   assert.ok(capsuleBlock.includes('background: transparent !important;') && capsuleBlock.includes('box-shadow: none !important;'),
@@ -15678,30 +15701,104 @@ runTest('System 93: Left side panel is flush part of window frame and Deploy/The
   assert.ok(!dashKt.includes('.align(Alignment.TopEnd)'), 'Android GhostShellTopRightAppearanceTray must never float as a TopEnd overlay');
 });
 
-// --- System 94: Non-Fixed Scroll-Away Top Controls Across 1.0, 2.0 & Android ---
-console.log('\n--- System 94: Non-Fixed Scroll-Away Top Controls Across 1.0, 2.0 & Android ---');
+// --- System 94: Stationary Frosted-Glass Top Header on Desktop 1.0 & Scroll-Away Top Controls on 2.0 / Android ---
+console.log('\n--- System 94: Stationary Frosted-Glass Top Header (Desktop 1.0) & Scroll-Away Top Controls (2.0 / Android) ---');
 
-runTest('System 94: Top controls (#headerBar / .topbar-glass / GhostShellTopRightAppearanceTray) are NOT fixed and scroll completely out of view when scrolling', () => {
+runTest('System 94: Desktop 1.0 #headerBar is stationary with darker translucent blur over #viewportStack (2.0 / Android unchanged)', () => {
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
   const layout2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'layout.css'), 'utf8');
   const app2Js = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'js', 'app.js'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
 
-  // 1. GhostShell 1.0 Desktop: #headerBar is inside #viewportStack with position: relative (never fixed/sticky/outside scroll) and -webkit-app-region: no-drag
-  const viewportIdx = indexHtml.indexOf('<main class="viewport-stack single-scroll mist-scroll" id="viewportStack">');
+  // 1. GhostShell 1.0 Desktop: #headerBar sits inside #workspaceFrameMain right before #viewportStack, pinned at top with frosted blur & .is-scrolled elevation
+  const wsMainIdx = indexHtml.indexOf('<div class="workspace-frame-main" id="workspaceFrameMain">');
   const headerIdx = indexHtml.indexOf('<header class="header-bar" id="headerBar"></header>');
-  const mainCloseIdx = indexHtml.indexOf('</main>', viewportIdx);
-  assert.ok(viewportIdx > 0 && headerIdx > viewportIdx && headerIdx < mainCloseIdx,
-    '#headerBar must be nested inside #viewportStack so it scrolls out of view when scrolling');
+  const viewportIdx = indexHtml.indexOf('<main class="viewport-stack single-scroll mist-scroll" id="viewportStack">');
+  assert.ok(wsMainIdx > 0 && headerIdx > wsMainIdx && viewportIdx > headerIdx,
+    '#headerBar must sit inside #workspaceFrameMain before #viewportStack so it remains stationary during scroll');
 
   const hStart = styleCss.indexOf('#headerBar.header-bar,');
   const headerCssBlock = styleCss.slice(hStart, styleCss.indexOf('}', hStart) + 1);
-  assert.ok(headerCssBlock.includes('position: relative !important;') &&
-            !headerCssBlock.includes('position: fixed') &&
-            !headerCssBlock.includes('position: sticky') &&
-            headerCssBlock.includes('-webkit-app-region: no-drag;'),
-    '#headerBar must be non-fixed/non-sticky and no-drag inside #viewportStack');
+  assert.ok(
+    headerCssBlock.includes('position: absolute !important;') &&
+    headerCssBlock.includes('top: 0 !important;') &&
+    headerCssBlock.includes('backdrop-filter: blur(') &&
+    headerCssBlock.includes('-webkit-app-region: no-drag;'),
+    '#headerBar must be pinned at top with backdrop-filter blur and no-drag inside #workspaceFrameMain');
+
+  const hsStart = styleCss.indexOf('#headerBar.header-bar.is-scrolled,');
+  assert.ok(hsStart > hStart, 'style.css must define #headerBar.header-bar.is-scrolled');
+  const headerScrolledBlock = styleCss.slice(hsStart, styleCss.indexOf('}', hsStart) + 1);
+  assert.ok(
+    headerScrolledBlock.includes('var(--bg-header-scrolled)') &&
+    headerScrolledBlock.includes('backdrop-filter: blur(26px)'),
+    '#headerBar.is-scrolled must deepen translucent background and blur on scroll');
+
+  const parseColorRgba = (raw) => {
+    const hexM = raw.trim().match(/^#([0-9a-f]{6})$/i);
+    if (hexM) {
+      const h = hexM[1];
+      return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+    }
+    const rgbaM = raw.trim().match(/rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)/i);
+    if (rgbaM) {
+      return { r: Number(rgbaM[1]), g: Number(rgbaM[2]), b: Number(rgbaM[3]), a: Number(rgbaM[4]) };
+    }
+    throw new Error(`Expected hex or rgba() color token, got: ${raw}`);
+  };
+  const relLuma = ({ r, g, b }) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+  for (const selector of [':root {', '[data-theme="GOOGLE_LIGHT"]', '[data-theme="GOOGLE_DARK"]', '[data-theme="NEON"]', '[data-theme="CATPPUCCIN"]', '[data-theme="DARK_GLASS"]']) {
+    const idx = styleCss.indexOf(selector);
+    assert.ok(idx >= 0, `Missing theme block ${selector}`);
+    const block = styleCss.slice(idx, styleCss.indexOf('}', idx));
+    const winMatch = block.match(/--bg-window:\s*([^;]+);/);
+    const hdrMatch = block.match(/--bg-header:\s*([^;]+);/);
+    const hdrScrolledMatch = block.match(/--bg-header-scrolled:\s*([^;]+);/);
+    assert.ok(winMatch && hdrMatch && hdrScrolledMatch, `${selector} must define --bg-window, --bg-header, and --bg-header-scrolled`);
+
+    const winC = parseColorRgba(winMatch[1]);
+    const hdrC = parseColorRgba(hdrMatch[1]);
+    const hdrScC = parseColorRgba(hdrScrolledMatch[1]);
+    assert.ok(hdrC.a > 0 && hdrC.a < 1, `${selector} --bg-header must be semi-transparent (alpha=${hdrC.a})`);
+    assert.ok(hdrScC.a > 0 && hdrScC.a < 1, `${selector} --bg-header-scrolled must be semi-transparent (alpha=${hdrScC.a})`);
+    assert.ok(relLuma(hdrC) < relLuma(winC), `${selector} --bg-header must be darker than --bg-window`);
+    assert.ok(relLuma(hdrScC) < relLuma(winC), `${selector} --bg-header-scrolled must be darker than --bg-window`);
+  }
+
+  const origDoc = global.document;
+  try {
+    const headerClasses = new Set();
+    const mockStack = { scrollTop: 0, addEventListener: () => {}, removeEventListener: () => {} };
+    const mockHeaderContainer = {
+      innerHTML: '',
+      classList: {
+        toggle: (cls, force) => {
+          if (force) headerClasses.add(cls);
+          else headerClasses.delete(cls);
+        },
+        add: (cls) => headerClasses.add(cls),
+        remove: (cls) => headerClasses.delete(cls)
+      }
+    };
+    global.document = {
+      getElementById: (id) => (id === 'viewportStack' ? mockStack : id === 'headerBar' ? mockHeaderContainer : null)
+    };
+    const hdr = new HeaderComponent({ getCurrentShell: () => ({ id: 'ghostshell_shimeji', name: 'GhostShell' }) });
+    hdr.container = mockHeaderContainer;
+    hdr.syncScrollState();
+    assert.strictEqual(headerClasses.has('is-scrolled'), false, 'is-scrolled must be false at scrollTop=0');
+    mockStack.scrollTop = 45;
+    hdr.syncScrollState();
+    assert.strictEqual(headerClasses.has('is-scrolled'), true, 'is-scrolled must be true when scrollTop > 4');
+    mockStack.scrollTop = 0;
+    hdr.syncScrollState();
+    assert.strictEqual(headerClasses.has('is-scrolled'), false, 'is-scrolled must clear when scrollTop returns to 0');
+  } finally {
+    if (origDoc !== undefined) global.document = origDoc;
+    else delete global.document;
+  }
 
   // 2. GhostShell 2.0 Desktop: .workspace-main scrolls both .topbar-glass and .view-scroll-stage together
   const wsMainBlock = layout2Css.slice(layout2Css.indexOf('.workspace-main {'), layout2Css.indexOf('.workspace-main {') + 280);
@@ -15863,17 +15960,16 @@ runTest('Verify DPI-aware taskbar tracker auto-hide response & window LEDGE_DANG
   assert.ok(fs.existsSync(trackerPath) && fs.readFileSync(trackerPath, 'utf8').includes('SetProcessDpiAwarenessContext'), 'DPI-aware taskbar_tracker.py must exist');
 });
 
-runTest('Verify 15 core characters + 49 store_previews + removed hot_ta/knight/pip + modular path resolver', () => {
+runTest('Verify 13 core characters + 46 store_previews + removed hot_ta/knight/pip + modular path resolver', () => {
   const ossRoot = path.join(__dirname, '..', '..');
   const coreCharsDir = path.join(ossRoot, 'assets', 'characters');
   const storePrevDir = path.join(ossRoot, 'assets', 'store_previews');
   const coreDirs = fs.readdirSync(coreCharsDir).filter(d => fs.statSync(path.join(coreCharsDir, d)).isDirectory());
   const prevDirs = fs.readdirSync(storePrevDir).filter(d => fs.statSync(path.join(storePrevDir, d)).isDirectory());
 
-  assert.strictEqual(coreDirs.length, 15, `Expected 15 core character dirs, got ${coreDirs.length}`);
-  assert.strictEqual(prevDirs.length, 51, `Expected 51 store_preview dirs, got ${prevDirs.length}`);
-  assert.ok(coreDirs.includes('cosmic_singularity') && coreDirs.includes('custom_holo_core'), 'Core roster must include cosmic_singularity & custom_holo_core');
-  for (const removed of ['mentor_ta', 'hot_ta', 'knight', 'pip']) {
+  assert.strictEqual(coreDirs.length, 13, `Expected 13 core character dirs, got ${coreDirs.length}`);
+  assert.strictEqual(prevDirs.length, 46, `Expected 46 store_preview dirs, got ${prevDirs.length}`);
+  for (const removed of ['mentor_ta', 'hot_ta', 'knight', 'pip', 'cosmic_singularity', 'custom_holo_core']) {
     assert.ok(!coreDirs.includes(removed), `Removed shell ${removed} must not exist in assets/characters`);
   }
 

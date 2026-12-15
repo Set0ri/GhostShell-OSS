@@ -11,16 +11,15 @@
  * Zero strokes everywhere; matte-velvet liquid glass `blur(48px) saturate(165%)`; zero raw emojis.
  */
 
-import { icon } from './icons.js';
+import { SurfaceNavigator, SURFACE_COMMANDS } from './overlay/surface_routes.js';
+import { icon, syncMediaIcon } from './icons.js';
 import {
   callRpc,
   ensureShellAssets,
-  getPopcornBundle,
   getPopcornGifUrl,
   getShellBundle,
   getShellFallbackSvgDataUri,
-  isProceduralRigShell,
-  resolveCompanionSpriteFrame,
+  isShellAssetPending,
   showToast,
 } from './rpc_client.js';
 import {
@@ -30,9 +29,9 @@ import {
   getStoredLiquidTheme,
   isElasticGear5Shell,
   normalizeLiquidThemeId,
-  renderProceduralVectorRig,
 } from './shimeji_catalog.js';
-import { registerStripImage, releaseStripImage } from './sprite_strip_stepper.js';
+import { updateActorVisuals } from './overlay/actor_visuals.js';
+import { releaseStripImage } from './sprite_strip_stepper.js';
 import {
   MultimodalSensoryController,
   TrueAiOodaController,
@@ -57,7 +56,6 @@ import {
   createSpeechModalDom,
   paintSpeechBubbleDom,
   paintThinkingBubbleDom,
-  setCssVar,
   syncHoverAndBadgeState,
 } from './overlay/speech_and_badges.js';
 import {
@@ -76,24 +74,20 @@ export { sanitizeSpeechBubbleText, TREAT_CYCLE };
 const INTERACTIVE_SELECTOR =
   '.companion-actor, .shell-floating-tray, .shell-chat-dialog, .companion-notif-bubble, .companion-speech-cloud, .companion-snooze-pill, .companion-dossier-hover-card.is-combined-notif, .overlay-context-menu';
 
-function hookColorToCss(colorArr) {
-  if (!Array.isArray(colorArr) || colorArr.length < 3) return null;
-  const maxVal = Math.max(Number(colorArr[0] || 0), Number(colorArr[1] || 0), Number(colorArr[2] || 0));
-  const scale = maxVal <= 1.0 ? 255 : 1;
-  const r = Math.max(0, Math.min(255, Math.round(Number(colorArr[0] || 0) * scale)));
-  const g = Math.max(0, Math.min(255, Math.round(Number(colorArr[1] || 0) * scale)));
-  const b = Math.max(0, Math.min(255, Math.round(Number(colorArr[2] || 0) * scale)));
-  const rawA = colorArr.length >= 4 ? Number(colorArr[3]) : 0.52;
-  const a = Number.isFinite(rawA) ? (rawA > 1.0 ? Math.min(1, rawA / 255) : Math.max(0.08, Math.min(1, rawA))) : 0.52;
-  return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
-}
-
 export class OverlayStageController {
   constructor(stageElement, options = {}) {
     this.stage = stageElement;
+    // Older hosts ignore view. Keep the full contract selectable for comparison.
+    this.stageView = options.fullSnapshots ? {} : { view: 'stage_v1' };
     this.isDesktopOverlayWindow = Boolean(options.isDesktopOverlayWindow);
     this.overlayActive = this.isDesktopOverlayWindow;
+    if (this.isDesktopOverlayWindow && window.ghostHost?.getDesktopSurfaces) {
+      this.navigator = new SurfaceNavigator(() => window.ghostHost.getDesktopSurfaces(), callRpc, () => this.getViewportSize());
+    }
     this.running = false;
+    this.runGeneration = 0;
+    this.ownerGeneration = 0;
+    this.awaitingSnapshot = false;
     this.rafTimer = null;
     this.actorNodes = new Map();
     this.itemNodes = new Map();
@@ -654,6 +648,12 @@ export class OverlayStageController {
 
   async handleContextCommand(comp, cmd) {
     if (!comp) return;
+    if (this.navigator && SURFACE_COMMANDS.has(cmd)) {
+      const message = await this.navigator.start(comp, cmd);
+      if (message) showToast(message);
+      return;
+    }
+    if (['Walk', 'Jump', 'ClimbWall', 'center', 'snooze', 'pin', 'Cheer'].includes(cmd)) this.navigator?.cancel(comp.id);
     if (cmd === 'gear_5_transform') {
       const r = await triggerGear5Transform(comp.id, comp.shell_id, callRpc);
       if (r?.transformed_to) {
@@ -798,7 +798,9 @@ export class OverlayStageController {
   async start() {
     if (this.running) return;
     this.running = true;
-    this.lastLoopPerfMs = performance.now();
+    const run = ++this.runGeneration;
+    const current = () => this.running && this.runGeneration === run;
+    this.resetStepClock();
     this.ensureDragCloseTarget();
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -809,19 +811,25 @@ export class OverlayStageController {
       window.addEventListener('pointercancel', this._onGlobalPointerEnd);
     }
 
-    if (!this.isDesktopOverlayWindow && window.ghostHost) {
-      const readOverlayFn = window.ghostHost.getOverlayState || window.ghostHost.getHalInfo;
-      if (typeof readOverlayFn === 'function') {
-        try {
-          const st = await readOverlayFn.call(window.ghostHost);
-          this.overlayActive = Boolean(st?.overlayActive ?? st?.active ?? st?.visible);
-        } catch (_) {}
-      }
-      const subscribeOverlayFn = window.ghostHost.onOverlayState || window.ghostHost.onOverlayStatus;
-      if (typeof subscribeOverlayFn === 'function') {
-        this.unsubscribeOverlayState = subscribeOverlayFn.call(window.ghostHost, (payload) => {
-          this.overlayActive = Boolean(payload?.overlayActive ?? payload?.active ?? payload?.visible);
+    if (window.ghostHost) {
+      const subscribe = window.ghostHost.onOverlayState || window.ghostHost.onOverlayStatus;
+      const read = window.ghostHost.getOverlayState || window.ghostHost.getHalInfo;
+      let notified = false;
+      const apply = state => {
+        if (current()) this.setOverlayActive(Boolean(state?.overlayActive ?? state?.active ?? state?.visible));
+      };
+      if (typeof subscribe === 'function') {
+        this.unsubscribeOverlayState = subscribe.call(window.ghostHost, state => {
+          notified = true;
+          apply(state);
         });
+      }
+      if (typeof read === 'function') {
+        try {
+          const initial = await read.call(window.ghostHost);
+          if (!notified) apply(initial);
+        } catch (_) {}
+        if (!current()) return;
       }
     }
 
@@ -841,6 +849,7 @@ export class OverlayStageController {
         callRpc('engine.status', {}),
         callRpc('catalog.list_shells', {}),
       ]);
+      if (!current()) return;
       this.engineWidth = Number(status?.width || 1920);
       this.engineHeight = Number(status?.height || 1040);
       for (const s of catalogRes?.shells || []) {
@@ -848,6 +857,7 @@ export class OverlayStageController {
       }
     } catch (_) {}
 
+    if (!current()) return;
     if (this.isDesktopOverlayWindow && window.ghostHost?.setOverlayClickThrough) {
       window.ghostHost.setOverlayClickThrough(true);
     }
@@ -857,6 +867,7 @@ export class OverlayStageController {
 
   stop() {
     this.running = false;
+    this.runGeneration++;
     this.ooda.setEnabled(false);
     this.contextMenu.destroy();
     this.clearAllHoverStates();
@@ -871,9 +882,7 @@ export class OverlayStageController {
       clearTimeout(dt);
     }
     this.draftDebounceTimers.clear();
-    if (this.sensory && typeof this.sensory._cleanupLiveShareSampler === 'function') {
-      this.sensory._cleanupLiveShareSampler();
-    }
+    this.sensory.cancelCaptures();
     if (this.rafTimer) {
       clearTimeout(this.rafTimer);
       this.rafTimer = null;
@@ -911,46 +920,88 @@ export class OverlayStageController {
     return { worldX, worldY };
   }
 
+  setOverlayActive(active) {
+    if (this.overlayActive === active) return;
+    this.overlayActive = active;
+    this.ownerGeneration = (this.ownerGeneration || 0) + 1;
+    this.resetStepClock();
+    if (this.isDesktopOverlayWindow && !active) {
+      this.ooda.setEnabled(false);
+      this.sensory.cancelCaptures();
+    }
+  }
+
+  resetStepClock() {
+    this.physicsAccumSec = 0;
+    this.lastLoopPerfMs = performance.now();
+    this.hasTickedOnce = false;
+  }
+
   async loop() {
     if (!this.running) return;
-    const nowPerf = performance.now();
-    const rawDtSec = Math.max(0.004, Math.min(0.1, (nowPerf - this.lastLoopPerfMs) / 1000));
-    this.lastLoopPerfMs = nowPerf;
-    this.elapsedLocalSec += rawDtSec;
-
+    const run = this.runGeneration;
+    const owner = this.ownerGeneration;
+    const active = this.overlayActive;
+    const currentRun = () => this.running && run === this.runGeneration;
+    const current = () => currentRun() && owner === this.ownerGeneration && active === this.overlayActive;
+    const hidden = this.isDesktopOverlayWindow && !active;
     try {
-      let frame = null;
-      if (this.isObserverMode()) {
-        this.physicsAccumSec = 0;
-        frame = await callRpc('engine.get_snapshots', {});
-      } else {
-        const hz = Math.max(15, Math.min(240, this.physicsHz || 60));
-        const stepDt = 1 / hz;
-        this.physicsAccumSec = Math.min(this.physicsAccumSec + rawDtSec, stepDt * 4);
-        let substeps = Math.floor(this.physicsAccumSec / stepDt);
-        if (!this.hasTickedOnce && substeps <= 0) {
-          substeps = 1;
+      if (hidden) return;
+      const now = performance.now();
+      const dt = Math.max(0.004, Math.min(0.1, (now - this.lastLoopPerfMs) / 1000));
+      this.lastLoopPerfMs = now;
+      this.elapsedLocalSec += dt;
+
+      const step = 1 / Math.max(15, Math.min(240, this.physicsHz || 60));
+      const observe = this.isObserverMode() || this.awaitingSnapshot;
+      this.physicsAccumSec = observe ? 0 : Math.min(this.physicsAccumSec + dt, step * 4);
+      const count = observe ? 0 : Math.max(this.hasTickedOnce ? 0 : 1, Math.floor(this.physicsAccumSec / step));
+      let frame;
+      if (!count) {
+        frame = await callRpc('engine.get_snapshots', this.stageView);
+        if (!current()) return;
+        if (this.awaitingSnapshot) {
+          this.awaitingSnapshot = false;
+          this.resetStepClock();
+          showToast('Reconnected to the simulation. Some activity may have been missed.');
         }
-        if (substeps <= 0) {
-          frame = await callRpc('engine.get_snapshots', {});
-        } else {
-          substeps = Math.min(4, substeps);
-          for (let s = 0; s < substeps; s += 1) {
-            frame = await callRpc('engine.tick', { dt_seconds: stepDt });
-            this.physicsAccumSec = Math.max(0, this.physicsAccumSec - stepDt);
+      } else {
+        const hooks = [];
+        for (let i = 0; i < count; i++) {
+          if (!current()) return;
+          try {
+            frame = await callRpc('engine.tick', { ...this.stageView, dt_seconds: step, stage_loop: true });
+          } catch {
+            // The host may have committed. Never replay the accumulated time.
+            if (current()) {
+              this.awaitingSnapshot = true;
+              this.resetStepClock();
+            }
+            return;
           }
+          if (!current()) return;
+          if (!frame || frame.stage_gap) {
+            this.resetStepClock();
+            if (!frame) return;
+            showToast('Simulation resynced. Some activity may have been missed.');
+            break;
+          }
+          if (frame.hooks?.length) hooks.push(...frame.hooks);
+          this.physicsAccumSec = Math.max(0, this.physicsAccumSec - step);
           this.hasTickedOnce = true;
         }
+        if (hooks.length) frame = { ...frame, hooks };
       }
-
-      await this.renderFrame(frame);
-    } catch (_) {
-      // Resilient across transient host_bridge restarts
-    }
-
-    if (this.running) {
-      const intervalMs = Math.max(8, Math.round(1000 / (this.targetFps || 60)));
-      this.rafTimer = setTimeout(() => this.loop(), intervalMs);
+      if (current()) await this.renderFrame(frame);
+    } catch {
+      // An observer read or paint can fail independently of the simulation.
+      if (current()) this.resetStepClock();
+    } finally {
+      if (currentRun()) {
+        if (!current()) this.resetStepClock();
+        const delay = hidden ? 250 : Math.max(8, Math.round(1000 / (this.targetFps || 60)));
+        this.rafTimer = setTimeout(() => this.loop(), delay);
+      }
     }
   }
 
@@ -969,6 +1020,7 @@ export class OverlayStageController {
       const prevDnd = this.doNotDisturb;
       this.doNotDisturb = frame.do_not_disturb;
       if (!prevDnd && this.doNotDisturb) {
+        this.ooda?.cancelObservation();
         this.muteOverlayNotificationState();
       }
     }
@@ -1002,40 +1054,32 @@ export class OverlayStageController {
     }
 
     const companions = frame.companions || [];
-    if (companions.length > 0) {
-      const awakePrimary = companions.find((c) => !c.is_snoozed) || companions[0];
-      this.ooda.setTargetCompanion(awakePrimary.id ?? awakePrimary.companion_id ?? 1);
-    }
-    await ensureShellAssets(companions.map((c) => c.shell_id));
+    this.navigator?.observe(companions, performance.now());
+    const awakePrimary = companions.find(c => !c.is_snoozed);
+    this.ooda?.setTargetCompanion(awakePrimary?.id ?? awakePrimary?.companion_id ?? 0);
+    // Reconcile the scene now. The next frame picks up newly resolved bundles.
+    const missing = companions.filter(c => !getShellBundle(c.shell_id) && !isShellAssetPending(c.shell_id));
+    if (missing.length) void ensureShellAssets(missing.map(c => c.shell_id)).catch(() => {});
 
-    const stageRect = this.stage?.getBoundingClientRect ? this.stage.getBoundingClientRect() : { width: 900, height: 400 };
-    const scaleX = this.isDesktopOverlayWindow ? 1 : (stageRect.width || 900) / this.engineWidth;
-    const scaleY = this.isDesktopOverlayWindow ? 1 : (stageRect.height || 400) / this.engineHeight;
+    const stageRect = this.isDesktopOverlayWindow ? null : this.stage?.getBoundingClientRect?.();
+    const viewport = stageRect ? {
+      width: Math.max(320, stageRect.width || 900),
+      height: Math.max(240, stageRect.height || 420),
+    } : this.getViewportSize();
+    const scaleX = this.isDesktopOverlayWindow ? 1 : (stageRect?.width || 900) / this.engineWidth;
+    const scaleY = this.isDesktopOverlayWindow ? 1 : (stageRect?.height || 400) / this.engineHeight;
     const animSec = Number(frame.elapsed_seconds) || this.elapsedLocalSec;
-    const viewport = this.getViewportSize();
-
+    const safeViewport = createSafeViewport(viewport);
+    const pendingLayout = [];
     const actorRectsById = new Map();
     for (const rawComp of companions) {
       const cid = rawComp.id ?? rawComp.companion_id;
-      const effScale = this.localScaleOverrides.get(cid)?.ratio ?? rawComp.size_scale ?? this.globalSizeScale ?? 0.50;
-      const actorPx = computeCompanionPixelSize(effScale);
-      const left = Math.round(rawComp.x * scaleX - actorPx * 0.5);
-      const top = Math.round(rawComp.y * scaleY - actorPx);
-      actorRectsById.set(cid, {
-        left,
-        top,
-        right: left + actorPx,
-        bottom: top + actorPx,
-        actorPx,
-        effScale,
-      });
+      actorRectsById.set(cid, this.actorRect(rawComp, scaleX, scaleY, viewport));
     }
 
-    const seenIds = new Set();
     for (const rawComp of companions) {
       const cid = rawComp.id ?? rawComp.companion_id;
       const comp = rawComp.id != null ? rawComp : { ...rawComp, id: cid };
-      seenIds.add(cid);
       let node = this.actorNodes.get(cid);
       if (!node) {
         node = this.createActorNode(comp);
@@ -1049,6 +1093,8 @@ export class OverlayStageController {
         node.comp.size_scale = activeScaleOverride.ratio;
       }
       if (prevShellId !== comp.shell_id) {
+        this.sensory.cancelCaptures(cid);
+        if (cid === this.ooda.targetCompanionId) this.ooda.cancelObservation();
         node.shellId = comp.shell_id;
         node.sprite.alt = comp.shell_id;
         node.sprite.dataset.srcKey = '';
@@ -1072,15 +1118,20 @@ export class OverlayStageController {
           sigBtn.setAttribute('aria-label', liveSig.label || 'Signature');
         }
       }
-      const neighborRects = [];
-      for (const [otherId, r] of actorRectsById.entries()) {
-        if (otherId !== cid) neighborRects.push(r);
-      }
-      this.updateActorNode(node, node.comp, scaleX, scaleY, animSec, actorRectsById.get(cid), neighborRects, viewport);
+      const chrome = this.prepareActor(node, node.comp, animSec, actorRectsById.get(cid));
+      if (chrome) pendingLayout.push(chrome);
     }
 
+    // Read all dimensions together. Interleaving offsetWidth with writes
+    // forces a synchronous layout for every talking companion.
+    for (const chrome of pendingLayout) {
+      chrome.layout = this.measureChrome(chrome, actorRectsById, safeViewport);
+    }
+    for (const chrome of pendingLayout) this.placeChrome(chrome);
+
     for (const [id, node] of this.actorNodes.entries()) {
-      if (!seenIds.has(id)) {
+      if (!actorRectsById.has(id)) {
+        this.sensory.cancelCaptures(id);
         this.clearHoverStateForCompanion(id);
         this.stopSpeechStream(id, false);
         const exp = this.speechExpiryTimers.get(id);
@@ -1327,6 +1378,7 @@ export class OverlayStageController {
         window.ghostHost.setOverlayClickThrough(false);
       }
       this.contextMenu.open(comp, e.clientX, e.clientY, this.getViewportSize(), {
+        surfaceActions: Boolean(this.navigator),
         hoverModalEnabled: this.hoverModalEnabled,
         doNotDisturb: this.doNotDisturb,
       });
@@ -1664,7 +1716,7 @@ export class OverlayStageController {
 
   syncSensoryButtons() {
     for (const node of this.actorNodes.values()) {
-      const listening = Boolean(this.sensory.micListening);
+      const listening = this.sensory.micCapturing;
       const sharing = Boolean(this.sensory.liveShareActive || this.sensory.liveShareStream);
       const micBtn = node.tray.querySelector('[data-act="mic"]');
       if (micBtn) {
@@ -1673,208 +1725,107 @@ export class OverlayStageController {
       }
       const talkMicBtn = node.chatDialog.querySelector('.talk-mic-btn');
       if (talkMicBtn) talkMicBtn.classList.toggle('is-listening', listening);
+      syncMediaIcon(micBtn, 'listening', listening);
+      syncMediaIcon(talkMicBtn, 'listening', listening);
+      const clipBtn = node.tray.querySelector('[data-act="record"]');
+      if (clipBtn) {
+        const recording = this.sensory.clipCapturing;
+        syncMediaIcon(clipBtn, 'recording', recording);
+        clipBtn.classList.toggle('is-active', recording);
+        clipBtn.setAttribute('data-tip', recording ? 'Cancel recording' : '8s Clip');
+        clipBtn.setAttribute('aria-label', recording ? 'Cancel recording' : 'Record 8s Clip');
+      }
       const voiceBadge = node.chatDialog.querySelector('.talk-protected-badge');
       if (voiceBadge) voiceBadge.style.display = listening ? 'inline-flex' : 'none';
       const shareBtn = node.tray.querySelector('[data-act="screenshare"]');
       if (shareBtn) {
+        syncMediaIcon(shareBtn, 'sharing', this.sensory.liveShareActive);
         shareBtn.classList.toggle('active', sharing);
         shareBtn.classList.toggle('is-active', sharing);
       }
     }
   }
 
-  updateActorNode(node, comp, scaleX, scaleY, animSec, selfRect, neighborRects = [], viewport = { width: 1920, height: 1040 }) {
-    const effScale = selfRect?.effScale ?? this.localScaleOverrides.get(comp.id)?.ratio ?? comp.size_scale ?? this.globalSizeScale ?? 0.50;
-    const actorPx = selfRect?.actorPx ?? computeCompanionPixelSize(effScale);
-    const uiScale = Math.max(0.92, Math.min(1.24, Math.pow(Math.max(18, actorPx) / 60, 0.24)));
-    const notifScale = Math.max(0.86, Math.min(1.44, Math.pow(Math.max(18, actorPx) / 60, 0.38)));
-    setCssVar(node.root, '--ui-scale-live', uiScale.toFixed(3));
-    setCssVar(node.root, '--notif-scale-live', notifScale.toFixed(3));
+  actorRect(comp, scaleX, scaleY, viewport) {
+    const override = this.localScaleOverrides.get(comp.id ?? comp.companion_id);
+    const effScale = override?.ratio ?? comp.size_scale ?? this.globalSizeScale ?? 0.50;
+    const actorPx = computeCompanionPixelSize(effScale);
+    // The physics anchor is the bottom center. Attach the visible edge of
+    // the scaled sprite to its surface, including before the first resize.
+    const onWall = !comp.surface_id && !comp.is_dragging && Number(comp.locomotion_state) === 6;
+    const onCeiling = !comp.is_dragging && Number(comp.locomotion_state) === 7;
+    let left = Math.round(comp.x * scaleX - actorPx * 0.5);
+    if (onWall) left = comp.facing_left ? 0 : viewport.width - actorPx;
+    if (onCeiling) left = Math.max(0, Math.min(viewport.width - actorPx, left));
+    const top = onCeiling ? 0 : Math.max(0, Math.round(comp.y * scaleY - actorPx));
+    const bottom = top + actorPx;
+    const shadowOffset = comp.surface_id && Number(comp.locomotion_state) === 8 ? -Math.round(actorPx * 0.23) : Number.isFinite(comp.contact_shadow_y)
+      ? Math.max(0, Math.round(comp.contact_shadow_y * scaleY) - bottom) : 0;
+    return { left, top, right: left + actorPx, bottom, actorPx, effScale, shadowOffset };
+  }
 
-    const lightDockBtn = node.tray.querySelector('[data-dock="lighting"]');
+  // Single-actor previews use the same steps as a complete stage, synchronously.
+  updateActorNode(node, comp, scaleX = 1, scaleY = 1, animSec = 0, selfRect,
+    neighborRects = [], viewport = { width: 1920, height: 1040 }) {
+    const rect = selfRect ?? this.actorRect(comp, scaleX, scaleY, viewport);
+    const chrome = this.prepareActor(node, comp, animSec, rect);
+    if (!chrome) return;
+    chrome.layout = this.measureChrome(chrome, neighborRects, createSafeViewport(viewport));
+    this.placeChrome(chrome);
+  }
+
+  prepareActor(node, comp, animSec, rect) {
     const shellLightAllowed = this.isShellLightingActive(comp.shell_id, comp.lighting_enabled);
-    if (lightDockBtn) {
-      lightDockBtn.classList.toggle('active', shellLightAllowed);
-      lightDockBtn.classList.toggle('is-active', shellLightAllowed);
-    }
-    const pinDockBtn = node.tray.querySelector('[data-dock="pin"]');
+    const popcornActive = Date.now() < (this.popcornActiveUntil.get(comp.id) || 0);
+    updateActorVisuals(node, comp, rect, animSec, shellLightAllowed, this.showBbox, popcornActive);
     const isPinnedNow = Boolean(comp.is_pinned || this.pinnedCompanions.has(comp.id));
-    if (pinDockBtn) {
-      pinDockBtn.classList.toggle('active', isPinnedNow);
-      pinDockBtn.classList.toggle('is-active', isPinnedNow);
-    }
-
-    const px = selfRect ? selfRect.left : Math.round(comp.x * scaleX - actorPx * 0.5);
-    const py = selfRect ? selfRect.top : Math.round(comp.y * scaleY - actorPx);
-    const CLIMB_FACES_RIGHT_IDS = new Set(['cyber_ta', 'antigravity_ta_24fps', 'antigravity_ta_24fps_shimeji']);
-    const isClimbState = Number(comp.locomotion_state) === 6;
-    const flip = (isClimbState && CLIMB_FACES_RIGHT_IDS.has(String(comp.shell_id || '').toLowerCase()))
-      ? (comp.facing_left ? -1 : 1)
-      : (comp.facing_left ? 1 : -1);
-
-    const baseSnapScale = (comp.size_scale != null && comp.size_scale > 0.001)
-      ? comp.size_scale
-      : ((effScale > 0.001) ? effScale : 0.50);
-    const impulseX = (comp.scale_x != null && Number.isFinite(comp.scale_x))
-      ? (comp.scale_x / baseSnapScale)
-      : 1.0;
-    const impulseY = (comp.scale_y != null && Number.isFinite(comp.scale_y))
-      ? (comp.scale_y / baseSnapScale)
-      : 1.0;
-    const sx = impulseX * flip;
-    const sy = impulseY;
-
-    node.root.style.width = `${actorPx}px`;
-    node.root.style.height = `${actorPx}px`;
-    node.root.style.left = `${px}px`;
-    node.root.style.top = `${py}px`;
-
     const isSleepingNow = Number(comp.locomotion_state) === 9 || Boolean(comp.is_snoozed);
-    node.root.classList.toggle('is-sleeping', isSleepingNow);
-
-    const bundle = getShellBundle(comp.shell_id);
-    const { url: targetSrc, descriptor, isStrip24Fps } = resolveCompanionSpriteFrame(comp.shell_id, comp, animSec);
-    const isRig = isProceduralRigShell(comp.shell_id);
-    const rotDeg = (comp.rotation != null && Number.isFinite(comp.rotation))
-      ? (comp.rotation * (180 / Math.PI))
-      : 0;
-
-    if (isRig) {
-      releaseStripImage(node.sprite);
-      node.sprite.style.display = 'none';
-      node.rigCanvas.style.display = 'block';
-      node.rigCanvas.style.transform = Math.abs(rotDeg) > 0.05
-        ? `rotate(${rotDeg.toFixed(2)}deg) scale(${Math.abs(impulseX).toFixed(3)}, ${impulseY.toFixed(3)})`
-        : `scale(${Math.abs(impulseX).toFixed(3)}, ${impulseY.toFixed(3)})`;
-      renderProceduralVectorRig(
-        node.rigCanvas,
-        comp.shell_id,
-        descriptor.key,
-        animSec,
-        Boolean(comp.facing_left),
-        bundle?.rig_manifest || null
-      );
-    } else {
-      node.rigCanvas.style.display = 'none';
-      node.sprite.style.display = 'block';
-      node.sprite.style.transform = Math.abs(rotDeg) > 0.05
-        ? `rotate(${rotDeg.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`
-        : `scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
-      const requestedKey = isStrip24Fps ? `strip:${targetSrc}` : targetSrc;
-      const isSrcKeyChanged = node.sprite.dataset.srcKey !== requestedKey;
-      if (isSrcKeyChanged) {
-        node.sprite.dataset.isFallback = 'false';
-      }
-
-      const isFallbackSvg = !isSrcKeyChanged && (
-        node.sprite.dataset.isFallback === 'true' ||
-        String(node.sprite.src || '').startsWith('data:image/svg+xml')
-      );
-      const effectiveStrip24Fps = isStrip24Fps && !isFallbackSvg;
-
-      node.sprite.classList.toggle('sprite-strip-24fps', Boolean(effectiveStrip24Fps));
-      if (effectiveStrip24Fps) {
-        if (node.sprite.dataset.srcKey !== `strip:${targetSrc}`) {
-          const wasStrip = Boolean(node.sprite.dataset.srcKey && node.sprite.dataset.srcKey.startsWith('strip:'));
-          node.sprite.dataset.srcKey = `strip:${targetSrc}`;
-          node.sprite.dataset.stripUrl = targetSrc;
-          node.sprite.dataset.isFallback = 'false';
-          node.sprite.style.backgroundImage = 'none';
-          node.sprite.src = targetSrc;
-          if (wasStrip) {
-            node.sprite.classList.toggle('sprite-strip-24fps-alt');
-          } else {
-            node.sprite.classList.remove('sprite-strip-24fps-alt');
-          }
-        }
-        registerStripImage(node.sprite);
-      } else {
-        releaseStripImage(node.sprite);
-        node.sprite.classList.remove('sprite-strip-24fps', 'sprite-strip-24fps-alt');
-        if (!isFallbackSvg) {
-          node.sprite.style.backgroundImage = 'none';
-          if (node.sprite.dataset.srcKey !== targetSrc) {
-            node.sprite.dataset.srcKey = targetSrc;
-            node.sprite.dataset.isFallback = 'false';
-            node.sprite.src = targetSrc;
-          }
-        }
-      }
-    }
-
-    const popcornUntil = this.popcornActiveUntil.get(comp.id) || 0;
-    const showPopcornProp = !isSleepingNow && (descriptor.isPopcorn || Date.now() < popcornUntil);
-    node.propOverlay.style.display = showPopcornProp ? 'grid' : 'none';
-
-    const actLower = String(comp.active_action || '').toLowerCase();
-    const popcornHook = showPopcornProp ? getPopcornBundle()?.visual_hook : null;
-    const customHook =
-      popcornHook ||
-      bundle?.visual_hooks?.[actLower] ||
-      bundle?.visual_hooks?.[descriptor.key] ||
-      bundle?.visual_hooks?.default ||
-      null;
-
-    if (shellLightAllowed) {
-      let hookAuraBoost = descriptor.auraBoost || 0;
-      if (customHook && typeof customHook.aura_state === 'string') {
-        const auraStateLower = customHook.aura_state.toLowerCase();
-        if (auraStateLower.includes('supercharged') || auraStateLower.includes('alert') || auraStateLower.includes('excited')) {
-          hookAuraBoost += 0.28;
-        } else if (auraStateLower.includes('charged') || auraStateLower.includes('focus') || auraStateLower.includes('social')) {
-          hookAuraBoost += 0.18;
-        } else if (auraStateLower.includes('glow')) {
-          hookAuraBoost += 0.1;
-        }
-      }
-      const baseAura = Math.max(0.14, Math.min(1, (comp.aura_intensity || 0.55) + hookAuraBoost));
-      node.aura.style.display = 'block';
-      node.aura.style.opacity = String(isSleepingNow ? Math.min(0.28, baseAura * 0.4) : baseAura);
-      node.floorPool.style.display = 'block';
-      node.floorPool.style.opacity = String(isSleepingNow ? 0.11 : Math.min(0.95, baseAura * 0.9));
-      node.motes.style.display = isSleepingNow ? 'none' : 'block';
-      const customCssColor = customHook ? hookColorToCss(customHook.aura_color_override) : null;
-      const effectiveAuraColor = customCssColor || descriptor.auraColor || null;
-      if (effectiveAuraColor) {
-        node.aura.style.background = `radial-gradient(circle, ${effectiveAuraColor} 0%, transparent 74%)`;
-        node.floorPool.style.background = `radial-gradient(ellipse at center, ${effectiveAuraColor} 0%, transparent 78%)`;
-      } else {
-        node.aura.style.background = '';
-        node.floorPool.style.background = '';
-      }
-    } else {
-      node.aura.style.display = 'none';
-      node.floorPool.style.display = 'none';
-      node.motes.style.display = 'none';
-    }
-
-    const hookShadowScale = customHook && Number.isFinite(Number(customHook.contact_shadow_scale))
-      ? Number(customHook.contact_shadow_scale)
-      : (descriptor.shadowScale || 1.0);
-    const shadowAlpha = Math.max(0.15, Math.min(0.88, comp.contact_shadow_opacity || 0.52));
-    node.shadow.style.opacity = String(shadowAlpha);
-    node.shadow.style.transform = `scaleX(${hookShadowScale.toFixed(2)})`;
-    node.shadowPenumbra.style.opacity = String(Math.max(0.1, shadowAlpha * 0.62));
-    node.shadowPenumbra.transform = undefined;
-    node.shadowPenumbra.style.transform = `scaleX(${(hookShadowScale * 1.18).toFixed(2)})`;
-
-    node.bbox.style.display = this.showBbox ? 'block' : 'none';
-    node.foveatedWrap.style.display = this.showBbox ? 'block' : 'none';
-
-    const snoozeBtn = node.tray.querySelector('[data-dock="snooze"]');
     if (Date.now() >= (this.snoozePendingUntil.get(comp.id) || 0)) {
       if (isSleepingNow) this.snoozedCompanions.add(comp.id);
       else this.snoozedCompanions.delete(comp.id);
     }
     const effectiveSnoozed = this.snoozedCompanions.has(comp.id) || Boolean(comp.is_snoozed);
+    const hideChatBubble = Boolean(comp.chat_bubble_hidden);
+    const activeStream = this.streamSessions.get(comp.id);
+    const rawSpeech = activeStream ? activeStream.partial : (comp.speech ?? comp.active_speech);
+    const isHoveredReady =
+      this.hoverDwellReady.has(comp.id) ||
+      this.hoveredNotifBubbles.has(comp.id) ||
+      this.hoveredHoverPills.has(comp.id);
+
+    // Once the closed state has been applied, moving an actor needs no
+    // panel queries, DOM measurements or spatial solve. Always reconcile
+    // the first frame after a visibility change.
+    const quiet = !comp.button_tray_open && !comp.chat_open && !comp.unread_count
+      && !effectiveSnoozed && !isHoveredReady && !rawSpeech && !activeStream
+      && !this.thinkingCompanions.has(comp.id) && !this.userReplyCompanions.has(comp.id)
+      && !this.sensory.micListening && !this.sensory.liveShareActive && !this.sensory.liveShareStream;
+    const unchanged = node.quiet && node.lastPinned === isPinnedNow
+      && node.lastLight === shellLightAllowed && node.lastShell === comp.shell_id
+      && node.lastSnoozeK === comp.snooze_k;
+    node.quiet = quiet;
+    if (quiet && unchanged && node.speech.style.display === 'none' && node.tray.dataset.mode === 'rail') return;
+    node.lastPinned = isPinnedNow;
+    node.lastLight = shellLightAllowed;
+    node.lastShell = comp.shell_id;
+    node.lastSnoozeK = comp.snooze_k;
+    const lightDockBtn = node.tray.querySelector('[data-dock="lighting"]');
+    if (lightDockBtn) {
+      lightDockBtn.classList.toggle('active', shellLightAllowed);
+      lightDockBtn.classList.toggle('is-active', shellLightAllowed);
+    }
+    const pinDockBtn = node.tray.querySelector('[data-dock="pin"]');
+    if (pinDockBtn) {
+      pinDockBtn.classList.toggle('active', isPinnedNow);
+      pinDockBtn.classList.toggle('is-active', isPinnedNow);
+    }
+
+    const snoozeBtn = node.tray.querySelector('[data-dock="snooze"]');
     if (snoozeBtn) {
       snoozeBtn.classList.toggle('active', effectiveSnoozed);
       snoozeBtn.classList.toggle('is-active', effectiveSnoozed);
     }
 
-    const hideChatBubble = Boolean(comp.chat_bubble_hidden);
-    const activeStream = this.streamSessions.get(comp.id);
-    const rawSpeech = activeStream ? activeStream.partial : (comp.speech ?? comp.active_speech);
     const sanitizedRawSpeech = sanitizeSpeechBubbleText(rawSpeech);
     if (!sanitizedRawSpeech) {
       this.userReplyCompanions.delete(comp.id);
@@ -1900,11 +1851,6 @@ export class OverlayStageController {
     }
     node.speech.classList.toggle('is-chat-paired', Boolean(comp.chat_open && !effectiveSnoozed));
     node.speech.classList.toggle('is-wing-coexisting', Boolean(comp.button_tray_open && !comp.chat_open && !effectiveSnoozed));
-
-    const isHoveredReady =
-      this.hoverDwellReady.has(comp.id) ||
-      this.hoveredNotifBubbles.has(comp.id) ||
-      this.hoveredHoverPills.has(comp.id);
 
     const badgeState = syncHoverAndBadgeState(node, comp, {
       displayName: this.shortNameOf(comp.shell_id),
@@ -1941,13 +1887,18 @@ export class OverlayStageController {
       node.tray._applyExpandedMode(null);
     }
 
-    const mascotRect = {
-      left: px,
-      top: py,
-      right: px + actorPx,
-      bottom: py + actorPx,
-    };
-    const safeViewport = createSafeViewport(viewport);
+    return { node, comp, rect, chatOpenNow, trayOpenNow, isThinking, showSpeechModal,
+      badgeState, effectiveSpeech, effectiveSnoozed };
+  }
+
+  measureChrome(chrome, actorRects, safeViewport) {
+    const { node, comp, rect: mascotRect, chatOpenNow, trayOpenNow, isThinking, showSpeechModal, badgeState } = chrome;
+    const neighborRects = [];
+    if (trayOpenNow || chatOpenNow) {
+      for (const rect of actorRects.values()) {
+        if (rect !== mascotRect) neighborRects.push(rect);
+      }
+    }
     const activeMode = node.tray.dataset.mode;
     const wingWidth = activeMode === 'vision' ? 132 : activeMode === 'settings' ? 172 : 46;
     const wingSize = trayOpenNow
@@ -1978,7 +1929,7 @@ export class OverlayStageController {
       : (/_24fps$/.test(rawShellKey) ? 0.24 : 0.18);
     const headTopRatio = Math.max(0.08, Math.min(0.55, 0.08 + 0.92 * spriteHeadRatio));
 
-    const chromeLayout = resolveShellChromeLayout({
+    return resolveShellChromeLayout({
       mascotRect,
       safeViewport,
       neighborRects,
@@ -1989,6 +1940,12 @@ export class OverlayStageController {
       headTopRatio,
     });
 
+  }
+
+  placeChrome(chrome) {
+    const { node, comp, rect, chatOpenNow, trayOpenNow, showSpeechModal, badgeState,
+      effectiveSpeech, effectiveSnoozed, layout: chromeLayout } = chrome;
+    const { left: px, top: py } = rect;
     applyBadgesSpeechHoverLayout(node, chromeLayout, {
       px,
       py,
@@ -2097,8 +2054,18 @@ export async function renderOverlayControlView(container, activeStageCleanupRef)
     };
   }
 
-  oodaBtn.addEventListener('click', () => {
+  oodaBtn.addEventListener('click', async () => {
     const next = !ctrl.ooda.enabled;
+    const consent = window.ghostHost?.setSensoryConsent;
+    if (next && consent) {
+      oodaBtn.disabled = true;
+      try {
+        if (!await consent('observe', true)) return showToast('Screen observation cancelled.');
+        if (!oodaBtn.isConnected) return consent('observe', false);
+      } finally {
+        oodaBtn.disabled = false;
+      }
+    }
     ctrl.ooda.setEnabled(next);
     showToast(next ? 'True AI OODA Loop enabled (5-60s adaptive)' : 'True AI OODA Loop paused');
   });

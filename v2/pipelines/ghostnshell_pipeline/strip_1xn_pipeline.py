@@ -35,18 +35,8 @@ class Strip1xNPipeline:
         px = out.pixels
         for i in range(0, len(px), 4):
             a = px[i + 3]
-            if a <= cutoff_alpha:
-                px[i] = 0
-                px[i + 1] = 0
-                px[i + 2] = 0
-                px[i + 3] = 0
-            elif a < 96:
-                r, g, b = px[i], px[i + 1], px[i + 2]
-                if r >= defringe_white_threshold and g >= defringe_white_threshold and b >= defringe_white_threshold:
-                    px[i] = 0
-                    px[i + 1] = 0
-                    px[i + 2] = 0
-                    px[i + 3] = 0
+            if a <= cutoff_alpha or (a < 96 and min(px[i:i+3]) >= defringe_white_threshold):
+                px[i:i+4] = bytes(4)
         return out
 
     @classmethod
@@ -76,8 +66,8 @@ class Strip1xNPipeline:
         frame_rects: List[Dict[str, int]] = []
 
         for idx, src in enumerate(frames):
-            clean = cls.alpha_matte_frame(src) if apply_alpha_matte else src.clone()
-            bbox = clean.bounding_box(alpha_threshold=16)
+            clean = cls.alpha_matte_frame(src) if apply_alpha_matte else src
+            bbox = clean.bounding_box(alpha_threshold=16) if lock_baseline else None
 
             if bbox is not None and lock_baseline:
                 min_x, _min_y, max_x, max_y = bbox
@@ -88,9 +78,20 @@ class Strip1xNPipeline:
                 shift_x = (cw - clean.width) // 2
                 shift_y = (ch - clean.height) // 2
 
-            cell_frame = FrameBuffer.blank(width=cw, height=ch, delay_ms=clean.delay_ms, anchor_x=cw // 2, anchor_y=anchor_y)
-            cell_frame.blit(clean, shift_x, shift_y)
-            strip.blit(cell_frame, idx * cw, 0)
+            # Each cell starts transparent and receives exactly one sprite. Clip
+            # to this cell before copying rows so no frame can bleed into the next.
+            x0, x1 = max(0, -shift_x), min(clean.width, cw-shift_x)
+            if x1 > x0:
+                for y in range(max(0, -shift_y), min(clean.height, ch-shift_y)):
+                    src_at = (y * clean.width + x0) * 4
+                    dst_at = ((y + shift_y) * strip.width + idx * cw + shift_x + x0) * 4
+                    row = clean.pixels[src_at:src_at + (x1-x0)*4]
+                    if not apply_alpha_matte:
+                        # Match source-over semantics for invisible, nonblack RGB.
+                        for i in range(3, len(row), 4):
+                            if row[i] == 0:
+                                row[i-3:i] = bytes(3)
+                    strip.pixels[dst_at:dst_at + len(row)] = row
 
             frame_rects.append(
                 {

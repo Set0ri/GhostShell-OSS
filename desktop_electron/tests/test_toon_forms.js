@@ -1,0 +1,81 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const saved = new Map();
+const storageListeners = [];
+global.window = {
+  localStorage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) },
+  addEventListener(type, callback) { if (type === 'storage') storageListeners.push(callback); }
+};
+const data = require('../renderer/js/data');
+const { StageComponent } = require('../renderer/js/components/stage');
+const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu');
+const { CompanionInstance } = require('../renderer/js/overlay_app');
+const { GhostShellApp } = require('../renderer/js/app');
+
+// Exercise both surfaces without requiring optional personal artwork on disk.
+const slug = 'luffy_gear5_toon_6x';
+const key = 'ghostshell.form.' + slug;
+const shell = {
+  id: slug + '_shimeji', assetDir: slug, isModularPack: true, name: 'Luffy · Gear 5 Toon',
+  capabilities: {
+    clips: { idle: 'idle.gif', walk: 'walk.gif' },
+    motion: {
+      alternates: { 'idle.gif': 'idle.webp', 'walk.gif': 'walk.webp' },
+      forms: { legendary: { 'idle.gif': 'legendary--idle.webp', 'walk.gif': 'legendary--walk.webp' } }
+    }
+  }
+};
+data.markPackInstalled(slug);
+const app = { getCurrentShell: () => shell };
+const stage = app.stage = new StageComponent(app);
+stage.currentState = 'walk';
+const menu = new OverlayContextMenu({});
+const actor = Object.assign(Object.create(CompanionInstance.prototype), {
+  id: shell.id, shell, physics: { state: 'walk' }
+});
+const actions = target => menu.getActionList({ shell: target }, { includeCharacterSpecials: true });
+const shortcut = target => actions(target).find(item => item.shortcut === 'G');
+const picker = () => stage._buildCustomDropdownHtml(shell);
+assert.match(picker(), />Forms</);
+assert.match(picker(), /aria-pressed="true">Gear 5 Toon ✓/);
+assert.doesNotMatch(picker(), /Evolution|Adolescent|Legendary/);
+assert.equal(shortcut(shell).label, 'Switch to Black Nika');
+assert.equal(menu.dispatchAction(shortcut(shell).id, actor), true);
+assert.equal(saved.get(key), 'legendary');
+assert.equal(shortcut(shell).label, 'Switch to Gear 5 Toon');
+assert.match(picker(), /aria-pressed="true">Black Nika ✓/);
+assert.match(stage._getAvatarForState(shell, 'walk'), /\/legendary--walk\.webp$/);
+assert.match(actor._getSpriteForState(actor.physics.state), /\/legendary--walk\.webp$/);
+assert.match(data.getStaticRestSpriteInfo(shell).url, /\/legendary--idle\.webp$/);
+assert.equal(menu.dispatchAction('pack_form_ancient', actor), false);
+assert.equal(menu.dispatchAction(shortcut(shell).id, actor), true);
+assert.equal(saved.get(key), 'adolescent');
+assert.match(actor._getSpriteForState(actor.physics.state), /\/walk\.webp$/);
+assert.equal(actor.id, slug + '_shimeji');
+
+// A change from the other window should refresh an already visible dashboard.
+let visible;
+stage.update = () => { visible = data.namedPackForm(shell).title; };
+GhostShellApp.prototype._bindGlobalShortcuts.call(app);
+saved.set(key, 'legendary');
+for (const listener of storageListeners) listener({ key });
+assert.equal(visible, 'Luffy · Black Nika');
+let click;
+stage._setPickerOpen = () => {};
+stage._bindDropdownOptionItems({ querySelectorAll: () => [{
+  getAttribute: name => name === 'data-form' ? 'adolescent' : null,
+  addEventListener(type, callback) { if (type === 'click') click = callback; }
+}] });
+click({ stopPropagation() {} });
+assert.equal(visible, 'Luffy · Gear 5 Toon');
+assert.equal(saved.get(key), 'adolescent');
+assert.equal(stage.currentState, 'walk');
+
+const creature = { ...shell, assetDir: 'milk_pastoral_hd' };
+assert.match(stage._buildCustomDropdownHtml(creature), /Evolution[\s\S]+Adolescent[\s\S]+Legendary/);
+assert.equal(shortcut(creature), undefined);
+assert.equal(shortcut({ ...shell, capabilities: {} }), undefined);
+assert.equal(shortcut({ assetDir: 'luffy_24fps' }).id, 'gear_5_transform');
+assert.equal(shortcut({ assetDir: 'luffy_gear5_24fps' }).id, 'gear_5_transform');
+console.log('PASS Toon form picker, desktop switch, saved selection and legacy controls');

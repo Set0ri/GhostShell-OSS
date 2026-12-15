@@ -13,7 +13,9 @@ use ghostnshell_anim::{
     synthesize_default_skeleton, FluidHarmonicMotionSpec, SpriteSkeleton2D, GRID_SPEC_STRING,
 };
 
-use super::{decode_base64_clean, decode_hex_clean, rpc_ok, rpc_typed_err, HostRuntime, RpcErrorCode};
+use super::{
+    decode_base64_clean, decode_hex_clean, rpc_ok, rpc_typed_err, HostRuntime, RpcErrorCode,
+};
 
 impl HostRuntime {
     /// Dispatches `studio.*` JSON-RPC methods. Returns `Some(Value)` if handled, or `None` if method is unrelated.
@@ -75,14 +77,8 @@ impl HostRuntime {
             }
 
             "studio.map_pose" => {
-                let width = params
-                    .get("width")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(256) as u32;
-                let height = params
-                    .get("height")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(256) as u32;
+                let width = params.get("width").and_then(|v| v.as_u64()).unwrap_or(256) as u32;
+                let height = params.get("height").and_then(|v| v.as_u64()).unwrap_or(256) as u32;
 
                 if width == 0 || height == 0 || width > 4096 || height > 4096 {
                     return Some(rpc_typed_err(
@@ -92,7 +88,9 @@ impl HostRuntime {
                     ));
                 }
 
-                let skeleton = if params.get("image_rgba").is_none() && params.get("image").is_none() {
+                let skeleton = if params.get("image_rgba").is_none()
+                    && params.get("image").is_none()
+                {
                     synthesize_default_skeleton(width, height)
                 } else {
                     let bytes = match extract_image_bytes(params, width, height) {
@@ -162,14 +160,8 @@ impl HostRuntime {
                     }
                 }
 
-                let width = params
-                    .get("width")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(256) as u32;
-                let height = params
-                    .get("height")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(256) as u32;
+                let width = params.get("width").and_then(|v| v.as_u64()).unwrap_or(256) as u32;
+                let height = params.get("height").and_then(|v| v.as_u64()).unwrap_or(256) as u32;
                 let dt = params
                     .get("dt")
                     .and_then(|v| v.as_f64())
@@ -186,7 +178,11 @@ impl HostRuntime {
 
                 match build_dual_track_showcase(&raw_cels, width, height, dt, skeleton, spec) {
                     Ok(showcase) => {
-                        let single_sha256 = showcase.raw_base_sha256.first().cloned().unwrap_or_default();
+                        let single_sha256 = showcase
+                            .raw_base_sha256
+                            .first()
+                            .cloned()
+                            .unwrap_or_default();
                         let result = json!({
                             "raw_base_sha256": single_sha256,
                             "raw_base_sha256_list": showcase.raw_base_sha256,
@@ -223,11 +219,7 @@ impl HostRuntime {
 }
 
 /// Helper to decode image payload from hex, base64, or u8 array.
-fn extract_image_bytes(
-    params: &Value,
-    width: u32,
-    height: u32,
-) -> Result<Vec<u8>, String> {
+fn extract_image_bytes(params: &Value, width: u32, height: u32) -> Result<Vec<u8>, String> {
     let expected_len = (width as usize) * (height as usize) * 4;
 
     // Check "image_rgba" or "image"
@@ -239,9 +231,7 @@ fn extract_image_bytes(
     if let Some(s) = img_val.as_str() {
         let clean = s.trim();
         // Check hex
-        if clean.len() == expected_len * 2
-            && clean.chars().all(|c| c.is_ascii_hexdigit())
-        {
+        if clean.len() == expected_len * 2 && clean.chars().all(|c| c.is_ascii_hexdigit()) {
             if let Some(bytes) = decode_hex_clean(clean) {
                 if bytes.len() == expected_len {
                     return Ok(bytes);

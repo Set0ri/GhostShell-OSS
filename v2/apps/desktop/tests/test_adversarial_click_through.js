@@ -325,9 +325,8 @@ async function runAdversarialClickThroughSuite() {
     const { OverlayStageController } = await import(pathToFileURL(runtimePath).href);
 
     const controller = new OverlayStageController(stageEl, { isDesktopOverlayWindow: true });
-    await controller.start();
-
-    // Mock world state with 2 companions
+    // The asynchronous stage loop also needs the fixture, or an empty snapshot
+    // races renderFrame and removes both actors before the first pointer event.
     const mockWorldState = {
       companions: [
         { id: 1, shell_id: 'cyber_ta', x: 200, y: 300, is_pinned: false },
@@ -335,6 +334,8 @@ async function runAdversarialClickThroughSuite() {
       ],
     };
 
+    window.ghostHost.rpc = async method => ['engine.tick', 'engine.get_snapshots'].includes(method) ? mockWorldState : {};
+    await controller.start();
     await controller.renderFrame(mockWorldState);
     const actor1 = controller.actorNodes.get(1);
     const actor2 = controller.actorNodes.get(2);

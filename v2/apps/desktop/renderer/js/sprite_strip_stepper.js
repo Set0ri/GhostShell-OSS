@@ -54,7 +54,6 @@ class SharedStripStepper {
   register(imgEl, options = {}) {
     if (!imgEl || typeof imgEl !== 'object' || !imgEl.style) return;
     let entry = this._entries.get(imgEl);
-    const prevSrc = entry ? entry.lastSrc : '';
     const curSrc = String(imgEl.src || '');
     if (!entry) {
       const onLoad = () => {
@@ -78,14 +77,9 @@ class SharedStripStepper {
       }
       this._entries.set(imgEl, entry);
     } else {
-      if (options.fps !== undefined) {
+      if (options.fps !== undefined && entry.fps !== Number(options.fps || 0)) {
+        entry.resolvedFps = 0;
         entry.fps = Number(options.fps || 0);
-      }
-      if (curSrc !== prevSrc) {
-        entry.lastSrc = curSrc;
-        entry.frameCount = 0;
-        entry.lastFrameIdx = -1;
-        entry.startTimeMs = this._nowMs();
       }
     }
 
@@ -152,6 +146,7 @@ class SharedStripStepper {
         return;
       }
       entry.frameCount = detected;
+      entry.resolvedFps = 0;
     }
 
     if (entry.frameCount <= 1) {
@@ -164,7 +159,13 @@ class SharedStripStepper {
       return;
     }
 
-    const fps = resolveStripPlaybackFps(imgEl, entry.fps);
+    // The same image may be registered again with new timing metadata.
+    const hint = imgEl.dataset?.stripUrl;
+    if (!entry.resolvedFps || hint !== entry.hint) {
+      entry.hint = hint;
+      entry.resolvedFps = resolveStripPlaybackFps(imgEl, entry.fps);
+    }
+    const fps = entry.resolvedFps;
     const elapsedSec = Math.max(0, (nowMs - entry.startTimeMs) / 1000);
     const frameIdx = Math.floor(elapsedSec * fps) % entry.frameCount;
 
@@ -177,7 +178,7 @@ class SharedStripStepper {
     if (frameIdx !== entry.lastFrameIdx) {
       entry.lastFrameIdx = frameIdx;
       const pct = computeStripObjectPositionPct(frameIdx, entry.frameCount);
-      this._setInline(imgEl.style, 'object-position', `${pct.toFixed(6)}% 0%`, 'important');
+      this._setInline(imgEl.style, 'object-position', pct.toFixed(6) + '% 0%', 'important');
     }
   }
 

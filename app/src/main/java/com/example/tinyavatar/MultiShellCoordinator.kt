@@ -950,7 +950,7 @@ class MultiShellCoordinator(
             "chopper_shimeji" -> "Chopper: \"Guard Point! Fluffy cotton puff bouncing! 🌸🎈\""
             "sora_shimeji" -> "Sora: \"Parkour leap! Landing on my feet! 🏃‍♀️💨✨\""
             "cyra_shimeji" -> "Cyra: \"Jump-jets firing! Stabilizing descent vector! ⚡🦾\""
-            "viper_shimeji" -> "Viper: \"Silk ribbons catching the wind... Silent drop! 🌸🗡️\""
+            "viper_shimeji" -> "Hina: \"Silk ribbons catching the wind... Silent drop! 🌸🗡️\""
             "hinata_shimeji" -> "Hinata: \"Chakra cushion deployed! Gentle landing! 🌸✨\""
             "vesper_shimeji" -> "Vesper: \"Drifting on starlight currents! 🌙✨\""
             "ignis_shimeji" -> "Ignis: \"Solar Ember Balloon! Floating like a warm lantern! 🔥🎈\""
@@ -1012,8 +1012,8 @@ class MultiShellCoordinator(
         val dir = if ((x1 + x2) / 2 < primaryService.screenWidth / 2) 1 else -1
         primaryService.walkingDirection = dir
         secondaryPipeline.walkingDirection = dir
-        primaryService.avatarState = AvatarState.RUNNING
-        secondaryPipeline.avatarState = AvatarState.RUNNING
+        primaryService.avatarState = AvatarState.WALKING
+        secondaryPipeline.avatarState = AvatarState.WALKING
         primaryService.activeActionName = "Dash"
         secondaryPipeline.activeActionName = "Dash"
 
@@ -1027,7 +1027,6 @@ class MultiShellCoordinator(
      */
     private fun triggerLeapfrogGame(x1: Int, x2: Int) {
         leapfrogJob?.cancel()
-        val density = context.resources.displayMetrics.density
         val dir = if ((x1 + x2) / 2 < primaryService.screenWidth / 2) 1 else -1
         val secondaryShell = CompanionShell.find(_secondaryShellIdFlow.value)
 
@@ -1041,14 +1040,12 @@ class MultiShellCoordinator(
                 primaryService.walkingDirection = dir
                 secondaryPipeline.walkingDirection = dir
                 if (primaryJumps) {
-                    primaryService.avatarState = AvatarState.JUMPING
+                    primaryService.pipeline.executeVoiceCommand(MascotCommand.JUMP)
                     primaryService.activeActionName = "LeapfrogVault"
                     secondaryPipeline.avatarState = AvatarState.IDLE
                     secondaryPipeline.activeActionName = "Sit"
                 } else {
-                    secondaryPipeline.jumpVelocityY = -24f * density
-                    secondaryPipeline.isJumping = true
-                    secondaryPipeline.avatarState = AvatarState.JUMPING
+                    secondaryPipeline.executeVoiceCommand(MascotCommand.JUMP)
                     secondaryPipeline.activeActionName = "LeapfrogVault"
                     primaryService.avatarState = AvatarState.IDLE
                     primaryService.activeActionName = "Sit"
@@ -1094,7 +1091,7 @@ class MultiShellCoordinator(
             "chopper_shimeji" -> "Chopper: \"Calling me a genius doctor doesn't make me happy at all, you jerk! ~♫🌸\""
             "sora_shimeji" -> "Sora: \"Let's hit the track! Pace me if you can! 🏃‍♀️⚡\""
             "cyra_shimeji" -> "Cyra: \"Sensors locked. I've got your flank covered, operative. 🦾⚡\""
-            "viper_shimeji" -> "Viper: \"Shadows are aligned. Let's make this look effortless. 🗡️💋\""
+            "viper_shimeji" -> "Hina: \"Shadows are aligned. Let's make this look effortless. 🗡️💋\""
             "hinata_shimeji" -> "Hinata: \"I won't run away anymore... that's my ninja way! Byakugan! 👁️💜✨\""
             "zoro_shimeji" -> "Zoro: \"Oi... which way is the navigation bar again? 🗡️🍶\""
             "robin_shimeji" -> "Robin: \"Fascinating viewport. Let us uncover the ancient history. 📚🌸\""

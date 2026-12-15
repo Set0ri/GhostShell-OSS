@@ -1,5 +1,6 @@
 package com.ghostnshell.ui
 
+import com.ghostnshell.motion.AnimatedShellIcon
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,6 +66,7 @@ import kotlin.math.sin
 fun GhostShellIntroAnimatedSvg(
     modifier: Modifier = Modifier,
     onPopOutLive: (() -> Unit)? = null,
+    showAction: Boolean = true,
 ) {
     val context = LocalContext.current
     val theme = LocalGhostTheme.current
@@ -336,61 +337,12 @@ fun GhostShellIntroAnimatedSvg(
                 }
             }
 
-            // Scrubber Pills Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val scrubberPillModifier = { beat: Int ->
-                    Modifier
-                        .clip(CircleShape)
-                        .background(
-                            if (selectedBeat == beat) tealAccent.copy(alpha = 0.25f)
-                            else theme.cardTranslucent,
-                        )
-                        .clickable { selectedBeat = beat }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                }
+            GlassSegmentedRow(
+                listOf("0" to "Auto", "1" to "Drift", "2" to "Suit", "3" to "Leap"),
+                selectedBeat.toString(), { selectedBeat = it.toInt() },
+            )
 
-                Box(modifier = scrubberPillModifier(0)) {
-                    Text(
-                        text = "Auto Storyboard",
-                        fontSize = 11.sp,
-                        fontWeight = if (selectedBeat == 0) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selectedBeat == 0) tealAccent else theme.textSecondary,
-                    )
-                }
-                Box(modifier = scrubberPillModifier(1)) {
-                    Text(
-                        text = "1. Drift In",
-                        fontSize = 11.sp,
-                        fontWeight = if (selectedBeat == 1) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selectedBeat == 1) tealAccent else theme.textSecondary,
-                    )
-                }
-                Box(modifier = scrubberPillModifier(2)) {
-                    Text(
-                        text = "2. Suit Up",
-                        fontSize = 11.sp,
-                        fontWeight = if (selectedBeat == 2) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selectedBeat == 2) tealAccent else theme.textSecondary,
-                    )
-                }
-                Box(modifier = scrubberPillModifier(3)) {
-                    Text(
-                        text = "3. Pop Out!",
-                        fontSize = 11.sp,
-                        fontWeight = if (selectedBeat == 3) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selectedBeat == 3) tealAccent else theme.textSecondary,
-                    )
-                }
-            }
-
-            // Pop Out Live! CTA Button
-            Button(
+            if (showAction) Button(
                 onClick = {
                     if (onPopOutLive != null) {
                         onPopOutLive()
@@ -402,20 +354,20 @@ fun GhostShellIntroAnimatedSvg(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp),
+                    .height(48.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(
+                    AnimatedShellIcon(
                         imageVector = Icons.Rounded.Bolt,
                         contentDescription = "Pop Out Live",
                         tint = Color.White,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "Pop Out Live!",
+                        text = "Deploy",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
@@ -423,14 +375,6 @@ fun GhostShellIntroAnimatedSvg(
                 }
             }
 
-            Text(
-                text = "Deploying into the shell allows GhostShell to physically leap out onto your home screen!",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Normal,
-                color = theme.textSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
         }
     }
 }

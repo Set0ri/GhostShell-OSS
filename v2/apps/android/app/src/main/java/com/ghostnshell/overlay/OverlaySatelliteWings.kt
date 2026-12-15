@@ -1,7 +1,9 @@
 package com.ghostnshell.overlay
 
-import android.content.ClipData
-import android.content.ClipboardManager
+import androidx.compose.ui.graphics.toArgb
+import com.ghostnshell.mobile.PhoneControl
+import com.ghostnshell.mobile.FloatingChrome
+import com.ghostnshell.mobile.TrayMetrics
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -150,12 +152,12 @@ object OverlaySatelliteMath {
         val minLateralClearancePx = (18 * dp).toInt()
 
         val headCrownY = (mascotY - mascotHalfPx * 2.0f).toInt()
-        val safeWingW = wingWidthPx.coerceAtLeast((46 * dp).toInt())
-        val safeWingH = wingHeightPx.coerceAtLeast((126 * dp).toInt())
+        val safeWingW = wingWidthPx.coerceAtLeast((TrayMetrics.SPINE * dp).toInt())
+        val safeWingH = wingHeightPx.coerceAtLeast((TrayMetrics.HEIGHT * dp).toInt())
         val safeMsgW = messageWidthPx.coerceAtLeast((148 * dp).toInt())
         val safeMsgH = messageHeightPx.coerceAtLeast((52 * dp).toInt())
         val safeChatW = chatWidthPx.coerceAtLeast((240 * dp).toInt())
-        val safeChatH = chatHeightPx.coerceAtLeast((78 * dp).toInt())
+        val safeChatH = chatHeightPx.coerceAtLeast((64 * dp).toInt())
 
         // L3 Hover Pill (`7.dp` above head crown, flipping below feet near ceiling)
         val hoverMaxX = (screenWidthPx - hoverWidthPx - marginPx).coerceAtLeast(marginPx)
@@ -173,7 +175,7 @@ object OverlaySatelliteMath {
         val rawTalkAboveY = headCrownY - talkOverheadPx - safeChatH
         val talkFlippedBelow = rawTalkAboveY < marginPx && (mascotY + (10 * dp) + safeChatH <= screenHeightPx - marginPx)
         val talkMaxY = (screenHeightPx - safeChatH - marginPx).coerceAtLeast(marginPx)
-        val talkY = if (talkFlippedBelow) {
+        var talkY = if (talkFlippedBelow) {
             (mascotY + (10 * dp)).toInt().coerceIn(marginPx, talkMaxY)
         } else {
             rawTalkAboveY.coerceIn(marginPx, talkMaxY)
@@ -188,13 +190,17 @@ object OverlaySatelliteMath {
             !(defaultLeftSpace < safeWingW + wingGapPx && defaultRightSpace > defaultLeftSpace)
         }
         val wingMaxX = (screenWidthPx - safeWingW - marginPx).coerceAtLeast(marginPx)
-        val wingMaxY = (screenHeightPx - safeWingH - marginPx).coerceAtLeast(marginPx)
         var wingX = if (isLeftWing) {
             (mascotX - mascotHalfPx - wingGapPx - safeWingW).toInt().coerceIn(marginPx, wingMaxX)
         } else {
             (mascotX + mascotHalfPx + wingGapPx).toInt().coerceIn(marginPx, wingMaxX)
         }
-        var wingY = (mascotY - safeWingH).toInt().coerceIn(marginPx, wingMaxY)
+        val wingY = TrayMetrics.topAvoidingShell(
+            desiredTop = mascotY.toInt() - safeWingH, height = safeWingH,
+            minTop = marginPx, maxBottom = screenHeightPx - marginPx,
+            shellTop = headCrownY, shellBottom = mascotY.toInt(), gap = marginPx,
+            overlapsHorizontally = max(defaultLeftSpace, defaultRightSpace) < safeWingW + marginPx,
+        )
 
         // Default L2 Message placement
         val msgMaxX = (screenWidthPx - safeMsgW - marginPx).coerceAtLeast(marginPx)
@@ -213,18 +219,27 @@ object OverlaySatelliteMath {
         var splitMode = "none"
 
         if (chatOpen && messageOpen) {
-            // Coupled L2 + L5 stack: L2 sits `7.dp` snugly above L5 Talk Composer with beak hidden
             showBeak = false
             showReplyPill = false
             msgX = talkX.coerceIn(marginPx, msgMaxX)
-            val stackedAboveTalkY = talkY - (7 * dp).toInt() - safeMsgH
-            if (stackedAboveTalkY >= marginPx) {
-                msgY = stackedAboveTalkY
-                msgFlippedBelow = false
-            } else {
-                msgY = (talkY + safeChatH + (7 * dp).toInt()).coerceIn(marginPx, msgMaxY)
-                msgFlippedBelow = true
+            val gap = (7 * dp).toInt()
+            val above = talkY - gap - safeMsgH
+            val below = maxOf(talkY + safeChatH, mascotY.toInt()) + gap
+            // Preserve the input position first. If necessary put the two
+            // windows on opposite sides of the shell above the keyboard.
+            when {
+                above >= marginPx && talkY < headCrownY -> msgY = above
+                below <= msgMaxY -> msgY = below
+                rawMsgAboveY >= marginPx && mascotY + gap <= talkMaxY -> {
+                    msgY = rawMsgAboveY
+                    talkY = mascotY.toInt() + gap
+                }
+                else -> {
+                    talkY = talkMaxY
+                    msgY = (talkY - gap - safeMsgH).coerceAtLeast(marginPx)
+                }
             }
+            msgFlippedBelow = msgY > talkY
         } else if (wingOpen && messageOpen && !chatOpen) {
             // SCENARIO 1 — VARIANT B:
             // Primary preference: 3-Button Tray on `left-wing` (expanding leftward) + L2 Message on opposite `right`
@@ -384,16 +399,7 @@ object SpeechBubbleSanitizer {
     }
 }
 
-/**
- * L2 Minimal Companion Chat Message Modal (`OverlaySpeechBubbleController`).
- *
- * - Standalone `15.dp` above head crown, zero bottom progress bar, zero borders (`0.dp`), ~80% alpha matte-velvet
- * - Concentric inside top-right `18.dp` `x` close button (`onDismiss` calls `"close_message"` RPC)
- * - 3-dot wave-animated thinking indicator (`showThinking`)
- * - Dynamic pointer beak (`top` or `bottom`, hidden when coupled `7.dp` above L5 Talk Composer)
- * - Bottom-right `↩` Reply pill (`right: 6.dp`, expands leftward to `"Reply... ↩"` on hover, opens L5 Talk Composer on tap)
- * - Proportional reading TTL that pauses cleanly while `buttonTrayOpen`, `chatOpen`, thinking, streaming, or hovered
- */
+/** Scrollable reply, attached to the shell or stacked with the mobile composer. */
 class OverlaySpeechBubbleController(
     context: Context,
     private val dp: Float,
@@ -402,6 +408,20 @@ class OverlaySpeechBubbleController(
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     val bodyLabel: TextView
+    private val reader: android.widget.ScrollView
+    private var available = Int.MAX_VALUE
+    private var reading = false
+
+    fun limitReadingHeight(pixels: Int) {
+        val cap = pixels.coerceAtLeast((48 * dp).toInt())
+        if (available != cap) {
+            available = cap
+            reader.requestLayout()
+        }
+    }
+
+    private val authorLabel: TextView
+    private val contentColumn: LinearLayout
     val closeButton: FrameLayout
     val replyButton: LinearLayout
     private val replyLabel: TextView
@@ -415,25 +435,12 @@ class OverlaySpeechBubbleController(
     val root: LinearLayout
 
     private var activeFullText: String = ""
-    private var streamWords: List<String> = emptyList()
-    private var streamIndex: Int = 0
     private var isThinkingMode: Boolean = false
-    private var isLightTheme: Boolean = false
+    private var chrome = FloatingChrome.Night
     private var isHovered: Boolean = false
     private var externalPauseTtl: Boolean = false
     private var remainingTtlMs: Long = 0L
     private var ttlLastResumedMs: Long = 0L
-
-    private val streamRunnable = object : Runnable {
-        override fun run() {
-            if (streamIndex >= streamWords.size) return
-            streamIndex = (streamIndex + 2).coerceAtMost(streamWords.size)
-            bodyLabel.text = streamWords.subList(0, streamIndex).joinToString(" ")
-            if (streamIndex < streamWords.size) {
-                mainHandler.postDelayed(this, 24L)
-            }
-        }
-    }
 
     private val autoDismissRunnable = Runnable {
         if (isTtlPausedNow()) return@Runnable
@@ -442,20 +449,29 @@ class OverlaySpeechBubbleController(
 
     init {
         val cardFill = OverlayVectorIcons.DARK_SURFACE
-        cardFrame = FrameLayout(context).apply {
-            background = OverlayVectorIcons.glassCardBackground(cardFill, 18f * dp)
+        cardFrame = object : FrameLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val span = minOf(resources.displayMetrics.widthPixels - (24 * dp).toInt(), (384 * dp).toInt())
+                super.onMeasure(MeasureSpec.makeMeasureSpec(span, MeasureSpec.AT_MOST), heightMeasureSpec)
+            }
+        }.apply {
+            background = OverlayVectorIcons.glassCardBackground(cardFill, PhoneControl.BUBBLE_RADIUS * dp)
             minimumWidth = (132 * dp).toInt()
         }
 
-        val contentColumn = LinearLayout(context).apply {
+        contentColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            val padStart = (14 * dp).toInt()
-            val padTop = (12 * dp).toInt()
-            val padEnd = (42 * dp).toInt()
-            val padBottom = (40 * dp).toInt()
-            setPadding(padStart, padTop, padEnd, padBottom)
         }
 
+        authorLabel = TextView(context).apply {
+            setTextColor(chrome.selectedText.toArgb())
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            textSize = 15f
+            setPadding(0, 0, (28 * dp).toInt(), (7 * dp).toInt())
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        contentColumn.addView(authorLabel)
         imagePreview = ImageView(context).apply {
             visibility = View.GONE
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -474,29 +490,40 @@ class OverlaySpeechBubbleController(
 
         bodyLabel = TextView(context).apply {
             text = ""
-            setTextColor(Color.rgb(241, 245, 249))
-            textSize = 13f
-            maxLines = 6
-            maxWidth = (242 * dp).toInt()
+            setTextColor(chrome.ink.toArgb())
+            textSize = 17f
+            setLineSpacing(3f * dp, 1f)
+            setHorizontallyScrolling(false)
         }
-        contentColumn.addView(bodyLabel)
+        reader = object : android.widget.ScrollView(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val max = minOf((254 * dp).toInt(), (resources.displayMetrics.heightPixels * .30f).toInt(), available)
+                val spec = MeasureSpec.makeMeasureSpec(max.coerceAtLeast((48 * dp).toInt()), MeasureSpec.AT_MOST)
+                super.onMeasure(widthMeasureSpec, spec)
+            }
+        }.apply {
+            isVerticalScrollBarEnabled = true
+            isVerticalFadingEdgeEnabled = true
+            setFadingEdgeLength((10 * dp).toInt())
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(bodyLabel)
+        }
+        contentColumn.addView(reader)
         cardFrame.addView(contentColumn)
 
-        // Concentric inside top-right `18.dp` `x` close button (resting transparent, circle on hover/press)
-        closeIconView = ImageView(context).apply {
-            setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.CLOSE, Color.rgb(148, 163, 184), (11 * dp).toInt()))
+        // Keep the close target separate from the reply action, even on short messages.
+        closeIconView = ShellIconView(context).apply {
+            setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.CLOSE, chrome.secondary.toArgb(), (23 * dp).toInt()))
         }
         closeButton = FrameLayout(context).apply {
-            val sz = (36 * dp).toInt()
-            layoutParams = FrameLayout.LayoutParams(sz, sz, Gravity.TOP or Gravity.END).apply {
-                topMargin = (4 * dp).toInt()
-                marginEnd = (4 * dp).toInt()
-            }
+            contentDescription = "Dismiss message"
+            val sz = (48 * dp).toInt()
+            layoutParams = FrameLayout.LayoutParams(sz, sz, Gravity.TOP or Gravity.END)
             background = null
-            addView(closeIconView, FrameLayout.LayoutParams((12 * dp).toInt(), (12 * dp).toInt(), Gravity.CENTER))
+            addView(closeIconView, FrameLayout.LayoutParams((23 * dp).toInt(), (23 * dp).toInt(), Gravity.CENTER))
             setOnHoverListener { v, ev ->
                 when (ev.actionMasked) {
-                    MotionEvent.ACTION_HOVER_ENTER -> v.background = OverlayVectorIcons.circleBackground(Color.argb(46, 255, 255, 255))
+                    MotionEvent.ACTION_HOVER_ENTER -> v.background = OverlayVectorIcons.circleBackground(chrome.hover.toArgb())
                     MotionEvent.ACTION_HOVER_EXIT -> v.background = null
                 }
                 false
@@ -505,55 +532,50 @@ class OverlaySpeechBubbleController(
         }
         cardFrame.addView(closeButton)
 
-        // Embedded bottom-right `↩` Reply pill (`right: 6.dp`, expands leftward to `"Reply... ↩"` on hover)
         replyLabel = TextView(context).apply {
-            text = "Reply..."
-            setTextColor(Color.rgb(248, 250, 252))
-            textSize = 11f
-            visibility = View.GONE
-            setPadding((6 * dp).toInt(), 0, (4 * dp).toInt(), 0)
+            text = "Reply"
+            textSize = 15f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            setPadding((4 * dp).toInt(), 0, 0, 0)
         }
-        replyIcon = ImageView(context).apply {
-            setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.REPLY_LEFT, Color.rgb(226, 232, 240), (13 * dp).toInt()))
-            val isz = (13 * dp).toInt()
-            layoutParams = LinearLayout.LayoutParams(isz, isz)
+        replyIcon = ShellIconView(context).apply {
+            val size = (24 * dp).toInt()
+            layoutParams = LinearLayout.LayoutParams(size, size)
         }
         replyButton = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = (32 * dp).toInt()
-            minimumWidth = (36 * dp).toInt()
-            background = OverlayVectorIcons.glassCardBackground(Color.argb(42, 255, 255, 255), 999f)
-            val ph = (10 * dp).toInt()
-            val pv = (6 * dp).toInt()
-            setPadding(ph, pv, ph, pv)
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                (32 * dp).toInt(),
-                Gravity.BOTTOM or Gravity.END,
-            ).apply {
-                bottomMargin = (6 * dp).toInt()
-                marginEnd = (6 * dp).toInt()
-            }
-            addView(replyLabel)
-            addView(replyIcon)
-            setOnHoverListener { _, ev ->
-                when (ev.actionMasked) {
-                    MotionEvent.ACTION_HOVER_ENTER -> setReplyPillExpanded(true)
-                    MotionEvent.ACTION_HOVER_EXIT -> setReplyPillExpanded(false)
+            gravity = Gravity.CENTER
+            setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0)
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                (48 * dp).toInt(), Gravity.BOTTOM or Gravity.END).apply {
+                    marginEnd = (12 * dp).toInt()
+                    bottomMargin = (6 * dp).toInt()
                 }
+            addView(replyIcon)
+            addView(replyLabel)
+            setOnHoverListener { _, ev ->
+                setReplyPillExpanded(ev.actionMasked != MotionEvent.ACTION_HOVER_EXIT)
                 false
             }
-            setOnClickListener {
-                onOpenReply()
-            }
+            setOnClickListener { onOpenReply() }
         }
+        setReplyPillExpanded(false)
         cardFrame.addView(replyButton)
 
         topBeakView = SpeechBeakView(context, dp, cardFill, pointsUp = true).apply { visibility = View.GONE }
         bottomBeakView = SpeechBeakView(context, dp, cardFill, pointsUp = false)
 
-        root = LinearLayout(context).apply {
+        root = object : LinearLayout(context) {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> reading = true
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> reading = false
+                    else -> return super.dispatchTouchEvent(event)
+                }
+                syncTtlTimerState()
+                return super.dispatchTouchEvent(event)
+            }
+        }.apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             addView(
@@ -583,20 +605,32 @@ class OverlaySpeechBubbleController(
     }
 
     fun setReplyPillExpanded(expanded: Boolean) {
-        replyLabel.visibility = if (expanded) View.VISIBLE else View.GONE
-        replyButton.background = OverlayVectorIcons.glassCardBackground(
-            if (expanded) OverlayVectorIcons.ACCENT_INDIGO else Color.argb(42, 255, 255, 255),
-            999f,
-        )
+        val ink = chrome.selectedText.toArgb()
+        replyLabel.setTextColor(ink)
+        replyIcon.setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.REPLY_LEFT, ink, (24 * dp).toInt()))
+        replyButton.background = android.graphics.drawable.InsetDrawable(
+            OverlayVectorIcons.glassCardBackground((if (expanded) chrome.selection else chrome.pill).toArgb(),
+                PhoneControl.BUTTON_RADIUS * dp), 0, (4 * dp).toInt(), 0, (4 * dp).toInt())
+    }
+
+    private fun updateReplyVisibility(visible: Boolean) {
+        replyButton.visibility = if (visible) View.VISIBLE else View.GONE
+        contentColumn.setPadding((18 * dp).toInt(), (15 * dp).toInt(), (18 * dp).toInt(),
+            ((if (visible) 56 else 18) * dp).toInt())
     }
 
     fun applyTheme(themeName: String?) {
-        val light = OverlayVectorIcons.isLightThemeName(themeName)
-        if (light == isLightTheme) return
-        isLightTheme = light
-        val fill = if (light) OverlayVectorIcons.LIGHT_SURFACE else OverlayVectorIcons.DARK_SURFACE
-        cardFrame.background = OverlayVectorIcons.glassCardBackground(fill, 18f * dp)
-        bodyLabel.setTextColor(if (light) Color.rgb(15, 23, 42) else Color.rgb(241, 245, 249))
+        val next = FloatingChrome.forName(themeName)
+        if (chrome == next) return
+        chrome = next
+        val fill = chrome.surface.toArgb()
+        cardFrame.background = OverlayVectorIcons.glassCardBackground(fill, PhoneControl.BUBBLE_RADIUS * dp)
+        thinkingDotsView.setInk(chrome.secondary.toArgb())
+        bodyLabel.setTextColor(chrome.ink.toArgb())
+        authorLabel.setTextColor(chrome.selectedText.toArgb())
+        closeIconView.setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.CLOSE,
+            chrome.secondary.toArgb(), (23 * dp).toInt()))
+        setReplyPillExpanded(false)
         topBeakView.setFillColor(fill)
         bottomBeakView.setFillColor(fill)
     }
@@ -604,12 +638,13 @@ class OverlaySpeechBubbleController(
     fun showThinking() {
         isThinkingMode = true
         activeFullText = ""
-        mainHandler.removeCallbacks(streamRunnable)
         mainHandler.removeCallbacks(autoDismissRunnable)
         bodyLabel.visibility = View.GONE
         thinkingDotsView.visibility = View.VISIBLE
         thinkingDotsView.startWave()
-        replyButton.visibility = View.GONE
+        authorLabel.visibility = View.GONE
+        imagePreview.visibility = View.GONE
+        updateReplyVisibility(false)
         root.visibility = View.VISIBLE
     }
 
@@ -619,18 +654,20 @@ class OverlaySpeechBubbleController(
         attachmentThumb: Bitmap? = null,
         showReplyPill: Boolean = true,
     ) {
-        @Suppress("UNUSED_PARAMETER")
-        val ignoredAuthor = authorName
+        val author = authorName.substringBefore(" (")
+        if (authorLabel.text != author) authorLabel.text = author
+        authorLabel.visibility = if (author.isBlank()) View.GONE else View.VISIBLE
         val clean = SpeechBubbleSanitizer.sanitize(speechText)
         if (clean.isEmpty()) {
             hide()
             return
         }
+        val reveal = isThinkingMode || root.visibility != View.VISIBLE
         isThinkingMode = false
         thinkingDotsView.stopWave()
         thinkingDotsView.visibility = View.GONE
         bodyLabel.visibility = View.VISIBLE
-        replyButton.visibility = if (showReplyPill) View.VISIBLE else View.GONE
+        updateReplyVisibility(showReplyPill)
 
         if (attachmentThumb != null && !attachmentThumb.isRecycled) {
             imagePreview.setImageBitmap(attachmentThumb)
@@ -639,23 +676,16 @@ class OverlaySpeechBubbleController(
             imagePreview.visibility = View.GONE
         }
 
+        root.visibility = View.VISIBLE
         if (clean != activeFullText) {
             activeFullText = clean
-            mainHandler.removeCallbacks(streamRunnable)
-            val words = clean.split(Regex("\\s+")).filter { it.isNotEmpty() }
-            if (words.size <= 3) {
-                bodyLabel.text = clean
-            } else {
-                streamWords = words
-                streamIndex = 2
-                bodyLabel.text = words.take(2).joinToString(" ")
-                mainHandler.postDelayed(streamRunnable, 24L)
-            }
+            bodyLabel.text = clean
+            reader.scrollTo(0, 0)
+            if (reveal) root.revealConversation(dp)
             remainingTtlMs = OverlaySatelliteMath.computeSpeechReadingTtlMs(clean)
             ttlLastResumedMs = SystemClock.uptimeMillis()
             syncTtlTimerState()
         }
-        root.visibility = View.VISIBLE
     }
 
     fun setTtlPaused(paused: Boolean) {
@@ -665,7 +695,7 @@ class OverlaySpeechBubbleController(
     }
 
     private fun isTtlPausedNow(): Boolean =
-        externalPauseTtl || isHovered || isThinkingMode
+        externalPauseTtl || isHovered || reading || isThinkingMode || reader.canScrollVertically(1) || reader.canScrollVertically(-1)
 
     private fun syncTtlTimerState() {
         mainHandler.removeCallbacks(autoDismissRunnable)
@@ -692,7 +722,7 @@ class OverlaySpeechBubbleController(
         flippedBelow: Boolean,
         showReplyPill: Boolean,
     ) {
-        replyButton.visibility = if (showReplyPill && !isThinkingMode) View.VISIBLE else View.GONE
+        updateReplyVisibility(showReplyPill && !isThinkingMode)
         if (!showBeak) {
             topBeakView.visibility = View.GONE
             bottomBeakView.visibility = View.GONE
@@ -723,11 +753,11 @@ class OverlaySpeechBubbleController(
     }
 
     fun hide() {
-        mainHandler.removeCallbacks(streamRunnable)
         mainHandler.removeCallbacks(autoDismissRunnable)
         thinkingDotsView.stopWave()
         activeFullText = ""
         isThinkingMode = false
+        reading = false
         root.visibility = View.GONE
     }
 }
@@ -738,23 +768,16 @@ private class ThinkingWaveDotsView(context: Context, private val dp: Float) : Vi
         color = Color.rgb(226, 232, 240)
     }
     private var running = false
-    private val tickRunnable = object : Runnable {
-        override fun run() {
-            if (!running) return
-            invalidate()
-            postDelayed(this, 48L)
-        }
-    }
+    fun setInk(ink: Int) { dotPaint.color = ink }
 
     fun startWave() {
         if (running) return
         running = true
-        post(tickRunnable)
+        invalidate()
     }
 
     fun stopWave() {
         running = false
-        removeCallbacks(tickRunnable)
     }
 
     override fun onDetachedFromWindow() {
@@ -764,7 +787,9 @@ private class ThinkingWaveDotsView(context: Context, private val dp: Float) : Vi
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val t = SystemClock.uptimeMillis() / 180.0
+        val play = running && isShown && android.animation.ValueAnimator.areAnimatorsEnabled()
+        if (play) postInvalidateOnAnimation()
+        val t = if (play) SystemClock.uptimeMillis() / 180.0 else 0.0
         val cy = height * 0.54f
         val r = 2.8f * dp
         for (i in 0 until 3) {
@@ -840,6 +865,7 @@ class OverlayHoverPillController(
     private val mainHandler = Handler(Looper.getMainLooper())
     val root: LinearLayout
     val nameLabel: TextView
+    private val notifIcon: ShellIconView
     val pinnedSuffixLabel: TextView
     val combinedNotifCluster: LinearLayout
     val combinedCountBadge: TextView
@@ -890,7 +916,7 @@ class OverlayHoverPillController(
             visibility = View.GONE
         }
 
-        val notifIcon = ImageView(context).apply {
+        notifIcon = ShellIconView(context).apply {
             val sz = (13 * dp).toInt()
             layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
                 marginStart = (7 * dp).toInt()
@@ -911,6 +937,7 @@ class OverlayHoverPillController(
         }
 
         combinedNotifCluster = LinearLayout(context).apply {
+            isDuplicateParentStateEnabled = true
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
@@ -923,8 +950,8 @@ class OverlayHoverPillController(
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = (24 * dp).toInt()
             background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.DARK_SURFACE, 999f)
-            val ph = (10 * dp).toInt()
-            val pv = (4 * dp).toInt()
+            val ph = (16 * dp).toInt()
+            val pv = (5 * dp).toInt()
             setPadding(ph, pv, ph, pv)
             visibility = View.GONE
             addView(statusDot)
@@ -982,7 +1009,7 @@ class OverlayHoverPillController(
         hoverModalEnabled = hoverEnabled
         suppressedByOtherChrome = suppressed
         currentUnreadCount = unreadCount.coerceAtLeast(0)
-        nameLabel.text = companionName
+        nameLabel.text = companionName.substringBefore(" (")
         pinnedSuffixLabel.visibility = if (isPinned && currentUnreadCount == 0) View.VISIBLE else View.GONE
         if (currentUnreadCount > 0) {
             combinedCountBadge.text = OverlayVectorIcons.formatCompactBadgeCount(currentUnreadCount)
@@ -992,12 +1019,17 @@ class OverlayHoverPillController(
             combinedNotifCluster.visibility = View.GONE
             root.isClickable = false
         }
-        val light = OverlayVectorIcons.isLightThemeName(themeName)
-        root.background = OverlayVectorIcons.glassCardBackground(
-            if (light) OverlayVectorIcons.LIGHT_SURFACE else OverlayVectorIcons.DARK_SURFACE,
-            999f,
-        )
-        nameLabel.setTextColor(if (light) Color.rgb(15, 23, 42) else Color.rgb(248, 250, 252))
+        val chrome = FloatingChrome.forName(themeName)
+        if (combinedCountBadge.tag != chrome) {
+            combinedCountBadge.tag = chrome
+            val fill = chrome.elevated.toArgb()
+            combinedCountBadge.styleUnread(dp, chrome.light, fill)
+            root.background = OverlayVectorIcons.glassCardBackground(fill, 999f)
+            nameLabel.setTextColor(chrome.ink.toArgb())
+            pinnedSuffixLabel.setTextColor(chrome.secondary.toArgb())
+            notifIcon.setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.NOTIF_BUBBLE,
+                chrome.secondary.toArgb(), (13 * dp).toInt()))
+        }
         if (!hoverModalEnabled || suppressedByOtherChrome) {
             isDwellActive = false
         }
@@ -1118,100 +1150,17 @@ object MascotSnoozePillBuilder {
         OverlaySnoozeZzzView(context, dp, onWakeClick)
 }
 
-/**
- * Top-Right Collapsible Diagnostics HUD Window (`DiagnosticsHudController`).
- */
-class DiagnosticsHudController(context: Context, dp: Float) {
-    private val collapsedPill: TextView
-    private val expandedBox: LinearLayout
-    private val detailLabel: TextView
-    private var isExpanded: Boolean = false
-    private var lastJsonSnapshot: String = "{}"
-    val root: LinearLayout
-
-    init {
-        collapsedPill = TextView(context).apply {
-            text = "24MB"
-            setTextColor(Color.rgb(45, 212, 191))
-            textSize = 11f
-            background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.DARK_SURFACE, 999f)
-            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
-            setOnClickListener { setExpanded(true) }
-        }
-
-        detailLabel = TextView(context).apply {
-            text = "Heap: -- MB\nPos: (0, 0)\nState: Stand\nRate: 60 Hz"
-            setTextColor(Color.rgb(226, 232, 240))
-            textSize = 11f
-            setPadding(0, (4 * dp).toInt(), 0, (6 * dp).toInt())
-        }
-
-        val copyBtn = TextView(context).apply {
-            text = "COPY LOG"
-            setTextColor(Color.rgb(15, 23, 42))
-            textSize = 10.5f
-            gravity = Gravity.CENTER
-            background = OverlayVectorIcons.glassCardBackground(Color.rgb(45, 212, 191), 999f)
-            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
-            setOnClickListener {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                cm?.setPrimaryClip(ClipData.newPlainText("GhostNShellDiagnostics", lastJsonSnapshot))
-                text = "COPIED"
-                postDelayed({ text = "COPY LOG" }, 1400L)
-            }
-        }
-
-        val collapseBtn = TextView(context).apply {
-            text = "HIDE"
-            setTextColor(Color.rgb(148, 163, 184))
-            textSize = 10.5f
-            gravity = Gravity.CENTER
-            background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.DARK_DRAWER, 999f)
-            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
-            setOnClickListener { setExpanded(false) }
-        }
-
-        expandedBox = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.DARK_SURFACE, 16f * dp)
-            val p = (10 * dp).toInt()
-            setPadding(p, p, p, p)
-            addView(TextView(context).apply {
-                text = "GhostNShell Telemetry"
-                setTextColor(Color.rgb(45, 212, 191))
-                textSize = 11.5f
-            })
-            addView(detailLabel)
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                addView(copyBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    marginEnd = (6 * dp).toInt()
-                })
-                addView(collapseBtn)
-            })
-        }
-
-        root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.END
-            visibility = View.GONE
-            addView(collapsedPill)
-            addView(expandedBox)
-        }
-    }
-
-    private fun setExpanded(exp: Boolean) {
-        isExpanded = exp
-        collapsedPill.visibility = if (exp) View.GONE else View.VISIBLE
-        expandedBox.visibility = if (exp) View.VISIBLE else View.GONE
-    }
-
-    fun updateMetrics(x: Int, y: Int, stateName: String, physicsHz: Int, companionCount: Int) {
-        val rt = Runtime.getRuntime()
-        val usedMb = ((rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L)).coerceAtLeast(1L)
-        collapsedPill.text = "${usedMb}MB"
-        detailLabel.text = "Heap: ${usedMb} MB · Swarm: $companionCount\nPos: ($x, $y)\nState: $stateName\nRate: $physicsHz Hz"
-        lastJsonSnapshot = """{"heap_mb":$usedMb,"x":$x,"y":$y,"state":"$stateName","physics_hz":$physicsHz,"companions":$companionCount,"ts":${System.currentTimeMillis()}}"""
-    }
+internal fun View.revealConversation(density: Float) {
+    animate().cancel()
+    alpha = 1f
+    scaleX = 1f
+    scaleY = 1f
+    translationY = 0f
+    if (!isAttachedToWindow || !android.animation.ValueAnimator.areAnimatorsEnabled()) return
+    alpha = .45f
+    scaleX = .966f
+    scaleY = .966f
+    translationY = 7f * density
+    animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+        .setInterpolator(android.view.animation.DecelerateInterpolator()).setDuration(200L).start()
 }

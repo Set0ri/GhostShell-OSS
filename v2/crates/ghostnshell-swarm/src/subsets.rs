@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-/// Canonical Core Vanguard Squad (5 members): GhostShell, Ignis, Aria, Cyra, Vesper.
+/// Canonical Core Vanguard Squad (5 members): GhostShell, Ignis, Toko, Cyra, Vesper.
 pub const VANGUARD_SQUAD: [&str; 5] = ["ghostshell", "ignis", "aria", "cyra", "vesper"];
 
 /// Canonical Orbi Twins Duo (`orbi_pink` & `orbi_navy`).
@@ -196,7 +196,10 @@ impl CharacterSubsetEngine {
     }
 
     pub fn is_luffy_variant(id: &str) -> bool {
-        Self::canonical_character_id(id) == "luffy"
+        matches!(
+            Self::canonical_character_id(id).as_str(),
+            "luffy" | "elastic_captain" | "rubber_pirate" | "sun_liberator"
+        )
     }
 
     pub fn is_full_straw_hat_crew<I, S>(companions: I) -> bool
@@ -207,41 +210,43 @@ impl CharacterSubsetEngine {
         SquadAssemblyEngine::is_squad_assembled(companions, &STRAW_HAT_CREW)
     }
 
+    // Match dialogue roles here only. Catalog, custom-rule, formation and
+    // persisted identifiers must continue to round-trip unchanged.
     pub fn get_luffy_pair_dialogue(partner_id: &str) -> Option<(&'static str, &'static str)> {
         match Self::canonical_character_id(partner_id).as_str() {
-            "zoro" => Some((
+            "zoro" | "triple_blade_wanderer" => Some((
                 "Zoro! Let's find some meat and adventure!",
                 "Don't wander off, Captain. I'll cut a path.",
             )),
-            "nami" => Some((
+            "nami" | "weather_navigator" => Some((
                 "Nami, look at this cool beetle!",
                 "Luffy! Stop playing and steer towards the island!",
             )),
-            "usopp" => Some((
+            "usopp" | "slingshot_inventor" => Some((
                 "Usopp, show me your new invention!",
                 "Behold, Captain Luffy: The 10-Ton Hammer!",
             )),
-            "sanji" => Some((
+            "sanji" | "flame_chef" => Some((
                 "Sanji! MEAT! I'm starving!",
                 "Hold your horses, Luffy, the feast is almost ready.",
             )),
-            "chopper" => Some((
+            "chopper" | "candy_reindeer" => Some((
                 "Chopper, cotton candy!",
                 "Ehehe, saying that won't make me happy, you jerk!",
             )),
-            "robin" => Some((
+            "robin" | "flora_archaeologist" => Some((
                 "Robin, what does that ancient stone say?",
                 "Fascinating history, Captain. We are on the right course.",
             )),
-            "franky" => Some((
+            "franky" | "iron_shipwright" => Some((
                 "Franky! SUPER laser beam!",
                 "SUUUUPER! The desktop dock is fully weaponized!",
             )),
-            "brook" => Some((
+            "brook" | "soul_bard" => Some((
                 "Brook, play Binks' Sake!",
                 "Yo-ho-ho-ho! A merry tune for the crew, though I have no ears!",
             )),
-            "jinbe" => Some((
+            "jinbe" | "ocean_helmsman" => Some((
                 "Jinbe, helm the desktop overlay!",
                 "Leave the currents to me, Straw Hat.",
             )),
@@ -489,7 +494,10 @@ impl OrbiGroupEngine {
         }
     }
 
-    pub fn advance_stage(current_index: usize, flip_comfort: bool) -> (usize, OrbiGroupInteractionResult) {
+    pub fn advance_stage(
+        current_index: usize,
+        flip_comfort: bool,
+    ) -> (usize, OrbiGroupInteractionResult) {
         let stage = OrbiGroupStage::from_index(current_index);
         let res = Self::stage_spec(stage, flip_comfort);
         ((current_index + 1) % 6, res)

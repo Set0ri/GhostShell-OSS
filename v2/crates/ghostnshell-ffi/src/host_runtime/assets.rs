@@ -53,17 +53,19 @@ pub fn candidate_character_asset_roots(data_dir: Option<&Path>) -> Vec<PathBuf> 
     }
     let mut base_dirs: Vec<PathBuf> = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
-        let mut cur = exe.parent();
-        for _ in 0..5 {
-            let Some(dir) = cur else { break };
-            base_dirs.push(dir.to_path_buf());
-            cur = dir.parent();
-        }
+        base_dirs.extend(exe.ancestors().skip(1).take(5).map(Path::to_path_buf));
     }
     if let Ok(cwd) = std::env::current_dir() {
-        base_dirs.push(cwd.clone());
-        if let Some(p) = cwd.parent() {
-            base_dirs.push(p.to_path_buf());
+        // Cargo starts tests in v2/crates/<name>. Only extend that search
+        // to a checkout with a pack registry, after installed roots.
+        base_dirs.extend(cwd.ancestors().take(2).map(Path::to_path_buf));
+        if let Some(repo) = cwd
+            .ancestors()
+            .skip(2)
+            .take(2)
+            .find(|dir| dir.join("packs/registry.json").is_file())
+        {
+            base_dirs.push(repo.to_path_buf());
         }
     }
 
@@ -83,12 +85,55 @@ pub fn candidate_character_asset_roots(data_dir: Option<&Path>) -> Vec<PathBuf> 
                 .join("characters"),
         ];
         for cand in candidates {
-            if cand.is_dir() && seen.insert(cand.clone()) {
+            if seen.insert(cand.clone()) && cand.is_dir() {
                 roots.push(cand);
             }
         }
     }
     roots
+}
+
+/// Only managed imports are mutable. A loose installed or bundled pack may
+/// have the same slug, and must never be removed by the BYO importer.
+pub(crate) fn managed_imports(
+    data_dir: Option<&Path>,
+    slug: &str,
+) -> Vec<(ghostnshell_catalog::ShellId, PathBuf)> {
+    let root = data_dir
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| std::env::temp_dir().join("ghostshell_runtime"))
+        .join("packs");
+    let Ok(entries) = fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut matches = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(pack) = import_namespace(&name, slug) else {
+            continue;
+        };
+        let Ok(id) = ghostnshell_catalog::ShellId::new(pack, slug) else {
+            continue;
+        };
+        let file = entry.path().join("manifest.json");
+        let Ok(meta) = fs::metadata(file) else {
+            continue;
+        };
+        matches.push((meta.modified().ok(), id, entry.path()));
+    }
+    matches.sort_by(|a, b| b.0.cmp(&a.0));
+    matches
+        .into_iter()
+        .map(|(_, id, path)| (id, path))
+        .collect()
+}
+
+fn import_namespace<'a>(name: &'a str, slug: &str) -> Option<&'a str> {
+    let (key, hash) = name.rsplit_once('_')?;
+    if hash.len() != 12 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    key.strip_suffix(slug)?.strip_suffix("__")
 }
 
 /// Discovers installed BYO pack directories matching `<pack>__<slug>_<hash>` or `<slug>` under `packs/`.
@@ -113,7 +158,6 @@ pub fn candidate_byo_pack_dirs(shell_id: &str, data_dir: Option<&Path>) -> Vec<P
         }
     }
     let mut matches = Vec::new();
-    let needle = format!("__{slug}_");
     for pr in pack_roots {
         for subdir in ["local_imported", "installed"] {
             let mod_root = pr.join(subdir);
@@ -129,7 +173,7 @@ pub fn candidate_byo_pack_dirs(shell_id: &str, data_dir: Option<&Path>) -> Vec<P
                 let p = e.path();
                 if p.is_dir() {
                     let fname = e.file_name().to_string_lossy().to_ascii_lowercase();
-                    if fname == slug || fname.contains(&needle) {
+                    if fname == slug || import_namespace(&fname, &slug).is_some() {
                         matches.push(p);
                     }
                 }
@@ -139,13 +183,10 @@ pub fn candidate_byo_pack_dirs(shell_id: &str, data_dir: Option<&Path>) -> Vec<P
     matches
 }
 
-/// Returns true iff `shell_id` is a zero-file procedural rig or physically has sprite assets
+/// Returns true iff `shell_id` physically has sprite assets
 /// in `/assets/characters/<slug>`, `studio_shells/<slug>`, or an installed BYO `packs/` folder.
 pub fn has_direct_shell_assets(shell_id: &str, data_dir: Option<&Path>) -> bool {
     let norm = ghostnshell_catalog::ShellRegistry::normalize_shell_id(shell_id);
-    if norm == "cosmic_singularity" || norm == "custom_holo_core" {
-        return true;
-    }
     if !candidate_byo_pack_dirs(&norm, data_dir).is_empty() {
         return true;
     }
@@ -157,18 +198,34 @@ pub fn has_direct_shell_assets(shell_id: &str, data_dir: Option<&Path>) -> bool 
     false
 }
 
-fn fallback_asset_folder_aliases(shell_id: &str) -> Vec<&str> {
+fn fallback_asset_folder_aliases(shell_id: &str) -> &[&str] {
     match shell_id {
-        "cyber_ta" => vec!["cyber_ta", "antigravity_ta_24fps", "ghostshell"],
-        "starlight_witch" => vec!["starlight_witch", "antigravity_witch_24fps", "aria"],
-        "mentor_ta" => vec!["mentor_ta", "hot_ta", "kaori"],
-        "antigravity_ta_24fps" => vec!["cyber_ta", "antigravity_ta_24fps", "ghostshell"],
-        "antigravity_witch_24fps" => vec!["starlight_witch", "antigravity_witch_24fps", "aria"],
-        "hot_ta" => vec!["mentor_ta", "hot_ta", "kaori"],
-        "cosmic_singularity" => vec!["cosmic_singularity", "antigravity"],
-        "custom_holo_core" => vec!["custom_holo_core", "aria"],
-        other => vec![other, "custom_holo_core", "aria"],
+        "cyber_ta" | "antigravity_ta_24fps" => &["cyber_ta", "antigravity_ta_24fps", "ghostshell"],
+        "starlight_witch" | "antigravity_witch_24fps" => {
+            &["starlight_witch", "antigravity_witch_24fps", "aria"]
+        }
+        "mentor_ta" | "hot_ta" => &["mentor_ta", "hot_ta", "kaori"],
+        _ => &["aria"],
     }
+}
+
+/// Build one ordered search list per lookup. Never retain it across pack installs.
+fn sprite_dirs(shell: &str, data: Option<&Path>) -> Vec<PathBuf> {
+    let id = shell.rsplit('/').next().unwrap_or_default().trim();
+    if id.is_empty() || id.contains("..") || id.contains('\\') {
+        return vec![];
+    }
+    let id = ghostnshell_catalog::registry::archived_redirect(id).unwrap_or(id);
+    let mut dirs = candidate_byo_pack_dirs(id, data);
+    let roots = candidate_character_asset_roots(data);
+    let aliases = fallback_asset_folder_aliases(id);
+    if !aliases.contains(&id) {
+        dirs.extend(roots.iter().map(|r| r.join(id)));
+    }
+    for alias in aliases {
+        dirs.extend(roots.iter().map(|r| r.join(alias)));
+    }
+    dirs
 }
 
 pub fn resolve_character_asset_file(
@@ -180,34 +237,10 @@ pub fn resolve_character_asset_file(
     if rel_file.contains("..") || rel_file.contains('\\') || rel_file.starts_with('/') {
         return None;
     }
-    let clean_shell = shell_id
-        .rsplit_once('/')
-        .map(|(_, s)| s)
-        .unwrap_or(shell_id)
-        .trim();
-    if clean_shell.is_empty()
-        || clean_shell.contains("..")
-        || clean_shell.contains('/')
-        || clean_shell.contains('\\')
-    {
-        return None;
-    }
-    for pack_dir in candidate_byo_pack_dirs(clean_shell, data_dir) {
-        let candidate = pack_dir.join(rel_file);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-    let roots = candidate_character_asset_roots(data_dir);
-    for alias in fallback_asset_folder_aliases(clean_shell) {
-        for root in &roots {
-            let candidate = root.join(alias).join(rel_file);
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    None
+    sprite_dirs(shell_id, data_dir)
+        .into_iter()
+        .map(|dir| dir.join(rel_file))
+        .find(|p| p.is_file())
 }
 
 pub fn resolve_character_preview_sprite(
@@ -224,39 +257,29 @@ pub fn resolve_character_preview_sprite(
         "frame_000.png",
         "000.png",
     ];
+    let dirs = sprite_dirs(shell_id, data_dir);
     for name in preferred {
-        if let Some(p) = resolve_character_asset_file(shell_id, name, data_dir) {
-            return Some(p);
+        if let Some(file) = dirs.iter().map(|dir| dir.join(name)).find(|f| f.is_file()) {
+            return Some(file);
         }
     }
-    let roots = candidate_character_asset_roots(data_dir);
-    for alias in fallback_asset_folder_aliases(shell_id) {
-        for root in &roots {
-            let dir = root.join(alias);
-            if let Ok(entries) = fs::read_dir(&dir) {
-                let mut imgs: Vec<PathBuf> = entries
-                    .flatten()
-                    .map(|e| e.path())
-                    .filter(|p| {
-                        p.is_file()
-                            && p.extension()
-                                .and_then(|x| x.to_str())
-                                .map(|ext| {
-                                    ext.eq_ignore_ascii_case("png")
-                                        || ext.eq_ignore_ascii_case("gif")
-                                        || ext.eq_ignore_ascii_case("webp")
-                                })
-                                .unwrap_or(false)
+    dirs.iter().find_map(|dir| {
+        fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|file| {
+                file.extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| {
+                        ["png", "gif", "webp"]
+                            .iter()
+                            .any(|format| ext.eq_ignore_ascii_case(format))
                     })
-                    .collect();
-                imgs.sort();
-                if let Some(first) = imgs.into_iter().next() {
-                    return Some(first);
-                }
-            }
-        }
-    }
-    None
+                    && file.is_file()
+            })
+            .min()
+    })
 }
 
 fn parse_hex_rgb(hex: &str) -> (u8, u8, u8) {

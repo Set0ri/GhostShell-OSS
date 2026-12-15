@@ -1,6 +1,6 @@
 //! Anti-moonwalk regression: a sprite must never visibly travel opposite to the way it faces.
 //!
-//! All Shimeji / 24fps strip assets face LEFT natively and the hosts mirror them from
+//! The hosts account for each sprite’s authored orientation when mirroring from
 //! `facing_left`, so any sustained mismatch between `facing_left` and real horizontal motion
 //! renders as a character walking backwards.
 
@@ -150,4 +150,131 @@ fn floor_crawl_and_wall_climb_facing_stay_synchronized() {
     assert_eq!(c.x, engine.bounds.max_x);
     assert!(!c.is_facing_left());
     assert!(c.is_climbing());
+}
+
+#[test]
+fn wall_contact_preserves_the_outgoing_heading() {
+    let mut engine = SharedGhostEngine::new(900, 540);
+    engine.spawn_companion_with_shell(1, "ignis", 1.0, 540.0);
+    engine.integrators.get_mut(&1).unwrap().autonomous_enabled = false;
+    for left in [true, false] {
+        for state in [
+            LocomotionState::Walk,
+            LocomotionState::FloorCrawl,
+            LocomotionState::CeilingCrawl,
+        ] {
+            let c = &mut engine.companions[0];
+            c.x = if left { 0.6 } else { 899.4 };
+            c.set_facing_left(left);
+            c.set_locomotion_state(state);
+            engine.tick(1.0 / 60.0);
+            let c = &engine.companions[0];
+            assert_eq!(c.is_facing_left(), !left);
+            assert_eq!(c.vx > 0.0, left);
+            engine.tick(1.0 / 60.0);
+            assert!((0.0..900.0).contains(&engine.companions[0].x));
+            assert!(engine.companions[0].x > 0.0);
+        }
+    }
+}
+
+#[test]
+fn sprint_and_twin_dash_do_not_require_an_item() {
+    for left in [false, true] {
+        for twins in [false, true] {
+            let mut engine = SharedGhostEngine::new(1200, 540);
+            let shells = if twins {
+                ["orbi_pink", "orbi_navy"]
+            } else {
+                ["aria", "ignis"]
+            };
+            let x = if left { 880.0 } else { 200.0 };
+            for (idx, shell) in shells.iter().enumerate() {
+                let id = idx as u32 + 1;
+                engine.spawn_companion_with_shell(id, shell, x + 80.0 * idx as f32, 540.0);
+                engine.set_companion_size_scale(id, 0.75);
+            }
+            if twins {
+                engine
+                    .trigger_orbi_group_interaction(Some("orbi_sync_dash"))
+                    .unwrap();
+            } else {
+                engine
+                    .trigger_generic_group_behavior(Some("group_race"))
+                    .unwrap();
+            }
+            let before = engine.companions.clone();
+            for _ in 0..36 {
+                engine.tick(1.0 / 60.0);
+            }
+            for (c, start) in engine.companions.iter().zip(before.iter()) {
+                assert_eq!(c.is_facing_left(), left);
+                assert_eq!(c.x < start.x, left);
+                assert!((c.x - start.x).abs() > 100.0);
+                assert!((c.scale_x - 0.75).abs() < 0.05);
+            }
+            if twins {
+                let gap = (engine.companions[0].x - engine.companions[1].x).abs();
+                assert!((gap - 64.0).abs() < 0.01);
+            }
+        }
+    }
+}
+
+#[test]
+fn twins_cross_in_orbit_then_return_to_the_floor() {
+    let mut engine = SharedGhostEngine::new(720, 360);
+    engine.spawn_companion_with_shell(1, "orbi_pink", 250.0, 360.0);
+    engine.spawn_companion_with_shell(2, "orbi_navy", 390.0, 360.0);
+    engine
+        .trigger_orbi_group_interaction(Some("orbi_binary_orbit"))
+        .unwrap();
+    let mut crossed = false;
+    for _ in 0..195 {
+        engine.tick(1.0 / 60.0);
+        let a = &engine.companions[0];
+        let b = &engine.companions[1];
+        crossed |= a.x > b.x;
+        assert!((a.x - b.x).hypot(a.y - b.y) > 55.0);
+        for c in [a, b] {
+            assert!((0.0..=360.0).contains(&c.y));
+        }
+    }
+    assert!(crossed);
+    assert!(engine.companions.iter().all(|c| c.is_grounded()));
+}
+
+#[test]
+fn rivals_wait_their_turn_and_land_beyond_the_line() {
+    for width in [320, 960] {
+        for left in [true, false] {
+            let mut engine = SharedGhostEngine::new(width, 360);
+            for (i, shell) in ["ignis", "vesper", "kaori"].iter().enumerate() {
+                let x = if left { width as f32 - 140.0 } else { 40.0 };
+                engine.spawn_companion_with_shell(i as u32 + 1, shell, x + i as f32 * 45.0, 360.0);
+            }
+            engine
+                .trigger_generic_group_behavior(Some("group_leapfrog"))
+                .unwrap();
+            for _ in 0..3 {
+                let start = engine.companions.clone();
+                let moving = start.iter().position(|c| !c.is_grounded()).unwrap();
+                for _ in 0..19 {
+                    engine.tick(0.05);
+                }
+                let landed = &engine.companions[moving];
+                assert_eq!(landed.y, 360.0);
+                assert!((0.0..=width as f32).contains(&landed.x));
+                for (i, c) in engine.companions.iter().enumerate() {
+                    if i != moving {
+                        assert_eq!(c.x, start[i].x);
+                        assert_eq!(landed.x < c.x, left);
+                    }
+                }
+                for _ in 0..2 {
+                    engine.tick(0.05);
+                }
+            }
+        }
+    }
 }

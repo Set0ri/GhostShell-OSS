@@ -1,12 +1,28 @@
 package com.example.ui.components
 
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.core.app.ApplicationProvider
 import com.example.tinyavatar.TinyAvatarAnimationPipeline
 import com.example.tinyavatar.TinyAvatarBehaviorEngine
 import com.example.ui.components.overlay.CompanionLighting
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class VectorKnightCompanionTest {
 
     private val knightSoloActions = listOf(
@@ -146,14 +162,47 @@ class VectorKnightCompanionTest {
     }
 
     @Test
-    fun assetsOnDisk_containAll600Frames25StripsAnd48ShimeFramesAndDecodeCleanly() {
-        val assetDir = listOf(
-            File("../assets/characters/knight"),
-            File("assets/characters/knight")
-        ).firstOrNull { it.exists() }
-        assertNotNull("Knight Android asset directory must exist on disk", assetDir)
+    fun knightUsesItsOwnRendererAndValidatesAnyInstalledBitmapEdition() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val knight = CompanionShellRegistry.find("retro_knight")
+        assertTrue(CompanionShellRegistry.getAvailableShells(context).contains(knight))
+        val installed = listOf(File("../assets/characters/knight"), File("assets/characters/knight"))
+            .firstOrNull { it.exists() }
+        SpriteAtlasCache.clear()
+        try {
+            if (installed == null) {
+                // A missing Knight must never substitute Toko before the vector renderer runs.
+                assertNotNull(SpriteAtlasCache.getAssetBitmap(context, "aria", "shime1.png"))
+                assertNull(SpriteAtlasCache.getAssetBitmap(context, "knight", "shime1.png"))
+                assertNull(SpriteAtlasCache.getLocomotionStrip(context, "knight", "walk"))
+            } else {
+                verifyKnightBitmaps(installed)
+                assertNotNull(SpriteAtlasCache.getAssetBitmap(context, "knight", "shime1.png"))
+            }
+        } finally {
+            SpriteAtlasCache.clear()
+        }
 
-        val shell1k = File(assetDir!!, "Knight_shell_1k.png")
+        fun walk(frame: Int): IntArray {
+            val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bitmap.asImageBitmap()), Size(128f, 128f)) {
+                with(knight) { render(AvatarState.WALKING, frame, 0f, 0f, 64f, 64f, 0f, 128f) }
+            }
+            val pixels = IntArray(128 * 128)
+            bitmap.getPixels(pixels, 0, 128, 0, 0, 128, 128)
+            assertEquals(0, pixels.first() ushr 24)
+            assertTrue("Expected a visible Knight", pixels.count { it ushr 24 > 16 } > 500)
+            return pixels
+        }
+        assertFalse("Knight must change pose between steps", walk(0).contentEquals(walk(1)))
+
+        // A supplied archive must pass every legacy assertion even on a vector-only APK.
+        System.getProperty("ghostshell.knightAssets")?.let { verifyKnightBitmaps(File(it)) }
+    }
+
+    private fun verifyKnightBitmaps(assetDir: File) {
+        assertTrue("Knight Android asset directory must exist on disk", assetDir.isDirectory)
+        val shell1k = File(assetDir, "Knight_shell_1k.png")
         assertTrue("Missing Knight_shell_1k.png", shell1k.exists() && shell1k.length() > 1000L)
         val decodedShell1k = javax.imageio.ImageIO.read(shell1k)
         assertNotNull("Knight_shell_1k.png must decode via ImageIO", decodedShell1k)
@@ -162,6 +211,7 @@ class VectorKnightCompanionTest {
         for (i in 1..48) {
             val shime = File(assetDir, "shime$i.png")
             assertTrue("Missing shime$i.png", shime.exists() && shime.length() > 200L)
+            assertNotNull("Cannot decode $shime", javax.imageio.ImageIO.read(shime))
         }
 
         for (actDef in CompanionActionRegistry.getActionsForShell("knight_shimeji")) {
@@ -173,7 +223,8 @@ class VectorKnightCompanionTest {
             assertEquals("Strip ${actDef.key} width must be 6144 (24 * 256)", 6144, decodedStrip.width)
             assertEquals("Strip ${actDef.key} height must be 256", 256, decodedStrip.height)
 
-            // Verify transparent background corner & non-empty pixel presence in frame 0 and frame 12
+            // Verify every cel, including the transparent corner and frames 0 and 12.
+            assertVisibleCells(decodedStrip, actDef.key)
             val cornerAlpha = (decodedStrip.getRGB(0, 0) ushr 24) and 0xFF
             assertEquals("Strip ${actDef.key} top-left corner must be transparent", 0, cornerAlpha)
             var nonTransparent = 0

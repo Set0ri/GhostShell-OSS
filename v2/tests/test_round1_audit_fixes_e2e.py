@@ -573,7 +573,7 @@ class TestRound1AuditFixesE2E(unittest.TestCase):
             self.assertIn(shell_id, ids)
             self.assertIn("aria", ids)
             self.assertIn("aria_2", ids)
-            self.assertGreaterEqual(listed["total_catalog_count"], 50)
+            self.assertGreaterEqual(listed["total_catalog_count"], 46)
 
             casc_after = bridge.call("settings.get_cascade", {"main_shell_id": shell_id})
             self.assertEqual(casc_after["resolved_preview"]["main_shell"]["speech_cadence"], "Chill")

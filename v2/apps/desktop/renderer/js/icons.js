@@ -4,7 +4,7 @@
  * Zero raw Unicode emojis anywhere in the UI.
  */
 
-const LUCIDE_PATHS = {
+export const LUCIDE_PATHS = {
   sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/><path d="M5 3v4"/><path d="M3 5h4"/>',
   grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
   cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
@@ -137,8 +137,9 @@ export const FILLED_TRAY_PATHS = Object.freeze({
 });
 
 export function iconSvg(name, size = 16) {
-  const inner = LUCIDE_PATHS[name] || LUCIDE_PATHS.sparkles;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  if (!Object.hasOwn(LUCIDE_PATHS, name)) name = 'sparkles';
+  const inner = LUCIDE_PATHS[name];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-shell-icon="${name}">${inner}</svg>`;
 }
 
 export function icon(name, size = 16) {
@@ -146,8 +147,9 @@ export function icon(name, size = 16) {
 }
 
 export function filledIcon(name, size = 16) {
-  const inner = FILLED_TRAY_PATHS[name] || FILLED_TRAY_PATHS.traySparkles;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${inner}</svg>`;
+  if (!Object.hasOwn(FILLED_TRAY_PATHS, name)) name = 'traySparkles';
+  const inner = FILLED_TRAY_PATHS[name];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="${name}">${inner}</svg>`;
 }
 
 export function notifBubbleSvg(gradId = 'notifBubbleFill') {
@@ -161,3 +163,5 @@ export function snoozeZzzSvg() {
 export function speechBeakSvg() {
   return `<svg class="speech-beak" width="18" height="8" viewBox="0 0 18 8" aria-hidden="true"><path d="M2 0 Q9 8 16 0 Z" fill="currentColor"/></svg>`;
 }
+
+export { syncMediaIcon } from '../../../shell_ui_rig/public/js/media_icon.js';

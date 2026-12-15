@@ -2,7 +2,7 @@ package com.example.ui.components
 
 /**
  * Maps Shimeji frames (standard 1..48 convention) and animation states to 
- * Viper (K-Pop Assassin)'s 6x6 (36-cell) sprite sheet geometry.
+ * Hina (K-Pop Assassin)'s 6x6 (36-cell) sprite sheet geometry.
  *
  * Prevents animation conflation:
  * - Sitting never falls back to crawling (cells 12-14) or ceiling crawl (cells 23-25).
@@ -19,7 +19,7 @@ package com.example.ui.components
  */
 object ViperFrameMapper {
 
-    // Valid sitting cells on Viper's 6x6 sheet
+    // Valid sitting cells on Hina's 6x6 sheet
     val SITTING_FRAMES = listOf(11, 15, 26, 30)
 
     // Valid walking stride cells (pure alternating side strides without camera-facing frame 1)

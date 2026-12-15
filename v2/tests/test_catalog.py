@@ -31,10 +31,10 @@ class TestLiveCatalogAndStore(unittest.TestCase):
 
     def test_all_47_canonical_shells_metadata_and_female_draco_lore(self) -> None:
         res = self.bridge.call("catalog.list_shells", {"sort_field": "Name", "sort_order": "Ascending"})
-        self.assertEqual(res["total_catalog_count"], 50)
-        self.assertEqual(res["matched_count"], 50)
+        self.assertEqual(res["total_catalog_count"], 46)
+        self.assertEqual(res["matched_count"], 46)
         shells: List[Dict[str, object]] = res["shells"]
-        self.assertEqual(len(shells), 50)
+        self.assertEqual(len(shells), 46)
 
         live_ids = sorted(str(s["id"]) for s in shells)
         self.assertEqual(tuple(live_ids), CANONICAL_47_SHELL_IDS)
@@ -44,8 +44,6 @@ class TestLiveCatalogAndStore(unittest.TestCase):
             "antigravity",
             "cyber_ta",
             "starlight_witch",
-            "cosmic_singularity",
-            "custom_holo_core",
             "serpent_duelist",
             "serpent_heiress",
             "scarlet_duelist",
@@ -80,15 +78,15 @@ class TestLiveCatalogAndStore(unittest.TestCase):
     def test_dual_directory_asset_resolution_for_all_47_shells(self) -> None:
         resolver = CatalogAssetResolver()
         verify = resolver.verify_all_47_present()
-        self.assertEqual(verify["total"], 50)
-        self.assertEqual(verify["resolved_count"], 50)
+        self.assertEqual(verify["total"], 46)
+        self.assertEqual(verify["resolved_count"], 46)
         self.assertTrue(verify["all_present"], f"Missing shell assets: {verify['missing']}")
 
         resolved = resolver.resolve_all_47()
-        self.assertEqual(len(resolved), 50)
+        self.assertEqual(len(resolved), 46)
         self.assertEqual(resolved["starlight_witch"].presentation_mode, "cel_24fps")
-        self.assertEqual(resolved["cosmic_singularity"].presentation_mode, "vector_rig")
-        self.assertEqual(resolved["custom_holo_core"].presentation_mode, "vector_rig")
+        self.assertNotIn("cosmic_singularity", resolved)
+        self.assertNotIn("custom_holo_core", resolved)
         self.assertEqual(resolved["elastic_captain"].presentation_mode, "cel_24fps")
         self.assertEqual(resolved["sun_liberator"].presentation_mode, "cel_24fps")
         self.assertEqual(resolved["plugsuit_pilot_zero"].presentation_mode, "cel_24fps")
@@ -100,7 +98,6 @@ class TestLiveCatalogAndStore(unittest.TestCase):
             "elastic_captain",
             "sun_liberator",
             "plugsuit_pilot_zero",
-            "cosmic_singularity",
         ):
             rpc_asset = self.bridge.call("catalog.resolve_asset", {"shell_id": check_id})
             self.assertTrue(rpc_asset["exists"], f"catalog.resolve_asset failed for {check_id}: {rpc_asset}")
@@ -140,7 +137,7 @@ class TestLiveCatalogAndStore(unittest.TestCase):
             "catalog.list_shells",
             {"query": "  ANTIGRAVITY  ", "sort_field": "Name", "sort_order": "Ascending"},
         )
-        self.assertEqual(ag_res["total_catalog_count"], 50)
+        self.assertEqual(ag_res["total_catalog_count"], 46)
         matched_ids = {s["id"] for s in ag_res["shells"]}
         self.assertIn("antigravity", matched_ids)
 
@@ -151,7 +148,7 @@ class TestLiveCatalogAndStore(unittest.TestCase):
         empty_match = self.bridge.call("catalog.list_shells", {"query": "__nonexistent_quantum_shell_xyz__"})
         self.assertEqual(empty_match["matched_count"], 0)
         self.assertEqual(empty_match["shells"], [])
-        self.assertEqual(empty_match["total_catalog_count"], 50)
+        self.assertEqual(empty_match["total_catalog_count"], 46)
 
         punct_match = self.bridge.call("catalog.list_shells", {"query": ".*+?^${}()|[]\\"})
         self.assertEqual(punct_match["matched_count"], 0)

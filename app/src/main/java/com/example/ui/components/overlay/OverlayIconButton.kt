@@ -1,5 +1,6 @@
 package com.example.ui.components.overlay
 
+import com.ghostnshell.motion.AnimatedShellIcon
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -9,7 +10,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -76,12 +76,13 @@ fun OverlayIconButton(
         if (vectorName != null) {
             CompanionVectorIcon(
                 name = vectorName,
+                interactionSource = interactionSource,
                 color = contentTint,
                 size = iconSize,
                 modifier = Modifier.size(iconSize)
             )
         } else if (imageVector != null) {
-            Icon(
+            AnimatedShellIcon(
                 imageVector = imageVector,
                 contentDescription = iconStr ?: "Action",
                 tint = contentTint,

@@ -91,7 +91,7 @@ const BEHAVIOR_ARCHETYPES = {
     preferredXmlActions: ['GrabCeiling', 'ClimbCeiling', 'SitWhileDanglingLegs', 'SitAndLookUp']
   },
 
-  // 5. Aloof Confident (Gojo, Zero Two, Viper)
+  // 5. Aloof Confident (Gojo, Zero Two, Hina)
   ALOOF_CONFIDENT: {
     id: 'ALOOF_CONFIDENT',
     name: 'Aloof & Confident',

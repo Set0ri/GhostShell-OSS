@@ -121,7 +121,8 @@ class GeminiBrain {
         val storedKey = customApiKey?.trim()?.ifBlank { null }
             ?: context?.getSharedPreferences("companion_settings", android.content.Context.MODE_PRIVATE)
                 ?.getString("custom_gemini_api_key", null)?.trim()?.ifBlank { null }
-        val apiKey = storedKey ?: BuildConfig.GEMINI_API_KEY
+        val model = context?.getSharedPreferences("companion_settings", 0)?.getString("chat_model", "Flash")
+        val apiKey = if (model == "Local") "" else storedKey ?: BuildConfig.GEMINI_API_KEY
 
         // Helper to resolve bitmap for local analysis fallback
         fun getOrDecodeBitmap(): android.graphics.Bitmap? {
@@ -220,18 +221,11 @@ class GeminiBrain {
                 generationConfig = GenerationConfig()
             )
 
-            val modelName = "gemini-2.0-flash"
-
-            Log.d(tag, "[DEBUG] talkToAvatar - Sending POST request to Gemini REST API using model: $modelName...")
-            val reply = try {
-                RetrofitClient.service.generateContent(modelName, apiKey, request)
-            } catch (apiEx: Exception) {
-                Log.w(tag, "[WARNING] talkToAvatar - Primary model $modelName failed: ${apiEx.message}. Retrying with gemini-1.5-flash...")
-                RetrofitClient.service.generateContent("gemini-1.5-flash", apiKey, request)
-            }
+            val modelName = if (model == "Pro") "gemini-2.5-pro" else "gemini-2.5-flash"
+            val reply = RetrofitClient.service.generateContent(modelName, apiKey, request)
             val responseText = reply.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
             if (!responseText.isNullOrBlank()) {
-                Log.i(tag, "[SUCCESS] talkToAvatar - Received reply from Gemini (length: ${responseText.length}): \"${responseText.take(60)}...\"")
+            Log.d(tag, "Gemini request completed")
                 return@withContext responseText.trim()
             } else {
                 Log.w(tag, "[WARNING] talkToAvatar - Received empty or null text reply from Gemini API. Falling back to on-device analyzer.")
@@ -243,7 +237,7 @@ class GeminiBrain {
                 return@withContext getOfflineAvatarResponse(userMessage, companionLevel, friendshipTier, charisma, base64Image)
             }
         } catch (e: Exception) {
-            Log.e(tag, "[ERROR] talkToAvatar - Error speaking to Gemini API: ${e.message}. Falling back to on-device analyzer.", e)
+            Log.w(tag, "Provider unavailable. Using local responses.")
             val bmp = getOrDecodeBitmap()
             if (bmp != null) {
                 val profile = com.example.data.CompanionProfile(name = friendshipTier, userName = userName, userPriorities = userPriorities)

@@ -212,6 +212,7 @@ class VectorRigPipeline:
             "format": "VECTOR_RIG",
             "rig_id": rig_def.rig_id,
             "canvas_size": sz,
+            "visor_rgba": list(rig_def.visor_rgba),
             "ground_anchor_y": rig_def.ground_anchor_y,
             "frame_count": frame_count,
             "delay_ms": delay_ms,
@@ -222,6 +223,7 @@ class VectorRigPipeline:
                     "length": b.length,
                     "base_angle_deg": b.base_angle_deg,
                     "thickness": b.thickness,
+                    "color_rgba": list(b.color),
                 }
                 for b in rig_def.bones
             ],

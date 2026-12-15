@@ -15,6 +15,8 @@
 const _MenuIcons = (typeof window !== 'undefined' && window.HudIcons)
   ? window.HudIcons
   : (typeof require !== 'undefined' ? require('./hud_icons.js') : null);
+const _MenuForms = typeof namedPackForm === 'function' ? { namedPackForm, packForm, packArtwork }
+  : (typeof require !== 'undefined' ? require('../data.js') : null);
 
 function _menuTrayIcon(name, size = 14) {
   if (_MenuIcons && typeof _MenuIcons.renderFilledTrayIcon === 'function') {
@@ -23,7 +25,7 @@ function _menuTrayIcon(name, size = 14) {
   if (_MenuIcons && typeof _MenuIcons.renderHudIcon === 'function') {
     return _MenuIcons.renderHudIcon(name, size, 'ctx-svg-icon', 2.0);
   }
-  return `<svg class="ctx-svg-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg>`;
+  return `<svg class="ctx-svg-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="status"><circle cx="12" cy="12" r="7"/></svg>`;
 }
 
 function _menuStrokeIcon(name, size = 14) {
@@ -99,33 +101,36 @@ class OverlayContextMenu {
           this.hide();
           return;
         }
+        if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.target?.matches?.('input, textarea, select')) return;
+        if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+          const rows = Array.from(this.container.querySelectorAll('.shimeji-context-item'));
+          if (!rows.length) return;
+          e.preventDefault();
+          const i = rows.indexOf(document.activeElement);
+          const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1
+            : e.key === 'ArrowDown' ? (i + 1) % rows.length : (i <= 0 ? rows.length : i) - 1;
+          rows[next].focus();
+          return;
+        }
+        if (['Enter', ' '].includes(e.key) && e.target?.matches?.('.shimeji-context-item')) {
+          e.preventDefault();
+          e.target.click();
+          return;
+        }
         const pressed = String(e.key || '').toUpperCase();
-        if (pressed === 'L') {
-          e.preventDefault();
-          this.dispatchAction('shell_lighting', this.currentCompanion);
-          this.hide();
-          return;
-        }
-        if (pressed === 'M') {
-          e.preventDefault();
-          this.dispatchAction('hover_modal', this.currentCompanion);
-          this.hide();
-          return;
-        }
         const actions = this.getActionList(this.currentCompanion, {
           includeLighting: true,
           includeItemDrops: true,
           includeCharacterSpecials: true
         });
         // Safe Delete-only match: NEVER trigger Del on Backspace!
-        const match = actions.find((a) => a.shortcut && (
+        const match = actions.find((a) => a.shortcut && Boolean(a.shiftKey) === Boolean(e.shiftKey) && (
           a.shortcut.toUpperCase() === pressed ||
           (a.shortcut === 'Del' && e.key === 'Delete')
         ));
         if (match) {
           e.preventDefault();
-          this.dispatchAction(match.id, this.currentCompanion);
-          this.hide();
+          this._activate(match.id);
         }
       });
 
@@ -166,9 +171,7 @@ class OverlayContextMenu {
       ? Boolean(this.overlayApp.hoverModalEnabled)
       : true;
     const dndOn = Boolean(this.overlayApp && this.overlayApp.doNotDisturb);
-    const currentScale = (this.overlayApp && Number(this.overlayApp.currentScale) > 0)
-      ? Number(this.overlayApp.currentScale)
-      : 0.50;
+    const currentScale = companion?.scale ?? this.overlayApp?.currentScale ?? 0.50;
 
     const baseActions = [
       {
@@ -314,6 +317,22 @@ class OverlayContextMenu {
       }
     ];
 
+    if (options?.includeWindowActions && this.overlayApp?.windowSensingEnabled !== false) {
+      const category = 'MOTION & KINEMATICS';
+      const actions = [];
+      if (companion?.physics?.wallClimbEnabled !== false) {
+        actions.push({ id: 'window_climb', label: 'Climb a window', icon: _menuStrokeIcon('monitor', 14),
+          sub: 'Find an exposed side and climb to the top', category });
+      }
+      actions.push({ id: 'window_perch', label: 'Dangle from a window', icon: _menuStrokeIcon('wind', 14),
+        sub: 'Leap to a clear ledge and follow the window', category });
+      if (companion?.physics?.surfaceRoute) {
+        actions.push({ id: 'window_release', label: 'Hop down', icon: _menuStrokeIcon('chevronDown', 14),
+          sub: 'Return to the desktop floor', category });
+      }
+      baseActions.splice(baseActions.findIndex(a => a.id === 'climb') + 1, 0, ...actions);
+    }
+
     if (options && options.includeLighting) {
       const shellId = companion ? (companion.id || (companion.shell && companion.shell.id)) : null;
       const shellLightingOn = (companion && companion.lightingEnabled !== undefined)
@@ -338,7 +357,18 @@ class OverlayContextMenu {
       }
     }
 
-    if (options && options.includeCharacterSpecials && (shell.assetDir === 'luffy_gear5_24fps' || shell.assetDir === 'luffy_24fps')) {
+    const standardShortcuts = new Map(baseActions.filter(a => a.shortcut).map(a => [a.shortcut, a]));
+    const form = options?.includeCharacterSpecials && _MenuForms?.namedPackForm(shell);
+    if (form) {
+      baseActions.splice(1, 0, {
+        id: 'pack_form_' + form.next,
+        label: 'Switch to ' + form.labels[form.next],
+        icon: _menuTrayIcon('signature', 14),
+        sub: 'Current form · ' + form.labels[form.selected],
+        category: 'SIGNATURE & EMOTES',
+        shortcut: 'G'
+      });
+    } else if (options && options.includeCharacterSpecials && (shell.assetDir === 'luffy_gear5_24fps' || shell.assetDir === 'luffy_24fps')) {
       const isGear5Form = shell.assetDir === 'luffy_gear5_24fps';
       baseActions.splice(1, 0, {
         id: 'gear_5_transform',
@@ -562,6 +592,35 @@ class OverlayContextMenu {
       );
     }
 
+    if (options?.includeGroupPlay) {
+      const manager = this.overlayApp?.companionManager;
+      const peers = manager?.pairPartners?.(companion) || [];
+      const peer = peers.includes(this.pairPartner) ? this.pairPartner : peers[0];
+      for (const item of manager?.pairOptions?.(companion, peer) || []) {
+        baseActions.push({
+          id: item.id, label: item.label, icon: _menuTrayIcon('users', 14),
+          sub: item.joint ? 'Shared animation' : 'Synchronized poses',
+          category: item.id.startsWith('couple_') ? 'COUPLE' : 'DUO'
+        });
+      }
+    }
+    // Specials are inserted before the standard actions. Do not shadow the
+    // advertised shortcuts for Walk, Settings, Sleep, Living Light, etc.
+    for (const action of baseActions) {
+      const standard = standardShortcuts.get(action.shortcut);
+      if (standard && standard !== action) action.shiftKey = true;
+    }
+    if (options.includeCharacterSpecials) {
+      if (companion?.shell?.capabilities?.clips?.descend) {
+        baseActions.push({ id: 'descend', category: 'ACTIVITIES', icon: _menuStrokeIcon('wind', 14),
+          label: companion.shell.assetDir === 'ruby_pastoral_hd' ? 'Poppy glide' : 'Descend',
+          sub: 'Glide gently to the floor' });
+      }
+      baseActions.push({ id: 'typing', category: 'ACTIVITIES', icon: _menuStrokeIcon('keyboard', 14), sub: 'Click again to stop',
+        label: companion?._typing ? 'Stop typing' : (companion?.shell?.capabilities?.clips?.typing_3 ? 'Giant keys' : 'Typing on keyboard'), active: !!companion?._typing });
+      const scenes = this.overlayApp?.companionManager?.stories?.menu(companion) || [];
+      for (const entry of scenes) baseActions.push({ category:'TOGETHER', icon:_menuStrokeIcon('heart',14), sub:'Shared scene', ...entry });
+    }
     return baseActions;
   }
 
@@ -623,7 +682,28 @@ class OverlayContextMenu {
       });
     }
 
+    if (actionId.startsWith('story_')) return this.overlayApp.companionManager.handleCompanionAction(comp, actionId);
+    if (actionId.startsWith('pack_form_')) {
+      const form = _MenuForms?.namedPackForm(shell);
+      const target = actionId.slice('pack_form_'.length);
+      if (!form || !Object.hasOwn(form.labels, target)) return false;
+      _MenuForms.packForm(shell, target);
+      physics?._emitTick?.();
+      return true;
+    }
     switch (actionId) {
+      case 'descend':
+        this.overlayApp.companionManager.handleCompanionAction(comp, 'descend', {soloOnly:true});
+        return true;
+      case 'typing':
+        return this.overlayApp.companionManager.handleCompanionAction(comp, 'typing');
+      case 'window_climb':
+      case 'window_perch':
+        this.overlayApp.visitWindow(comp, actionId === 'window_climb');
+        return true;
+      case 'window_release':
+        physics?.stopSurfaceVisit();
+        return true;
       case 'dnd':
       case 'do_not_disturb':
         if (this.overlayApp && typeof this.overlayApp.setDoNotDisturb === 'function') {
@@ -642,7 +722,7 @@ class OverlayContextMenu {
       case 'size_145': {
         const targetScale = actionId === 'size_75' ? 0.375 : (actionId === 'size_145' ? 0.725 : 0.50);
         if (this.overlayApp && typeof this.overlayApp.applyScalePreset === 'function') {
-          this.overlayApp.applyScalePreset(targetScale);
+          this.overlayApp.applyScalePreset(targetScale, comp);
         } else if (this.overlayApp && typeof this.overlayApp.setScale === 'function') {
           this.overlayApp.setScale(targetScale);
         }
@@ -655,6 +735,21 @@ class OverlayContextMenu {
         }
         return true;
 
+      case 'duo_pizza':
+      case 'duo_knight_oath':
+      case 'duo_sortie':
+      case 'couple_bump':
+      case 'couple_flirt':
+      case 'couple_scarf':
+      case 'couple_ask_ball':
+      case 'couple_dance':
+      case 'couple_sit_together':
+      case 'couple_cuddle':
+      case 'couple_kiss': {
+        const manager = this.overlayApp?.companionManager;
+        const partner = this.pairPartner || manager?.pairPartners?.(comp)?.[0];
+        return Boolean(partner && manager.playPair(comp, partner, actionId));
+      }
       case 'group_stack':
       case 'group_race':
       case 'group_leapfrog':
@@ -873,7 +968,7 @@ class OverlayContextMenu {
     }
   }
 
-  show(clientX, clientY, companion) {
+  show(clientX, clientY, companion, page = 'actions') {
     this._ensureContainer();
     if (!this.container || !companion) return;
 
@@ -899,9 +994,12 @@ class OverlayContextMenu {
     }
 
     this.currentCompanion = companion;
+    const peers = this.overlayApp?.companionManager?.pairPartners?.(companion) || [];
+    if (!peers.includes(this.pairPartner)) this.pairPartner = peers[0] || null;
     const shell = companion.shell || {};
     const actions = this.getActionList(companion, {
       includeLighting: true,
+      includeWindowActions: true,
       includeItemDrops: true,
       includeCharacterSpecials: true,
       includeGroupPlay: true
@@ -910,7 +1008,8 @@ class OverlayContextMenu {
     const getBaseFn = (typeof getShellAssetBasePath === 'function')
       ? getShellAssetBasePath
       : ((typeof require !== 'undefined') ? (() => { try { return require('../data.js').getShellAssetBasePath; } catch (_) { return null; } })() : null);
-    const avatarSrc = shell.avatar || (shell.assetDir
+    const form = _MenuForms?.namedPackForm(shell);
+    const avatarSrc = form && getBaseFn ? getBaseFn(shell) + '/' + _MenuForms.packArtwork(shell, 'idle.gif') : shell.avatar || (shell.assetDir
       ? `${getBaseFn ? getBaseFn(shell) : `../../assets/characters/${shell.assetDir}`}/idle.gif`
       : '../../assets/characters/ghostshell/preview.png');
 
@@ -918,22 +1017,45 @@ class OverlayContextMenu {
       ? 'Monkey D. Luffy · Captain'
       : `${shell.shortName || shell.name || 'Companion'} · ${shell.category || 'Embodied AI'}`;
 
+    const story = act => act.id.startsWith('story_');
+    const hasScenes = actions.some(story);
+    const ending = actions.find(act => act.id === 'story_stop');
+    if (ending) page = 'together';
+    const onScenes = hasScenes && page === 'together';
+    const shown = actions.filter(act => story(act) === onScenes);
+    const tabs = hasScenes && !ending ? `
+      <div class="context-pages" role="group" aria-label="Companion menu">
+        <button type="button" data-page="actions" aria-pressed="${!onScenes}">Actions</button>
+        <button type="button" data-page="together" aria-pressed="${onScenes}">Together</button>
+      </div>` : '';
     let lastCategory = '';
-    const itemsHtml = actions.map((act) => {
+    const itemsHtml = shown.map((act) => {
+      const shortcut = act.shiftKey ? 'Shift+' + act.shortcut : act.shortcut;
       let catHeader = '';
       if (act.category && act.category !== lastCategory) {
         lastCategory = act.category;
         catHeader = `<div class="shimeji-context-category-header">${act.category}</div>`;
+        if (act.category === 'SHELL DISPLAY & SIZE') {
+          const pct = Math.round((companion.scale ?? this.overlayApp?.currentScale ?? 0.5) * 200);
+          catHeader += `<label class="context-scale">
+            <span>Custom size</span><output>${pct}%</output>
+            <input aria-label="Custom shell size" type="range" min="2" max="500" step="1"
+                   value="${pct}" aria-valuetext="${pct}%">
+          </label>`;
+        }
+        if (act.category === 'DUO') {
+          catHeader += '<label class="duo-partner">Play with <select aria-label="Play with"></select></label>';
+        }
       }
       return `
         ${catHeader}
-        <div class="shimeji-context-item ${act.danger ? 'danger-item' : ''} ${act.active ? 'is-active' : ''}" data-action="${act.id}" title="${act.label}${act.shortcut ? ` (${act.shortcut})` : ''}">
+        <div role="button" tabindex="0" class="shimeji-context-item ${act.danger ? 'danger-item' : ''} ${act.active ? 'is-active' : ''}" data-action="${act.id}" title="${act.label}${shortcut ? ` (${shortcut})` : ''}">
           <span class="context-item-icon">${act.icon}</span>
           <div class="context-item-text">
             <span class="context-item-label">${act.label}</span>
-            <span class="context-item-sub">${act.sub}</span>
+            <span class="context-item-sub">${act.sub || ''}</span>
           </div>
-          ${act.shortcut ? `<span class="context-item-shortcut">${act.shortcut}</span>` : (act.active ? `<span class="context-item-shortcut is-check">${_menuStrokeIcon('check', 10)}</span>` : '')}
+          ${shortcut ? `<span class="context-item-shortcut">${shortcut}</span>` : (act.active ? `<span class="context-item-shortcut is-check">${_menuStrokeIcon('check', 10)}</span>` : '')}
         </div>
       `;
     }).join('');
@@ -944,11 +1066,12 @@ class OverlayContextMenu {
           <img src="${avatarSrc}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="${shell.name || 'Mascot'}" class="shimeji-context-avatar" />
         </div>
         <div class="shimeji-context-titles">
-          <div class="shimeji-context-name">${shell.name || 'Companion'}</div>
+          <div class="shimeji-context-name">${form?.title || shell.name || 'Companion'}</div>
           <div class="shimeji-context-sub">${subtitle}</div>
         </div>
       </div>
       <div class="shimeji-context-divider"></div>
+      ${tabs}
       <div class="shimeji-context-items">
         ${itemsHtml}
       </div>
@@ -957,13 +1080,22 @@ class OverlayContextMenu {
     this.container.style.display = 'flex';
     if (this.container.classList) this.container.classList.add('visible');
     this.isOpen = true;
+    // Hand keyboard input to the menu immediately, even when a composer was
+    // hidden in the same event and still owns focus until the next layout.
+    this.container.tabIndex = -1;
+    this.container.focus?.({ preventScroll: true });
+    companion.syncAttentiveHold?.();
 
+    const viewport = this.overlayApp?.getMonitorViewportBounds?.(clientX, clientY, 1, 1);
     const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1920;
     const winH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 1080;
 
+    const { minX = 0, minY = 0, width = winW, height = winH } = viewport || {};
+    this.container.style.maxHeight = Math.max(0, height - 24) + 'px';
+    this.container.style.maxWidth = Math.max(0, width - 24) + 'px';
     const itemsEl = this.container.querySelector ? this.container.querySelector('.shimeji-context-items') : null;
     if (itemsEl && itemsEl.style) {
-      const maxAllowed = Math.max(200, winH - 140);
+      const maxAllowed = Math.max(64, height - (tabs ? 152 : 112));
       itemsEl.style.maxHeight = `${Math.min(540, maxAllowed)}px`;
     }
 
@@ -971,9 +1103,9 @@ class OverlayContextMenu {
       if (!this.container || !this.isOpen) return;
       const menuW = this.container.offsetWidth || 256;
       const menuH = this.container.offsetHeight || 440;
-      const clamped = OverlayContextMenu.clampPosition(clientX, clientY, menuW, menuH, winW, winH, 12);
-      this.container.style.left = `${clamped.x}px`;
-      this.container.style.top = `${clamped.y}px`;
+      const clamped = OverlayContextMenu.clampPosition(clientX - minX, clientY - minY, menuW, menuH, width, height, 12);
+      this.container.style.left = `${minX + clamped.x}px`;
+      this.container.style.top = `${minY + clamped.y}px`;
     };
 
     applyClamp();
@@ -981,17 +1113,74 @@ class OverlayContextMenu {
       requestAnimationFrame(() => applyClamp());
     }
 
+    if (tabs) this.container.querySelectorAll?.('.context-pages button')?.forEach(button => {
+      button.addEventListener('click', event => {
+        event.stopPropagation();
+        this.show(clientX, clientY, companion, button.dataset.page);
+        this.container.querySelector?.('.context-pages [aria-pressed="true"]')?.focus?.();
+      });
+    });
+    const slider = this.container.querySelector?.('.context-scale input');
+    if (slider?.addEventListener) {
+      // Preview against the clicked actor. Only persist a committed value.
+      slider.addEventListener('input', () => {
+        const pct = Number(slider.value);
+        slider.setAttribute('aria-valuetext', pct + '%');
+        slider.closest('label').querySelector('output').textContent = pct + '%';
+        this.overlayApp.applyShellSizes({ [companion.id]: pct / 200 });
+        for (const preset of this.container.querySelectorAll('[data-action^="size_"]')) {
+          const selected = preset.dataset.action === 'size_' + pct;
+          preset.classList.toggle('is-active', selected);
+          const check = preset.querySelector('.is-check');
+          if (check) check.hidden = !selected;
+        }
+      });
+      slider.addEventListener('change', () => {
+        this.overlayApp.applyScalePreset(Number(slider.value) / 200, companion);
+      });
+    }
+    const select = this.container.querySelector?.('.duo-partner select');
+    if (select && peers.length && typeof document !== 'undefined') {
+      peers.forEach((c, i) => {
+        const option = document.createElement('option');
+        option.value = String(i);
+        option.textContent = c.shell.shortName || c.shell.name || c.id;
+        option.selected = c === this.pairPartner;
+        select.appendChild(option);
+      });
+      select.addEventListener('change', () => {
+        this.pairPartner = peers[Number(select.value)];
+        const scrollTop = itemsEl?.scrollTop || 0;
+        this.show(clientX, clientY, companion);
+        const next = this.container.querySelector('.shimeji-context-items');
+        if (next) next.scrollTop = scrollTop;
+        this.container.querySelector('.duo-partner select')?.focus({ preventScroll: true });
+      });
+    }
     const items = this.container.querySelectorAll ? this.container.querySelectorAll('.shimeji-context-item') : [];
     if (items && items.forEach) {
       items.forEach((item) => {
         item.addEventListener('click', (e) => {
           if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
           const actId = item.getAttribute('data-action');
-          this.dispatchAction(actId, this.currentCompanion);
-          this.hide();
+          this._activate(actId);
         });
       });
     }
+  }
+
+  _activate(id) {
+    const companion = this.currentCompanion;
+    if (id.startsWith('story_') && !this.dispatchAction(id, companion)) {
+      const status = this.container?.querySelector?.('.shimeji-context-sub');
+      if (status) {
+        status.setAttribute('role','status');
+        status.textContent = this.overlayApp?.companionManager?.stories?.reason || 'Wait for free, unpinned partners';
+      }
+      return;
+    }
+    this.hide();
+    if (!id.startsWith('story_')) this.dispatchAction(id, companion);
   }
 
   hide() {
@@ -1001,6 +1190,7 @@ class OverlayContextMenu {
       this.container.style.display = 'none';
       if (this.container.classList) this.container.classList.remove('visible');
     }
+    this.currentCompanion?.syncAttentiveHold?.();
     this.currentCompanion = null;
     if (this.overlayApp && typeof this.overlayApp.restorePassThroughAfterMenuClose === 'function') {
       this.overlayApp.restorePassThroughAfterMenuClose();

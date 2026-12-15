@@ -614,9 +614,13 @@ impl SettingsCascade {
             "bounce_restitution" => Some(ConfigValue::Float(default_bounce_restitution() as f64)),
             "floor_friction" => Some(ConfigValue::Float(default_floor_friction() as f64)),
             "auto_item_spawn_enabled" => Some(ConfigValue::Boolean(false)),
-            "item_spawn_interval_secs" => Some(ConfigValue::Float(default_item_spawn_interval() as f64)),
+            "item_spawn_interval_secs" => {
+                Some(ConfigValue::Float(default_item_spawn_interval() as f64))
+            }
             "primary_size_scale" => Some(ConfigValue::Float(default_primary_size_scale() as f64)),
-            "secondary_size_scale" => Some(ConfigValue::Float(default_secondary_size_scale() as f64)),
+            "secondary_size_scale" => {
+                Some(ConfigValue::Float(default_secondary_size_scale() as f64))
+            }
             "hd2d_stage_preset" => Some(ConfigValue::String(default_hd2d_stage_preset())),
             "vision_mode" => Some(ConfigValue::String(default_vision_mode())),
             "vision_hz" => Some(ConfigValue::Integer(default_vision_hz() as i64)),
@@ -658,16 +662,25 @@ impl SettingsCascade {
                 return Some((ConfigValue::String(self.theme_id.clone()), "GlobalUser"));
             }
             "user_display_name" if self.user_display_name != default_user_display_name() => {
-                return Some((ConfigValue::String(self.user_display_name.clone()), "GlobalUser"));
+                return Some((
+                    ConfigValue::String(self.user_display_name.clone()),
+                    "GlobalUser",
+                ));
             }
             "pace_multiplier" if (self.pace_multiplier - 1.0).abs() > 1e-4 => {
-                return Some((ConfigValue::Float(self.pace_multiplier as f64), "GlobalUser"));
+                return Some((
+                    ConfigValue::Float(self.pace_multiplier as f64),
+                    "GlobalUser",
+                ));
             }
             "gravity_scale" if (self.gravity_scale - 1.0).abs() > 1e-4 => {
                 return Some((ConfigValue::Float(self.gravity_scale as f64), "GlobalUser"));
             }
             "do_not_disturb" if self.do_not_disturb => {
-                return Some((ConfigValue::Boolean(self.do_not_disturb), "EphemeralSession"));
+                return Some((
+                    ConfigValue::Boolean(self.do_not_disturb),
+                    "EphemeralSession",
+                ));
             }
             "hover_modal_enabled" if !self.hover_modal_enabled => {
                 return Some((ConfigValue::Boolean(self.hover_modal_enabled), "GlobalUser"));
@@ -710,7 +723,11 @@ impl SettingsCascade {
     }
 
     /// Persist a setting to Tier 3 (Workspace Project).
-    pub fn persist_workspace(&mut self, key: String, val: ConfigValue) -> Result<(), PersistenceError> {
+    pub fn persist_workspace(
+        &mut self,
+        key: String,
+        val: ConfigValue,
+    ) -> Result<(), PersistenceError> {
         self.apply_key_to_fields(&key, &val);
         self.workspace_project_tier.insert(key, val);
         if let Some(path) = &self.workspace_config_path {
@@ -743,7 +760,10 @@ impl SettingsCascade {
         Ok(())
     }
 
-    fn write_tier_to_disk(path: &Path, data: &HashMap<String, ConfigValue>) -> Result<(), PersistenceError> {
+    fn write_tier_to_disk(
+        path: &Path,
+        data: &HashMap<String, ConfigValue>,
+    ) -> Result<(), PersistenceError> {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -899,12 +919,17 @@ impl SettingsCascade {
         match trimmed.as_str() {
             "toko_shimeji" | "toko" => "aria".to_string(),
             "retro_knight" | "knight_shimeji" => "knight".to_string(),
-            "antigravity_ta_24fps_shimeji" | "antigravity_ta" | "antigravity_ta_24fps" | "ta" | "cyber_ta_shimeji" => {
-                "cyber_ta".to_string()
-            }
-            "antigravity_witch_24fps_shimeji" | "antigravity_witch" | "antigravity_witch_24fps" | "android_witch" | "ag_witch" | "starlight_witch_shimeji" => {
-                "starlight_witch".to_string()
-            }
+            "antigravity_ta_24fps_shimeji"
+            | "antigravity_ta"
+            | "antigravity_ta_24fps"
+            | "ta"
+            | "cyber_ta_shimeji" => "cyber_ta".to_string(),
+            "antigravity_witch_24fps_shimeji"
+            | "antigravity_witch"
+            | "antigravity_witch_24fps"
+            | "android_witch"
+            | "ag_witch"
+            | "starlight_witch_shimeji" => "starlight_witch".to_string(),
             "hot_ta" | "hot_ta_shimeji" | "mentor_ta_shimeji" => "mentor_ta".to_string(),
             other if other.ends_with("_shimeji") => other.trim_end_matches("_shimeji").to_string(),
             other => other.to_string(),
@@ -1482,7 +1507,10 @@ mod tests {
             mgr.resolve_speech_cadence("cyber_ta"),
             SpeechCadence::Emotional
         );
-        assert_eq!(mgr.resolve_chat_ai_mode("cyber_ta"), ChatAiMode::Antigravity);
+        assert_eq!(
+            mgr.resolve_chat_ai_mode("cyber_ta"),
+            ChatAiMode::Antigravity
+        );
         assert_eq!(
             mgr.resolve_chat_display_mode("cyber_ta"),
             ChatDisplayMode::ShowChatMessage

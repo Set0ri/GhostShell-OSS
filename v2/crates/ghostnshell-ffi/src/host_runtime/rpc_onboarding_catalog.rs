@@ -21,7 +21,7 @@ use ghostnshell_lab::settings_cascade::{
 };
 
 use super::assets::{
-    candidate_byo_pack_dirs, has_direct_shell_assets, materialize_default_custom_shell_sprites,
+    has_direct_shell_assets, managed_imports, materialize_default_custom_shell_sprites,
     read_studio_compiled_sprites_base64, resolve_character_asset_file,
     resolve_character_preview_sprite,
 };
@@ -1045,11 +1045,20 @@ impl HostRuntime {
                     .unwrap_or(target_key)
                     .trim()
                     .to_ascii_lowercase();
+                let registered = rt
+                    .engine
+                    .catalog
+                    .list_byo_packs()
+                    .into_iter()
+                    .find(|id| id.slug == target_slug)
+                    .cloned();
                 match rt.engine.catalog.remove_byo_pack(target_key) {
                     Ok(fallback_slug) => {
                         rt.custom_shells.remove(&target_slug);
-                        for dir in candidate_byo_pack_dirs(&target_slug, rt.data_dir.as_deref()) {
-                            let _ = fs::remove_dir_all(dir);
+                        for (id, dir) in managed_imports(rt.data_dir.as_deref(), &target_slug) {
+                            if Some(&id) == registered.as_ref() {
+                                let _ = fs::remove_dir_all(dir);
+                            }
                         }
                         let mut migrated_companions = Vec::new();
                         for (&cid, sid) in rt.companion_shells.iter_mut() {

@@ -4,7 +4,7 @@
  *
  * - Hero: interactive pedestal (`StageComponent`, 1:1 with Android StageObserverScreen) beside a
  *   spotlight panel for the selected companion (send to desktop, chat, profile).
- * - Gallery: every canonical shell with instant search, 4-way sort (popular / newest / name /
+ * - Gallery: every canonical shell with instant search, 5-way sort (quality / popular / newest / name /
  *   theme) + direction, pastel cards with live 24fps strip previews, hover-on-appear actions,
  *   right-click quick menu and double-click profile.
  * - Add-ons: the composable store (actions, recipes, behavior packs, character cards) plus
@@ -37,9 +37,11 @@ import { registerStripImage, releaseStripImage } from '../sprite_strip_stepper.j
 import { StageComponent } from '../components/stage.js';
 import { setChatTerminalTargetShell } from './chat_terminal.js';
 
+import { byQuality, rating } from '../shell_quality.js';
+
 const viewState = {
   query: '',
-  sortField: 'DownloadCount',
+  sortField: 'Quality',
   sortOrder: 'Descending',
   selectedShellForRecipe: 'serpent_duelist',
   spotlightShellId: null,
@@ -48,6 +50,7 @@ const viewState = {
 };
 
 const SORT_OPTIONS = [
+  ['Quality', 'Best overall'],
   ['DownloadCount', 'Popular'],
   ['Date', 'Newest'],
   ['Name', 'Name'],
@@ -265,6 +268,7 @@ export async function openDossierModal(shell, activeCompanions = [], onRefresh =
         </div>
         <div class="profile-hero-text">
           <h2>${escapeHtml(shell.name)}</h2>
+          ${rating(shell) ? `<small>Overall #${rating(shell).rank} · ${rating(shell).total}/100 · Actions ${rating(shell).actions}/45 · Animation ${rating(shell).animation}/55</small>` : ''}
           ${shell.quote ? `<p class="profile-quote">“${escapeHtml(shell.quote)}”</p>` : ''}
           <div class="profile-chips">
             <span class="pill-badge">${escapeHtml(themeNameOf(shell))}</span>
@@ -377,7 +381,7 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
   const [catalogData, storeData, snapData, cascadeData] = await Promise.all([
     callRpc('catalog.list_shells', {
       query: viewState.query,
-      sort_field: viewState.sortField,
+      sort_field: viewState.sortField === 'Quality' ? 'Name' : viewState.sortField,
       sort_order: viewState.sortOrder,
     }),
     callRpc('catalog.get_store', {}),
@@ -403,7 +407,9 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
   const isShellLightOn = (sid) =>
     lightingOverridesMap.has(sid) ? Boolean(lightingOverridesMap.get(sid)) : globalLightingOn;
 
-  const allCatalogShells = catalogData.shells || [];
+  const allCatalogShells = viewState.sortField === 'Quality'
+    ? byQuality(catalogData.shells || [], viewState.sortOrder === 'Descending')
+    : catalogData.shells || [];
   await ensureShellAssets(allCatalogShells.map((s) => s.id));
   const shells = ctx.includeUnavailable
     ? allCatalogShells
@@ -639,7 +645,8 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
   }
 
   container.querySelectorAll('.wardrobe-rig-preview').forEach((canvas) => {
-    renderProceduralVectorRig(canvas, canvas.getAttribute('data-rig-shell'), 'idle', 0.35, false);
+    const id = canvas.getAttribute('data-rig-shell');
+    renderProceduralVectorRig(canvas, id, 'idle', 0.35, false, getShellBundle(id)?.rig_manifest);
   });
   bindSpriteFallbacks(container);
 

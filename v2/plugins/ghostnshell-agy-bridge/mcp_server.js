@@ -30,14 +30,14 @@ const path = require('path');
 
 const CANONICAL_SHELLS = [
   'antigravity', 'aria', 'automata_blade', 'bamboo_guardian', 'candy_reindeer', 'chronobreak_scout',
-  'cola_cyborg', 'cosmic_singularity', 'cozy_hoodie_chibi', 'custom_holo_core', 'cyber_ta',
+  'cola_cyborg', 'cozy_hoodie_chibi', 'cyber_ta',
   'cyra', 'elastic_captain', 'elemental_champion', 'flame_chef', 'flora_archaeologist',
   'forest_automaton', 'ghostshell', 'ghostshell_ghost', 'gilded_stateswoman', 'hex_sheriff',
-  'horned_darling', 'ignis', 'impact_brawler', 'kaori', 'key_wanderer',
+  'horned_darling', 'ignis', 'impact_brawler', 'kaori',
   'lavender_fist', 'limitless_sorcerer', 'loose_cannon', 'moon_guardian',
   'ocean_paladin', 'orbi_navy', 'orbi_pink', 'plugsuit_pilot_zero',
   'rubber_pirate', 'ruby_idol', 'scarlet_duelist', 'serpent_duelist', 'serpent_heiress',
-  'slingshot_inventor', 'soul_bard', 'spatial_surgeon', 'spotlight_dancer', 'starlight_witch',
+  'slingshot_inventor', 'soul_bard', 'spatial_surgeon', 'starlight_witch',
   'sun_liberator', 'triple_blade_wanderer', 'vesper', 'viper', 'vocal_cyber_idol', 'weather_navigator',
 ];
 
@@ -50,8 +50,6 @@ const DEFAULT_NAMES = {
   elastic_captain: 'Elastic Captain (24fps Edition)',
   sun_liberator: 'Sun Liberator (24fps Zenith)',
   plugsuit_pilot_zero: 'Plugsuit Pilot Zero (24fps Edition)',
-  cosmic_singularity: 'Cosmic Singularity',
-  custom_holo_core: 'Uploaded Holo-Core',
 };
 
 function defaultNameForShell(shellId) {
@@ -66,7 +64,7 @@ function getMcpToolsCatalog() {
   return [
     {
       name: 'shell_list',
-      description: 'List all 50 canonical companion shells in the GhostNShell 2.0 catalog and active live companions.',
+      description: 'List all active canonical companion shells in the GhostNShell 2.0 catalog and active live companions.',
       inputSchema: {
         type: 'object',
         properties: { filter: { type: 'string' } },

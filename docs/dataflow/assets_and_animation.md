@@ -14,7 +14,7 @@ assets/
 ├── characters/                # 16 Physical Core First-Party CC-BY-4.0 Directories (+2 Procedural)
 │   ├── ghostshell/            # Primary mech shell (strips, GIFs, 1K portrait, hook.json, shell.toml)
 │   ├── ghostshell_ghost/      # Unbound spirit pilot companion (deploy/eject morph partner)
-│   ├── aria/                  # Aria companion
+│   ├── aria/                  # Toko companion
 │   ├── kaori/                 # Kaori companion
 │   ├── vesper/                # Vesper companion
 │   ├── ignis/                 # Ignis companion
@@ -22,7 +22,7 @@ assets/
 │   ├── orbi_navy/             # Orbi Navy companion
 │   ├── pip/                   # Pip companion
 │   ├── cyra/                  # Cyra companion
-│   ├── viper/                 # Viper companion
+│   ├── viper/                 # Hina companion
 │   ├── mentor_ta/             # Mentor TA companion (cleaned from hot_ta)
 │   ├── antigravity/           # Antigravity companion
 │   ├── cyber_ta/              # Cyber TA companion (cleaned from antigravity_ta_24fps)
@@ -44,7 +44,7 @@ assets/
 |---|---|---|---|---|
 | `ghostshell` | **GhostShell** | `MethodicalNavigator` | 24fps strips, GIFs, 1K portrait | Primary mechanized teal armor chassis with cockpit sync and radial sync pulse. |
 | `ghostshell_ghost` | **Ghost Pilot** | `CosmicFloat` | 24fps strips, GIFs, 1K portrait | Pure-white ethereal spirit companion; unbound pilot of the GhostShell mech chassis. |
-| `aria` | **Aria** | `AloofConfident` | Multi-pose PNGs, GIFs | Classic twin-tail companion with calm poise, tsundere quips, and teacup gestures. |
+| `aria` | **Toko** | `AloofConfident` | Multi-pose PNGs, GIFs | Classic twin-tail companion with calm poise, tsundere quips, and teacup gestures. |
 | `kaori` | **Kaori** | `ChibiCelebrator` | Multi-pose PNGs, GIFs | Cheerful festival spirit with cherry blossom floral motifs and rhythmic celebration claps. |
 | `vesper` | **Vesper** | `DynamicRusher` | Multi-pose PNGs, GIFs | High-mobility nocturnal operative with violet shadow cloak and quick-evasion leaps. |
 | `ignis` | **Ignis** | `Hyperactive` | Multi-pose PNGs, GIFs | Fiery energetic companion with solar flares, burst dash, and playful spark bursts. |
@@ -52,7 +52,7 @@ assets/
 | `orbi_navy` | **Orbi Navy** | `StoicWanderer` | Multi-pose PNGs, GIFs | Tactical navy-blue reconnaissance sphere with sensor visor and deliberate scan patrols. |
 | `pip` | **Pip** | `TimidCurious` | Multi-pose PNGs, GIFs | Petite wisp companion that peeks shyly from behind window borders and cowers on drag. |
 | `cyra` | **Cyra** | `DynamicRusher` | Multi-pose PNGs, GIFs | Cyberpunk vanguard warrior woman with bronze skin, platinum braid, and cyan cyber-arm. |
-| `viper` | **Viper** | `AloofConfident` | Multi-pose PNGs, GIFs | Tactical covert operative with venom-green optics, silenced sidearm, and stealth crawl. |
+| `viper` | **Hina** | `AloofConfident` | Multi-pose PNGs, GIFs | Tactical covert operative with venom-green optics, silenced sidearm, and stealth crawl. |
 | `mentor_ta` | **Mentor TA** | `Hyperactive` | Multi-pose PNGs, GIFs | Academic mentor teaching assistant with glasses, clipboards, and grading stamps. |
 | `antigravity` | **Antigravity** | `CosmicFloat` | 24fps strips, GIFs, 1K portrait | Zero-G floating companion with floating orbital halo and starlight particle mist. |
 | `cyber_ta` | **Cyber TA** | `AloofConfident` | 34x24fps horizontal strips | True 24fps Cyberpunk teaching assistant in dark cargo overalls and cyber sneakers. |

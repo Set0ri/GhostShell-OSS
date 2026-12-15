@@ -419,7 +419,16 @@ async function runAsyncTest(name, fn) {
     const labs = new LabsComponent({ getCurrentShell: () => COMPANIONS[0] });
     assert.strictEqual(labs.activeMode, 'Clean');
     assert.strictEqual(labs.modes.Clean.targetFps, 24);
-    labs.setModalityEnabled('video', true);
+    const previousWindow = global.window;
+    try {
+      global.window = { ghostShellApi: { setModalityPermission: async () => ({ success: false }) } };
+      await labs.setModalityEnabled('video', true);
+      assert.strictEqual(labs.resourceGovernor.getChannel('video').enabled, false);
+      assert.strictEqual(labs.permissionGate.getPermission('video'), PermissionState.UNASKED);
+    } finally {
+      global.window = previousWindow;
+    }
+    await labs.setModalityEnabled('video', true);
     assert.strictEqual(labs.resourceGovernor.getChannel('video').enabled, true);
     assert.strictEqual(labs.permissionGate.getPermission('video'), PermissionState.SESSION_ONLY);
 
@@ -428,6 +437,7 @@ async function runAsyncTest(name, fn) {
       getCurrentShell: () => COMPANIONS[0],
       labs
     });
+    labs.sensoryRegistry.getModality('video')._captureFn = async () => 'data:image/jpeg;base64,bW9jaw==';
     const attachedClip = await chat.attachVideoClip();
     assert.ok(attachedClip && attachedClip.kind === 'video_clip_attachment');
     assert.strictEqual(chat.visionAttached, true);
@@ -587,6 +597,7 @@ async function runAsyncTest(name, fn) {
       labs.permissionGate.setPermission('video', PermissionState.SESSION_ONLY);
       labs.sensoryRegistry.setEnabled('video', true);
       const chat = new ChatComponent(mockApp);
+      labs.sensoryRegistry.getModality('video')._captureFn = async () => 'data:image/jpeg;base64,bW9jaw==';
       await chat.attachVideoClip();
       assert.ok(chat.attachedClip && Array.isArray(chat.attachedClip.frames) && chat.attachedClip.frames.length >= 1);
 
@@ -763,6 +774,189 @@ async function runAsyncTest(name, fn) {
       if (prevDoc !== undefined) global.document = prevDoc;
       else delete global.document;
       sandbox.destroy();
+    }
+  });
+
+  await runAsyncTest('OverlayApp WorldAiDirector defaults to ~1 random item per hour without immediate startup drop and syncs interval settings', () => {
+    const overlay = new OverlayApp();
+    try {
+      const director = overlay.worldAiDirector;
+      assert.strictEqual(director.baseSpawnIntervalMs, 3600000);
+      assert.strictEqual(director.maxConcurrentItems, 1);
+      assert.strictEqual(director.deferInitialSpawn, true);
+      assert.strictEqual(director.spawnJitterRatio, 0.25);
+
+      let spawnCount = 0;
+      const comps = [{ id: 'ghostshell_shimeji', shell: { id: 'ghostshell_shimeji' } }];
+
+      // Initial startup tick defers instead of spawning immediately at t=0
+      const initTick = director.tick({
+        nowMs: 5000,
+        companions: comps,
+        activeItems: [],
+        autoSpawnEnabled: true,
+        onSpawnItem: () => { spawnCount++; },
+        rng: () => 0.5
+      });
+      assert.strictEqual(initTick.spawnedDecision.shouldSpawn, false);
+      assert.strictEqual(initTick.spawnedDecision.reason, 'INTERVAL_COOLDOWN');
+      assert.strictEqual(director.nextItemSpawnAtMs, 5000 + 3600000);
+      assert.strictEqual(spawnCount, 0);
+
+      // Jitter range check: rng=0 -> 45m (2700000ms), rng=1 -> 75m (4500000ms)
+      assert.strictEqual(director._sampleNextSpawnDelayMs(() => 0), 2700000);
+      assert.strictEqual(director._sampleNextSpawnDelayMs(() => 1), 4500000);
+
+      // Still before target time -> no spawn
+      const earlyTick = director.tick({
+        nowMs: 5000 + 3599000,
+        companions: comps,
+        activeItems: [],
+        autoSpawnEnabled: true,
+        onSpawnItem: () => { spawnCount++; },
+        rng: () => 0.5
+      });
+      assert.strictEqual(earlyTick.spawnedDecision.shouldSpawn, false);
+      assert.strictEqual(spawnCount, 0);
+
+      // At target time -> spawns 1 random item and schedules next drop in [45m, 75m]
+      const dueNow = 5000 + 3600000;
+      const dueTick = director.tick({
+        nowMs: dueNow,
+        companions: comps,
+        activeItems: [],
+        autoSpawnEnabled: true,
+        onSpawnItem: () => { spawnCount++; },
+        rng: () => 0.25
+      });
+      assert.strictEqual(dueTick.spawnedDecision.shouldSpawn, true);
+      assert.ok(['coin', 'meat', 'food'].includes(dueTick.spawnedDecision.itemType));
+      assert.strictEqual(spawnCount, 1);
+      assert.ok(director.nextItemSpawnAtMs >= dueNow + 2700000 && director.nextItemSpawnAtMs <= dueNow + 4500000);
+
+      // Live dashboard settings update updates director cadence & resets schedule cleanly
+      overlay.handleDashboardMessage({
+        type: 'settings-updated',
+        settings: { item_spawn_interval_sec: 1800 }
+      });
+      assert.strictEqual(director.baseSpawnIntervalMs, 1800000);
+      assert.strictEqual(director.nextItemSpawnAtMs, 0);
+    } finally {
+      overlay.companionManager.destroy();
+      if (overlay.heartbeatClock) overlay.heartbeatClock.destroy();
+      if (overlay.sensoryRegistry) overlay.sensoryRegistry.destroy();
+    }
+  });
+
+  await runAsyncTest('First-deploy intro opens speech bubble for first shell only and cleans up timers on destroy', async () => {
+    const app = new OverlayApp();
+    app.chatDisplayMode = 'show chat notification bubble';
+    const dispatches = [];
+    const origDispatch = app.dispatchDialogue.bind(app);
+    app.dispatchDialogue = (text, stream, options, shellId) => {
+      dispatches.push({ text, options, shellId });
+      return origDispatch(text, stream, options, shellId);
+    };
+
+    try {
+      const c1 = app.companionManager.deployCompanion('shadow_mystic_shimeji', { x: 300, y: 700, dropFromTop: false });
+      assert.ok(c1);
+      assert.strictEqual(app.companionManager._hasDeliveredFirstDeployIntro, true);
+      assert.ok(app.companionManager._greetingTimers.size >= 1, 'First-deploy greeting timer must be tracked');
+
+      // Wait for non-drop greeting timer (500ms)
+      await new Promise((r) => setTimeout(r, 560));
+      assert.strictEqual(dispatches.length, 1);
+      assert.strictEqual(dispatches[0].options.forceOpenBubble, true, 'First-deploy intro must force-open speech bubble');
+      assert.strictEqual(dispatches[0].options.isFirstDeployIntro, true);
+      assert.ok(dispatches[0].text.includes('Shadow Mystic'), `Intro should introduce shell name, got: ${dispatches[0].text}`);
+      assert.strictEqual(app.speechBubble.isVisible, true, 'Speech bubble must visibly open for first-deploy intro');
+
+      // Close bubble and deploy a second shell in the swarm -> uses normal notification bubble (no forceOpenBubble)
+      app.speechBubble.isVisible = false;
+      const c2 = app.companionManager.deployCompanion('luffy_shimeji', { x: 500, y: 700, dropFromTop: false });
+      assert.ok(c2);
+      await new Promise((r) => setTimeout(r, 560));
+      assert.strictEqual(dispatches.length, 2);
+      assert.strictEqual(dispatches[1].options.forceOpenBubble, false, 'Subsequent swarm deploy must not force-open bubble');
+      assert.strictEqual(dispatches[1].options.isFirstDeployIntro, false);
+      assert.strictEqual(app.speechBubble.isVisible, false, 'Second deploy respects notification-bubble mode');
+
+      app.companionManager.destroy();
+      assert.strictEqual(app.companionManager._greetingTimers.size, 0, 'destroy() must clear all pending greeting timers');
+    } finally {
+      app.companionManager.destroy();
+      if (app.heartbeatClock) app.heartbeatClock.destroy();
+      if (app.sensoryRegistry) app.sensoryRegistry.destroy();
+    }
+  });
+
+  await runAsyncTest('SensoryModalityRegistry unwraps IPC image objects and OverlayApp.handleUserWhisper attaches captured screenshotBase64', async () => {
+    const reg = new SensoryModalityRegistry({
+      captureScreenFn: async () => ({
+        success: true,
+        data: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA=='
+      })
+    });
+    const percept = await reg.capture('screenshot', { userInitiated: true });
+    assert.strictEqual(typeof percept.dataUrl, 'string');
+    assert.ok(percept.dataUrl.startsWith('data:image/jpeg;base64,'), 'Must unwrap captureScreenThumbnail { success, data } into percept.dataUrl');
+
+    const blockedReg = new SensoryModalityRegistry({
+      captureScreenFn: async () => ({
+        success: false,
+        errorCode: 'MACOS_SCREEN_PERMISSION_REQUIRED',
+        error: 'Screen Recording permission required'
+      })
+    });
+    await assert.rejects(
+      () => blockedReg.capture('screenshot', { userInitiated: true }),
+      (err) => err instanceof SensoryModalityError && err.code === 'MACOS_SCREEN_PERMISSION_REQUIRED'
+    );
+    reg.destroy();
+    blockedReg.destroy();
+
+    const hadWindow = Object.prototype.hasOwnProperty.call(global, 'window');
+    const prevWin = global.window;
+    let capturedMultimodalPayload = null;
+    global.window = Object.assign({}, prevWin || {}, {
+      innerWidth: 1920,
+      innerHeight: 1080,
+      ghostShellApi: Object.assign({}, (prevWin && prevWin.ghostShellApi) || {}, {
+        captureScreenThumbnail: async () => ({
+          success: true,
+          data: 'data:image/jpeg;base64,OVERLAY_VISION_FRAME_OK',
+          windows: [{ title: 'Antigravity', isForeground: true }],
+          activeWindow: { title: 'Antigravity', isForeground: true }
+        }),
+        sendMultimodalChatMessage: async (payload) => {
+          capturedMultimodalPayload = payload;
+          return { success: true, text: 'I can see Antigravity open on your screen.' };
+        }
+      })
+    });
+
+    const overlay = new OverlayApp();
+    try {
+      overlay.companionManager.deployCompanion('ghostshell_shimeji', { x: 400, y: 700, dropFromTop: false, skipGreeting: true });
+      await overlay.handleUserWhisper('What is on my screen?', true);
+      assert.ok(capturedMultimodalPayload !== null, 'handleUserWhisper must invoke sendMultimodalChatMessage');
+      assert.strictEqual(
+        capturedMultimodalPayload.screenshotBase64,
+        'data:image/jpeg;base64,OVERLAY_VISION_FRAME_OK',
+        'handleUserWhisper must pass unwrapped screenshotBase64 string to sendMultimodalChatMessage'
+      );
+      assert.ok(overlay.speechBubble.isVisible, 'Whisper response must appear in speech bubble');
+      assert.ok(overlay.speechBubble.text.includes('Antigravity'));
+    } finally {
+      overlay.companionManager.destroy();
+      if (overlay.heartbeatClock) overlay.heartbeatClock.destroy();
+      if (overlay.sensoryRegistry) overlay.sensoryRegistry.destroy();
+      if (hadWindow) {
+        global.window = prevWin;
+      } else {
+        delete global.window;
+      }
     }
   });
 

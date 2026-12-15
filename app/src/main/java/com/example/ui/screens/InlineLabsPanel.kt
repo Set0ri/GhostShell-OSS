@@ -66,7 +66,7 @@ fun InlineLabsPanel(
         com.example.tinyavatar.PerformanceMode.fromFps(physicsFps)
     }
 
-    // Internal Homeostatic Drives & Boltzmann Action Sampler state (1:1 parity with Desktop labs.js)
+    // Motivation & Action probabilities state (1:1 parity with Desktop labs.js)
     var driveEnergy by remember { mutableFloatStateOf(0.76f) }
     var driveCuriosity by remember { mutableFloatStateOf(0.68f) }
     var driveSocial by remember { mutableFloatStateOf(0.58f) }
@@ -120,7 +120,7 @@ fun InlineLabsPanel(
                         color = theme.panelTextPrimary
                     )
                     Text(
-                        text = "Internal drives, action sampling, live telemetry, behavior bench, and event stream.",
+                        text = "Explore shell behavior and performance.",
                         fontSize = 11.5.sp,
                         color = theme.panelTextSecondary
                     )
@@ -146,9 +146,9 @@ fun InlineLabsPanel(
             }
         }
 
-        // 2. Internal Homeostatic Drives (Pure Single-Column)
+        // 2. Motivation (Pure Single-Column)
         item {
-            LabsGlassCard(title = "Internal Homeostatic Drives", cardBg = cardBg, theme = theme) {
+            LabsGlassCard(title = "Motivation", cardBg = cardBg, theme = theme) {
                 LabsDriveSlider("Energy", driveEnergy, theme, surfaceBg) { driveEnergy = it }
                 LabsDriveSlider("Curiosity", driveCuriosity, theme, surfaceBg) { driveCuriosity = it }
                 LabsDriveSlider("Social Bond", driveSocial, theme, surfaceBg) { driveSocial = it }
@@ -156,7 +156,7 @@ fun InlineLabsPanel(
             }
         }
 
-        // 3. Boltzmann Action Sampler (Pure Single-Column)
+        // 3. Action probabilities (Pure Single-Column)
         item {
             val utilities = remember(driveEnergy, driveCuriosity, driveSocial, driveFocus) {
                 listOf(
@@ -173,7 +173,7 @@ fun InlineLabsPanel(
                 utilities.mapIndexed { idx, pair -> pair.first to (exps[idx] / sum) }
             }
 
-            LabsGlassCard(title = "Boltzmann Action Sampler", cardBg = cardBg, theme = theme) {
+            LabsGlassCard(title = "Action probabilities", cardBg = cardBg, theme = theme) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween

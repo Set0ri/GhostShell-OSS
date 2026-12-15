@@ -116,16 +116,18 @@ fun OverlayPerformancePanel(
                 }
             }
 
+            val closeInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(CircleShape)
                     .background(theme.trayHoverBg)
-                    .clickable { onCloseClicked() },
+                    .clickable(interactionSource = closeInteraction, indication = null, onClick = onCloseClicked),
                 contentAlignment = Alignment.Center
             ) {
                 CompanionVectorIcon(
                     name = "close",
+                    interactionSource = closeInteraction,
                     color = theme.panelTextSecondary,
                     size = 14.dp
                 )
@@ -188,6 +190,7 @@ fun OverlayPerformancePanel(
                     ) {
                         CompanionVectorIcon(
                             name = mode.iconName,
+                            interactionSource = interactionSource,
                             color = if (isSelected) chipAccent else theme.panelTextSecondary,
                             size = 14.dp
                         )

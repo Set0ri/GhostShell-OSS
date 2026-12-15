@@ -7,9 +7,8 @@
  * 1. Zero raw Unicode emojis across all `.js`, `.html`, and `.css` files in `apps/desktop/`.
  * 2. Windows (`win32`) & macOS (`darwin`) HAL configs, real OS CPU/RAM/disk telemetry,
  *    and `Win32TaskbarTracker` auto-hide work-area delta detection.
- * 3. Canonical 50-shell catalog (including Female Draco `"Draco Malfoy (Slytherin Heiress)"`,
- *    `draco_24fps`, `antigravity_ta_24fps`, `antigravity_witch_24fps`, `cosmic_singularity`,
- *    `custom_holo_core`) + non-duplicating multi-directory sprite & recipe resolution.
+ * 3. Canonical active catalog (including Female Draco `"Draco Malfoy (Slytherin Heiress)"`,
+ *    `draco_24fps`, `antigravity_ta_24fps`, `antigravity_witch_24fps` ) + non-duplicating multi-directory sprite & recipe resolution.
  * 4. Real execution of all 7 ES-module Desktop views (`onboarding`, `wardrobe_store`,
  *    `ai_budget`, `swarm_studio`, `settings_cascade`, `lab_studio`, `overlay_runtime`),
  *    including Base64 PNG upload slicing in Studio Step 4 (`47 -> 48` shells) and
@@ -723,8 +722,8 @@ async function runSmoke() {
     const status = await bridge.call('engine.status', {});
     const expectedCount = status.catalog_count;
     assert(
-      expectedCount === 50 || expectedCount === 66 || expectedCount === 68,
-      `Catalog must expose 50 canonical shells (or 66/68 with local_imported packs), got ${expectedCount}`
+      Number.isInteger(expectedCount) && expectedCount >= 46,
+      `Catalog must expose at least 46 shells, got ${expectedCount}`
     );
     assert.strictEqual(status.snapshot_struct_bytes, 64, 'Snapshot struct must be 64 bytes');
 
@@ -740,14 +739,22 @@ async function runSmoke() {
     const cat = await bridge.call('catalog.list_shells', { sort_field: 'Name', sort_order: 'Ascending' });
     assert.strictEqual(cat.shells.length, expectedCount, `catalog.list_shells must return ${expectedCount} shells`);
     const shellIds = cat.shells.map((s) => s.id);
+    assert.equal(new Set(shellIds).size, expectedCount, 'Every catalog entry needs a unique ID');
+    const packRoot = path.resolve(__dirname, '../../../packs/local_imported');
+    if (fs.existsSync(packRoot) && process.env.GHOSTNSHELL_NO_LOCAL_PACKS !== '1') {
+      for (const name of fs.readdirSync(packRoot)) {
+        if (fs.existsSync(path.join(packRoot, name, 'manifest.json'))) {
+          assert(shellIds.includes(name), 'Missing local shell ' + name);
+        }
+      }
+    }
     for (const mustHave of [
       'cyber_ta',
       'starlight_witch',
       'elastic_captain',
       'sun_liberator',
       'plugsuit_pilot_zero',
-      'cosmic_singularity',
-      'custom_holo_core',
+      'horned_darling',
       'serpent_heiress',
       'serpent_duelist',
       'moon_guardian',
@@ -773,7 +780,7 @@ async function runSmoke() {
     assert(searchSerpent.shells.length >= 2, 'Searching Serpent must match serpent_heiress & serpent_duelist');
 
     const bundles = resolveAllShellBundles(shellIds);
-    const verifiedCoreIds = new Set(['ghostshell', 'ghostshell_ghost', 'aria', 'kaori', 'vesper', 'ignis', 'orbi_pink', 'orbi_navy', 'cyra', 'viper', 'antigravity', 'cyber_ta', 'antigravity_ta_24fps', 'starlight_witch', 'antigravity_witch_24fps', 'cosmic_singularity', 'custom_holo_core']);
+    const verifiedCoreIds = new Set(['ghostshell', 'ghostshell_ghost', 'aria', 'kaori', 'vesper', 'ignis', 'orbi_pink', 'orbi_navy', 'cyra', 'viper', 'antigravity', 'cyber_ta', 'antigravity_ta_24fps', 'starlight_witch', 'antigravity_witch_24fps']);
     for (const s of cat.shells.filter(c => verifiedCoreIds.has(c.id))) {
       assert(
         bundles[s.id] && bundles[s.id].exists && (bundles[s.id].preview_url || bundles[s.id].rig_url || bundles[s.id].presentation_mode === 'vector_knight'),
@@ -795,8 +802,9 @@ async function runSmoke() {
       'vector_rig',
       'vector_knight preset must resolve vector_rig presentation mode'
     );
-    if (bundles.cosmic_singularity && bundles.cosmic_singularity.exists) {
-      assert(bundles.cosmic_singularity.rig_url && bundles.cosmic_singularity.rig_manifest, 'cosmic_singularity must resolve procedural rig.json + rig_manifest');
+    for (const retired of ['cosmic_singularity', 'custom_holo_core', 'key_wanderer',
+      'spotlight_dancer', 'live_skater', 'portrait_skater', 'carmine_sweetheart']) {
+      assert(!shellIds.includes(retired), retired + ' must stay in the archive');
     }
 
     const popcorn = resolveRecipeBundle('eat_popcorn');
@@ -848,11 +856,11 @@ async function runSmoke() {
     assert.strictEqual(crew.count, 10);
     const macro = await bridge.call('swarm.substitute_macro', {
       template: '{{char}} greets {{user}} near {{target}}',
-      char: 'Aria',
+      char: 'Toko',
       user: 'Alex',
       target: 'Wanderer',
     });
-    assert.strictEqual(macro.rendered, 'Aria greets Alex near Wanderer');
+    assert.strictEqual(macro.rendered, 'Toko greets Alex near Wanderer');
     await bridge.call('swarm.set_character_name', { ai_id: 'aria', human_user_id: 'u1', nickname: 'Nova' });
     await bridge.call('swarm.set_character_name', { ai_id: 'aria', human_user_id: 'u2', nickname: 'Lyra' });
     const n1 = await bridge.call('swarm.get_character_name', { ai_id: 'aria', human_user_id: 'u1' });
@@ -1176,7 +1184,7 @@ async function runSmoke() {
     await c1.querySelector('#btn-onboard-skip').dispatchAsync('click');
     assert.strictEqual(navigatedView, 'wardrobe', 'Onboarding Skip must navigate to wardrobe');
 
-    // View 2 DOM check (dynamic available shells by default + 50 pastel shells with includeUnavailable, 0 [object Object], 4 Store tabs)
+    // View 2 DOM check (dynamic available shells by default + all pastel shells with includeUnavailable, 0 [object Object], 4 Store tabs)
     const c2 = new MiniElement('div');
     await renderWardrobeStoreView(c2);
     assert(!c2.innerHTML.includes('[object Object]'), 'View 2 Wardrobe must NOT contain [object Object]');
@@ -1353,7 +1361,7 @@ async function runSmoke() {
 
     // =========================================================================
     // 5. Transparent Desktop Overlay: Click-Through Lockup Guard, PerformanceConfig,
-    //    `vector_knight` + `cosmic_singularity` Canvas Rigs, `.hook.json` ActionVisualHook,
+    //    `vector_knight` canvas rig, `.hook.json` ActionVisualHook,
     //    Dock Snooze Wake/Zen Preservation & Non-Destructive `eat_popcorn` Prop Overlay
     // =========================================================================
     // Write a custom `.hook.json` sidecar onto the compiled custom shell to verify custom ActionVisualHook rendering
@@ -1370,7 +1378,7 @@ async function runSmoke() {
     );
     registerResolvedShellBundle(compiledShell.id, resolveShellSpriteBundle(compiledShell.id, [tmpStudioDir]));
     await bridge.call('engine.spawn_companion', { shell_id: compiledShell.id, x: 340, y: 420 });
-    await bridge.call('engine.spawn_companion', { shell_id: 'cosmic_singularity', x: 520, y: 420 });
+    await bridge.call('engine.spawn_companion', { shell_id: 'ghostshell', x: 520, y: 420 });
     const ignisSpawn = await bridge.call('engine.spawn_companion', { shell_id: 'ignis', x: 700, y: 420 });
     await bridge.call('engine.set_performance_mode', { mode: 'HighestPerformance' });
 
@@ -1428,14 +1436,7 @@ async function runSmoke() {
     assert.strictEqual(desktopOverlay.physicsHz, 120, 'Custom 120 Hz physics must track physicsHz');
     assert.strictEqual(desktopOverlay.lightingEnabled, false, 'Custom lighting_enabled=false must keep Living Light disabled');
 
-    // Verify BOTH `cosmic_singularity` live overlay actor AND `vector_knight` articulated preset draw onto `<canvas>`
-    let cosmicOps = 0;
-    for (const [, node] of desktopOverlay.actorNodes.entries()) {
-      if (node.rigCanvas._ctx2d && node.rigCanvas._ctx2d.ops > 0) {
-        cosmicOps += node.rigCanvas._ctx2d.ops;
-      }
-    }
-    assert(cosmicOps > 0, 'cosmic_singularity must draw procedural vector rig onto overlay <canvas>');
+    // The independent vector preset still works with the two catalog rigs archived.
     const vkCanvas = new MiniElement('canvas');
     renderProceduralVectorRig(vkCanvas, 'vector_knight', 'walk', 0.25, false, null);
     assert(
@@ -1697,8 +1698,23 @@ async function runSmoke() {
     const shotRes = await sensory.captureScreenAndSend();
     assert.strictEqual(shotRes.ok, true, 'captureScreenAndSend must route screenshot via preload captureScreenshot');
 
-    // (d) Screen Clip Recording (`recordScreenClip` fallback / MediaRecorder)
+    // (d) Only a successful MediaRecorder session should register a clip.
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true, value: { mediaDevices: { getDisplayMedia: async ({ audio }) => {
+        assert.strictEqual(audio, false);
+        return { getTracks: () => [] };
+      } } },
+    });
+    globalThis.MediaRecorder = class {
+      start() { this.state = 'recording'; }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable({ data: { size: 1024 } });
+        this.onstop();
+      }
+    };
     const clipRes = await sensory.recordScreenClip(uiCompId, 25);
+    delete globalThis.MediaRecorder;
     assert.strictEqual(clipRes.ok, true, 'recordScreenClip must record clip & increment recordings_count');
 
     // (e) Live Screen-Share: first when `getDisplayMedia` is unavailable -> MUST NOT wedge `liveShareActive`!

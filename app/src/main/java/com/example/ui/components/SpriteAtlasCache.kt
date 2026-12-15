@@ -37,7 +37,7 @@ object SpriteAtlasCache {
      * Retrieves or decodes a sprite sheet bitmap, caching both raw Bitmap and Compose ImageBitmap.
      */
     fun getSpriteSheet(context: Context, assetDirectory: String): Pair<Bitmap, ImageBitmap>? {
-        val key = assetDirectory.lowercase()
+        val key = CharacterAssets.directory(assetDirectory)
         val existingBitmap = sheetBitmapCache[key]
         val existingImageBitmap = sheetImageBitmapCache[key]
         if (existingBitmap != null && existingImageBitmap != null) {
@@ -85,7 +85,7 @@ object SpriteAtlasCache {
         var bitmap: Bitmap? = null
         for (path in candidates) {
             try {
-                context.assets.open(path).use { stream ->
+                CharacterAssets.open(context.assets, path).use { stream ->
                     bitmap = BitmapFactory.decodeStream(stream)
                 }
                 if (bitmap != null) break
@@ -103,7 +103,7 @@ object SpriteAtlasCache {
      * Retrieves or decodes a standalone PNG frame bitmap, caching both raw Bitmap and Compose ImageBitmap.
      */
     fun getAssetBitmap(context: Context, assetDirectory: String, filename: String): Pair<Bitmap, ImageBitmap>? {
-        val dir = assetDirectory.lowercase()
+        val dir = CharacterAssets.directory(assetDirectory)
         val key = "$dir/$filename"
         val existingBitmap = pngBitmapCache[key]
         val existingImageBitmap = pngImageBitmapCache[key]
@@ -113,11 +113,12 @@ object SpriteAtlasCache {
 
         var bitmap: Bitmap? = null
         try {
-            context.assets.open("characters/$dir/$filename").use { stream ->
+            CharacterAssets.open(context.assets, "characters/$dir/$filename").use { stream ->
                 bitmap = BitmapFactory.decodeStream(stream)
             }
         } catch (_: Exception) {
-            if (dir != "aria") {
+            // Knight has its own vector renderer when no optional bitmap is installed.
+            if (dir != "aria" && dir != "knight") {
                 try {
                     context.assets.open("characters/aria/$filename").use { stream ->
                         bitmap = BitmapFactory.decodeStream(stream)
@@ -223,11 +224,11 @@ object SpriteAtlasCache {
      * negative-cached so the lookup costs nothing on later frames.
      */
     fun getLocomotionStrip(context: Context, assetDirectory: String, action: String): LocomotionStrip? {
-        val key = "${assetDirectory.lowercase()}/sheets/${action}_strip.png"
+        val key = "${CharacterAssets.directory(assetDirectory)}/sheets/${action}_strip.png"
         stripCache[key]?.let { return it }
         if (key in missingStrips) return null
         val bitmap = try {
-            context.assets.open("characters/$key").use { BitmapFactory.decodeStream(it) }
+            CharacterAssets.open(context.assets, "characters/$key").use { BitmapFactory.decodeStream(it) }
         } catch (_: Exception) {
             null
         }
@@ -246,15 +247,15 @@ object SpriteAtlasCache {
      * mobile GPUs). Returns `null` when a character only ships a single `sheets/<action>_strip.png`.
      */
     fun getSegmented24FpsStrips(context: Context, assetDirectory: String, action: String): List<LocomotionStrip>? {
-        val baseKey = "${assetDirectory.lowercase()}/sheets/${action}_strip_parts"
+        val baseKey = "${CharacterAssets.directory(assetDirectory)}/sheets/${action}_strip_parts"
         segmentedStripCache[baseKey]?.let { return it }
         if (baseKey in missingSegmentedStrips) return null
 
         val parts = ArrayList<LocomotionStrip>(3)
         for (partIdx in 1..3) {
-            val relPath = "characters/${assetDirectory.lowercase()}/sheets/${action}_strip_part$partIdx.png"
+            val relPath = "characters/${CharacterAssets.directory(assetDirectory)}/sheets/${action}_strip_part$partIdx.png"
             val bitmap = try {
-                context.assets.open(relPath).use { BitmapFactory.decodeStream(it) }
+                CharacterAssets.open(context.assets, relPath).use { BitmapFactory.decodeStream(it) }
             } catch (_: Exception) {
                 null
             }

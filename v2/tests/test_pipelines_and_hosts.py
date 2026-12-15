@@ -49,6 +49,19 @@ CLI_PY = GHOST_V2_ROOT / "pipelines" / "ghostnshell_pipeline" / "cli.py"
 class TestAnimationCreationPipelines(unittest.TestCase):
     """Tests all 5 animation pipelines, `[4,4,4,4,4,5]cs` 24fps dithering, `.hook.json`, CLI exit codes & 47 shells."""
 
+    def test_clipped_cells_keep_alpha_and_never_overwrite_neighbors(self) -> None:
+        frame = FrameBuffer.blank(5, 1)
+        frame.pixels[:] = b"".join(bytes([20, 40, 60, a]) for a in [15, 0, 16, 17, 255])
+        original = bytes(frame.pixels)
+        self.assertEqual(frame.bounding_box(16), (2, 0, 4, 0))
+        self.assertIsNone(frame.bounding_box(256))
+        strip, _ = Strip1xNPipeline.compose_strip(
+            [frame, FrameBuffer.blank(3, 1)], cell_width=3, cell_height=1,
+            lock_baseline=False, apply_alpha_matte=False,
+        )
+        self.assertEqual(strip.pixels, bytes(4) + original[8:16] + bytes(12))
+        self.assertEqual(frame.pixels, original)
+
     def test_png_rgba_and_gif89a_codecs_and_strip_1xn_baseline_pinning(self) -> None:
         fb = FrameBuffer.blank(16, 16)
         fb.fill_circle(8.0, 8.0, 5.0, (129, 140, 248, 255))
@@ -109,6 +122,8 @@ class TestAnimationCreationPipelines(unittest.TestCase):
             rig=VectorRigDefinition.default_humanoid(rig_id="sentinel", canvas_size=128), frame_count=8
         )
         self.assertEqual(rig_meta["format"], "VECTOR_RIG")
+        self.assertEqual(rig_meta["visor_rgba"], [56, 189, 248, 255])
+        self.assertEqual(rig_meta["bones"][0]["color_rgba"], [71, 85, 105, 255])
         self.assertTrue(QualityArbiter.evaluate(rig_frames).passed)
 
     def test_cli_py_corrupt_input_exit_codes_and_quality_arbiter_audit_failure(self) -> None:
@@ -153,7 +168,7 @@ class TestAnimationCreationPipelines(unittest.TestCase):
 
         resolver = CatalogAssetResolver()
         resolved = resolver.resolve_all_47()
-        self.assertEqual(len(resolved), 50)
+        self.assertEqual(len(resolved), 46)
         self.assertEqual(set(resolved.keys()), set(CANONICAL_47_SHELL_IDS))
         verify = resolver.verify_all_47_present()
         self.assertTrue(verify["all_present"], f"Missing shell assets: {verify['missing']}")
@@ -171,15 +186,15 @@ class TestAnimationCreationPipelines(unittest.TestCase):
         )
         self.assertEqual(desktop_ids, sorted(CANONICAL_47_SHELL_IDS))
 
-        # Verify Android `engine/ShellCatalogData.kt` defines 50 unique ShellRecord entries + all 15 shared core OSS shells
+        # Verify Android `engine/ShellCatalogData.kt` defines 46 unique ShellRecord entries with the active core
         kt_cat = (
             GHOST_V2_ROOT / "apps" / "android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "engine" / "ShellCatalogData.kt"
         ).read_text(encoding="utf-8")
         android_shell_ids = re.findall(r'ShellRecord\("([^"]+)"', kt_cat)
-        self.assertEqual(len(android_shell_ids), 50, f"Expected 50 ShellRecord entries in ShellCatalogData.kt, got {len(android_shell_ids)}")
-        self.assertEqual(len(set(android_shell_ids)), 50, "Android ShellCatalogData.kt shell IDs must be unique")
+        self.assertEqual(len(android_shell_ids), 46, f"Expected 46 ShellRecord entries in ShellCatalogData.kt, got {len(android_shell_ids)}")
+        self.assertEqual(len(set(android_shell_ids)), 46, "Android ShellCatalogData.kt shell IDs must be unique")
         for core_sid in (
-            "antigravity", "aria", "cosmic_singularity", "custom_holo_core", "cyra",
+            "antigravity", "aria", "cyra",
             "ghostshell", "ghostshell_ghost", "ignis", "kaori", "moon_guardian",
             "orbi_navy", "orbi_pink", "automata_blade", "vesper", "viper",
         ):
@@ -192,7 +207,7 @@ class TestNativeHostBridgeCrossPlatformHostsAndApk(unittest.TestCase):
     def test_live_host_bridge_47_catalog_jni_c_abi_and_built_debug_apk(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
             st = bridge.call("engine.status", {})
-            self.assertEqual(st["catalog_count"], 50)
+            self.assertEqual(st["catalog_count"], 46)
             self.assertEqual(st["snapshot_struct_bytes"], 64)
 
             # Malformed JSON -> -32700 Parse error

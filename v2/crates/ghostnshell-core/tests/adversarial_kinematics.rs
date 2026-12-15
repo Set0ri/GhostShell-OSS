@@ -148,7 +148,7 @@ fn test_speed_jitter_bounds_and_drift_100k_steps() {
         sum_jitter += jitter as f64;
         sum_sq_jitter += (jitter as f64) * (jitter as f64);
 
-        if jitter < -0.080001 || jitter > 0.080001 {
+        if !(-0.080001..=0.080001).contains(&jitter) {
             violations += 1;
             println!(
                 "[VIOLATION] Jitter {} exceeded [-0.08, +0.08] at step {}",

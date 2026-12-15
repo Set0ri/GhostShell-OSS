@@ -30,8 +30,6 @@ object CompanionShellRegistry {
         register(CompanionShell.CYRA_SHIMEJI)
         register(CompanionShell.VIPER_SHIMEJI)
         register(CompanionShell.RETRO_KNIGHT)
-        register(CompanionShell.COSMIC_SINGULARITY)
-        register(CompanionShell.CUSTOM_HOLO_CORE)
         register(CompanionShell.NAMI_SHIMEJI)
         register(CompanionShell.SANJI_SHIMEJI)
         register(CompanionShell.USOPP_SHIMEJI)
@@ -95,7 +93,7 @@ object CompanionShellRegistry {
             "toko_shimeji", "luffy_shimeji", "menhera_chan", "zoro_shimeji", "robin_shimeji",
             "zero_two_shimeji", "antigravity_shimeji", "gojo_shimeji", "roz_shimeji", "jennie_shimeji",
             "lisa_shimeji", "pip_shimeji", "chopper_shimeji", "sora_shimeji", "cyra_shimeji",
-            "viper_shimeji", "retro_knight", "cosmic_singularity", "custom_holo_core",
+            "viper_shimeji", "retro_knight",
             "nami_shimeji", "sanji_shimeji", "usopp_shimeji", "franky_shimeji", "brook_shimeji", "jinbe_shimeji",
             "hinata_shimeji", "law_shimeji", "nezuko_shimeji", "mel_shimeji", "caitlyn_shimeji", "jinx_shimeji", "vi_shimeji",
             "orbi_pink_shimeji", "orbi_navy_shimeji", "hot_ta_shimeji", "ekko_shimeji", "vesper_shimeji", "ignis_shimeji",
@@ -111,9 +109,8 @@ object CompanionShellRegistry {
     }
 
     val SHIPPED_CORE_ASSET_DIRS: Set<String> = setOf(
-        "ghostshell", "ghostshell_ghost", "antigravity", "antigravity_ta_24fps",
-        "antigravity_witch_24fps", "aria", "cyra", "hot_ta", "ignis", "kaori",
-        "knight", "orbi_navy", "orbi_pink", "pip", "vesper", "viper"
+        "ghostshell", "ghostshell_ghost", "antigravity", "cyber_ta", "starlight_witch",
+        "aria", "cyra", "ignis", "kaori", "orbi_navy", "orbi_pink", "vesper", "viper"
     )
 
     /**
@@ -126,7 +123,7 @@ object CompanionShellRegistry {
             val runtimeDirs = mutableSetOf<String>()
             try {
                 context.assets.list("characters")?.forEach { dir ->
-                    if (dir.isNotBlank()) runtimeDirs.add(dir.lowercase())
+                    if (dir.isNotBlank()) runtimeDirs.add(dir.substringBefore('/').lowercase())
                 }
             } catch (_: Exception) {}
             try {
@@ -155,7 +152,7 @@ object CompanionShellRegistry {
                         true
                     } else {
                         val dir = shell.assetDirectory?.lowercase().orEmpty()
-                        dir.isNotEmpty() && availableDirs.contains(dir)
+                        dir in availableDirs || CharacterAssets.directory(dir) in availableDirs
                     }
                 }
             }
@@ -163,11 +160,16 @@ object CompanionShellRegistry {
     }
 
     /**
-     * Finds a shell by its unique ID. Falls back to Classic Pixel (Aria) if not found.
+     * Finds a shell by its unique ID. Falls back to Classic Pixel (Toko) if not found.
      */
     fun find(id: String?): CompanionShell {
         if (id == null) return CompanionShell.TOKO_SHIMEJI
-        val normalized = id.trim().lowercase()
+        val normalized = CharacterAssets.playbackId(id.trim().lowercase())
+        when (normalized.substringAfterLast('/').removeSuffix("_shimeji")) {
+            "carmine_sweetheart", "horned_darling" -> return CompanionShell.ZERO_TWO_SHIMEJI
+            "cosmic_singularity", "custom_holo_core", "portrait_skater", "live_skater",
+            "key_wanderer", "spotlight_dancer" -> return CompanionShell.GHOSTSHELL_SHIMEJI
+        }
         if (normalized == "knight_shimeji" || normalized == "knight") {
             return shells["retro_knight"] ?: CompanionShell.RETRO_KNIGHT
         }

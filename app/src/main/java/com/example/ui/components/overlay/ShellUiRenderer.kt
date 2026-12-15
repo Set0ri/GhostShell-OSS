@@ -1,5 +1,15 @@
 package com.example.ui.components.overlay
 
+import androidx.compose.ui.semantics.selected
+import com.ghostnshell.mobile.PhoneControl
+import androidx.compose.ui.graphics.compositeOver
+import com.ghostnshell.mobile.TrayGlyph
+import com.ghostnshell.mobile.TraySymbol
+import com.ghostnshell.mobile.TrayMetrics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import com.ghostnshell.motion.AnimatedShellIcon
 import android.graphics.Bitmap
 import android.view.MotionEvent
 import androidx.compose.animation.AnimatedVisibility
@@ -37,7 +47,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -119,6 +128,7 @@ data class ShellRenderState(
     val targetFps: Int = 60,
     val hardwareBoost: Boolean = true,
     val isVoiceListening: Boolean = false,
+    val isVoiceCapturing: Boolean = isVoiceListening,
     val isDocked: Boolean = false,
     /** Mascot height above its floor rest position (px); drives contact-shadow falloff. */
     val heightAboveFloorPx: Int = 0,
@@ -601,7 +611,7 @@ fun DialogWingOverlayBox(
                     onCloseClicked = { callbacks.onChatIconClick() },
                     theme = theme,
                     characterName = state.characterName,
-                    isVoiceListening = state.isVoiceListening,
+                    isVoiceListening = state.isVoiceCapturing,
                     replyContextAuthor = state.characterName,
                     replyContextText = state.replyContextText,
                     onClearReplyContext = { callbacks.onClearReplyContext() }
@@ -627,7 +637,7 @@ fun DialogWingOverlayBox(
 }
 
 /**
- * Canonical Tray Icon Cell (`36x36.dp`, ZERO resting background circle — circular fill appears ONLY
+ * Canonical Tray Icon Cell (`48x48.dp`, ZERO resting background circle — circular fill appears ONLY
  * when active, hovered, or pressed!).
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
@@ -636,10 +646,9 @@ fun TrayMinimalIconButton(
     vectorName: String? = null,
     imageVector: ImageVector? = null,
     label: String,
-    accentTint: Color,
     isActive: Boolean = false,
+    live: Boolean = false,
     badgeCount: Int = 0,
-    badgeText: String? = null,
     theme: CompanionTheme,
     modifier: Modifier = Modifier,
     onHoverOrPress: (String?) -> Unit,
@@ -648,12 +657,6 @@ fun TrayMinimalIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     var isHovered by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isPressed) {
-        if (isPressed) {
-            onHoverOrPress(label)
-        }
-    }
 
     val scaleFactor by animateFloatAsState(
         targetValue = if (isPressed) 0.90f else 1.0f,
@@ -664,7 +667,7 @@ fun TrayMinimalIconButton(
         label = "tray_cell_scale"
     )
 
-    // Strictly Color.Transparent at rest — circular fill ONLY when active, hovered, or pressed!
+    // Keep long-press help and accessibility labels even when there is no visible caption.
     val bgColor = when {
         isActive -> theme.trayActiveBg
         isPressed || isHovered -> theme.trayHoverBg
@@ -672,20 +675,20 @@ fun TrayMinimalIconButton(
     }
 
     val iconColor = when {
-        isActive -> accentTint
+        vectorName == "dismiss" || (isActive && vectorName == "mic") -> theme.chrome.danger
+        isActive -> theme.chrome.accent
         isPressed || isHovered -> theme.panelTextPrimary
         else -> theme.trayIconIdle
     }
 
     Box(
         modifier = modifier
-            .size(36.dp)
+            .size(TrayMetrics.TARGET.dp)
+            .semantics { contentDescription = label; if (isActive) selected = true }
             .graphicsLayer {
                 scaleX = scaleFactor
                 scaleY = scaleFactor
             }
-            .clip(CircleShape)
-            .background(bgColor)
             .pointerInteropFilter { event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
@@ -704,6 +707,7 @@ fun TrayMinimalIconButton(
                 false
             }
             .combinedClickable(
+                role = Role.Button,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = { onClick() },
@@ -711,19 +715,46 @@ fun TrayMinimalIconButton(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (vectorName != null) {
+        Box(Modifier.matchParentSize().padding(PhoneControl.TILE_INSET.dp).background(bgColor, PhoneControl.button))
+        val art = Modifier.size(26.dp)
+        val glyph = when (vectorName) {
+            "tray_talk" -> TrayGlyph.CHAT
+            "tray_vision" -> TrayGlyph.VISION
+            "tray_controls" -> TrayGlyph.TOOLS
+            "mic" -> TrayGlyph.MIC
+            "camera" -> TrayGlyph.CAMERA
+            "attach" -> TrayGlyph.PHOTO
+            "live_share" -> TrayGlyph.SHARE
+            "clip_8s" -> TrayGlyph.RECORD
+            "visual_scan" -> TrayGlyph.SCAN
+            "signature" -> TrayGlyph.MAGIC
+            "pin" -> TrayGlyph.PIN
+            "snooze" -> TrayGlyph.MOON
+            "size" -> TrayGlyph.SIZE
+            "sparkle" -> TrayGlyph.LIGHT
+            "theme_palette" -> TrayGlyph.PALETTE
+            "treat_meat" -> TrayGlyph.TREAT
+            "center" -> TrayGlyph.CENTER
+            "dismiss" -> TrayGlyph.HIDE
+            else -> null
+        }
+        if (glyph != null) {
+            TraySymbol(glyph, art, iconColor, interactionSource, live = live)
+        } else if (vectorName != null) {
             CompanionVectorIcon(
                 name = vectorName,
+                live = live,
+                interactionSource = interactionSource,
                 color = iconColor,
-                size = 18.dp,
-                modifier = Modifier.size(18.dp)
+                size = 22.dp,
+                modifier = art
             )
         } else if (imageVector != null) {
-            Icon(
+            AnimatedShellIcon(
                 imageVector = imageVector,
-                contentDescription = label,
+                contentDescription = null,
                 tint = iconColor,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
 
@@ -733,36 +764,18 @@ fun TrayMinimalIconButton(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset(x = (-1).dp, y = 1.dp)
-                    .size(14.dp)
+                    .size(19.dp)
                     .clip(CircleShape)
-                    .background(CompanionTheme.EmeraldBadgeColor),
+                    .background(theme.chrome.count.compositeOver(theme.chrome.spine)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = countStr,
-                    fontSize = if (countStr.length > 1) 7.5.sp else 8.5.sp,
+                    fontSize = if (countStr.length > 1) 10.sp else 11.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    lineHeight = 9.sp,
+                    color = theme.chrome.countInk,
+                    lineHeight = 12.sp,
                     textAlign = TextAlign.Center,
-                    maxLines = 1
-                )
-            }
-        } else if (!badgeText.isNullOrBlank()) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 1.dp, end = 1.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(theme.trayActiveBg)
-                    .padding(horizontal = 2.5.dp, vertical = 0.5.dp)
-            ) {
-                Text(
-                    text = badgeText,
-                    fontSize = 6.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = theme.accentColor,
-                    lineHeight = 7.sp,
                     maxLines = 1
                 )
             }
@@ -771,14 +784,14 @@ fun TrayMinimalIconButton(
 }
 
 /**
- * UnifiedActionTrayContainer (Shell UI Rig L4 / L6 — Locked 126.dp Two-Tone Outward-Expanding 3-Button-High Tray).
+ * UnifiedActionTrayContainer (Shell UI Rig L4 / L6 — Locked 162.dp Two-Tone Outward-Expanding 3-Button-High Tray).
  *
  * 1:1 parity with `GhostNShell 2.0/apps/shell_ui_rig/public/js/components/rail_and_tray.js`:
- *  - Locked `126.dp` height (`23.dp` corner radius), zero borders, zero divider lines!
- *  - Darker `46x126.dp` Spine (`theme.wingSpineBg`) hugging shell: `[Talk, Vision, 8-tooth Settings]`
+ *  - Locked `162.dp` height (`23.dp` corner radius), zero borders, zero divider lines!
+ *  - Darker `56x162.dp` Spine (`theme.wingSpineBg`) hugging shell: `[Talk, Vision, 8-tooth Settings]`
  *  - Slightly lighter Outward Drawer (`theme.wingExpandedBg`, NO `×` close button, NO resting circles):
- *      * Vision `2x3` (`132x126.dp` total): `[Voice Command, Screen Snap, Attach File | Live Share, 8s Clip, Visual Scan]`
- *      * Settings `3x3` (`172x126.dp` total): `[Signature, Pin Spot, Snooze | Size (75%/100%/145%), Living Light, Theme | Drop Treat, Center, Dismiss]`
+ *      * Vision `2x3` (`132x162.dp` total): `[Voice Command, Screen Snap, Attach File | Live Share, 8s Clip, Visual Scan]`
+ *      * Settings `3x3` (`172x162.dp` total): `[Signature, Pin Spot, Snooze | Size (75%/100%/145%), Living Light, Theme | Drop Treat, Center, Dismiss]`
  *  - Reverses Spine/Drawer horizontal order on `left-wing` (`isOnRightHalf == true`) so Spine hugs shell and Drawer expands leftward!
  *  - Floating `22.dp` micro-tooltip pill above tray on hover / long-press preview.
  */
@@ -862,7 +875,7 @@ fun UnifiedActionTrayContainer(
                 }
             }
 
-            // Locked 126.dp Two-Tone Matte-Velvet Liquid Glass Wing (Zero Borders, Zero Divider Line)
+            // Locked 162.dp Two-Tone Matte-Velvet Liquid Glass Wing (Zero Borders, Zero Divider Line)
             Row(
             modifier = Modifier
                 .height(OverlayGeometry.ActionTrayHeight)
@@ -893,7 +906,6 @@ fun UnifiedActionTrayContainer(
                     TrayMinimalIconButton(
                         vectorName = "tray_talk",
                         label = if (unreadBadgeCount > 0) "Read Message ($unreadBadgeCount)" else "Talk",
-                        accentTint = theme.accentColor,
                         isActive = talkActive,
                         badgeCount = unreadBadgeCount,
                         theme = theme,
@@ -906,12 +918,7 @@ fun UnifiedActionTrayContainer(
                         state.isVisionActive || state.isLiveShareActive
                     TrayMinimalIconButton(
                         vectorName = "tray_vision",
-                        label = "Multimodal",
-                        accentTint = if (state.isVisionActive || state.isLiveShareActive) {
-                            CompanionTheme.EmeraldBadgeColor
-                        } else {
-                            theme.accentColor
-                        },
+                        label = "Vision",
                         isActive = visionActive,
                         theme = theme,
                         onHoverOrPress = ::updateTooltip,
@@ -923,7 +930,6 @@ fun UnifiedActionTrayContainer(
                     TrayMinimalIconButton(
                         vectorName = "tray_controls",
                         label = "Controls",
-                        accentTint = theme.accentColor,
                         isActive = settingsActive,
                         theme = theme,
                         onHoverOrPress = ::updateTooltip,
@@ -945,10 +951,10 @@ fun UnifiedActionTrayContainer(
                     )
                 ) {
                     if (activeDrawerMode == "VISION") {
-                        // Vision 2x3 Drawer (86.dp drawer + 46.dp spine = 132.dp total width, 126.dp height)
+                        // Vision 2x3 Drawer (two columns)
                         Row(
                             modifier = Modifier
-                                .width(86.dp)
+                                .width(TrayMetrics.VISION.dp)
                                 .fillMaxHeight()
                                 .background(theme.wingExpandedBg)
                                 .padding(horizontal = 5.dp),
@@ -963,8 +969,8 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "mic",
                                     label = if (state.isVoiceListening) "Stop Voice" else "Voice Command",
-                                    accentTint = Color(0xFFEF4444),
                                     isActive = state.isVoiceListening,
+                                    live = state.isVoiceCapturing,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
                                     onClick = { callbacks.onMicClick() }
@@ -972,7 +978,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "camera",
                                     label = "Screen Snap",
-                                    accentTint = theme.accentColor,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
                                     onClick = { callbacks.onTakeScreenshotClick() }
@@ -980,7 +985,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "attach",
                                     label = "Attach File",
-                                    accentTint = theme.accentColor,
                                     isActive = state.attachedImageBitmap != null,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
@@ -997,17 +1001,17 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "live_share",
                                     label = if (liveActive) "Stop Live Share" else "Live Share",
-                                    accentTint = CompanionTheme.EmeraldBadgeColor,
                                     isActive = liveActive,
+                                    live = liveActive,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
                                     onClick = { callbacks.onLiveShareToggleClick() }
                                 )
                                 TrayMinimalIconButton(
                                     vectorName = "clip_8s",
-                                    label = "8s Clip",
-                                    accentTint = Color(0xFFF59E0B),
+                                    label = if (state.isRecordingClip) "Cancel 8s Clip" else "8s Clip",
                                     isActive = state.isRecordingClip,
+                                    live = state.isRecordingClip,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
                                     onClick = { callbacks.onClip8sClick() }
@@ -1015,7 +1019,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "visual_scan",
                                     label = "Visual Scan",
-                                    accentTint = theme.accentColor,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
                                     onClick = { callbacks.onVisualScanClick() }
@@ -1023,13 +1026,13 @@ fun UnifiedActionTrayContainer(
                             }
                         }
                     } else {
-                        // Settings 3x3 Drawer (126.dp drawer + 46.dp spine = 172.dp total width, 126.dp height)
+                        // Settings 3x3 Drawer (three columns)
                         val rigPct = CompanionTheme.formatRelativeRigPercent(state.sizeScale)
                         val treatTitle = state.activeTreatKind.replaceFirstChar { it.uppercase() }
 
                         Row(
                             modifier = Modifier
-                                .width(126.dp)
+                                .width(TrayMetrics.SETTINGS.dp)
                                 .fillMaxHeight()
                                 .background(theme.wingExpandedBg)
                                 .padding(horizontal = 5.dp),
@@ -1044,7 +1047,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "signature",
                                     label = "Signature",
-                                    accentTint = theme.accentColor,
                                     isActive = !state.customActionName.isNullOrBlank(),
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
@@ -1053,7 +1055,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "pin",
                                     label = if (state.isDocked) "Unpin Spot" else "Pin Spot",
-                                    accentTint = Color(0xFFF59E0B),
                                     isActive = state.isDocked,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
@@ -1062,7 +1063,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "snooze",
                                     label = "Snooze",
-                                    accentTint = Color(0xFFA78BFA),
                                     isActive = state.isSnoozed,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
@@ -1078,8 +1078,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "size",
                                     label = "Size ($rigPct)",
-                                    accentTint = theme.accentColor,
-                                    badgeText = rigPct,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
                                     onClick = { callbacks.onSizeCycleClick() }
@@ -1087,7 +1085,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "sparkle",
                                     label = if (state.isLightingEnabled) "Living Light: On" else "Living Light: Off",
-                                    accentTint = Color(0xFFA78BFA),
                                     isActive = state.isLightingEnabled,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
@@ -1096,7 +1093,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "theme_palette",
                                     label = "Theme (${theme.displayName})",
-                                    accentTint = theme.accentColor,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
                                     onClick = { callbacks.onThemeToggle() }
@@ -1111,7 +1107,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "treat_${state.activeTreatKind}",
                                     label = "Drop $treatTitle",
-                                    accentTint = Color(0xFFF59E0B),
                                     isActive = state.droppedCollectibleKind != null,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
@@ -1120,7 +1115,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "center",
                                     label = "Center",
-                                    accentTint = theme.accentColor,
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
                                     onClick = { callbacks.onResetPosition() }
@@ -1128,7 +1122,6 @@ fun UnifiedActionTrayContainer(
                                 TrayMinimalIconButton(
                                     vectorName = "dismiss",
                                     label = "Dismiss",
-                                    accentTint = Color(0xFFEF4444),
                                     theme = theme,
                                     onHoverOrPress = ::updateTooltip,
                                     onClick = { callbacks.onPowerOff() }

@@ -248,9 +248,7 @@ impl NodeGhostEngine {
 
     #[napi]
     pub fn advance_rival_couple_stage(&mut self, actor_id: u32, partner_id: u32) -> u32 {
-        let (idx, _) = self
-            .inner
-            .advance_rival_couple_stage(actor_id, partner_id);
+        let (idx, _) = self.inner.advance_rival_couple_stage(actor_id, partner_id);
         idx as u32
     }
 

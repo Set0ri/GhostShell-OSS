@@ -1,5 +1,8 @@
 package com.example.ui.components.overlay
 
+import com.ghostnshell.mobile.PhoneControl
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -64,7 +67,8 @@ private fun ComposerSubtleIconBtn(
     val isPressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = Modifier
-            .size(26.dp)
+            .size(48.dp)
+            .semantics { contentDescription = if (iconName == "mic") "Voice dictation" else "Attach photo" }
             .clip(CircleShape)
             .background(
                 when {
@@ -82,8 +86,10 @@ private fun ComposerSubtleIconBtn(
     ) {
         CompanionVectorIcon(
             name = iconName,
+            live = isActive && iconName == "mic",
+            interactionSource = interactionSource,
             color = tint,
-            size = 14.5.dp
+            size = 20.dp
         )
     }
 }
@@ -118,8 +124,9 @@ fun OverlayTalkPanel(
 ) {
     val sendInteraction = remember { MutableInteractionSource() }
     val focusRequester = remember { FocusRequester() }
+    val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("companion_settings", 0)
     val models = remember { listOf("Flash", "Pro", "Local") }
-    var modelIdx by remember { mutableStateOf(0) }
+    var modelIdx by remember { mutableStateOf(models.indexOf(prefs.getString("chat_model", "Flash")).coerceAtLeast(0)) }
 
     LaunchedEffect(Unit) {
         try {
@@ -127,7 +134,7 @@ fun OverlayTalkPanel(
         } catch (_: Exception) {}
     }
 
-    val composerShape = RoundedCornerShape(18.dp)
+    val composerShape = RoundedCornerShape(PhoneControl.COMPOSER_RADIUS.dp)
     val canSend = (chatInputText.isNotBlank() || attachedImageBitmap != null) && !loadingBrainSpeech
     val firstName = characterName.trim().split(" ").firstOrNull()?.takeIf { it.isNotBlank() } ?: "Companion"
 
@@ -169,16 +176,18 @@ fun OverlayTalkPanel(
                     fontWeight = FontWeight.Medium
                 )
                 Spacer(modifier = Modifier.width(6.dp))
+                val removeInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(16.dp)
                         .clip(CircleShape)
                         .background(theme.trayHoverBg)
-                        .clickable { onRemoveAttachmentClicked() },
+                        .clickable(interactionSource = removeInteraction, indication = null, onClick = onRemoveAttachmentClicked),
                     contentAlignment = Alignment.Center
                 ) {
                     CompanionVectorIcon(
                         name = "close",
+                        interactionSource = removeInteraction,
                         color = theme.panelTextSecondary,
                         size = 9.dp
                     )
@@ -192,8 +201,8 @@ fun OverlayTalkPanel(
             onValueChange = onChatInputChange,
             textStyle = TextStyle(
                 color = theme.panelTextPrimary,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.Normal
             ),
             cursorBrush = SolidColor(theme.accentColor),
@@ -208,7 +217,7 @@ fun OverlayTalkPanel(
             }),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 24.dp, max = 78.dp)
+                .heightIn(min = 32.dp, max = 84.dp)
                 .padding(horizontal = 2.dp, vertical = 2.dp)
                 .focusRequester(focusRequester),
             decorationBox = { innerTextField ->
@@ -218,10 +227,10 @@ fun OverlayTalkPanel(
                             text = when {
                                 isVoiceListening -> "Listening..."
                                 loadingBrainSpeech -> "Thinking..."
-                                else -> "Ask $firstName anything..."
+                                else -> "Message $firstName"
                             },
                             color = theme.panelTextSecondary.copy(alpha = 0.72f),
-                            fontSize = 13.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -238,7 +247,7 @@ fun OverlayTalkPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(26.dp),
+                .height(48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // [+] Attach button
@@ -252,22 +261,25 @@ fun OverlayTalkPanel(
             Spacer(modifier = Modifier.width(4.dp))
 
             // [Model] selector pill
+            val modelInteraction = remember { MutableInteractionSource() }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .height(22.dp)
+                    .height(48.dp)
                     .clip(CircleShape)
                     .background(theme.trayHoverBg)
                     .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = modelInteraction,
                         indication = null
                     ) {
                         modelIdx = (modelIdx + 1) % models.size
+                        prefs.edit().putString("chat_model", models[modelIdx]).apply()
                     }
                     .padding(horizontal = 8.dp)
             ) {
                 CompanionVectorIcon(
                     name = "signature",
+                    interactionSource = modelInteraction,
                     color = theme.accentColor,
                     size = 11.dp
                 )
@@ -306,13 +318,14 @@ fun OverlayTalkPanel(
 
             Box(
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(48.dp)
+                    .semantics { contentDescription = if (loadingBrainSpeech) "Stop" else "Send" }
                     .scale(sendScale)
                     .clip(CircleShape)
                     .background(
                         when {
                             loadingBrainSpeech -> Color(0xFFEF4444).copy(alpha = 0.22f)
-                            canSend -> theme.accentColor
+                            canSend -> theme.chrome.ink
                             else -> theme.trayHoverBg
                         }
                     )
@@ -327,13 +340,15 @@ fun OverlayTalkPanel(
                 if (loadingBrainSpeech) {
                     CompanionVectorIcon(
                         name = "stop",
+                        interactionSource = sendInteraction,
                         color = Color(0xFFEF4444),
                         size = 12.dp
                     )
                 } else {
                     CompanionVectorIcon(
                         name = "send",
-                        color = if (canSend) Color.White else theme.panelTextSecondary.copy(alpha = 0.55f),
+                        interactionSource = sendInteraction,
+                        color = if (canSend) theme.chrome.elevated else theme.panelTextSecondary.copy(alpha = 0.55f),
                         size = 13.dp
                     )
                 }
@@ -365,16 +380,18 @@ fun OverlayBehaviorPillBar(
             .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val talkInteraction = remember { MutableInteractionSource() }
         Row(
             modifier = Modifier
                 .clip(CircleShape)
                 .background(theme.accentColor.copy(alpha = 0.14f))
-                .clickable { onTalkClicked() }
+                .clickable(interactionSource = talkInteraction, indication = null, onClick = onTalkClicked)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CompanionVectorIcon(
                 name = "tray_talk",
+                interactionSource = talkInteraction,
                 color = theme.accentColor,
                 size = 14.dp
             )
@@ -382,7 +399,7 @@ fun OverlayBehaviorPillBar(
             Text(
                 text = "Talk",
                 color = theme.panelTextPrimary,
-                fontSize = 13.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -391,8 +408,8 @@ fun OverlayBehaviorPillBar(
 
         Row(
             modifier = Modifier
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.20f))
+                .clip(PhoneControl.button)
+                .background(theme.chrome.pill)
                 .padding(horizontal = 3.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -400,15 +417,15 @@ fun OverlayBehaviorPillBar(
                 val isSelected = mode.equals(currentCadence, ignoreCase = true)
                 Box(
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (isSelected) CompanionTheme.EmeraldBadgeColor else Color.Transparent)
+                        .clip(PhoneControl.indicator)
+                        .background(if (isSelected) theme.chrome.selection else Color.Transparent)
                         .clickable { onCadenceSelected(mode) }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = mode,
-                        color = if (isSelected) Color.White else theme.panelTextSecondary,
+                        color = if (isSelected) theme.chrome.selectedText else theme.panelTextSecondary,
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
                     )

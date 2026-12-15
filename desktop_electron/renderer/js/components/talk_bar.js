@@ -20,7 +20,7 @@ function _talkIcon(name, size = 15, extraClass = '', strokeWidth = 2.0) {
   if (_TalkIcons && typeof _TalkIcons.renderHudIcon === 'function') {
     return _TalkIcons.renderHudIcon(name, size, extraClass, strokeWidth);
   }
-  return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg>`;
+  return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" data-shell-icon="status"><circle cx="12" cy="12" r="8"/></svg>`;
 }
 
 function _escapeAttr(str) {
@@ -46,6 +46,9 @@ const SLASH_COMMANDS = [
   { token: '/light', hint: 'Toggle living light' },
   { token: '/signature', hint: 'Play signature reaction' },
   { token: '/center', hint: 'Recenter shell on screen' },
+  { token: '/stack', hint: 'Stack companions' },
+  { token: '/race', hint: 'Race companions' },
+  { token: '/leapfrog', hint: 'Play leapfrog' },
   { token: '/clear', hint: 'Dismiss message modal' }
 ];
 
@@ -55,17 +58,21 @@ class OverlayTalkBarComponent {
     this.characterName = options.characterName || 'Luffy';
     this.visionAttached = Boolean(options.visionAttached);
     this.attachedFileName = options.attachedFileName || '';
+    this.attachment = { screenshotBase64: options.attachedImageDataUrl || null };
+    this.status = '';
+    this.recognition = null;
+    this.SpeechRecognition = options.SpeechRecognition || globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
     this.draftText = options.draftText || '';
     this.isListening = false;
+    this.voiceStarted = false;
     this.isBusy = false;
     this.replyContext = options.replyContext || null;
-    this.micTimer = null;
     this.isExpanded = true;
     this.isVisible = options.isVisible !== undefined ? Boolean(options.isVisible) : false;
 
     this.cadenceList = options.cadenceList || ['Active', 'Bal', 'Chill', 'Mute'];
     this.cadence = options.cadence || 'Bal';
-    this.models = ['Gemini 3.1 Pro', 'Gemini 3.0 Flash', 'Claude Sonnet 4.6'];
+    this.models = ['Gemini 2.5 Pro', 'Gemini 2.5 Flash', 'Claude Sonnet 4.6'];
     this.modelIdx = 0;
 
     this.autocompleteItems = [];
@@ -124,15 +131,55 @@ class OverlayTalkBarComponent {
     }
   }
 
-  attachFile(fileName, asVision = false) {
+  clearAttachment() {
+    this.attachment = {};
+    this.attachedFileName = '';
+    this.visionAttached = false;
+    this.status = '';
+  }
+
+  attachFile(fileName, asVision = false, data = {}) {
+    this.clearAttachment();
     this.attachedFileName = String(fileName || '').trim();
-    if (asVision) {
-      this.visionAttached = true;
-    }
+    this.visionAttached = asVision;
+    this.attachment = data;
     if (this.isVisible) {
       this.render();
       this.focusInput();
-      if (this.onHeightChange) this.onHeightChange();
+    }
+  }
+
+  readFile(file) {
+    const image = file.type.startsWith('image/');
+    const pdf = /\.pdf$/i.test(file.name);
+    if (!image && !pdf && !/\.(txt|md|json|js|py|kt)$/i.test(file.name)) {
+      return this.showStatus('Choose an image, PDF, or text file.');
+    }
+    const pending = { loading: true };
+    this.attachFile(file.name, image, pending);
+    const reader = new FileReader();
+    reader.onload = () => {
+      // A removed or replaced file must never reappear after the async read.
+      if (this.attachment !== pending) return;
+      const data = image || pdf
+        ? { screenshotBase64: pdf ? reader.result.replace(/^data:[^;]*;/, 'data:application/pdf;') : reader.result }
+        : { fileText: reader.result };
+      this.attachFile(file.name, image, data);
+    };
+    reader.onerror = () => {
+      if (this.attachment !== pending) return;
+      this.clearAttachment();
+      this.showStatus('Could not read the selected file. Try again.');
+    };
+    if (image || pdf) reader.readAsDataURL(file);
+    else reader.readAsText(file);
+  }
+
+  showStatus(message) {
+    this.status = message;
+    if (this.isVisible) {
+      this.render();
+      this.focusInput();
     }
   }
 
@@ -168,9 +215,11 @@ class OverlayTalkBarComponent {
     if (el) {
       if (el.classList) {
         el.classList.toggle('dragging', this.isDragging);
+        if (this.isDragging && el.dataset) el.dataset.entering = 'false';
       }
       el.style.left = `${Math.round(left)}px`;
       el.style.top = `${Math.round(top)}px`;
+      if (this.autocompleteItems.length) this._positionAutocomplete(el.querySelector('#talkAutocompleteMenu'));
     }
   }
 
@@ -178,6 +227,10 @@ class OverlayTalkBarComponent {
     if (!this.container) return;
 
     const prevEl = this._getBarEl();
+    const previousInput = prevEl?.querySelector?.('#talkInput');
+    const restoreFocus = previousInput && typeof document !== 'undefined' && document.activeElement === previousInput;
+    this.autocompleteItems = [];
+    const entering = this.isVisible && !prevEl?.classList?.contains?.('visible');
     const prevLeft = this.left !== null ? `${Math.round(this.left)}px` : (prevEl ? prevEl.style.left : '');
     const prevTop = this.top !== null ? `${Math.round(this.top)}px` : (prevEl ? prevEl.style.top : '');
     const displayStyle = this.isVisible ? 'flex' : 'none';
@@ -188,17 +241,18 @@ class OverlayTalkBarComponent {
     if (prevTop) styleParts.splice(1, 0, `top: ${prevTop};`);
     const styleAttr = `style="${styleParts.join(' ')}"`;
 
-    const activeModel = this.models[this.modelIdx] || 'Gemini 3.1 Pro';
+    const activeModel = this.models[this.modelIdx] || 'Gemini 2.5 Pro';
     const hasAttachment = Boolean(this.attachedFileName || this.visionAttached);
     const attachmentLabel = this.attachedFileName || (this.visionAttached ? 'Screen Snap.png' : '');
     const isSendReady = Boolean(this.draftText.trim().length > 0 || hasAttachment || this.isBusy);
 
-    const placeholderText = this.isListening
+    const placeholderText = this.voiceStarted
       ? 'Listening... speak naturally'
+      : this.isListening ? 'Starting voice input…'
       : `Message ${_escapeAttr(this.characterName)}... (@ /)`;
 
     this.container.innerHTML = `
-      <div class="overlay-talk-bar shell-talk-bar expanded ${isDragging ? 'dragging' : ''} ${this.isVisible ? 'visible' : 'hidden'}" id="overlayTalkBar" ${styleAttr} data-companion-name="${_escapeAttr(this.characterName)}">
+      <div class="overlay-talk-bar shell-talk-bar expanded ${isDragging ? 'dragging' : ''} ${this.isVisible ? 'visible' : 'hidden'}" id="overlayTalkBar" data-entering="${entering}" ${styleAttr} data-companion-name="${_escapeAttr(this.characterName)}">
         <div class="talk-autocomplete-menu" id="talkAutocompleteMenu" role="listbox"></div>
 
         <div class="ag-attachment-row ${hasAttachment ? 'is-visible' : ''}" id="talkAttachmentRow">
@@ -213,6 +267,7 @@ class OverlayTalkBarComponent {
 
         <input type="file" id="talkFileInput" style="display: none;" accept="image/*,.txt,.md,.pdf,.json,.js,.py,.kt" />
 
+        ${this.status ? `<div class="talk-status" role="status">${_escapeAttr(this.status)}</div>` : ''}
         <div class="talk-input-body">
           <textarea class="talk-text-input chat-talk-input" id="talkInput" rows="1" placeholder="${placeholderText}" autocomplete="off">${_escapeAttr(this.draftText)}</textarea>
         </div>
@@ -230,11 +285,11 @@ class OverlayTalkBarComponent {
           </div>
 
           <div class="toolbar-right-group ag-toolbar-right">
-            <button class="talk-mic-btn ag-tool-icon-btn ${this.isListening ? 'is-recording listening' : ''}" id="talkMicBtn" type="button" title="Voice input" aria-label="Voice input">
+            <button class="talk-mic-btn ag-tool-icon-btn ${this.voiceStarted ? 'is-recording listening' : ''}" id="talkMicBtn"${this.voiceStarted ? ' data-shell-live="listening"' : ''} aria-pressed="${this.voiceStarted}" type="button" title="Voice input" aria-label="Voice input">
               ${_talkIcon('mic', 14, '', 2.0)}
             </button>
 
-            <button class="talk-send-btn ag-send-circle-btn ${isSendReady ? 'is-ready active' : ''} ${this.isBusy ? 'is-busy' : ''}" id="talkSendBtn" type="button" title="${this.isBusy ? 'Stop response' : 'Send message (Enter)'}" aria-label="${this.isBusy ? 'Stop response' : 'Send message'}">
+            <button class="talk-send-btn ag-send-circle-btn ${isSendReady ? 'is-ready active' : ''} ${this.isBusy ? 'is-busy' : ''}" id="talkSendBtn" ${this.attachment.loading && !this.isBusy ? 'disabled' : ''} type="button" title="${this.isBusy ? 'Stop response' : 'Send message (Enter)'}" aria-label="${this.isBusy ? 'Stop response' : 'Send message'}">
               ${this.isBusy ? _talkIcon('stopSquare', 12, '', 2.0) : _talkIcon('arrowUp', 14, '', 2.4)}
             </button>
           </div>
@@ -251,6 +306,12 @@ class OverlayTalkBarComponent {
     }
     this._bindEvents();
     this._syncTextareaHeight();
+    if (restoreFocus && this.isVisible) {
+      renderedInput.focus();
+      if (previousInput.value === renderedInput.value) {
+        renderedInput.setSelectionRange(previousInput.selectionStart, previousInput.selectionEnd);
+      }
+    }
     if (this.onRender) this.onRender();
   }
 
@@ -307,17 +368,34 @@ class OverlayTalkBarComponent {
       </button>
     `).join('');
     if (menuEl.classList) menuEl.classList.add('is-open');
+    this._positionAutocomplete(menuEl);
+    menuEl.querySelector?.('.is-selected')?.scrollIntoView?.({ block: 'nearest' });
 
     const btns = menuEl.querySelectorAll ? menuEl.querySelectorAll('[data-ac-token]') : [];
     if (btns && btns.forEach) {
       btns.forEach((btn) => {
         btn.addEventListener('mousedown', (e) => {
           if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        });
+        btn.addEventListener('click', () => {
           const tok = btn.getAttribute('data-ac-token') || '';
           this._applyAutocompleteToken(tok);
         });
       });
     }
+  }
+
+  _positionAutocomplete(menu) {
+    const bar = this._getBarEl();
+    if (!bar?.getBoundingClientRect || !menu?.style) return;
+    const rect = bar.getBoundingClientRect();
+    const viewport = window.ghostShellOverlay?.getMonitorViewportBounds?.(rect.x, rect.y, rect.width, rect.height);
+    const above = rect.top - (viewport?.minY ?? 0) - 12;
+    const below = (viewport?.maxY ?? window.innerHeight) - rect.bottom - 12;
+    const flip = above < 184 && below > above;
+    menu.style.top = flip ? 'calc(100% + 6px)' : 'auto';
+    menu.style.bottom = flip ? 'auto' : 'calc(100% + 6px)';
+    menu.style.maxHeight = Math.max(36, Math.min(184, flip ? below : above)) + 'px';
   }
 
   _applyAutocompleteToken(token) {
@@ -332,8 +410,10 @@ class OverlayTalkBarComponent {
     } else if (token.startsWith('@')) {
       input.value = String(input.value || '').replace(/(?:^|\s)@[a-zA-Z0-9_-]*$/, (m) => (m.startsWith(' ') ? ` ${token} ` : `${token} `));
       if (token === '@screen') {
-        this.visionAttached = true;
+        this.draftText = input.value;
+        this.attachFile('', true, { screen: true });
         this.onVisionToggle(true);
+        return;
       }
     }
     this.draftText = input.value;
@@ -370,9 +450,7 @@ class OverlayTalkBarComponent {
     if (fileInput) {
       fileInput.addEventListener('change', () => {
         const f = fileInput.files && fileInput.files[0];
-        if (f && f.name) {
-          this.attachFile(f.name, f.type && f.type.startsWith('image/'));
-        }
+        if (f?.name) this.readFile(f);
       });
     }
 
@@ -380,11 +458,9 @@ class OverlayTalkBarComponent {
     if (removeAttachBtn) {
       removeAttachBtn.addEventListener('click', (e) => {
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        this.attachedFileName = '';
-        if (this.visionAttached) {
-          this.visionAttached = false;
-          this.onVisionToggle(false);
-        }
+        if (this.attachment.screen) this.draftText = this.draftText.replace(/@screen\b/g, '').trimEnd();
+        this.clearAttachment();
+        this.onVisionToggle(false);
         this.render();
         this.focusInput();
       });
@@ -396,6 +472,7 @@ class OverlayTalkBarComponent {
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
         this.modelIdx = (this.modelIdx + 1) % this.models.length;
         this.render();
+        this.focusInput();
       });
     }
 
@@ -426,20 +503,17 @@ class OverlayTalkBarComponent {
         return;
       }
 
+      if (this.attachment.loading) return;
       const finalPrompt = text || (this.attachedFileName ? `[Attached: ${this.attachedFileName}]` : 'Inspect my current screen.');
+      const attachment = { ...this.attachment, replyTo: this.replyContext?.text };
       const sendWithVision = Boolean(this.visionAttached);
-
+      this.stopListening();
       this.draftText = '';
-      this.attachedFileName = '';
+      this.clearAttachment();
       this.replyContext = null;
-      if (input) {
-        input.value = '';
-      }
-      this._updateAutocomplete('');
-      this._syncTextareaHeight();
-      this._syncSendButtonState();
-
-      this.onSendMessage(finalPrompt, sendWithVision);
+      this.render();
+      this.onSendMessage(finalPrompt, sendWithVision, attachment);
+      this.focusInput();
     };
 
     if (sendBtn) {
@@ -452,13 +526,21 @@ class OverlayTalkBarComponent {
     if (input) {
       input.addEventListener('input', () => {
         this.draftText = input.value || '';
+        this.autocompleteIdx = 0;
         this._syncTextareaHeight();
         this._syncSendButtonState();
         this._updateAutocomplete(this.draftText);
       });
 
       input.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
         if (this.autocompleteItems && this.autocompleteItems.length > 0) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            this._updateAutocomplete('');
+            return;
+          }
           if (e.key === 'Tab') {
             e.preventDefault();
             const chosen = this.autocompleteItems[this.autocompleteIdx] || this.autocompleteItems[0];
@@ -481,7 +563,7 @@ class OverlayTalkBarComponent {
 
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
-          doSend();
+          if (!this.isBusy) doSend();
         } else if (e.key === 'Escape') {
           e.preventDefault();
           if (this.onDismiss) {
@@ -554,14 +636,8 @@ class OverlayTalkBarComponent {
     const wasVisible = this.isVisible;
     this.isVisible = false;
     this.autocompleteItems = [];
-    if (this.isListening) {
-      this.isListening = false;
-      if (this.micTimer) {
-        clearTimeout(this.micTimer);
-        this.micTimer = null;
-      }
-    }
-
+    this.stopListening();
+    this.status = '';
     const el = this._getBarEl();
     if (el) {
       el.style.display = 'none';
@@ -587,7 +663,7 @@ class OverlayTalkBarComponent {
   }
 
   expand() {
-    this.show();
+    if (!this.isVisible || !this.isExpanded) this.show();
     if (this.onExpandChange) this.onExpandChange(true);
   }
 
@@ -597,27 +673,67 @@ class OverlayTalkBarComponent {
     if (this.onExpandChange) this.onExpandChange(false);
   }
 
-  toggleVoiceListening() {
-    this.isListening = !this.isListening;
-    this.render();
+  stopListening() {
+    const recognition = this.recognition;
+    this.recognition = null;
+    this.isListening = false;
+    this.voiceStarted = false;
+    this.container?.querySelector?.('#talkMicBtn')?.removeAttribute?.('data-shell-live');
+    recognition?.abort();
+  }
 
+  async toggleVoiceListening() {
     if (this.isListening) {
-      this.micTimer = setTimeout(() => {
-        if (this.isListening) {
-          this.isListening = false;
-          if (!this.draftText.trim()) {
-            this.draftText = 'What is on my screen right now?';
-          }
-          this.render();
-          this.focusInput();
-        }
-      }, 2400);
-      if (this.micTimer && typeof this.micTimer.unref === 'function') {
-        this.micTimer.unref();
-      }
-    } else if (this.micTimer) {
-      clearTimeout(this.micTimer);
-      this.micTimer = null;
+      this.stopListening();
+      this.render();
+      this.focusInput();
+      return;
+    }
+    this.focusInput();
+    const nativeDictation = globalThis.window?.ghostShellApi?.startDictation;
+    if (nativeDictation) {
+      // macOS owns the listening indicator and inserts text into the focused field.
+      try {
+        if (await nativeDictation()) return;
+      } catch (_) {}
+      this.showStatus(window.ghostShellApi.platform === 'win32'
+        ? 'No dictation added. Check microphone access or use Windows + H.'
+        : 'Enable Dictation in System Settings → Keyboard, then try again.');
+      return;
+    }
+    if (!this.SpeechRecognition) {
+      this.showStatus('Voice input is unavailable here. Use your keyboard’s dictation shortcut.');
+      return;
+    }
+    try {
+      const recognition = new this.SpeechRecognition();
+      this.recognition = recognition;
+      this.isListening = true;
+      this.showStatus('');
+      recognition.onstart = () => {
+        if (this.recognition !== recognition) return;
+        this.voiceStarted = true;
+        if (this.isVisible) this.render();
+      };
+      recognition.onresult = event => {
+        if (this.recognition !== recognition) return;
+        const transcript = event.results[event.resultIndex][0].transcript;
+        this.draftText = [this.draftText, transcript].filter(Boolean).join(' ');
+        this.showStatus('');
+      };
+      recognition.onend = recognition.onerror = event => {
+        if (this.recognition !== recognition) return;
+        this.recognition = null;
+        this.voiceStarted = false;
+        this.isListening = false;
+        this.showStatus(event?.error ? 'Voice input failed. Check microphone access or use system dictation.' : '');
+      };
+      recognition.start();
+    } catch (_) {
+      this.recognition = null;
+      this.voiceStarted = false;
+      this.isListening = false;
+      this.showStatus('Voice input could not start. Use system dictation.');
     }
   }
 

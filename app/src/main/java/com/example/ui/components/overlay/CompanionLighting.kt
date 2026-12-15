@@ -1,6 +1,7 @@
 package com.example.ui.components.overlay
 
 import com.example.ui.components.AvatarState
+import com.example.ui.components.CharacterAssets
 
 /**
  * Companion Living-Light model (Android).
@@ -87,7 +88,7 @@ object CompanionLighting {
     )
 
     fun profileFor(assetDirectory: String?): LightProfile? =
-        assetDirectory?.trim()?.lowercase()?.let { PROFILES[it] }
+        assetDirectory?.trim()?.lowercase()?.let { PROFILES[CharacterAssets.playbackId(it)] }
 
     data class ContactShadow(
         val visible: Boolean,

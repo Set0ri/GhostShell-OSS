@@ -1,0 +1,123 @@
+// Stable ShellLoom slots describe intent. Rendering always uses the pack's own files.
+const ShellLibrary = (() => {
+  const { shells, roles, variants, scores } = typeof ShellInventory === 'undefined'
+    ? require('./shell_inventory.js') : ShellInventory;
+  const own = (obj, key) => obj && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;
+  const aliases = { antigravity_ta_24fps: 'cyber_ta', antigravity_witch_24fps: 'starlight_witch' };
+  const id = shell => {
+    const raw = String(shell?.storeSlug || shell?.assetDir || shell?.id || shell || '').replace(/_shimeji$/, '');
+    return own(aliases, raw) || raw;
+  };
+  // A timed installation replaces the bundled action list under the same ID.
+  // Use its manifest for motion, poses and Labs. Keep the original index for
+  // plain IDs, fallback shells and catalog ranking.
+  const overlays = new WeakMap();
+  const record = shell => {
+    const base = own(shells, id(shell));
+    const caps = shell?.capabilities;
+    if (!base || shell?.packSource !== 'installed' || !caps?.clips?.idle || !caps.motion?.alternates) return base;
+    if (!overlays.has(caps.clips)) {
+      // Retain native command mappings but never request legacy rig or strip files.
+      const names = typeof getPackActionNames === 'function'
+        ? getPackActionNames : require('./data.js').getPackActionNames;
+      overlays.set(caps.clips, { files: caps.clips, strips: [], actions: names(shell) });
+    }
+    return overlays.get(caps.clips);
+  };
+  const score = shell => own(scores, id(shell));
+  const compare = (a, b) => (score(a)?.order ?? Infinity) - (score(b)?.order ?? Infinity)
+    || String(a.name || a.id).localeCompare(String(b.name || b.id));
+  const role = key => own(variants, key) || (own(roles, key) ? key : 'custom');
+  const describe = key => {
+    const family = role(key);
+    const [slot, priority, playback] = roles[family];
+    return { key, family, slot, priority, playback };
+  };
+  const keys = shell => {
+    const entry = record(shell);
+    return entry?.actions || Object.keys(entry?.files || {});
+  };
+  const social = key => /^(couple|duo|trio)_/.test(key);
+
+  function pick(shell, ...choices) {
+    const files = record(shell)?.files;
+    return choices.find(key => own(files, key));
+  }
+
+  function file(shell, key, strip = false) {
+    const entry = record(shell);
+    if (!entry || !own(entry.files, key)) return null;
+    return strip && entry.strips.includes(key) ? 'sheets/' + key + '_strip.png' : entry.files[key];
+  }
+
+  // Ordered candidates protect surface semantics. Ceiling crawl and floor crawl
+  // are different engine states even when only one crawl drawing is available.
+  const motion = {
+    idle: ['idle'], walk: ['walk'], run: ['run', 'walk'], dash: ['dash', 'run', 'walk'],
+    jump: ['jump', 'jumping', 'fall', 'run', 'walk'], fall: ['fall', 'falling', 'jump'],
+    land: ['landing', 'land', 'sit'], dragged: ['dragged', 'pinched', 'fall'],
+    climb: ['climb', 'climb_wall', 'grab_wall', 'walk'], crawl: ['ceiling', 'climb_ceiling', 'grab_ceiling', 'crawl', 'climb'],
+    floor_crawl: ['crawl', 'creep', 'walk'], ledge_dangle: ['ledge_dangle', 'sit_and_dangle_legs', 'sit'],
+    sit: ['sit'], sleep: ['sleep', 'sit'], balloon: ['balloon', 'fall'],
+    cheer: ['cheer', 'wave'], meat_feast: ['meat_feast', 'meat', 'eat_popcorn', 'cheer']
+  };
+
+  function fromState(shell, state, physics, strip = false) {
+    if (!record(shell)) return null;
+    const fallback = String(physics?.currentFallbackGif || '').replace(/\.gif$/, '');
+    if (physics?.isDragging) state = 'dragged';
+    else if (state === 'ledge_dangle' && physics?.surfaceRoute?.goal?.hang) state = 'crawl';
+    else if (state === 'run' && fallback === 'dash') state = 'dash';
+    else if (state === 'cheer' || state === 'meat_feast') {
+      const key = pick(shell, physics?.currentActionName, fallback === 'idle' ? null : fallback);
+      if (key) return file(shell, key, strip);
+    }
+    const choices = own(motion, state);
+    if (!choices) return null;
+    return file(shell, pick(shell, ...choices, 'idle'), strip);
+  }
+
+  // Alternate controller vocabulary used by the 37-action bench plus its six extras.
+  const reactions = {
+    SitDangleLegs: ['sit_and_dangle_legs', 'ledge_dangle', 'sit'],
+    SitLookUp: ['sit_and_look_up', 'sit'], Sprawl: ['sprawl', 'sleep', 'sit'],
+    Yawn: ['yawn', 'sit'], Wave: ['wave', 'cheer'], Cheer: ['cheer', 'wave'],
+    Dance: ['dance', 'cheer'], Spin: ['twirl', 'dance', 'dash'], Flip: ['flip', 'jump'],
+    Meditate: ['meditate', 'sit'], Read: ['read', 'sit'],
+    eat_popcorn: ['eat_popcorn', 'meat', 'sit'], DrinkTea: ['drink_tea', 'drink', 'sit'],
+    CastSpell: ['heart_spell', 'special', 'cheer'], wand_duel: ['duel', 'special', 'cheer'],
+    SplitClone: ['split_clone', 'divide', 'cheer'], PullWindow: ['pull_window', 'climb'],
+    PeekEdge: ['peek', 'climb'], Blush: ['blush', 'cheer'], PoseVictory: ['ready', 'cheer'],
+    Trip: ['tripping', 'trip', 'crawl'], dragged: ['dragged', 'pinched', 'fall'],
+    gear_5_transform: ['gear_5_transform', 'gear5_transform', 'special', 'cheer'],
+    eva_entry_plug_boarding: ['eva_entry_plug_boarding', 'special', 'cheer']
+  };
+  const nativeCommands = {
+    Jump: 'jump', Bounce: 'Bouncing', Sleep: 'sleep', CeilingHang: 'hang_ceiling',
+    floor_crawl: 'crawl_floor', crawl_left: 'crawl_floor_left', crawl_right: 'crawl_floor_right'
+  };
+  function command(shell, action, right) {
+    if (typeof action !== 'string' || !record(shell)) return action;
+    const side = right ? 'right' : 'left';
+    if (['Dash','dash','foraging_dash'].includes(action)) return 'dash_' + side;
+    if (action === 'CeilingCrawl' || action === 'ceiling') return 'ceiling_crawl_' + side;
+    const choices = own(reactions, action);
+    if (choices) return 'clip_' + pick(shell, ...choices, 'idle');
+    return own(nativeCommands, action) || action;
+  }
+
+  function rigAction(p) {
+    if (p.isDragging) return 'dragged';
+    if (p.state === 'ledge_dangle') return p.surfaceRoute?.goal?.hang ? 'ceiling' : 'sitdanglelegs';
+    if (p.state === 'crawl') return 'ceiling';
+    if (p.state === 'cheer' && p.customActionHoldRemainingMs > 0) {
+      return own({ wand_duel:'duel', castspell:'special', eva_entry_plug_boarding:'special',
+        gear_5_transform:'special', posevictory:'cheer', sprawl:'sleep', spin:'dance' }, p._rigRequest)
+        || p._rigRequest || p.state;
+    }
+    return p.state;
+  }
+
+  return { id, record, score, compare, describe, keys, social, pick, file, fromState, role, command, rigAction };
+})();
+if (typeof module !== 'undefined') module.exports = ShellLibrary;

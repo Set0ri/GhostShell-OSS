@@ -64,7 +64,16 @@ jobs:
       - name: Install Test Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest numpy pillow pyyaml
+          pip install pytest numpy pillow pyyaml opencv-python-headless scipy jsonschema
+
+      - name: Install FFmpeg and FFprobe
+        uses: FedericoCarboni/setup-ffmpeg@v3
+
+      - name: Restore the pinned gallery for image integrity tests
+        run: python scripts/visual/restore_gallery.py
+
+      - name: Build the video fixtures
+        run: python tools/demo_video/generate_demo_videos.py
 
       - name: Run UAP 16-Invariant & v2 E2E Test Suites
         run: |

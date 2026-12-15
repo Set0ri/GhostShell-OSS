@@ -11,7 +11,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import kotlin.math.sin
 
 enum class ShellType {
-    SPRITE_PNG,         // Pixel-art sprite-sheets (e.g. standard 48-frame Toko/Aria)
+    SPRITE_PNG,         // Pixel-art sprite-sheets (e.g. standard 48-frame Toko)
     SPRITE_SHEET,       // Single unified sprite sheet (e.g. Luffy 1024x1024 grid)
     PROCEDURAL_KNIGHT,  // Interactive physics-driven vector medieval knight
     PROCEDURAL_COSMIC,  // Concentric pulsing telemetric cosmic singularity
@@ -664,7 +664,7 @@ data class CompanionShell(
 
             val VIPER_SHIMEJI = CompanionShell(
                 id = "viper_shimeji",
-                name = "Viper (K-Pop Assassin)",
+                name = "Hina (K-Pop Assassin)",
                 description = "Deadly chic K-pop ninja assassin with dark bob hair, beauty mark, sheer white crop top over black nano bodysuit, red flowing silk scarf, mandala tattoos, and dual naginata blades. Blends stage-ready glamour with lightning-fast shadow strikes.",
                 type = ShellType.SPRITE_SHEET,
                 assetDirectory = "viper",

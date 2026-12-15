@@ -1,0 +1,498 @@
+/* Full-window hatch. Anchor the egg and its new companion in one scene. */
+.hatch-scene {
+  --hatch-ink: #051919;
+  --hatch-ground: 55%;
+  --isle-width: 370;
+  --focus-ink: var(--hatch-light);
+}
+/* The returning sprite travels above the island's feathered mask. */
+.hatch-exit, .hatch-return {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+}
+.hatch-exit { inset: 0; overflow: hidden; text-align: center; }
+.hatch-return { object-fit: contain; transform-origin: top left; }
+#shelldexRevealOverlay {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: #fff;
+  text-align: center;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+#shelldexRevealOverlay::backdrop { background: transparent; }
+#shelldexContainer:has(#shelldexRevealOverlay[open]) .shelldex-island-vessel { visibility: hidden; }
+.hatch-scene[data-scene="tide"] {
+  --hatch-ink: #071c36;
+  --hatch-ground: 53%;
+  --isle-width: 455;
+}
+.hatch-scene[data-scene="blossom"] {
+  --hatch-ink: #280e26;
+  --hatch-ground: 50%;
+  --isle-width: 440;
+}
+.hatch-scene[data-scene="rose"] {
+  --hatch-ink: #29091b;
+  --hatch-ground: 54%;
+  --isle-width: 450;
+}
+.hatch-scene[data-scene="rose"] .hatch-sky {
+  background-position: center 8%;
+  filter: blur(.8px) saturate(.78);
+  mask-image: radial-gradient(ellipse 66% 58% at 50% 13%, #000a, #0004 60%, transparent 94%);
+  mix-blend-mode: normal;
+}
+.hatch-scene[data-scene="rose"] .hatch-island {
+  mask-image: none;
+  filter: drop-shadow(0 0 22px #d3234933);
+}
+.hatch-scene[data-scene="stars"] {
+  --hatch-ink: #170f38;
+  --hatch-ground: 53%;
+  --isle-width: 415;
+}
+.hatch-scene[data-scene="sun"] {
+  --hatch-ink: #2b110e;
+  --hatch-ground: 54%;
+  --isle-width: 455;
+}
+.hatch-night, .hatch-sky, .hatch-scene > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hatch-night {
+  background: radial-gradient(ellipse 67% 75% at 50% 38%, var(--hatch-ink) 10%, #060710 100%);
+}
+.hatch-sky {
+  background: var(--hatch-art) center 29% / cover;
+  mask-image: radial-gradient(ellipse 74% 58% at 50% 12%, #000a, #0004 65%, transparent 94%);
+  filter: blur(2px) saturate(.84);
+  mix-blend-mode: screen;
+}
+.hatch-scene[data-scene="blossom"] .hatch-sky {
+  background-position: center 18%;
+  filter: blur(4px);
+}
+.hatch-horizon {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  width: calc(350 * var(--unit));
+  aspect-ratio: 2/3;
+  translate: -50% -50%;
+  background-size: contain;
+  pointer-events: none;
+}
+[data-scene="tide"] .hatch-horizon {
+  background-image: url('../assets/shelldex/still-worlds/depth/tide-whale.webp');
+  translate: -14% -49%;
+  filter: drop-shadow(0 0 16px #b6f5ff55);
+}
+[data-scene="stars"] .hatch-horizon {
+  background-image: url('../assets/shelldex/still-worlds/depth/lunar-moon.webp');
+  width: calc(302 * var(--unit));
+  translate: -72% -55%;
+  filter: drop-shadow(0 0 18px #c9afff88);
+}
+[data-scene="sun"] .hatch-horizon {
+  width: calc(315 * var(--unit));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(#ffcf773b, #fa643209 68%, #fffbbd 70%, transparent 71%);
+  box-shadow: 0 0 42px #ff88484d;
+  mask-image: linear-gradient(black 60%, transparent 68%);
+}
+.hatch-island, .hatch-friend {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  pointer-events: none;
+}
+.hatch-island {
+  margin-top: calc(56 * var(--unit));
+  width: calc(var(--isle-width) * var(--unit));
+  aspect-ratio: 2 / 3;
+  translate: -50% calc(-1 * var(--hatch-ground));
+  transform-origin: 50% var(--hatch-ground);
+  background: center / contain no-repeat;
+  mask-image: linear-gradient(black 60%, transparent 76%);
+}
+.hatch-friend {
+  width: calc(164 * var(--unit));
+  aspect-ratio: 1;
+  translate: -50% -56%;
+}
+.hatch-shadow {
+  position: absolute;
+  width: calc(105 * var(--unit));
+  height: calc(20 * var(--unit));
+  left: 50%;
+  top: calc(34% + 62 * var(--unit));
+  translate: -50% -50%;
+  background: radial-gradient(ellipse, #091410a6, transparent 70%);
+}
+#shelldexRevealOverlay[data-egg="obsidian_rune"] .hatch-friend { width: calc(194 * var(--unit)); }
+#shelldexRevealOverlay[data-egg="midnight_rose"] .hatch-friend {
+  width: calc(233 * var(--unit));
+  translate: -50% -66%;
+}
+.hatch-scene[data-egg="midnight_rose"] .shelldex-reveal-title {
+  font-style: italic;
+  color: #ffe7bd;
+}
+.hatch-friend::before {
+  content: '';
+  position: absolute;
+  inset: -24%;
+  opacity: 0;
+  background: radial-gradient(ellipse closest-side, var(--hatch-light), transparent);
+}
+.hatch-scene:has(#btnHatchGreet:enabled:is(:hover,:focus-visible)) .hatch-friend::before { opacity: .4; }
+.hatch-friend :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 9px #0411235e);
+}
+.hatch-rest { visibility: hidden; }
+.hatch-result[inert] { visibility: hidden; }
+.hatch-caption {
+  position: absolute;
+  top: 63%;
+  width: 100%;
+  padding-inline: 20px;
+}
+.hatch-place {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  color: var(--hatch-light);
+  font-size: clamp(10px, 1.36vh, 13px);
+  font-weight: 560;
+  letter-spacing: .23em;
+  text-transform: uppercase;
+}
+.hatch-place::before, .hatch-place::after {
+  content: '';
+  height: 1px;
+  width: 44px;
+  background: linear-gradient(90deg, transparent, currentColor);
+  opacity: .62;
+}
+.hatch-place::after { rotate: 180deg; }
+.shelldex-reveal-title {
+  margin: 1.12vh 0 .92vh;
+  color: #fffcf4;
+  font: 400 clamp(37px, 7.2vh, 72px)/1.06 Baskerville, 'Times New Roman', serif;
+  letter-spacing: -.028em;
+}
+.hatch-caption #btnHatchGreet {
+  min-height: 0;
+  margin: 1.25vh auto 0;
+  font-family: inherit;
+  font-size: clamp(13px, 1.98vh, 18px);
+  line-height: 1.42;
+  font-weight: 400;
+  color: #ffffffce;
+}
+#btnHatchGreet:disabled { cursor: default; }
+#btnHatchGreet:disabled svg { visibility: hidden; }
+.hatch-actions, .hatch-replays, #shelldexRevealOverlay button:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hatch-actions { margin-top: clamp(17px, 4.1vh, 44px); gap: 10px; }
+#shelldexRevealOverlay button {
+  padding: 0 16px;
+  min-height: 39px;
+  background: transparent;
+  border-radius: 24px;
+  font-size: 13px;
+  font-weight: 550;
+  color: #fffd;
+  gap: 7px;
+  cursor: pointer;
+}
+#shelldexRevealOverlay .hatch-actions button {
+  background: #ffffff10;
+  box-shadow: inset 0 0 0 1px #fff2;
+  padding: 0 20px;
+  min-height: clamp(38px, 5.64vh, 48px);
+}
+#shelldexRevealOverlay #btnRevealInspect {
+  color: #10111c;
+  background: #fffdf5;
+}
+#shelldexRevealOverlay #btnRevealInspect:hover { background: var(--hatch-light); }
+#shelldexRevealOverlay button:not(.hatch-flip):enabled:hover { background: #ffffff21; color: #fff; }
+#btnHatchSound, #btnRevealSkip, #btnRevealContinue, .hatch-replays {
+  position: absolute;
+  top: clamp(12px, 3.4vh, 32px);
+}
+#btnRevealSkip, #btnRevealContinue { right: 2.1vw; }
+#shelldexRevealOverlay #btnHatchSound {
+  right: calc(2.1vw + 112px);
+  padding: 0;
+  width: 39px;
+}
+#btnHatchSound[aria-pressed="true"] .hatch-off,
+#btnHatchSound[aria-pressed="false"] .hatch-on { display: none; }
+#shelldexRevealOverlay #btnHatchSound:disabled { opacity: .55; cursor: default; }
+.hatch-replays {
+  left: 3.2vw;
+  height: 39px;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 510;
+  color: #fffc;
+}
+#shelldexRevealOverlay .hatch-replays button {
+  width: 36px;
+  padding: 0;
+  background: transparent;
+}
+.hatch-replays button:first-child { margin-left: 10px; }
+.hatch-replays button::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--preview) center 30% / cover;
+  opacity: .66;
+}
+.hatch-replays button:is(:hover, [aria-pressed="true"])::before { opacity: 1; }
+.hatch-replays button[aria-pressed="true"]::before { outline: 1px solid #fff; outline-offset: 3px; }
+
+@media (hover: hover) {
+  .hatch-replays:not(:is(:hover, :focus-within)) button:not([aria-pressed="true"])::before {
+    opacity: .38;
+    scale: .68;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hatch-friend::before { transition: opacity .3s ease; }
+  .hatch-sky {
+    scale: 1.035;
+    translate: calc(-14px * var(--look-x, 0)) calc(-8px * var(--look-y, 0));
+    transition: translate .68s ease-out;
+  }
+  .hatch-island {
+    translate: calc(-50% + 7px * var(--look-x, 0)) calc(-1 * var(--hatch-ground) + 3px * var(--look-y, 0));
+    transition: translate .54s ease-out;
+  }
+  .hatch-shadow {
+    translate: calc(-50% + 7px * var(--look-x, 0)) calc(-50% + 3px * var(--look-y, 0));
+    transition: translate .54s ease-out;
+  }
+  .hatch-scene:not(.is-instant)[data-scene="tide"]:has(#btnHatchGreet:enabled) .hatch-horizon {
+    animation: hatch-swim 9s ease-in-out infinite;
+    animation-composition: add;
+  }
+  @keyframes hatch-swim {
+    50% { transform: translate(-2%, -1.4%) rotate(1.5deg); }
+  }
+  #shelldexRevealOverlay button, .hatch-replays button::before {
+    transition: background-color .18s, opacity .18s, scale .26s ease-out;
+  }
+  #shelldexRevealOverlay:not(.is-instant) .hatch-result:not([inert]) :is(.hatch-caption > *, #btnRevealContinue, .hatch-replays) {
+    animation: hatch-arrive .68s var(--lift, ease-out) both;
+    animation-delay: var(--when, 0s);
+  }
+  #shelldexRevealOverlay:not(.is-instant) .hatch-result:not([inert]) .shelldex-reveal-title {
+    animation-name: hatch-name;
+    animation-duration: .92s;
+    --when: .1s;
+  }
+  @keyframes hatch-name {
+    from { opacity: 0; transform: translateY(8px) scale(.96); filter: blur(6px); }
+    65% { opacity: 1; text-shadow: 0 0 24px var(--hatch-light); }
+    to { filter: blur(0); text-shadow: 0 0 44px transparent; }
+  }
+  #btnHatchGreet { --when: .4s; }
+  .hatch-actions, .hatch-replays { --when: .66s; }
+  @keyframes hatch-arrive {
+    from { opacity: 0; transform: translateY(9px); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #shelldexRevealOverlay #btnHatchSound { display: none; }
+  .hatch-friend :is(canvas, img:not(.hatch-rest)) { visibility: hidden; }
+  .hatch-rest { visibility: visible; }
+}
+
+/* The island is the landing beat. The collectible then comes forward over
+   the same sky, with the live greeting inside its illustrated frame. */
+#shelldexRevealOverlay.has-card > :is(.hatch-island,.hatch-shadow,.hatch-horizon,canvas) {
+  opacity: 0 !important;
+}
+#shelldexRevealOverlay.has-card > .hatch-sky { filter: brightness(.68) blur(2px); }
+.hatch-result { --print-width: min(44.5vh, 50vw, 450px); }
+/* Keep the hit area steady through pans, turns and edge-on frames. */
+#shelldexRevealOverlay .hatch-flip {
+  position: absolute;
+  top: 41.5%;
+  left: 50%;
+  translate: -50% -50%;
+  width: var(--print-width);
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  border-radius: 5.5% / 3.67%;
+  overflow: visible;
+  touch-action: manipulation;
+}
+.hatch-flip::before { content: ''; position: absolute; inset: -2% -5%; }
+.hatch-print, .hatch-turn, .hatch-back {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.hatch-print {
+  --dx: 0;
+  --dy: 0;
+  container-type: inline-size;
+  perspective: 1250px;
+}
+.hatch-turn {
+  transform-style: preserve-3d;
+  box-shadow: 0 22px 60px #0007, 0 0 55px color-mix(in srgb, var(--hatch-light) 18%, transparent);
+}
+.hatch-turn > * { backface-visibility: hidden; }
+.hatch-turn > .dex-print { transform: translateZ(.5px); }
+.hatch-flip[aria-pressed="true"] .hatch-turn { transform: rotateY(180deg); }
+.hatch-back {
+  transform: rotateY(180deg) translateZ(.5px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqw;
+  padding: 9cqw 7cqw;
+  background: linear-gradient(#090a2399,#070919f5 70%), var(--hatch-art) center / cover;
+  color: #fffaf1;
+  box-shadow: inset 0 0 0 1px #fff6, inset 0 0 0 5px #fff1;
+  text-wrap: balance;
+  font-weight: 400;
+}
+.hatch-edition, .hatch-subtitle { font-size: max(10px, 3.3cqw); text-transform: uppercase; letter-spacing: .16em; }
+.hatch-emblem {
+  margin: auto 0 3cqw;
+  width: 38cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--scene) center 27% / cover;
+  box-shadow: 0 0 0 1px #fff9, 0 0 0 5px #fff1, 0 8px 18px #0004;
+}
+.hatch-back-name { font: 400 10cqw/1 Baskerville, Georgia, serif; }
+.hatch-subtitle { color: var(--hatch-light); }
+.hatch-story { margin-top: 3cqw; font: italic max(12px, 4.8cqw)/1.4 Georgia, serif; }
+.hatch-turn-hint { display: flex; align-items: center; gap: 6px; margin-top: auto; color: #fffc; font-size: max(11px, 3.6cqw); }
+.hatch-print .dex-print::after {
+  box-shadow: inset 0 0 0 1px #fff7, inset 0 0 0 5px #fff1;
+}
+/* Keep the character's feet on the illustration as the camera moves. */
+.hatch-print [data-motion] :is(.dex-sky, .dex-space) {
+  transform-origin: 50% var(--floor);
+  scale: 1.07;
+}
+#shelldexRevealOverlay .hatch-print .dex-card-sprite-box { width: 51%; }
+.hatch-print .dex-card-num { display: block; color: #fff; text-shadow: 0 1px 5px #0008; }
+#shelldexRevealOverlay.has-card .hatch-print .hatch-friend {
+  position: absolute;
+  inset: 0;
+  translate: none;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border-radius: 18%;
+}
+#shelldexRevealOverlay .hatch-print .hatch-friend :is(img,canvas) { translate: none; }
+.hatch-result .hatch-caption { top: calc(41.5% + var(--print-width) * .75 + 3.6vh); }
+.hatch-result .hatch-place { font-size: clamp(10px,1.4vh,14px); }
+.hatch-result .hatch-actions { margin-top: clamp(10px,2.35vh,27px); }
+/* The visible title is typeset on the print itself. */
+.hatch-scene .shelldex-reveal-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .has-card .hatch-turn { transition: transform .46s cubic-bezier(.25,.08,.2,1); }
+  #shelldexRevealOverlay.has-card:not(.is-instant) > :is(.hatch-island,.hatch-shadow,.hatch-horizon,canvas) {
+    transition: opacity .5s ease-in-out;
+  }
+  #shelldexRevealOverlay.has-card:not(.is-instant) > .hatch-sky { transition: filter .65s ease-out; }
+  #shelldexRevealOverlay.has-card:not(.is-instant) .hatch-print {
+    --arrival: .78s;
+    --pan: 3.6s ease-in-out var(--arrival) infinite;
+    --right: perspective(1050px) translateX(4%) rotateY(10deg) rotateX(-1.6deg);
+    animation: hatch-print-arrive var(--arrival) cubic-bezier(.32,0,.21,1),
+               hatch-print-pan var(--pan);
+  }
+  /* Fade the frame and illustration in around the still-performing sprite. */
+  #shelldexRevealOverlay.has-card:not(.is-instant) .hatch-print :is(.dex-print, .hatch-turn) {
+    animation: hatch-paper .45s ease-out;
+  }
+  #shelldexRevealOverlay.has-card:not(.is-instant) .hatch-print :is(.dex-sky,.dex-card-foot,.dex-card-num) {
+    animation: hatch-develop .45s ease-out;
+  }
+  #shelldexRevealOverlay.has-card:not(.is-instant) .hatch-print .dex-print::after {
+    background: linear-gradient(115deg, transparent 39%, #fff2 48%, #fff5 50%, #fff1 52%, transparent 61%) 0 0 / 300% 100%;
+    animation: hatch-glint .68s ease-in-out .12s both;
+  }
+  #shelldexRevealOverlay.has-card:not(.is-instant) .hatch-print [data-motion] :is(.dex-sky, .dex-space) {
+    animation: hatch-camera var(--pan);
+  }
+  #shelldexRevealOverlay.has-card:not(.is-instant) .hatch-print [data-motion] .dex-sky {
+    animation: hatch-develop .45s ease-out, hatch-camera var(--pan);
+  }
+  @keyframes hatch-paper { from { background-color: transparent; box-shadow: none; } }
+  @keyframes hatch-develop { from { opacity: 0; } }
+  @keyframes hatch-glint {
+    from { background-position: 100% 0; opacity: 0; }
+    28% { opacity: 1; }
+    to { background-position: 0 0; opacity: 1; }
+  }
+  @keyframes hatch-print-arrive {
+    from { transform: translateY(var(--arrival-y)) scale(var(--arrival-scale)); }
+    38% { transform: perspective(1050px) translateX(-2%) rotateY(-13deg) rotateX(3deg) scale(.96); }
+    to { transform: var(--right); }
+  }
+  @keyframes hatch-print-pan {
+    0%, 100% { transform: var(--right); }
+    50% { transform: perspective(1050px) translateX(-4%) rotateY(-10deg) rotateX(1.6deg); }
+  }
+  @keyframes hatch-camera {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(2.5cqw, -.8cqw) scale(1.035); }
+  }
+}
+@media (max-width: 1060px) {
+  /* Reserve space above the card for the replay strip in narrow windows. */
+  .hatch-result { --print-width: min(44.5vh, 50vw, calc(50vh - 60px), 450px); }
+}
+@media (max-height: 585px) {
+  .hatch-result .hatch-place { display: none; }
+}

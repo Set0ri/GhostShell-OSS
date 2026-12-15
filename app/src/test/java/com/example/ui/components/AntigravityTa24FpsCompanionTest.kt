@@ -178,10 +178,10 @@ class AntigravityTa24FpsCompanionTest {
     }
 
     @Test
-    fun assetsOnDisk_containAll816Frames34FullStripsAnd102ThirdStripsAndDecodeCleanly() {
+    fun assetsOnDisk_decodeAll34FullStripsAnd48ShimeFrames() {
         val assetDir = listOf(
-            File("../assets/characters/antigravity_ta_24fps"),
-            File("assets/characters/antigravity_ta_24fps")
+            File("../assets/characters/cyber_ta"),
+            File("assets/characters/cyber_ta")
         ).firstOrNull { it.exists() }
         assertNotNull("Antigravity Cyber TA Android asset directory must exist on disk", assetDir)
 
@@ -194,6 +194,7 @@ class AntigravityTa24FpsCompanionTest {
         for (i in 1..48) {
             val shime = File(assetDir, "shime$i.png")
             assertTrue("Missing shime$i.png", shime.exists() && shime.length() > 200L)
+            assertNotNull("Cannot decode $shime", ImageIO.read(shime))
         }
 
         for (actDef in CompanionActionRegistry.getActionsForShell("antigravity_ta_24fps_shimeji")) {
@@ -203,6 +204,7 @@ class AntigravityTa24FpsCompanionTest {
             assertNotNull(decodedFull)
             assertEquals(6144, decodedFull.width)
             assertEquals(256, decodedFull.height)
+            assertVisibleCells(decodedFull, actDef.key)
         }
     }
 

@@ -34,6 +34,7 @@ class ImagePickerHelperActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) return
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
         try {

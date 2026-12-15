@@ -1,0 +1,295 @@
+/* Only the card tilts in 3D. Keep its contents in a stable paint order.
+   Project each layer onto the face using the same 200cqw camera distance.
+   Moving the eye by d shifts the texture by d * z / (200 - z). */
+.dex-space { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #dexDetailHabitat .dex-space {
+    --eye-x: calc(var(--dx) * var(--travel, 27) * 1cqw);
+    --eye-y: calc(var(--dy) * 19.5cqw);
+  }
+  #dexDetailHabitat :is(.dex-plane, .dex-land, .dex-card-sprite-box, .dex-dust) {
+    --projection: calc(var(--z) / (200 - var(--z)));
+    z-index: var(--z);
+    transform: translate(calc(var(--projection) * var(--eye-x)), calc(var(--projection) * var(--eye-y)));
+  }
+  .dex-land { --z: var(--rock-z, 2); }
+  .dex-card-sprite-box { --z: calc(var(--rock-z, 2) + 4); }
+  .dex-dust { --z: 22; }
+  .dex-plane {
+    position: absolute;
+    inset: 0;
+    background: var(--texture) center / cover no-repeat;
+  }
+  #dexDetailHabitat [data-motion] .dex-float {
+    animation: dex-levitate var(--period, 6.5s) ease-in-out infinite alternate;
+  }
+  @keyframes dex-levitate {
+    from { translate: 0 var(--float-height, .38cqw); }
+    to { translate: 0 calc(-1 * var(--float-height, .38cqw)); }
+  }
+
+  /* Single cutouts stay close to the original silhouette. Defocus the
+     duplicate edge behind it, leaving the horizon and the landing sharp. */
+  #dexDetailHabitat [data-motion]:not(.has-depth) .dex-sky {
+    filter: blur(.29cqw);
+    transform: translate(calc(-.35cqw * var(--dx)), calc(-.32cqw * var(--dy)));
+  }
+  #dexDetailHabitat [data-motion]:not(.has-depth) .dex-sky::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--scene) center / cover;
+    filter: blur(1cqw);
+    mask-image: linear-gradient(black, transparent 28%, transparent 42%, black 52%, black 70%, transparent 89%);
+  }
+  #dexDetailHabitat [data-motion] .dex-land {
+    display: block;
+    transform-origin: 50% 56%;
+    scale: 1.025;
+  }
+
+  /* Different materials carry different weight. Dense architectural scenes
+     have a fixed floor. Air and water have a longer, wider stroke. */
+  :is([data-motion="prism"], [data-motion="storm"], [data-motion="rain"]) {
+    --travel: 19;
+    --rock-z: 1;
+    --float-height: .12cqw;
+    --period: 5s;
+  }
+  :is([data-motion="halo"], [data-motion="stars"], [data-motion="aurora"]) {
+    --float-height: .55cqw;
+    --travel: 32;
+    --period: 8s;
+  }
+  :is([data-motion="falls"], [data-motion="water"], [data-motion="bubble"]) {
+    --float-height: .58cqw;
+    --period: 4.2s;
+  }
+  :is([data-motion="petal"], [data-motion="wind"], [data-motion="firefly"]) {
+    --travel: 34;
+    --period: 5.4s;
+  }
+  :is([data-motion="ember"], [data-motion="steam"]) {
+    --period: 3.8s;
+    --float-height: .26cqw;
+  }
+  #dexDetailHabitat [data-motion="prism"] .dex-float { animation: none; }
+
+  /* Once the clean plate is ready, the old composite leaves the scene. */
+  #dexDetailHabitat .has-depth .dex-sky { display: none; }
+  #dexDetailHabitat .has-depth .dex-land { scale: 1; inset: 0; }
+  .has-depth {
+    --rock-z: 4;
+    --float-height: 1.05cqw;
+  }
+  .dex-plane[data-plane="sky"] {
+    --z: -40;
+    inset: -6.5%;
+    filter: blur(.32cqw);
+  }
+  .dex-plane[data-plane="sky"]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: inherit;
+    filter: blur(.88cqw);
+    mask-image: linear-gradient(black, transparent 28%, transparent 54%, black 80%);
+  }
+
+  /* Moon Garden. The two feet of each arcade move with the stone. The
+     hanging racemes swing just in front of the rim, pivoting at the stem. */
+  #dexDetailHabitat .has-depth[data-art="lunar"] {
+    --period: 7s;
+    --float-height: .7cqw;
+  }
+  #dexDetailHabitat .has-depth[data-art="lunar"] .dex-float { inset: -2.2% 0 2.2%; }
+  [data-plane="moon"] {
+    --z: -17;
+    filter: drop-shadow(0 0 3cqw #d2beffb0);
+    animation: dex-moon 9s ease-in-out infinite alternate;
+  }
+  @keyframes dex-moon {
+    from { translate: 0 .8cqw; }
+    to { translate: 1.5cqw 2.5cqw; }
+  }
+  [data-plane="colonnade"] {
+    --z: 5;
+    transform-origin: 50% 53%;
+    scale: .92;
+    translate: 0 .75%;
+  }
+  [data-plane="wisteria"] {
+    --z: 13;
+    transform-origin: 50% 56%;
+    scale: .96;
+    animation: dex-sway 5.5s ease-in-out infinite alternate;
+  }
+  @keyframes dex-sway {
+    from { rotate: -1deg; }
+    to { rotate: 1deg; }
+  }
+  #dexDetailHabitat .has-depth[data-art="lunar"] .dex-land::before {
+    background: radial-gradient(ellipse 29% 7% at var(--shine) 54%, #fff7f9, transparent);
+    opacity: .75;
+  }
+
+  /* Whale Crossing. The whale swims through the middle distance. Wisps
+     pass in front of the lower cliff, separate from the falling water. */
+  #dexDetailHabitat .has-depth[data-art="tide"] { --period: 4.6s; }
+  #dexDetailHabitat .has-depth[data-art="tide"]::after {
+    background: linear-gradient(transparent 72%, #00204678);
+  }
+  [data-plane="whale"] {
+    --z: -14;
+    filter: drop-shadow(0 0 1.9cqw #f0fdffe3);
+    animation: dex-swim 9s ease-in-out infinite alternate;
+  }
+  @keyframes dex-swim {
+    from { translate: 1.25cqw 1.3cqw; rotate: .55deg; }
+    to { translate: -2.4cqw -.7cqw; rotate: -.65deg; }
+  }
+  [data-plane="whale"]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 40%, #fff8 50%, transparent 60%);
+    background-size: 250% 100%;
+    mask: var(--texture) center / cover;
+    animation: dex-glitter 8s ease-in-out infinite;
+  }
+  @keyframes dex-glitter {
+    0%, 24% { background-position: 100% 0; }
+    80%, 100% { background-position: 0 0; }
+  }
+  [data-plane="mist"] {
+    --z: 24;
+    inset: -5%;
+    filter: blur(.34cqw);
+    animation: dex-mist 7.3s ease-in-out infinite alternate;
+  }
+  @keyframes dex-mist {
+    from { translate: -2cqw -.75cqw; opacity: .45; }
+    to { translate: 2cqw 1cqw; opacity: .94; }
+  }
+  #dexDetailHabitat :is([data-art="tide"], [data-art="void"]) img {
+    animation: dex-hover 2.7s ease-in-out infinite alternate;
+  }
+  @keyframes dex-hover { to { transform: translateY(-4%); } }
+
+  /* A cut-paper horizon. Reuse the exact pigment and paper of the print. */
+  #dexDetailHabitat [data-art="ink"] {
+    --travel: 32;
+    --rock-z: 6;
+    --float-height: .25cqw;
+  }
+  #dexDetailHabitat .has-depth[data-art="ink"] .dex-land { inset: -2.2%; }
+  [data-art="ink"] [data-plane="sky"] { filter: none; }
+  [data-plane="sun"] {
+    --z: -24;
+    clip-path: ellipse(10.85% 7.34% at 82.7% 11.92%);
+  }
+  /* Keep the outer gold leaf from the print, separate from the obsidian. */
+  #dexDetailHabitat .has-depth[data-art="void"] {
+    --travel: 33;
+    --rock-z: 6;
+    --period: 8s;
+    --float-height: .62cqw;
+    background: black;
+  }
+  [data-plane="ring"] {
+    --z: -19;
+    mask-image: linear-gradient(black 48%, transparent 53.5%);
+  }
+  [data-plane="ring"]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(112deg, transparent 41%, #ffebb1 51%, transparent 61%);
+    background-size: 220% 100%;
+    mask: var(--texture) center / cover;
+    mask-mode: luminance;
+    animation: dex-gold 10s ease-in-out infinite alternate;
+  }
+  @keyframes dex-gold {
+    from { background-position: 96% 0; opacity: .5; }
+    to { background-position: 4% 0; opacity: 1; }
+  }
+
+  /* A hot foreground brushstroke, then the rock, then the smokier cone. */
+  #dexDetailHabitat [data-art="fire"] { --float-height: .48cqw; --travel: 24; }
+  [data-plane="arc"] {
+    --z: 20;
+    inset: -4%;
+    transform-origin: 20% 53%;
+    animation: dex-flare 4.25s ease-in-out infinite alternate;
+  }
+  @keyframes dex-flare {
+    from { rotate: -1.4deg; filter: brightness(.92); }
+    to { rotate: 1.4deg; filter: brightness(1.13); }
+  }
+  [data-art="fire"] [data-plane="sky"]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 23% 15% at 64% 29%, #ffef8f, #ff622599 46%, transparent);
+    mix-blend-mode: screen;
+    animation: dex-flame 2.15s ease-in-out infinite alternate;
+  }
+
+  /* Mosslight. The canopy is close to the viewer, the falls are behind
+     the clearing. A drop forms under the illuminated leaf and lets go. */
+  [data-plane="leaves"] {
+    --z: 25;
+    inset: -6%;
+    transform-origin: 35% 0;
+    animation: dex-sway 4s ease-in-out infinite alternate;
+  }
+  [data-plane="leaves"]::after {
+    content: '';
+    position: absolute;
+    left: 28.8%;
+    top: 28.3%;
+    width: 1.4cqw;
+    height: 2cqw;
+    border-radius: 70% 30% 68% 32% / 65% 32% 68% 35%;
+    background: radial-gradient(at 24% 25%, white, #c5ffff80 40%, #60cfec55 60%, white);
+    animation: dex-drip 5.6s ease-in infinite;
+  }
+  @keyframes dex-drip {
+    0%, 35% { opacity: 0; scale: 0; }
+    73% { opacity: 1; scale: 1; translate: none; }
+    85%, 100% { opacity: 0; scale: .65 1.3; translate: 0 21cqw; }
+  }
+  /* The first frame and the decoded diorama must agree on the landing
+     bounds, including while the original canvas is moving onto the card. */
+  #dexDetailHabitat [data-art="ghostshell"] {
+    --travel: 25;
+    --float-height: .72cqw;
+    --period: 6.75s;
+  }
+  [data-art="ghostshell"] [data-plane="sky"] {
+    inset: -1.7% -4.8% -8%;
+    filter: blur(.21cqw);
+    --z: -31;
+  }
+  [data-art="ghostshell"] [data-plane="sky"]::before { display: none; }
+  #dexDetailHabitat [data-art="ghostshell"] .dex-land { inset: -1.6%; scale: 1; }
+
+  /* Keep the crescent and the marble in separate focal planes. */
+  [data-art="midnight_rose"] [data-plane="sky"] {
+    --z: -28;
+    inset: -3.8%;
+    filter: blur(.13cqw);
+  }
+  [data-art="midnight_rose"] [data-plane="sky"]::before { display: none; }
+  #dexDetailHabitat [data-art="midnight_rose"] .dex-land { inset: 0; scale: 1; }
+  #dexDetailHabitat [data-art="midnight_rose"] {
+    --float-height: .52cqw;
+    --period: 7.2s;
+  }
+
+  #dexDetails.is-flipped #dexDetailHabitat .dex-space *,
+  #dexDetails.is-flipped #dexDetailHabitat .dex-space ::before,
+  #dexDetails.is-flipped #dexDetailHabitat .dex-space ::after { animation-play-state: paused; }
+}

@@ -4,6 +4,7 @@
 //! in-process Android JNI (`Java_com_ghostnshell_NativeEngine_nativeExecuteRpc`),
 //! decomposed into focused domain modules with strongly-typed JSON-RPC error envelopes.
 
+mod action_motion;
 pub mod assets;
 pub mod persistence;
 pub mod rpc_ai_budget;
@@ -78,6 +79,7 @@ pub struct HostRuntime {
     pub agy_controller_enabled: bool,
     pub onboarding_completed: bool,
     pub selected_models: HashMap<String, String>,
+    pub preferred_provider: Option<String>,
     pub ring_consumer_cursor: u64,
     pub last_pointer_sample: HashMap<u32, (f32, f32, Instant)>,
     pub conversation_turns: HashMap<u32, u32>,
@@ -142,11 +144,11 @@ impl RpcErrorCode {
 }
 
 pub fn rpc_ok(id: Value, result: Value) -> Value {
-    json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "result": result
-    })
+    // Move the result into its envelope. json! would serialize the entire
+    // already-built Value tree again, including every actor and neighbor.
+    let mut reply = json!({"jsonrpc": "2.0", "id": id});
+    reply["result"] = result;
+    reply
 }
 
 pub fn rpc_typed_err(id: Value, code: RpcErrorCode, message: impl Into<String>) -> Value {
@@ -348,6 +350,7 @@ impl HostRuntime {
             custom_perf: CustomPerfExtras::default(),
             agy_controller_enabled: true,
             onboarding_completed: false,
+            preferred_provider: None,
             selected_models: HashMap::from([
                 ("gemini".to_string(), "gemini-2.5-flash".to_string()),
                 ("claude".to_string(), "claude-3-5-sonnet".to_string()),

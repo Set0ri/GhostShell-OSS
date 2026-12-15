@@ -3,6 +3,8 @@
  * 35/37-Action Shimeji XML Bench & Procedural Vector Rig (`shimeji_catalog.js`)
  */
 
+import { drawKeyframes } from './rig_keyframes.js';
+
 export const LIQUID_THEMES = [
   { id: 'google_light', label: 'Alabaster Light', swatch: '#1a73e8' },
   { id: 'obsidian', label: 'Obsidian', swatch: '#818cf8' },
@@ -320,7 +322,7 @@ export const SWARM_PRESETS = Object.freeze([
   {
     id: 'cyber_sensei_trio',
     label: 'Cyber Sensei Trio',
-    desc: 'Antigravity TA + Astral Witch + Viper',
+    desc: 'Antigravity TA + Astral Witch + Hina',
     shells: ['antigravity_ta_24fps', 'antigravity_witch_24fps', 'viper'],
   },
   {
@@ -658,8 +660,13 @@ export function renderProceduralVectorRig(canvas, shellId, actionKey, elapsedSec
     return;
   }
 
+  if (rigManifest?.keyframes && drawKeyframes(ctx, rigManifest, actionKey, elapsedSec, w, h)) {
+    ctx.restore();
+    return;
+  }
+
   if (rigManifest && Array.isArray(rigManifest.bones) && rigManifest.bones.length > 0) {
-    const scale = Math.min(w, h) / Math.max(64, Number(rigManifest.canvas_size?.[0] || 128));
+    const scale = Math.min(w, h) / Math.max(64, Number(rigManifest.canvas_size?.[0] || rigManifest.canvas_size || 128));
     ctx.save();
     ctx.translate(w * 0.5, h * 0.82 + bob * 0.5);
     ctx.scale(scale, scale);
@@ -669,7 +676,9 @@ export function renderProceduralVectorRig(canvas, shellId, actionKey, elapsedSec
         ? worldTransforms.get(bone.parent)
         : { x: 0, y: 0, rot: 0 };
       const nameLower = String(bone.name || '').toLowerCase();
-      let animRot = Number(bone.rest_rotation_deg || 0) * (Math.PI / 180);
+      const angle = bone.base_angle_deg == null ? bone.rest_rotation_deg || 0
+        : bone.base_angle_deg + (bone.parent ? 0 : 90);
+      let animRot = Number(angle) * (Math.PI / 180);
       if (nameLower.includes('leg_l') || nameLower.includes('arm_r')) animRot += swing * 0.035;
       else if (nameLower.includes('leg_r') || nameLower.includes('arm_l')) animRot -= swing * 0.035;
       const bx = parentTf.x + Number(bone.pivot?.[0] || 0);

@@ -1,6 +1,5 @@
 //! View 7 (`engine.*`, `ui.*`), Companion Snapshot Serialization & `< 5.0px` Click-vs-Drag State Machine.
 
-use std::collections::HashMap;
 use std::time::Instant;
 
 use serde_json::{json, Value};
@@ -45,25 +44,30 @@ impl HostRuntime {
     }
 
     pub fn serialize_companions(&self, now_secs: f64) -> Vec<Value> {
+        self.companion_rows(now_secs, true)
+    }
+
+    fn companion_rows(&self, now_secs: f64, include_neighbors: bool) -> Vec<Value> {
         let mut perception = FoveatedPerceptionSystem::new();
         let global_lighting = self.is_global_lighting_enabled();
         let local_grid;
-        let grid_ref: &ghostnshell_spatial::SpatialHashGrid = if self.engine.spatial_grid_dirty {
-            let mut g = ghostnshell_spatial::SpatialHashGrid::new(160.0);
-            for snap in &self.engine.companions {
-                g.insert(ghostnshell_spatial::SpatialEntity {
-                    id: snap.companion_id,
-                    x: snap.x,
-                    y: snap.y,
-                    radius: 32.0,
-                    is_companion: true,
-                });
-            }
-            local_grid = g;
-            &local_grid
-        } else {
-            &self.engine.spatial_grid
-        };
+        let grid_ref: &ghostnshell_spatial::SpatialHashGrid =
+            if include_neighbors && self.engine.spatial_grid_dirty {
+                let mut g = ghostnshell_spatial::SpatialHashGrid::new(160.0);
+                for snap in &self.engine.companions {
+                    g.insert(ghostnshell_spatial::SpatialEntity {
+                        id: snap.companion_id,
+                        x: snap.x,
+                        y: snap.y,
+                        radius: 32.0,
+                        is_companion: true,
+                    });
+                }
+                local_grid = g;
+                &local_grid
+            } else {
+                &self.engine.spatial_grid
+            };
         self.engine
             .companions
             .iter()
@@ -90,35 +94,6 @@ impl HostRuntime {
                     .get(&id)
                     .map(|ig| ig.pace_multiplier)
                     .unwrap_or(self.engine.settings_store.cascade.pace_multiplier);
-                let neighbors = perception.scan_neighbors(grid_ref, id, snap.x, snap.y);
-                let mut tier_map: HashMap<&'static str, Vec<Value>> = HashMap::from([
-                    ("contact", Vec::new()),
-                    ("near", Vec::new()),
-                    ("social", Vec::new()),
-                    ("peripheral", Vec::new()),
-                ]);
-                for n in neighbors.into_iter().filter(|n| n.is_companion) {
-                    let n_shell = self
-                        .companion_shells
-                        .get(&n.companion_id)
-                        .or_else(|| self.engine.companion_shell_ids.get(&n.companion_id))
-                        .cloned()
-                        .unwrap_or_else(|| format!("shell_{}", n.companion_id));
-                    let key = match n.tier {
-                        SwarmFoveatedTier::Contact => "contact",
-                        SwarmFoveatedTier::Near => "near",
-                        SwarmFoveatedTier::Social => "social",
-                        SwarmFoveatedTier::Peripheral => "peripheral",
-                    };
-                    if let Some(vec) = tier_map.get_mut(key) {
-                        vec.push(json!({
-                            "id": n.companion_id,
-                            "shell_id": n_shell,
-                            "distance": (n.distance * 100.0).round() / 100.0
-                        }));
-                    }
-                }
-
                 let dnd = self.engine.settings_store.cascade.do_not_disturb;
                 let hide_bubble = self
                     .engine
@@ -230,7 +205,7 @@ impl HostRuntime {
                     .unwrap_or_else(|| "#818CF8".to_string());
                 let action_str = active_action.clone().unwrap_or_else(|| "Stand".to_string());
 
-                json!({
+                let mut row = json!({
                     "id": id,
                     "companion_id": id,
                     "shell_id": shell_id,
@@ -281,11 +256,71 @@ impl HostRuntime {
                     "action": action_str,
                     "current_frame": snap.current_frame,
                     "total_frames": snap.total_frames,
-                    "foveated_neighbors": tier_map,
                     "raw_bytes_len": std::mem::size_of_val(snap),
-                })
+                });
+                if let Some(surface) = self.engine.surface_id(id) {
+                    row["surface_id"] = json!(surface);
+                }
+                if include_neighbors {
+                    let neighbors = perception.scan_neighbors(grid_ref, id, snap.x, snap.y);
+                    let mut tiers =
+                        json!({"contact": [], "near": [], "social": [], "peripheral": []});
+                    for n in neighbors.into_iter().filter(|n| n.is_companion) {
+                        let shell = self
+                            .companion_shells
+                            .get(&n.companion_id)
+                            .or_else(|| self.engine.companion_shell_ids.get(&n.companion_id))
+                            .cloned()
+                            .unwrap_or_else(|| format!("shell_{}", n.companion_id));
+                        let key = match n.tier {
+                            SwarmFoveatedTier::Contact => "contact",
+                            SwarmFoveatedTier::Near => "near",
+                            SwarmFoveatedTier::Social => "social",
+                            SwarmFoveatedTier::Peripheral => "peripheral",
+                        };
+                        if let Some(tier) = tiers[key].as_array_mut() {
+                            tier.push(json!({
+                                "id": n.companion_id, "shell_id": shell,
+                                "distance": (n.distance * 100.0).round() / 100.0
+                            }));
+                        }
+                    }
+                    row["foveated_neighbors"] = tiers;
+                }
+                row
             })
             .collect()
+    }
+
+    fn include_neighbors(params: &Value) -> bool {
+        // Only the stage has no proximity inspector. Other callers, including
+        // Swarm Studio, keep the existing response unless they explicitly opt in.
+        params.get("view").and_then(Value::as_str) != Some("stage_v1")
+    }
+
+    fn frame_result(&self, now_secs: f64, include_neighbors: bool, mut result: Value) -> Value {
+        result["companions"] = Value::Array(self.companion_rows(now_secs, include_neighbors));
+        result["items"] = Value::Array(
+            self.engine
+                .items
+                .iter()
+                .filter(|it| it.state != ItemState::Claimed)
+                .map(|it| {
+                    json!({
+                        "id": it.id,
+                        "item_type": match it.item_type {
+                            ItemType::Coin => "coin",
+                            ItemType::Meat => "meat",
+                            ItemType::Food => "food",
+                        },
+                        "x": it.x,
+                        "y": it.y,
+                        "contested": it.state == ItemState::Contested,
+                    })
+                })
+                .collect(),
+        );
+        result
     }
 
     pub(crate) fn spawn_item_from_params(&mut self, id: Value, params: &Value) -> Value {
@@ -423,83 +458,42 @@ impl HostRuntime {
 
                 let hooks = rt.engine.drain_hook_events();
                 rt.advance_bubble_cadence(now_secs);
-                let companions = rt.serialize_companions(now_secs);
-                let items: Vec<Value> = rt
-                    .engine
-                    .items
-                    .iter()
-                    .filter(|it| it.state != ItemState::Claimed)
-                    .map(|it| {
-                        json!({
-                            "id": it.id,
-                            "item_type": match it.item_type {
-                                ItemType::Coin => "coin",
-                                ItemType::Meat => "meat",
-                                ItemType::Food => "food",
-                            },
-                            "x": it.x,
-                            "y": it.y,
-                            "contested": it.state == ItemState::Contested,
-                        })
-                    })
-                    .collect();
-
                 let bboxes_enabled = rt.engine.telemetry_lab.bounding_boxes.read().any_enabled();
                 let lighting_on = rt.is_global_lighting_enabled();
                 let casc = &rt.engine.settings_store.cascade;
                 rpc_ok(
                     id,
-                    json!({
-                        "tick_ms": (tick_ms * 1000.0).round() / 1000.0,
-                        "elapsed_seconds": rt.engine.elapsed_seconds,
-                        "companions": companions,
-                        "items": items,
-                        "hooks": hooks,
-                        "bounding_boxes_enabled": bboxes_enabled,
-                        "target_fps": rt.engine.performance_mode.target_fps(),
-                        "physics_hz": rt.engine.performance_mode.physics_hz(),
-                        "lighting_enabled": lighting_on,
-                        "performance_mode": rt.performance_mode_map(),
-                        "theme": casc.theme_id,
-                        "hover_modal_enabled": casc.hover_modal_enabled,
-                        "do_not_disturb": casc.do_not_disturb,
-                        "primary_size_scale": casc.primary_size_scale,
-                        "secondary_size_scale": casc.secondary_size_scale,
-                        "per_shell_lighting_overrides": casc.per_shell_lighting_overrides,
-                        "snapshot_buffer_bytes": rt.engine.get_snapshot_buffer_len(),
-                    }),
+                    rt.frame_result(
+                        now_secs,
+                        Self::include_neighbors(params),
+                        json!({
+                            "tick_ms": (tick_ms * 1000.0).round() / 1000.0,
+                            "elapsed_seconds": rt.engine.elapsed_seconds,
+                            "hooks": hooks,
+                            "bounding_boxes_enabled": bboxes_enabled,
+                            "target_fps": rt.engine.performance_mode.target_fps(),
+                            "physics_hz": rt.engine.performance_mode.physics_hz(),
+                            "lighting_enabled": lighting_on,
+                            "performance_mode": rt.performance_mode_map(),
+                            "theme": casc.theme_id,
+                            "hover_modal_enabled": casc.hover_modal_enabled,
+                            "do_not_disturb": casc.do_not_disturb,
+                            "primary_size_scale": casc.primary_size_scale,
+                            "secondary_size_scale": casc.secondary_size_scale,
+                            "per_shell_lighting_overrides": casc.per_shell_lighting_overrides,
+                            "snapshot_buffer_bytes": rt.engine.get_snapshot_buffer_len(),
+                        }),
+                    ),
                 )
             }
 
             "engine.get_world_state" => {
                 rt.advance_bubble_cadence(now_secs);
-                let companions = rt.serialize_companions(now_secs);
-                let items: Vec<Value> = rt
-                    .engine
-                    .items
-                    .iter()
-                    .filter(|it| it.state != ItemState::Claimed)
-                    .map(|it| {
-                        json!({
-                            "id": it.id,
-                            "item_type": match it.item_type {
-                                ItemType::Coin => "coin",
-                                ItemType::Meat => "meat",
-                                ItemType::Food => "food",
-                            },
-                            "x": it.x,
-                            "y": it.y,
-                            "contested": it.state == ItemState::Contested,
-                        })
-                    })
-                    .collect();
                 let lighting_on = rt.is_global_lighting_enabled();
                 let casc = &rt.engine.settings_store.cascade;
                 rpc_ok(
                     id,
-                    json!({
-                        "companions": companions,
-                        "items": items,
+                    rt.frame_result(now_secs, true, json!({
                         "bounding_boxes_enabled": rt.engine.telemetry_lab.bounding_boxes.read().any_enabled(),
                         "target_fps": rt.engine.performance_mode.target_fps(),
                         "physics_hz": rt.engine.performance_mode.physics_hz(),
@@ -508,7 +502,7 @@ impl HostRuntime {
                         "theme": casc.theme_id,
                         "hover_modal_enabled": casc.hover_modal_enabled,
                         "do_not_disturb": casc.do_not_disturb,
-                        "count": companions.len(),
+                        "count": rt.engine.companions.len(),
                         "hd2d_stage_preset": casc.hd2d_stage_preset,
                         "per_shell_lighting_overrides": casc.per_shell_lighting_overrides,
                         "primary_size_scale": casc.primary_size_scale,
@@ -516,32 +510,12 @@ impl HostRuntime {
                         "vision_mode": casc.vision_mode,
                         "vision_hz": casc.vision_hz,
                         "local_sandbox_capture": casc.local_sandbox_capture,
-                    }),
+                    })),
                 )
             }
 
             "engine.get_snapshots" => {
                 rt.advance_bubble_cadence(now_secs);
-                let companions = rt.serialize_companions(now_secs);
-                let items: Vec<Value> = rt
-                    .engine
-                    .items
-                    .iter()
-                    .filter(|it| it.state != ItemState::Claimed)
-                    .map(|it| {
-                        json!({
-                            "id": it.id,
-                            "item_type": match it.item_type {
-                                ItemType::Coin => "coin",
-                                ItemType::Meat => "meat",
-                                ItemType::Food => "food",
-                            },
-                            "x": it.x,
-                            "y": it.y,
-                            "contested": it.state == ItemState::Contested,
-                        })
-                    })
-                    .collect();
                 let raw_slice: &[u8] = unsafe {
                     let ptr = rt.engine.get_snapshot_buffer_ptr();
                     let len = rt.engine.get_snapshot_buffer_len();
@@ -555,9 +529,7 @@ impl HostRuntime {
                 let casc = &rt.engine.settings_store.cascade;
                 rpc_ok(
                     id,
-                    json!({
-                        "companions": companions,
-                        "items": items,
+                    rt.frame_result(now_secs, Self::include_neighbors(params), json!({
                         "bounding_boxes_enabled": rt.engine.telemetry_lab.bounding_boxes.read().any_enabled(),
                         "target_fps": rt.engine.performance_mode.target_fps(),
                         "physics_hz": rt.engine.performance_mode.physics_hz(),
@@ -570,8 +542,8 @@ impl HostRuntime {
                         "secondary_size_scale": casc.secondary_size_scale,
                         "per_shell_lighting_overrides": casc.per_shell_lighting_overrides,
                         "raw_snapshot_bytes": raw_slice,
-                        "count": companions.len(),
-                    }),
+                        "count": rt.engine.companions.len(),
+                    })),
                 )
             }
 
@@ -1008,6 +980,17 @@ impl HostRuntime {
                     .unwrap_or("set_action");
                 let mut transformed_to: Option<String> = None;
 
+                if matches!(command, "navigate_surface" | "refresh_surface") {
+                    let refresh = command == "refresh_surface";
+                    let ok = rt.engine.update_route(cid, &params["points"], refresh);
+                    if ok && !refresh {
+                        rt.companion_actions.remove(&cid);
+                    }
+                    return Some(rpc_ok(id, json!({"ok": ok})));
+                }
+                if matches!(command, "set_action" | "center" | "snooze" | "pin" | "wake") {
+                    rt.engine.cancel_route(cid);
+                }
                 match command {
                     "set_action" => {
                         let act = params
@@ -1092,225 +1075,7 @@ impl HostRuntime {
                             }
                         }
 
-                        let min_x = rt.engine.bounds.min_x;
-                        let max_x = rt.engine.bounds.max_x.max(rt.engine.width as f32);
-                        let min_y = rt.engine.bounds.min_y;
-                        let max_y = rt.engine.bounds.max_y.max(rt.engine.height as f32);
-                        let mut applied_land_impulse = false;
-
-                        if !(lower.contains("sleep") || lower.contains("snooze") || lower == "sit") {
-                            rt.engine.snoozed_companions.remove(&cid);
-                            rt.engine.pinned_companions.remove(&cid);
-                        }
-
-                        if let Some(snap) = rt
-                            .engine
-                            .companions
-                            .iter_mut()
-                            .find(|c| c.companion_id == cid)
-                        {
-                            if lower == "left_wall_climb" || lower == "climb_left_wall" {
-                                snap.x = min_x;
-                                snap.y = min_y + (max_y - min_y) * 0.65;
-                                snap.vx = 0.0;
-                                snap.vy = -85.0;
-                                snap.set_facing_left(true);
-                                snap.set_climbing(true);
-                                snap.set_grounded(false);
-                                snap.set_locomotion_state(LocomotionState::ClimbingWall);
-                            } else if lower == "right_wall_climb" || lower == "climb_right_wall" {
-                                snap.x = max_x;
-                                snap.y = min_y + (max_y - min_y) * 0.65;
-                                snap.vx = 0.0;
-                                snap.vy = -85.0;
-                                snap.set_facing_left(false);
-                                snap.set_climbing(true);
-                                snap.set_grounded(false);
-                                snap.set_locomotion_state(LocomotionState::ClimbingWall);
-                            } else if lower.contains("climbwall")
-                                || lower.contains("grabwall")
-                                || lower.contains("holdontowall")
-                                || lower == "climb"
-                            {
-                                let on_left = (snap.x - min_x).abs() <= (max_x - snap.x).abs();
-                                snap.x = if on_left { min_x } else { max_x };
-                                snap.y = min_y + (max_y - min_y) * 0.65;
-                                snap.vx = 0.0;
-                                snap.vy = -85.0;
-                                snap.set_facing_left(on_left);
-                                snap.set_climbing(true);
-                                snap.set_grounded(false);
-                                snap.set_locomotion_state(LocomotionState::ClimbingWall);
-                            } else if lower == "floor_crawl"
-                                || lower == "crawl_floor"
-                                || lower == "crawl"
-                                || lower.contains("creep")
-                                || lower.contains("crawl_left")
-                                || lower.contains("crawl_right")
-                            {
-                                snap.y = max_y;
-                                snap.vy = 0.0;
-                                if lower.contains("left") {
-                                    snap.set_facing_left(true);
-                                } else if lower.contains("right") {
-                                    snap.set_facing_left(false);
-                                }
-                                snap.vx = if snap.is_facing_left() { -64.0 } else { 64.0 };
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::FloorCrawl);
-                            } else if lower.contains("ceiling") {
-                                snap.y = min_y;
-                                snap.vy = 0.0;
-                                if lower.contains("left") {
-                                    snap.set_facing_left(true);
-                                } else if lower.contains("right") {
-                                    snap.set_facing_left(false);
-                                }
-                                snap.vx = if snap.is_facing_left() { -65.0 } else { 65.0 };
-                                snap.set_climbing(true);
-                                snap.set_grounded(false);
-                                snap.set_locomotion_state(LocomotionState::CeilingCrawl);
-                            } else if lower == "high_jump" || lower == "super_jump" {
-                                snap.y = max_y;
-                                snap.vx = if snap.is_facing_left() { -110.0 } else { 110.0 };
-                                snap.vy = -860.0;
-                                snap.set_grounded(false);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Jump);
-                            } else if lower.contains("jump")
-                                || lower.contains("flight")
-                                || lower.contains("broom")
-                                || lower.contains("firebolt")
-                                || lower == "bajrang_dawn_punch"
-                            {
-                                snap.vx = if snap.is_facing_left() { -135.0 } else { 135.0 };
-                                snap.vy = -440.0;
-                                snap.set_grounded(false);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Jump);
-                            } else if lower.contains("balloon")
-                                || lower == "float_down"
-                                || lower == "float"
-                                || lower == "parachute"
-                            {
-                                snap.y = min_y + (max_y - min_y) * 0.12;
-                                snap.vx = 0.0;
-                                snap.vy = 20.0;
-                                snap.set_grounded(false);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Balloon);
-                            } else if lower == "fall" || lower == "drop" {
-                                snap.y = min_y + (max_y - min_y) * 0.25;
-                                snap.vx = 0.0;
-                                snap.vy = 140.0;
-                                snap.set_grounded(false);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Fall);
-                            } else if lower == "land" || lower == "landing" {
-                                snap.y = max_y;
-                                snap.vx = 0.0;
-                                snap.vy = 0.0;
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Land);
-                                applied_land_impulse = true;
-                            } else if lower.contains("sit") {
-                                snap.y = max_y;
-                                snap.vx = 0.0;
-                                snap.vy = 0.0;
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Sitting);
-                            } else if lower.contains("sleep")
-                                || lower.contains("sprawl")
-                                || lower.contains("snooze")
-                                || lower.contains("liedown")
-                            {
-                                snap.y = max_y;
-                                snap.vx = 0.0;
-                                snap.vy = 0.0;
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Sleeping);
-                            } else if lower.contains("cheer") || lower == "celebrate" {
-                                snap.y = max_y;
-                                snap.vx = 0.0;
-                                snap.vy = 0.0;
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Cheer);
-                            } else if lower == "meat_feast" || lower == "feast" || lower == "eat" {
-                                snap.y = max_y;
-                                snap.vx = 0.0;
-                                snap.vy = 0.0;
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::MeatFeast);
-                            } else if lower == "walk_left" || lower == "move_left" {
-                                snap.y = max_y;
-                                snap.vy = 0.0;
-                                snap.set_facing_left(true);
-                                snap.vx = -132.0;
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Walk);
-                            } else if lower == "walk_right" || lower == "move_right" {
-                                snap.y = max_y;
-                                snap.vy = 0.0;
-                                snap.set_facing_left(false);
-                                snap.vx = 132.0;
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Walk);
-                            } else if lower == "run_left" || lower == "dash_left" {
-                                snap.y = max_y;
-                                snap.vy = 0.0;
-                                snap.set_facing_left(true);
-                                snap.vx = -225.0;
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Run);
-                            } else if lower == "run_right" || lower == "dash_right" {
-                                snap.y = max_y;
-                                snap.vy = 0.0;
-                                snap.set_facing_left(false);
-                                snap.vx = 225.0;
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Run);
-                            } else if lower.contains("run")
-                                || lower.contains("dash")
-                                || lower.contains("chase")
-                            {
-                                snap.y = max_y;
-                                snap.vy = 0.0;
-                                snap.vx = if snap.is_facing_left() { -225.0 } else { 225.0 };
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Run);
-                            } else if lower.contains("walk") {
-                                snap.y = max_y;
-                                snap.vy = 0.0;
-                                snap.vx = if snap.is_facing_left() { -132.0 } else { 132.0 };
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Walk);
-                            } else if lower == "stand" || lower == "standup" || lower == "idle" {
-                                snap.y = max_y;
-                                snap.vx = 0.0;
-                                snap.vy = 0.0;
-                                snap.set_grounded(true);
-                                snap.set_climbing(false);
-                                snap.set_locomotion_state(LocomotionState::Idle);
-                            }
-                        }
-                        if applied_land_impulse {
-                            rt.engine.apply_squash_impulse(cid, 0.45);
-                        }
-                        if let Some(integrator) = rt.engine.integrators.get_mut(&cid) {
-                            integrator.desync.reset_with_range((dur as f32, (dur + 1.5) as f32));
-                        }
+                        rt.start_action_motion(cid, &lower, dur as f32);
                         rt.engine.sync_snapshot_buffer();
                     }
                     "transform_gear5" => {

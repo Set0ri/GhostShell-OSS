@@ -326,6 +326,7 @@ private fun MinimalVisionActionCard(
             ) {
                 CompanionVectorIcon(
                     name = iconName,
+                    interactionSource = interactionSource,
                     color = accentColor,
                     size = 16.dp
                 )

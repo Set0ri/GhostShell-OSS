@@ -25,7 +25,7 @@ pub const MAX_PACK_EXPANDED_BYTES: u64 = 256 * 1024 * 1024; // 256 MiB
 pub const MAX_PACK_ENTRIES: usize = 1024;
 pub const MAX_IMAGE_DIMENSION_PX: u32 = 4096;
 pub const MAX_PACK_TOTAL_PIXELS: u64 = 64_000_000;
-pub const FALLBACK_SHELL_SLUG: &str = "cosmic_singularity";
+pub const FALLBACK_SHELL_SLUG: &str = "ghostshell";
 
 static STAGING_NONCE: AtomicU64 = AtomicU64::new(1);
 
@@ -577,9 +577,10 @@ pub fn validate_and_install_entries(
     }
 
     let shell_id = ShellId::new(&parsed.pack, &parsed.slug)?;
-    if protected_core_slugs
-        .iter()
-        .any(|&core| core.eq_ignore_ascii_case(&shell_id.slug))
+    if crate::registry::archived_redirect(&shell_id.slug).is_some()
+        || protected_core_slugs
+            .iter()
+            .any(|&core| core.eq_ignore_ascii_case(&shell_id.slug))
     {
         return Err(PackImportError::ProtectedCoreShell(shell_id.slug.clone()));
     }

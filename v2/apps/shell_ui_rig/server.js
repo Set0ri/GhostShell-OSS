@@ -41,7 +41,7 @@ const FEATURED_RIG_SHELLS = [
   { id: 'ignis', name: 'Ignis', archetype: 'Solar Spirit', accent: '#ef4444' },
   { id: 'cyber_ta', name: 'Cyber TA (24fps)', archetype: 'Mentor', accent: '#38bdf8' },
   { id: 'starlight_witch', name: 'Starlight Witch (24fps)', archetype: 'Technomancer', accent: '#fb923c' },
-  { id: 'aria', name: 'Aria', archetype: 'Muse', accent: '#6366f1' },
+  { id: 'aria', name: 'Toko', archetype: 'Muse', accent: '#6366f1' },
 ];
 
 const SHELL_ALIASES = Object.freeze({
@@ -416,6 +416,7 @@ function createRigServer(options = {}) {
   let bridgeProcess = null;
   let bridgePort = Number(process.env.GHOSTSHELL_BRIDGE_PORT || 0);
   let bridgeConnected = false;
+  let bridgeReady;
 
   function spawnHostBridgeIfAvailable() {
     if (bridgePort > 0) {
@@ -436,13 +437,27 @@ function createRigServer(options = {}) {
     const args = ['--http-only', '0', '--ephemeral'];
     try {
       bridgeProcess = child_process.spawn(binPath, args, { env, stdio: ['ignore', 'ignore', 'pipe'] });
-      bridgeProcess.stderr.on('data', (chunk) => {
-        const text = chunk.toString('utf8');
-        const match = text.match(/GHOSTSHELL_HTTP_BOUND=127\.0\.0\.1:(\d+)/);
-        if (match) {
-          bridgePort = parseInt(match[1], 10);
-          bridgeConnected = true;
+      // Avoid switching from fallback to native state during the first RPC.
+      bridgeReady = new Promise((resolve) => {
+        const timeout = setTimeout(resolve, 2000);
+        timeout.unref();
+        function ready() {
+          clearTimeout(timeout);
+          resolve();
         }
+        bridgeProcess.once('error', ready);
+        bridgeProcess.once('exit', ready);
+        let pending = '';
+        bridgeProcess.stderr.on('data', (chunk) => {
+          if (bridgeConnected) return;
+          pending = (pending + chunk.toString('utf8')).slice(-4096);
+          const match = pending.match(/GHOSTSHELL_HTTP_BOUND=127\.0\.0\.1:(\d+)\s/);
+          if (match) {
+            bridgePort = Number(match[1]);
+            bridgeConnected = true;
+            ready();
+          }
+        });
       });
       bridgeProcess.on('exit', () => {
         bridgeConnected = false;
@@ -591,6 +606,7 @@ function createRigServer(options = {}) {
       ];
       const result = {
         joints,
+        planted_y: floorY,
         planted_soles: {
           left: { x: w * 0.40, y: floorY, planted: true },
           right: { x: w * 0.60, y: floorY, planted: true },
@@ -1122,6 +1138,7 @@ function createRigServer(options = {}) {
           return;
         }
 
+        if (!bridgeConnected && bridgeReady) await bridgeReady;
         if (bridgeConnected && bridgePort > 0) {
           try {
             const payloadStr = JSON.stringify(body);
@@ -1242,12 +1259,14 @@ function createRigServer(options = {}) {
             if (ent.isDirectory()) tierBDirs.push(ent.name);
           }
         }
+        // The workbench also includes three legacy design presets without bundled artwork.
+        const packCount = JSON.parse(fs.readFileSync(path.join(OSS_REPO_ROOT, 'packs', 'registry.json'), 'utf8')).shells.length;
         sendJson(res, 200, {
           ok: true,
           data: {
-            total_count: 68,
-            tier_a_count: 18,
-            tier_b_count: 50,
+            total_count: 16 + packCount,
+            tier_a_count: 16,
+            tier_b_count: packCount,
             tier_a_folders_found: tierADirs.length,
             tier_b_folders_found: tierBDirs.length,
             tier_a_present: tierADirs,
@@ -1412,6 +1431,12 @@ function createRigServer(options = {}) {
           return;
         }
         serveStaticFile(res, candidate, req);
+        return;
+      }
+
+      // Shared, dependency-free renderer modules only.
+      if (pathname === '/desktop/renderer/js/spatial_solver.js' || pathname === '/desktop/renderer/js/sprite_orientation.js') {
+        serveStaticFile(res, path.resolve(__dirname, '../desktop/renderer/js', path.basename(pathname)), req);
         return;
       }
 

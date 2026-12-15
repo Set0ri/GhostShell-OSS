@@ -35,6 +35,7 @@ import { sanitizeSpeechBubbleText } from './speech_sanitizer.js';
  */
 export function setCssVar(el, prop, val) {
   if (!el || !el.style) return;
+  if (el.style.getPropertyValue?.(prop) === val) return;
   if (typeof el.style.setProperty === 'function') {
     el.style.setProperty(prop, val);
   } else {
@@ -267,6 +268,8 @@ export function paintSpeechBubbleDom(node, text, isSnoozed) {
     node.speech.style.display = 'none';
     return '';
   }
+  if (node.speechTextSpan.textContent === clean && node.speech.style.display === 'flex'
+    && !node.speech.classList.contains('is-thinking') && node.speech.classList.contains('is-visible')) return clean;
   const tier = classifySpeechBubbleTier(clean);
   node.speech.classList.remove('size-compact', 'size-normal', 'size-wide', 'size-extended', 'is-thinking');
   node.speech.classList.add(tier, 'is-visible');
@@ -409,15 +412,15 @@ export function syncHoverAndBadgeState(node, comp, ctx) {
     stateKey = 'pinned';
     stateLabel = 'pinned';
   }
-  node.dossierHover.dataset.state = stateKey;
+  if (node.dossierHover.dataset.state !== stateKey) node.dossierHover.dataset.state = stateKey;
 
   if (hoverMetaEl) {
     if (stateLabel) {
       removeAttr(hoverMetaEl, 'hidden');
       hoverMetaEl.style.display = 'inline-flex';
-      if (hoverStateEl) hoverStateEl.textContent = stateLabel;
+      if (hoverStateEl && hoverStateEl.textContent !== stateLabel) hoverStateEl.textContent = stateLabel;
     } else {
-      hoverMetaEl.setAttribute('hidden', '');
+      if (!hoverMetaEl.hasAttribute?.('hidden')) hoverMetaEl.setAttribute('hidden', '');
       hoverMetaEl.style.display = 'none';
     }
   }
@@ -426,7 +429,7 @@ export function syncHoverAndBadgeState(node, comp, ctx) {
   if (hoverNotifGroupEl) {
     if (isCombinedNotif) {
       const badgeLabel = formatCompactBadgeCount(unreadCount);
-      if (hoverNotifCountEl) hoverNotifCountEl.textContent = badgeLabel;
+      if (hoverNotifCountEl && hoverNotifCountEl.textContent !== badgeLabel) hoverNotifCountEl.textContent = badgeLabel;
       hoverNotifBadgeEl?.classList.toggle('is-nine-plus', badgeLabel === '9+');
       removeAttr(hoverNotifGroupEl, 'hidden');
       hoverNotifGroupEl.style.display = 'inline-flex';
@@ -436,7 +439,7 @@ export function syncHoverAndBadgeState(node, comp, ctx) {
         `Open ${unreadCount} unread message${unreadCount === 1 ? '' : 's'} from ${ctx.displayName}`
       );
     } else {
-      hoverNotifGroupEl.setAttribute('hidden', '');
+      if (!hoverNotifGroupEl.hasAttribute?.('hidden')) hoverNotifGroupEl.setAttribute('hidden', '');
       hoverNotifGroupEl.style.display = 'none';
       removeAttr(node.dossierHover, 'role');
       removeAttr(node.dossierHover, 'aria-label');

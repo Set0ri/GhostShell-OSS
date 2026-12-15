@@ -21,40 +21,40 @@ const RAIL_NAV_ITEMS = Object.freeze([
   {
     id: 'tab-stage',
     label: 'Deploy',
-    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.644 1.59a.75.75 0 0 1 .712 0l9.75 5.25a.75.75 0 0 1 0 1.32l-9.75 5.25a.75.75 0 0 1-.712 0l-9.75-5.25a.75.75 0 0 1 0-1.32l9.75-5.25Z"/><path d="m3.265 10.602 7.668 4.129a2.25 2.25 0 0 0 2.134 0l7.668-4.13 1.37.739a.75.75 0 0 1 0 1.32l-9.75 5.25a.75.75 0 0 1-.71 0l-9.75-5.25a.75.75 0 0 1 0-1.32l1.37-.738Z"/><path d="m10.933 19.231-7.668-4.13-1.37.739a.75.75 0 0 0 0 1.32l9.75 5.25c.221.12.489.12.71 0l9.75-5.25a.75.75 0 0 0 0-1.32l-1.37-.738-7.668 4.13a2.25 2.25 0 0 1-2.134-.001Z"/></svg>`
+    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="deploy"><path d="M11.644 1.59a.75.75 0 0 1 .712 0l9.75 5.25a.75.75 0 0 1 0 1.32l-9.75 5.25a.75.75 0 0 1-.712 0l-9.75-5.25a.75.75 0 0 1 0-1.32l9.75-5.25Z"/><path d="m3.265 10.602 7.668 4.129a2.25 2.25 0 0 0 2.134 0l7.668-4.13 1.37.739a.75.75 0 0 1 0 1.32l-9.75 5.25a.75.75 0 0 1-.71 0l-9.75-5.25a.75.75 0 0 1 0-1.32l1.37-.738Z"/><path d="m10.933 19.231-7.668-4.13-1.37.739a.75.75 0 0 0 0 1.32l9.75 5.25c.221.12.489.12.71 0l9.75-5.25a.75.75 0 0 0 0-1.32l-1.37-.738-7.668 4.13a2.25 2.25 0 0 1-2.134-.001Z"/></svg>`
   },
   {
     id: 'tab-shelldex',
     label: 'Shelldex',
-    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.25 4.533A9.707 9.707 0 0 0 6 3a9.735 9.735 0 0 0-3.25.555.75.75 0 0 0-.5.707v14.25a.75.75 0 0 0 1 .707A8.237 8.237 0 0 1 6 18.75c1.995 0 3.823.707 5.25 1.886V4.533ZM12.75 20.636A8.214 8.214 0 0 1 18 18.75c.966 0 1.89.166 2.75.47a.75.75 0 0 0 1-.708V4.262a.75.75 0 0 0-.5-.707A9.735 9.735 0 0 0 18 3a9.707 9.707 0 0 0-5.25 1.533v16.103Z"/></svg>`
+    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="shelldex"><path d="M11.25 4.533A9.707 9.707 0 0 0 6 3a9.735 9.735 0 0 0-3.25.555.75.75 0 0 0-.5.707v14.25a.75.75 0 0 0 1 .707A8.237 8.237 0 0 1 6 18.75c1.995 0 3.823.707 5.25 1.886V4.533ZM12.75 20.636A8.214 8.214 0 0 1 18 18.75c.966 0 1.89.166 2.75.47a.75.75 0 0 0 1-.708V4.262a.75.75 0 0 0-.5-.707A9.735 9.735 0 0 0 18 3a9.707 9.707 0 0 0-5.25 1.533v16.103Z"/></svg>`
   },
   {
     id: 'tab-chat',
     label: 'Chat',
-    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4.804 21.644A6.707 6.707 0 0 0 6 21.75a6.721 6.721 0 0 0 3.583-1.029c.774.182 1.584.279 2.417.279 5.322 0 9.75-3.97 9.75-9 0-5.03-4.428-9-9.75-9s-9.75 3.97-9.75 9c0 2.409 1.025 4.587 2.674 6.192.232.226.277.428.254.543a3.73 3.73 0 0 1-.814 1.686.75.75 0 0 0 .44 1.223ZM8.25 10.875a1.125 1.125 0 1 0 0 2.25 1.125 1.125 0 0 0 0-2.25ZM10.875 12a1.125 1.125 0 1 1 2.25 0 1.125 1.125 0 0 1-2.25 0Zm4.875-1.125a1.125 1.125 0 1 0 0 2.25 1.125 1.125 0 0 0 0-2.25Z" clip-rule="evenodd"/></svg>`
+    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="chat"><path fill-rule="evenodd" d="M4.804 21.644A6.707 6.707 0 0 0 6 21.75a6.721 6.721 0 0 0 3.583-1.029c.774.182 1.584.279 2.417.279 5.322 0 9.75-3.97 9.75-9 0-5.03-4.428-9-9.75-9s-9.75 3.97-9.75 9c0 2.409 1.025 4.587 2.674 6.192.232.226.277.428.254.543a3.73 3.73 0 0 1-.814 1.686.75.75 0 0 0 .44 1.223ZM8.25 10.875a1.125 1.125 0 1 0 0 2.25 1.125 1.125 0 0 0 0-2.25ZM10.875 12a1.125 1.125 0 1 1 2.25 0 1.125 1.125 0 0 1-2.25 0Zm4.875-1.125a1.125 1.125 0 1 0 0 2.25 1.125 1.125 0 0 0 0-2.25Z" clip-rule="evenodd"/></svg>`
   },
   {
     id: 'tab-profile',
     label: 'Profile',
-    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z" clip-rule="evenodd"/></svg>`
+    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="user"><path fill-rule="evenodd" d="M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z" clip-rule="evenodd"/></svg>`
   },
   {
     id: 'tab-settings',
     label: 'Settings',
-    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 15c1.306 0 2.418 .835 2.83 2h.17a1 1 0 0 1 0 2h-.171a3.001 3.001 0 0 1 -5.658 0h-10.171a1 1 0 0 1 0 -2h10.173c.41 -1.165 1.52 -2 2.827 -2m-9 -6c1.306 0 2.418 .835 2.83 2h9.17a1 1 0 0 1 0 2h-9.171a3.001 3.001 0 0 1 -5.658 0h-1.171a1 1 0 0 1 0 -2h1.173c.41 -1.165 1.52 -2 2.827 -2m6 -6c1.306 0 2.418 .835 2.83 2h3.17a1 1 0 0 1 0 2h-3.171a3.001 3.001 0 0 1 -5.658 0h-7.171a1 1 0 1 1 0 -2h7.173c.41 -1.165 1.52 -2 2.827 -2"/></svg>`
+    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sliders"><path d="M17 15c1.306 0 2.418 .835 2.83 2h.17a1 1 0 0 1 0 2h-.171a3.001 3.001 0 0 1 -5.658 0h-10.171a1 1 0 0 1 0 -2h10.173c.41 -1.165 1.52 -2 2.827 -2m-9 -6c1.306 0 2.418 .835 2.83 2h9.17a1 1 0 0 1 0 2h-9.171a3.001 3.001 0 0 1 -5.658 0h-1.171a1 1 0 0 1 0 -2h1.173c.41 -1.165 1.52 -2 2.827 -2m6 -6c1.306 0 2.418 .835 2.83 2h3.17a1 1 0 0 1 0 2h-3.171a3.001 3.001 0 0 1 -5.658 0h-7.171a1 1 0 1 1 0 -2h7.173c.41 -1.165 1.52 -2 2.827 -2"/></svg>`
   },
   {
     id: 'tab-labs',
     label: 'Labs',
-    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10.5 3.798v5.02a3 3 0 0 1-.879 2.121l-2.377 2.377a9.845 9.845 0 0 1 5.091 1.013 8.315 8.315 0 0 0 5.713.636l.285-.071-3.954-3.955a3 3 0 0 1-.879-2.121v-5.02a23.614 23.614 0 0 0-3 0Zm4.5.138a.75.75 0 0 0 .093-1.495A24.837 24.837 0 0 0 12 2.25a25.048 25.048 0 0 0-3.093.191A.75.75 0 0 0 9 3.936v4.882a1.5 1.5 0 0 1-.44 1.06l-6.293 6.294c-1.62 1.621-.903 4.475 1.471 4.88 2.686.46 5.447.698 8.262.698 2.816 0 5.576-.239 8.262-.697 2.373-.406 3.092-3.26 1.47-4.881L15.44 9.879A1.5 1.5 0 0 1 15 8.818V3.936Z" clip-rule="evenodd"/></svg>`
+    svg: `<svg class="nav-item-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="labs"><path fill-rule="evenodd" d="M10.5 3.798v5.02a3 3 0 0 1-.879 2.121l-2.377 2.377a9.845 9.845 0 0 1 5.091 1.013 8.315 8.315 0 0 0 5.713.636l.285-.071-3.954-3.955a3 3 0 0 1-.879-2.121v-5.02a23.614 23.614 0 0 0-3 0Zm4.5.138a.75.75 0 0 0 .093-1.495A24.837 24.837 0 0 0 12 2.25a25.048 25.048 0 0 0-3.093.191A.75.75 0 0 0 9 3.936v4.882a1.5 1.5 0 0 1-.44 1.06l-6.293 6.294c-1.62 1.621-.903 4.475 1.471 4.88 2.686.46 5.447.698 8.262.698 2.816 0 5.576-.239 8.262-.697 2.373-.406 3.092-3.26 1.47-4.881L15.44 9.879A1.5 1.5 0 0 1 15 8.818V3.936Z" clip-rule="evenodd"/></svg>`
   }
 ]);
 
-const ICON_PANEL_LEFT_CLOSE = `<svg class="hud-svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M18 3a3 3 0 0 1 2.995 2.824l.005 .176v12a3 3 0 0 1 -2.824 2.995l-.176 .005h-12a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-12a3 3 0 0 1 2.824 -2.995l.176 -.005h12zm0 2h-9v14h9a1 1 0 0 0 .993 -.883l.007 -.117v-12a1 1 0 0 0 -.883 -.993l-.117 -.007zm-2.293 4.293a1 1 0 0 1 .083 1.32l-.083 .094l-1.292 1.293l1.292 1.293a1 1 0 0 1 .083 1.32l-.083 .094a1 1 0 0 1 -1.32 .083l-.094 -.083l-2 -2a1 1 0 0 1 -.083 -1.32l.083 -.094l2 -2a1 1 0 0 1 1.414 0z"/></svg>`;
-const ICON_PANEL_LEFT_OPEN = `<svg class="hud-svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M18 3a3 3 0 0 1 2.995 2.824l.005 .176v12a3 3 0 0 1 -2.824 2.995l-.176 .005h-12a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-12a3 3 0 0 1 2.824 -2.995l.176 -.005h12zm0 2h-9v14h9a1 1 0 0 0 .993 -.883l.007 -.117v-12a1 1 0 0 0 -.883 -.993l-.117 -.007zm-4.387 4.21l.094 .083l2 2a1 1 0 0 1 .083 1.32l-.083 .094l-2 2a1 1 0 0 1 -1.497 -1.32l.083 -.094l1.292 -1.293l-1.292 -1.293a1 1 0 0 1 -.083 -1.32l.083 -.094a1 1 0 0 1 1.32 -.083z"/></svg>`;
+const ICON_PANEL_LEFT_CLOSE = `<svg class="hud-svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sidebarCollapse"><path fill-rule="evenodd" clip-rule="evenodd" d="M18 3a3 3 0 0 1 2.995 2.824l.005 .176v12a3 3 0 0 1 -2.824 2.995l-.176 .005h-12a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-12a3 3 0 0 1 2.824 -2.995l.176 -.005h12zm0 2h-9v14h9a1 1 0 0 0 .993 -.883l.007 -.117v-12a1 1 0 0 0 -.883 -.993l-.117 -.007zm-2.293 4.293a1 1 0 0 1 .083 1.32l-.083 .094l-1.292 1.293l1.292 1.293a1 1 0 0 1 .083 1.32l-.083 .094a1 1 0 0 1 -1.32 .083l-.094 -.083l-2 -2a1 1 0 0 1 -.083 -1.32l.083 -.094l2 -2a1 1 0 0 1 1.414 0z"/></svg>`;
+const ICON_PANEL_LEFT_OPEN = `<svg class="hud-svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sidebarExpand"><path fill-rule="evenodd" clip-rule="evenodd" d="M18 3a3 3 0 0 1 2.995 2.824l.005 .176v12a3 3 0 0 1 -2.824 2.995l-.176 .005h-12a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-12a3 3 0 0 1 2.824 -2.995l.176 -.005h12zm0 2h-9v14h9a1 1 0 0 0 .993 -.883l.007 -.117v-12a1 1 0 0 0 -.883 -.993l-.117 -.007zm-4.387 4.21l.094 .083l2 2a1 1 0 0 1 .083 1.32l-.083 .094l-2 2a1 1 0 0 1 -1.497 -1.32l.083 -.094l1.292 -1.293l-1.292 -1.293a1 1 0 0 1 -.083 -1.32l.083 -.094a1 1 0 0 1 1.32 -.083z"/></svg>`;
 
 const RAIL_BRAND_LOGO_SVG = [
-  '<svg class="ghostshell-brand-mark-svg" width="26" height="26" viewBox="0 0 1000 1000" aria-hidden="true">',
+  '<svg class="ghostshell-brand-mark-svg" width="26" height="26" viewBox="0 0 1000 1000" aria-hidden="true" data-shell-icon="logo">',
   '<rect x="0" y="0" width="1000" height="1000" rx="210" fill="#222631"/>',
   '<g transform="translate(116 125) scale(0.75)">',
   '<path fill="#28292D" d="M764.68 293.69C764.68 337.97 710.37 376.35 631.03 395.24L631.03 428.69C631.03 490.38 581.03 540.38 519.34 540.38C457.66 540.38 407.66 490.38 407.66 428.69L407.66 395.24C328.31 376.35 274.01 337.97 274.01 293.69C274.01 262.69 300.64 234.58 343.84 214.02L343.84 219.75C387.62 198.49 450.05 185.2 519.34 185.2C588.64 185.2 651.07 198.49 694.85 219.75L694.85 214.02C738.05 234.58 764.68 262.69 764.68 293.69Z"/>',
@@ -155,7 +155,7 @@ class BottomNavComponent {
     const navHtml = RAIL_NAV_ITEMS.map(t => {
       const isActive = effectiveNavTab === t.id;
       return `
-        <button class="nav-pill-btn ${isActive ? 'active' : ''}" data-tab="${t.id}" type="button" title="${t.label}">
+        <button class="nav-pill-btn ${isActive ? 'active' : ''}" data-tab="${t.id}" type="button" title="${t.label}" aria-label="${t.label}" aria-current="${isActive ? 'page' : 'false'}">
           <span class="nav-icon-wrap">${t.svg}</span>
           <span class="nav-label">${t.label}</span>
           <span class="nav-active-dot"></span>
@@ -168,7 +168,7 @@ class BottomNavComponent {
 
     this.container.innerHTML = `
       <div class="rail-brand-header">
-        <div class="rail-brand-identity" id="railBrandIdentity">
+        <div class="rail-brand-identity" id="railBrandIdentity" data-shell-control>
           <span class="rail-brand-glyph" aria-hidden="true">
             ${(typeof window !== 'undefined' && window.HudIcons && typeof window.HudIcons.renderGhostShellLogo === 'function') ? window.HudIcons.renderGhostShellLogo(26) : RAIL_BRAND_LOGO_SVG}
           </span>
@@ -177,6 +177,7 @@ class BottomNavComponent {
         <button
           class="rail-collapse-btn"
           id="btnCollapseRail"
+          aria-expanded="${!this.isCollapsed}"
           type="button"
           aria-label="${this.isCollapsed ? `Expand sidebar (${toggleShortcutLabel})` : `Collapse sidebar (${toggleShortcutLabel})`}"
           title="${this.isCollapsed ? `Expand sidebar (${toggleShortcutLabel})` : `Collapse sidebar (${toggleShortcutLabel})`}"
@@ -303,6 +304,7 @@ class BottomNavComponent {
       const shortcutLabel = isMac ? '⌘B' : 'Ctrl+B';
       const tip = this.isCollapsed ? `Expand sidebar (${shortcutLabel})` : `Collapse sidebar (${shortcutLabel})`;
       collapseBtn.setAttribute('title', tip);
+      collapseBtn.setAttribute('aria-expanded', String(!this.isCollapsed));
       collapseBtn.setAttribute('aria-label', tip);
     }
     if (this.app && this.app.settings && typeof this.app.settings.saveSetting === 'function') {
@@ -328,6 +330,7 @@ class BottomNavComponent {
     this.container.querySelectorAll('.nav-pill-btn').forEach(btn => {
       const isMatch = btn.getAttribute('data-tab') === effectiveNavTab;
       btn.classList.toggle('active', isMatch);
+      btn.setAttribute('aria-current', isMatch ? 'page' : 'false');
     });
 
     const presence = this._getPresenceData();

@@ -31,6 +31,7 @@ jobs:
       - name: Run Strict Hygiene Verification
         run: |
           python scripts/oss/verify_hygiene.py --strict
+          python scripts/oss/check_shelldex.py
 
       - name: Run Full Release Test Runner (Tier 1 & Tier 2)
         run: |

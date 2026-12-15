@@ -1,5 +1,6 @@
 package com.ghostnshell.ui
 
+import com.ghostnshell.motion.AnimatedShellIcon
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -24,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +53,7 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 fun ThemePickerScreen(
-    currentThemeName: String = "Obsidian",
+    currentThemeName: String = GhostThemeSpec.GoogleLight.name,
     onDismiss: () -> Unit = {},
     onThemeSelected: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -64,13 +65,14 @@ fun ThemePickerScreen(
     Surface(
         modifier = modifier
             .fillMaxSize()
-            .background(currentTheme.bgDeep.copy(alpha = 0.94f)),
+            .background(currentTheme.bgDeep),
         color = Color.Transparent,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -80,48 +82,17 @@ fun ThemePickerScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(currentTheme.accentPrimary.copy(alpha = 0.22f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Palette,
-                            contentDescription = "Themes",
-                            tint = currentTheme.accentPrimary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "Appearance & Themes",
-                            color = currentTheme.textPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = "8 Canonical Liquid-Glass Presets",
-                            color = currentTheme.textSecondary,
-                            fontSize = 12.sp,
-                        )
-                    }
-                }
-
+                Text("Appearance", Modifier.weight(1f), color = currentTheme.textPrimary,
+                    fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(currentTheme.cardElevated)
                         .clickable(role = Role.Button, onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
+                    AnimatedShellIcon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
                         tint = currentTheme.textSecondary,
@@ -144,53 +115,12 @@ fun ThemePickerScreen(
                         isSelected = isSelected,
                         onClick = {
                             selectedThemeName = themeSpec.name
-                            GhostThemeBus.notifyThemeChanged(themeSpec.name)
                             onThemeSelected(themeSpec.name)
                         },
                     )
                 }
             }
 
-            // Live Preview Card
-            val activeSpec = remember(selectedThemeName) { GhostThemeSpec.byName(selectedThemeName) }
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                containerColorOverride = activeSpec.cardTranslucent,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Live Liquid-Glass Preview (${activeSpec.name})",
-                            color = activeSpec.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(activeSpec.accentPrimary.copy(alpha = 0.2f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                        ) {
-                            Text(
-                                text = if (activeSpec.isLight) "Light Canvas" else "Dark Glass",
-                                color = activeSpec.accentPrimary,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-                    Text(
-                        text = "Translucent paper surface with 24dp backdrop blur, dynamic ambient glow, and strictly zero CSS / Compose borders.",
-                        color = activeSpec.textSecondary,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                    )
-                }
-            }
         }
     }
 }
@@ -205,7 +135,7 @@ private fun ThemeGridCard(
     val shape = RoundedCornerShape(18.dp)
     val cardBg = themeSpec.cardTranslucent
     val animatedElevation by animateColorAsState(
-        targetValue = if (isSelected) themeSpec.accentPrimary else Color.Transparent,
+        targetValue = if (isSelected) themeSpec.chrome.accent else Color.Transparent,
         label = "themeGlow",
     )
 
@@ -226,11 +156,10 @@ private fun ThemeGridCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .liquidGlassBlur(24.dp)
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            if (isSelected) animatedElevation.copy(alpha = 0.18f) else Color(0x0AFFFFFF),
+                            if (isSelected) animatedElevation.copy(alpha = .08f) else Color(0x0AFFFFFF),
                             Color(0x02FFFFFF),
                         )
                     )
@@ -245,7 +174,7 @@ private fun ThemeGridCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = themeSpec.name,
+                    text = when (themeSpec.name) { "GoogleLight" -> "Daylight"; "DarkGlass" -> "Dusk"; else -> themeSpec.name },
                     color = themeSpec.textPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -255,13 +184,13 @@ private fun ThemeGridCard(
                         modifier = Modifier
                             .size(20.dp)
                             .clip(CircleShape)
-                            .background(themeSpec.accentPrimary),
+                            .background(themeSpec.chrome.selection),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
+                        AnimatedShellIcon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "Selected",
-                            tint = if (themeSpec.isLight) Color.White else Color(0xFF070B14),
+                            tint = themeSpec.chrome.selectedText,
                             modifier = Modifier.size(13.dp),
                         )
                     }

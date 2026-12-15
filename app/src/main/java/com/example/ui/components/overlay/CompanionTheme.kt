@@ -1,5 +1,7 @@
 package com.example.ui.components.overlay
 
+import com.ghostnshell.mobile.FloatingChrome
+import com.ghostnshell.mobile.ShellSizing
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.ui.graphics.Color
@@ -27,108 +29,26 @@ enum class CompanionTheme {
             NEON_COSMOS -> "Neon"
         }
 
-    /**
-     * Canonical 0.80f (0xCC) matte-velvet liquid glass surface for L2/L3/L5 bubbles & pills.
-     */
-    val bubbleBg: Color
+    internal val chrome: FloatingChrome
         get() = when (this) {
-            GOOGLE_LIGHT -> Color(0xDCF8FAFD) // Luminous VisionOS frost pearl (#F8FAFD)
-            GOOGLE_DARK -> Color(0xDC182032)  // Midnight spatial glass (#182032)
-            NEON_COSMOS -> Color(0xCC151226)  // 80% matte-velvet cosmic indigo (#151226)
+            GOOGLE_LIGHT -> FloatingChrome.Day
+            GOOGLE_DARK -> FloatingChrome.Night
+            NEON_COSMOS -> FloatingChrome.Neon
         }
 
-    val bubbleText: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0xFF0F172A)
-            GOOGLE_DARK -> Color(0xFFF8FAFC)
-            NEON_COSMOS -> Color(0xFFF5F3FF)
-        }
-
-    /**
-     * Darker 0.84f (0xD6) two-tone spine surface hugging the shell on the 3-button tray.
-     */
-    val wingSpineBg: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0xD6EBEEF5) // 84% slightly deeper cool pearl spine
-            GOOGLE_DARK -> Color(0xD60D0F16)  // 84% deeper velvet spine
-            NEON_COSMOS -> Color(0xD60E0B1C)  // 84% deeper cosmic spine
-        }
-
-    /**
-     * Slightly lighter 0.76f (0xC2) two-tone outward-expanding drawer surface (zero border divider).
-     */
-    val wingExpandedBg: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0xC2FFFFFF) // 76% airy white drawer
-            GOOGLE_DARK -> Color(0xC21A1E2A)  // 76% slightly lighter slate drawer
-            NEON_COSMOS -> Color(0xC21E1936)  // 76% slightly lighter cosmic drawer
-        }
-
-    val buttonBg: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0x140F172A) // Subtle hover/press tint (transparent at rest in tray)
-            GOOGLE_DARK -> Color(0x17FFFFFF)
-            NEON_COSMOS -> Color(0x1CA855F7)
-        }
-
-    val trayHoverBg: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0x120F172A)
-            GOOGLE_DARK -> Color(0x17FFFFFF)
-            NEON_COSMOS -> Color(0x1FA855F7)
-        }
-
-    val trayActiveBg: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0x1F4F46E5)
-            GOOGLE_DARK -> Color(0x26818CF8)
-            NEON_COSMOS -> Color(0x2EA855F7)
-        }
-
-    val trayIconIdle: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0xDC334155)
-            GOOGLE_DARK -> Color(0xDCE2E8F0)
-            NEON_COSMOS -> Color(0xDCE9D5FF)
-        }
-
-    val buttonIcon: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0xFF4F46E5)
-            GOOGLE_DARK -> Color(0xFF818CF8)
-            NEON_COSMOS -> Color(0xFFF3E8FF)
-        }
-
-    /**
-     * Canonical VisionOS Liquid-Glass surface for overlay panels & modals.
-     */
-    val panelBg: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0xEAFFFFFF)
-            GOOGLE_DARK -> Color(0xEA182032)
-            NEON_COSMOS -> Color(0xCC151226)
-        }
-
-    val panelTextPrimary: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0xFF0F172A)
-            GOOGLE_DARK -> Color(0xFFF8FAFC)
-            NEON_COSMOS -> Color(0xFFFFFFFF)
-        }
-
-    val panelTextSecondary: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0xFF64748B)
-            GOOGLE_DARK -> Color(0xFF94A3B8)
-            NEON_COSMOS -> Color(0xFFC084FC)
-        }
-
-    val accentColor: Color
-        get() = when (this) {
-            GOOGLE_LIGHT -> Color(0xFF4F46E5)
-            GOOGLE_DARK -> Color(0xFF818CF8)
-            NEON_COSMOS -> Color(0xFFA855F7)
-        }
+    val bubbleBg get() = chrome.surface
+    val bubbleText get() = chrome.ink
+    val wingSpineBg get() = chrome.spine
+    val wingExpandedBg get() = chrome.drawer
+    val buttonBg get() = chrome.pill
+    val trayHoverBg get() = chrome.hover
+    val trayActiveBg get() = chrome.selection
+    val trayIconIdle get() = chrome.secondary
+    val buttonIcon get() = chrome.accent
+    val panelBg get() = chrome.elevated
+    val panelTextPrimary get() = chrome.ink
+    val panelTextSecondary get() = chrome.secondary
+    val accentColor get() = chrome.accent
 
     /**
      * Theme-harmonized sculpted L1a standalone notification bubble gradient, dot ink & pulse ring.
@@ -171,14 +91,12 @@ enum class CompanionTheme {
         const val KEY_BUBBLE_STYLE = "companion_bubble_style"
         const val KEY_RIG_V2_MIGRATED = "shell_ui_rig_v2_migrated"
 
-        /** Canonical default scale: 0.50f (120.dp * 0.50f = 60.dp, labeled "100%"). */
-        const val DEFAULT_SIZE_SCALE = 0.50f
+        /** Compact by default. The original 60 dp size stays at 100%. */
+        const val DEFAULT_SIZE_SCALE = ShellSizing.DEFAULT
 
-        val SHELL_SIZE_PRESETS: List<ShellSizePreset> = listOf(
-            ShellSizePreset(label = "75%", scale = 0.375f, visualDp = 45),
-            ShellSizePreset(label = "100%", scale = 0.50f, visualDp = 60),
-            ShellSizePreset(label = "145%", scale = 0.725f, visualDp = 87)
-        )
+        val SHELL_SIZE_PRESETS = ShellSizing.presets.map { scale ->
+            ShellSizePreset(ShellSizing.percent(scale), scale, ShellSizing.dp(scale))
+        }
 
         val EmeraldBadgeColor = Color(0xFF10B981)
 
@@ -189,29 +107,16 @@ enum class CompanionTheme {
             for (preset in SHELL_SIZE_PRESETS) {
                 if (abs(scale - preset.scale) < 0.012f) return preset.label
             }
-            val pct = ((scale / DEFAULT_SIZE_SCALE) * 100f).roundToInt().coerceAtLeast(10)
+            val pct = ((scale / ShellSizing.REFERENCE) * 100f).roundToInt().coerceAtLeast(10)
             return "$pct%"
         }
 
-        /**
-         * Cycles across the 3 canonical Shell UI Rig presets: 75% (0.375f) -> 100% (0.50f) -> 145% (0.725f).
-         */
-        fun nextCanonicalSizePreset(currentScale: Float): ShellSizePreset {
-            val idx = SHELL_SIZE_PRESETS.indexOfFirst { abs(currentScale - it.scale) < 0.025f }
-            return if (idx >= 0) {
-                SHELL_SIZE_PRESETS[(idx + 1) % SHELL_SIZE_PRESETS.size]
-            } else {
-                when {
-                    currentScale < 0.44f -> SHELL_SIZE_PRESETS[1] // -> 100%
-                    currentScale < 0.62f -> SHELL_SIZE_PRESETS[2] // -> 145%
-                    else -> SHELL_SIZE_PRESETS[0]                 // -> 75%
-                }
-            }
-        }
+        fun nextCanonicalSizePreset(currentScale: Float) =
+            SHELL_SIZE_PRESETS[ShellSizing.nextIndex(currentScale)]
 
         /**
          * One-time migration for Shell UI Rig v2 defaults:
-         *  - Resets legacy 0.58f / 0.60f / 1.0f companion_size_scale installs once to 0.50f (60.dp).
+         *  - Resets legacy 0.58f / 0.60f / 1.0f companion_size_scale installs once to the compact default.
          *  - Defaults companion_bubble_style to COMPACT_BADGE (L1a standalone vector bubble).
          *  - Initializes companion_hover_modal_enabled to true.
          */
@@ -246,11 +151,11 @@ enum class CompanionTheme {
         fun load(context: Context): CompanionTheme {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             ensureShellUiRigV2Migrated(prefs)
-            val name = prefs.getString(KEY_THEME, GOOGLE_DARK.name) ?: GOOGLE_DARK.name
+            val name = prefs.getString(KEY_THEME, GOOGLE_LIGHT.name) ?: GOOGLE_LIGHT.name
             return try {
                 valueOf(name)
             } catch (e: Exception) {
-                GOOGLE_DARK
+                GOOGLE_LIGHT
             }
         }
 

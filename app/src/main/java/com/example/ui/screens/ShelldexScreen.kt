@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CharacterAssets
+import com.ghostnshell.mobile.PhoneControl
+import com.ghostnshell.mobile.CircleAction
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.ui.text.style.TextAlign
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.*
@@ -11,10 +18,17 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import kotlinx.coroutines.launch
+import com.ghostnshell.mobile.CollectionBar
+import com.ghostnshell.mobile.SingleCardDeck
+import com.ghostnshell.mobile.ExpandedDeck
+import com.ghostnshell.mobile.PrintContent
+import com.ghostnshell.mobile.rememberCardView
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +37,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +55,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.CompanionShell
@@ -144,7 +162,7 @@ private data class ShelldexOccupant(
 )
 
 @Composable
-private fun rememberShelldexBitmap(assetPath: String?): ImageBitmap? {
+internal fun rememberShelldexBitmap(assetPath: String?): ImageBitmap? {
     val context = LocalContext.current
     var bitmap by remember(assetPath) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(assetPath) {
@@ -153,21 +171,19 @@ private fun rememberShelldexBitmap(assetPath: String?): ImageBitmap? {
             return@LaunchedEffect
         }
         bitmap = withContext(Dispatchers.IO) {
-            try {
-                context.assets.open(assetPath).use { stream ->
-                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                }
-            } catch (_: Throwable) {
-                null
+            val candidates = if (assetPath.endsWith("/idle.gif"))
+                listOf(assetPath.replace("idle.gif", "preview.png"), assetPath) else listOf(assetPath)
+            candidates.firstNotNullOfOrNull { path ->
+                runCatching { CharacterAssets.open(context.assets, path).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
             }
         }
     }
     return bitmap
 }
 
-private fun resolveShellAssetPreviewPath(shell: CompanionShell): String {
-    val dir = shell.assetDir ?: "ghostshell"
-    return "characters/$dir/idle.gif"
+internal fun resolveShellAssetPreviewPath(shell: CompanionShell): String {
+    val dir = shell.assetDirectory ?: "ghostshell"
+    return "characters/${CharacterAssets.directory(dir)}/idle.gif"
 }
 
 private fun loadOccupants(context: Context): Map<String, ShelldexOccupant> {
@@ -224,7 +240,11 @@ fun ShelldexScreen(
     onSelectAndDeployShell: (String) -> Unit,
     onOpenCharacterCard: (String) -> Unit,
     onOpenBuildStudio: () -> Unit,
-    modifier: Modifier = Modifier
+    onRecall: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    openCollection: Boolean = false,
+    homeTap: Int = 0,
+    pedestal: (@Composable (scrollPx: () -> Int, islands: () -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val surfaceBg = if (theme == CompanionTheme.GOOGLE_LIGHT) {
@@ -241,11 +261,42 @@ fun ShelldexScreen(
     var viewMode by remember { mutableStateOf("dex") } // "dex" | "island"
     var islandSubMode by remember { mutableStateOf("single") } // "single" | "gallery"
     var searchQuery by remember { mutableStateOf("") }
+    var inspecting by remember { mutableStateOf(false) }
     var activeDexShellId by remember(selectedShellId) { mutableStateOf(selectedShellId) }
     var activeIslandId by remember { mutableStateOf(SHELLDEX_ISLANDS.first().id) }
     var showNewEggPicker by remember { mutableStateOf(false) }
     var hatchRevealShell by remember { mutableStateOf<CompanionShell?>(null) }
     var occupants by remember { mutableStateOf(loadOccupants(context)) }
+
+    var cards by rememberCardView()
+    var searching by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = if (openCollection) 1 else 0)
+    val searchState = rememberLazyGridState()
+    val searchFocus = remember { FocusRequester() }
+    var focusSearch by remember { mutableStateOf(false) }
+    val heading = if (pedestal != null && !searching) 1 else 0
+    val currentGrid = if (searching) searchState else gridState
+    val accent = if (theme == CompanionTheme.GOOGLE_LIGHT) Color(0xFF066B61) else Color(0xFF7EE3CE)
+    var seenTap by remember { mutableStateOf(homeTap) }
+    LaunchedEffect(homeTap) {
+        if (homeTap != seenTap) {
+            seenTap = homeTap
+            inspecting = false
+            searching = false
+            searchQuery = ""
+            showNewEggPicker = false
+            viewMode = "dex"
+            gridState.animateScrollToItem(0)
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = showNewEggPicker || viewMode == "island" || searching) {
+        when {
+            showNewEggPicker -> showNewEggPicker = false
+            viewMode == "island" -> viewMode = "dex"
+            else -> { searching = false; searchQuery = "" }
+        }
+    }
 
     val filteredShells = remember(allShells, searchQuery) {
         val q = searchQuery.trim().lowercase()
@@ -254,13 +305,74 @@ fun ShelldexScreen(
     }
 
     val inspectedShell = remember(allShells, activeDexShellId) {
-        allShells.find { it.id == activeDexShellId } ?: allShells.firstOrNull() ?: CompanionShellRegistry.all.first()
+        allShells.find { it.id == activeDexShellId } ?: allShells.firstOrNull() ?: CompanionShellRegistry.find(activeDexShellId)
     }
     val inspectedIndex = remember(allShells, inspectedShell) {
         allShells.indexOfFirst { it.id == inspectedShell.id }.coerceAtLeast(0)
     }
     val activeIsland = remember(activeIslandId) {
         SHELLDEX_ISLANDS.find { it.id == activeIslandId } ?: SHELLDEX_ISLANDS.first()
+    }
+
+    val deckIds = remember(filteredShells) { filteredShells.map { it.id } }
+    val print: PrintContent = { index, modifier, back, pose ->
+        val shell = filteredShells[index]
+        val image = rememberShelldexBitmap(resolveShellAssetPreviewPath(shell))
+        com.ghostnshell.mobile.ShellPrint(shell.id, shell.name.substringBefore(" ("), image,
+            modifier, back, shell.description, pose)
+    }
+    if (inspecting && activeDexShellId in deckIds) {
+        ExpandedDeck(deckIds, activeDexShellId, inspectedShell.name.substringBefore(" ("), theme.chrome,
+            onSelect = { activeDexShellId = it }, onClose = { inspecting = false }, print = print) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(PhoneControl.button)
+                        .background(theme.chrome.ink)
+                        .clickable {
+                            inspecting = false
+                            if (isDeployed && selectedShellId == inspectedShell.id) onRecall()
+                            else onSelectAndDeployShell(inspectedShell.id)
+                        }
+                        .heightIn(min = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (isDeployed && selectedShellId == inspectedShell.id) "Recall" else "Deploy",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = theme.chrome.elevated
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(PhoneControl.button)
+                        .background(subSurfaceBg)
+                        .clickable {
+                            val isl = SHELLDEX_ISLANDS[inspectedIndex % SHELLDEX_ISLANDS.size]
+                            activeIslandId = isl.id
+                            inspecting = false
+                            viewMode = "island"
+                            islandSubMode = "single"
+                        }
+                        .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Island", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = theme.panelTextPrimary)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(PhoneControl.button)
+                        .background(subSurfaceBg)
+                        .clickable { inspecting = false; onOpenCharacterCard(inspectedShell.id) }
+                        .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Card", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = theme.panelTextPrimary)
+                }
+            }
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -270,332 +382,187 @@ fun ShelldexScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Top Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Shelldex",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = theme.panelTextPrimary
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(subSurfaceBg)
-                            .padding(horizontal = 9.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = "${allShells.size}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = theme.panelTextSecondary
-                        )
+            if (pedestal == null || viewMode == "island") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Shelldex", Modifier.weight(1f), fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                        letterSpacing = (-.6).sp, color = theme.panelTextPrimary)
+                    Box(Modifier.heightIn(min = 48.dp).clip(PhoneControl.button)
+                        .background(theme.chrome.pill)
+                        .clickable { showNewEggPicker = !showNewEggPicker }
+                        .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                        Text(if (showNewEggPicker) "Close" else "+ New Egg", fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold, color = theme.panelTextPrimary)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().clip(PhoneControl.button).background(theme.chrome.pill).padding(4.dp)) {
+                    listOf("dex" to "Collection", "island" to "Islands").forEach { (id, label) ->
+                        val active = viewMode == id
+                        Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(PhoneControl.button)
+                            .background(if (active) theme.chrome.selection else Color.Transparent)
+                            .clickable { viewMode = id; showNewEggPicker = false },
+                            contentAlignment = Alignment.Center) {
+                            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                color = if (active) theme.chrome.selectedText else theme.panelTextSecondary)
+                        }
                     }
                 }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Dex <-> Islands switcher
-                    Row(
+                if (showNewEggPicker) {
+                    Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
+                            .fillMaxWidth()
+                            .shadow(10.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = 0.1f))
+                            .clip(RoundedCornerShape(20.dp))
                             .background(surfaceBg)
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        listOf("dex" to "Dex", "island" to "Islands").forEach { (id, label) ->
-                            val active = viewMode == id
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (active) Color(0xFF2DD4BF) else Color.Transparent)
-                                    .clickable {
-                                        viewMode = id
-                                        showNewEggPicker = false
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (active) Color(0xFF0B1120) else theme.panelTextSecondary
-                                )
-                            }
-                        }
-                    }
-
-                    // + New Egg CTA
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xFF2DD4BF).copy(alpha = 0.22f))
-                            .clickable { showNewEggPicker = !showNewEggPicker }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = "+ New Egg",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = theme.panelTextPrimary
-                        )
-                    }
-                }
-            }
-
-            if (showNewEggPicker) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .shadow(10.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = 0.1f))
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(surfaceBg)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Place Starter Egg on ${activeIsland.name}",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = theme.panelTextPrimary
-                        )
-                        Text(
-                            text = "Forge Custom Shell →",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = theme.accentColor,
-                            modifier = Modifier.clickable {
-                                showNewEggPicker = false
-                                onOpenBuildStudio()
-                            }
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        SHELLDEX_STARTER_EGGS.forEach { egg ->
-                            val eggBmp = rememberShelldexBitmap(egg.assetPath)
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(subSurfaceBg)
-                                    .clickable {
-                                        val next = occupants.toMutableMap()
-                                        next[activeIsland.id] = ShelldexOccupant(isEgg = true, eggId = egg.id, shellId = null)
-                                        occupants = next
-                                        saveOccupants(context, next)
-                                        showNewEggPicker = false
-                                        viewMode = "island"
-                                        islandSubMode = "single"
-                                    }
-                                    .padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                if (eggBmp != null) {
-                                    Image(
-                                        bitmap = eggBmp,
-                                        contentDescription = egg.name,
-                                        modifier = Modifier.size(48.dp)
-                                    )
-                                }
-                                Text(
-                                    text = egg.name,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = theme.panelTextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (viewMode == "dex") {
-                // Minimal Pokédex View
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(surfaceBg)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CompanionVectorIcon(name = "search", color = theme.panelTextSecondary, size = 14.dp)
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        singleLine = true,
-                        textStyle = TextStyle(color = theme.panelTextPrimary, fontSize = 12.5.sp),
-                        cursorBrush = SolidColor(theme.accentColor),
-                        modifier = Modifier.weight(1f),
-                        decorationBox = { inner ->
-                            if (searchQuery.isEmpty()) {
-                                Text("Search specimens...", color = theme.panelTextSecondary.copy(alpha = 0.65f), fontSize = 12.5.sp)
-                            }
-                            inner()
-                        }
-                    )
-                }
-
-                // Inspected Specimen Card
-                val inspectedBmp = rememberShelldexBitmap(resolveShellAssetPreviewPath(inspectedShell))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .shadow(10.dp, RoundedCornerShape(22.dp), ambientColor = Color.Black.copy(alpha = 0.08f))
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(surfaceBg)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(76.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(subSurfaceBg),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (inspectedBmp != null) {
-                                Image(
-                                    bitmap = inspectedBmp,
-                                    contentDescription = inspectedShell.name,
-                                    modifier = Modifier.size(62.dp)
-                                )
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "#${(inspectedIndex + 1).toString().padStart(3, '0')}",
-                                fontSize = 10.5.sp,
+                                text = activeIsland.name,
+                                modifier = Modifier.weight(1f),
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = theme.panelTextSecondary
-                            )
-                            Text(
-                                text = inspectedShell.name,
-                                fontSize = 15.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
                                 color = theme.panelTextPrimary
                             )
                             Text(
-                                text = inspectedShell.description,
-                                fontSize = 11.sp,
-                                color = theme.panelTextSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF2DD4BF))
-                                .clickable { onSelectAndDeployShell(inspectedShell.id) }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (isDeployed && selectedShellId == inspectedShell.id) "Deployed" else "Deploy",
+                                text = "Build a shell →",
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF0B1120)
+                                fontWeight = FontWeight.Bold,
+                                color = theme.accentColor,
+                                modifier = Modifier.clickable {
+                                    showNewEggPicker = false
+                                    onOpenBuildStudio()
+                                }
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(subSurfaceBg)
-                                .clickable {
-                                    val isl = SHELLDEX_ISLANDS[inspectedIndex % SHELLDEX_ISLANDS.size]
-                                    activeIslandId = isl.id
-                                    viewMode = "island"
-                                    islandSubMode = "single"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            SHELLDEX_STARTER_EGGS.forEach { egg ->
+                                val eggBmp = rememberShelldexBitmap(egg.assetPath)
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(subSurfaceBg)
+                                        .clickable {
+                                            val next = occupants.toMutableMap()
+                                            next[activeIsland.id] = ShelldexOccupant(isEgg = true, eggId = egg.id, shellId = null)
+                                            occupants = next
+                                            saveOccupants(context, next)
+                                            showNewEggPicker = false
+                                            viewMode = "island"
+                                            islandSubMode = "single"
+                                        }
+                                        .padding(10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (eggBmp != null) {
+                                        Image(
+                                            bitmap = eggBmp,
+                                            contentDescription = egg.name,
+                                            modifier = Modifier.size(48.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = egg.name.removeSuffix(" Egg"),
+                                        textAlign = TextAlign.Center,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = theme.panelTextPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("Island", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = theme.panelTextPrimary)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(subSurfaceBg)
-                                .clickable { onOpenCharacterCard(inspectedShell.id) }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("Card", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = theme.panelTextPrimary)
+                            }
                         }
                     }
                 }
 
-                // Numbered Minimal Pokédex Grid
+            }
+            if (viewMode == "dex") {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 104.dp),
+                    state = currentGrid,
+                    columns = if (cards) GridCells.Adaptive(138.dp) else GridCells.Fixed(1),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) {
-                    items(filteredShells, key = { it.id }) { shell ->
-                        val idx = allShells.indexOfFirst { it.id == shell.id }.coerceAtLeast(0)
-                        val bmp = rememberShelldexBitmap(resolveShellAssetPreviewPath(shell))
-                        val isSel = shell.id == inspectedShell.id
-                        Column(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (isSel) Color(0xFF2DD4BF).copy(alpha = 0.16f) else surfaceBg)
-                                .clickable { activeDexShellId = shell.id }
-                                .padding(10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "#${(idx + 1).toString().padStart(3, '0')}",
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = theme.panelTextSecondary,
-                                modifier = Modifier.align(Alignment.Start)
-                            )
-                            if (bmp != null) {
-                                Image(bitmap = bmp, contentDescription = shell.name, modifier = Modifier.size(52.dp))
+                    if (pedestal != null && !searching) item(key = "pedestal", span = { GridItemSpan(maxLineSpan) }) {
+                        pedestal({ gridState.firstVisibleItemScrollOffset }) { viewMode = "island" }
+                    }
+                    item(key = "collection", span = { GridItemSpan(maxLineSpan) }) {
+                        CollectionBar(theme.panelTextPrimary, theme.chrome, cards, searching,
+                            onJump = { scope.launch { currentGrid.animateScrollToItem(heading) } },
+                            onSearch = {
+                                searching = !searching
+                                if (searching) {
+                                    focusSearch = true
+                                    scope.launch { searchState.scrollToItem(0) }
+                                }
+                                else searchQuery = ""
+                            },
+                            onLayout = { cards = it })
+                    }
+                    if (searching) item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
+                        LaunchedEffect(Unit) {
+                            if (focusSearch) {
+                                searchFocus.requestFocus()
+                                focusSearch = false
                             }
-                            Text(
-                                text = shell.name,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = theme.panelTextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(surfaceBg)
+                                 .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CompanionVectorIcon(name = "search", color = theme.panelTextSecondary, size = 14.dp)
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                singleLine = true,
+                                textStyle = TextStyle(color = theme.panelTextPrimary, fontSize = 12.5.sp),
+                                cursorBrush = SolidColor(theme.accentColor),
+                                modifier = Modifier.weight(1f).focusRequester(searchFocus),
+                                decorationBox = { inner ->
+                                    if (searchQuery.isEmpty()) {
+                                        Text("Search shells", color = theme.panelTextSecondary.copy(alpha = 0.65f), fontSize = 12.5.sp)
+                                    }
+                                    inner()
+                                }
                             )
                         }
+
+                    }
+                    if (filteredShells.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text("No shells found", color = theme.panelTextSecondary, modifier = Modifier.padding(16.dp))
+                    }
+                    if (!cards) item(key = "deck", span = { GridItemSpan(maxLineSpan) }) {
+                        SingleCardDeck(deckIds, activeDexShellId, theme.panelTextPrimary,
+                            onSelect = { activeDexShellId = it },
+                            onOpen = { activeDexShellId = it; inspecting = true }, print = print)
+                    }
+                    if (cards) items(filteredShells, key = { it.id }) { shell ->
+                        val bmp = rememberShelldexBitmap(resolveShellAssetPreviewPath(shell))
+                        val title = shell.name.substringBefore(" (")
+                        val inspect: () -> Unit = {
+                            inspecting = true
+                            activeDexShellId = shell.id
+                        }
+                        com.ghostnshell.mobile.ShellPrint(shell.id, title, bmp,
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(percent = 6))
+                                .clickable(onClickLabel = "Expand ${shell.name}", onClick = inspect))
                     }
                 }
             } else if (islandSubMode == "gallery") {
@@ -685,7 +652,9 @@ fun ShelldexScreen(
                         .weight(1f)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xFF060912))
+                        .background(androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(Color(activeIsland.accentHex).copy(alpha = .16f), Color(0xFF080D17))
+                        ))
                         .pointerInput(activeIsland.id) {
                             detectTransformGestures { _, panDelta, zoomChange, _ ->
                                 val nextZoom = (zoom * zoomChange).coerceIn(0.6f, 2.4f)
@@ -696,7 +665,7 @@ fun ShelldexScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxSize().padding(bottom = 100.dp)
                             .graphicsLayer {
                                 translationX = pan.x
                                 translationY = pan.y + floatY
@@ -709,10 +678,10 @@ fun ShelldexScreen(
                             Image(
                                 bitmap = scapeBmp,
                                 contentDescription = activeIsland.name,
-                                contentScale = ContentScale.Fit,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .fillMaxWidth(0.92f)
-                                    .aspectRatio(16f / 9f)
+                                    .fillMaxWidth()
+                                    .aspectRatio(1.25f).clip(RoundedCornerShape(20.dp))
                             )
                         }
                         if (vesselBmp != null) {
@@ -739,43 +708,25 @@ fun ShelldexScreen(
                         }
                     }
 
-                    // Bottom Dock
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 14.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xCC0F172A))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "‹",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            modifier = Modifier.clickable {
-                                val idx = SHELLDEX_ISLANDS.indexOfFirst { it.id == activeIsland.id }
-                                activeIslandId = SHELLDEX_ISLANDS[(idx - 1 + SHELLDEX_ISLANDS.size) % SHELLDEX_ISLANDS.size].id
-                            }.padding(horizontal = 4.dp)
-                        )
-                        Text(text = activeIsland.name, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = "›",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            modifier = Modifier.clickable {
-                                val idx = SHELLDEX_ISLANDS.indexOfFirst { it.id == activeIsland.id }
-                                activeIslandId = SHELLDEX_ISLANDS[(idx + 1) % SHELLDEX_ISLANDS.size].id
-                            }.padding(horizontal = 4.dp)
-                        )
-                        Text(
-                            text = "Gallery",
-                            color = Color(0xFFCBD5E1),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable { islandSubMode = "gallery" }.padding(horizontal = 4.dp)
-                        )
+                    Column(Modifier.align(Alignment.BottomCenter).padding(12.dp)
+                        .clip(RoundedCornerShape(24.dp)).background(Color(0xE10F172A)).padding(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            val index = SHELLDEX_ISLANDS.indexOfFirst { it.id == activeIsland.id }
+                            CircleAction(Icons.Rounded.ChevronLeft, "Previous island", Color.White) {
+                                activeIslandId = SHELLDEX_ISLANDS[(index - 1 + SHELLDEX_ISLANDS.size) % SHELLDEX_ISLANDS.size].id
+                            }
+                            Text(activeIsland.name, Modifier.weight(1f), textAlign = TextAlign.Center,
+                                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            CircleAction(Icons.Rounded.ChevronRight, "Next island", Color.White) {
+                                activeIslandId = SHELLDEX_ISLANDS[(index + 1) % SHELLDEX_ISLANDS.size].id
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).heightIn(min = 48.dp).clickable { islandSubMode = "gallery" },
+                            contentAlignment = Alignment.Center) {
+                            Text("Gallery", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
                         if (isEgg) {
                             Box(
                                 modifier = Modifier
@@ -789,11 +740,14 @@ fun ShelldexScreen(
                                         saveOccupants(context, next)
                                         hatchRevealShell = target
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .padding(horizontal = 18.dp)
+                                    .heightIn(min = 48.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text("Hatch Egg", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0B1120))
+                                Text("Hatch Egg", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0B1120))
                             }
                         }
+                    }
                     }
                 }
             }
@@ -822,26 +776,28 @@ fun ShelldexScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(PhoneControl.button)
                                 .background(Color(0xFF2DD4BF))
                                 .clickable {
                                     hatchRevealShell = null
                                     onSelectAndDeployShell(revealed.id)
                                 }
-                                .padding(horizontal = 16.dp, vertical = 9.dp)
+                                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text("Deploy to Desktop", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0B1120))
+                            Text("Deploy", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0B1120))
                         }
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(PhoneControl.button)
                                 .background(Color.White.copy(alpha = 0.14f))
                                 .clickable {
                                     activeDexShellId = revealed.id
                                     hatchRevealShell = null
                                     viewMode = "dex"
                                 }
-                                .padding(horizontal = 16.dp, vertical = 9.dp)
+                                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text("Inspect in Dex", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }

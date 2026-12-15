@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "GhostShell page ledges",
+  "description": "Share visible element rectangles with your local GhostShell for 90 seconds per click.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting", "nativeMessaging"],
+  "action": { "default_title": "Share or stop sharing page ledges" },
+  "background": { "service_worker": "worker.js" }
+}

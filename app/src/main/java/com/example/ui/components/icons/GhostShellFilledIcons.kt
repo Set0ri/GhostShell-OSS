@@ -317,7 +317,7 @@ fun GhostShellFilledIcon(
     modifier: Modifier = Modifier,
     size: Dp = 18.dp
 ) {
-    Canvas(modifier = modifier.size(size)) {
+    Canvas(modifier = modifier.size(size).interactiveIcon(name, tint)) {
         with(GhostShellFilledIcons) {
             drawFilledIcon(name = name, color = tint)
         }

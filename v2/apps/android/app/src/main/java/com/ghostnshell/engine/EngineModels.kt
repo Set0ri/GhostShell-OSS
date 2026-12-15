@@ -1,5 +1,6 @@
 package com.ghostnshell.engine
 
+import com.ghostnshell.mobile.ShellSizing
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -554,8 +555,8 @@ class SettingsCascadeKt {
     var systemPerformanceMode: String = "Balanced"
     var userDisplayName: String = "Explorer"
     var userFocusPriorities: String = ""
-    var primarySizeScale: Float = 0.50f
-    var secondarySizeScale: Float = 0.50f
+    var primarySizeScale: Float = ShellSizing.DEFAULT
+    var secondarySizeScale: Float = ShellSizing.DEFAULT
     var hoverModalEnabled: Boolean = true
     var doNotDisturb: Boolean = false
     val perShellSizeScales: MutableMap<String, Float> = LinkedHashMap()

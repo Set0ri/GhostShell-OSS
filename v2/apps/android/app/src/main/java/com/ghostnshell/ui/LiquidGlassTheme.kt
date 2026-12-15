@@ -1,5 +1,21 @@
 package com.ghostnshell.ui
 
+import com.ghostnshell.overlay.shellLedge
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.Icons
+import com.ghostnshell.mobile.PhoneControl
+import com.ghostnshell.mobile.FloatingChrome
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.*
+import com.ghostnshell.motion.AnimatedShellIcon
+import com.ghostnshell.mobile.PhoneAccents
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -7,6 +23,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -29,7 +46,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,9 +98,14 @@ data class GhostThemeSpec(
     val ambientGlowB: Color,
     val isLight: Boolean = false,
     val textPrimary: Color = Color(0xFFF8FAFC),
-    val textSecondary: Color = Color(0xFFCBD5E1),
-    val textMuted: Color = Color(0xFFA3B3C6),
+    val textSecondary: Color = Color(0xFFDCE5F0),
+    val textMuted: Color = Color(0xFFBCC9DB),
 ) {
+    internal val chrome get() = FloatingChrome.forName(name)
+    internal val accents get() = PhoneAccents.forLightMode(isLight)
+    val accentTertiary get() = accents.violet
+    val accentQuaternary get() = accents.amber
+
     fun effectiveCardColor(
         elevated: Boolean = false,
         apiLevel: Int = Build.VERSION.SDK_INT,
@@ -105,26 +126,26 @@ data class GhostThemeSpec(
             cardElevated = Color(0xF0202940),
             stageWellSolid = Color(0xFF080B14),
             stageInsetShadowColor = Color(0xB8000000),
-            accentPrimary = Color(0xFF818CF8),
-            accentSecondary = Color(0xFF2DD4BF),
-            ambientGlowA = Color(0x386366F1),
-            ambientGlowB = Color(0x282DD4BF),
+            accentPrimary = Color(0xFF7EE3CE),
+            accentSecondary = Color(0xFFA9B9FF),
+            ambientGlowA = Color(0x186366F1),
+            ambientGlowB = Color(0x122DD4BF),
         )
         val GoogleLight = GhostThemeSpec(
             name = "GoogleLight",
-            bgDeep = Color(0xFFEEF2F8),
-            cardTranslucent = Color(0xF5FFFFFF),
-            cardElevated = Color(0xFFE8EEF7),
+            bgDeep = Color(0xFFF5F7FC),
+            cardTranslucent = Color(0xFFFFFFFF),
+            cardElevated = Color(0xFFE2E9F5),
             stageWellSolid = Color(0xFFE2E8F4),
             stageInsetShadowColor = Color(0x1F0F172A),
-            accentPrimary = Color(0xFF1A73E8),
-            accentSecondary = Color(0xFF0D9488),
+            accentPrimary = PhoneAccents.Day.blue,
+            accentSecondary = PhoneAccents.Day.jade,
             ambientGlowA = Color(0x263B82F6),
             ambientGlowB = Color(0x2214B8A6),
             isLight = true,
-            textPrimary = Color(0xFF0F172A),
-            textSecondary = Color(0xFF334155),
-            textMuted = Color(0xFF475569),
+            textPrimary = Color(0xFF0A1225),
+            textSecondary = Color(0xFF26364B),
+            textMuted = Color(0xFF40516A),
         )
         val Aurora = GhostThemeSpec(
             name = "Aurora",
@@ -188,7 +209,7 @@ data class GhostThemeSpec(
         )
         val DarkGlass = GhostThemeSpec(
             name = "DarkGlass",
-            bgDeep = Color(0xFF0F172A),
+            bgDeep = Color(0xFF0A1225),
             cardTranslucent = Color(0xDE18233A),
             cardElevated = Color(0xF5202D44),
             stageWellSolid = Color(0xFF070C18),
@@ -221,7 +242,7 @@ data class GhostThemeSpec(
             if (clean.equals("catppuccin_mocha", ignoreCase = true)) {
                 return Catppuccin
             }
-            return ALL_THEMES.firstOrNull { it.name.equals(clean, ignoreCase = true) } ?: Obsidian
+            return ALL_THEMES.firstOrNull { it.name.equals(clean, ignoreCase = true) } ?: GoogleLight
         }
     }
 }
@@ -245,7 +266,7 @@ object GhostThemeBus {
     }
 }
 
-val LocalGhostTheme = staticCompositionLocalOf { GhostThemeSpec.Obsidian }
+val LocalGhostTheme = staticCompositionLocalOf { GhostThemeSpec.GoogleLight }
 
 object GhostGlassPalette {
     val DeepSpace = Color(0xFF070B14)
@@ -280,7 +301,7 @@ fun Modifier.liquidGlassBlur(radius: Dp = 24.dp): Modifier =
 
 @Composable
 fun GhostLiquidGlassTheme(
-    themeName: String = "Obsidian",
+    themeName: String = GhostThemeSpec.GoogleLight.name,
     content: @Composable () -> Unit,
 ) {
     val spec = GhostThemeSpec.byName(themeName)
@@ -288,6 +309,7 @@ fun GhostLiquidGlassTheme(
         lightColorScheme(
             primary = spec.accentPrimary,
             secondary = spec.accentSecondary,
+            tertiary = spec.accentTertiary,
             background = spec.bgDeep,
             surface = spec.cardTranslucent,
             onPrimary = Color.White,
@@ -297,6 +319,7 @@ fun GhostLiquidGlassTheme(
         darkColorScheme(
             primary = spec.accentPrimary,
             secondary = spec.accentSecondary,
+            tertiary = spec.accentTertiary,
             background = spec.bgDeep,
             surface = spec.cardTranslucent,
             onPrimary = Color(0xFF070B14),
@@ -304,7 +327,13 @@ fun GhostLiquidGlassTheme(
         )
     }
     CompositionLocalProvider(LocalGhostTheme provides spec) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = androidx.compose.material3.Typography(
+                bodyLarge = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, lineHeight = 20.sp),
+            ),
+            content = content,
+        )
     }
 }
 
@@ -319,32 +348,12 @@ fun LiquidGlassCard(
 ) {
     val theme = LocalGhostTheme.current
     val shape = RoundedCornerShape(cornerRadius)
-    val sheenColors = if (theme.isLight) {
-        listOf(Color(0x66FFFFFF), Color(0x18FFFFFF))
-    } else {
-        listOf(Color(0x1AFFFFFF), Color(0x05FFFFFF))
-    }
-    val shadowElevation = when {
-        elevated && theme.isLight -> 14.dp
-        elevated -> 22.dp
-        theme.isLight -> 10.dp
-        else -> 18.dp
-    }
     Surface(
-        modifier = modifier.shadow(elevation = shadowElevation, shape = shape, clip = false),
+        modifier = modifier.shellLedge(),
         shape = shape,
-        color = containerColorOverride ?: theme.effectiveCardColor(elevated = elevated),
-        tonalElevation = if (elevated) 12.dp else 8.dp,
+        color = containerColorOverride ?: theme.effectiveCardColor(elevated),
     ) {
-        Box {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .liquidGlassBlur(24.dp)
-                    .background(Brush.verticalGradient(colors = sheenColors)),
-            )
-            Box(modifier = Modifier.padding(contentPadding), content = content)
-        }
+        Box(modifier = Modifier.padding(contentPadding), content = content)
     }
 }
 
@@ -420,7 +429,7 @@ fun GlassToggleSwitch(
 ) {
     val theme = LocalGhostTheme.current
     val trackColor by animateColorAsState(
-        targetValue = if (checked) theme.accentPrimary.copy(alpha = 0.88f) else theme.effectiveCardColor(elevated = true),
+        targetValue = if (checked) theme.chrome.selection else theme.chrome.pill,
         label = "glassSwitchTrack",
     )
     val thumbOffset by animateDpAsState(
@@ -435,11 +444,12 @@ fun GlassToggleSwitch(
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 50.dp, minHeight = 48.dp)
-            .clickable(
+            .toggleable(
+                value = checked,
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Switch,
-                onClick = { onCheckedChange(!checked) },
+                onValueChange = onCheckedChange,
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -457,7 +467,7 @@ fun GlassToggleSwitch(
                     .size(22.dp)
                     .shadow(elevation = 8.dp, shape = CircleShape, clip = false)
                     .clip(CircleShape)
-                    .background(if (checked) Color(0xFFFFFFFF) else theme.textSecondary),
+                    .background(if (checked) theme.chrome.accent else theme.chrome.secondary),
             )
         }
     }
@@ -487,13 +497,19 @@ fun GlassSlider(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = label, color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-            Text(text = valueText, color = theme.accentSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = label, modifier = Modifier.weight(1f), color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+            Text(text = valueText, color = theme.chrome.selectedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(28.dp)
+                .height(48.dp)
+                .semantics {
+                    contentDescription = label
+                    stateDescription = valueText
+                    progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(valueRange), valueRange)
+                    setProgress { currentOnChange(it.coerceIn(valueRange)); true }
+                }
                 .pointerInput(valueRange.start, valueRange.endInclusive) {
                     detectTapGestures { offset ->
                         val f = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -522,13 +538,13 @@ fun GlassSlider(
                 cornerRadius = CornerRadius(trackH * 0.5f, trackH * 0.5f),
             )
             drawRoundRect(
-                color = theme.accentPrimary,
+                color = theme.chrome.accent,
                 topLeft = Offset(leftPad, cy - trackH * 0.5f),
                 size = Size((thumbX - leftPad).coerceAtLeast(trackH), trackH),
                 cornerRadius = CornerRadius(trackH * 0.5f, trackH * 0.5f),
             )
             drawCircle(
-                color = theme.accentPrimary.copy(alpha = 0.28f),
+                color = theme.chrome.selection,
                 radius = thumbR * 1.45f,
                 center = Offset(thumbX, cy),
             )
@@ -547,57 +563,92 @@ fun GlassPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    selected: Boolean = false,
+    selected: Boolean? = null,
     enabled: Boolean = true,
     compact: Boolean = false,
+    iconColor: Color? = null,
+    primary: Boolean = false,
+    compactInset: androidx.compose.ui.unit.Dp = PhoneControl.compactInset,
 ) {
-    val theme = LocalGhostTheme.current
-    val cardBase = theme.effectiveCardColor(elevated = true)
+    val chrome = LocalGhostTheme.current.chrome
+    val interaction = remember { MutableInteractionSource() }
     val bg by animateColorAsState(
         targetValue = when {
-            !enabled -> cardBase.copy(alpha = 0.42f)
-            selected -> theme.accentPrimary
-            else -> cardBase
+            !enabled -> chrome.pill
+            primary -> chrome.ink
+            selected == true -> chrome.selection
+            else -> chrome.pill
         },
         label = "pillBg",
     )
-    val fg = when {
-        !enabled -> theme.textMuted
-        selected -> if (theme.isLight) Color.White else Color(0xFF070B14)
-        else -> theme.textPrimary
-    }
-    val shape = RoundedCornerShape(999.dp)
+    val fg by animateColorAsState(
+        targetValue = when {
+            !enabled -> chrome.secondary.copy(alpha = .72f)
+            primary -> chrome.elevated
+            selected == true -> chrome.selectedText
+            else -> chrome.ink
+        },
+        label = "pillInk",
+    )
+    // Fixed corners keep short, long and wrapped choices visually related.
     Surface(
         modifier = modifier
-            .defaultMinSize(minHeight = if (compact) 36.dp else 48.dp)
-            .shadow(if (selected) 10.dp else 4.dp, shape, clip = false)
-            .clip(shape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        shape = shape,
+            .defaultMinSize(minWidth = PhoneControl.touch, minHeight = PhoneControl.touch)
+            .clip(PhoneControl.button)
+            .semantics { if (selected != null) this.selected = selected }
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick),
+        shape = PhoneControl.button,
         color = bg,
     ) {
         Row(
             modifier = Modifier.padding(
-                horizontal = if (compact) 12.dp else 14.dp,
-                vertical = if (compact) 6.dp else 10.dp,
+                horizontal = if (compact) compactInset else PhoneControl.inset,
+                vertical = if (compact) 8.dp else 10.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             if (icon != null) {
-                Icon(imageVector = icon, contentDescription = text, tint = fg, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
+                AnimatedShellIcon(
+                    imageVector = icon, contentDescription = null,
+                    tint = if (!enabled || primary || selected == true) fg else iconColor ?: chrome.secondary,
+                    modifier = Modifier.size(18.dp), interactionSource = interaction, enabled = enabled,
+                )
+                Spacer(modifier = Modifier.width(PhoneControl.gap))
             }
             Text(
                 text = text,
                 color = fg,
-                fontSize = if (compact) 12.sp else 12.5.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
+                fontSize = if (compact) 13.sp else 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                lineHeight = if (compact) 16.sp else 18.sp, maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     }
+}
+
+/** Keep secondary settings reachable without showing every editor on first open. */
+@Composable
+internal fun ColumnScope.SettingsDisclosure(
+    title: String,
+    summary: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val chrome = LocalGhostTheme.current.chrome
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "Show details")
+    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = PhoneControl.touch)
+        .clip(PhoneControl.button)
+        .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
+        .clickable(role = Role.Button, onClickLabel = if (open) "Collapse" else "Expand") { open = !open },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap)) {
+        Text(title, Modifier.weight(1f), color = chrome.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        if (!open && summary != null) Text(summary, color = chrome.secondary, fontSize = 13.sp)
+        AnimatedShellIcon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(22.dp).rotate(turn), chrome.secondary)
+    }
+    if (open) content()
 }
 
 @Composable
@@ -607,13 +658,19 @@ fun GlassTextField(
     labelText: String,
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
+    password: Boolean = false,
 ) {
     val theme = LocalGhostTheme.current
     val container = theme.effectiveCardColor(elevated = true)
     TextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(labelText, color = theme.textSecondary, fontSize = 12.sp) },
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation()
+            else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions = if (password) androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false
+        ) else androidx.compose.foundation.text.KeyboardOptions.Default,
+        label = { Text(labelText, color = theme.textSecondary, fontSize = 14.sp) },
         singleLine = singleLine,
         shape = RoundedCornerShape(14.dp),
         colors = TextFieldDefaults.colors(
@@ -651,7 +708,7 @@ fun RadialAuraBackdrop(
             val topRadius = max(size.width, size.height) * 0.65f
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(theme.ambientGlowA.copy(alpha = 0.14f), Color.Transparent),
+                    colors = listOf(theme.ambientGlowA.copy(alpha = if (theme.isLight) .075f else .12f), Color.Transparent),
                     center = topCenter,
                     radius = topRadius,
                 ),
@@ -660,7 +717,7 @@ fun RadialAuraBackdrop(
             val bottomRadius = max(size.width, size.height) * 0.60f
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(theme.ambientGlowB.copy(alpha = 0.12f), Color.Transparent),
+                    colors = listOf(theme.ambientGlowB.copy(alpha = if (theme.isLight) .065f else .10f), Color.Transparent),
                     center = bottomCenter,
                     radius = bottomRadius,
                 ),
@@ -670,60 +727,38 @@ fun RadialAuraBackdrop(
     }
 }
 
-/**
- * Borderless segmented selector bar (`Companions` vs `Modular Store`, etc.)
- * with elevated pill active state and `44.dp` comfortable tap height.
- */
+/** Selection is carried by the label and short animated ink line, leaving
+ * solid accent fills for primary actions. Keep the full tab tappable. */
 @Composable
 fun GlassSegmentedRow(
     options: List<Pair<String, String>>,
     selectedKey: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    iconFor: ((String) -> ImageVector?)? = null,
 ) {
-    val theme = LocalGhostTheme.current
-    val outerShape = RoundedCornerShape(18.dp)
-    val pillShape = RoundedCornerShape(14.dp)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(4.dp, outerShape, clip = false)
-            .clip(outerShape)
-            .background(theme.effectiveCardColor(elevated = false))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val chrome = LocalGhostTheme.current.chrome
+    Row(modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
         options.forEach { (key, label) ->
             val selected = key == selectedKey
-            val segBg by animateColorAsState(
-                targetValue = if (selected) theme.accentPrimary else Color.Transparent,
-                label = "segBg_$key",
-            )
-            val segFg = if (selected) {
-                if (theme.isLight) Color.White else Color(0xFF070B14)
-            } else {
-                theme.textSecondary
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 40.dp)
-                    .shadow(if (selected) 6.dp else 0.dp, pillShape, clip = false)
-                    .clip(pillShape)
-                    .background(segBg)
-                    .clickable(role = Role.Button, onClick = { onSelect(key) })
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    color = segFg,
-                    fontSize = 12.5.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            val interaction = remember { MutableInteractionSource() }
+            val symbol = iconFor?.invoke(key)
+            val tint by animateColorAsState(if (selected) chrome.selectedText else chrome.secondary, label = "Tab ink")
+            val fill by animateColorAsState(if (selected) chrome.selection else Color.Transparent, label = "Tab selection")
+            Box(Modifier.weight(1f).defaultMinSize(minHeight = PhoneControl.touch)
+                .clip(PhoneControl.button).background(if (symbol == null) fill else Color.Transparent)
+                .selectable(selected, interaction, null, role = Role.Tab, onClick = { onSelect(key) }),
+                contentAlignment = Alignment.Center) {
+                Column(Modifier.padding(horizontal = if (options.size > 4) 4.dp else 7.dp, vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (symbol != null) Box(Modifier.width(50.dp).height(30.dp).background(fill, PhoneControl.indicator),
+                        contentAlignment = Alignment.Center) {
+                        AnimatedShellIcon(symbol, null, Modifier.size(21.dp), tint, interaction)
+                    }
+                    Text(label, color = tint, fontSize = if (options.size > 4) 12.sp else 14.sp, lineHeight = 17.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -744,8 +779,8 @@ fun GlassFlowPillGroup(
 ) {
     FlowRow(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap),
+        verticalArrangement = Arrangement.spacedBy(PhoneControl.gap),
     ) {
         options.forEach { (key, label) ->
             GlassPillButton(

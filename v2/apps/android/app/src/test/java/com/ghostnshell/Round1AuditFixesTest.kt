@@ -309,7 +309,7 @@ class Round1AuditFixesTest {
             val asyncRes = kotlinx.coroutines.runBlocking {
                 NativeEngine.executeRpcAsync(h, "catalog.list_shells")
             }
-            assertEquals(50, asyncRes.numInt("total_catalog_count"))
+            assertEquals(46, asyncRes.numInt("total_catalog_count"))
 
             val latch = CountDownLatch(1)
             var bgShellCount = 0
@@ -324,7 +324,7 @@ class Round1AuditFixesTest {
             }
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             assertEquals(0L, latch.count)
-            assertEquals(50, bgShellCount)
+            assertEquals(46, bgShellCount)
 
             // [P0-4]: verify_file fails honestly when file is missing
             val missingVerify = NativeEngine.executeRpcMap(
@@ -517,7 +517,12 @@ class Round1AuditFixesTest {
             assertFalse(staleClip.exists())
 
             sensory.localSandboxCapture = false
-            sensory.captureScreenshot()
+            assertEquals(false, sensory.captureScreenshot()["ok"])
+            assertFalse(sensory.startLiveScreenShare())
+            assertFalse(sensory.isLiveSharing)
+            assertFalse(sensory.toggleClipCapture())
+            assertFalse(sensory.isRecordingClip)
+            assertFalse(sensory.isMicListening)
             assertTrue("[P1-9] captureScreenshot without active projection must flag requiresReconsent", sensory.requiresReconsent)
         } finally {
             val sh = NativeEngine.getSharedHandleOrNull()

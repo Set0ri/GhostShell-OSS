@@ -339,7 +339,7 @@ export class WorkbenchM4Gallery {
         return `
           <div style="display: flex; gap: 10px; width: 100%; border: none !important;">
             <div style="flex: 1; border-radius: 10px; background: rgba(45, 212, 191, 0.12); padding: 10px; display: flex; flex-direction: column; gap: 4px; border: none !important;">
-              <span style="font-size: 12px; font-weight: 600; color: #2dd4bf;">Aria Starlight</span>
+              <span style="font-size: 12px; font-weight: 600; color: #2dd4bf;">Toko</span>
               <span style="font-size: 10px; color: var(--ink-muted, #94a3b8);">Celestial Guide</span>
             </div>
             <div style="flex: 1; border-radius: 10px; background: rgba(99, 102, 241, 0.12); padding: 10px; display: flex; flex-direction: column; gap: 4px; border: none !important;">

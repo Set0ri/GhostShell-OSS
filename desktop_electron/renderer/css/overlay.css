@@ -13,7 +13,7 @@
   --dur-enter: 220ms;
   --dur-exit: 150ms;
   --dur-morph: 260ms;
-  --stagger-step: 28ms;
+  --stagger-step: 18ms;
   --ease-butter: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring-live: cubic-bezier(0.28, 1.32, 0.48, 1);
 
@@ -30,7 +30,7 @@
   --ink-muted: #64748b;
   --accent-indigo: #4f46e5;
   --accent-emerald: #10b981;
-  --accent-rose: #e11d48;
+  --accent-rose: #b53245;
   --notif-fill-top: #ffffff;
   --notif-fill-bot: #e8eef9;
   --notif-dot-ink: #0f172a;
@@ -69,7 +69,7 @@
   --ink-muted: #64748b;
   --accent-indigo: #818cf8;
   --accent-emerald: #10b981;
-  --accent-rose: #fb7185;
+  --accent-rose: #ff9eb2;
   --notif-fill-top: #24304c;
   --notif-fill-bot: #151e32;
   --notif-dot-ink: #f8fafc;
@@ -169,6 +169,14 @@
   pointer-events: none;
 }
 
+.overlay-root.resizing {
+  --dur-morph: 0ms;
+}
+
+.overlay-root.resizing .speech-beak {
+  transition: none;
+}
+
 /* ==========================================================================
    Floating Shimeji Mascot & 24fps / 12fps Sprite Strip Stepping
    ========================================================================== */
@@ -198,6 +206,22 @@
   z-index: 550;
 }
 
+/* Preview the exact ledge that a slow release will catch. */
+.window-perch-guide {
+  position: absolute;
+  z-index: 495;
+  height: 4px;
+  border-radius: 4px;
+  pointer-events: none;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.85), 0 2px 10px rgba(21,27,53,.32);
+}
+.window-perch-guide[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .window-perch-guide { animation: perch-guide-in .18s ease-out; }
+  @keyframes perch-guide-in { from { scale: .45 1; opacity: 0; } }
+}
+
 @keyframes shimejiLedgeDangle {
   0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
   50% { transform: translateY(2px) rotate(1.8deg); }
@@ -206,6 +230,13 @@
 .shimeji-mascot-container.is-ledge-dangling {
   transform-origin: 50% 35%;
   animation: shimejiLedgeDangle 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimeji-mascot-container.is-ledge-dangling {
+    animation: none;
+    rotate: none !important;
+  }
 }
 
 .shimeji-sprite-img {
@@ -506,6 +537,13 @@
    Zero outer glass capsule, zero text preview, 3 wave-breathing dots,
    pulse ring, squish-pop entrance, top-right 16x16px emerald count dot.
    ========================================================================== */
+.shimeji-mascot-container :is(.shimeji-head-badge, .shimeji-snooze-pill, .shimeji-hover-card) {
+  left: var(--shell-center-x, 50%);
+  /* Keep the whole pill on its monitor, independently of the entry animation. */
+  translate: clamp(calc(50% + 8px - var(--crown-room-left, 100vw)), 0px,
+                   calc(var(--crown-room-right, 100vw) - 50% - 8px)) 0;
+}
+
 .shimeji-head-badge,
 .shell-notif-bubble {
   position: absolute;
@@ -541,7 +579,7 @@
 
 .shimeji-head-badge.shift-down,
 .shell-notif-bubble.shift-down {
-  top: calc(100% + 4px);
+  top: calc(var(--shell-feet-y, 100%) + 4px);
 }
 
 .shimeji-head-badge::after {
@@ -598,6 +636,7 @@
   stop-color: var(--notif-fill-bot) !important;
 }
 
+[data-theme="PORCELAIN"] .notif-bubble-svg,
 [data-theme="GOOGLE_LIGHT"] .notif-bubble-svg {
   filter: none !important;
 }
@@ -707,16 +746,19 @@
 
 .shimeji-snooze-pill.shift-down,
 .shell-snooze-pill.shift-down {
-  top: calc(100% + 4px);
+  top: calc(var(--shell-feet-y, 100%) + 4px);
 }
 
 .shimeji-snooze-pill.visible {
+  pointer-events: auto;
+  cursor: pointer;
   display: flex !important;
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
 
 .shimeji-snooze-pill.snooze-fading {
+  pointer-events: none;
   opacity: 0 !important;
   transform: translateX(-50%) translateY(-6px) !important;
 }
@@ -729,14 +771,17 @@
 }
 
 .zzz-glyph {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   transform-box: fill-box;
   transform-origin: center;
   animation: zzzGlyphWave 2.1s ease-in-out infinite;
 }
 
-.zzz-glyph.z-1 { animation-delay: 0ms; }
-.zzz-glyph.z-2 { animation-delay: 280ms; }
-.zzz-glyph.z-3 { animation-delay: 560ms; }
+.zzz-glyph.zzz-1 { stroke-width: 1.75; animation-delay: 0ms; }
+.zzz-glyph.zzz-2 { stroke-width: 1.95; animation-delay: 280ms; }
+.zzz-glyph.zzz-3 { stroke-width: 2.15; animation-delay: 560ms; }
 
 @keyframes zzzGlyphWave {
   0%, 100% { transform: translateY(2px) scale(0.88); opacity: 0.45; }
@@ -784,11 +829,13 @@
 .shimeji-hover-card.shift-down,
 .shell-hover-pill.shift-down {
   bottom: auto;
-  top: calc(100% + 5px);
+  top: calc(var(--shell-feet-y, 100%) + 5px);
 }
 
 .shimeji-hover-card.visible,
 .shell-hover-pill.is-visible {
+  pointer-events: auto;
+  cursor: pointer;
   opacity: 1;
   transform: translateX(-50%) translateY(0) scale(1);
 }
@@ -800,7 +847,6 @@
   padding: 0 calc(4px * var(--ui-scale-live, 1)) 0 calc(11px * var(--ui-scale-live, 1));
   gap: calc(7px * var(--ui-scale-live, 1));
   cursor: pointer;
-  pointer-events: auto !important;
 }
 
 .shimeji-hover-card.is-combined-notif .hover-status-dot,
@@ -987,8 +1033,15 @@ body.is-muted .shimeji-speech-bubble {
 }
 
 .shimeji-speech-bubble.visible {
+  transform-origin: var(--tail-offset, 50%) bottom;
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
+}
+
+.shimeji-speech-bubble.flipped-below { transform-origin: var(--tail-offset, 50%) top; }
+.shimeji-speech-bubble.entering.visible { animation: speechEnter 175ms var(--ease-butter); }
+@keyframes speechEnter {
+  from { opacity: 0; scale: .95; }
 }
 
 .shimeji-speech-bubble.fading {
@@ -1012,6 +1065,8 @@ body.is-muted .shimeji-speech-bubble {
 
 .speech-bubble-text,
 .speech-cloud-text {
+  max-height: min(35vh, 240px);
+  overflow-y: auto;
   color: var(--ink-primary);
   font-size: 12.5px;
   font-weight: 500;
@@ -1128,6 +1183,7 @@ body.is-muted .shimeji-speech-bubble {
     transform 160ms var(--ease-butter);
 }
 
+[data-theme="PORCELAIN"] .speech-corner-composer,
 [data-theme="GOOGLE_LIGHT"] .speech-corner-composer {
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
 }
@@ -1224,8 +1280,22 @@ body.is-muted .shimeji-speech-bubble {
     width var(--dur-morph, 260ms) var(--ease-butter);
 }
 
-.action-dock-wing.visible:not(.dragging) {
-  animation: actionDockReveal 190ms var(--ease-butter);
+/* Anchor the reveal at the shell-facing edge. The solver owns the outer hit box. */
+.action-dock-wing.left-wing { --wing-origin: right; --wing-offset: 8px; }
+.action-dock-wing.right-wing { --wing-origin: left; --wing-offset: -8px; }
+
+.action-dock-wing[data-reveal="dock"] .wing-capsule-clip {
+  transform-origin: var(--wing-origin) center;
+  animation: actionDockReveal 180ms var(--ease-butter);
+}
+
+.action-dock-wing[data-reveal="drawer"] .wing-expand-area {
+  transform-origin: var(--wing-origin) center;
+  animation: drawerReveal 170ms var(--ease-butter);
+}
+
+@keyframes drawerReveal {
+  from { opacity: .5; scale: .82 1; }
 }
 
 .action-dock-wing.dragging {
@@ -1342,13 +1412,28 @@ body.is-muted .shimeji-speech-bubble {
 .wing-matrix-btn {
   width: 34px;
   height: 34px;
-  animation: wingTileStagger 200ms var(--ease-butter) backwards;
-  animation-delay: calc(var(--stagger-idx, 0) * var(--stagger-step, 28ms));
+}
+
+/* Reveal by column, starting with the column nearest the rail. */
+.action-dock-wing:not([data-reveal="none"]) .wing-matrix-btn {
+  animation: wingTileStagger 145ms var(--ease-butter) backwards;
+  animation-delay: calc(var(--column, 0) * var(--stagger-step));
+}
+
+.right-wing .cols-3 > :nth-child(3n + 2),
+.left-wing .cols-3 > :nth-child(3n + 2),
+.right-wing .cols-2 > :nth-child(even),
+.left-wing .cols-2 > :nth-child(odd) { --column: 1; }
+.right-wing .cols-3 > :nth-child(3n),
+.left-wing .cols-3 > :nth-child(3n + 1) { --column: 2; }
+
+#overlayRoot :is(button, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-indigo) !important;
+  outline-offset: 1px;
 }
 
 @keyframes wingTileStagger {
-  from { opacity: 0; transform: scale(0.82); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; translate: var(--wing-offset) 0; }
 }
 
 .dock-tab-btn:hover,
@@ -1391,6 +1476,7 @@ body.is-muted .shimeji-speech-bubble {
   transform: rotate(30deg);
 }
 
+.wing-matrix-btn.is-danger { color: var(--accent-rose); }
 .wing-matrix-btn.is-danger:hover,
 .dock-dismiss-btn:hover {
   background: rgba(244, 63, 94, 0.20) !important;
@@ -1490,6 +1576,14 @@ body.is-muted .shimeji-speech-bubble {
 
 .overlay-talk-bar.visible {
   display: flex;
+}
+
+.overlay-talk-bar.visible[data-entering="true"] {
+  animation: composerEnter 160ms var(--ease-butter);
+}
+
+@keyframes composerEnter {
+  from { opacity: .25; translate: 0 4px; }
 }
 
 .overlay-talk-bar.hidden {
@@ -1684,6 +1778,12 @@ body.is-muted .shimeji-speech-bubble {
 }
 
 /* Autocomplete menu (@mention & /command) */
+.talk-status {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-secondary);
+}
+
 .talk-autocomplete-menu {
   position: absolute;
   left: 8px;
@@ -1691,9 +1791,7 @@ body.is-muted .shimeji-speech-bubble {
   bottom: calc(100% + 6px);
   padding: 5px;
   border-radius: 14px;
-  background: var(--paper-elevated);
-  backdrop-filter: var(--glass-blur-live);
-  -webkit-backdrop-filter: var(--glass-blur-live);
+  background: var(--menu-paper);
   box-shadow: var(--shadow-chrome);
   display: none;
   flex-direction: column;
@@ -1708,6 +1806,7 @@ body.is-muted .shimeji-speech-bubble {
 }
 
 .talk-ac-item {
+  flex-shrink: 0;
   width: 100%;
   padding: 5px 9px;
   border-radius: 9px;
@@ -1748,8 +1847,9 @@ body.is-muted .shimeji-speech-bubble {
 .shimeji-context-menu {
   position: fixed;
   z-index: 99999;
-  width: 256px;
-  background: var(--paper-glass);
+  width: min(292px, 100vw - 24px);
+  max-height: calc(100vh - 24px);
+  background: var(--menu-paper);
   backdrop-filter: var(--glass-blur-live);
   -webkit-backdrop-filter: var(--glass-blur-live);
   border-radius: 20px;
@@ -1807,17 +1907,16 @@ body.is-muted .shimeji-speech-bubble {
 }
 
 .shimeji-context-sub {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  color: var(--ink-secondary);
+  color: var(--menu-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .shimeji-context-divider {
-  height: 1px;
-  background: var(--paper-pill);
+  height: 0;
   margin: 3px 6px 5px 6px;
 }
 
@@ -1835,16 +1934,56 @@ body.is-muted .shimeji-speech-bubble {
 }
 
 .shimeji-context-category-header {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.7px;
-  color: var(--ink-secondary);
-  opacity: 0.72;
+  color: var(--menu-muted);
   padding: 6px 8px 2px 8px;
   border: none !important;
 }
 
+.context-scale {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  margin: 6px 10px 8px;
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.context-scale output {
+  color: var(--menu-muted);
+  font-variant-numeric: tabular-nums;
+}
+.context-scale input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  cursor: ew-resize;
+  appearance: none;
+  background: transparent;
+  height: 16px;
+}
+.context-scale input::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--bg-pill-hover);
+  border-radius: 4px;
+}
+.context-scale input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--shadow-paper-1);
+}
+.context-scale input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 5px;
+}
 .shimeji-context-item {
   display: flex;
   align-items: center;
@@ -1857,13 +1996,15 @@ body.is-muted .shimeji-speech-bubble {
   transition: background-color 140ms ease, transform 140ms ease;
 }
 
+.shimeji-context-item:focus-visible,
 .shimeji-context-item:hover {
   background: var(--paper-pill-hover);
   transform: translateX(2px);
 }
 
-.shimeji-context-item.is-active {
-  background: var(--paper-pill);
+.shimeji-context-item.is-active { background: var(--menu-selected); }
+.shimeji-context-item.is-active :is(.context-item-sub, .context-item-label, .context-item-icon) {
+  color: var(--menu-highlight);
 }
 
 .context-item-icon {
@@ -1884,30 +2025,30 @@ body.is-muted .shimeji-speech-bubble {
 }
 
 .context-item-label {
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--ink-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
 }
 
 .context-item-sub {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 500;
-  color: var(--ink-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--menu-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
 }
 
 .context-item-shortcut {
   margin-left: auto;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
-  color: var(--ink-secondary);
+  color: var(--text-primary);
   padding: 2px 6px;
-  background: var(--paper-pill);
+  background: var(--bg-pill);
   border-radius: 6px;
   border: none !important;
   flex-shrink: 0;
@@ -1920,7 +2061,7 @@ body.is-muted .shimeji-speech-bubble {
 }
 
 .shimeji-context-item.danger-item:hover {
-  background: rgba(244, 63, 94, 0.16);
+  background: color-mix(in srgb, var(--accent-rose) 10%, var(--menu-paper));
 }
 
 /* ==========================================================================
@@ -2182,3 +2323,113 @@ body.is-muted .shimeji-speech-bubble {
   clip: rect(0, 0, 0, 0) !important;
   white-space: nowrap !important;
 }
+
+/* These are interface effects only. Never stop the companion's physics or sprite strip. */
+@media (prefers-reduced-motion: reduce) {
+  #overlayRoot {
+    --dur-morph: 0ms;
+    --dur-enter: 0ms;
+    --dur-exit: 0ms;
+  }
+
+  #overlayRoot :is(.shimeji-head-badge, .notif-svg-dot, .zzz-glyph, .typing-dot,
+      .shimeji-speech-bubble, .overlay-talk-bar, .wing-capsule-clip, .wing-expand-area,
+      .wing-matrix-btn, .shimeji-context-menu, .item-visual-wrap, .spawned-item.state-ground) {
+    animation: none !important;
+  }
+
+  #overlayRoot :is(.shimeji-hover-card, .shimeji-snooze-pill, .shimeji-head-badge, .speech-beak,
+      .shimeji-speech-bubble, .action-dock-wing, .overlay-talk-bar, button, .wing-floating-tip) {
+    transition: none !important;
+  }
+}
+
+.duo-partner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 8px;
+  font-size: 12px;
+}
+.duo-partner select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 6px;
+}
+
+.pair-prop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1100;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 25%));
+}
+
+.pair-prop svg { display: block; width: 100%; }
+
+/* A size-relative keyboard for packs without their own typing artwork. */
+.ghost-keyboard {
+  position:absolute; left:17%; bottom:13%; width:66%; height:20%; z-index:9; pointer-events:none;
+  box-sizing:border-box; border-radius:14% / 30%; display:flex; align-items:stretch; gap:3%;
+  padding:2.5% 3%; transform:perspective(80px) rotateX(31deg);
+  background:linear-gradient(165deg,#505a75,#191e35); box-shadow:0 2px #101529,0 4px 5px #10152945;
+}
+.ghost-keyboard i { flex:1; border-radius:26%; background:#b7c7ee; animation:ghost-key .56s infinite; }
+.ghost-keyboard i:nth-child(2) { animation-delay:-.21s }
+.ghost-keyboard i:nth-child(3) { animation-delay:-.39s }
+.ghost-keyboard i:nth-child(4) { animation-delay:-.12s }
+.ghost-keyboard i:nth-child(5) { animation-delay:-.46s }
+.ghost-keyboard i:nth-child(6) { animation-delay:-.31s }
+.ghost-keyboard::after,.ghost-keyboard::before {
+  content:""; position:absolute; top:-54%; left:14%; width:25%; height:91%;
+  border-radius:48%; background:linear-gradient(#feffff,#bac8e4); box-shadow:inset 0 -1px #576380,0 1px 2px #1b193ccb;
+  animation:ghost-tap .36s ease-in-out infinite;
+}
+.ghost-keyboard::after {left:63%; animation-delay:-.18s}
+@keyframes ghost-key { 0%,33%,100% {transform:translateY(0)} 12% {background:#ffdd83; transform:translateY(22%)} }
+@keyframes ghost-tap { 0%,100% {transform:translateY(0) rotate(-6deg)} 48% {transform:translateY(42%) rotate(4deg)} }
+
+.shared-story-art, .shared-story-exit {
+  position:absolute;
+  z-index: 551;
+  opacity:0;
+  pointer-events:none;
+  cursor:pointer;
+  object-fit:contain;
+  user-select:none;
+}
+
+.context-pages {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  margin: 2px 5px 8px;
+  border-radius: 12px;
+  background: var(--paper-pill);
+}
+.context-pages button {
+  flex: 1;
+  padding: 7px;
+  border-radius: 9px;
+  color: var(--ink-secondary);
+  background: transparent;
+  font-weight: 600; line-height: 1.25;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .14s, color .14s;
+}
+.context-pages button:hover { background: var(--paper-pill-hover); }
+.context-pages button[aria-pressed="true"] {
+  background: var(--menu-paper);
+  color: var(--menu-highlight);
+  box-shadow: var(--shadow-paper-1);
+  font-weight: 650;
+}
+.context-pages button:focus-visible { box-shadow: 0 0 0 2px var(--accent); }

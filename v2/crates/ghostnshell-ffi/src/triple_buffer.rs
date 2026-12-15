@@ -101,7 +101,9 @@ impl PinnedBufferPool {
     pub fn begin_snapshot_read(&self, consumer_idx: &mut usize) -> usize {
         let curr = self.shared_state.load(Ordering::Acquire);
         if (curr & DIRTY_FLAG) != 0 {
-            let prev = self.shared_state.swap(*consumer_idx as u8, Ordering::AcqRel);
+            let prev = self
+                .shared_state
+                .swap(*consumer_idx as u8, Ordering::AcqRel);
             if (prev & DIRTY_FLAG) != 0 {
                 *consumer_idx = (prev & BUFFER_INDEX_MASK) as usize;
             }

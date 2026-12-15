@@ -62,6 +62,8 @@ pub struct PersistedHostState {
     pub custom_visual_hooks: Vec<ActionVisualHook>,
     pub api_keys: HashMap<String, String>,
     pub selected_models: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_provider: Option<String>,
     pub budget_ledger: Option<BudgetLedgerState>,
     pub custom_rules: Vec<CustomBehaviorRule>,
     pub saved_nicknames_json: Option<String>,
@@ -114,14 +116,12 @@ pub(crate) fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<(
         return Err(err);
     }
 
-    match fs::rename(&tmp_path, path) {
-        Ok(()) => Ok(()),
-        Err(_) => {
-            let copy_res = fs::copy(&tmp_path, path);
-            let _ = fs::remove_file(&tmp_path);
-            copy_res.map(|_| ())
-        }
+    // Copying over the live file after a failed rename could truncate it.
+    let result = fs::rename(&tmp_path, path);
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp_path);
     }
+    result
 }
 
 impl HostRuntime {
@@ -191,6 +191,7 @@ impl HostRuntime {
                 let _ = self.engine.set_api_key(&prov, &key);
             }
         }
+        self.preferred_provider = saved.preferred_provider;
         for (prov, model) in saved.selected_models {
             self.selected_models.insert(prov, model);
         }
@@ -230,6 +231,19 @@ impl HostRuntime {
         // Restore custom compiled Studio shells first
         for custom in saved.custom_shells {
             self.custom_shells.insert(custom.id.clone(), custom.clone());
+            // Older checkpoints saved the shell but dropped its pack identity.
+            if let Some((id, _)) =
+                super::assets::managed_imports(self.data_dir.as_deref(), &custom.id).first()
+            {
+                if self
+                    .engine
+                    .catalog
+                    .register_byo_pack(id, custom.clone())
+                    .is_ok()
+                {
+                    continue;
+                }
+            }
             self.engine.catalog.register_custom(custom);
         }
 
@@ -319,8 +333,13 @@ impl HostRuntime {
                 let _ = self.engine.settings_store.flush_atomic_to_path(&sp);
             }
         }
+        let _ = self.write_host_state();
+    }
+
+    // Ephemeral hosts intentionally keep settings for this session only.
+    pub(crate) fn write_host_state(&self) -> std::io::Result<bool> {
         let Some(ref path) = self.state_store_path else {
-            return;
+            return Ok(false);
         };
 
         let mut api_keys = HashMap::new();
@@ -358,6 +377,7 @@ impl HostRuntime {
             custom_visual_hooks,
             api_keys,
             selected_models: self.selected_models.clone(),
+            preferred_provider: self.preferred_provider.clone(),
             budget_ledger: Some(self.engine.budget_engine.export_state()),
             custom_rules: self.engine.custom_behavior_engine.rules.clone(),
             saved_nicknames_json: self.engine.persisted_names.export_json().ok(),
@@ -371,9 +391,9 @@ impl HostRuntime {
             checkpoint_seq: self.checkpoint_seq,
         };
 
-        if let Ok(serialized) = serde_json::to_string_pretty(&state) {
-            let _ = write_bytes_atomic(path, serialized.as_bytes());
-        }
+        let serialized = serde_json::to_vec_pretty(&state)?;
+        write_bytes_atomic(path, &serialized)?;
+        Ok(true)
     }
 
     pub fn save_runtime_state(&mut self) {

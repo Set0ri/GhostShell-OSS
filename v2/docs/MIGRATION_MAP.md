@@ -52,7 +52,7 @@ This document provides complete, ground-truth traceability from legacy v1 module
 |---|---|---|---|---:|---|---|---|
 | 1 | `antigravity` | Antigravity Orb | `2026-01-10` | 77,800 | Cosmic Purple | Procedural Vector | `Strip1xN` / `Gif` — Orb Singularity |
 | 2 | `antigravity_ta_24fps` | Antigravity Cyber TA 24fps (Tsundere Sensei) | `2026-03-12` | 388,000 | Cyber Magenta | Chibi & Idol | `Cel24Fps` (34 full 24f actions) — Zero-G Singularity |
-| 3 | `aria` | Aria / Toko (Classic Pixel) | `2025-11-15` | 215,000 | Cherry Blossom | Chibi & Idol | Classic 48-frame `shime1..48` + `Strip1xN` — Cheer |
+| 3 | `aria` | Toko (Classic Pixel) | `2025-11-15` | 215,000 | Cherry Blossom | Chibi & Idol | Classic 48-frame `shime1..48` + `Strip1xN` — Cheer |
 | 4 | `brook` | Soul King Brook | `2025-08-20` | 59,200 | Afro Ivory | Straw Hat Pirates | `Strip1xN` / `Gif` — Soul Solid |
 | 5 | `caitlyn` | Sheriff Caitlyn Kiramman | `2025-12-05` | 142,700 | Piltover Blue | Arcane & Piltover | `Strip1xN` / `Gif` — Hextech Snipe |
 | 6 | `chopper` | Tony Tony Chopper | `2025-09-12` | 95,400 | Cherry Blossom Pink | Straw Hat Pirates | `Strip1xN` / `Gif` — Guard Point |
@@ -94,7 +94,7 @@ This document provides complete, ground-truth traceability from legacy v1 module
 | 42 | `usopp` | God Usopp | `2025-08-10` | 76,300 | Sniper Ochre | Straw Hat Pirates | `Strip1xN` / `Gif` — Kuro Kabuto |
 | 43 | `vesper` | Vesper (Astral Sorceress) | `2026-01-18` | 146,200 | Midnight Indigo | Chibi & Idol | `Strip1xN` / `Gif` — Astral Nova |
 | 44 | `vi` | Chibi Vi (Piltover Enforcer) | `2025-11-10` | 159,100 | Piltover Crimson | Arcane & Piltover | `Strip1xN` / `Gif` — Atlas Shockwave |
-| 45 | `viper` | Viper Mech | `2026-02-05` | 39,200 | Toxic Acid Green | Mascots & Cyber | `Strip1xN` / `Gif` — Missile Lock |
+| 45 | `viper` | Hina | `2026-02-05` | 39,200 | Toxic Acid Green | Mascots & Cyber | `Strip1xN` / `Gif` — Missile Lock |
 | 46 | `zerotwo` | Zero Two | `2025-10-25` | 230,000 | Strelitzia Carmine | Anime Legends | `Strip1xN` / `Gif` — Honey Toast |
 | 47 | `zoro` | Roronoa Zoro | `2025-10-05` | 275,000 | Santoryu Moss Green | Straw Hat Pirates | `Strip1xN` / `Gif` — Santoryu Slash |
 | 48 | `luffy_24fps` | Monkey D. Luffy 24fps (Straw Hat Captain) | `2026-03-18` | 410,000 | Dawn Crimson | Straw Hat Pirates | `Cel24Fps` (`sheets/` 24f strips + live Gear 5 morph) — Gear 5 Transform |

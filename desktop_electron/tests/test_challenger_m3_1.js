@@ -573,16 +573,19 @@ runChallengerTest('Companion in RUN state recovers to Stand after actionDuration
   engine.x = 500;
   engine.y = 900;
 
+  // Exercise one uninterrupted Run. A random mid-run Dash starts a new duration.
+  engine.archetype = { ...engine.archetype, midWalkTurnChance: 0 };
+  engine.behaviorCountdown = Infinity;
+
   // Set companion to RUN state as done in checkItemForaging
   engine.setState(ShimejiState.RUN);
   assert.strictEqual(engine.state, ShimejiState.RUN);
   assert.ok(engine.actionMaxDurationTicks > 0, 'Run state must have positive max duration ticks');
 
-  // Advance simulation ticks past actionMaxDurationTicks
-  const maxTicks = engine.actionMaxDurationTicks + 10;
-  for (let i = 0; i < maxTicks; i++) {
-    engine.tick();
-  }
+  const maxTicks = engine.actionMaxDurationTicks;
+  for (let i = 1; i < maxTicks; i++) engine.tick();
+  assert.strictEqual(engine.state, ShimejiState.RUN, 'Run must complete its full duration');
+  engine.tick();
 
   // Once duration ticks expire, ShimejiPhysicsEngine triggers Stand (IDLE)
   assert.strictEqual(engine.state, ShimejiState.IDLE, 'Companion must not remain stuck in RUN; must return to IDLE');

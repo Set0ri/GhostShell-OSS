@@ -67,7 +67,8 @@ fn test_adversarial_high_contention_zero_torn_reads_and_mutual_exclusion() {
             pool_p.produce(&mut p_idx, &frames);
 
             // Verify producer invariant: producer_idx != shared_idx
-            let shared_idx = (pool_p.shared_state.load(Ordering::Acquire) & BUFFER_INDEX_MASK) as usize;
+            let shared_idx =
+                (pool_p.shared_state.load(Ordering::Acquire) & BUFFER_INDEX_MASK) as usize;
             assert_ne!(
                 p_idx, shared_idx,
                 "Producer index {} matches shared index {} after produce!",
@@ -98,7 +99,8 @@ fn test_adversarial_high_contention_zero_torn_reads_and_mutual_exclusion() {
             assert!(active < 3, "Buffer index out of bounds: {}", active);
 
             // Check shared state index
-            let shared_idx = (pool_c.shared_state.load(Ordering::Acquire) & BUFFER_INDEX_MASK) as usize;
+            let shared_idx =
+                (pool_c.shared_state.load(Ordering::Acquire) & BUFFER_INDEX_MASK) as usize;
             assert_ne!(
                 active, shared_idx,
                 "Consumer buffer {} matches shared index {}!",
@@ -218,9 +220,17 @@ fn test_adversarial_overrun_burst_with_slow_consumer() {
             let active = pool_c.begin_snapshot_read(&mut c_idx);
             let snap = unsafe { &*pool_c.buffer_ptr(active) };
             if snap.companion_id > 0 {
-                assert_eq!(snap.current_frame, snap.total_frames, "Torn frame detected in overrun!");
+                assert_eq!(
+                    snap.current_frame, snap.total_frames,
+                    "Torn frame detected in overrun!"
+                );
                 assert_eq!(snap.x * 2.0, snap.y, "Torn coordinate detected in overrun!");
-                assert!(snap.x >= previous_seq, "Time travel detected: {} < {}", snap.x, previous_seq);
+                assert!(
+                    snap.x >= previous_seq,
+                    "Time travel detected: {} < {}",
+                    snap.x,
+                    previous_seq
+                );
                 previous_seq = snap.x;
                 reads += 1;
             }
@@ -232,7 +242,10 @@ fn test_adversarial_overrun_burst_with_slow_consumer() {
 
     producer.join().expect("Producer panicked");
     let total_reads = consumer.join().expect("Consumer panicked");
-    assert!(total_reads > 0, "Consumer should have read frames during burst");
+    assert!(
+        total_reads > 0,
+        "Consumer should have read frames during burst"
+    );
 }
 
 /// Scenario 3: Starved consumer stress test (Tight rapid polling with delayed producer).
@@ -284,7 +297,10 @@ fn test_adversarial_starved_consumer_rapid_polling() {
 
     producer.join().expect("Producer panicked");
     let polls = consumer.join().expect("Consumer panicked");
-    assert!(polls >= 100_000, "Should have completed at least 100,000 tight polls");
+    assert!(
+        polls >= 100_000,
+        "Should have completed at least 100,000 tight polls"
+    );
 }
 
 /// Scenario 4: Cache-line alignment, size, and layout isolation audit.
@@ -298,10 +314,18 @@ fn test_adversarial_cache_line_and_layout_isolation() {
     let pool = PinnedBufferPool::new();
 
     let pool_align = std::mem::align_of::<PinnedBufferPool>();
-    assert!(pool_align >= 64, "PinnedBufferPool alignment must be >= 64 (got {})", pool_align);
+    assert!(
+        pool_align >= 64,
+        "PinnedBufferPool alignment must be >= 64 (got {})",
+        pool_align
+    );
 
     let pool_addr = &*pool as *const PinnedBufferPool as usize;
-    assert_eq!(pool_addr % 64, 0, "Pool heap allocation must be 64-byte aligned");
+    assert_eq!(
+        pool_addr % 64,
+        0,
+        "Pool heap allocation must be 64-byte aligned"
+    );
 
     let buf0_addr = pool.buffer_ptr(0) as usize;
     let buf1_addr = pool.buffer_ptr(1) as usize;
@@ -354,8 +378,16 @@ fn test_adversarial_engine_integrated_triple_buffer_tick_stress() {
             for i in 0..32 {
                 let snap = unsafe { &*ptr.add(i) };
                 if snap.companion_id > 0 {
-                    assert!(snap.x >= 0.0 && snap.x <= 1920.0, "x out of bounds: {}", snap.x);
-                    assert!(snap.y >= 0.0 && snap.y <= 1080.0, "y out of bounds: {}", snap.y);
+                    assert!(
+                        snap.x >= 0.0 && snap.x <= 1920.0,
+                        "x out of bounds: {}",
+                        snap.x
+                    );
+                    assert!(
+                        snap.y >= 0.0 && snap.y <= 1080.0,
+                        "y out of bounds: {}",
+                        snap.y
+                    );
                 }
             }
             successful_reads += 1;
@@ -371,7 +403,10 @@ fn test_adversarial_engine_integrated_triple_buffer_tick_stress() {
     done.store(true, Ordering::Release);
 
     let reads = consumer.join().expect("Consumer panicked");
-    assert!(reads >= 50, "Should have completed at least 50 concurrent engine reads");
+    assert!(
+        reads >= 50,
+        "Should have completed at least 50 concurrent engine reads"
+    );
 }
 
 /// Scenario 6: Mathematical Permutation Invariant Verification.
@@ -388,7 +423,9 @@ fn test_adversarial_exhaustive_state_permutation_invariants() {
     let mut lcg: u64 = 0xDEADBEEFCAFE;
 
     for step in 1..=10_000 {
-        lcg = lcg.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        lcg = lcg
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let action = (lcg >> 32) % 3;
 
         match action {

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:; script-src 'self'; style-src 'unsafe-inline'">
+<title>GhostShell Agent</title>
+<style>
+body{margin:0;display:grid;place-items:center;grid-template-rows:108px 136px;font:14px/1.35 system-ui;color:#f8f7ff;user-select:none}
+output{box-sizing:border-box;align-self:end;background:#181938f5;padding:10px 15px;border-radius:18px;max-width:278px;max-height:106px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}
+output:empty{display:none}
+img{grid-row:2;width:132px;height:132px;object-fit:contain;-webkit-app-region:drag}
+button{position:fixed;right:44px;bottom:90px;background:#21233c;color:white;border:none;border-radius:50%;width:30px;height:30px;font:20px system-ui;opacity:0}
+body:hover button,button:focus-visible{opacity:1}
+</style></head>
+<body><output aria-live="polite"></output><img alt="Companion" draggable="false"><button aria-label="Recall companion" title="Recall companion">×</button><script src="js/agent.js"></script></body></html>

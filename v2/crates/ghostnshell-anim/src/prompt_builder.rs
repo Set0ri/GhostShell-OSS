@@ -130,11 +130,7 @@ pub fn render_4x4_green_screen_canvas(width: u32, height: u32) -> Vec<u8> {
 /// Composes transparent sprite pixels over the 4x4 green calibration grid.
 /// Pixels with alpha > 26 (approx 10% opacity) preserve the foreground sprite;
 /// transparent or semi-transparent background pixels show the green calibration grid.
-pub fn compose_frame_over_4x4_green_grid(
-    sprite_rgba: &[u8],
-    width: u32,
-    height: u32,
-) -> Vec<u8> {
+pub fn compose_frame_over_4x4_green_grid(sprite_rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
     let mut canvas = render_4x4_green_screen_canvas(width, height);
     let expected_len = (width as usize) * (height as usize) * 4;
     if sprite_rgba.len() != expected_len {
@@ -233,9 +229,9 @@ impl LoopbackEndpointGuard {
         // Split host and port
         let (host, port) = if authority.starts_with('[') {
             // IPv6 literal e.g. [::1]:8188
-            let end_bracket = authority
-                .find(']')
-                .ok_or_else(|| LoopbackGuardError::MalformedUrl("Missing closing bracket".into()))?;
+            let end_bracket = authority.find(']').ok_or_else(|| {
+                LoopbackGuardError::MalformedUrl("Missing closing bracket".into())
+            })?;
             let host_part = &authority[0..=end_bracket];
             let rest = &authority[end_bracket + 1..];
             if !rest.starts_with(':') {
@@ -276,7 +272,10 @@ impl LoopbackEndpointGuard {
             "/"
         };
 
-        Ok(format!("http://{}:{}{}", canonical_host, parsed_port, path_part))
+        Ok(format!(
+            "http://{}:{}{}",
+            canonical_host, parsed_port, path_part
+        ))
     }
 }
 
@@ -294,7 +293,10 @@ mod tests {
 
         // Center pixel (128, 128) is center crosshair -> COLOR_CENTER_GREEN
         let center_offset = (128 * 256 + 128) * 4;
-        assert_eq!(&canvas[center_offset..center_offset + 4], &COLOR_CENTER_GREEN);
+        assert_eq!(
+            &canvas[center_offset..center_offset + 4],
+            &COLOR_CENTER_GREEN
+        );
 
         // Floor pixel (128, 236) is floor baseline -> COLOR_FLOOR_GREEN
         let floor_offset = (236 * 256 + 128) * 4;
@@ -334,7 +336,10 @@ mod tests {
         // Disallowed domains or remote IPs
         assert!(LoopbackEndpointGuard::sanitize_loopback_url("https://api.openai.com/v1").is_err());
         assert!(LoopbackEndpointGuard::sanitize_loopback_url("http://192.168.1.50:8188").is_err());
-        assert!(LoopbackEndpointGuard::sanitize_loopback_url("http://evil-rebinding.com:8188").is_err());
-        assert!(LoopbackEndpointGuard::sanitize_loopback_url("http://127.0.0.1").is_err()); // missing port
+        assert!(
+            LoopbackEndpointGuard::sanitize_loopback_url("http://evil-rebinding.com:8188").is_err()
+        );
+        assert!(LoopbackEndpointGuard::sanitize_loopback_url("http://127.0.0.1").is_err());
+        // missing port
     }
 }

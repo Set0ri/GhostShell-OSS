@@ -3,7 +3,7 @@ use ghostnshell_catalog::*;
 #[test]
 fn test_adversarial_all_52_hex_tokens_valid() {
     let registry = ShellRegistry::new();
-    assert_eq!(registry.len(), 50);
+    assert_eq!(registry.len(), 46);
 
     for shell in registry.get_all() {
         for color in &[
@@ -58,7 +58,7 @@ fn test_adversarial_sort_preserves_count_and_invariants() {
     ] {
         for order in &[SortOrder::Ascending, SortOrder::Descending] {
             let sorted = registry.sort_by(*field, *order);
-            assert_eq!(sorted.len(), 50, "Sorted count must always be 50");
+            assert_eq!(sorted.len(), 46, "Sorted count must always be 46");
         }
     }
 }

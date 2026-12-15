@@ -27,7 +27,7 @@ function _filledTrayIcon(name, size = 18, extraClass = '') {
   if (_DockIcons && typeof _DockIcons.renderHudIcon === 'function') {
     return _DockIcons.renderHudIcon(name, size, extraClass, 2.0);
   }
-  return `<svg class="tray-solid-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>`;
+  return `<svg class="tray-solid-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="status"><circle cx="12" cy="12" r="8"/></svg>`;
 }
 
 const SHELL_SIZE_PRESETS = [
@@ -193,6 +193,7 @@ class ActionDockWingComponent {
         el.classList.toggle('left-wing', !this.isRightWing);
       }
       if (el.dataset) {
+        if (this.isDragging) el.dataset.reveal = 'none';
         el.dataset.wingSide = this.isRightWing ? 'right' : 'left';
         el.dataset.tipSide = this.tipSide;
       }
@@ -249,14 +250,25 @@ class ActionDockWingComponent {
     const wingClass = this.isRightWing ? 'right-wing' : 'left-wing';
     const wingSideAttr = this.isRightWing ? 'right' : 'left';
     const modeAttr = this.expandedMode || 'rail';
+    // Rendering also refreshes unread, size and lighting state. Only animate a change of surface.
+    const wasVisible = prevEl?.classList?.contains?.('visible');
+    const entering = this.isVisible && !wasVisible;
+    const expanding = this.isExpanded && prevEl?.dataset?.expandedMode !== modeAttr;
+    const reveal = entering ? 'dock' : expanding ? 'drawer' : 'none';
+    const focused = typeof document !== 'undefined' && document.activeElement;
+    const focusId = prevEl?.contains?.(focused) ? focused.id : null;
 
     const unreadCount = this.unreadCount || (this.hasUnreadDialogue ? 1 : 0);
     const unreadBadgeText = unreadCount > 9 ? '9+' : String(unreadCount);
+    const visionTip = this.isLiveShareActive ? 'Vision · Sharing' : 'Vision';
     const talkTip = unreadCount > 0 ? `Read ${unreadCount} unread` : 'Talk';
 
-    const preset = SHELL_SIZE_PRESETS[this.sizePresetIdx] || SHELL_SIZE_PRESETS[1];
+    const sizeLabel = Math.round(this.currentScale * 200) + '%';
     const treat = TREAT_CYCLE_ITEMS[this.treatIdx % TREAT_CYCLE_ITEMS.length];
-    const themeLabel = String(this.themeMode || '').toLowerCase().includes('light') ? 'Light' : 'Dark';
+    const themeLabel = ({
+      GOOGLE_LIGHT: 'Light', GOOGLE_DARK: 'Dark', NEON: 'Neon', CATPPUCCIN: 'Catppuccin', DARK_GLASS: 'Glass',
+      PORCELAIN: 'Porcelain', CATPPUCCIN_DUSK: 'Dusk'
+    })[this.themeMode] || (this.themeMode === 'Light' ? 'Light' : 'Dark');
 
     const visionActive = this.expandedMode === 'vision';
     const controlsActive = this.expandedMode === 'controls';
@@ -265,22 +277,22 @@ class ActionDockWingComponent {
       <div class="dock-main-area wing-expand-area is-open mode-vision" id="dockMainArea" data-drawer-mode="vision">
         <div class="wing-panel wing-vision-panel is-visible" id="wingVisionPanel">
           <div class="wing-icon-matrix cols-2" id="wingVisionMatrix">
-            <button class="dock-quick-card wing-matrix-btn ${this.isMicActive ? 'is-active active' : ''}" id="visionTileVoice" type="button" style="--stagger-idx: 0;" data-vision-act="voice" data-tip="${this.isMicActive ? 'Stop Voice' : 'Voice Command'}" aria-label="Voice Command">
+            <button class="dock-quick-card wing-matrix-btn ${this.isMicActive ? 'is-active active' : ''}" id="visionTileVoice" type="button" aria-pressed="${Boolean(this.isMicActive)}" data-vision-act="voice" data-tip="${this.isMicActive ? 'Stop Voice' : 'Voice Command'}" aria-label="Voice Command">
               ${_filledTrayIcon('trayMic', 17)}
             </button>
-            <button class="dock-quick-card wing-matrix-btn" id="visionTileSnap" type="button" style="--stagger-idx: 1;" data-vision-act="snap" data-tip="Screen Snap" aria-label="Screen Snap">
+            <button class="dock-quick-card wing-matrix-btn" id="visionTileSnap" type="button" data-vision-act="snap" data-tip="Screen Snap" aria-label="Screen Snap">
               ${_filledTrayIcon('trayCamera', 17)}
             </button>
-            <button class="dock-quick-card wing-matrix-btn" id="visionTileAttach" type="button" style="--stagger-idx: 2;" data-vision-act="attach" data-tip="Attach File" aria-label="Attach File">
+            <button class="dock-quick-card wing-matrix-btn" id="visionTileAttach" type="button" data-vision-act="attach" data-tip="Attach File" aria-label="Attach File">
               ${_filledTrayIcon('trayAttach', 17)}
             </button>
-            <button class="dock-quick-card wing-matrix-btn ${this.isLiveShareActive ? 'is-active active' : ''}" id="visionTileLive" type="button" style="--stagger-idx: 3;" data-vision-act="live" data-tip="${this.isLiveShareActive ? 'Stop Live Share' : 'Live Share'}" aria-label="Live Share">
+            <button class="dock-quick-card wing-matrix-btn ${this.isLiveShareActive ? 'is-active active' : ''}" id="visionTileLive" type="button"${this.shareStarted ? ' data-shell-live="sharing"' : ''} aria-pressed="${Boolean(this.isLiveShareActive)}" data-vision-act="live" data-tip="${this.isLiveShareActive ? 'Stop Live Share' : 'Live Share'}" aria-label="Live Share">
               ${_filledTrayIcon('trayScreen', 17)}
             </button>
-            <button class="dock-quick-card wing-matrix-btn ${this.isClipRecording ? 'is-active active' : ''}" id="visionTileClip" type="button" style="--stagger-idx: 4;" data-vision-act="clip" data-tip="${this.isClipRecording ? 'Recording 8s Clip...' : '8s Clip'}" aria-label="8s Clip">
+            <button class="dock-quick-card wing-matrix-btn ${this.isClipRecording ? 'is-active active' : ''}" id="visionTileClip" type="button"${this.clipStarted ? ' data-shell-live="recording"' : ''} aria-pressed="${Boolean(this.isClipRecording)}" data-vision-act="clip" data-tip="${this.isClipRecording ? 'Cancel 8s Clip' : '8s Clip'}" aria-label="${this.isClipRecording ? 'Cancel 8s Clip' : '8s Clip'}">
               ${_filledTrayIcon('trayVideo', 17)}
             </button>
-            <button class="dock-quick-card wing-matrix-btn ${this.isVisionActive ? 'is-active active' : ''}" id="visionTileScan" type="button" style="--stagger-idx: 5;" data-vision-act="scan" data-tip="Visual Scan" aria-label="Visual Scan">
+            <button class="dock-quick-card wing-matrix-btn ${this.isVisionActive ? 'is-active active' : ''}" id="visionTileScan" type="button" aria-pressed="${Boolean(this.isVisionActive)}" data-vision-act="scan" data-tip="Visual Scan" aria-label="Visual Scan">
               ${_filledTrayIcon('trayScan', 17)}
             </button>
           </div>
@@ -290,39 +302,39 @@ class ActionDockWingComponent {
       <div class="dock-main-area wing-expand-area is-open mode-controls" id="dockMainArea" data-drawer-mode="controls">
         <div class="wing-panel wing-controls-panel is-visible" id="wingControlsPanel">
           <div class="wing-icon-matrix cols-3" id="wingControlsMatrix">
-            <button class="dock-quick-card wing-matrix-btn" id="dockQuickSignature" type="button" style="--stagger-idx: 0;" data-ctrl-act="signature" data-action="signature" data-tip="Signature" aria-label="Signature Reaction">
+            <button class="dock-quick-card wing-matrix-btn" id="dockQuickSignature" type="button" data-ctrl-act="signature" data-action="signature" data-tip="Signature" aria-label="Signature Reaction">
               ${_filledTrayIcon('signature', 17)}
               <span class="sr-only">Signature</span>
             </button>
-            <button class="dock-quick-card wing-matrix-btn ${this.isPinned ? 'is-active active' : ''}" id="dockQuickPin" type="button" style="--stagger-idx: 1;" data-ctrl-act="pin" data-action="pin" data-tip="${this.isPinned ? 'Pinned · Unpin' : 'Pin Spot'}" aria-label="${this.isPinned ? 'Pinned · Unpin' : 'Pin Spot'}">
+            <button class="dock-quick-card wing-matrix-btn ${this.isPinned ? 'is-active active' : ''}" id="dockQuickPin" type="button" aria-pressed="${Boolean(this.isPinned)}" data-ctrl-act="pin" data-action="pin" data-tip="${this.isPinned ? 'Pinned · Unpin' : 'Pin Spot'}" aria-label="${this.isPinned ? 'Pinned · Unpin' : 'Pin Spot'}">
               ${_filledTrayIcon('pin', 17)}
               <span class="sr-only">Pin Spot</span>
             </button>
-            <button class="dock-quick-card wing-matrix-btn ${this.isSnoozed ? 'is-active active' : ''}" id="dockQuickSnooze" type="button" style="--stagger-idx: 2;" data-ctrl-act="snooze" data-action="snooze" data-tip="${this.isSnoozed ? 'Wake Shell' : 'Snooze'}" aria-label="${this.isSnoozed ? 'Wake Shell' : 'Snooze'}">
+            <button class="dock-quick-card wing-matrix-btn ${this.isSnoozed ? 'is-active active' : ''}" id="dockQuickSnooze" type="button" aria-pressed="${Boolean(this.isSnoozed)}" data-ctrl-act="snooze" data-action="snooze" data-tip="${this.isSnoozed ? 'Wake Shell' : 'Snooze'}" aria-label="${this.isSnoozed ? 'Wake Shell' : 'Snooze'}">
               ${_filledTrayIcon('snooze', 17)}
               <span class="sr-only">Snooze</span>
             </button>
-            <button class="dock-quick-card wing-matrix-btn ${preset.key !== '100%' ? 'is-active active' : ''}" id="dockQuickSize" type="button" style="--stagger-idx: 3;" data-ctrl-act="size" data-action="size" data-tip="Size · ${preset.label}" aria-label="Size ${preset.label}">
+            <button class="dock-quick-card wing-matrix-btn ${sizeLabel !== '100%' ? 'is-active active' : ''}" id="dockQuickSize" type="button" data-ctrl-act="size" data-action="size" data-tip="Size · ${sizeLabel}" aria-label="Size ${sizeLabel}">
               ${_filledTrayIcon('size', 17)}
-              <span class="sr-only">Size ${preset.label}</span>
+              <span class="sr-only">Size ${sizeLabel}</span>
             </button>
-            <button class="dock-quick-card wing-matrix-btn ${this.isLightingEnabled ? 'is-active active' : ''}" id="dockQuickLighting" type="button" style="--stagger-idx: 4;" data-ctrl-act="light" data-action="lighting" data-tip="Light · ${this.isLightingEnabled ? 'ON' : 'OFF'}" aria-label="Living Light">
+            <button class="dock-quick-card wing-matrix-btn ${this.isLightingEnabled ? 'is-active active' : ''}" id="dockQuickLighting" type="button" aria-pressed="${Boolean(this.isLightingEnabled)}" data-ctrl-act="light" data-action="lighting" data-tip="Light · ${this.isLightingEnabled ? 'ON' : 'OFF'}" aria-label="Living Light">
               ${_filledTrayIcon('light', 17)}
               <span class="sr-only">Living Light</span>
             </button>
-            <button class="dock-quick-card wing-matrix-btn" id="dockQuickTheme" type="button" style="--stagger-idx: 5;" data-ctrl-act="theme" data-action="theme" data-tip="Theme · ${themeLabel}" aria-label="Switch Theme">
+            <button class="dock-quick-card wing-matrix-btn" id="dockQuickTheme" type="button" data-ctrl-act="theme" data-action="theme" data-tip="Theme · ${themeLabel}" aria-label="Switch Theme">
               ${_filledTrayIcon('theme', 17)}
               <span class="sr-only">Theme</span>
             </button>
-            <button class="dock-quick-card wing-matrix-btn dock-drop-item-btn" id="dockQuickTreat" type="button" style="--stagger-idx: 6;" data-ctrl-act="treat" data-action="treat" data-item-type="${treat.spawnType}" data-tip="Drop ${treat.label} (${(this.treatIdx % 3) + 1}/3)" aria-label="Drop ${treat.label}">
+            <button class="dock-quick-card wing-matrix-btn dock-drop-item-btn" id="dockQuickTreat" type="button" data-ctrl-act="treat" data-action="treat" data-item-type="${treat.spawnType}" data-tip="Drop ${treat.label} (${(this.treatIdx % 3) + 1}/3)" aria-label="Drop ${treat.label}">
               ${_filledTrayIcon(treat.icon, 17)}
               <span class="sr-only">Drop ${treat.label}</span>
             </button>
-            <button class="dock-quick-card wing-matrix-btn" id="dockQuickCenter" type="button" style="--stagger-idx: 7;" data-ctrl-act="center" data-action="center" data-tip="Center" aria-label="Center Shell">
+            <button class="dock-quick-card wing-matrix-btn" id="dockQuickCenter" type="button" data-ctrl-act="center" data-action="center" data-tip="Center" aria-label="Center Shell">
               ${_filledTrayIcon('center', 17)}
               <span class="sr-only">Center</span>
             </button>
-            <button class="dock-quick-card wing-matrix-btn dock-dismiss-btn is-danger" id="dockBtnDismiss" type="button" style="--stagger-idx: 8;" data-ctrl-act="dismiss" data-action="dismiss" data-tip="Dismiss" aria-label="Dismiss Shell">
+            <button class="dock-quick-card wing-matrix-btn dock-dismiss-btn is-danger" id="dockBtnDismiss" type="button" data-ctrl-act="dismiss" data-action="dismiss" data-tip="Dismiss" aria-label="Dismiss Shell">
               ${_filledTrayIcon('dismiss', 17)}
               <span class="sr-only">Dismiss</span>
             </button>
@@ -332,7 +344,7 @@ class ActionDockWingComponent {
     ` : '');
 
     this.container.innerHTML = `
-      <div class="action-dock-wing shell-wing-surface vertical ${this.isExpanded ? 'expanded' : 'collapsed'} ${wingClass} ${isDragging ? 'dragging' : ''} ${this.isVisible ? 'visible' : 'hidden'}" id="actionDockWing" ${styleAttr} data-shell-name="${shellName}" data-wing-side="${wingSideAttr}" data-tip-side="${this.tipSide}" data-expanded-mode="${modeAttr}">
+      <div class="action-dock-wing shell-wing-surface vertical ${this.isExpanded ? 'expanded' : 'collapsed'} ${wingClass} ${isDragging ? 'dragging' : ''} ${this.isVisible ? 'visible' : 'hidden'}" id="actionDockWing" ${styleAttr} data-shell-name="${shellName}" data-wing-side="${wingSideAttr}" data-tip-side="${this.tipSide}" data-expanded-mode="${modeAttr}" data-reveal="${reveal}">
         <div class="wing-capsule-clip">
           <div class="dock-primary-bar wing-spine-col vertical wing-spine" id="dockPrimaryBar">
             <button class="dock-tab-btn wing-rail-btn dock-btn-chat ${unreadCount > 0 ? 'has-unread' : ''}" id="dockBtnChat" type="button" data-rail-act="talk" data-tip="${talkTip}" aria-label="${talkTip}">
@@ -340,11 +352,11 @@ class ActionDockWingComponent {
               <span class="dock-unread-dot rail-notif-green-dot ${unreadCount > 0 ? 'is-visible' : ''}" id="railNotifDot" aria-hidden="true">${unreadCount > 0 ? unreadBadgeText : ''}</span>
             </button>
 
-            <button class="dock-tab-btn wing-rail-btn dock-btn-vision ${visionActive ? 'is-active active' : ''}" id="dockBtnVision" type="button" data-rail-act="vision" data-tip="Vision" aria-label="Vision">
+            <button class="dock-tab-btn wing-rail-btn dock-btn-vision ${visionActive || this.isLiveShareActive ? 'is-active active' : ''}" id="dockBtnVision" type="button" data-rail-act="vision" aria-expanded="${visionActive}" data-tip="${visionTip}" aria-label="${visionTip}">
               ${_filledTrayIcon('trayVision', 18, 'dock-rail-svg')}
             </button>
 
-            <button class="dock-tab-btn wing-rail-btn dock-btn-settings ${controlsActive ? 'is-active active' : ''}" id="dockBtnSettings" type="button" data-rail-act="controls" data-tip="Settings" aria-label="Settings">
+            <button class="dock-tab-btn wing-rail-btn dock-btn-settings ${controlsActive ? 'is-active active' : ''}" id="dockBtnSettings" type="button" data-rail-act="controls" aria-expanded="${controlsActive}" data-tip="Settings" aria-label="Settings">
               ${_filledTrayIcon('trayControls', 18, 'dock-rail-svg')}
             </button>
           </div>
@@ -356,6 +368,9 @@ class ActionDockWingComponent {
 
     this._bindEvents();
     if (this.onRender) this.onRender();
+    if (focusId && this.isVisible) {
+      document.getElementById(focusId)?.focus({ preventScroll: true });
+    }
   }
 
   _showFloatingTip(btnEl) {
@@ -374,8 +389,13 @@ class ActionDockWingComponent {
       const btnRect = btnEl.getBoundingClientRect();
       if (wingRect.width > 0 && btnRect.width > 0) {
         const relCenter = (btnRect.left - wingRect.left) + btnRect.width * 0.5;
-        const clampedX = Math.max(24, Math.min(wingRect.width - 24, relCenter));
-        tipEl.style.left = `${Math.round(clampedX)}px`;
+        const viewport = globalThis.window?.ghostShellOverlay?.getMonitorViewportBounds?.(
+          wingRect.left, wingRect.top, wingRect.width, wingRect.height);
+        const inset = (tipEl.offsetWidth || 0) / 2 + 8;
+        const min = (viewport?.minX ?? 0) + inset;
+        const max = (viewport?.maxX ?? globalThis.window?.innerWidth ?? Infinity) - inset;
+        const center = Math.max(min, Math.min(max, wingRect.left + relCenter));
+        tipEl.style.left = `${Math.round(center - wingRect.left)}px`;
       }
     }
     if (tipEl.classList) tipEl.classList.add('is-visible');
@@ -417,6 +437,15 @@ class ActionDockWingComponent {
         this.toggleExpanded('controls');
       });
     }
+
+    const wing = this._getWingEl();
+    wing?.addEventListener?.('keydown', (event) => {
+      if (event.key !== 'Escape' || !this.isExpanded) return;
+      event.stopPropagation();
+      const trigger = this.expandedMode === 'vision' ? '#dockBtnVision' : '#dockBtnSettings';
+      this.setExpandedMode(null);
+      this.container.querySelector(trigger)?.focus({ preventScroll: true });
+    });
 
     // Hover micro-tooltips across all spine and matrix buttons
     const tipButtons = (typeof this.container.querySelectorAll === 'function')
@@ -496,8 +525,9 @@ class ActionDockWingComponent {
         if (refreshed) this._showFloatingTip(refreshed);
         if (this.onScalePresetChange) {
           this.onScalePresetChange(nextPreset.scale, nextPreset);
+        } else {
+          this.onAction('size', nextPreset);
         }
-        this.onAction('size', nextPreset);
       });
     }
 

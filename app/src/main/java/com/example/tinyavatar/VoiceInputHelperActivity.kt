@@ -31,6 +31,7 @@ class VoiceInputHelperActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) return
 
         // Check RECORD_AUDIO permission first
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

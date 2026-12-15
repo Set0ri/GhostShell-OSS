@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -47,8 +47,6 @@
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity=""
-            android:launchMode="singleInstance"
-            android:noHistory="true"
             android:excludeFromRecents="true" />
 
         <activity
@@ -56,8 +54,6 @@
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity=""
-            android:launchMode="singleInstance"
-            android:noHistory="true"
             android:excludeFromRecents="true" />
 
         <activity
@@ -65,8 +61,6 @@
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity=""
-            android:launchMode="singleInstance"
-            android:noHistory="true"
             android:excludeFromRecents="true" />
 
         <activity
@@ -74,14 +68,16 @@
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity=""
-            android:launchMode="singleInstance"
-            android:noHistory="true"
             android:excludeFromRecents="true" />
 
         <service
             android:name=".tinyavatar.TinyAvatar"
             android:exported="false"
-            android:foregroundServiceType="dataSync|mediaProjection|microphone" />
+            android:foregroundServiceType="specialUse|mediaProjection|microphone">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled floating companion overlay" />
+        </service>
     </application>
 
 </manifest>

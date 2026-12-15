@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.FlowRow
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
@@ -775,7 +778,7 @@ fun GhostShellTopRightAppearanceTray(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(deployPillBg)
+                    .heightIn(min = 48.dp).background(deployPillBg)
                     .clickable { onDeployToggle() }
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -799,7 +802,7 @@ fun GhostShellTopRightAppearanceTray(
             // Appearance & Ambient Light trigger button (filled contrast icon)
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable { expanded = !expanded },
                 contentAlignment = Alignment.Center
@@ -1233,16 +1236,16 @@ fun InlineProfilePanel(
                 color = theme.panelTextPrimary
             )
             Text(
-                text = "Your identity, default interpersonal bond, and per-shell Character Cards.",
+                text = "Choose how your shells know you.",
                 fontSize = 12.sp,
                 color = theme.panelTextSecondary
             )
         }
 
-        // Card 1: Your Name or Callsign (Single Column)
+        // Card 1: Your name (Single Column)
         ProfileGlassCard(cardBg = cardBg) {
             Text(
-                text = "Your Name or Callsign",
+                text = "Your name",
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = theme.panelTextPrimary
@@ -1281,25 +1284,21 @@ fun InlineProfilePanel(
             )
         }
 
-        // Card 2: Default Relationship to You (Single Column)
+        // Card 2: Default relationship (Single Column)
         ProfileGlassCard(cardBg = cardBg) {
             Text(
-                text = "Default Relationship to You",
+                text = "Default relationship",
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = theme.panelTextPrimary
             )
             Text(
-                text = "Sets the default interpersonal tone across every deployed shell unless overridden in its Character Card.",
+                text = "Individual shells can have their own relationship.",
                 fontSize = 11.sp,
                 color = theme.panelTextSecondary
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShellFeedStatHelper.RELATIONSHIP_PRESETS.forEach { rel ->
                     val isSel = relationship == rel
                     Box(
@@ -1310,7 +1309,7 @@ fun InlineProfilePanel(
                                 relationship = rel
                                 CharacterCardPrefsStore.setUserRelationship(context, rel)
                             }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         Text(
                             text = rel,
@@ -1543,7 +1542,7 @@ fun InlineCharacterCardPanel(
                     .clip(RoundedCornerShape(999.dp))
                     .background(cardBg)
                     .clickable { onBack() }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -1722,11 +1721,9 @@ fun InlineCharacterCardPanel(
         // Single-Column Field 2: Movement Archetype
         ProfileGlassCard(cardBg = cardBg) {
             Text("Movement Archetype", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = theme.panelTextPrimary)
-            Text("Governs how this shell patrols, lounges, climbs walls, and reacts autonomously.", fontSize = 11.sp, color = theme.panelTextSecondary)
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Text("Choose how your shell moves.", fontSize = 11.sp, color = theme.panelTextSecondary)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShellFeedStatHelper.ARCHETYPE_PRESETS.forEach { (id, label) ->
                     val isSel = record.archetype == id
                     Box(
@@ -1737,7 +1734,7 @@ fun InlineCharacterCardPanel(
                                 savedBanner = false
                                 record = record.copy(archetype = id)
                             }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         Text(
                             text = label,
@@ -1754,10 +1751,8 @@ fun InlineCharacterCardPanel(
         ProfileGlassCard(cardBg = cardBg) {
             Text("Relationship to You", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = theme.panelTextPrimary)
             Text("Inherit your global Profile bond or define a shell-specific dynamic.", fontSize = 11.sp, color = theme.panelTextSecondary)
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShellFeedStatHelper.RELATIONSHIP_PRESETS.forEach { rel ->
                     val isSel = record.relationship == rel
                     Box(
@@ -1768,7 +1763,7 @@ fun InlineCharacterCardPanel(
                                 savedBanner = false
                                 record = record.copy(relationship = rel)
                             }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         Text(
                             text = rel,

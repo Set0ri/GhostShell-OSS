@@ -93,7 +93,7 @@ mod tests {
     fn test_catalog_and_living_light_hooks_via_ffi() {
         unsafe {
             let engine = ghostnshell_engine_create(1920, 1080);
-            assert_eq!(ghostnshell_catalog_get_shell_count(engine), 50);
+            assert_eq!(ghostnshell_catalog_get_shell_count(engine), 46);
 
             ghostnshell_engine_spawn_companion(engine, 1, 960.0, 500.0);
 
@@ -351,8 +351,8 @@ mod tests {
     #[test]
     fn test_eight_shimeji_archetypes_cosmic_float_gravity_and_solo_vs_scuffle_foraging() {
         let mut engine = SharedGhostEngine::new(1920, 1080);
-        // Spawn `cosmic_singularity` (CosmicFloat 0.40x gravity) vs `aria` (1.0x gravity) mid-air
-        engine.spawn_companion_with_shell(1, "cosmic_singularity", 300.0, 200.0);
+        // Spawn `antigravity` (CosmicFloat 0.40x gravity) vs `aria` (1.0x gravity) mid-air
+        engine.spawn_companion_with_shell(1, "antigravity", 300.0, 200.0);
         engine.spawn_companion_with_shell(2, "aria", 600.0, 200.0);
 
         for _ in 0..24 {
@@ -398,17 +398,16 @@ mod tests {
     }
 
     #[test]
-    fn test_50_shells_core_sprites_and_vanguard_squad_assembly() {
+    fn test_active_shells_core_sprites_and_vanguard_squad_assembly() {
         let mut engine = SharedGhostEngine::new(1920, 1080);
-        assert_eq!(engine.catalog.len(), 50);
+        assert_eq!(engine.catalog.len(), 46);
 
         for required_id in [
             "ghostshell",
             "ghostshell_ghost",
             "cyber_ta",
             "starlight_witch",
-            "cosmic_singularity",
-            "custom_holo_core",
+            "horned_darling",
             "serpent_heiress",
             "serpent_duelist",
             "elastic_captain",
@@ -431,7 +430,11 @@ mod tests {
                 heiress.name
             );
             assert!(!heiress.likes.is_empty(), "{} missing likes", heiress_id);
-            assert!(!heiress.dislikes.is_empty(), "{} missing dislikes", heiress_id);
+            assert!(
+                !heiress.dislikes.is_empty(),
+                "{} missing dislikes",
+                heiress_id
+            );
             assert!(
                 !heiress.dialogue_triggers.is_empty(),
                 "{} missing dialogue_triggers",
@@ -453,7 +456,7 @@ mod tests {
             "starlight_witch",
             None
         ));
-        assert!(crate::host_runtime::has_direct_shell_assets(
+        assert!(!crate::host_runtime::has_direct_shell_assets(
             "cosmic_singularity",
             None
         ));
@@ -474,11 +477,18 @@ mod tests {
 
         // Verify Orbi Twins (`orbi_pink` & `orbi_navy`) autonomous proximity & 6 explicit stages
         engine.spawn_companion(50, 420.0, 800.0);
-        engine.companion_shell_ids.insert(50, "orbi_pink".to_string());
+        engine
+            .companion_shell_ids
+            .insert(50, "orbi_pink".to_string());
         engine.spawn_companion(51, 470.0, 800.0);
-        engine.companion_shell_ids.insert(51, "orbi_navy".to_string());
+        engine
+            .companion_shell_ids
+            .insert(51, "orbi_navy".to_string());
         engine.tick(1.0 / 60.0);
-        assert!(engine.orbi_assembled, "Proximate Orbi Twins must trigger orbi_assembled");
+        assert!(
+            engine.orbi_assembled,
+            "Proximate Orbi Twins must trigger orbi_assembled"
+        );
         for act in [
             "orbi_snow_day_play",
             "orbi_binary_orbit",
@@ -487,7 +497,9 @@ mod tests {
             "orbi_sync_dash",
             "orbi_cozy_nap",
         ] {
-            let res = engine.trigger_orbi_group_interaction(Some(act)).expect("Orbi interaction result");
+            let res = engine
+                .trigger_orbi_group_interaction(Some(act))
+                .expect("Orbi interaction result");
             assert_eq!(res.action_id, act);
         }
     }
@@ -767,7 +779,7 @@ mod tests {
                 "Starlight Heiress"
             );
             assert_eq!(rt2.engine.custom_behavior_engine.rules.len(), 1);
-            assert_eq!(rt2.engine.catalog.len(), 51); // 50 built-ins + 1 persisted custom Studio shell!
+            assert_eq!(rt2.engine.catalog.len(), 47); // 46 built-ins + 1 persisted custom Studio shell!
             assert!(rt2.engine.catalog.get("nebula_fox_shimeji").is_some());
         }
 
@@ -798,9 +810,9 @@ mod tests {
         let zoro_id = rt.spawn_shell("zoro", Some(538.0), Some(1080.0)); // 38px -> unified Contact (<= 48px)
         let _luffy_id = rt.spawn_shell("luffy", Some(790.0), Some(1080.0)); // 290px -> unified Social (<= 320px)
 
-        // Drop a Coin right next to Aria (5px away) to verify items never pollute foveated_neighbors or {{target}}
+        // Drop a Coin right next to Toko (5px away) to verify items never pollute foveated_neighbors or {{target}}
         rt.engine.spawn_item(1, 0, 505.0, 1080.0);
-        // Prevent Aria/Zoro from dashing away before inspection by locking Idle physical behavior
+        // Prevent Toko/Zoro from dashing away before inspection by locking Idle physical behavior
         rt.engine.settings_store.update_cascade(|c| {
             c.system.default_physical_behavior =
                 ghostnshell_lab::settings_cascade::PhysicalBehavior::Idle;
@@ -1148,8 +1160,18 @@ mod tests {
         for _ in 0..30 {
             engine.tick(1.0 / 60.0);
         }
-        let y_base = engine.companions.iter().find(|c| c.companion_id == 101).unwrap().y;
-        let y_top = engine.companions.iter().find(|c| c.companion_id == 103).unwrap().y;
+        let y_base = engine
+            .companions
+            .iter()
+            .find(|c| c.companion_id == 101)
+            .unwrap()
+            .y;
+        let y_top = engine
+            .companions
+            .iter()
+            .find(|c| c.companion_id == 103)
+            .unwrap()
+            .y;
         assert!(
             y_top < y_base - 90.0,
             "3rd stacked companion must remain elevated above base (base={}, top={})",
@@ -1164,13 +1186,19 @@ mod tests {
         for _ in 0..170 {
             engine.tick(1.0 / 60.0);
         }
-        assert!(engine.active_group_race.is_none(), "SprintRace must complete cleanly after ~2.6s");
+        assert!(
+            engine.active_group_race.is_none(),
+            "SprintRace must complete cleanly after ~2.6s"
+        );
 
         let leap_res = engine
             .trigger_generic_group_behavior(Some("group_leapfrog"))
             .expect("LeapFrog must activate");
         assert_eq!(leap_res.behavior_id, "group_leapfrog");
-        let any_vaulting = engine.companions.iter().any(|c| c.vy < -200.0 && !c.is_grounded());
+        let any_vaulting = engine
+            .companions
+            .iter()
+            .any(|c| c.vy < -200.0 && !c.is_grounded());
         assert!(any_vaulting, "LeapFrog must launch the leaper vertically");
     }
 }

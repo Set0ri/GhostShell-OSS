@@ -10,6 +10,9 @@
  *  - Formal State Machine: IDLE -> DRAFTING -> VALIDATING -> REVIEWED -> GREENLIT -> ACTIONS_GENERATED -> REGISTERED.
  */
 
+const studioIcons = (typeof window !== 'undefined' && window.HudIcons)
+  ? window.HudIcons : (typeof require !== 'undefined' ? require('./hud_icons.js') : null);
+
 const CANONICAL_VIEWS = ['perspective', 'front', 'side', 'back'];
 const CANONICAL_ACTIONS = ['idle', 'walk', 'jump', 'special'];
 
@@ -513,7 +516,7 @@ class BuildStudioModalComponent {
             <span class="studio-status-badge" id="studioStatusBadge" data-studio-status="${this.status}">${this.status}</span>
           </div>
           <button type="button" class="studio-close-btn" id="btnCloseStudio" aria-label="Close Studio" title="Close Studio">
-            <svg class="hud-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <svg class="hud-svg-icon" data-shell-icon="close" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
               <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
             </svg>
           </button>
@@ -685,11 +688,11 @@ class BuildStudioModalComponent {
           ${isStep1 ? `
             <div></div>
             <button type="button" class="btn-greenlight-action studio-action-btn" id="btnNextStepReview">
-              Review & Greenlight 4 Canonical Views →
+              Review & Greenlight 4 Canonical Views ${studioIcons?.renderHudIcon('arrowRight', 15) || ''}
             </button>
           ` : `
             <button type="button" class="studio-step-pill" id="btnBackToDesigner">
-              ← Revise Design
+              ${studioIcons?.renderHudIcon('arrowLeft', 15) || ''} Revise Design
             </button>
             <div class="studio-actions-deck" style="display: flex; gap: 8px;">
               <button type="button" class="studio-action-btn btn-secondary" id="btnValidateCandidate" style="padding: 8px 16px; border-radius: 10px; background: rgba(255,255,255,0.08); color: var(--text-primary);">

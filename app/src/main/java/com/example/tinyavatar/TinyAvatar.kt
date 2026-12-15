@@ -1,5 +1,6 @@
 package com.example.tinyavatar
 
+import com.ghostnshell.mobile.TrayMetrics
 import android.app.Service
 import android.content.Context
 import com.example.ui.components.overlay.ShellUiRenderer
@@ -366,7 +367,6 @@ class TinyAvatar : Service() {
     private var snoozeZzzJob: Job? = null
     private var rigCadenceJob: Job? = null
     private var collectibleDropJob: Job? = null
-    private var clip8sJob: Job? = null
 
     @Volatile private var speechTtlRemainingMs: Long = 0L
     @Volatile private var l1aPhaseVisible: Boolean = true
@@ -399,7 +399,7 @@ class TinyAvatar : Service() {
 
     internal fun getMascotVisualSizePx(density: Float = resources.displayMetrics.density): Int {
         val currentScale = if (::pipeline.isInitialized) sizeScale else CompanionTheme.DEFAULT_SIZE_SCALE
-        return (120f * currentScale.coerceIn(0.30f, 1.50f) * density).toInt().coerceAtLeast((36f * density).toInt())
+        return (120f * currentScale.coerceIn(0.01f, 2.50f) * density).toInt().coerceAtLeast(1)
     }
 
     internal fun getMascotHitSizePx(density: Float = resources.displayMetrics.density): Int {
@@ -732,7 +732,11 @@ class TinyAvatar : Service() {
 
         visionModeFlow.value = prefs.getString("companion_vision_mode", "ONESHOT") ?: "ONESHOT"
         visionHzFlow.value = prefs.getInt("companion_vision_hz", 1).coerceIn(1, 3)
-        isVisionActiveFlow.value = prefs.getBoolean("companion_vision_active", false)
+        // A projection token cannot be restored across service restarts.
+        isVisionActiveFlow.value = false
+        if (prefs.getBoolean("companion_vision_active", false)) {
+            prefs.edit().putBoolean("companion_vision_active", false).apply()
+        }
         useLocalCaptureFlow.value = prefs.getBoolean("companion_use_local_capture", false)
         isLightingEnabledFlow.value = prefs.getBoolean("companion_lighting_enabled", true)
         shellLightingOverridesFlow.value = CompanionLighting.parseOverrides(
@@ -1087,52 +1091,6 @@ class TinyAvatar : Service() {
             return
         }
 
-        // Setup screenshot helper activity permission callback
-        ScreenshotHelperActivity.onPermissionResult = { projection ->
-            Log.d("TinyAvatar", "[DEBUG] onPermissionResult callback - projection is null: ${projection == null}")
-            if (projection != null) {
-                val mode = visionModeFlow.value
-                Log.d("TinyAvatar", "[DEBUG] onPermissionResult callback - Mode is: $mode")
-                if (mode == "ONESHOT") {
-                    Log.d("TinyAvatar", "[DEBUG] onPermissionResult callback - Triggering ONE-SHOT vision")
-                    triggerOneShotVision(projection)
-                } else {
-                    Log.d("TinyAvatar", "[DEBUG] onPermissionResult callback - Continuous mode: SHARE_SCREEN or SHARE_APP. Initializing...")
-                    if (initContinuousSharing(projection)) {
-                        Log.i("TinyAvatar", "[SUCCESS] onPermissionResult callback - Continuous sharing initialized, launching vision loop")
-                        isVisionActiveFlow.value = true
-                        val p = getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
-                        p.edit().putBoolean("companion_vision_active", true).apply()
-                        val msg = if (mode == "SHARE_APP") "App live sharing active. Observing..." else "Screen live sharing active. Observing..."
-                        bubbleSpeechTextFlow.value = msg
-                        showBubbleFlow.value = true
-                        isBubbleCollapsedFlow.value = false
-                        speechTtlRemainingMs = OverlayGeometry.computeSpeechWordCountTtlMs(msg)
-                        speechTicksRemaining = 300
-                        visionManager.startVisionLoop()
-                    } else {
-                        Log.e("TinyAvatar", "[ERROR] onPermissionResult callback - Failed to initialize continuous sharing")
-                        val errMsg = "Unable to start screen sharing session."
-                        bubbleSpeechTextFlow.value = errMsg
-                        showBubbleFlow.value = true
-                        speechTtlRemainingMs = OverlayGeometry.computeSpeechWordCountTtlMs(errMsg)
-                        isVisionActiveFlow.value = false
-                        val p = getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
-                        p.edit().putBoolean("companion_vision_active", false).apply()
-                    }
-                }
-            } else {
-                Log.w("TinyAvatar", "[WARNING] onPermissionResult callback - Screen sharing permission was cancelled or not granted")
-                val cancelMsg = "Screen sharing cancelled or permission not granted."
-                bubbleSpeechTextFlow.value = cancelMsg
-                showBubbleFlow.value = true
-                speechTtlRemainingMs = OverlayGeometry.computeSpeechWordCountTtlMs(cancelMsg)
-                isVisionActiveFlow.value = false
-                val p = getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
-                p.edit().putBoolean("companion_vision_active", false).apply()
-            }
-        }
-
         // Observe database trends
         scope.launch {
             repository.profileFlow.collectLatest { profile ->
@@ -1480,7 +1438,7 @@ class TinyAvatar : Service() {
         val safeRightPx = (screenWidth - padPx).coerceAtLeast(safeLeftPx + 1)
         val safeBottomPx = (screenHeight - padPx).coerceAtLeast(safeTopPx + 1)
 
-        // 1. Update Two-Tone Outward-Expanding 3-Button-High Tray Window (46/132/172.dp x 126.dp)
+        // 1. Update Two-Tone Outward-Expanding 3-Button-High Tray Window (56/170/220.dp x 162.dp)
         val isDockVisible = !isSnoozedFlow.value && (showMenuFlow.value || showTrayFlow.value)
         val trayWidthDp = OverlayGeometry.trayTotalWidthDp(trayModeFlow.value, showTrayFlow.value)
         val dockW = (trayWidthDp.value * density).toInt()
@@ -1498,9 +1456,11 @@ class TinyAvatar : Service() {
         } else {
             (mascotX - dockW - gapPx).coerceIn(safeLeftPx, (safeRightPx - dockW).coerceAtLeast(safeLeftPx))
         }
-        val dockY = (mascotY + mascotSizePx / 2 - dockH / 2).coerceIn(
-            safeTopPx,
-            (safeBottomPx - dockH).coerceAtLeast(safeTopPx)
+        val dockY = TrayMetrics.topAvoidingShell(
+            desiredTop = mascotY + mascotSizePx / 2 - dockH / 2,
+            height = dockH, minTop = safeTopPx, maxBottom = safeBottomPx,
+            shellTop = mascotY, shellBottom = mascotY + mascotSizePx, gap = gapPx,
+            overlapsHorizontally = dockX < mascotX + mascotSizePx && dockX + dockW > mascotX,
         )
 
         if (windowComposeStateFlow.value.isTrayOnRight != isTrayOnRight) {
@@ -1563,7 +1523,7 @@ class TinyAvatar : Service() {
                 }
                 val inputLines = maxOf(1, (chatInputTextFlow.value.length + 27) / 28).coerceIn(1, 4)
                 val attachExtraDp = if (attachedImageBitmapFlow.value != null) 58 else 0
-                val composerEstDp = 82 + (inputLines - 1) * 18 + attachExtraDp
+                val composerEstDp = OverlayGeometry.TalkPanelHeight.value.toInt() + (inputLines - 1) * 20 + attachExtraDp
 
                 val dialogH = when {
                     isPairedTalk -> {
@@ -1871,8 +1831,23 @@ class TinyAvatar : Service() {
     private var speechRecognizer: android.speech.SpeechRecognizer? = null
 
     fun startContinuousVoiceSession() {
+        if (isVoiceContinuousSessionFlow.value) return
+        // Promote while a visible Activity holds the while-in-use microphone grant.
+        runCatching {
+            startActivity(Intent(this, PermissionRequestActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+            })
+        }.onFailure { onVoicePermissionResult(false) }
+    }
+
+    internal fun onVoicePermissionResult(granted: Boolean) {
+        if (isVoiceContinuousSessionFlow.value) return
+        if (!granted || !TinyAvatarNotificationManager.promoteToForeground(this, microphone = true)) {
+            android.widget.Toast.makeText(this, "Allow microphone access for voice commands in app settings.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        isVoiceContinuousSessionFlow.value = true
         scope.launch(Dispatchers.Main) {
-            isVoiceContinuousSessionFlow.value = true
             showMenuFlow.value = false
             showTrayFlow.value = false
             trayModeFlow.value = ""
@@ -1889,6 +1864,7 @@ class TinyAvatar : Service() {
     }
 
     fun stopContinuousVoiceSession() {
+        val wasActive = isVoiceContinuousSessionFlow.value
         isVoiceContinuousSessionFlow.value = false
         isVoiceListeningFlow.value = false
         continuousSpeechJob?.cancel()
@@ -1899,6 +1875,7 @@ class TinyAvatar : Service() {
             speechRecognizer?.destroy()
         } catch (_: Exception) {}
         speechRecognizer = null
+        if (wasActive) promoteToForeground()
         updateSatelliteWindows()
     }
 
@@ -1920,14 +1897,6 @@ class TinyAvatar : Service() {
                 speechTtlRemainingMs = OverlayGeometry.computeSpeechWordCountTtlMs(msg)
                 speechTicksRemaining = 250
                 updateSatelliteWindows()
-                try {
-                    val intent = Intent(this@TinyAvatar, PermissionRequestActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-                    }
-                    startActivity(intent)
-                } catch (e: Exception) {
-                    Log.e("TinyAvatar", "Failed to launch PermissionRequestActivity: ${e.message}")
-                }
                 return@launch
             }
 
@@ -2339,6 +2308,7 @@ class TinyAvatar : Service() {
             targetFps = fpsCurrent,
             hardwareBoost = hardwareBoostCurrent,
             isVoiceListening = isVoiceListening || isVoiceContinuousSession,
+            isVoiceCapturing = isVoiceListening,
             isDocked = isDockedFlow.value,
             heightAboveFloorPx = (pipeline.targetY - currentY).coerceAtLeast(0),
             isLightingEnabled = isLightingEnabledCurrent,
@@ -2775,27 +2745,7 @@ class TinyAvatar : Service() {
 
                 override fun onClip8sClick() {
                     menuTimeoutTrigger++
-                    if (isRecordingClipFlow.value) {
-                        clip8sJob?.cancel()
-                        isRecordingClipFlow.value = false
-                        return
-                    }
-                    showMenuFlow.value = false
-                    showTrayFlow.value = false
-                    trayModeFlow.value = ""
-                    isRecordingClipFlow.value = true
-                    clip8sJob?.cancel()
-                    clip8sJob = scope.launch(Dispatchers.Main) {
-                        val msg = "Capturing 8s screen clip..."
-                        bubbleSpeechTextFlow.value = msg
-                        showBubbleFlow.value = true
-                        speechTtlRemainingMs = 8200L
-                        updateSatelliteWindows()
-                        delay(8000L)
-                        isRecordingClipFlow.value = false
-                        onSelectVisionMode("ONESHOT")
-                        visionManager.triggerScreenshotNow()
-                    }
+                    visionManager.toggleClip()
                 }
 
                 override fun onVisualScanClick() {
@@ -2993,6 +2943,7 @@ class TinyAvatar : Service() {
                         updateSatelliteWindows()
                         return
                     }
+                    if (!visionManager.allowDraft()) return
                     val hasAttachedImage = attachedImageBase64Flow.value != null || latestCapturedScreenBase64 != null
                     if (currentText.isNotBlank() || hasAttachedImage) {
                         userInitiatedBubbleActive = true
@@ -3308,6 +3259,11 @@ class TinyAvatar : Service() {
     }
 
     override fun onDestroy() {
+        // Android can destroy the service immediately after an overlay denial.
+        if (!::pipeline.isInitialized) {
+            super.onDestroy()
+            return
+        }
         GhostShellEngineHub.heartbeatClock.unsubscribe(HeartbeatStratum.SENSORY_SPATIAL, "tinyavatar_spatial")
         GhostShellEngineHub.heartbeatClock.unsubscribe(HeartbeatStratum.CONSCIOUSNESS, "tinyavatar_consciousness")
         GhostShellEngineHub.heartbeatClock.unsubscribe(HeartbeatStratum.WORLD_DIRECTOR, "tinyavatar_world_ai")
@@ -3319,7 +3275,8 @@ class TinyAvatar : Service() {
         )
         multiShellCoordinator?.destroy()
         multiShellCoordinator = null
-        ScreenshotHelperActivity.onPermissionResult = null
+        ScreenshotHelperActivity.cancel(this)
+        visionManager.dispose()
         cleanupContinuousSharing()
         stopContinuousVoiceSession()
         super.onDestroy()
@@ -3363,7 +3320,6 @@ class TinyAvatar : Service() {
         hoverDwellJob?.cancel()
         snoozeZzzJob?.cancel()
         collectibleDropJob?.cancel()
-        clip8sJob?.cancel()
         scope.cancel()
     }
 
@@ -3591,6 +3547,7 @@ class TinyAvatar : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!::pipeline.isInitialized) return START_NOT_STICKY
         promoteToForeground()
         intent?.getStringExtra("action_say")?.let { text ->
             postSpeechDialogue(text)
@@ -3646,9 +3603,9 @@ class TinyAvatar : Service() {
         return START_STICKY
     }
 
-    fun promoteToMediaProjection() {
-        TinyAvatarNotificationManager.promoteToMediaProjection(this)
-    }
+    internal var projectionForeground = false
+    fun promoteToMediaProjection(): Boolean =
+        TinyAvatarNotificationManager.promoteToForeground(this, projection = true)
 
     private fun demoteFromMediaProjection() {
         TinyAvatarNotificationManager.demoteFromMediaProjection(this)
@@ -3657,6 +3614,49 @@ class TinyAvatar : Service() {
     private fun startVisionSharingFlow() = visionManager.startVisionSharingFlow()
     private fun stopVisionSharingFlow() = visionManager.stopVisionSharingFlow()
     private fun restartVisionSharing() = visionManager.restartVisionSharing()
+    internal fun onVisionPermissionResult(mode: String, projection: android.media.projection.MediaProjection?) {
+        if (projection != null) {
+            Log.d("TinyAvatar", "[DEBUG] onPermissionResult callback - Mode is: $mode")
+            if (mode == "ONESHOT") {
+                Log.d("TinyAvatar", "[DEBUG] onPermissionResult callback - Triggering ONE-SHOT vision")
+                triggerOneShotVision(projection)
+            } else {
+                Log.d("TinyAvatar", "[DEBUG] onPermissionResult callback - Continuous mode: SHARE_SCREEN or SHARE_APP. Initializing...")
+                if (initContinuousSharing(projection)) {
+                    Log.i("TinyAvatar", "[SUCCESS] onPermissionResult callback - Continuous sharing initialized, launching vision loop")
+                    isVisionActiveFlow.value = true
+                    val p = getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
+                    p.edit().putBoolean("companion_vision_active", true).apply()
+                    val msg = if (mode == "SHARE_APP") "App live sharing active. Observing..." else "Screen live sharing active. Observing..."
+                    bubbleSpeechTextFlow.value = msg
+                    showBubbleFlow.value = true
+                    isBubbleCollapsedFlow.value = false
+                    speechTtlRemainingMs = OverlayGeometry.computeSpeechWordCountTtlMs(msg)
+                    speechTicksRemaining = 300
+                    visionManager.startVisionLoop()
+                } else {
+                    Log.e("TinyAvatar", "[ERROR] onPermissionResult callback - Failed to initialize continuous sharing")
+                    val errMsg = "Unable to start screen sharing session."
+                    bubbleSpeechTextFlow.value = errMsg
+                    showBubbleFlow.value = true
+                    speechTtlRemainingMs = OverlayGeometry.computeSpeechWordCountTtlMs(errMsg)
+                    isVisionActiveFlow.value = false
+                    val p = getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
+                    p.edit().putBoolean("companion_vision_active", false).apply()
+                }
+            }
+        } else {
+            Log.w("TinyAvatar", "[WARNING] onPermissionResult callback - Screen sharing permission was cancelled or not granted")
+            val cancelMsg = "Screen sharing cancelled or permission not granted."
+            bubbleSpeechTextFlow.value = cancelMsg
+            showBubbleFlow.value = true
+            speechTtlRemainingMs = OverlayGeometry.computeSpeechWordCountTtlMs(cancelMsg)
+            isVisionActiveFlow.value = false
+            val p = getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
+            p.edit().putBoolean("companion_vision_active", false).apply()
+        }
+    }
+
     fun initContinuousSharing(projection: android.media.projection.MediaProjection): Boolean = visionManager.initContinuousSharing(projection)
     fun triggerOneShotVision(projection: android.media.projection.MediaProjection) = visionManager.triggerOneShotVision(projection)
     private fun startImagePickerFlow() = visionManager.startImagePickerFlow()

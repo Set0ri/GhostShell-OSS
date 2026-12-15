@@ -22,9 +22,9 @@ function _bubbleIcon(name, size = 12, extraClass = '', strokeWidth = 2.1) {
     return _BubbleIcons.renderHudIcon(name, size, extraClass, strokeWidth);
   }
   if (name === 'reply') {
-    return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>`;
+    return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" data-shell-icon="reply"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>`;
   }
-  return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+  return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" data-shell-icon="close"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 }
 
 function escapeBubbleText(str) {
@@ -156,7 +156,8 @@ class SpeechBubbleComponent {
     this.text = String(text || '');
     this.isVisible = true;
     this.isThinking = Boolean(options.thinking);
-    this.isStreaming = Boolean(stream && this.text.length > 0);
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.isStreaming = Boolean(stream && !reduced && this.text.length > 0);
     this.zIndex = options.zIndex || 2400;
     this.author = options.author || '';
     this.isExpanded = false;
@@ -276,11 +277,13 @@ class SpeechBubbleComponent {
     styleParts.push(`--tail-offset: ${Math.round(this.tailOffset)}px;`);
     const posStyle = styleParts.length > 0 ? `style="${styleParts.join(' ')}"` : '';
 
+    const entering = !this._getBubbleEl()?.classList?.contains?.('visible');
     const renderedText = stream ? '' : formatRichBubbleText(this.text);
     const classes = [
       'shimeji-speech-bubble',
       'shell-speech-cloud',
       'visible',
+      entering ? 'entering' : '',
       this.isDragging ? 'dragging' : '',
       this.isThinking ? 'is-thinking' : '',
       this.isChatOpen ? 'is-chat-paired' : '',
@@ -568,6 +571,7 @@ class SpeechBubbleComponent {
 
     if (bubbleEl.classList) {
       bubbleEl.classList.toggle('dragging', this.isDragging);
+      if (this.isDragging) bubbleEl.classList.remove?.('entering');
       bubbleEl.classList.toggle('flipped-below', this.flippedBelow);
       bubbleEl.classList.toggle('is-variant-b', this.isVariantB);
       bubbleEl.classList.toggle('is-chat-paired', this.isChatOpen);
@@ -639,6 +643,7 @@ class SpeechBubbleComponent {
 
     if (bubbleEl.classList) {
       bubbleEl.classList.toggle('dragging', this.isDragging);
+      if (this.isDragging) bubbleEl.classList.remove?.('entering');
       bubbleEl.classList.toggle('flipped-below', flipped);
     }
     bubbleEl.style.left = `${left}px`;

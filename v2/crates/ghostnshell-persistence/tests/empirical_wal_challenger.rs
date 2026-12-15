@@ -13,7 +13,12 @@ static HARNESS_COUNTER: AtomicU64 = AtomicU64::new(1000);
 
 fn create_clean_temp_dir(prefix: &str) -> PathBuf {
     let id = HARNESS_COUNTER.fetch_add(1, Ordering::SeqCst);
-    let path = std::env::temp_dir().join(format!("gns_wal_challenger_{}_{}_{}", prefix, std::process::id(), id));
+    let path = std::env::temp_dir().join(format!(
+        "gns_wal_challenger_{}_{}_{}",
+        prefix,
+        std::process::id(),
+        id
+    ));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).expect("Failed to create isolated temp dir");
     path
@@ -90,11 +95,21 @@ fn test_adversarial_oracle_corrupted_header_crc32() {
     let legitimate_header_crc = calculate_crc32(&legitimate_pre_header);
 
     // Write manual frame with tampered seq 99999 but legitimate CRC for seq 2
-    write_manual_frame(&wal_path, WAL_MAGIC, 99999, &body2, Some(legitimate_header_crc), None);
+    write_manual_frame(
+        &wal_path,
+        WAL_MAGIC,
+        99999,
+        &body2,
+        Some(legitimate_header_crc),
+        None,
+    );
 
     // Rehydrate: Reader MUST reject Frame 2 and recover Frame 1
     let mut recovery = CheckpointWal::new(&wal_path, &json_path);
-    let recovered = recovery.rehydrate_from_wal().unwrap().expect("Must recover Frame 1");
+    let recovered = recovery
+        .rehydrate_from_wal()
+        .unwrap()
+        .expect("Must recover Frame 1");
     assert_eq!(recovered.checkpoint_seq, 1);
     assert_eq!(recovered.latest_git_commit_sha, "commit_frame_1");
 
@@ -109,7 +124,10 @@ fn test_adversarial_oracle_corrupted_header_crc32() {
     write_manual_frame(&wal_path2, WAL_MAGIC, 2, &body2, Some(0xDEAD_BEEF), None);
 
     let mut recovery2 = CheckpointWal::new(&wal_path2, &json_path2);
-    let recovered2 = recovery2.rehydrate_from_wal().unwrap().expect("Must recover Frame 1");
+    let recovered2 = recovery2
+        .rehydrate_from_wal()
+        .unwrap()
+        .expect("Must recover Frame 1");
     assert_eq!(recovered2.checkpoint_seq, 1);
     assert_eq!(recovered2.latest_git_commit_sha, "commit_frame_1");
 
@@ -134,7 +152,11 @@ fn test_adversarial_oracle_corrupted_header_crc32() {
     let frame1_size = 20 + len1 + 4;
     let frame2_header_crc_offset = frame1_size + 16; // 16 bytes into Frame 2
     {
-        let mut f = OpenOptions::new().read(true).write(true).open(&wal_path3).unwrap();
+        let mut f = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&wal_path3)
+            .unwrap();
         f.seek(SeekFrom::Start(frame2_header_crc_offset)).unwrap();
         let mut b = [0u8; 1];
         f.read_exact(&mut b).unwrap();
@@ -143,8 +165,14 @@ fn test_adversarial_oracle_corrupted_header_crc32() {
     }
 
     let mut recovery3 = CheckpointWal::new(&wal_path3, &json_path3);
-    let recovered3 = recovery3.rehydrate_from_wal().unwrap().expect("Must recover Frame 1");
-    assert_eq!(recovered3.checkpoint_seq, 1, "Must reject Frame 2 with flipped header CRC bit");
+    let recovered3 = recovery3
+        .rehydrate_from_wal()
+        .unwrap()
+        .expect("Must recover Frame 1");
+    assert_eq!(
+        recovered3.checkpoint_seq, 1,
+        "Must reject Frame 2 with flipped header CRC bit"
+    );
 
     cleanup_temp_dir(&temp_dir);
     cleanup_temp_dir(&temp_dir2);
@@ -185,7 +213,11 @@ fn test_adversarial_oracle_corrupted_payload_crc32() {
 
     // Test A: Flip bit 0 of first byte in payload body
     {
-        let mut f = OpenOptions::new().read(true).write(true).open(&wal_path).unwrap();
+        let mut f = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&wal_path)
+            .unwrap();
         f.seek(SeekFrom::Start(frame2_payload_start)).unwrap();
         let mut b = [0u8; 1];
         f.read_exact(&mut b).unwrap();
@@ -194,7 +226,10 @@ fn test_adversarial_oracle_corrupted_payload_crc32() {
     }
 
     let mut recovery = CheckpointWal::new(&wal_path, &json_path);
-    let rec = recovery.rehydrate_from_wal().unwrap().expect("Must recover Frame 1");
+    let rec = recovery
+        .rehydrate_from_wal()
+        .unwrap()
+        .expect("Must recover Frame 1");
     assert_eq!(rec.checkpoint_seq, 1);
     assert_eq!(rec.latest_git_commit_sha, "frame1_good");
 
@@ -209,7 +244,11 @@ fn test_adversarial_oracle_corrupted_payload_crc32() {
     let total_file_size = std::fs::metadata(&wal_path_b).unwrap().len();
     let trailer_byte_offset = total_file_size - 2; // inside 4-byte trailer
     {
-        let mut f = OpenOptions::new().read(true).write(true).open(&wal_path_b).unwrap();
+        let mut f = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&wal_path_b)
+            .unwrap();
         f.seek(SeekFrom::Start(trailer_byte_offset)).unwrap();
         let mut b = [0u8; 1];
         f.read_exact(&mut b).unwrap();
@@ -218,8 +257,14 @@ fn test_adversarial_oracle_corrupted_payload_crc32() {
     }
 
     let mut recovery_b = CheckpointWal::new(&wal_path_b, &json_path_b);
-    let rec_b = recovery_b.rehydrate_from_wal().unwrap().expect("Must recover Frame 1");
-    assert_eq!(rec_b.checkpoint_seq, 1, "Trailer CRC corruption must safely discard Frame 2");
+    let rec_b = recovery_b
+        .rehydrate_from_wal()
+        .unwrap()
+        .expect("Must recover Frame 1");
+    assert_eq!(
+        rec_b.checkpoint_seq, 1,
+        "Trailer CRC corruption must safely discard Frame 2"
+    );
 
     cleanup_temp_dir(&temp_dir);
     cleanup_temp_dir(&temp_dir_b);
@@ -260,16 +305,16 @@ fn test_adversarial_oracle_mid_write_torn_frames_matrix() {
     full_frame2.extend_from_slice(&p_crc.to_le_bytes());
 
     let truncation_cutoffs = [
-        1usize,                     // 1 byte into magic
-        4usize,                     // Exactly magic
-        10usize,                    // 10 bytes into 20-byte header
-        16usize,                    // Exactly pre_header, 0 bytes header_crc
-        19usize,                    // 19 bytes (1 byte short of header)
-        20usize,                    // Exactly 20-byte header, 0 bytes body
-        20 + p2_bytes.len() / 2,    // Header + half of payload body
-        20 + p2_bytes.len(),        // Header + full body, 0 bytes trailer
-        20 + p2_bytes.len() + 1,    // 1 byte trailer
-        20 + p2_bytes.len() + 3,    // 3 bytes trailer (1 byte short)
+        1usize,                  // 1 byte into magic
+        4usize,                  // Exactly magic
+        10usize,                 // 10 bytes into 20-byte header
+        16usize,                 // Exactly pre_header, 0 bytes header_crc
+        19usize,                 // 19 bytes (1 byte short of header)
+        20usize,                 // Exactly 20-byte header, 0 bytes body
+        20 + p2_bytes.len() / 2, // Header + half of payload body
+        20 + p2_bytes.len(),     // Header + full body, 0 bytes trailer
+        20 + p2_bytes.len() + 1, // 1 byte trailer
+        20 + p2_bytes.len() + 3, // 3 bytes trailer (1 byte short)
     ];
 
     for &cutoff in &truncation_cutoffs {
@@ -290,11 +335,17 @@ fn test_adversarial_oracle_mid_write_torn_frames_matrix() {
         // Rehydrate: MUST safely recover Frame 1 without panicking or hanging
         let mut recovery = CheckpointWal::new(&wal_path, &json_path);
         let res = recovery.rehydrate_from_wal();
-        assert!(res.is_ok(), "Rehydration failed on cutoff {}: {:?}", cutoff, res.err());
+        assert!(
+            res.is_ok(),
+            "Rehydration failed on cutoff {}: {:?}",
+            cutoff,
+            res.err()
+        );
         let recovered = res.unwrap().expect("Must recover Frame 1");
         assert_eq!(
             recovered.checkpoint_seq, 1,
-            "Torn frame cutoff {} did not roll back to Frame 1", cutoff
+            "Torn frame cutoff {} did not roll back to Frame 1",
+            cutoff
         );
         assert_eq!(recovered.latest_git_commit_sha, "baseline_valid_frame");
 
@@ -316,9 +367,21 @@ fn test_adversarial_oracle_compaction_interruption_sentinel() {
     let dir_a = create_clean_temp_dir("power_cut_before_sentinel");
     {
         let mut pp = PingPongWalManager::new(&dir_a).unwrap();
-        let p1 = CheckpointPayload { checkpoint_seq: 1, latest_git_commit_sha: "c1".to_string(), ..Default::default() };
-        let p2 = CheckpointPayload { checkpoint_seq: 2, latest_git_commit_sha: "c2".to_string(), ..Default::default() };
-        let p3 = CheckpointPayload { checkpoint_seq: 3, latest_git_commit_sha: "c3".to_string(), ..Default::default() };
+        let p1 = CheckpointPayload {
+            checkpoint_seq: 1,
+            latest_git_commit_sha: "c1".to_string(),
+            ..Default::default()
+        };
+        let p2 = CheckpointPayload {
+            checkpoint_seq: 2,
+            latest_git_commit_sha: "c2".to_string(),
+            ..Default::default()
+        };
+        let p3 = CheckpointPayload {
+            checkpoint_seq: 3,
+            latest_git_commit_sha: "c3".to_string(),
+            ..Default::default()
+        };
         pp.append(&p1).unwrap();
         pp.append(&p2).unwrap();
         pp.append(&p3).unwrap();
@@ -332,7 +395,11 @@ fn test_adversarial_oracle_compaction_interruption_sentinel() {
         assert_eq!(recovered_pp.current_checkpoint.latest_git_commit_sha, "c3");
 
         // System resumes and appends Frame 4
-        let p4 = CheckpointPayload { checkpoint_seq: 4, latest_git_commit_sha: "c4".to_string(), ..Default::default() };
+        let p4 = CheckpointPayload {
+            checkpoint_seq: 4,
+            latest_git_commit_sha: "c4".to_string(),
+            ..Default::default()
+        };
         let s4 = recovered_pp.append(&p4).unwrap();
         assert_eq!(s4, 4);
     }
@@ -346,20 +413,33 @@ fn test_adversarial_oracle_compaction_interruption_sentinel() {
     let dir_b = create_clean_temp_dir("power_cut_after_sentinel_pre_json");
     {
         let mut pp = PingPongWalManager::new(&dir_b).unwrap();
-        let p1 = CheckpointPayload { checkpoint_seq: 1, latest_git_commit_sha: "c1".to_string(), ..Default::default() };
+        let p1 = CheckpointPayload {
+            checkpoint_seq: 1,
+            latest_git_commit_sha: "c1".to_string(),
+            ..Default::default()
+        };
         pp.append(&p1).unwrap();
 
         // Simulate interrupted Step 1 of compaction
         let wal_1_path = dir_b.join("wal_1.wal");
-        let mut f = OpenOptions::new().create(true).write(true).truncate(true).open(&wal_1_path).unwrap();
-        f.write_all(&WAL_INVALIDATION_SENTINEL.to_le_bytes()).unwrap();
+        let mut f = OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(&wal_1_path)
+            .unwrap();
+        f.write_all(&WAL_INVALIDATION_SENTINEL.to_le_bytes())
+            .unwrap();
         f.sync_all().unwrap();
         // Crash!
     }
     // Recovery: ckpt_1.json does not exist, so epoch 0 (ckpt_0/wal_0) remains active
     {
         let mut recovered_pp = PingPongWalManager::new(&dir_b).unwrap();
-        assert_eq!(recovered_pp.current_epoch, 0, "Epoch 0 must remain active when ckpt_1 was never written");
+        assert_eq!(
+            recovered_pp.current_epoch, 0,
+            "Epoch 0 must remain active when ckpt_1 was never written"
+        );
         assert_eq!(recovered_pp.current_seq, 1);
         assert_eq!(recovered_pp.current_checkpoint.latest_git_commit_sha, "c1");
 
@@ -377,16 +457,30 @@ fn test_adversarial_oracle_compaction_interruption_sentinel() {
     let dir_c = create_clean_temp_dir("power_cut_post_json_pre_truncate");
     {
         let mut pp = PingPongWalManager::new(&dir_c).unwrap();
-        let p1 = CheckpointPayload { checkpoint_seq: 1, latest_git_commit_sha: "c1".to_string(), ..Default::default() };
-        let p2 = CheckpointPayload { checkpoint_seq: 2, latest_git_commit_sha: "c2".to_string(), ..Default::default() };
+        let p1 = CheckpointPayload {
+            checkpoint_seq: 1,
+            latest_git_commit_sha: "c1".to_string(),
+            ..Default::default()
+        };
+        let p2 = CheckpointPayload {
+            checkpoint_seq: 2,
+            latest_git_commit_sha: "c2".to_string(),
+            ..Default::default()
+        };
         pp.append(&p1).unwrap();
         pp.append(&p2).unwrap();
 
         // Manual Step 1: Invalidate alternate WAL with sentinel
         let wal_1_path = dir_c.join("wal_1.wal");
         {
-            let mut f = OpenOptions::new().create(true).write(true).truncate(true).open(&wal_1_path).unwrap();
-            f.write_all(&WAL_INVALIDATION_SENTINEL.to_le_bytes()).unwrap();
+            let mut f = OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(&wal_1_path)
+                .unwrap();
+            f.write_all(&WAL_INVALIDATION_SENTINEL.to_le_bytes())
+                .unwrap();
             f.sync_all().unwrap();
         }
 
@@ -401,11 +495,18 @@ fn test_adversarial_oracle_compaction_interruption_sentinel() {
     // First recovery: ckpt_1.json (seq 2) exists and wins over ckpt_0 (seq 0)
     {
         let mut recovered_pp = PingPongWalManager::new(&dir_c).unwrap();
-        assert_eq!(recovered_pp.current_epoch, 1, "Must recognize ckpt_1.json as active epoch 1");
+        assert_eq!(
+            recovered_pp.current_epoch, 1,
+            "Must recognize ckpt_1.json as active epoch 1"
+        );
         assert_eq!(recovered_pp.current_seq, 2);
 
         // System appends Frame 3
-        let p3 = CheckpointPayload { checkpoint_seq: 3, latest_git_commit_sha: "c3_after_recovery".to_string(), ..Default::default() };
+        let p3 = CheckpointPayload {
+            checkpoint_seq: 3,
+            latest_git_commit_sha: "c3_after_recovery".to_string(),
+            ..Default::default()
+        };
         let s3 = recovered_pp.append(&p3).unwrap();
         assert_eq!(s3, 3);
     }
@@ -514,7 +615,10 @@ fn test_adversarial_oracle_genesis_bootstrap() {
     let mut pp = PingPongWalManager::new(&temp_dir).unwrap();
     assert_eq!(pp.current_epoch, 0);
     assert_eq!(pp.current_seq, 0);
-    assert_eq!(pp.current_checkpoint.latest_git_commit_sha, "0000000000000000000000000000000000000000");
+    assert_eq!(
+        pp.current_checkpoint.latest_git_commit_sha,
+        "0000000000000000000000000000000000000000"
+    );
 
     // First frame
     let p1 = CheckpointPayload {
@@ -563,7 +667,9 @@ fn walkdir(dir: &Path) -> Vec<PathBuf> {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
-                if !path.to_string_lossy().contains("target") && !path.to_string_lossy().contains(".git") {
+                if !path.to_string_lossy().contains("target")
+                    && !path.to_string_lossy().contains(".git")
+                {
                     results.extend(walkdir(&path));
                 }
             } else {

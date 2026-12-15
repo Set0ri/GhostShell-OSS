@@ -1,16 +1,22 @@
 package com.ghostnshell.overlay
 
+import android.graphics.drawable.InsetDrawable
+import androidx.compose.ui.graphics.Color as UiColor
+import androidx.compose.ui.graphics.compositeOver
+import com.ghostnshell.mobile.PhoneControl
+import com.ghostnshell.mobile.ShellSizing
+import androidx.compose.ui.graphics.toArgb
+import com.ghostnshell.mobile.FloatingChrome
+
+import com.ghostnshell.mobile.TrayMetrics
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
+import com.ghostnshell.mobile.ChatMark
+import android.graphics.Typeface
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
-import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -50,215 +56,124 @@ class OverlayTrayWidgets(
     val updateAttachmentPreview: () -> Unit,
     val updateStreamingState: (Boolean) -> Unit,
     val updateMicState: (Boolean) -> Unit,
-    val updateVisionStatus: (String, Boolean, Int, Boolean) -> Unit,
+    val updateVisionStatus: (sharing: Boolean, recording: Boolean) -> Unit,
     val updateSizeReadout: (Float) -> Unit,
 )
 
-/**
- * L1a Standalone Small Filled Vector Notification Bubble (`OverlayNotificationBubbleView`).
- *
- * - Borderless `28x27.dp` sculpted filled chat-bubble silhouette above head crown (NO outer pill wrapper!)
- * - 3 wave-breathing inner dots, subtle expanding pulse ring, squish-pop entrance animation,
- *   and circular emerald count badge (`1..9`, `9+`).
- * - Clicking calls `ui.bubble_click` -> opens standalone `L2` Speech Modal (`chatOpen = false`).
- */
+/** A single count treatment for the floating message, hover strip and tray. */
+internal fun TextView.styleUnread(dp: Float, light: Boolean, surface: Int) {
+    gravity = Gravity.CENTER
+    typeface = Typeface.DEFAULT_BOLD
+    includeFontPadding = false
+    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    minimumWidth = (20 * dp).toInt()
+    minimumHeight = minimumWidth
+    setPadding((5 * dp).toInt(), 0, (5 * dp).toInt(), 0)
+    // This fixed-size glyph mirrors the complete, scalable count in the parent's spoken label.
+    setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 11 * dp)
+    val chrome = if (light) FloatingChrome.Day else FloatingChrome.Night
+    setTextColor(chrome.countInk.toArgb())
+    background = OverlayVectorIcons.glassCardBackground(
+        chrome.count.compositeOver(UiColor(surface)).toArgb(), 999f,
+    ).apply { setStroke((1.6f * dp).toInt().coerceAtLeast(1), surface) }
+}
+
+private fun unreadLabel(count: Int) = if (count == 1) "1 unread message" else "$count unread messages"
+
+/** Keep a full finger target even above the smallest shell. Animate only on arrival. */
 class OverlayNotificationBubbleView(
     context: Context,
     private val dp: Float,
     onBubbleClick: () -> Unit,
 ) : LinearLayout(context) {
+    val countBadgeView = TextView(context)
+    internal var notifScale: Float = 1f
+        private set
+    private var unreadCount = 0
+    private var theme = com.ghostnshell.engine.DEFAULT_THEME
+    private var palette = OverlayVectorIcons.resolveNotificationBubblePalette(theme)
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val eyes = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    val countBadgeView: TextView
-    internal var notifScale: Float = 1.0f
-    private var unreadCount: Int = 1
-    private var currentThemeName: String? = "Obsidian"
-    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.4f * dp
+    fun currentPalette() = palette
+
+    init {
+        gravity = Gravity.TOP or Gravity.END
+        setWillNotDraw(false)
+        visibility = View.GONE
+        addView(countBadgeView)
+        syncBadgeMetrics()
+        setOnClickListener { onBubbleClick() }
     }
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val silhouettePath = Path()
-    private val shadowPath = Path()
-
-    fun currentPalette(): OverlayVectorIcons.NotificationBubblePalette =
-        OverlayVectorIcons.resolveNotificationBubblePalette(currentThemeName)
 
     fun updateShellSizeDp(shellSizeDp: Float) {
-        val nextScale = (shellSizeDp / 60f).coerceAtLeast(0.3f).pow(0.38f).coerceIn(0.86f, 1.44f)
-        if (abs(nextScale - notifScale) < 0.01f) return
-        notifScale = nextScale
+        val scale = (shellSizeDp / 60f).coerceAtLeast(.3f).pow(.38f).coerceIn(.9f, 1.35f)
+        if (abs(scale - notifScale) < .01f) return
+        notifScale = scale
         syncBadgeMetrics()
-        requestLayout()
         invalidate()
     }
 
     private fun syncBadgeMetrics() {
-        val s = dp * notifScale
-        minimumWidth = (34f * s).toInt()
-        minimumHeight = (32f * s).toInt()
-        val isMultiChar = countBadgeView.text.length > 1
-        countBadgeView.textSize = (if (isMultiChar) 8.3f else 9.5f) * notifScale
-        val badgeW = ((if (isMultiChar) 17.5f else 16f) * s).toInt()
-        val badgeH = (16f * s).toInt()
-        countBadgeView.minimumWidth = badgeW
-        countBadgeView.minimumHeight = badgeH
-        countBadgeView.setPadding((3f * s).toInt(), 0, (3f * s).toInt(), 0)
-        countBadgeView.layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, badgeH)
-    }
-
-    private val waveRunnable = object : Runnable {
-        override fun run() {
-            if (visibility == View.VISIBLE && isAttachedToWindow) {
-                invalidate()
-                postDelayed(this, 48L)
-            }
-        }
-    }
-
-    init {
-        orientation = HORIZONTAL
-        gravity = Gravity.TOP or Gravity.END
-        setWillNotDraw(false)
-        clipChildren = false
-        clipToPadding = false
-        background = null // Strictly borderless, zero outer pill wrapper!
-        minimumWidth = (34 * dp).toInt()
-        minimumHeight = (32 * dp).toInt()
-        visibility = View.GONE
-
-        countBadgeView = TextView(context).apply {
-            text = "1"
-            setTextColor(Color.WHITE)
-            textSize = 9.5f
-            gravity = Gravity.CENTER
-            minimumWidth = (16 * dp).toInt()
-            minimumHeight = (16 * dp).toInt()
-            background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.EMERALD_BADGE, 999f)
-            setPadding((3f * dp).toInt(), 0, (3f * dp).toInt(), 0)
-            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, (16 * dp).toInt())
-        }
-        addView(countBadgeView)
-
-        setOnClickListener { onBubbleClick() }
+        val s = dp * notifScale.coerceAtLeast(1f)
+        minimumWidth = (48 * s).toInt()
+        minimumHeight = minimumWidth
+        countBadgeView.styleUnread(s, palette.isLight, palette.fillTopArgb)
+        countBadgeView.layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, (20 * s).toInt())
     }
 
     fun updateUnread(count: Int, shouldShow: Boolean, themeName: String? = null) {
-        unreadCount = count.coerceIn(0, 2)
-        if (!themeName.isNullOrBlank()) {
-            currentThemeName = themeName
-        }
-        if (!shouldShow || unreadCount <= 0) {
-            removeCallbacks(waveRunnable)
-            visibility = View.GONE
-            return
-        }
-        countBadgeView.text = OverlayVectorIcons.formatCompactBadgeCount(unreadCount)
-        syncBadgeMetrics()
-        if (visibility != View.VISIBLE) {
-            visibility = View.VISIBLE
-            scaleX = 0.68f
-            scaleY = 0.68f
-            animate()
-                .scaleX(1.0f)
-                .scaleY(1.0f)
-                .setDuration(220L)
-                .setInterpolator(OvershootInterpolator(1.32f))
-                .start()
-            post(waveRunnable)
-        } else {
+        if (!themeName.isNullOrBlank() && theme != themeName) {
+            theme = themeName
+            palette = OverlayVectorIcons.resolveNotificationBubblePalette(theme)
+            syncBadgeMetrics()
             invalidate()
         }
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        val s = dp * notifScale
-        val w = maxOf(measuredWidth, (34f * s).toInt())
-        val h = maxOf(measuredHeight, (32f * s).toInt())
-        setMeasuredDimension(w, h)
-    }
-
-    override fun onDetachedFromWindow() {
-        removeCallbacks(waveRunnable)
-        super.onDetachedFromWindow()
+        if (!shouldShow || count <= 0) {
+            if (visibility != View.GONE) {
+                animate().cancel()
+                visibility = View.GONE
+            }
+            unreadCount = 0
+            return
+        }
+        if (count == unreadCount && visibility == View.VISIBLE) return
+        val arrived = count > unreadCount
+        unreadCount = count
+        contentDescription = unreadLabel(count)
+        countBadgeView.text = OverlayVectorIcons.formatCompactBadgeCount(count)
+        visibility = View.VISIBLE
+        if (arrived && isAttachedToWindow && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            scaleX = .84f
+            scaleY = .84f
+            animate().scaleX(1f).scaleY(1f).setDuration(220L)
+                .setInterpolator(OvershootInterpolator(1.1f)).start()
+        } else {
+            scaleX = 1f
+            scaleY = 1f
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
-        val nowMs = SystemClock.uptimeMillis()
-        val palette = OverlayVectorIcons.resolveNotificationBubblePalette(currentThemeName)
-        val s = dp * notifScale
-        val bubbleW = 28f * s
-        val bubbleH = 22f * s
-        val left = 2f * s
-        val top = 4f * s
-        val right = left + bubbleW
-        val bottom = top + bubbleH
-        val cx = (left + right) * 0.5f
-        val cy = (top + bottom) * 0.5f
-
-        // 1. Subtle theme-accent expanding pulse ring
-        val pulsePhase = ((nowMs % 2400L) / 2400f)
-        val pulseAlpha = ((1f - pulsePhase) * 95f).toInt().coerceIn(0, 110)
-        pulsePaint.strokeWidth = 1.4f * s
-        pulsePaint.color = (palette.pulseRgb and 0x00FFFFFF) or (pulseAlpha shl 24)
-        val expand = pulsePhase * 4.5f * s
-        canvas.drawRoundRect(
-            RectF(left - expand, top - expand, right + expand, bottom + expand),
-            (11f * s) + expand,
-            (11f * s) + expand,
-            pulsePaint,
-        )
-
-        // 2. Sculpted borderless shadow + theme-matched vertical gradient silhouette (`28x27.dp * notifScale` total)
-        silhouettePath.reset()
-        silhouettePath.addRoundRect(RectF(left, top, right, bottom), 11f * s, 11f * s, Path.Direction.CW)
-        silhouettePath.moveTo(left + 6.5f * s, bottom - 1.5f * s)
-        silhouettePath.lineTo(left + 3.2f * s, top + 27f * s)
-        silhouettePath.lineTo(left + 13.0f * s, bottom - 0.8f * s)
-        silhouettePath.close()
-
-        shadowPath.set(silhouettePath)
-        shadowPath.offset(0f, 1.4f * s)
-        shadowPaint.color = palette.shadowArgb
-        canvas.drawPath(shadowPath, shadowPaint)
-
-        bubblePaint.shader = LinearGradient(
-            left,
-            top,
-            left,
-            top + 27f * s,
-            palette.fillTopArgb,
-            palette.fillBottomArgb,
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawPath(silhouettePath, bubblePaint)
-
-        // 3. 3 high-contrast theme-ink wave-breathing horizontal dots (`cx = 9.2 / 14.0 / 18.8`, alpha >= 0.86)
-        val dotRgb = palette.dotInkArgb and 0x00FFFFFF
-        val t = nowMs / 210.0
-        for (i in 0 until 3) {
-            val phase = t - i * 0.85
-            val bounce = (sin(phase).coerceAtLeast(0.0) * 1.65 * s).toFloat()
-            val dotAlpha = (220 + (sin(phase) * 0.5 + 0.5) * 35).toInt().coerceIn(220, 255)
-            dotPaint.color = (dotAlpha shl 24) or dotRgb
-            val dx = cx + (i - 1) * 4.8f * s
-            canvas.drawCircle(dx, cy - bounce, 1.65f * s, dotPaint)
-        }
-
         super.onDraw(canvas)
+        val s = dp * notifScale
+        val cx = width * .45f
+        val cy = height * .58f
+        pen.color = palette.shadowArgb
+        ChatMark.draw(canvas, cx, cy + 1.7f * s, 42 * s, pen)
+        pen.color = palette.fillTopArgb
+        eyes.color = palette.dotInkArgb
+        ChatMark.draw(canvas, cx, cy, 42 * s, pen, eyes)
     }
 }
 
 object OverlayTrayBuilder {
 
-    /** Canonical 3-Preset Size Cycle (`75%` = `0.375f` [45dp], `100%` = `0.50f` [60dp], `145%` = `0.725f` [87dp]) */
-    val CANONICAL_SIZE_PRESETS: List<Triple<String, Float, String>> = listOf(
-        Triple("75%", 0.375f, "Small (75% · 45dp)"),
-        Triple("100%", 0.50f, "Default (100% · 60dp)"),
-        Triple("145%", 0.725f, "Large (145% · 87dp)"),
-    )
+    val CANONICAL_SIZE_PRESETS = ShellSizing.presets.mapIndexed { i, scale ->
+        val label = ShellSizing.percent(scale)
+        val size = listOf("Tiny", "Compact", "Standard", "Large")[i]
+        Triple(label, scale, "$size ($label · ${ShellSizing.dp(scale)}dp)")
+    }
 
     private val SLASH_COMMAND_SPECS: List<Pair<String, String>> = listOf(
         "/meat" to "Drop Pirate Meat",
@@ -268,7 +183,7 @@ object OverlayTrayBuilder {
         "/wake" to "Wake companion",
         "/pin" to "Pin / unpin spot",
         "/hover" to "Toggle hover modal",
-        "/size" to "Cycle S / M / L size",
+        "/size" to "Cycle shell size",
         "/theme" to "Switch UI theme",
         "/light" to "Toggle Living Light",
         "/signature" to "Signature move",
@@ -276,17 +191,12 @@ object OverlayTrayBuilder {
         "/clear" to "Clear chat",
     )
 
-    fun nextCanonicalSizePreset(currentScale: Float): Triple<String, Float, String> {
-        val nearestIdx = CANONICAL_SIZE_PRESETS.indices.minByOrNull { idx ->
-            abs(CANONICAL_SIZE_PRESETS[idx].second - currentScale)
-        } ?: 1
-        return CANONICAL_SIZE_PRESETS[(nearestIdx + 1) % CANONICAL_SIZE_PRESETS.size]
-    }
+    fun nextCanonicalSizePreset(currentScale: Float) = CANONICAL_SIZE_PRESETS[ShellSizing.nextIndex(currentScale)]
 
     fun formatCanonicalSizeLabel(scale: Float): String {
-        val pctOfDefault = ((scale / 0.50f) * 100f).toInt().coerceAtLeast(2)
-        val dpVal = (120f * scale).toInt().coerceAtLeast(2)
-        return "${pctOfDefault}% (${dpVal}dp)"
+        val percent = ShellSizing.percent(scale)
+        val dpVal = ShellSizing.dp(scale)
+        return "$percent (${dpVal}dp)"
     }
 
     fun buildNotificationBubble(
@@ -330,20 +240,25 @@ object OverlayTrayBuilder {
         val legacyHooks = Triple(onCloseTray, onZenMode, Triple(onSelectAction, onVisionCommand, onPerfCommand to onBehaviorSelect))
 
         val uiHandler = Handler(Looper.getMainLooper())
-        val wingHeightPx = (126 * dp).toInt()
-        val spineWidthPx = (46 * dp).toInt()
-        val visionDrawerWidthPx = (132 * dp).toInt()
-        val settingsDrawerWidthPx = (172 * dp).toInt()
-        val outerCornerPx = 18f * dp
+        var chrome = FloatingChrome.Night
+        var themeApplied = false
+        val wingHeightPx = (TrayMetrics.HEIGHT * dp).toInt()
+        val spineWidthPx = (TrayMetrics.SPINE * dp).toInt()
+        val visionDrawerWidthPx = (TrayMetrics.VISION * dp).toInt()
+        val settingsDrawerWidthPx = (TrayMetrics.SETTINGS * dp).toInt()
+        val outerCornerPx = PhoneControl.TRAY_RADIUS * dp
 
         var activeExpandedMode: String? = null // null | "vision" | "settings"
         var isLeftWingSide = false
-        var isLightTheme = false
+        var trayUnread = 0
+        fun secondaryInk() = chrome.secondary.toArgb()
         var isPinnedNow = false
         var isLightingNow = true
         var isLiveShareNow = false
+        var isRecordingNow = false
+        var composerMic: ShellIconView? = null
         var isMicListeningNow = false
-        var currentSizeScale = 0.50f
+        var currentSizeScale = ShellSizing.DEFAULT
         var isStreamingNow = false
         var suppressDraftWatcher = false
 
@@ -375,15 +290,17 @@ object OverlayTrayBuilder {
             uiHandler.postDelayed(hideTooltipRunnable, 1450L)
         }
 
-        /**
-         * Builds a strictly zero-resting-circle tile (`background = null` at rest;
-         * circular/squircle highlight appears ONLY when `isActive`, `isHovered`, or `isPressed`!).
-         */
+        // A 40dp rounded square within the 48dp target. Long press reveals the action.
+        fun tileHighlight(fill: Int) = InsetDrawable(
+            OverlayVectorIcons.glassCardBackground(fill, PhoneControl.BUTTON_RADIUS * dp),
+            (PhoneControl.TILE_INSET * dp).toInt(),
+        )
+
         fun makeIconTile(
             glyph: OverlayVectorIcons.Glyph,
             tooltipText: () -> String,
-            tileSizeDp: Float = 36f,
-            iconSizeDp: Float = 18f,
+            tileSizeDp: Float = TrayMetrics.TARGET.toFloat(),
+            iconSizeDp: Float = 26f,
             isDanger: Boolean = false,
             isActiveProvider: () -> Boolean = { false },
             onClick: () -> Unit,
@@ -391,46 +308,52 @@ object OverlayTrayBuilder {
             var hovered = false
             var pressed = false
             val iconSzPx = (iconSizeDp * dp).toInt()
-            val iconView = ImageView(context).apply {
-                val baseTint = if (isDanger) Color.rgb(248, 113, 113) else Color.rgb(241, 245, 249)
-                setImageDrawable(OverlayVectorIcons.icon(glyph, baseTint, iconSzPx))
+            val iconView = ShellIconView(context).apply {
+                val baseTint = if (isDanger) chrome.danger.toArgb() else secondaryInk()
+                setGlyph(glyph, baseTint, iconSzPx, capturing = false)
             }
             allInteractiveIcons.add(iconView to glyph)
 
             val frame = FrameLayout(context).apply {
                 val sz = (tileSizeDp * dp).toInt()
                 layoutParams = LinearLayout.LayoutParams(sz, sz)
-                background = null // NO resting icon circle!
                 addView(iconView, FrameLayout.LayoutParams(iconSzPx, iconSzPx, Gravity.CENTER))
             }
+            var lastState: List<Any>? = null
 
             fun syncTileVisual() {
                 val active = isActiveProvider()
-                frame.background = when {
-                    active -> OverlayVectorIcons.glassCardBackground(
-                        if (isDanger) OverlayVectorIcons.DANGER_RED else OverlayVectorIcons.ACCENT_INDIGO,
-                        11f * dp,
-                    )
-                    pressed -> OverlayVectorIcons.glassCardBackground(
-                        if (isDanger) Color.argb(120, 239, 68, 68) else Color.argb(72, 255, 255, 255),
-                        11f * dp,
-                    )
-                    hovered -> OverlayVectorIcons.glassCardBackground(
-                        if (isDanger) Color.argb(82, 239, 68, 68) else Color.argb(46, 255, 255, 255),
-                        11f * dp,
-                    )
-                    else -> null // Strictly transparent at rest!
+                val title = tooltipText()
+                val desc = if (glyph == OverlayVectorIcons.Glyph.CHAT && trayUnread > 0)
+                    "Chat, ${unreadLabel(trayUnread)}" else title
+                // The service polls several times a second. Only redraw when a tile actually changes.
+                val state = listOf(active, pressed, hovered, frame.hasFocus(), chrome, desc)
+                if (state == lastState) return
+                lastState = state
+                frame.contentDescription = desc
+                frame.isSelected = active
+                val fill = when {
+                    pressed -> chrome.hover
+                    active -> chrome.selection
+                    hovered || frame.hasFocus() -> chrome.pill
+                    else -> null
                 }
+                frame.background = fill?.let { tileHighlight(it.toArgb()) }
                 val tint = when {
-                    active -> Color.WHITE
-                    isDanger -> Color.rgb(248, 113, 113)
-                    isLightTheme -> Color.rgb(15, 23, 42)
-                    else -> Color.rgb(241, 245, 249)
+                    isDanger -> chrome.danger
+                    active -> chrome.accent
+                    pressed || hovered -> chrome.ink
+                    else -> chrome.secondary
                 }
-                iconView.setImageDrawable(OverlayVectorIcons.icon(glyph, tint, iconSzPx))
+                val capturing = active && when (glyph) {
+                    OverlayVectorIcons.Glyph.MIC, OverlayVectorIcons.Glyph.SCREENSHARE, OverlayVectorIcons.Glyph.VIDEO -> true
+                    else -> false
+                }
+                iconView.setGlyph(glyph, tint.toArgb(), iconSzPx, capturing)
             }
 
             frame.tag = ::syncTileVisual
+            frame.setOnFocusChangeListener { _, _ -> syncTileVisual() }
             frame.setOnHoverListener { _, ev ->
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_HOVER_ENTER -> {
@@ -449,10 +372,13 @@ object OverlayTrayBuilder {
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         pressed = true
+                        iconView.animate().scaleX(.84f).scaleY(.84f).setDuration(75L).start()
                         syncTileVisual()
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         pressed = false
+                        iconView.animate().scaleX(1f).scaleY(1f).setDuration(210L)
+                            .setInterpolator(OvershootInterpolator(1.3f)).start()
                         syncTileVisual()
                     }
                 }
@@ -479,11 +405,13 @@ object OverlayTrayBuilder {
                 }
             }
             invokeTag(wingShellBar)
+            composerMic?.setGlyph(OverlayVectorIcons.Glyph.MIC,
+                if (isMicListeningNow) OverlayVectorIcons.DANGER_RED else secondaryInk(), (24 * dp).toInt(), isMicListeningNow)
         }
 
         fun syncTwoToneSurfacesAndOrder() {
-            val spineFill = if (isLightTheme) OverlayVectorIcons.LIGHT_SPINE else OverlayVectorIcons.DARK_SPINE
-            val drawerFill = if (isLightTheme) OverlayVectorIcons.LIGHT_DRAWER else OverlayVectorIcons.DARK_DRAWER
+            val spineFill = chrome.spine.toArgb()
+            val drawerFill = chrome.drawer.toArgb()
             val drawerOpen = activeExpandedMode != null
 
             visionGrid.visibility = if (activeExpandedMode == "vision") View.VISIBLE else View.GONE
@@ -521,7 +449,30 @@ object OverlayTrayBuilder {
             refreshAllTileVisuals()
         }
 
-        // --- 1. `46x126.dp` Darker Vertical Spine (`Talk`, `Vision`, 8-Tooth Gear `Settings`) ---
+        fun revealDrawer() {
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
+            // Let the tools unfold outward from the spine, even on a left-facing tray.
+            val grid = if (activeExpandedMode == "vision") visionGrid else settingsGrid
+            for (r in 0 until grid.childCount) {
+                val row = grid.getChildAt(r) as LinearLayout
+                for (i in 0 until row.childCount) {
+                    val tile = row.getChildAt(i)
+                    val col = if (isLeftWingSide) row.childCount - 1 - i else i
+                    tile.animate().cancel()
+                    tile.scaleX = .76f
+                    tile.scaleY = .76f
+                    tile.animate().scaleX(1f).scaleY(1f).setStartDelay(26L * (r + col))
+                        .setDuration(240L).setInterpolator(OvershootInterpolator(1.15f)).start()
+                }
+            }
+            drawerContainer.animate().cancel()
+            drawerContainer.alpha = .45f
+            drawerContainer.translationX = (if (isLeftWingSide) 1 else -1) * 10f * dp
+            drawerContainer.animate().alpha(1f).translationX(0f).setDuration(180L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        }
+
+        // --- 1. `56x162.dp` Darker Vertical Spine (`Talk`, `Vision`, 8-Tooth Gear `Settings`) ---
         spineColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -531,30 +482,15 @@ object OverlayTrayBuilder {
 
             talkSpineBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.CHAT,
-                tooltipText = { "Talk" },
-                tileSizeDp = 36f,
-                iconSizeDp = 18f,
+                tooltipText = { "Chat" },
             ) {
                 onRailTalkClick()
             }
             talkUnreadBadge = TextView(context).apply {
-                text = "1"
-                setTextColor(Color.WHITE)
-                textSize = 9f
-                gravity = Gravity.CENTER
-                minimumWidth = (14 * dp).toInt()
-                minimumHeight = (14 * dp).toInt()
-                background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.EMERALD_BADGE, 999f)
-                setPadding((3 * dp).toInt(), 0, (3 * dp).toInt(), 0)
+                styleUnread(dp, false, OverlayVectorIcons.DARK_SPINE)
                 visibility = View.GONE
-                layoutParams = FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    (14 * dp).toInt(),
-                    Gravity.TOP or Gravity.END,
-                ).apply {
-                    topMargin = (2 * dp).toInt()
-                    marginEnd = (2 * dp).toInt()
-                }
+                layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, (20 * dp).toInt(),
+                    Gravity.TOP or Gravity.END)
             }
             micDotView = View(context).apply {
                 val d = (7 * dp).toInt()
@@ -567,44 +503,42 @@ object OverlayTrayBuilder {
             }
             talkSpineBtn.addView(talkUnreadBadge)
             talkSpineBtn.addView(micDotView)
-            addView(talkSpineBtn, LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()).apply {
+            addView(talkSpineBtn, LinearLayout.LayoutParams((TrayMetrics.TARGET * dp).toInt(), (TrayMetrics.TARGET * dp).toInt()).apply {
                 bottomMargin = (4 * dp).toInt()
             })
 
             visionSpineBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.EYE,
-                tooltipText = { "Vision & Capture" },
-                tileSizeDp = 36f,
-                iconSizeDp = 18f,
+                tooltipText = { if (isLiveShareNow) "Vision, sharing screen" else "Vision & Capture" },
                 isActiveProvider = { activeExpandedMode == "vision" },
             ) {
                 val next = if (activeExpandedMode == "vision") null else "vision"
                 activeExpandedMode = next
                 syncTwoToneSurfacesAndOrder()
+                if (next != null) revealDrawer()
                 onToggleBench(next != null)
                 onSetExpandedMode(next)
             }
-            addView(visionSpineBtn, LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()).apply {
+            addView(visionSpineBtn, LinearLayout.LayoutParams((TrayMetrics.TARGET * dp).toInt(), (TrayMetrics.TARGET * dp).toInt()).apply {
                 bottomMargin = (4 * dp).toInt()
             })
 
             settingsSpineBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.SETTINGS,
                 tooltipText = { "Settings" },
-                tileSizeDp = 36f,
-                iconSizeDp = 18f,
                 isActiveProvider = { activeExpandedMode == "settings" },
             ) {
                 val next = if (activeExpandedMode == "settings") null else "settings"
                 activeExpandedMode = next
                 syncTwoToneSurfacesAndOrder()
+                if (next != null) revealDrawer()
                 onToggleBench(next != null)
                 onSetExpandedMode(next)
             }
-            addView(settingsSpineBtn, LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()))
+            addView(settingsSpineBtn, LinearLayout.LayoutParams((TrayMetrics.TARGET * dp).toInt(), (TrayMetrics.TARGET * dp).toInt()))
         }
 
-        // --- 2A. Outward-Expanding `Vision` Drawer (`2x3` Grid, `132x126.dp`, NO Close Button) ---
+        // --- 2A. Outward-Expanding `Vision` Drawer (`2x3` Grid, `114x162.dp`, NO Close Button) ---
         visionGrid = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -615,40 +549,35 @@ object OverlayTrayBuilder {
 
             voiceTileBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.MIC,
-                tooltipText = { "Voice" },
-                tileSizeDp = 36f,
+                tooltipText = { if (isMicListeningNow) "Stop listening" else "Voice input" },
                 isActiveProvider = { isMicListeningNow },
             ) { onSensoryPort(ShellOverlayView.MultimodalPort.MIC_VOICE) }
 
             val snapTileBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.CAMERA,
                 tooltipText = { "Snap Screenshot" },
-                tileSizeDp = 36f,
             ) { onSensoryPort(ShellOverlayView.MultimodalPort.SCREENSHOT) }
 
             val attachTileBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.CLIP,
                 tooltipText = { "Attach File" },
-                tileSizeDp = 36f,
             ) { onSensoryPort(ShellOverlayView.MultimodalPort.PHOTO_FILE_ATTACH) }
 
             liveShareTileBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.SCREENSHARE,
-                tooltipText = { "Live Share" },
-                tileSizeDp = 36f,
+                tooltipText = { if (isLiveShareNow) "Stop sharing" else "Live Share" },
                 isActiveProvider = { isLiveShareNow },
             ) { onSensoryPort(ShellOverlayView.MultimodalPort.LIVE_SCREENSHARE) }
 
             val clipTileBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.VIDEO,
-                tooltipText = { "Record Clip" },
-                tileSizeDp = 36f,
+                tooltipText = { if (isRecordingNow) "Stop Recording" else "Record Clip" },
+                isActiveProvider = { isRecordingNow },
             ) { onSensoryPort(ShellOverlayView.MultimodalPort.SCREEN_RECORDING) }
 
             val scanTileBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.SCAN,
                 tooltipText = { "Scan Screen" },
-                tileSizeDp = 36f,
             ) { onScanScreen() }
 
             val visionRows = listOf(
@@ -662,7 +591,7 @@ object OverlayTrayBuilder {
                     gravity = Gravity.CENTER
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
                     for ((cIdx, tile) in rowItems.withIndex()) {
-                        addView(tile, LinearLayout.LayoutParams((54 * dp).toInt(), (36 * dp).toInt()).apply {
+                        addView(tile, LinearLayout.LayoutParams((TrayMetrics.TARGET * dp).toInt(), (TrayMetrics.TARGET * dp).toInt()).apply {
                             if (cIdx == 0) marginEnd = (6 * dp).toInt()
                             if (rIdx < 2) bottomMargin = (2 * dp).toInt()
                         })
@@ -671,7 +600,7 @@ object OverlayTrayBuilder {
             }
         }
 
-        // --- 2B. Outward-Expanding `Settings` Drawer (`3x3` Grid, `172x126.dp`, NO Close Button) ---
+        // --- 2B. Outward-Expanding `Settings` Drawer (`3x3` Grid, `164x162.dp`, NO Close Button) ---
         settingsGrid = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -683,26 +612,22 @@ object OverlayTrayBuilder {
             val signatureBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.SIGNATURE,
                 tooltipText = { "Signature" },
-                tileSizeDp = 36f,
             ) { onSignatureMove() }
 
             pinTileBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.PIN,
                 tooltipText = { if (isPinnedNow) "Unpin" else "Pin" },
-                tileSizeDp = 36f,
                 isActiveProvider = { isPinnedNow },
             ) { onDockCommand("pin") }
 
             val snoozeBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.MOON,
                 tooltipText = { "Snooze" },
-                tileSizeDp = 36f,
             ) { onDockCommand("snooze") }
 
             val sizeCycleBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.SIZE_SCALE,
                 tooltipText = { "Size · ${formatCanonicalSizeLabel(currentSizeScale)}" },
-                tileSizeDp = 36f,
             ) {
                 val (_, nextScale, toastLbl) = nextCanonicalSizePreset(currentSizeScale)
                 currentSizeScale = nextScale
@@ -713,32 +638,27 @@ object OverlayTrayBuilder {
             lightTileBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.SPARK,
                 tooltipText = { if (isLightingNow) "Living Light: ON" else "Living Light: OFF" },
-                tileSizeDp = 36f,
                 isActiveProvider = { isLightingNow },
             ) { onDockCommand("toggle_shell_lighting") }
 
             val themeBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.PALETTE,
                 tooltipText = { "Switch Theme" },
-                tileSizeDp = 36f,
             ) { onCycleTheme() }
 
             val treatBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.TREAT,
                 tooltipText = { "Drop Treat" },
-                tileSizeDp = 36f,
             ) { onDropTreat() }
 
             val centerBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.CENTER,
                 tooltipText = { "Center" },
-                tileSizeDp = 36f,
             ) { onDockCommand("center") }
 
             val dismissBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.POWER,
-                tooltipText = { "Dismiss" },
-                tileSizeDp = 36f,
+                tooltipText = { "Recall" },
                 isDanger = true,
             ) { onDockCommand("exit_overlay") }
 
@@ -753,7 +673,7 @@ object OverlayTrayBuilder {
                     gravity = Gravity.CENTER
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
                     for ((cIdx, tile) in rowItems.withIndex()) {
-                        addView(tile, LinearLayout.LayoutParams((48 * dp).toInt(), (36 * dp).toInt()).apply {
+                        addView(tile, LinearLayout.LayoutParams((TrayMetrics.TARGET * dp).toInt(), (TrayMetrics.TARGET * dp).toInt()).apply {
                             if (cIdx < 2) marginEnd = (4 * dp).toInt()
                             if (rIdx < 2) bottomMargin = (2 * dp).toInt()
                         })
@@ -783,7 +703,7 @@ object OverlayTrayBuilder {
             textSize = 10.5f
             visibility = View.GONE
             background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.DARK_SPINE, 999f)
-            setPadding((9 * dp).toInt(), (3.5f * dp).toInt(), (9 * dp).toInt(), (3.5f * dp).toInt())
+            setPadding((14 * dp).toInt(), (5 * dp).toInt(), (14 * dp).toInt(), (5 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -801,7 +721,7 @@ object OverlayTrayBuilder {
             visibility = View.GONE
         }
 
-        // `root` (`wingRoot`) — Strictly the L4/L6 3-Button-High (`126.dp`) Wing-Shell window!
+        // `root` (`wingRoot`) — Strictly the L4/L6 3-Button-High (`162.dp`) Wing-Shell window!
         val root = object : LinearLayout(context) {
             override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
                 if (ev?.actionMasked == MotionEvent.ACTION_OUTSIDE) {
@@ -830,11 +750,48 @@ object OverlayTrayBuilder {
         lateinit var chatReplyView: TextView
         lateinit var photoPill: LinearLayout
         lateinit var photoThumbView: ImageView
+        lateinit var removePhoto: ImageView
         lateinit var photoNameView: TextView
+        lateinit var voiceBox: FrameLayout
+        lateinit var dictateTool: View
         lateinit var sendBtnBox: FrameLayout
         lateinit var sendBtnIcon: ImageView
         lateinit var popupScroll: HorizontalScrollView
         lateinit var popupRow: LinearLayout
+
+        fun TextView.styleSuggestion() {
+            setTextColor(chrome.ink.toArgb())
+            background = OverlayVectorIcons.glassCardBackground(chrome.pill.toArgb(), PhoneControl.BUTTON_RADIUS * dp)
+        }
+
+        fun syncSendButton() {
+            val ready = chatInput.text.isNotBlank() || OverlayAttachmentState.hasAttachment()
+            val state = Triple(chrome, ready, isStreamingNow)
+            if (sendBtnBox.tag == state) return
+            sendBtnBox.tag = state
+            val sending = ready || isStreamingNow
+            val toggle = sendBtnBox.visibility == View.VISIBLE
+            sendBtnBox.isEnabled = sending
+            sendBtnBox.visibility = if (sending) View.VISIBLE else View.GONE
+            voiceBox.visibility = if (sending) View.GONE else View.VISIBLE
+            dictateTool.visibility = if (ready && !isStreamingNow) View.VISIBLE else View.GONE
+            if (toggle != sending) (if (sending) sendBtnBox else voiceBox).revealConversation(dp)
+            sendBtnBox.contentDescription = if (isStreamingNow) "Stop" else "Send"
+            val fill = when {
+                isStreamingNow -> chrome.danger.copy(alpha = .18f)
+                ready -> chrome.ink
+                else -> chrome.pill
+            }
+            val ink = when {
+                isStreamingNow -> chrome.danger
+                ready -> chrome.elevated
+                else -> chrome.secondary
+            }
+            val glyph = if (isStreamingNow) OverlayVectorIcons.Glyph.STOP else OverlayVectorIcons.Glyph.SEND
+            val size = if (isStreamingNow) 14 else 23
+            sendBtnBox.background = OverlayVectorIcons.circleBackground(fill.toArgb())
+            sendBtnIcon.setImageDrawable(OverlayVectorIcons.icon(glyph, ink.toArgb(), (size * dp).toInt()))
+        }
 
         fun populateSlashPopup(filterPrefix: String) {
             popupRow.removeAllViews()
@@ -847,20 +804,23 @@ object OverlayTrayBuilder {
             for ((cmd, desc) in matches) {
                 val chip = TextView(context).apply {
                     text = "$cmd · $desc"
-                    setTextColor(Color.rgb(226, 232, 240))
-                    textSize = 11f
-                    background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.DARK_DRAWER, 999f)
-                    setPadding((9 * dp).toInt(), (4 * dp).toInt(), (9 * dp).toInt(), (4 * dp).toInt())
+                    textSize = 13f
+                    minimumHeight = (48 * dp).toInt()
+                    gravity = Gravity.CENTER
+                    styleSuggestion()
+                    setPadding((16 * dp).toInt(), (5 * dp).toInt(), (16 * dp).toInt(), (5 * dp).toInt())
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ).apply { marginEnd = (5 * dp).toInt() }
+                    ).apply { marginEnd = (8 * dp).toInt() }
                     setOnClickListener {
                         onUserActivity()
                         popupScroll.visibility = View.GONE
-                        chatInput.setText("")
-                        onDraftChanged("")
-                        onSendChat(cmd, chatReplyView, chatInput)
+                        val draft = chatInput.text.toString()
+                        val rest = if (draft.startsWith("/")) draft.substringAfter(" ", "") else draft
+                        val next = "$cmd $rest"
+                        chatInput.setText(next)
+                        chatInput.setSelection(next.length)
                     }
                 }
                 popupRow.addView(chip)
@@ -873,18 +833,21 @@ object OverlayTrayBuilder {
             for (cand in mentionCandidatesProvider()) {
                 val chip = TextView(context).apply {
                     text = "@$cand"
-                    setTextColor(Color.rgb(165, 243, 252))
-                    textSize = 11f
-                    background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.DARK_DRAWER, 999f)
-                    setPadding((9 * dp).toInt(), (4 * dp).toInt(), (9 * dp).toInt(), (4 * dp).toInt())
+                    textSize = 13f
+                    minimumHeight = (48 * dp).toInt()
+                    gravity = Gravity.CENTER
+                    styleSuggestion()
+                    setPadding((16 * dp).toInt(), (5 * dp).toInt(), (16 * dp).toInt(), (5 * dp).toInt())
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ).apply { marginEnd = (5 * dp).toInt() }
+                    ).apply { marginEnd = (8 * dp).toInt() }
                     setOnClickListener {
                         onUserActivity()
                         popupScroll.visibility = View.GONE
-                        val nextTxt = "@$cand "
+                        val draft = chatInput.text.toString()
+                        val rest = if (draft.startsWith("@")) draft.substringAfter(" ", "") else draft
+                        val nextTxt = "@$cand $rest"
                         chatInput.setText(nextTxt)
                         chatInput.setSelection(nextTxt.length)
                         onDraftChanged(nextTxt)
@@ -895,21 +858,39 @@ object OverlayTrayBuilder {
             popupScroll.visibility = View.VISIBLE
         }
 
+        val toolbarIcons = mutableListOf<Pair<ShellIconView, OverlayVectorIcons.Glyph>>()
+
+        fun refreshToolbar() {
+            for ((icon, glyph) in toolbarIcons) {
+                val sharing = glyph == OverlayVectorIcons.Glyph.SCREENSHARE
+                val active = sharing && isLiveShareNow
+                if (sharing) {
+                    val tile = icon.parent as FrameLayout
+                    tile.contentDescription = if (active) "Stop sharing" else "Share screen"
+                    tile.tooltipText = tile.contentDescription
+                    tile.isSelected = active
+                    tile.background = if (active) tileHighlight(chrome.selection.toArgb()) else null
+                }
+                icon.setGlyph(glyph, if (active) chrome.accent.toArgb() else secondaryInk(), (24 * dp).toInt(), active)
+            }
+        }
         fun makeToolbarIconBtn(glyph: OverlayVectorIcons.Glyph, desc: String, onClick: () -> Unit): FrameLayout {
-            val iconSz = (15 * dp).toInt()
-            val iv = ImageView(context).apply {
-                setImageDrawable(OverlayVectorIcons.icon(glyph, Color.rgb(148, 163, 184), iconSz))
+            val iconSz = (24 * dp).toInt()
+            val iv = ShellIconView(context).apply {
+                setGlyph(glyph, secondaryInk(), iconSz, false)
+                toolbarIcons.add(this to glyph)
+                if (glyph == OverlayVectorIcons.Glyph.MIC) composerMic = this
             }
             return FrameLayout(context).apply {
-                val sz = (28 * dp).toInt()
-                layoutParams = LinearLayout.LayoutParams(sz, sz).apply { marginEnd = (2 * dp).toInt() }
+                val sz = (TrayMetrics.TARGET * dp).toInt()
+                layoutParams = LinearLayout.LayoutParams(sz, sz)
                 contentDescription = desc
-                background = null // Zero resting circle!
+                tooltipText = desc
                 addView(iv, FrameLayout.LayoutParams(iconSz, iconSz, Gravity.CENTER))
                 setOnHoverListener { v, ev ->
                     when (ev.actionMasked) {
-                        MotionEvent.ACTION_HOVER_ENTER -> v.background = OverlayVectorIcons.circleBackground(Color.argb(46, 255, 255, 255))
-                        MotionEvent.ACTION_HOVER_EXIT -> v.background = null
+                        MotionEvent.ACTION_HOVER_ENTER -> v.background = tileHighlight(chrome.hover.toArgb())
+                        MotionEvent.ACTION_HOVER_EXIT -> v.background = if (v.isSelected) tileHighlight(chrome.selection.toArgb()) else null
                     }
                     false
                 }
@@ -920,6 +901,18 @@ object OverlayTrayBuilder {
             }
         }
 
+        val sharingStatus = TextView(context).apply {
+            text = "Sharing screen    ·    Stop"
+            gravity = Gravity.CENTER
+            minimumHeight = (48 * dp).toInt()
+            textSize = 14f
+            visibility = View.GONE
+            setOnClickListener { if (isLiveShareNow) onSensoryPort(ShellOverlayView.MultimodalPort.LIVE_SCREENSHARE) }
+        }
+        fun syncSharingStatus() {
+            sharingStatus.visibility = if (isLiveShareNow) View.VISIBLE else View.GONE
+            sharingStatus.setTextColor(chrome.selectedText.toArgb())
+        }
         val chatRow = object : LinearLayout(context) {
             override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
                 if (ev?.actionMasked == MotionEvent.ACTION_OUTSIDE) {
@@ -932,16 +925,15 @@ object OverlayTrayBuilder {
         }.apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.DARK_SURFACE, 18f * dp)
-            val ph = (11 * dp).toInt()
-            val pv = (8 * dp).toInt()
-            setPadding(ph, pv, ph, pv)
+            val inset = (8 * dp).toInt()
+            setPadding(inset, inset, inset, inset)
 
             chatReplyView = TextView(context).apply {
                 text = ""
                 visibility = View.GONE
             }
             addView(chatReplyView)
+            addView(sharingStatus)
 
             // Interactive `/slash` & `@mention` Popup Strip
             popupScroll = HorizontalScrollView(context).apply {
@@ -960,14 +952,13 @@ object OverlayTrayBuilder {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 visibility = View.GONE
-                background = OverlayVectorIcons.glassCardBackground(OverlayVectorIcons.DARK_DRAWER, 999f)
                 val cph = (8 * dp).toInt()
-                val cpv = (4 * dp).toInt()
-                setPadding(cph, cpv, cph, cpv)
+                val cpv = (2 * dp).toInt()
+                setPadding(cph * 2, cpv, cpv, cpv)
                 layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { bottomMargin = (6 * dp).toInt() }
+                ).apply { bottomMargin = (8 * dp).toInt() }
 
                 photoThumbView = ImageView(context).apply {
                     val sz = (22 * dp).toInt()
@@ -976,34 +967,38 @@ object OverlayTrayBuilder {
                 }
                 addView(photoThumbView)
                 photoNameView = TextView(context).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                     text = "Attached"
-                    setTextColor(Color.rgb(226, 232, 240))
-                    textSize = 11f
-                    setPadding((6 * dp).toInt(), 0, (6 * dp).toInt(), 0)
+                    textSize = 13f
+                    setPadding((8 * dp).toInt(), 0, (8 * dp).toInt(), 0)
                 }
-                addView(photoNameView)
-                addView(ImageView(context).apply {
-                    setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.CLOSE, Color.rgb(248, 113, 113), (13 * dp).toInt()))
+                addView(photoNameView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                removePhoto = ShellIconView(context, followParent = false).apply {
+                    contentDescription = "Remove attachment"
+                    layoutParams = LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt())
+                    scaleType = ImageView.ScaleType.CENTER
                     setOnClickListener {
                         onUserActivity()
                         onClearAttachment()
                     }
-                })
+                }
+                addView(removePhoto)
             }
             addView(photoPill)
 
             // Auto-growing borderless `EditText` (`1..4` lines)
             chatInput = EditText(context).apply {
-                hint = "Ask anything, @ to mention, / for actions"
-                setHintTextColor(Color.rgb(148, 163, 184))
-                setTextColor(Color.rgb(248, 250, 252))
-                textSize = 13f
+                hint = "Message"
+                contentDescription = "Message"
+                textSize = 17f
+                setLineSpacing(2 * dp, 1f)
                 background = null
                 minLines = 1
                 maxLines = 4
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-                setPadding((2 * dp).toInt(), (3 * dp).toInt(), (2 * dp).toInt(), (6 * dp).toInt())
+                setPadding((7 * dp).toInt(), (11 * dp).toInt(), (8 * dp).toInt(), (11 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1012,6 +1007,7 @@ object OverlayTrayBuilder {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                     override fun afterTextChanged(s: Editable?) {
+                        syncSendButton()
                         if (suppressDraftWatcher) return
                         val cur = s?.toString().orEmpty()
                         onDraftChanged(cur)
@@ -1036,53 +1032,54 @@ object OverlayTrayBuilder {
                     }
                 }
             }
-            addView(chatInput)
-
-            // Bottom Inline Toolbar (`[Minimize v, Attach +, Slash /, Mention @]` ... `[Mic, Send/Stop]`)
+            // Keep the whole row inside a 320dp phone, even with an IME and attachment.
+            val tools = LinearLayout(context).apply tools@{
+                orientation = LinearLayout.HORIZONTAL
+                visibility = View.GONE
+                fun tool(name: String, glyph: OverlayVectorIcons.Glyph, callback: () -> Unit) {
+                    val button = makeToolbarIconBtn(glyph, name) {
+                        this@tools.visibility = View.GONE
+                        callback()
+                    }
+                    if (glyph == OverlayVectorIcons.Glyph.MIC) dictateTool = button
+                    addView(button, LinearLayout.LayoutParams(0, (TrayMetrics.TARGET * dp).toInt(), 1f))
+                }
+                tool("Attach photo", OverlayVectorIcons.Glyph.CLIP) { onSensoryPort(ShellOverlayView.MultimodalPort.PHOTO_FILE_ATTACH) }
+                tool("Share screen", OverlayVectorIcons.Glyph.SCREENSHARE) { onSensoryPort(ShellOverlayView.MultimodalPort.LIVE_SCREENSHARE) }
+                tool("Dictate into message", OverlayVectorIcons.Glyph.MIC) { onSensoryPort(ShellOverlayView.MultimodalPort.MIC_VOICE) }
+                tool("Mention a shell", OverlayVectorIcons.Glyph.AT_SIGN) { populateMentionPopup() }
+                tool("Quick actions", OverlayVectorIcons.Glyph.SIGNATURE) { populateSlashPopup("") }
+            }
+            addView(tools)
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = (30 * dp).toInt()
-
-                // Left group
+                minimumHeight = (TrayMetrics.TARGET * dp).toInt()
                 addView(makeToolbarIconBtn(OverlayVectorIcons.Glyph.CHEVRON_DOWN, "Minimize") {
                     popupScroll.visibility = View.GONE
+                    tools.visibility = View.GONE
                     onToggleChat(false)
                 })
-                addView(makeToolbarIconBtn(OverlayVectorIcons.Glyph.PLUS, "Attach") {
-                    onSensoryPort(ShellOverlayView.MultimodalPort.PHOTO_FILE_ATTACH)
+                addView(makeToolbarIconBtn(OverlayVectorIcons.Glyph.PLUS, "Message tools") {
+                    val open = tools.visibility != View.VISIBLE
+                    popupScroll.visibility = View.GONE
+                    tools.visibility = if (open) View.VISIBLE else View.GONE
+                    if (open) tools.revealConversation(dp)
+                    refreshToolbar()
                 })
-                addView(makeToolbarIconBtn(OverlayVectorIcons.Glyph.SLASH, "Slash Commands") {
-                    if (popupScroll.visibility == View.VISIBLE) {
-                        popupScroll.visibility = View.GONE
-                    } else {
-                        populateSlashPopup("")
-                    }
-                })
-                addView(makeToolbarIconBtn(OverlayVectorIcons.Glyph.AT_SIGN, "Mention Companion") {
-                    if (popupScroll.visibility == View.VISIBLE) {
-                        popupScroll.visibility = View.GONE
-                    } else {
-                        populateMentionPopup()
-                    }
-                })
-
-                // Flexible spacer
-                addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-
-                // Right group: Mic + Send/Stop
-                addView(makeToolbarIconBtn(OverlayVectorIcons.Glyph.MIC, "Voice Dictation") {
+                addView(chatInput, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                voiceBox = makeToolbarIconBtn(OverlayVectorIcons.Glyph.MIC, "Voice input") {
+                    tools.visibility = View.GONE
                     onSensoryPort(ShellOverlayView.MultimodalPort.MIC_VOICE)
-                })
-
-                sendBtnIcon = ImageView(context).apply {
-                    setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.SEND, Color.WHITE, (14 * dp).toInt()))
                 }
+                addView(voiceBox)
+
+                sendBtnIcon = ShellIconView(context)
                 sendBtnBox = FrameLayout(context).apply {
-                    val sz = (28 * dp).toInt()
-                    layoutParams = LinearLayout.LayoutParams(sz, sz).apply { marginStart = (2 * dp).toInt() }
-                    background = OverlayVectorIcons.circleBackground(OverlayVectorIcons.ACCENT_INDIGO)
-                    addView(sendBtnIcon, FrameLayout.LayoutParams((14 * dp).toInt(), (14 * dp).toInt(), Gravity.CENTER))
+                    val sz = (TrayMetrics.TARGET * dp).toInt()
+                    layoutParams = LinearLayout.LayoutParams(sz, sz)
+                    contentDescription = "Send"
+                    addView(sendBtnIcon, FrameLayout.LayoutParams((26 * dp).toInt(), (26 * dp).toInt(), Gravity.CENTER))
                     setOnClickListener {
                         onUserActivity()
                         if (isStreamingNow) {
@@ -1097,6 +1094,7 @@ object OverlayTrayBuilder {
                     }
                 }
                 addView(sendBtnBox)
+                syncSendButton()
             })
         }
 
@@ -1120,6 +1118,10 @@ object OverlayTrayBuilder {
         }
 
         val updateTalkUnreadBadge: (Int) -> Unit = { unread ->
+            if (trayUnread != unread) {
+                trayUnread = unread
+                refreshAllTileVisuals()
+            }
             if (unread > 0) {
                 talkUnreadBadge.text = OverlayVectorIcons.formatCompactBadgeCount(unread)
                 talkUnreadBadge.visibility = View.VISIBLE
@@ -1139,19 +1141,34 @@ object OverlayTrayBuilder {
         }
 
         val updateCompanionToggleStates: (Boolean, Boolean, Boolean, Boolean, String?) -> Unit = { pinned, lighting, liveShare, micActive, themeName ->
-            val lightChanged = OverlayVectorIcons.isLightThemeName(themeName) != isLightTheme
+            val next = FloatingChrome.forName(themeName)
+            val sharingChanged = isLiveShareNow != liveShare
             isPinnedNow = pinned
             isLightingNow = lighting
             isLiveShareNow = liveShare
             isMicListeningNow = micActive
-            isLightTheme = OverlayVectorIcons.isLightThemeName(themeName)
             micDotView.visibility = if (micActive) View.VISIBLE else View.GONE
-            if (lightChanged) {
-                chatRow.background = OverlayVectorIcons.glassCardBackground(
-                    if (isLightTheme) OverlayVectorIcons.LIGHT_SURFACE else OverlayVectorIcons.DARK_SURFACE,
-                    18f * dp,
-                )
-                chatInput.setTextColor(if (isLightTheme) Color.rgb(15, 23, 42) else Color.rgb(248, 250, 252))
+            val themeChanged = !themeApplied || next != chrome
+            chrome = next
+            if (themeChanged || sharingChanged) {
+                syncSharingStatus()
+                refreshToolbar()
+            }
+            if (themeChanged) {
+                themeApplied = true
+                talkUnreadBadge.styleUnread(dp, chrome.light, chrome.spine.toArgb())
+                chatRow.background = OverlayVectorIcons.glassCardBackground(chrome.elevated.toArgb(), PhoneControl.COMPOSER_RADIUS * dp)
+                microTooltip.background = OverlayVectorIcons.glassCardBackground(chrome.elevated.toArgb(), 999f)
+                microTooltip.setTextColor(chrome.ink.toArgb())
+                photoPill.background = OverlayVectorIcons.glassCardBackground(chrome.pill.toArgb(), PhoneControl.BUTTON_RADIUS * dp)
+                photoNameView.setTextColor(chrome.ink.toArgb())
+                removePhoto.setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.CLOSE, secondaryInk(), (21 * dp).toInt()))
+                for (i in 0 until popupRow.childCount) (popupRow.getChildAt(i) as? TextView)?.styleSuggestion()
+                chatInput.setHintTextColor(secondaryInk())
+                chatInput.setTextColor(chrome.ink.toArgb())
+                voiceBox.background = OverlayVectorIcons.circleBackground(chrome.pill.toArgb())
+                chatInput.highlightColor = chrome.selection.toArgb()
+                syncSendButton()
                 syncTwoToneSurfacesAndOrder()
             } else {
                 refreshAllTileVisuals()
@@ -1167,17 +1184,12 @@ object OverlayTrayBuilder {
             } else {
                 photoPill.visibility = View.GONE
             }
+            syncSendButton()
         }
 
         val updateStream: (Boolean) -> Unit = { streaming ->
             isStreamingNow = streaming
-            if (streaming) {
-                sendBtnBox.background = OverlayVectorIcons.circleBackground(OverlayVectorIcons.DANGER_RED)
-                sendBtnIcon.setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.STOP, Color.WHITE, (13 * dp).toInt()))
-            } else {
-                sendBtnBox.background = OverlayVectorIcons.circleBackground(OverlayVectorIcons.ACCENT_INDIGO)
-                sendBtnIcon.setImageDrawable(OverlayVectorIcons.icon(OverlayVectorIcons.Glyph.SEND, Color.WHITE, (14 * dp).toInt()))
-            }
+            syncSendButton()
         }
 
         val updateMic: (Boolean) -> Unit = { listening ->
@@ -1190,6 +1202,7 @@ object OverlayTrayBuilder {
             currentSizeScale = scale.coerceIn(0.01f, 2.50f)
         }
 
+        updateCompanionToggleStates(isPinnedNow, isLightingNow, isLiveShareNow, isMicListeningNow, null)
         return OverlayTrayWidgets(
             root = root,
             buttonBarContainer = wingShellBar,
@@ -1211,8 +1224,13 @@ object OverlayTrayBuilder {
             updateAttachmentPreview = updateAttachment,
             updateStreamingState = updateStream,
             updateMicState = updateMic,
-            updateVisionStatus = { _, live, _, _ ->
-                isLiveShareNow = live
+            updateVisionStatus = { live, recording ->
+                if (isLiveShareNow != live) {
+                    isLiveShareNow = live
+                    syncSharingStatus()
+                    refreshToolbar()
+                }
+                isRecordingNow = recording
                 refreshAllTileVisuals()
             },
             updateSizeReadout = updateSize,

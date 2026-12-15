@@ -304,6 +304,96 @@ public final class GhostAppleInteractionState {
     public init() {}
 }
 
+// Reuse the stage clock and the 24-unit icon grid. The outer button keeps
+// a stable target while only its vector artwork moves.
+private struct GhostTrayButtonStyle: ButtonStyle {
+    enum Glyph: Int { case tickle, aura, treat, close }
+    let glyph: Glyph
+    let now: Date
+    let background: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: 2) {
+            TrayGlyph(glyph: glyph, now: now, pressed: configuration.isPressed)
+                .frame(width: 17, height: 17)
+                .accessibilityHidden(true)
+            configuration.label.lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .frame(width: 48, height: 44)
+        .background(background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
+        .opacity(configuration.isPressed ? 0.76 : 1)
+    }
+
+    private struct TrayGlyph: View {
+        let glyph: Glyph
+        let now: Date
+        let pressed: Bool
+        @Environment(\.accessibilityReduceMotion) private var reduced
+        @State private var start: Date?
+
+        var body: some View {
+            let elapsed = now.timeIntervalSince(start ?? .distantPast)
+            let t = reduced ? 0.0 : max(0, min(1, elapsed / 0.65))
+            let lift = CGFloat(sin(t * .pi))
+            let swing = CGFloat(sin(t * 2 * .pi))
+            Canvas { context, size in
+                context.scaleBy(x: size.width / 24, y: size.height / 24)
+                let ink = GraphicsContext.Shading.color(.white)
+                let pen = StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+                switch glyph {
+                case .tickle:
+                    context.translateBy(x: 12, y: 12 - 2 * lift)
+                    context.rotate(by: .degrees(14 * Double(swing)))
+                    var smile = Path()
+                    smile.addEllipse(in: CGRect(x: -9, y: -9, width: 18, height: 18))
+                    for x: CGFloat in [-3.5, 3.5] {
+                        smile.move(to: CGPoint(x: x - 1, y: -1))
+                        smile.addQuadCurve(to: CGPoint(x: x + 1, y: -1), control: CGPoint(x: x, y: -3 - lift))
+                    }
+                    smile.move(to: CGPoint(x: -4, y: 2))
+                    smile.addQuadCurve(to: CGPoint(x: 4, y: 2), control: CGPoint(x: 0, y: 6 + 3 * lift))
+                    context.stroke(smile, with: ink, style: pen)
+                case .aura:
+                    for (x, y, r) in [(10.0, 13.0, 8.5), (19, 5, 3.2), (19, 19, 2.4)] {
+                        var star = Path()
+                        star.move(to: CGPoint(x: 0, y: -r))
+                        for tip in [CGPoint(x: r, y: 0), CGPoint(x: 0, y: r), CGPoint(x: -r, y: 0), CGPoint(x: 0, y: -r)] {
+                            star.addQuadCurve(to: tip, control: .zero)
+                        }
+                        var layer = context
+                        layer.translateBy(x: x, y: y)
+                        layer.rotate(by: .degrees(22 * Double(swing)))
+                        let scale = 1 + (r > 5 ? -0.26 : 0.45) * lift
+                        layer.scaleBy(x: scale, y: scale)
+                        layer.fill(star, with: ink)
+                    }
+                case .treat:
+                    context.fill(Path(ellipseIn: CGRect(x: 10, y: 3 - 2.7 * lift, width: 4, height: 4)), with: ink)
+                    context.translateBy(x: 12, y: 20)
+                    context.scaleBy(x: 1 + 0.08 * swing, y: 1 - 0.15 * swing)
+                    var cake = Path(roundedRect: CGRect(x: -7, y: -11, width: 14, height: 11), cornerRadius: 2)
+                    cake.move(to: CGPoint(x: -7, y: -5))
+                    cake.addLine(to: CGPoint(x: 7, y: -5))
+                    context.stroke(cake, with: ink, style: pen)
+                case .close:
+                    context.translateBy(x: 12, y: 12)
+                    context.rotate(by: .degrees(90 * t - 14 * Double(swing)))
+                    var cross = Path()
+                    cross.move(to: CGPoint(x: -6, y: -6))
+                    cross.addLine(to: CGPoint(x: 6, y: 6))
+                    cross.move(to: CGPoint(x: 6, y: -6))
+                    cross.addLine(to: CGPoint(x: -6, y: 6))
+                    context.stroke(cross, with: ink, style: pen)
+                }
+            }
+            .onAppear { start = now.addingTimeInterval(Double(glyph.rawValue) * 0.045) }
+            .task(id: pressed) { if pressed { start = now } }
+            .onHover { if $0 { start = now } }
+        }
+    }
+}
+
 public struct GhostAppleOverlayStageView: View {
     private let bridge: GhostNShellAppleBridge
     private let spriteAtlas: GhostAppleSpriteAtlas
@@ -326,7 +416,7 @@ public struct GhostAppleOverlayStageView: View {
     }
 
     public var body: some View {
-        TimelineView(.animation) { _ in
+        TimelineView(.animation) { timeline in
             ZStack(alignment: .topLeading) {
                 Canvas { context, _ in
                     bridge.tick(dtSeconds: 1.0 / 60.0)
@@ -455,57 +545,51 @@ public struct GhostAppleOverlayStageView: View {
 
                 // Borderless Liquid-Glass Quick-Action Satellite Tray when a companion is tapped
                 if let trayCid = openTrayCompanionId, let traySnap = bridge.snapshot(for: trayCid) {
-                    let sy = CGFloat(max(0.25, traySnap.scale_y))
-                    let trayX = max(120.0, CGFloat(traySnap.x))
-                    let trayY = max(36.0, CGFloat(traySnap.y) - (98.0 * sy))
-                    HStack(spacing: 8) {
-                        Button("Tickle") {
-                            bridge.applySquash(id: trayCid, impulse: -3.2)
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.white.opacity(0.14), in: Capsule())
+                    GeometryReader { viewport in
+                        let sy = CGFloat(max(0.25, traySnap.scale_y))
+                        // Four 48pt targets, three 8pt gaps and 12pt side insets.
+                        let halfWidth = min(120.0, viewport.size.width / 2)
+                        let halfHeight = min(30.0, viewport.size.height / 2)
+                        let trayX = min(max(halfWidth, CGFloat(traySnap.x)), viewport.size.width - halfWidth)
+                        let headY = CGFloat(traySnap.y) - (98.0 * sy)
+                        let trayY = min(max(halfHeight, headY), viewport.size.height - halfHeight)
+                        HStack(spacing: 8) {
+                            Button("Tickle") {
+                                bridge.applySquash(id: trayCid, impulse: -3.2)
+                            }
+                            .buttonStyle(GhostTrayButtonStyle(glyph: .tickle, now: timeline.date, background: Color.white.opacity(0.14)))
 
-                        Button("Aura") {
-                            bridge.setAura(id: trayCid, aura: 3)
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.indigo.opacity(0.28), in: Capsule())
+                            Button("Aura") {
+                                bridge.setAura(id: trayCid, aura: 3)
+                            }
+                            .buttonStyle(GhostTrayButtonStyle(glyph: .aura, now: timeline.date, background: Color.indigo.opacity(0.28)))
 
-                        Button("Treat") {
-                            let itemId = nextTreatItemId
-                            nextTreatItemId &+= 1
-                            bridge.spawnItem(
-                                id: itemId,
-                                itemType: 1,
-                                x: traySnap.x + 28.0,
-                                y: max(80.0, traySnap.y - 110.0)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.cyan.opacity(0.24), in: Capsule())
+                            Button("Treat") {
+                                let itemId = nextTreatItemId
+                                nextTreatItemId &+= 1
+                                bridge.spawnItem(
+                                    id: itemId,
+                                    itemType: 1,
+                                    x: traySnap.x + 28.0,
+                                    y: max(80.0, traySnap.y - 110.0)
+                                )
+                            }
+                            .buttonStyle(GhostTrayButtonStyle(glyph: .treat, now: timeline.date, background: Color.cyan.opacity(0.24)))
 
-                        Button("Close") {
-                            openTrayCompanionId = nil
-                            onActiveInteractionChanged?(false)
+                            Button("Close") {
+                                openTrayCompanionId = nil
+                                onActiveInteractionChanged?(false)
+                            }
+                            .buttonStyle(GhostTrayButtonStyle(glyph: .close, now: timeline.date, background: Color.white.opacity(0.10)))
                         }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.white.opacity(0.10), in: Capsule())
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .shadow(color: Color.black.opacity(0.32), radius: 18, x: 0, y: 8)
+                        .position(x: trayX, y: trayY)
                     }
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .shadow(color: Color.black.opacity(0.32), radius: 18, x: 0, y: 8)
-                    .position(x: trayX, y: trayY)
                 }
             }
         }

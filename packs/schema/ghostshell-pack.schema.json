@@ -50,6 +50,18 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
       "default": "2026-01-01"
     },
+    "generation": {
+      "type": "object",
+      "description": "Optional credits for the animated artwork. Omit unknown fields.",
+      "additionalProperties": false,
+      "properties": {
+        "generated_by": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "generated_on": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "animation_pipeline": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "image_tool": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "image_model": { "type": "string", "minLength": 1, "maxLength": 120 }
+      }
+    },
     "category": {
       "type": "string",
       "maxLength": 64,
@@ -99,6 +111,81 @@
         "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
       },
       "description": "Optional swarm role tags (e.g. rival_duelist_a, rival_duelist_b, couple_partner_a, couple_partner_b, squad_vanguard)."
+    },
+    "motion": {
+      "type": "object",
+      "description": "Optional transitions between shared entry and exit poses. Each pose pair is keyed by the GIF filename without its extension.",
+      "additionalProperties": false,
+      "properties": {
+        "floatOnFall": {
+          "type": "boolean"
+        },
+        "poses": {
+          "type": "object",
+          "maxProperties": 256,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            }
+          }
+        },
+        "durations": {
+          "type": "object",
+          "maxProperties": 256,
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 80,
+            "maximum": 30000
+          }
+        },
+        "cuts": {
+          "description": "Source clip IDs mapped to destinations that should skip shared transitions.",
+          "type": "object",
+          "maxProperties": 256,
+          "additionalProperties": {
+            "type": "array",
+            "maxItems": 256,
+            "items": { "type": "string", "pattern": "^[a-z0-9_-]{1,128}$" }
+          }
+        },
+        "bridges": {
+          "type": "array",
+          "maxItems": 512,
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "file",
+              "ms"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "file": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]+\\.gif$"
+              },
+              "ms": {
+                "type": "integer",
+                "minimum": 40,
+                "maximum": 500
+              }
+            }
+          }
+        }
+      }
     },
     "sprites": {
       "type": "object",

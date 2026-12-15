@@ -64,7 +64,7 @@ fun MascotActionDockWing(
         (screenWidthDp - animatedContainerWidth - OverlayGeometry.WindowPadding).coerceAtLeast(OverlayGeometry.WindowPadding)
     )
 
-    // Center the 126.dp tray body vertically relative to mascot (accounting for 28.dp top tooltip headroom)
+    // Center the tray body vertically relative to mascot (accounting for 28.dp top tooltip headroom)
     val trayBodyTopDp = (mascotTopDp + (mascotSizeDp - OverlayGeometry.ActionTrayHeight) / 2).coerceIn(
         OverlayGeometry.WindowPadding + OverlayGeometry.TrayTooltipHeadroom,
         (screenHeightDp - OverlayGeometry.ActionTrayHeight - OverlayGeometry.WindowPadding)

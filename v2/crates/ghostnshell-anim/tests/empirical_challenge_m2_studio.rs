@@ -18,7 +18,7 @@ fn test_loopback_guard_adversarial_rejections() {
         "http://8.8.8.8:8188",
         "http://1.1.1.1:8188",
         "http://0.0.0.0:8188",
-        "http://169.254.169.254:80",       // AWS / GCP cloud metadata SSRF
+        "http://169.254.169.254:80", // AWS / GCP cloud metadata SSRF
         "http://metadata.google.internal:80",
     ];
     for url in remote_ips {
@@ -73,15 +73,15 @@ fn test_loopback_guard_adversarial_rejections() {
 
     // 4. Port Violations & Bypasses
     let bad_ports = [
-        "http://127.0.0.1",           // Missing port
-        "http://localhost",           // Missing port
-        "http://[::1]",               // Missing port
-        "http://127.0.0.1:0",         // Port 0
-        "http://localhost:0",         // Port 0
-        "http://127.0.0.1:65536",     // u16 overflow
-        "http://127.0.0.1:999999",    // Port overflow
-        "http://127.0.0.1:-80",       // Negative port
-        "http://127.0.0.1:port",      // Non-numeric port
+        "http://127.0.0.1",        // Missing port
+        "http://localhost",        // Missing port
+        "http://[::1]",            // Missing port
+        "http://127.0.0.1:0",      // Port 0
+        "http://localhost:0",      // Port 0
+        "http://127.0.0.1:65536",  // u16 overflow
+        "http://127.0.0.1:999999", // Port overflow
+        "http://127.0.0.1:-80",    // Negative port
+        "http://127.0.0.1:port",   // Non-numeric port
     ];
     for url in bad_ports {
         let res = LoopbackEndpointGuard::sanitize_loopback_url(url);
@@ -131,7 +131,10 @@ fn test_loopback_guard_valid_endpoints_normalization() {
     assert_eq!(u3, "http://[::1]:8188/v1/models");
 
     // Query strings and fragments preserved
-    let u4 = LoopbackEndpointGuard::sanitize_loopback_url("http://127.0.0.1:4173/api/rpc?debug=1#section").unwrap();
+    let u4 = LoopbackEndpointGuard::sanitize_loopback_url(
+        "http://127.0.0.1:4173/api/rpc?debug=1#section",
+    )
+    .unwrap();
     assert_eq!(u4, "http://127.0.0.1:4173/api/rpc?debug=1#section");
 
     // Mixed case scheme / host
@@ -159,8 +162,16 @@ fn test_pose_mapper_adversarial_inputs() {
     // 3. Synthesized default skeleton
     let default_skel = synthesize_default_skeleton(256, 256);
     assert_eq!(default_skel.joints.len(), 18);
-    let ankle_l = default_skel.joints.iter().find(|j| j.name == "AnkleL").unwrap();
-    let ankle_r = default_skel.joints.iter().find(|j| j.name == "AnkleR").unwrap();
+    let ankle_l = default_skel
+        .joints
+        .iter()
+        .find(|j| j.name == "AnkleL")
+        .unwrap();
+    let ankle_r = default_skel
+        .joints
+        .iter()
+        .find(|j| j.name == "AnkleR")
+        .unwrap();
     assert_eq!(ankle_l.y, 236.0);
     assert_eq!(ankle_r.y, 236.0);
 }
@@ -173,7 +184,8 @@ fn test_secondary_motion_five_zone_invariants() {
     // Verify Zone 1 Head SE(2) pure rigid rotation preserves distance between Crown, Head, Neck
     let crown_0 = skel.joints.iter().find(|j| j.name == "Crown").unwrap();
     let head_0 = skel.joints.iter().find(|j| j.name == "Head").unwrap();
-    let dist_crown_head_orig = ((crown_0.x - head_0.x).powi(2) + (crown_0.y - head_0.y).powi(2)).sqrt();
+    let dist_crown_head_orig =
+        ((crown_0.x - head_0.x).powi(2) + (crown_0.y - head_0.y).powi(2)).sqrt();
 
     for t in [0.0, 0.25, 0.5, 1.0, 2.5] {
         let pose = transform_skeleton_pose(&skel, t, &spec);

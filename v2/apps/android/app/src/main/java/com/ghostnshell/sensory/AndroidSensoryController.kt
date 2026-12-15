@@ -1,5 +1,6 @@
 package com.ghostnshell.sensory
 
+import com.ghostnshell.overlay.ScreenLedges
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -11,19 +12,19 @@ import android.media.ImageReader
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
-import android.net.Uri
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.OpenableColumns
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import com.ghostnshell.NativeEngine
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.Base64
 import java.util.Locale
 
 class AndroidSensoryController(
@@ -35,7 +36,7 @@ class AndroidSensoryController(
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var speechRecognizer: SpeechRecognizer? = null
-    var isMicListening: Boolean = false
+    var isMicListening by mutableStateOf(false)
         private set
 
     private var mediaProjection: MediaProjection? = null
@@ -54,6 +55,15 @@ class AndroidSensoryController(
     var sandboxViewProvider: (() -> android.view.View?)? = null
     var onTranscriptOverride: ((String) -> Boolean)? = null
     var onSpokenChatReply: ((Map<String, Any?>) -> Unit)? = null
+    var onProjectionStopped: (() -> Unit)? = null
+    var onMicStopped: (() -> Unit)? = null
+    var onMicCaptureChanged: ((Boolean) -> Unit)? = null
+    var isMicCapturing = false
+        private set(value) {
+            if (field == value) return
+            field = value
+            onMicCaptureChanged?.invoke(value)
+        }
     var onLiveStreamStopped: (() -> Unit)? = null
     var lastHeuristicSummary: ScreenHeuristicSummary? = null
         private set
@@ -95,37 +105,59 @@ class AndroidSensoryController(
         return deleted
     }
 
-    fun toggleMicVoice(onTranscript: (String) -> Unit = {}) {
+    private fun notice(message: String) =
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+
+    fun toggleMicVoice(onTranscript: (String) -> Unit = {}, dictateOnly: Boolean = false) {
         val handle = engineHandleProvider()
         if (isMicListening) {
             stopMicVoice()
-            NativeEngine.executeRpcMap(handle, "ui.multimodal", mapOf("action" to "mic_set", "listening" to false))
+            return
+        }
+        if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notice("Microphone access is required.")
+            onMicStopped?.invoke()
             return
         }
         isMicListening = true
         NativeEngine.executeRpcMap(handle, "ui.multimodal", mapOf("action" to "mic_set", "listening" to true))
         mainHandler.post {
             try {
+                if (!isMicListening) return@post
                 if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-                    isMicListening = false
+                    stopMicVoice()
+                    notice("Speech recognition is unavailable.")
                     return@post
                 }
                 val sr = speechRecognizer ?: SpeechRecognizer.createSpeechRecognizer(context).also { speechRecognizer = it }
                 sr.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {}
-                    override fun onBeginningOfSpeech() {}
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        if (speechRecognizer === sr) isMicCapturing = true
+                    }
+                    override fun onBeginningOfSpeech() {
+                        if (speechRecognizer === sr) isMicCapturing = true
+                    }
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() { isMicListening = false }
+                    override fun onEndOfSpeech() {
+                        if (speechRecognizer === sr) isMicCapturing = false
+                    }
                     override fun onError(error: Int) {
-                        isMicListening = false
-                        NativeEngine.executeRpcMap(handle, "ui.multimodal", mapOf("action" to "mic_set", "listening" to false))
+                        if (speechRecognizer !== sr) return
+                        stopMicVoice()
+                        notice(when (error) {
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone access was denied."
+                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech service is offline. Check your connection."
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Microphone busy. Try again in a moment."
+                            else -> "Couldn’t hear that. Tap the mic to try again."
+                        })
                     }
                     override fun onResults(results: Bundle?) {
-                        isMicListening = false
+                        if (speechRecognizer !== sr) return
+                        stopMicVoice()
                         val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
                         if (spoken.isNotEmpty()) {
-                            val consumed = onTranscriptOverride?.invoke(spoken) == true
+                            val consumed = dictateOnly || onTranscriptOverride?.invoke(spoken) == true
                             if (!consumed) {
                                 handleSpokenCommand(spoken)
                             } else {
@@ -139,12 +171,13 @@ class AndroidSensoryController(
                 })
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 }
                 sr.startListening(intent)
             } catch (_: Throwable) {
-                isMicListening = false
+                stopMicVoice()
+                notice("Voice input could not start.")
             }
         }
     }
@@ -166,70 +199,67 @@ class AndroidSensoryController(
             VOICE_SIT_RE.containsMatchIn(low) -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "set_action", "action" to "Sit")))
             VOICE_SLEEP_RE.containsMatchIn(low) -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "snooze", "snoozed" to true)))
             VOICE_CENTER_RE.containsMatchIn(low) -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "center")))
-            else -> NativeEngine.executeRpcBg(handle, "talk_bar.send", withTarget(mapOf("message" to clean))) { res ->
+            else -> NativeEngine.executeRpcBg(handle, "talk_bar.send", withTarget(chatParams(clean))) { res ->
                 onSpokenChatReply?.invoke(res)
             }
         }
     }
 
     fun stopMicVoice() {
+        if (!isMicListening) return
         isMicListening = false
-        mainHandler.post { runCatching { speechRecognizer?.stopListening() } }
+        isMicCapturing = false
+        val sr = speechRecognizer
+        speechRecognizer = null
+        runCatching { sr?.cancel() }
+        runCatching { sr?.destroy() }
+        NativeEngine.executeRpcMap(engineHandleProvider(), "ui.multimodal", mapOf("action" to "mic_set", "listening" to false))
+        onMicStopped?.invoke()
     }
 
-    fun attachContentUri(uri: Uri): Map<String, Any?> {
-        val handle = engineHandleProvider()
-        val resolver = context.contentResolver
-        val mime = resolver.getType(uri) ?: "application/octet-stream"
-        var displayName = uri.lastPathSegment ?: "attachment.bin"
-        runCatching {
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) {
-                    val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx >= 0) displayName = c.getString(idx) ?: displayName
-                }
-            }
-        }
-        val rawBytes = runCatching {
-            resolver.openInputStream(uri)?.use { ins ->
-                val out = ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                var total = 0
-                while (total < 524_288) {
-                    val n = ins.read(buf, 0, minOf(buf.size, 524_288 - total))
+    // Explicit engine imports are separate from private drafts. Reject oversized
+    // input instead of silently passing a partial Base64 stream to a provider.
+    fun attachContentUri(uri: android.net.Uri): Map<String, Any?> {
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val buffer = ByteArray(393_217)
+                var count = 0
+                while (count < buffer.size) {
+                    val n = stream.read(buffer, count, buffer.size - count)
                     if (n <= 0) break
-                    out.write(buf, 0, n)
-                    total += n
+                    count += n
                 }
-                out.toByteArray()
-            } ?: ByteArray(0)
-        }.getOrDefault(ByteArray(0))
-        val b64 = Base64.getEncoder().encodeToString(rawBytes)
-        return NativeEngine.executeRpcMap(
-            handle,
-            "ui.multimodal",
-            mapOf("action" to "attach_file", "filename" to displayName, "mime_type" to mime, "byte_size" to rawBytes.size, "preview_base64" to b64.take(524_288)),
-        )
+                if (count in 1 until buffer.size) buffer.copyOf(count) else null
+            }
+        }.getOrNull() ?: return mapOf("ok" to false)
+        return NativeEngine.executeRpcMap(engineHandleProvider(), "ui.multimodal", mapOf(
+            "action" to "attach_file", "filename" to uri.lastPathSegment,
+            "mime_type" to (context.contentResolver.getType(uri) ?: "application/octet-stream"),
+            "byte_size" to bytes.size, "preview_base64" to java.util.Base64.getEncoder().encodeToString(bytes)
+        ))
     }
+
+    private var snapshot: String? = null
+    fun takeSnapshot(): String? = snapshot.also { snapshot = null }
 
     fun createMediaProjectionIntent(): Intent? =
         (context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager)?.createScreenCaptureIntent()
 
-    fun bindMediaProjection(resultCode: Int, data: Intent): Boolean {
+    fun bindMediaProjection(resultCode: Int, data: Intent, waitForPicker: Boolean = false): Boolean {
         if (resultCode != Activity.RESULT_OK) return false
         return try {
             stopMediaProjectionInternal(markReconsent = false)
             val mgr = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val mp = mgr.getMediaProjection(resultCode, data) ?: return false
+            mediaProjection = mp
             mp.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
-                        stopMediaProjectionInternal(markReconsent = true)
+                        if (mediaProjection === mp) endProjection()
                     }
                 },
                 mainHandler,
             )
-            mediaProjection = mp
             val dm = context.resources.displayMetrics
             val capW = (dm.widthPixels / 2).coerceAtLeast(240)
             val capH = (dm.heightPixels / 2).coerceAtLeast(360)
@@ -237,7 +267,16 @@ class AndroidSensoryController(
             primaryCaptureHeight = capH
             val reader = ImageReader.newInstance(capW, capH, PixelFormat.RGBA_8888, 2)
             imageReader = reader
-            virtualDisplay = mp.createVirtualDisplay("GhostNShellSensory", capW, capH, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, mainHandler)
+            // Android may deliver the first frame while its consent sheet is animating away.
+            // Attach once the picker has settled, including on static screens with no next frame.
+            val display = checkNotNull(mp.createVirtualDisplay("GhostNShellSensory", capW, capH, dm.densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, if (waitForPicker) null else reader.surface, null, mainHandler))
+            virtualDisplay = display
+            if (waitForPicker) mainHandler.postDelayed({
+                if (virtualDisplay === display && imageReader === reader && !isRecordingClip) {
+                    runCatching { display.setSurface(reader.surface) }.onFailure { endProjection() }
+                }
+            }, 500L)
             virtualDisplayCreatedOnToken = true
             requiresReconsent = false
             true
@@ -247,7 +286,38 @@ class AndroidSensoryController(
         }
     }
 
+    fun endProjection() {
+        when {
+            isRecordingClip -> stopClipCapture()
+            isLiveSharing -> stopLiveScreenShare()
+            else -> stopMediaProjectionInternal(markReconsent = true)
+        }
+    }
+
+    // A freshly created ImageReader usually has no frame until the next composition.
+    fun captureSingleFrame(onCaptured: () -> Unit = {}) {
+        val reader = imageReader ?: return endProjection()
+        val timeout = Runnable {
+            if (reader === imageReader) {
+                endProjection()
+                notice("No screen frame received.")
+            }
+        }
+        mainHandler.postDelayed(timeout, 4000L)
+        reader.setOnImageAvailableListener({ source ->
+            if (source === imageReader) {
+                mainHandler.removeCallbacks(timeout)
+                try {
+                    if (captureScreenshot()["ok"] != false) onCaptured()
+                } finally {
+                    endProjection()
+                }
+            }
+        }, mainHandler)
+    }
+
     private fun stopMediaProjectionInternal(markReconsent: Boolean = false) {
+        val hadProjection = mediaProjection != null
         clipSwappedPrimarySurface = false
         runCatching { clipVirtualDisplay?.release() }
         clipVirtualDisplay = null
@@ -258,6 +328,7 @@ class AndroidSensoryController(
         runCatching { mediaProjection?.stop() }
         mediaProjection = null
         virtualDisplayCreatedOnToken = false
+        if (hadProjection) onProjectionStopped?.invoke()
         if (markReconsent) {
             requiresReconsent = true
         }
@@ -279,16 +350,18 @@ class AndroidSensoryController(
     }
 
     fun captureScreenshot(): Map<String, Any?> {
+        snapshot = null
         val handle = engineHandleProvider()
         val bmp = if (localSandboxCapture) {
-            captureSandboxBitmap() ?: SensoryImageHasher.acquireLatestBitmap(imageReader)
+            captureSandboxBitmap()
         } else {
-            SensoryImageHasher.acquireLatestBitmap(imageReader) ?: captureSandboxBitmap()
+            SensoryImageHasher.acquireLatestBitmap(imageReader)
         }
         if (bmp != null) {
             requiresReconsent = false
             lastHeuristicSummary = LocalScreenHeuristicAnalyzer.analyzeBitmap(bmp)
-            val jpegB64 = SensoryImageHasher.bitmapToJpegBase64(bmp, 70)
+            val jpegB64 = encodeChatJpeg(bmp)
+            snapshot = jpegB64
             val w = bmp.width
             val h = bmp.height
             bmp.recycle()
@@ -297,13 +370,7 @@ class AndroidSensoryController(
         if (!localSandboxCapture && mediaProjection == null) {
             requiresReconsent = true
         }
-        val dm = context.resources.displayMetrics
-        val rpcRes = NativeEngine.executeRpcMap(handle, "ui.multimodal", mapOf("action" to "screenshot", "width" to dm.widthPixels, "height" to dm.heightPixels))
-        return if (requiresReconsent) {
-            LinkedHashMap(rpcRes).apply { put("requires_reconsent", true) }
-        } else {
-            rpcRes
-        }
+        return mapOf("ok" to false, "requires_reconsent" to requiresReconsent)
     }
 
     private val liveShareRunnable = object : Runnable {
@@ -311,17 +378,21 @@ class AndroidSensoryController(
             if (!isLiveSharing) return
             val hz = visionHz.coerceIn(1, 5)
             val bmp = if (localSandboxCapture) {
-                captureSandboxBitmap() ?: SensoryImageHasher.acquireLatestBitmap(imageReader)
+                captureSandboxBitmap()
             } else {
-                SensoryImageHasher.acquireLatestBitmap(imageReader) ?: captureSandboxBitmap()
+                SensoryImageHasher.acquireLatestBitmap(imageReader)
             }
             if (bmp != null) {
                 lastHeuristicSummary = LocalScreenHeuristicAnalyzer.analyzeBitmap(bmp)
+                if (!localSandboxCapture && ScreenShare.owner === this@AndroidSensoryController) {
+                    ScreenLedges.readProjection(bmp)
+                }
                 val hash = SensoryImageHasher.computeDHash64FromBitmap(bmp)
                 if (!hasLastDHash || SensoryImageHasher.hammingDistance64(lastDHash, hash) >= 4) {
                     lastDHash = hash
                     hasLastDHash = true
                     val b64 = SensoryImageHasher.bitmapToJpegBase64(bmp, 60)
+                    ScreenShare.update(this@AndroidSensoryController, b64)
                     NativeEngine.executeRpcMap(
                         engineHandleProvider(),
                         "ui.multimodal",
@@ -338,7 +409,9 @@ class AndroidSensoryController(
     }
 
     fun startLiveScreenShare(hz: Int = visionHz): Boolean {
+        if (!localSandboxCapture && mediaProjection == null) return false
         visionHz = hz.coerceIn(1, 5)
+        ScreenShare.start(this)
         isLiveSharing = true
         hasLastDHash = false
         mainHandler.removeCallbacks(liveShareRunnable)
@@ -350,9 +423,11 @@ class AndroidSensoryController(
     fun stopLiveScreenShare() {
         val wasSharing = isLiveSharing
         isLiveSharing = false
+        ScreenShare.stop(this)
         mainHandler.removeCallbacks(liveShareRunnable)
         NativeEngine.executeRpcMap(engineHandleProvider(), "ui.multimodal", mapOf("action" to "live_screenshare", "active" to false, "fps" to visionHz))
         if (wasSharing) {
+            stopMediaProjectionInternal(markReconsent = true)
             onLiveStreamStopped?.invoke()
         }
     }
@@ -418,38 +493,21 @@ class AndroidSensoryController(
                 }
             }
         }
-        val outFile = File(context.cacheDir, "ghost_clip_${System.currentTimeMillis()}.m4a")
-        val recorder = runCatching { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder() }.getOrNull()
-        return try {
-            val rec = recorder ?: throw IllegalStateException("MediaRecorder unavailable")
-            rec.setAudioSource(MediaRecorder.AudioSource.MIC)
-            rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            rec.setAudioSamplingRate(44_100)
-            rec.setAudioEncodingBitRate(96_000)
-            rec.setOutputFile(outFile.absolutePath)
-            rec.prepare()
-            rec.start()
-            mediaRecorder = rec; activeClipFile = outFile; clipStartMs = System.currentTimeMillis(); isRecordingClip = true
-            true
-        } catch (_: Throwable) {
-            runCatching { recorder?.release() }
-            runCatching { outFile.delete() }
-            NativeEngine.executeRpcMap(engineHandleProvider(), "ui.multimodal", mapOf("action" to "screen_recording", "duration_secs" to 3.0, "byte_size" to 48_000))
-            false
-        }
+        stopMediaProjectionInternal(markReconsent = true)
+        notice("Screen recording could not start.")
+        return false
     }
 
     fun stopClipCapture() {
-        val rec = mediaRecorder
+        val rec = mediaRecorder ?: return
         mediaRecorder = null
         isRecordingClip = false
         val swappedPrimary = clipSwappedPrimarySurface
         clipSwappedPrimarySurface = false
         runCatching { clipVirtualDisplay?.release() }
         clipVirtualDisplay = null
-        runCatching { rec?.stop() }
-        runCatching { rec?.release() }
+        val saved = runCatching { rec.stop() }.isSuccess
+        runCatching { rec.release() }
         if (swappedPrimary) {
             val dm = context.resources.displayMetrics
             runCatching {
@@ -461,15 +519,17 @@ class AndroidSensoryController(
         clipStartMs = 0L
         val clipFile = activeClipFile
         activeClipFile = null
-        val bytes = clipFile?.length()?.takeIf { it > 0L }?.toInt() ?: 48_000
+        stopMediaProjectionInternal(markReconsent = true)
+        val bytes = clipFile?.length() ?: 0L
         runCatching { clipFile?.delete() }
         pruneStaleClipCache(maxAgeMs = 0L)
+        if (!saved || bytes == 0L) return notice("The screen clip was empty.")
         NativeEngine.executeRpcMap(engineHandleProvider(), "ui.multimodal", mapOf("action" to "screen_recording", "duration_secs" to durSec, "byte_size" to bytes))
     }
 
     fun release() {
-        isLiveSharing = false
-        mainHandler.removeCallbacks(liveShareRunnable)
+        snapshot = null
+        if (isLiveSharing) stopLiveScreenShare()
         stopMicVoice()
         if (isRecordingClip) stopClipCapture()
         pruneStaleClipCache(maxAgeMs = 0L)

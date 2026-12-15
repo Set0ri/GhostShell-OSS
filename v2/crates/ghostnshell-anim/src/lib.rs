@@ -3,13 +3,13 @@ pub mod living_light;
 pub mod pipeline_sdk;
 
 #[cfg(feature = "studio-pipeline")]
-pub mod prompt_builder;
+pub mod dual_track;
 #[cfg(feature = "studio-pipeline")]
 pub mod pose_mapper;
 #[cfg(feature = "studio-pipeline")]
-pub mod secondary_motion;
+pub mod prompt_builder;
 #[cfg(feature = "studio-pipeline")]
-pub mod dual_track;
+pub mod secondary_motion;
 
 pub use format::{
     AnimationFormat, AnimationSource, Atlas6x6Source, BoneId, BoneTransform, Cel24fpsSource,

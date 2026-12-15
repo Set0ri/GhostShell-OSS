@@ -30,16 +30,17 @@ class TinyAvatarLayoutTest {
     }
 
     @Test
-    fun testMascotWindowPermanentTightFootprintAndDefault60DpScale() {
+    fun testMascotWindowPermanentTightFootprintAndDefault36DpScale() {
         val service = Robolectric.buildService(TinyAvatar::class.java).get()
         service.initPipelineForTest()
         val density = service.resources.displayMetrics.density
 
-        // Canonical default scale is 0.50f (120.dp * 0.50f = 60.dp, labeled "100%")
-        assertEquals(0.50f, CompanionTheme.DEFAULT_SIZE_SCALE, 0.001f)
-        assertEquals(0.50f, service.sizeScaleFlow.value, 0.001f)
+        // The visible sprite shrinks independently of its hit target.
+        assertEquals(0.18f, CompanionTheme.DEFAULT_SIZE_SCALE, 0.001f)
+        assertEquals(0.18f, service.sizeScaleFlow.value, 0.001f)
         val mascotVisualSizePx = service.getMascotVisualSizePx(density)
-        assertEquals((60f * density).toInt(), mascotVisualSizePx)
+        assertEquals((21.6f * density).toInt(), mascotVisualSizePx)
+        assertEquals((48f * density).toInt(), service.getMascotHitSizePx(density))
         assertEquals("COMPACT_BADGE", service.bubbleStyleFlow.value)
 
         // Mascot window starts at tight bounds around mascot + crown headroom
@@ -81,51 +82,35 @@ class TinyAvatarLayoutTest {
         CompanionTheme.ensureShellUiRigV2Migrated(prefs)
 
         assertTrue(prefs.getBoolean(CompanionTheme.KEY_RIG_V2_MIGRATED, false))
-        assertEquals(0.50f, prefs.getFloat(CompanionTheme.KEY_SIZE_SCALE, 0f), 0.001f)
+        assertEquals(0.18f, prefs.getFloat(CompanionTheme.KEY_SIZE_SCALE, 0f), 0.001f)
         assertEquals("COMPACT_BADGE", prefs.getString(CompanionTheme.KEY_BUBBLE_STYLE, ""))
         assertTrue(prefs.getBoolean(CompanionTheme.KEY_HOVER_MODAL_ENABLED, false))
 
-        // Verify the 3 canonical presets: 75% (0.375f / 45dp), 100% (0.50f / 60dp), 145% (0.725f / 87dp)
         val presets = CompanionTheme.SHELL_SIZE_PRESETS
-        assertEquals(3, presets.size)
-        assertEquals("75%", presets[0].label)
-        assertEquals(0.375f, presets[0].scale, 0.001f)
-        assertEquals(45, presets[0].visualDp)
-
-        assertEquals("100%", presets[1].label)
-        assertEquals(0.50f, presets[1].scale, 0.001f)
-        assertEquals(60, presets[1].visualDp)
-
-        assertEquals("145%", presets[2].label)
-        assertEquals(0.725f, presets[2].scale, 0.001f)
-        assertEquals(87, presets[2].visualDp)
-
-        // Verify cycling 100% -> 145% -> 75% -> 100%
-        val p1 = CompanionTheme.nextCanonicalSizePreset(0.50f)
-        assertEquals("145%", p1.label)
-        val p2 = CompanionTheme.nextCanonicalSizePreset(p1.scale)
-        assertEquals("75%", p2.label)
-        val p3 = CompanionTheme.nextCanonicalSizePreset(p2.scale)
-        assertEquals("100%", p3.label)
+        assertEquals(listOf("36%", "60%", "100%", "145%"), presets.map { it.label })
+        assertEquals(listOf(22, 36, 60, 87), presets.map { it.visualDp })
+        presets.forEachIndexed { i, preset ->
+            assertEquals(presets[(i + 1) % presets.size], CompanionTheme.nextCanonicalSizePreset(preset.scale))
+        }
     }
 
     @Test
     fun testDecoupledDockSeparateWindowCanonicalDimensions() {
         val density = 3.0f
 
-        // 1. Base 3-Button Spine (46.dp x 126.dp)
+        // 1. Base 3-Button Spine (56.dp x 162.dp)
         val spineW = (OverlayGeometry.ActionDockWidth.value * density).toInt()
         val lockedH = (OverlayGeometry.ActionTrayHeight.value * density).toInt()
-        assertEquals((46 * density).toInt(), spineW)
-        assertEquals((126 * density).toInt(), lockedH)
+        assertEquals((56 * density).toInt(), spineW)
+        assertEquals((162 * density).toInt(), lockedH)
 
-        // 2. Expand Vision 2x3 Drawer (132.dp x 126.dp)
+        // 2. Expand Vision 2x3 Drawer (170.dp x 162.dp)
         val visionW = (OverlayGeometry.VisionTrayWidth.value * density).toInt()
-        assertEquals((132 * density).toInt(), visionW)
+        assertEquals((170 * density).toInt(), visionW)
 
-        // 3. Expand Settings 3x3 Drawer (172.dp x 126.dp)
+        // 3. Expand Settings 3x3 Drawer (220.dp x 162.dp)
         val settingsW = (OverlayGeometry.SettingsTrayWidth.value * density).toInt()
-        assertEquals((172 * density).toInt(), settingsW)
+        assertEquals((220 * density).toInt(), settingsW)
 
         // 4. Preferred left-wing when space exists on left, flipping to right-wing near left edge
         assertFalse(

@@ -1,5 +1,6 @@
 package com.ghostnshell.engine
 
+import com.ghostnshell.mobile.ShellSizing
 import java.io.File
 import kotlin.math.roundToLong
 import kotlin.math.sin
@@ -553,7 +554,7 @@ object AndroidUiLabHandlers {
                             rt.saveState()
                         }
                         "set_size", "set_scale" -> {
-                            val rawScale = params.optDouble("size_scale") ?: params.numDouble("scale", 0.50)
+                            val rawScale = params.optDouble("size_scale") ?: params.numDouble("scale", ShellSizing.DEFAULT.toDouble())
                             val sc = rawScale.toFloat().coerceIn(0.01f, 2.50f)
                             c.explicitSizeOverride = sc
                             c.sizeScale = sc
@@ -689,7 +690,7 @@ object AndroidUiLabHandlers {
                     "companion_id" to (c?.companionId ?: cid),
                     "shell_id" to (c?.shellId ?: ""),
                     "transformed_to" to transformedTo,
-                    "size_scale" to (c?.sizeScale ?: 0.50f),
+                    "size_scale" to (c?.sizeScale ?: ShellSizing.DEFAULT),
                     "is_pinned" to (c?.isPinned ?: false),
                     "is_snoozed" to (c?.isSnoozed ?: false),
                     "do_not_disturb" to rt.cascade.doNotDisturb,
@@ -741,6 +742,7 @@ object AndroidUiLabHandlers {
                         }
                     }
                 }
+                while (rt.multimodal.screenshots.size > 4) rt.multimodal.screenshots.removeAt(0)
                 rt.multimodal.toSummaryMap()
             }
         }

@@ -1,8 +1,8 @@
 /**
- * GhostNShell 2.0 — Milestone M5 68-Shell Catalog Explorer & Test Rig (`workbench_m5.js`)
+ * GhostNShell 2.0 — Milestone M5 Catalog Explorer & Test Rig (`workbench_m5.js`)
  *
  * Implements:
- * 1. Interactive 68-Shell Catalog Explorer (18 Tier A Core CC-BY-4.0 + 50 Tier B Local Imported).
+ * 1. Interactive Catalog Explorer (core designs and local imports).
  * 2. Search filtering (by name, slug, archetype, tags) and category tabs (All, Tier A, Tier B, 24fps, Procedural).
  * 3. 4x4 Turnaround Viewer with interactive angle selector (Front 0°, Right 90°, Back 180°, Left 270°)
  *    and auto-spin turntable toggle.
@@ -20,7 +20,7 @@
 import { icon, filledIcon } from './js/icons.js';
 
 // =============================================================================
-// 1. CANONICAL CATALOG DEFINITIONS (68 SHELLS TOTAL)
+// 1. CANONICAL CATALOG DEFINITIONS
 // =============================================================================
 
 export const TIER_A_CORE_SHELLS = Object.freeze([
@@ -58,7 +58,7 @@ export const TIER_A_CORE_SHELLS = Object.freeze([
   },
   {
     id: 'aria',
-    name: 'Aria',
+    name: 'Toko',
     slug: 'aria',
     tier: 'tier_a',
     category: 'Tier A Core CC-BY-4.0',
@@ -186,7 +186,7 @@ export const TIER_A_CORE_SHELLS = Object.freeze([
   },
   {
     id: 'viper',
-    name: 'Viper',
+    name: 'Hina',
     slug: 'viper',
     tier: 'tier_a',
     category: 'Tier A Core CC-BY-4.0',
@@ -280,38 +280,6 @@ export const TIER_A_CORE_SHELLS = Object.freeze([
     ground_anchor_y: 236,
     tags: ['core', 'guardian', 'knight', 'shield'],
   },
-  {
-    id: 'cosmic_singularity',
-    name: 'Cosmic Singularity',
-    slug: 'cosmic_singularity',
-    tier: 'tier_a',
-    category: 'Tier A Core CC-BY-4.0',
-    license: 'CC-BY-4.0',
-    author: 'Set0ri',
-    default_archetype: 'Procedural Anomaly',
-    bio: 'Procedural gravitational vortex rendered via canvas math and harmonic curves.',
-    quote: 'Singularity event horizon stable. Absorbing UI borders.',
-    theme: { name: 'Void Violet', bg_color: '#0f172a', accent_color: '#7c3aed', text_color: '#f8fafc' },
-    format: 'VECTOR_RIG',
-    ground_anchor_y: 236,
-    tags: ['core', 'procedural', 'cosmic', 'canvas', 'vector'],
-  },
-  {
-    id: 'custom_holo_core',
-    name: 'Custom Holo Core',
-    slug: 'custom_holo_core',
-    tier: 'tier_a',
-    category: 'Tier A Core CC-BY-4.0',
-    license: 'CC-BY-4.0',
-    author: 'Set0ri',
-    default_archetype: 'Procedural Matrix',
-    bio: 'Procedural geometric prism reflecting ambient UI theme colors dynamically.',
-    quote: 'Prismatic diffraction synchronized with your active theme palette.',
-    theme: { name: 'Prism Hologram', bg_color: '#0f172a', accent_color: '#14b8a6', text_color: '#f8fafc' },
-    format: 'VECTOR_RIG',
-    ground_anchor_y: 236,
-    tags: ['core', 'procedural', 'holo', 'canvas', 'vector'],
-  },
 ]);
 
 export const TIER_B_CANONICAL_SHELLS = Object.freeze([
@@ -319,7 +287,6 @@ export const TIER_B_CANONICAL_SHELLS = Object.freeze([
   { id: 'bamboo_guardian', name: 'Bamboo Guardian', slug: 'bamboo_guardian', archetype: 'Hearth Spirit', accent: '#FBCFE8' },
   { id: 'candy_reindeer', name: 'Candy Reindeer', slug: 'candy_reindeer', archetype: 'Doctor', accent: '#FBCFE8' },
   { id: 'carmine_pilot', name: 'Carmine Pilot', slug: 'carmine_pilot', archetype: 'Pilot', accent: '#FB7185' },
-  { id: 'carmine_sweetheart', name: 'Carmine Sweetheart', slug: 'carmine_sweetheart', archetype: 'Sweetheart', accent: '#FECDD3' },
   { id: 'chronobreak_scout', name: 'Chronobreak Scout', slug: 'chronobreak_scout', archetype: 'Inventor', accent: '#D1FAE5' },
   { id: 'cola_cyborg', name: 'Cola Cyborg', slug: 'cola_cyborg', archetype: 'Cyborg', accent: '#BAE6FD' },
   { id: 'cozy_hoodie_chibi', name: 'Cozy Hoodie Chibi', slug: 'cozy_hoodie_chibi', archetype: 'Empath', accent: '#FBCFE8' },
@@ -335,16 +302,14 @@ export const TIER_B_CANONICAL_SHELLS = Object.freeze([
   { id: 'hex_sheriff', name: 'Hex Sheriff', slug: 'hex_sheriff', archetype: 'Sniper', accent: '#BAE6FD' },
   { id: 'horned_darling', name: 'Horned Darling', slug: 'horned_darling', archetype: 'Ranger', accent: '#FECDD3' },
   { id: 'impact_brawler', name: 'Impact Brawler', slug: 'impact_brawler', archetype: 'Enforcer', accent: '#FECACA' },
-  { id: 'key_wanderer', name: 'Key Wanderer', slug: 'key_wanderer', archetype: 'Hero', accent: '#BAE6FD' },
   { id: 'lavender_fist', name: 'Lavender Fist', slug: 'lavender_fist', archetype: 'Kunoichi', accent: '#DDD6FE' },
   { id: 'limitless_sorcerer', name: 'Limitless Sorcerer', slug: 'limitless_sorcerer', archetype: 'Sorcerer', accent: '#DDD6FE' },
-  { id: 'live_skater', name: 'Live Skater', slug: 'live_skater', archetype: 'Skater', accent: '#6EE7B7' },
   { id: 'loose_cannon', name: 'Loose Cannon', slug: 'loose_cannon', archetype: 'Rebel', accent: '#FBCFE8' },
   { id: 'lunar_lounger', name: 'Lunar Lounger', slug: 'lunar_lounger', archetype: 'Slacker', accent: '#312E81' },
   { id: 'masked_tactician', name: 'Masked Tactician', slug: 'masked_tactician', archetype: 'Leader', accent: '#9333EA' },
+  { id: 'moon_guardian', name: 'Moon Guardian', slug: 'moon_guardian', archetype: 'Guardian', accent: '#FDE68A' },
   { id: 'ocean_paladin', name: 'Ocean Paladin', slug: 'ocean_paladin', archetype: 'Paladin', accent: '#BAE6FD' },
   { id: 'plugsuit_pilot_zero', name: 'Plugsuit Pilot Zero', slug: 'plugsuit_pilot_zero', archetype: 'Pilot', accent: '#7DD3FC' },
-  { id: 'portrait_skater', name: 'Portrait Skater', slug: 'portrait_skater', archetype: 'Skater', accent: '#6EE7B7' },
   { id: 'prism_netrunner', name: 'Prism Netrunner', slug: 'prism_netrunner', archetype: 'Netrunner', accent: '#DDD6FE' },
   { id: 'rubber_pirate', name: 'Rubber Pirate', slug: 'rubber_pirate', archetype: 'Captain', accent: '#FDE68A' },
   { id: 'ruby_idol', name: 'Ruby Idol', slug: 'ruby_idol', archetype: 'Idol', accent: '#FBCFE8' },
@@ -357,7 +322,6 @@ export const TIER_B_CANONICAL_SHELLS = Object.freeze([
   { id: 'slingshot_inventor', name: 'Slingshot Inventor', slug: 'slingshot_inventor', archetype: 'Marksman', accent: '#FDE68A' },
   { id: 'soul_bard', name: 'Soul Bard', slug: 'soul_bard', archetype: 'Bard', accent: '#E2E8F0' },
   { id: 'spatial_surgeon', name: 'Spatial Surgeon', slug: 'spatial_surgeon', archetype: 'Doctor', accent: '#BAE6FD' },
-  { id: 'spotlight_dancer', name: 'Spotlight Dancer', slug: 'spotlight_dancer', archetype: 'Dancer', accent: '#FECDD3' },
   { id: 'steam_brawler', name: 'Steam Brawler', slug: 'steam_brawler', archetype: 'Brawler', accent: '#F87171' },
   { id: 'steam_bruiser', name: 'Steam Bruiser', slug: 'steam_bruiser', archetype: 'Brawler', accent: '#EF4444' },
   { id: 'sun_liberator', name: 'Sun Liberator', slug: 'sun_liberator', archetype: 'Warrior', accent: '#C084FC' },
@@ -379,7 +343,7 @@ export const TIER_B_CANONICAL_SHELLS = Object.freeze([
   tags: ['imported', 'local', item.archetype.toLowerCase()],
 })));
 
-export const ALL_68_SHELLS = Object.freeze([...TIER_A_CORE_SHELLS, ...TIER_B_CANONICAL_SHELLS]);
+export const ALL_SHELLS = Object.freeze([...TIER_A_CORE_SHELLS, ...TIER_B_CANONICAL_SHELLS]);
 
 // =============================================================================
 // 2. PURE DETERMINISTIC SEARCH & FILTER FUNCTIONS
@@ -490,7 +454,7 @@ export class WorkbenchM5Catalog {
 
   render() {
     if (!this.mountEl) return;
-    const filtered = filterShells(ALL_68_SHELLS, {
+    const filtered = filterShells(ALL_SHELLS, {
       query: this.query,
       category: this.category,
     });
@@ -502,21 +466,21 @@ export class WorkbenchM5Catalog {
         <div style="border: none !important;">
           <h2 style="margin: 0; font-size: 18px; font-weight: 700; color: #f8fafc; border: none !important; display: flex; align-items: center; gap: 8px;">
             ${icon('grid', 20)}
-            <span>68-Shell Unified Catalog Explorer</span>
+            <span>Unified Catalog Explorer</span>
           </h2>
           <p style="margin: 4px 0 0 0; font-size: 12px; color: #94a3b8; border: none !important;">
-            18 Tier A Core (CC-BY-4.0 Set0ri) + 50 Tier B Local Imported · FLOOR_Y = 236 Planted Sole Anchor
+            ${TIER_A_CORE_SHELLS.length} Tier A Core (CC-BY-4.0 Set0ri) + ${TIER_B_CANONICAL_SHELLS.length} Tier B Local Imported · FLOOR_Y = 236 Planted Sole Anchor
           </p>
         </div>
         <div style="border: none !important; display: flex; gap: 10px; align-items: center;">
           <span style="font-size: 11px; padding: 4px 10px; border-radius: 999px; background: rgba(99, 102, 241, 0.15); color: #818cf8; font-weight: 600; border: none !important;">
-            TOTAL: ${ALL_68_SHELLS.length} SHELLS
+            TOTAL: ${ALL_SHELLS.length} SHELLS
           </span>
           <span style="font-size: 11px; padding: 4px 10px; border-radius: 999px; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 600; border: none !important;">
-            TIER A: 18
+            TIER A: ${TIER_A_CORE_SHELLS.length}
           </span>
           <span style="font-size: 11px; padding: 4px 10px; border-radius: 999px; background: rgba(245, 158, 11, 0.15); color: #f59e0b; font-weight: 600; border: none !important;">
-            TIER B: 50
+            TIER B: ${TIER_B_CANONICAL_SHELLS.length}
           </span>
         </div>
       </div>
@@ -532,8 +496,8 @@ export class WorkbenchM5Catalog {
 
           <div class="m5-filter-pills">
             <button class="m5-filter-chip ${this.category === 'all' ? 'is-active' : ''}" data-cat="all">All (68)</button>
-            <button class="m5-filter-chip ${this.category === 'tier_a' ? 'is-active' : ''}" data-cat="tier_a">Tier A Core (18)</button>
-            <button class="m5-filter-chip ${this.category === 'tier_b' ? 'is-active' : ''}" data-cat="tier_b">Tier B Imported (50)</button>
+            <button class="m5-filter-chip ${this.category === 'tier_a' ? 'is-active' : ''}" data-cat="tier_a">Tier A Core (${TIER_A_CORE_SHELLS.length})</button>
+            <button class="m5-filter-chip ${this.category === 'tier_b' ? 'is-active' : ''}" data-cat="tier_b">Tier B Imported (${TIER_B_CANONICAL_SHELLS.length})</button>
             <button class="m5-filter-chip ${this.category === '24fps' ? 'is-active' : ''}" data-cat="24fps">24fps High-Cadence</button>
             <button class="m5-filter-chip ${this.category === 'procedural' ? 'is-active' : ''}" data-cat="procedural">Procedural Vector</button>
           </div>
@@ -766,7 +730,7 @@ export class WorkbenchM5Catalog {
     this.mountEl.querySelectorAll('.m5-shell-card').forEach((card) => {
       card.addEventListener('click', () => {
         const id = card.dataset.shellId;
-        const found = ALL_68_SHELLS.find((s) => s.id === id);
+        const found = ALL_SHELLS.find((s) => s.id === id);
         if (found) {
           this.selectedShell = found;
           this.render();

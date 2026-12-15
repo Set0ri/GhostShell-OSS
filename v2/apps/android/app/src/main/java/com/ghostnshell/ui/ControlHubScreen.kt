@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 @Composable
 fun ControlHubScreen(
     engineHandle: Long = 0L,
-    activeThemeName: String = "Obsidian",
+    activeThemeName: String = GhostThemeSpec.GoogleLight.name,
     onThemeChanged: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {

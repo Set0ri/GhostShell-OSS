@@ -9,6 +9,7 @@ import com.ghostnshell.engine.obj
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.ghostnshell.mobile.ProviderKeys
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
@@ -120,8 +121,16 @@ object NativeEngine {
         if (sharedHandle != 0L && (managedRuntimes.containsKey(sharedHandle) || isJniLoaded)) {
             return sharedHandle
         }
-        sharedHandle = create(width, height, dataDir, spawnDefaults)
-        return sharedHandle
+        val handle = create(width, height, dataDir, spawnDefaults)
+        if (dataDir != null) {
+            val vault = ProviderKeys(dataDir)
+            for (provider in listOf("gemini", "openrouter", "chatgpt", "claude")) {
+                val key = runCatching { vault.read(provider) }.getOrNull() ?: continue
+                executeRpcMap(handle, "ai.set_key", mapOf("provider" to provider, "key" to key, "restore_only" to true))
+            }
+        }
+        sharedHandle = handle
+        return handle
     }
 
     fun getSharedHandleOrNull(): Long = sharedHandle

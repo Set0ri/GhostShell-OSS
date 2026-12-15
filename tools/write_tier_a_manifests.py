@@ -10,7 +10,7 @@ from pathlib import Path
 
 TIER_A_METADATA = {
     "antigravity": ("Antigravity", "Zero-G Specialist", "Tier A Core CC-BY-4.0", ("#0f172a", "#0284c7", "#f8fafc"), "Float", "Gravity is just a suggestion when your spring physics are tuned right.", "Low-gravity mascot engineered to float gently across viewport boundaries.", "GIF"),
-    "aria": ("Aria", "Muse", "Tier A Core CC-BY-4.0", ("#0f172a", "#6366f1", "#f8fafc"), "Harmonics", "Every transition curve updates live — feel the music!", "Melodic digital muse attuned to harmonic rhythm and graceful motion.", "GIF"),
+    "aria": ("Toko", "Muse", "Tier A Core CC-BY-4.0", ("#0f172a", "#6366f1", "#f8fafc"), "Harmonics", "Every transition curve updates live — feel the music!", "Melodic digital muse attuned to harmonic rhythm and graceful motion.", "GIF"),
     "cyber_ta": ("Cyber TA", "Mentor", "Tier A Core CC-BY-4.0", ("#0f172a", "#38bdf8", "#f8fafc"), "Code Review", "Synchronization nominal at 24 frames per second. Viewport clamped.", "Fluid 24fps high-cadence teaching companion with 48 animated states and precision anchor.", "STRIP_1XN"),
     "cyra": ("Cyra", "Techno Sage", "Tier A Core CC-BY-4.0", ("#0f172a", "#06b6d4", "#f8fafc"), "Hologram", "Zero-border paper surfaces calibrated to perfection.", "Master of holographic projection and state-machine transitions.", "GIF"),
     "ghostshell": ("GhostShell", "Mech Pilot", "Tier A Core CC-BY-4.0", ("#0f172a", "#14b8a6", "#f8fafc"), "Deploy Mech", "Mech systems purring at zero jitter! Holding position steadily.", "Tactical cyber-pilot operating an advanced armored exoskeleton with zero jitter.", "CEL_24FPS"),
@@ -24,7 +24,7 @@ TIER_A_METADATA = {
     "pip": ("Pip", "Scout Automaton", "Tier A Core CC-BY-4.0", ("#0f172a", "#10b981", "#f8fafc"), "Perimeter Scan", "Scanning perimeter for treats and interactions.", "Micro-sized explorer automaton built for lightweight desktop monitoring.", "GIF"),
     "starlight_witch": ("Starlight Witch", "Technomancer", "Tier A Core CC-BY-4.0", ("#0f172a", "#fb923c", "#f8fafc"), "Star Hex", "Zero-gravity hexes locked at 24fps! Watch me flip in the corner.", "High-cadence 24fps sorceress casting translucent UI spells and floating bubbles.", "STRIP_1XN"),
     "vesper": ("Vesper", "Astral Sorceress", "Tier A Core CC-BY-4.0", ("#0f172a", "#a855f7", "#f8fafc"), "Astral Weave", "Constellations calibrated! Zero borders, liquid glass, butter-smooth.", "Twilight navigator weaving celestial orbits into butter-smooth transitions.", "GIF"),
-    "viper": ("Viper", "Shadow Operative", "Tier A Core CC-BY-4.0", ("#0f172a", "#84cc16", "#f8fafc"), "Shadow Strike", "Moving between shadows with 0px horizontal drift.", "Silent and swift companion moving with sub-pixel precision across display bounds.", "GIF"),
+    "viper": ("Hina", "Shadow Operative", "Tier A Core CC-BY-4.0", ("#0f172a", "#84cc16", "#f8fafc"), "Shadow Strike", "Moving between shadows with 0px horizontal drift.", "Silent and swift companion moving with sub-pixel precision across display bounds.", "GIF"),
 }
 
 def main():

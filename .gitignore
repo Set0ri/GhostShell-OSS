@@ -26,12 +26,14 @@ local_settings.json
 **/local_settings.json
 .hygiene_rules.local.json
 
-# Modular character packs (schema, registry, and bundled packs tracked)
+# Personal imports and studio exports stay on this machine.
+/archive/
+/output/
+/.codex-attachments/
+/docs/shell-upgrades/
 packs/*
 !packs/schema/
 !packs/schema/**
-!packs/local_imported/
-!packs/local_imported/**
 !packs/registry.json
 !packs/README.md
 
@@ -67,3 +69,7 @@ demo_output/
 tools/demo_video/output/
 **/tools/demo_video/output/
 
+
+# Generated from the pinned visual gallery manifest.
+/docs/media/screenshots/*
+!/docs/media/screenshots/manifest.json

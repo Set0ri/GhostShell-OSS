@@ -10,7 +10,6 @@ ghostnshell-core = { path = "../ghostnshell-core" }
 bytemuck = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-parking_lot = { workspace = true }
 
 [lints]
 workspace = true

@@ -1,5 +1,6 @@
 package com.ghostnshell.ui
 
+import com.ghostnshell.mobile.ShellSizing
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -68,7 +69,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsCascadeScreen(
     engineHandle: Long,
-    activeThemeName: String = "Obsidian",
+    activeThemeName: String = GhostThemeSpec.GoogleLight.name,
     onThemeChanged: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -84,9 +85,9 @@ fun SettingsCascadeScreen(
     var customHz by remember { mutableStateOf("120") }
     var customConc by remember { mutableStateOf("4") }
 
-    var primarySize by remember { mutableFloatStateOf(0.50f) }
-    var secondarySize by remember { mutableFloatStateOf(0.50f) }
-    var perShellSize by remember { mutableFloatStateOf(0.50f) }
+    var primarySize by remember { mutableFloatStateOf(ShellSizing.DEFAULT) }
+    var secondarySize by remember { mutableFloatStateOf(ShellSizing.DEFAULT) }
+    var perShellSize by remember { mutableFloatStateOf(ShellSizing.DEFAULT) }
     var hoverModalEnabled by remember { mutableStateOf(true) }
     var doNotDisturb by remember { mutableStateOf(false) }
     var hasPerShellSizeOverride by remember { mutableStateOf(false) }
@@ -155,8 +156,8 @@ fun SettingsCascadeScreen(
         customConc = pm.numInt("max_concurrency", 4).toString()
 
         val cObj = r.obj("cascade").orEmpty()
-        primarySize = cObj.numDouble("primary_size_scale", 0.50).toFloat().coerceIn(0.01f, 2.50f)
-        secondarySize = cObj.numDouble("secondary_size_scale", 0.50).toFloat().coerceIn(0.01f, 2.50f)
+        primarySize = cObj.numDouble("primary_size_scale", ShellSizing.DEFAULT.toDouble()).toFloat().coerceIn(0.01f, 2.50f)
+        secondarySize = cObj.numDouble("secondary_size_scale", ShellSizing.DEFAULT.toDouble()).toFloat().coerceIn(0.01f, 2.50f)
         hoverModalEnabled = cObj.bool("hover_modal_enabled", r.bool("hover_modal_enabled", true))
         doNotDisturb = cObj.bool("do_not_disturb", r.bool("do_not_disturb", false))
         val psMap = cObj.obj("per_shell_size_scales").orEmpty()
@@ -292,6 +293,7 @@ fun SettingsCascadeScreen(
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     }
     val statusGoodColor = if (theme.isLight) Color(0xFF047857) else GhostGlassPalette.AccentEmerald
+    var category by remember { mutableStateOf("shell") }
     val statusWarnColor = if (theme.isLight) Color(0xFFB45309) else GhostGlassPalette.AccentAmber
 
     Column(
@@ -301,44 +303,59 @@ fun SettingsCascadeScreen(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // 1. 8 Liquid-Glass Themes (wrapped FlowRow so all 8 stay reachable with zero horizontal clipping)
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "8 Liquid-Glass Ambient Themes",
-                    color = theme.textPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                GlassFlowPillGroup(
-                    options = GhostThemeSpec.ALL_THEMES.map { it.name to it.name },
-                    selectedKey = GhostThemeSpec.byName(activeThemeName).name,
-                    onSelect = { specName ->
-                        NativeEngine.executeRpcMap(engineHandle, "theme.set", mapOf("theme" to specName))
-                        GhostThemeBus.notifyThemeChanged(specName)
-                        onThemeChanged(specName)
-                        reload()
-                    },
-                    compact = true,
-                )
+        GlassSegmentedRow(
+            options = listOf("shell" to "Shell", "profile" to "Profile", "ai" to "AI", "device" to "Device", "privacy" to "Privacy"),
+            selectedKey = category,
+            onSelect = { category = it },
+        )
+        if (category == "profile") {
+            LiquidGlassCard(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Your profile", fontSize = 19.sp, color = theme.textPrimary, fontWeight = FontWeight.Bold)
+                    Text("Choose what your shells call you and what you’d like them to keep in mind.",
+                        fontSize = 14.sp, lineHeight = 20.sp, color = theme.textSecondary)
+                    GlassTextField(
+                        value = userNameDraft,
+                        onValueChange = { next ->
+                            userNameDraft = next
+                            val effective = next.trim().ifEmpty { "Explorer" }
+                            lastSyncedUserName = effective
+                            NativeEngine.executeRpcMap(
+                                engineHandle,
+                                "settings.update_cascade",
+                                mapOf("user_display_name" to next),
+                            )
+                        },
+                        labelText = "Your name",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    GlassTextField(
+                        value = focusPrioritiesDraft,
+                        onValueChange = { next ->
+                            focusPrioritiesDraft = next
+                            NativeEngine.executeRpcMap(
+                                engineHandle,
+                                "settings.update_cascade",
+                                mapOf("user_focus_priorities" to next),
+                            )
+                        },
+                        labelText = "Priorities (optional)",
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = false,
+                    )
+
+                    Text("Changes save automatically.", color = theme.textSecondary, fontSize = 13.sp)
+                }
             }
         }
-
-        // 2. Companion Size (60dp Default + 75%/100%/145% Presets), Hover Modal & Physics Dynamics Card
-        val canonicalSizePresets = listOf(
-            "75% (45dp)" to 0.375f,
-            "100% (60dp)" to 0.50f,
-            "145% (87dp)" to 0.725f,
-        )
-        fun formatShellSizeLabel(scale: Float): String {
-            val dpVal = kotlin.math.round(120f * scale).toInt()
-            val relPct = kotlin.math.round((scale / 0.50f) * 100f).toInt()
-            return "${relPct}% (${dpVal}dp)"
-        }
+        if (category == "shell") {
+        val canonicalSizePresets = ShellSizing.presets.map { ShellSizing.percent(it) to it }
+        fun formatShellSizeLabel(scale: Float) = "${ShellSizing.percent(scale)} (${ShellSizing.dp(scale)}dp)"
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Companion Size (60dp Default) & Shell Chrome",
+                    text = "On-screen shell",
                     color = theme.textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -350,9 +367,9 @@ fun SettingsCascadeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                        Text(text = "On-Hover Shell Modal", color = theme.textPrimary, fontSize = 13.5.sp)
+                        Text(text = "Show on hover", color = theme.textPrimary, fontSize = 13.5.sp)
                         Text(
-                            text = "Minimal status & combined unread pill on stylus/mouse hover.",
+                            text = "See status with a mouse or stylus.",
                             color = theme.textMuted,
                             fontSize = 11.5.sp,
                         )
@@ -374,7 +391,7 @@ fun SettingsCascadeScreen(
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(text = "Do Not Disturb", color = theme.textPrimary, fontSize = 13.5.sp)
                         Text(
-                            text = "Turn off notification bubble and autonomous companion messages.",
+                            text = "Pause alerts and unprompted messages.",
                             color = theme.textMuted,
                             fontSize = 11.5.sp,
                         )
@@ -389,7 +406,7 @@ fun SettingsCascadeScreen(
                 }
 
                 GlassSlider(
-                    label = "Primary Mascot Size",
+                    label = "Shell size",
                     valueText = formatShellSizeLabel(primarySize),
                     value = primarySize,
                     valueRange = 0.01f..2.50f,
@@ -405,7 +422,7 @@ fun SettingsCascadeScreen(
                 ) {
                     for ((presetLabel, presetScale) in canonicalSizePresets) {
                         GlassPillButton(
-                            text = presetLabel,
+                            text = presetLabel, compactInset = 10.dp,
                             selected = kotlin.math.abs(primarySize - presetScale) < 0.015f,
                             compact = true,
                             onClick = {
@@ -416,174 +433,176 @@ fun SettingsCascadeScreen(
                     }
                 }
 
-                GlassSlider(
-                    label = "Partner / Swarm Mascot Size",
-                    valueText = formatShellSizeLabel(secondarySize),
-                    value = secondarySize,
-                    valueRange = 0.01f..2.50f,
-                    onValueChange = { next ->
-                        secondarySize = next
-                        NativeEngine.executeRpcMap(engineHandle, "settings.update_cascade", mapOf("secondary_size_scale" to next))
-                    },
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    for ((presetLabel, presetScale) in canonicalSizePresets) {
-                        GlassPillButton(
-                            text = "Partner $presetLabel",
-                            selected = kotlin.math.abs(secondarySize - presetScale) < 0.015f,
-                            compact = true,
-                            onClick = {
-                                secondarySize = presetScale
-                                NativeEngine.executeRpcMap(engineHandle, "settings.update_cascade", mapOf("secondary_size_scale" to presetScale))
-                            },
-                        )
-                    }
-                }
-
-                val normPreviewShell = resolveUiShellKey(targetShellId)
-                val targetCleanTitle = remember(normPreviewShell) {
-                    MobileUiFormatters.formatShellDisplay(normPreviewShell, "", "Companion", 0L).cleanTitle
-                }
-                GlassSlider(
-                    label = "Per-Shell Size ($targetCleanTitle)",
-                    valueText = if (hasPerShellSizeOverride) formatShellSizeLabel(perShellSize) else "Inherit (${formatShellSizeLabel(perShellSize)})",
-                    value = perShellSize,
-                    valueRange = 0.01f..2.50f,
-                    onValueChange = { next ->
-                        perShellSize = next
-                        hasPerShellSizeOverride = true
-                        NativeEngine.executeRpcMap(
-                            engineHandle,
-                            "settings.update_cascade",
-                            mapOf("tier" to "other_shell", "companion_id" to normPreviewShell, "shell_id" to normPreviewShell, "shell_size_scale" to next, "size_scale" to next),
-                        )
-                    },
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    for ((presetLabel, presetScale) in canonicalSizePresets) {
-                        GlassPillButton(
-                            text = "Shell $presetLabel",
-                            selected = hasPerShellSizeOverride && kotlin.math.abs(perShellSize - presetScale) < 0.015f,
-                            compact = true,
-                            onClick = {
-                                perShellSize = presetScale
-                                hasPerShellSizeOverride = true
-                                NativeEngine.executeRpcMap(
-                                    engineHandle,
-                                    "settings.update_cascade",
-                                    mapOf("tier" to "other_shell", "companion_id" to normPreviewShell, "shell_id" to normPreviewShell, "shell_size_scale" to presetScale, "size_scale" to presetScale),
-                                )
-                            },
-                        )
-                    }
-                    if (hasPerShellSizeOverride) {
-                        GlassPillButton(
-                            text = "Reset Shell Scale",
-                            selected = false,
-                            compact = true,
-                            onClick = {
-                                hasPerShellSizeOverride = false
-                                perShellSize = secondarySize
-                                NativeEngine.executeRpcMap(
-                                    engineHandle,
-                                    "settings.update_cascade",
-                                    mapOf("tier" to "other_shell", "companion_id" to normPreviewShell, "shell_id" to normPreviewShell, "reset_shell_size" to true),
-                                )
-                            },
-                        )
-                    }
-                }
-
-                // Live Scale & Living Light Stage Preview Card
-                val activePreviewScale = if (selectedTier == "other_shell") perShellSize else primarySize
-                val previewBoxDp = (120f * activePreviewScale).coerceIn(16f, 180f).dp
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(theme.effectiveCardColor(elevated = true))
-                        .padding(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
+                SettingsDisclosure("Partner size & shell overrides") {
+                    GlassSlider(
+                        label = "Partner size",
+                        valueText = formatShellSizeLabel(secondarySize),
+                        value = secondarySize,
+                        valueRange = 0.01f..2.50f,
+                        onValueChange = { next ->
+                            secondarySize = next
+                            NativeEngine.executeRpcMap(engineHandle, "settings.update_cascade", mapOf("secondary_size_scale" to next))
+                        },
+                    )
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = "Scale Preview (${formatShellSizeLabel(activePreviewScale)})",
-                            color = theme.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        GlassPillButton(
-                            text = if (perShellLightingOn) "Light: ON" else "Light: OFF",
-                            selected = perShellLightingOn,
-                            compact = true,
-                            onClick = {
-                                val nextLight = !perShellLightingOn
-                                perShellLightingOn = nextLight
-                                NativeEngine.executeRpcMap(
-                                    engineHandle,
-                                    "settings.update_cascade",
-                                    mapOf("shell_lighting_id" to normPreviewShell, "shell_lighting_enabled" to nextLight),
-                                )
-                            },
-                        )
-                    }
-                    val previewBmp = remember(normPreviewShell) { spriteRenderer.loadPreviewBitmap(normPreviewShell) }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(188.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (perShellLightingOn) {
-                            Box(
-                                modifier = Modifier
-                                    .size(previewBoxDp * 1.18f)
-                                    .clip(CircleShape)
-                                    .background(theme.ambientGlowA.copy(alpha = 0.20f)),
+                        for ((presetLabel, presetScale) in canonicalSizePresets) {
+                            GlassPillButton(
+                                text = presetLabel, compactInset = 10.dp,
+                                selected = kotlin.math.abs(secondarySize - presetScale) < 0.015f,
+                                compact = true,
+                                onClick = {
+                                    secondarySize = presetScale
+                                    NativeEngine.executeRpcMap(engineHandle, "settings.update_cascade", mapOf("secondary_size_scale" to presetScale))
+                                },
                             )
                         }
+                    }
+
+                    val normPreviewShell = resolveUiShellKey(targetShellId)
+                    val targetCleanTitle = remember(normPreviewShell) {
+                        MobileUiFormatters.formatShellDisplay(normPreviewShell, "", "Companion", 0L).cleanTitle
+                    }
+                    GlassSlider(
+                        label = "Size for $targetCleanTitle",
+                        valueText = if (hasPerShellSizeOverride) formatShellSizeLabel(perShellSize) else "Inherit (${formatShellSizeLabel(perShellSize)})",
+                        value = perShellSize,
+                        valueRange = 0.01f..2.50f,
+                        onValueChange = { next ->
+                            perShellSize = next
+                            hasPerShellSizeOverride = true
+                            NativeEngine.executeRpcMap(
+                                engineHandle,
+                                "settings.update_cascade",
+                                mapOf("tier" to "other_shell", "companion_id" to normPreviewShell, "shell_id" to normPreviewShell, "shell_size_scale" to next, "size_scale" to next),
+                            )
+                        },
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for ((presetLabel, presetScale) in canonicalSizePresets) {
+                            GlassPillButton(
+                                text = presetLabel, compactInset = 10.dp,
+                                selected = hasPerShellSizeOverride && kotlin.math.abs(perShellSize - presetScale) < 0.015f,
+                                compact = true,
+                                onClick = {
+                                    perShellSize = presetScale
+                                    hasPerShellSizeOverride = true
+                                    NativeEngine.executeRpcMap(
+                                        engineHandle,
+                                        "settings.update_cascade",
+                                        mapOf("tier" to "other_shell", "companion_id" to normPreviewShell, "shell_id" to normPreviewShell, "shell_size_scale" to presetScale, "size_scale" to presetScale),
+                                    )
+                                },
+                            )
+                        }
+                        if (hasPerShellSizeOverride) {
+                            GlassPillButton(
+                                text = "Reset size",
+                                selected = false,
+                                compact = true,
+                                onClick = {
+                                    hasPerShellSizeOverride = false
+                                    perShellSize = secondarySize
+                                    NativeEngine.executeRpcMap(
+                                        engineHandle,
+                                        "settings.update_cascade",
+                                        mapOf("tier" to "other_shell", "companion_id" to normPreviewShell, "shell_id" to normPreviewShell, "reset_shell_size" to true),
+                                    )
+                                },
+                            )
+                        }
+                    }
+
+                    // Live Scale & Living Light Stage Preview Card
+                    val activePreviewScale = if (selectedTier == "other_shell") perShellSize else primarySize
+                    val previewBoxDp = (120f * activePreviewScale).coerceIn(16f, 180f).dp
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(theme.effectiveCardColor(elevated = true))
+                            .padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Scale Preview (${formatShellSizeLabel(activePreviewScale)})",
+                                color = theme.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            GlassPillButton(
+                                text = if (perShellLightingOn) "Light: ON" else "Light: OFF",
+                                selected = perShellLightingOn,
+                                compact = true,
+                                onClick = {
+                                    val nextLight = !perShellLightingOn
+                                    perShellLightingOn = nextLight
+                                    NativeEngine.executeRpcMap(
+                                        engineHandle,
+                                        "settings.update_cascade",
+                                        mapOf("shell_lighting_id" to normPreviewShell, "shell_lighting_enabled" to nextLight),
+                                    )
+                                },
+                            )
+                        }
+                        val previewBmp = remember(normPreviewShell) { spriteRenderer.loadPreviewBitmap(normPreviewShell) }
                         Box(
                             modifier = Modifier
-                                .size(previewBoxDp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(theme.accentPrimary.copy(alpha = 0.18f)),
+                                .fillMaxWidth()
+                                .height(188.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (previewBmp != null && !previewBmp.isRecycled) {
-                                Image(
-                                    bitmap = previewBmp.asImageBitmap(),
-                                    contentDescription = targetCleanTitle,
-                                    modifier = Modifier.fillMaxSize().padding(4.dp),
-                                    contentScale = ContentScale.Fit,
+                            if (perShellLightingOn) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(previewBoxDp * 1.18f)
+                                        .clip(CircleShape)
+                                        .background(theme.ambientGlowA.copy(alpha = 0.20f)),
                                 )
-                            } else {
-                                Text(
-                                    text = normPreviewShell.take(3).uppercase(Locale.US),
-                                    color = theme.textPrimary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(previewBoxDp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(theme.accentPrimary.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (previewBmp != null && !previewBmp.isRecycled) {
+                                    Image(
+                                        bitmap = previewBmp.asImageBitmap(),
+                                        contentDescription = targetCleanTitle,
+                                        modifier = Modifier.fillMaxSize().padding(4.dp),
+                                        contentScale = ContentScale.Fit,
+                                    )
+                                } else {
+                                    Text(
+                                        text = normPreviewShell.take(3).uppercase(Locale.US),
+                                        color = theme.textPrimary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
                 GlassSlider(
-                    label = "Movement Pace Multiplier",
+                    label = "Movement speed",
                     valueText = String.format(Locale.US, "%.2fx", paceMul),
                     value = paceMul,
                     valueRange = 0.25f..2.00f,
@@ -594,7 +613,7 @@ fun SettingsCascadeScreen(
                 )
 
                 GlassSlider(
-                    label = "Gravity Scale",
+                    label = "Gravity",
                     valueText = String.format(Locale.US, "%.2fG", gravityScale),
                     value = gravityScale,
                     valueRange = 0.50f..3.00f,
@@ -605,7 +624,7 @@ fun SettingsCascadeScreen(
                 )
 
                 GlassSlider(
-                    label = "Wall & Floor Bounce Restitution",
+                    label = "Bounce",
                     valueText = String.format(Locale.US, "%.2f", bounceRestitution),
                     value = bounceRestitution,
                     valueRange = 0.10f..0.95f,
@@ -616,7 +635,7 @@ fun SettingsCascadeScreen(
                 )
 
                 GlassSlider(
-                    label = "Floor Friction",
+                    label = "Floor friction",
                     valueText = String.format(Locale.US, "%.2f", floorFriction),
                     value = floorFriction,
                     valueRange = 0.70f..0.99f,
@@ -632,7 +651,7 @@ fun SettingsCascadeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                        Text(text = "Autonomous Foraging Item Spawner", color = theme.textPrimary, fontSize = 13.5.sp)
+                        Text(text = "Drop treats automatically", color = theme.textPrimary, fontSize = 13.5.sp)
                         Text(
                             text = "Periodically drops pirate meat, coins & treats on stage.",
                             color = theme.textMuted,
@@ -650,7 +669,7 @@ fun SettingsCascadeScreen(
 
                 if (autoItemSpawn) {
                     GlassSlider(
-                        label = "Item Spawn Interval",
+                        label = "Time between treats",
                         valueText = "${itemSpawnSecs}s",
                         value = itemSpawnSecs.toFloat(),
                         valueRange = 5f..60f,
@@ -664,50 +683,21 @@ fun SettingsCascadeScreen(
             }
         }
 
+        }
+        if (category == "ai") {
         // 3. Non-Clobbering 3-Tier Settings Cascade + Model Override + User Focus Priorities
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Non-Clobbering 4-Tier Settings Cascade",
+                    text = "AI preferences",
                     color = theme.textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Updating System never overwrites explicit Main or Partner overrides ('Default' inherits cleanly).",
+                    text = "Choose Default to use your system preferences.",
                     color = theme.textSecondary,
                     fontSize = 12.sp,
-                )
-
-                GlassTextField(
-                    value = userNameDraft,
-                    onValueChange = { next ->
-                        userNameDraft = next
-                        val effective = next.trim().ifEmpty { "Explorer" }
-                        lastSyncedUserName = effective
-                        NativeEngine.executeRpcMap(
-                            engineHandle,
-                            "settings.update_cascade",
-                            mapOf("tier" to selectedTier, "companion_id" to targetShellId, "user_display_name" to next),
-                        )
-                    },
-                    labelText = "User Display Name ({{user}})",
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                GlassTextField(
-                    value = focusPrioritiesDraft,
-                    onValueChange = { next ->
-                        focusPrioritiesDraft = next
-                        NativeEngine.executeRpcMap(
-                            engineHandle,
-                            "settings.update_cascade",
-                            mapOf("user_focus_priorities" to next),
-                        )
-                    },
-                    labelText = "User Focus Priorities (injected only when non-blank)",
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = false,
                 )
 
                 val targetDisplayName = remember(targetShellId) {
@@ -715,10 +705,10 @@ fun SettingsCascadeScreen(
                 }
                 GlassFlowPillGroup(
                     options = listOf(
-                        "system" to "Tier 1: System",
-                        "main_shell" to "Tier 2: Main Companion",
-                        "other_shells" to "Tier 3: All Partners",
-                        "other_shell" to "Tier 4: Per-Shell ($targetDisplayName)",
+                        "system" to "System",
+                        "main_shell" to "Main",
+                        "other_shells" to "Partners",
+                        "other_shell" to "$targetDisplayName",
                     ),
                     selectedKey = selectedTier,
                     onSelect = { selectedTier = it },
@@ -730,7 +720,7 @@ fun SettingsCascadeScreen(
                         options = listOf(
                             "ghostshell" to "GhostShell",
                             "vesper" to "Vesper",
-                            "aria" to "Aria",
+                            "aria" to "Toko",
                             "kaori" to "Kaori",
                             "pip" to "Pip",
                         ),
@@ -746,7 +736,7 @@ fun SettingsCascadeScreen(
                     )
                 }
 
-                Text(text = "Chat AI Route ($activeChatMode):", color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Text(text = "Chat provider · $activeChatMode", color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 GlassFlowPillGroup(
                     options = listOf("Default", "Static", "Generative", "Antigravity", "API", "Custom").map { it to it },
                     selectedKey = activeChatMode,
@@ -781,7 +771,7 @@ fun SettingsCascadeScreen(
                     merged.entries.map { it.key to it.value }
                 }
                 Text(
-                    text = "Model Override (${activeModelOverride.ifEmpty { "Default" }}):",
+                    text = "Model · ${activeModelOverride.ifEmpty { "Default" }}",
                     color = theme.textPrimary,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
@@ -837,7 +827,7 @@ fun SettingsCascadeScreen(
                     )
                 }
 
-                Text(text = "Speech Cadence:", color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Text(text = "How often to speak", color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 GlassFlowPillGroup(
                     options = listOf("Default", "None", "Idle", "Chill", "Zen", "Active", "Emotional").map { it to it },
                     selectedKey = activeProfile.str("speech_cadence", "Default"),
@@ -845,7 +835,7 @@ fun SettingsCascadeScreen(
                     compact = true,
                 )
 
-                Text(text = "Physical Behavior ($activePhysMode):", color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Text(text = "Movement · $activePhysMode", color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 GlassFlowPillGroup(
                     options = listOf("Default", "Idle", "Zen", "Chill", "Balanced", "Active", "Emotional", "Random").map { it to it },
                     selectedKey = activePhysMode,
@@ -877,7 +867,7 @@ fun SettingsCascadeScreen(
                     }
                 }
                 val curDisp = if (rawDisp == "NotificationBadge") "NotificationBubble" else rawDisp
-                Text(text = "Chat Display Mode:", color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Text(text = "New messages", color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 GlassFlowPillGroup(
                     options = dispModes.map { it to MobileUiFormatters.humanizeDisplayMode(it) },
                     selectedKey = curDisp,
@@ -896,7 +886,7 @@ fun SettingsCascadeScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "Resolved Cascade Provenance",
+                        text = "Current settings",
                         color = theme.textPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -915,11 +905,11 @@ fun SettingsCascadeScreen(
             }
         }
 
-        // 3b. Local Gemma 2B Quantized Runtime Management Card
+        // 3b. Gemma 2B on this device Management Card
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Local Gemma 2B Quantized Runtime",
+                    text = "Gemma 2B on this device",
                     color = theme.textPrimary,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -992,11 +982,13 @@ fun SettingsCascadeScreen(
             }
         }
 
+        }
+        if (category == "device") {
         // 4. Performance Modes, GPU Boost & Living Light Toggle
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Performance Profile, GPU Boost & Living Light",
+                    text = "Performance",
                     color = theme.textPrimary,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1017,7 +1009,7 @@ fun SettingsCascadeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Living Light Dynamic Shadows & Starlight Motes",
+                        text = "Light and shadows",
                         color = theme.textSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f).padding(end = 10.dp),
@@ -1046,7 +1038,7 @@ fun SettingsCascadeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Hardware GPU Render Boost",
+                        text = "GPU acceleration",
                         color = theme.textSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f).padding(end = 10.dp),
@@ -1066,8 +1058,8 @@ fun SettingsCascadeScreen(
                         GlassTextField(value = customConc, onValueChange = { customConc = it }, labelText = "Threads", modifier = Modifier.weight(1f))
                     }
                     GlassPillButton(
-                        text = "Apply Custom Budgets",
-                        selected = true,
+                        text = "Apply limits",
+                        primary = true,
                         onClick = {
                             NativeEngine.executeRpcMap(
                                 engineHandle,
@@ -1087,11 +1079,13 @@ fun SettingsCascadeScreen(
             }
         }
 
+        }
+        if (category == "privacy") {
         // 5. Sensory Privacy & OS Permission Status Deep-Links
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Sensory Sandbox & OS Permissions",
+                    text = "Permissions",
                     color = theme.textPrimary,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1103,9 +1097,9 @@ fun SettingsCascadeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                        Text(text = "Local Sandbox Screen Capture", color = theme.textPrimary, fontSize = 13.5.sp)
+                        Text(text = "Capture Stage only", color = theme.textPrimary, fontSize = 13.5.sp)
                         Text(
-                            text = "Captures only GhostNShell stage without OS MediaProjection dialog.",
+                            text = "Exclude other apps from capture.",
                             color = theme.textMuted,
                             fontSize = 11.5.sp,
                         )
@@ -1129,9 +1123,9 @@ fun SettingsCascadeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(text = "Display Over Other Apps", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(text = "Display over other apps", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            text = if (overlayGranted) "Status: Granted" else "Status: Required for Floating Overlay",
+                            text = if (overlayGranted) "Allowed" else "Status: Required for Floating Overlay",
                             color = if (overlayGranted) statusGoodColor else statusWarnColor,
                             fontSize = 11.5.sp,
                         )
@@ -1163,15 +1157,15 @@ fun SettingsCascadeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(text = "Microphone Voice Dictation", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(text = "Microphone", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            text = if (micGranted) "Status: Granted" else "Status: Optional for Voice Commands",
+                            text = if (micGranted) "Allowed" else "For voice commands",
                             color = if (micGranted) statusGoodColor else theme.textSecondary,
                             fontSize = 11.5.sp,
                         )
                     }
                     GlassPillButton(
-                        text = "App Settings",
+                        text = "App settings",
                         icon = Icons.Rounded.Mic,
                         compact = true,
                         onClick = {
@@ -1186,6 +1180,7 @@ fun SettingsCascadeScreen(
                     )
                 }
             }
+        }
         }
         Spacer(modifier = Modifier.height(12.dp))
     }

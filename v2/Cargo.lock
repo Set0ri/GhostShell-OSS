@@ -208,10 +208,8 @@ name = "ghostnshell-core"
 version = "2.0.0"
 dependencies = [
  "bytemuck",
- "parking_lot",
  "rayon",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -243,7 +241,6 @@ dependencies = [
 name = "ghostnshell-lab"
 version = "2.0.0"
 dependencies = [
- "ghostnshell-ai",
  "ghostnshell-anim",
  "ghostnshell-catalog",
  "ghostnshell-core",
@@ -252,7 +249,6 @@ dependencies = [
  "ghostnshell-swarm",
  "ghostnshell-ui",
  "parking_lot",
- "rayon",
  "serde",
  "serde_json",
  "ureq",
@@ -264,7 +260,6 @@ version = "2.0.0"
 dependencies = [
  "bytemuck",
  "ghostnshell-core",
- "parking_lot",
  "serde",
  "serde_json",
 ]
@@ -274,9 +269,7 @@ name = "ghostnshell-spatial"
 version = "2.0.0"
 dependencies = [
  "ghostnshell-core",
- "parking_lot",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -295,11 +288,8 @@ dependencies = [
 name = "ghostnshell-ui"
 version = "2.0.0"
 dependencies = [
- "ghostnshell-core",
- "ghostnshell-spatial",
  "parking_lot",
  "serde",
- "serde_json",
 ]
 
 [[package]]

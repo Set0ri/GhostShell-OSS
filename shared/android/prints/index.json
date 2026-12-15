@@ -1,0 +1,113 @@
+{
+  "antigravity": {
+    "art": "tide",
+    "title": "Whale Crossing",
+    "floor": 53,
+    "rarity": "Rare",
+    "glow": "#a0f0fe",
+    "story": "She keeps a pocketful of clouds for the long trip home.",
+    "affinity": "Sky",
+    "nature": "Playful",
+    "peak": "Sunrise"
+  },
+  "aria": {
+    "art": "toko",
+    "title": "Mosslight",
+    "floor": 53,
+    "rarity": "Rare",
+    "glow": "#98ffe3"
+  },
+  "cyber_ta": {
+    "art": "antigravity_ta_24fps",
+    "title": "Sky Station",
+    "floor": 53,
+    "rarity": "Rare",
+    "glow": "#ddfaff"
+  },
+  "cyra": {
+    "art": "cyra",
+    "title": "Polar Signal",
+    "floor": 54,
+    "rarity": "Legendary",
+    "glow": "#84fff4"
+  },
+  "ghostshell": {
+    "art": "ghostshell",
+    "title": "First Light",
+    "floor": 55,
+    "rarity": "Mythic",
+    "glow": "#b7ffe0"
+  },
+  "ghostshell_ghost": {
+    "art": "void",
+    "title": "The Golden Seam",
+    "floor": 55.4,
+    "rarity": "Masterpiece",
+    "glow": "#ebce91",
+    "story": "Every night, Ghost mends one more crack in the dark.",
+    "affinity": "Light",
+    "nature": "Gentle",
+    "peak": "Midnight"
+  },
+  "ignis": {
+    "art": "fire",
+    "title": "The First Flame",
+    "floor": 54,
+    "rarity": "Epic",
+    "glow": "#ffbf85",
+    "story": "The mountain sneezes. Ignis sneezes back.",
+    "affinity": "Fire",
+    "nature": "Bold",
+    "peak": "Noon"
+  },
+  "kaori": {
+    "art": "ink",
+    "title": "Wind in the Pines",
+    "floor": 54.4,
+    "rarity": "Mythic",
+    "glow": "#b43214",
+    "story": "She knows which way the wind will turn before the pine does.",
+    "affinity": "Wind",
+    "nature": "Patient",
+    "peak": "Dawn"
+  },
+  "orbi_navy": {
+    "art": "orbi_navy",
+    "title": "Blue Hour",
+    "floor": 54,
+    "rarity": "Epic",
+    "glow": "#bae6ff"
+  },
+  "orbi_pink": {
+    "art": "orbi_pink",
+    "title": "Rose Snow",
+    "floor": 50,
+    "rarity": "Rare",
+    "glow": "#ffd5da"
+  },
+  "starlight_witch": {
+    "art": "antigravity_witch_24fps",
+    "title": "The Wandering Star",
+    "floor": 49,
+    "rarity": "Epic",
+    "glow": "#ffd299"
+  },
+  "vesper": {
+    "art": "lunar",
+    "title": "The Moon Garden",
+    "floor": 53.4,
+    "rarity": "Legendary",
+    "glow": "#e4daff",
+    "story": "Vesper planted a star here once. Every spring, the wisteria glows.",
+    "affinity": "Stars",
+    "nature": "Curious",
+    "peak": "Dusk"
+  },
+  "viper": {
+    "art": "viper",
+    "title": "Crimson Passage",
+    "floor": 53,
+    "rarity": "Epic",
+    "glow": "#ffb4a2"
+  }
+}

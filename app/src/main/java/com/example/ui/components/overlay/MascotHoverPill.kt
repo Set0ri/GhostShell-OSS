@@ -119,23 +119,13 @@ fun MascotHoverPill(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHighlighted = isCombinedUnread && (isHovered || isPressed)
 
-    val restingChipBg = if (theme == CompanionTheme.GOOGLE_LIGHT) {
-        Color(0x2110B981)
-    } else {
-        Color(0x2B10B981)
-    }
-    val restingChipInk = if (theme == CompanionTheme.GOOGLE_LIGHT) {
-        Color(0xFF059669)
-    } else {
-        Color(0xFF34D399)
-    }
     val chipBgColor by animateColorAsState(
-        targetValue = if (isHighlighted) CompanionTheme.EmeraldBadgeColor else restingChipBg,
+        targetValue = if (isHighlighted) theme.chrome.selection else theme.chrome.count,
         animationSpec = tween(160),
         label = "hoverNotifChipBg"
     )
     val chipInkColor by animateColorAsState(
-        targetValue = if (isHighlighted) Color.White else restingChipInk,
+        targetValue = if (isHighlighted) theme.chrome.selectedText else theme.chrome.countInk,
         animationSpec = tween(160),
         label = "hoverNotifChipInk"
     )
@@ -211,6 +201,7 @@ fun MascotHoverPill(
                 ) {
                     CompanionVectorIcon(
                         name = "hover_chat",
+                        interactionSource = interactionSource,
                         color = chipInkColor,
                         size = 11.5.dp * uiScale
                     )

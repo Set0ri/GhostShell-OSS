@@ -1,0 +1,177 @@
+/* Both desktop renderers use these palettes. Theme IDs differ only in case. */
+:root[data-theme="porcelain" i] {
+  --control-scheme: light;
+  --theme-name: "Porcelain";
+  --is-light-theme: 1;
+  --bg-window: #f8f9fb;
+  --bg-rail: #eff1f4;
+  --bg-stage-well: #f0f3f7;
+  --stage-pedestal-bg: radial-gradient(90% 125% at 50% 36%, #fff 18%, #fafbfd 70%, #f3f5f8);
+  --bg-card: #fff;
+  --bg-paper-floating: #fff;
+  --bg-paper-hover: #fcfdff;
+  --bg-pill: #eff1f4;
+  --bg-pill-hover: #e4e8ee;
+  --bg-well-inset: #f3f5f8;
+  --text-primary: #24272e;
+  --text-secondary: #58616e;
+  --text-muted: #626b78;
+  --text-on-accent: #fff;
+  --accent: #185abc;
+  --accent-hover: #134897;
+  --accent-soft: #e4efff;
+  --accent-emerald: #196746;
+  --accent-amber: #8b5108;
+  --accent-rose: #ae3c44;
+  --accent-cyan: #126886;
+  --accent-violet: #6352a5;
+  --orb-1: #b6d7ff24;
+  --orb-2: #b1eed51a;
+  --orb-3: #ffe6b025;
+  --shade: 34 45 63;
+  --shade-alpha: 0.08;
+}
+
+:root[data-theme="catppuccin_dusk" i] {
+  --control-scheme: dark;
+  --theme-name: "Catppuccin Dusk";
+  --is-light-theme: 0;
+  --bg-window: #161620;
+  --bg-rail: #1d1d2a;
+  --bg-stage-well: #191924;
+  --stage-pedestal-bg: radial-gradient(82% 136% at 49% 36%, #302c43 0%, #242334 55%, #1b1b29 100%);
+  --bg-card: #232331;
+  --bg-paper-floating: #29293a;
+  --bg-paper-hover: #2b2b3d;
+  --bg-pill: #303042;
+  --bg-pill-hover: #3b3b50;
+  --bg-well-inset: #1c1c29;
+  --text-primary: #eceaf9;
+  --text-secondary: #b6b5ce;
+  --text-muted: #a7a7c2;
+  --text-on-accent: #211932;
+  --accent: #cbb6ff;
+  --accent-hover: #e0ceff;
+  --accent-soft: #403655;
+  --accent-emerald: #95deca;
+  --accent-amber: #fac897;
+  --accent-rose: #ffaec4;
+  --accent-cyan: #96d8ec;
+  --accent-violet: #acbaff;
+  --orb-1: #9471ee12;
+  --orb-2: #7adaca09;
+  --orb-3: #ffaac00c;
+  --shade: 3 3 12;
+  --shade-alpha: 0.32;
+}
+
+/* Map the shared palette to the workspace, v2 surfaces and floating shell. */
+:root:is([data-theme="porcelain" i], [data-theme="catppuccin_dusk" i]) {
+  /* Keep the native overlay canvas transparent in both modes. */
+  body:not(.overlay-body) { color-scheme: var(--control-scheme); }
+
+  --bg-deep: var(--bg-window);
+  --bg-ambient: radial-gradient(ellipse at 8% 0, var(--orb-1), transparent 60%),
+    radial-gradient(ellipse at 90% 96%, var(--orb-3), transparent 55%), var(--bg-window);
+  --bg-header: color-mix(in srgb, var(--bg-window) 85%, transparent);
+  --bg-header-scrolled: color-mix(in srgb, var(--bg-window) 96%, transparent);
+  --bg-paper-2: var(--bg-card);
+  --bg-paper-active: var(--accent-soft);
+  --bg-card-stage-pad: color-mix(in srgb, var(--text-primary) 5%, var(--bg-well-inset));
+  --rail-bg: var(--bg-rail);
+  --card-bg: var(--bg-card);
+  --glass-bg: var(--bg-card);
+  --glass-bg-elevated: var(--bg-paper-floating);
+  --glass-bg-subtle: var(--bg-well-inset);
+  --glass-bg-hover: var(--bg-pill-hover);
+  --tray-surface: var(--bg-paper-floating);
+  --chat-surface: var(--bg-card);
+  --surface-pill: var(--bg-pill);
+  --surface-pill-hover: var(--bg-pill-hover);
+  --surface-panel-inset: var(--bg-well-inset);
+  --input-bg: var(--bg-well-inset);
+  --input-bg-focus: var(--bg-paper-hover);
+  --select-opt-bg: var(--bg-paper-floating);
+  --select-opt-fg: var(--text-primary);
+  --paper-glass: color-mix(in srgb, var(--bg-paper-floating) calc(100% * var(--surface-alpha-live, .8)), transparent);
+  --paper-wing-spine: var(--bg-rail);
+  --paper-wing-expanded: var(--paper-glass);
+  --paper-elevated: var(--bg-paper-floating);
+  --paper-corner-pill: var(--bg-pill);
+  --paper-corner-pill-hover: var(--bg-pill-hover);
+  --paper-pill: var(--bg-pill);
+  --paper-pill-hover: var(--bg-pill-hover);
+  --paper-inset: var(--bg-well-inset);
+  --ink-primary: var(--text-primary);
+  --ink-secondary: var(--text-secondary);
+  --ink-muted: var(--text-muted);
+  --ink-on-accent: var(--text-on-accent);
+  --btn-primary-fg: var(--text-on-accent);
+  --accent-primary: var(--accent);
+  --accent-primary-hover: var(--accent-hover);
+  --accent-secondary: var(--accent-emerald);
+  --accent-indigo: var(--accent);
+  --notif-fill-top: var(--bg-paper-floating);
+  --notif-fill-bot: var(--bg-pill);
+  --notif-dot-ink: var(--text-primary);
+  --hover-pill-bg: var(--bg-paper-floating);
+  --hover-pill-bg-hover: var(--bg-paper-hover);
+  --hover-notif-chip-bg: color-mix(in srgb, var(--accent-emerald) 12%, var(--bg-card));
+  --hover-notif-chip-ink: var(--accent-emerald);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent);
+
+  --shade-soft: rgb(var(--shade) / calc(var(--shade-alpha) * .62));
+  --shade-base: rgb(var(--shade) / var(--shade-alpha));
+  --shade-raised: rgb(var(--shade) / calc(var(--shade-alpha) * 1.55));
+  --shadow-xs: 0 1px 3px var(--shade-soft);
+  --shadow-paper-1: 0 5px 16px -5px var(--shade-base), 0 1px 3px var(--shade-soft);
+  --shadow-paper-2: 0 9px 24px -6px var(--shade-raised), 0 2px 5px var(--shade-soft);
+  --shadow-paper-3: 0 18px 42px -9px var(--shade-raised), 0 3px 10px var(--shade-base);
+  --shadow-paper-active: 0 6px 18px -6px color-mix(in srgb, var(--accent) 24%, transparent), var(--shadow-xs);
+  --shadow-paper-floating: var(--shadow-paper-3);
+  --shadow-sm: var(--shadow-paper-1);
+  --shadow-card: var(--shadow-paper-1);
+  --shadow-bubble: var(--shadow-paper-2);
+  --shadow-ambient: var(--shadow-paper-2);
+  --shadow-elevated: var(--shadow-paper-3);
+  --shadow-float: var(--shadow-paper-3);
+  --shadow-header: var(--shadow-xs);
+  --shadow-header-scrolled: var(--shadow-paper-1);
+  --shadow-rail: 4px 0 18px -6px var(--shade-base);
+  --shadow-stage-inset: inset 0 2px 10px var(--shade-soft);
+  --shadow-well-inset: inset 0 1px 3px var(--shade-soft);
+  --shadow-card-stage-pad: var(--shadow-well-inset);
+  --shadow-chrome: var(--shadow-paper-3);
+  --shadow-pill: var(--shadow-paper-2);
+}
+
+/* A static, feathered wash at the edges. Keep it off controls and text surfaces. */
+:root:is([data-theme="google_light" i], [data-theme="porcelain" i]) {
+  --brush-wash: linear-gradient(100deg, #80acdf 0%, #b7d7ff 24%, transparent 43% 58%, #b9dfd4 78%, #83c7bd);
+  --brush-strength: .22;
+}
+:root:is([data-theme="google_dark" i], [data-theme="obsidian" i], [data-theme="catppuccin_dusk" i]) {
+  --brush-wash: linear-gradient(100deg, #818fe2 0%, #a698d8 25%, transparent 44% 57%, #d799bf 80%, #aa94db);
+  --brush-strength: .145;
+}
+:root:is([data-theme="google_light" i], [data-theme="google_dark" i], [data-theme="obsidian" i],
+         [data-theme="porcelain" i], [data-theme="catppuccin_dusk" i]) {
+  .workspace-material-weave, .ambient-orb-field::after,
+  #stageHeroBox.stage-hero-box:not(.swarm-mode-active)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mix-blend-mode: normal;
+    filter: none;
+    background: var(--brush-wash);
+    mask: url("./brush.svg") center / 100% 100% no-repeat;
+    opacity: var(--brush-strength);
+  }
+  #stageHeroBox.stage-hero-box:not(.swarm-mode-active)::after {
+    z-index: 0;
+    border-radius: inherit;
+    transform: scaleX(-1);
+    opacity: calc(var(--brush-strength) * .84);
+  }
+}

@@ -5,6 +5,8 @@ on:
     branches: [main, master, "release/**"]
     paths:
       - "desktop_electron/**"
+      - "shared/shelldex.cjs"
+      - "packs/registry.json"
       - "v2/apps/desktop/**"
       - "v2/apps/shell_ui_rig/**"
       - "v2/crates/**"
@@ -18,6 +20,8 @@ on:
     branches: [main, master]
     paths:
       - "desktop_electron/**"
+      - "shared/shelldex.cjs"
+      - "packs/registry.json"
       - "v2/apps/desktop/**"
       - "v2/apps/shell_ui_rig/**"
       - "v2/crates/**"

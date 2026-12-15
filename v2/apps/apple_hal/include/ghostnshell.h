@@ -13,7 +13,11 @@ extern "C" {
  */
 typedef struct SharedGhostEngine SharedGhostEngine;
 
-#if defined(_MSC_VER)
+/* Swift cannot import over-aligned structs. Rust owns the aligned buffer.
+ * Swift only reads its elements by pointer, with the same 64-byte stride. */
+#if defined(__swift__)
+#define GHOSTNSHELL_ALIGN64
+#elif defined(_MSC_VER)
 #define GHOSTNSHELL_ALIGN64 __declspec(align(64))
 #elif defined(__GNUC__) || defined(__clang__)
 #define GHOSTNSHELL_ALIGN64 __attribute__((aligned(64)))
@@ -52,7 +56,9 @@ typedef struct GHOSTNSHELL_ALIGN64 CompanionStateSnapshot {
 
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(CompanionStateSnapshot) == 64, "CompanionStateSnapshot must be exactly 64 bytes");
+#if !defined(__swift__)
 _Static_assert(_Alignof(CompanionStateSnapshot) == 64, "CompanionStateSnapshot must be 64-byte cache-line aligned");
+#endif
 #endif
 
 /* Core Lifecycle & Simulation */

@@ -15,6 +15,7 @@
  */
 
 import { filledIcon } from '../icons.js';
+import { syncMediaIcon } from '../media_icon.js';
 import { COLLECTIBLE_DEFS, TREAT_CYCLE_ORDER } from '../collectibles.js';
 import { SHELL_SIZE_3_PRESETS, formatCompactBadgeCount } from '../types.js';
 
@@ -283,6 +284,7 @@ export class RailAndTrayView {
     const isOpen = Boolean(fsm.buttonTrayOpen || fsm.expandedMode !== null);
     const mode = fsm.expandedMode || 'rail';
     const isExpanded = mode !== 'rail';
+    if (!isOpen && this.lastExpandedKey === 'false:rail') return;
 
     if (!isOpen) {
       this.lastTrayBadgeCount = 0;
@@ -342,6 +344,15 @@ export class RailAndTrayView {
     this.el.querySelector('[data-cmd="lighting"]')?.classList.toggle('is-active', actor.lightingEnabled);
     this.el.querySelector('[data-cmd="toggle_mic"]')?.classList.toggle('is-active', fsm.micActive);
     this.el.querySelector('[data-cmd="toggle_share"]')?.classList.toggle('is-active', fsm.screenShareActive);
+    syncMediaIcon(this.el.querySelector('[data-cmd="toggle_mic"]'), 'listening', fsm.micActive);
+    syncMediaIcon(this.el.querySelector('[data-cmd="toggle_share"]'), 'sharing', fsm.screenShareActive);
+    const clip = this.el.querySelector('[data-cmd="record_clip"]');
+    syncMediaIcon(clip, 'recording', fsm.clipPreviewActive);
+    const title = fsm.clipPreviewActive ? 'Cancel clip preview' : '8s Clip';
+    if (clip && clip.dataset.tip !== title) {
+      clip.dataset.tip = title;
+      clip.setAttribute('aria-label', title);
+    }
 
     this.currentScalePct = Math.round(actor.scale * 100);
     const themeAttr = document.documentElement.getAttribute('data-theme') || 'obsidian';

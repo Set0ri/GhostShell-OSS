@@ -112,6 +112,7 @@ const HUD_ICON_PATHS = {
   contrast: '<path fill-rule="evenodd" clip-rule="evenodd" d="M17 3.34a10 10 0 1 1 -15 8.66l.005 -.324a10 10 0 0 1 14.995 -8.336m-9 1.732a8 8 0 0 0 4.001 14.928l-.001 -16a8 8 0 0 0 -4 1.072"/>',
   play: '<path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd"/>',
   stop: '<rect x="5" y="5" width="14" height="14" rx="2.5"/>',
+  pause: '<rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/>',
   minus: '<path fill-rule="evenodd" d="M4.25 12a.75.75 0 0 1 .75-.75h14a.75.75 0 0 1 0 1.5H5a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd"/>',
   close: '<path fill-rule="evenodd" d="M5.47 5.47a.75.75 0 0 1 1.06 0L12 10.94l5.47-5.47a.75.75 0 1 1 1.06 1.06L13.06 12l5.47 5.47a.75.75 0 1 1-1.06 1.06L12 13.06l-5.47 5.47a.75.75 0 0 1-1.06-1.06L10.94 12 5.47 6.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/>',
   xCircle: '<path fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25Zm-1.72 6.97a.75.75 0 1 0-1.06 1.06L10.94 12l-1.72 1.72a.75.75 0 1 0 1.06 1.06L12 13.06l1.72 1.72a.75.75 0 1 0 1.06-1.06L13.06 12l1.72-1.72a.75.75 0 1 0-1.06-1.06L12 10.94l-1.72-1.72Z" clip-rule="evenodd"/>',
@@ -189,15 +190,17 @@ const HUD_ICON_PATHS = {
 };
 
 function renderHudIcon(name, size = 16, extraClass = '', _strokeWidth = 0) {
-  const body = HUD_ICON_PATHS[name] || FILLED_TRAY_PATHS[name] || HUD_ICON_PATHS.sparkles;
+  if (!Object.hasOwn(HUD_ICON_PATHS, name) && !Object.hasOwn(FILLED_TRAY_PATHS, name)) name = 'sparkles';
+  const body = HUD_ICON_PATHS[name] || FILLED_TRAY_PATHS[name];
   const cls = extraClass ? `hud-svg-icon ${extraClass}` : 'hud-svg-icon';
-  return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
+  return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="${name}">${body}</svg>`;
 }
 
 function renderFilledTrayIcon(name, size = 16, extraClass = '') {
-  const body = FILLED_TRAY_PATHS[name] || HUD_ICON_PATHS[name] || FILLED_TRAY_PATHS.traySparkles;
+  if (!Object.hasOwn(FILLED_TRAY_PATHS, name) && !Object.hasOwn(HUD_ICON_PATHS, name)) name = 'traySparkles';
+  const body = FILLED_TRAY_PATHS[name] || HUD_ICON_PATHS[name];
   const cls = extraClass ? `hud-svg-icon ${extraClass}` : 'hud-svg-icon';
-  return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
+  return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="${name}">${body}</svg>`;
 }
 
 function renderNotifBubbleSvg(gradId = 'notifBubbleFillGrad') {
@@ -219,7 +222,7 @@ function renderCollectibleSvg(type = 'meat', size = null) {
 }
 
 const GHOSTSHELL_2_LOGO_SVG = [
-  '<svg class="ghostshell-brand-mark-svg" width="26" height="26" viewBox="0 0 1000 1000" aria-hidden="true">',
+  '<svg class="ghostshell-brand-mark-svg" data-shell-icon="logo" width="26" height="26" viewBox="0 0 1000 1000" aria-hidden="true">',
   '<rect x="0" y="0" width="1000" height="1000" rx="210" fill="#222631"/>',
   '<g transform="translate(116 125) scale(0.75)">',
   '<path fill="#28292D" d="M764.68 293.69C764.68 337.97 710.37 376.35 631.03 395.24L631.03 428.69C631.03 490.38 581.03 540.38 519.34 540.38C457.66 540.38 407.66 490.38 407.66 428.69L407.66 395.24C328.31 376.35 274.01 337.97 274.01 293.69C274.01 262.69 300.64 234.58 343.84 214.02L343.84 219.75C387.62 198.49 450.05 185.2 519.34 185.2C588.64 185.2 651.07 198.49 694.85 219.75L694.85 214.02C738.05 234.58 764.68 262.69 764.68 293.69Z"/>',

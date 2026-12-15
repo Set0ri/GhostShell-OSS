@@ -1,5 +1,11 @@
 package com.ghostnshell.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import com.ghostnshell.mobile.PhoneControl
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.AutoAwesome
+import com.ghostnshell.motion.AnimatedShellIcon
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,6 +58,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.ghostnshell.mobile.ShellLanding
+import com.ghostnshell.overlay.SpriteAssetRenderer
+import androidx.compose.ui.graphics.asImageBitmap
 import com.ghostnshell.NativeEngine
 import com.ghostnshell.engine.ShellCatalogData
 import com.ghostnshell.engine.arr
@@ -77,31 +86,42 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun StageObserverScreen(
+    selectedCompanionId: Int?,
+    onCompanionSelected: (Int?) -> Unit,
+    active: Boolean,
+    busy: Boolean,
+    onToggle: () -> Unit,
     engineHandle: Long,
     activeThemeName: String,
     onThemeChanged: (String) -> Unit,
     onMicTrigger: ((String) -> Unit) -> Unit,
     onAttachTrigger: () -> Unit,
     onScreenshotTrigger: () -> Unit,
+    onVisionCaptureTrigger: (suspend () -> String?)? = null,
     onClipTrigger: () -> Unit,
     onLiveShareTrigger: () -> Unit,
+    onOpenVision: () -> Unit = {},
+    openCollection: Boolean,
+    homeTap: Int,
 ) {
     val context = LocalContext.current
     val theme = LocalGhostTheme.current
     val scope = rememberCoroutineScope()
     var chatMessage by remember { mutableStateOf("") }
     var isSendingTalk by remember { mutableStateOf(false) }
-    var lastReply by remember { mutableStateOf("Tap or drag companions on the stage above, or launch the Floating System Overlay.") }
+    var lastReply by remember { mutableStateOf("Tap a shell for tools or drag to move it.") }
     var activeStagePreset by remember { mutableStateOf("astral_cosmos") }
-    var activeShellId by remember { mutableStateOf("antigravity") }
+    var activeShellId by remember { mutableStateOf("ghostshell") }
+    var focusId by remember(engineHandle) { mutableStateOf(selectedCompanionId) }
+    var count by remember(engineHandle) { mutableStateOf(0) }
     var activeGreeting by remember { mutableStateOf("Systems online. Ready to assist.") }
 
     fun refreshStageMeta() {
@@ -115,18 +135,112 @@ fun StageObserverScreen(
         }
         @Suppress("UNCHECKED_CAST")
         val comps = (ws.arr("companions") as? List<Map<String, Any?>>).orEmpty()
-        val primary = comps.firstOrNull()
-        val sid = primary?.str("shell_id", "antigravity") ?: "antigravity"
+        val primary = comps.firstOrNull { it.numInt("companion_id") == focusId } ?: comps.firstOrNull()
+        count = comps.size
+        focusId = primary?.numInt("companion_id")
+        onCompanionSelected(focusId)
+        val sid = primary?.str("shell_id", "ghostshell") ?: "ghostshell"
         activeShellId = sid
         val speechOrQuote = primary?.str("speech")?.takeIf { it.isNotBlank() } ?: "Ready beside you!"
         activeGreeting = ShellCatalogData.getReadyGreeting(sid, speechOrQuote)
     }
 
-    LaunchedEffect(engineHandle) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle, engineHandle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) refreshStageMeta()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(engineHandle, active) {
         refreshStageMeta()
     }
 
     val bespokeActions = remember(activeShellId) { ShellCatalogData.getBespokeActionsForShell(activeShellId) }
+
+    // Available Shell Carousel Navigation
+    val allShellsList = remember(context) { ShellCatalogData.createAvailableShells(context) }
+    fun nearbyShell(direction: Int): com.ghostnshell.engine.ShellRecord? {
+        if (allShellsList.size < 2) return null
+        val currentIdx = allShellsList.indexOfFirst {
+            ShellCatalogData.normalizeShellId(it.id) == ShellCatalogData.normalizeShellId(activeShellId)
+        }.coerceAtLeast(0)
+        val nextIdx = (currentIdx + direction + allShellsList.size) % allShellsList.size
+        return allShellsList[nextIdx]
+    }
+
+    fun rotateShellSelection(direction: Int) {
+        val targetShell = nearbyShell(direction) ?: return
+        val ws = NativeEngine.executeRpcMap(engineHandle, "engine.get_world_state")
+        @Suppress("UNCHECKED_CAST")
+        val comps = (ws.arr("companions") as? List<Map<String, Any?>>).orEmpty()
+        // A new companion is appended to the engine list. Keep the carousel on that slot,
+        // even with a second shell running. Never evict a partner to preview an existing shell.
+        val current = comps.firstOrNull { it.numInt("companion_id") == focusId }
+        val existing = comps.firstOrNull {
+            ShellCatalogData.normalizeShellId(it.str("shell_id")) == ShellCatalogData.normalizeShellId(targetShell.id)
+        }
+        if (existing != null) {
+            focusId = existing.numInt("companion_id")
+        } else {
+            val result = NativeEngine.executeRpcMap(engineHandle, "engine.spawn_companion",
+                mapOf("shell_id" to targetShell.id))
+            val newId = result.numInt("companion_id", -1)
+            if (newId < 0) return
+            if (current != null) NativeEngine.executeRpcMap(engineHandle, "engine.despawn_companion",
+                mapOf("companion_id" to current.numInt("companion_id")))
+            focusId = newId
+        }
+        lastReply = "Switched to ${targetShell.name}"
+        refreshStageMeta()
+    }
+
+    var controls by remember { mutableStateOf(false) }
+    var seenHomeTap by remember { mutableStateOf(homeTap) }
+    LaunchedEffect(homeTap) {
+        if (seenHomeTap != homeTap) {
+            controls = false
+            seenHomeTap = homeTap
+        }
+    }
+    if (!controls) {
+        val renderer = remember(context) { SpriteAssetRenderer(context.applicationContext) }
+        val record = allShellsList.firstOrNull { ShellCatalogData.normalizeShellId(it.id) == ShellCatalogData.normalizeShellId(activeShellId) }
+        val display = MobileUiFormatters.formatShellDisplay(activeShellId, record?.name.orEmpty(), "Companion", 0L)
+        WardrobeStoreScreen(
+            engineHandle = engineHandle, focusedId = focusId, stageCount = count, homeTap = homeTap,
+            openCollection = openCollection, deployed = active, busy = busy, toggleDeployment = onToggle,
+            onStageChange = { id ->
+                if (id != null) focusId = id
+                refreshStageMeta()
+            },
+        ) { scrollPx, manage, store ->
+            ShellLanding(
+                activeShellId, display.cleanTitle, display.personaSubtitle, active,
+                theme.bgDeep, theme.textPrimary, theme.accentPrimary, theme.chrome,
+                onToggle = {
+                    if (!active && count == 0) {
+                        NativeEngine.executeRpcMap(engineHandle, "engine.spawn_companion", mapOf("shell_id" to activeShellId))
+                        refreshStageMeta()
+                    }
+                    onToggle()
+                },
+                onBrowse = ::rotateShellSelection, onControls = { controls = true }, busy = busy,
+                sharing = com.ghostnshell.sensory.ScreenShare.owner != null,
+                onVision = onOpenVision,
+                onManage = manage, onStore = store, shellCount = count,
+                scrollPx = scrollPx, previousId = nearbyShell(-1)?.id, nextId = nearbyShell(1)?.id,
+            ) { id, modifier ->
+                val image = remember(id) { renderer.loadPreviewBitmap(id)?.asImageBitmap() }
+                if (image != null) androidx.compose.foundation.Image(image, null, modifier)
+                else AnimatedShellIcon(Icons.Rounded.AutoAwesome, null, modifier, theme.accentSecondary, enabled = false)
+            }
+        }
+        return
+    }
+    androidx.activity.compose.BackHandler { controls = false }
 
     // Pedestal Bobbing & Tickle Jump State
     val floatingTransition = rememberInfiniteTransition(label = "FloatPedestal")
@@ -167,25 +281,6 @@ fun StageObserverScreen(
         label = "PedestalShadowAlpha",
     )
 
-    // Available Shell Carousel Navigation
-    val allShellsList = remember(context) { ShellCatalogData.createAvailableShells(context) }
-    fun rotateShellSelection(direction: Int) {
-        val currentIdx = allShellsList.indexOfFirst { it.id == activeShellId }.coerceAtLeast(0)
-        val nextIdx = (currentIdx + direction + allShellsList.size) % allShellsList.size
-        val targetShell = allShellsList[nextIdx]
-        val ws = NativeEngine.executeRpcMap(engineHandle, "engine.get_world_state")
-        @Suppress("UNCHECKED_CAST")
-        val comps = (ws.arr("companions") as? List<Map<String, Any?>>).orEmpty()
-        val primary = comps.firstOrNull()
-        val primaryCid = primary?.numInt("companion_id") ?: 1
-        NativeEngine.executeRpcMap(engineHandle, "engine.despawn_companion", mapOf("companion_id" to primaryCid))
-        NativeEngine.executeRpcMap(engineHandle, "engine.spawn_companion", mapOf("shell_id" to targetShell.id))
-        activeShellId = targetShell.id
-        activeGreeting = ShellCatalogData.getReadyGreeting(targetShell.id, targetShell.quote)
-        lastReply = "Switched to ${targetShell.name}"
-        refreshStageMeta()
-    }
-
     // 8 Canonical Preview States Dropdown
     val eightPreviewStates = remember {
         listOf(
@@ -213,38 +308,15 @@ fun StageObserverScreen(
         // 1. Live Companion Stage + 13-Preset HD2D Atmosphere + Set as Wallpaper + Pedestal Tickle
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "Live Companion Stage", color = GhostGlassPalette.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            text = if (GhostOverlayService.isActive) "Floating overlay active" else "Live 60fps companion stage",
-                            color = theme.accentSecondary,
-                            fontSize = 11.5.sp,
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        GlassPillButton(
-                            text = if (showIntroDemo) "Hide" else "Intro",
-                            icon = Icons.Rounded.PlayArrow,
-                            selected = showIntroDemo,
-                            onClick = { showIntroDemo = !showIntroDemo },
-                        )
-                        GlassPillButton(
-                            text = "Float Overlay",
-                            icon = Icons.Rounded.Layers,
-                            selected = true,
-                            onClick = { PermissionRequestActivity.launchOrStartOverlay(context) },
-                        )
-                        GlassPillButton(
-                            text = "Stop",
-                            icon = Icons.Rounded.StopCircle,
-                            onClick = { context.stopService(Intent(context, GhostOverlayService::class.java)) },
-                        )
-                    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    GlassPillButton(text = "Back to stage", onClick = { controls = false })
+                    GlassPillButton(
+                        text = if (showIntroDemo) "Hide" else "Intro",
+                        icon = Icons.Rounded.PlayArrow,
+                        selected = showIntroDemo,
+                        onClick = { showIntroDemo = !showIntroDemo },
+                    )
                 }
 
                 if (showIntroDemo) {
@@ -272,7 +344,7 @@ fun StageObserverScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
-                            text = "${activeShellId.replace('_', ' ').replaceFirstChar { it.uppercase() }} · Ready on stage",
+                            text = MobileUiFormatters.formatShellDisplay(activeShellId, "", "", 0L).cleanTitle,
                             color = theme.accentSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -306,35 +378,17 @@ fun StageObserverScreen(
                     Box {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(theme.cardElevated)
+                            horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap),
+                            modifier = Modifier.heightIn(min = PhoneControl.touch)
+                                .clip(PhoneControl.button)
+                                .background(theme.chrome.pill)
                                 .clickable { actionMenuExpanded = true }
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                                .padding(horizontal = PhoneControl.compactInset, vertical = 8.dp),
                         ) {
-                            Text(
-                                text = "Action  ",
-                                color = GhostGlassPalette.TextSecondary,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Text("Action", color = theme.chrome.secondary, fontSize = 13.sp)
                             val currentLabel = eightPreviewStates.firstOrNull { it.first == previewActionKey }?.second ?: "resting"
-                            Text(
-                                text = currentLabel,
-                                color = theme.accentPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(theme.accentPrimary),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
+                            Text(currentLabel, color = theme.chrome.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            AnimatedShellIcon(
                                 imageVector = Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = "Select Action",
                                 tint = GhostGlassPalette.TextSecondary,
@@ -345,15 +399,17 @@ fun StageObserverScreen(
                         DropdownMenu(
                             expanded = actionMenuExpanded,
                             onDismissRequest = { actionMenuExpanded = false },
-                            modifier = Modifier.background(theme.cardElevated),
+                            modifier = Modifier.background(theme.chrome.elevated),
                         ) {
                             eightPreviewStates.forEach { (actionId, label) ->
                                 val isSelected = previewActionKey == actionId
                                 DropdownMenuItem(
+                                    modifier = Modifier.padding(horizontal = 6.dp).clip(PhoneControl.button)
+                                        .background(if (isSelected) theme.chrome.selection else Color.Transparent),
                                     text = {
                                         Text(
                                             text = label,
-                                            color = if (isSelected) theme.accentPrimary else GhostGlassPalette.TextPrimary,
+                                            color = if (isSelected) theme.chrome.selectedText else theme.chrome.ink,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                             fontSize = 12.sp,
                                         )
@@ -433,10 +489,10 @@ fun StageObserverScreen(
                             .clickable { rotateShellSelection(-1) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
+                        AnimatedShellIcon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Previous Shell",
-                            tint = theme.accentPrimary,
+                            tint = theme.chrome.secondary,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -452,10 +508,10 @@ fun StageObserverScreen(
                             .clickable { rotateShellSelection(1) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
+                        AnimatedShellIcon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = "Next Shell",
-                            tint = theme.accentPrimary,
+                            tint = theme.chrome.secondary,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -464,13 +520,13 @@ fun StageObserverScreen(
                 // 13 HD2D Atmosphere Presets + Set as Wallpaper
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     GlassPillButton(
-                        text = "Set Wallpaper",
+                        text = "Set wallpaper",
                         icon = Icons.Rounded.Wallpaper,
-                        selected = true,
+                        primary = true,
                         onClick = {
                             val ok = HD2DStageCatalog.applyStageWallpaper(context, activeStagePreset)
                             lastReply = if (ok) {
@@ -501,8 +557,9 @@ fun StageObserverScreen(
         // 2. Dock Quick Actions + Per-Shell Bespoke Actions + 35-Action Bench
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = "Dock Quick Actions & Per-Shell Bespoke Bench", color = GhostGlassPalette.TextPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = "Quick actions", color = GhostGlassPalette.TextPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap),
+                    verticalArrangement = Arrangement.spacedBy(PhoneControl.gap)) {
                     GlassPillButton(
                         text = "Center",
                         icon = Icons.Rounded.CenterFocusStrong,
@@ -520,7 +577,7 @@ fun StageObserverScreen(
                         },
                     )
                     GlassPillButton(
-                        text = "Snooze / Wake",
+                        text = "Snooze",
                         icon = Icons.Rounded.Snooze,
                         onClick = {
                             val r = NativeEngine.executeRpcMap(engineHandle, "ui.companion_control", mapOf("command" to "snooze"))
@@ -528,7 +585,7 @@ fun StageObserverScreen(
                         },
                     )
                     GlassPillButton(
-                        text = "Theme ($activeThemeName)",
+                        text = "Change theme",
                         icon = Icons.Rounded.Palette,
                         onClick = {
                             val list = GhostThemeSpec.ALL_THEMES
@@ -556,7 +613,7 @@ fun StageObserverScreen(
                         },
                     )
                     GlassPillButton(
-                        text = "Ping Unread",
+                        text = "Test alert",
                         icon = Icons.Rounded.Notifications,
                         onClick = {
                             NativeEngine.executeRpcMap(engineHandle, "ui.push_message", mapOf("message" to "Hey! Check out this smooth 60fps mobile glass stage!"))
@@ -567,7 +624,7 @@ fun StageObserverScreen(
 
                 // Per-Shell Bespoke Actions Row (e.g., Gear 5 Awakening, Gomu Gomu Sling, A.T. Field, Domain Expansion)
                 if (bespokeActions.isNotEmpty()) {
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap)) {
                         for (bAct in bespokeActions) {
                             GlassPillButton(
                                 text = bAct.label,
@@ -588,7 +645,7 @@ fun StageObserverScreen(
                 }
 
                 // 35-Action Bench Scroller
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap)) {
                     for (act in ShellCatalogData.SHIMEJI_35_ACTIONS) {
                         GlassPillButton(
                             text = act.label,
@@ -606,10 +663,10 @@ fun StageObserverScreen(
         // 3. Multimodal Sensory Bar + Talk Bar
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(text = "Multimodal Sensory & Talk Bar", color = GhostGlassPalette.TextPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = "Voice and screen", color = GhostGlassPalette.TextPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap),
+                    verticalArrangement = Arrangement.spacedBy(PhoneControl.gap)) {
                     GlassPillButton(text = "Voice", icon = Icons.Rounded.Mic, onClick = {
-                        lastReply = "Toggled voice recognition listener..."
                         onMicTrigger { spoken -> lastReply = "Heard: $spoken" }
                     })
                     GlassPillButton(text = "Attach", icon = Icons.Rounded.AttachFile, onClick = {
@@ -618,16 +675,12 @@ fun StageObserverScreen(
                     })
                     GlassPillButton(text = "Screenshot", icon = Icons.Rounded.CameraAlt, onClick = {
                         onScreenshotTrigger()
-                        val mm = NativeEngine.executeRpcMap(engineHandle, "ui.multimodal", mapOf("action" to "status"))
-                        lastReply = "Screenshot requested (Captured: ${mm["screenshots_count"] ?: 0})."
                     })
                     GlassPillButton(text = "Clip", icon = Icons.Rounded.Videocam, onClick = {
                         onClipTrigger()
-                        lastReply = "Toggled audio/clip recorder."
                     })
-                    GlassPillButton(text = "Live dHash Share", icon = Icons.AutoMirrored.Rounded.ScreenShare, onClick = {
+                    GlassPillButton(text = "Live share", icon = Icons.AutoMirrored.Rounded.ScreenShare, onClick = {
                         onLiveShareTrigger()
-                        lastReply = "Toggled 64-bit perceptual dHash live screenshare."
                     })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -640,7 +693,7 @@ fun StageObserverScreen(
                     GlassPillButton(
                         text = if (isSendingTalk) "..." else "Send",
                         icon = Icons.AutoMirrored.Rounded.Send,
-                        selected = true,
+                        primary = true,
                         enabled = !isSendingTalk,
                         onClick = {
                             val trimmed = chatMessage.trim()
@@ -649,13 +702,9 @@ fun StageObserverScreen(
                                 isSendingTalk = true
                                 scope.launch {
                                     try {
-                                        var r = NativeEngine.executeRpcAsync(engineHandle, "talk_bar.send", mapOf("message" to trimmed))
-                                        if (r.bool("trigger_vision_capture")) {
-                                            onScreenshotTrigger()
-                                            val mm = NativeEngine.executeRpcAsync(engineHandle, "ui.multimodal", mapOf("action" to "status"))
-                                            if (mm.bool("has_visual_capture")) {
-                                                r = NativeEngine.executeRpcAsync(engineHandle, "talk_bar.send", mapOf("message" to trimmed))
-                                            }
+                                        var r = NativeEngine.executeRpcAsync(engineHandle, "talk_bar.send", com.ghostnshell.sensory.chatParams(trimmed))
+                                        if (r.bool("trigger_vision_capture")) onVisionCaptureTrigger?.invoke()?.let { frame ->
+                                            r = NativeEngine.executeRpcAsync(engineHandle, "talk_bar.send", com.ghostnshell.sensory.chatParams(trimmed, frame))
                                         }
                                         lastReply = "${r.str("character_name")}: ${r.str("reply")} [${r.str("route_used")}]"
                                         refreshStageMeta()

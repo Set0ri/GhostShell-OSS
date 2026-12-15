@@ -639,10 +639,12 @@ impl AtomicBudgetEngine {
     pub fn commit_spend(&self, reservation_id: u64, actual_usd: f64) -> Result<(), String> {
         let mut guard = self.ledger_lock.lock();
         let res_id = ReservationId(reservation_id);
-        let record = guard
-            .reservations
-            .get_mut(&res_id)
-            .ok_or_else(|| format!("Unknown or already committed reservation ID {}", reservation_id))?;
+        let record = guard.reservations.get_mut(&res_id).ok_or_else(|| {
+            format!(
+                "Unknown or already committed reservation ID {}",
+                reservation_id
+            )
+        })?;
 
         if record.status != ReservationStatus::Active
             && record.status != ReservationStatus::PendingReconciliation

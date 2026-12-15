@@ -6,16 +6,16 @@ use std::time::Instant;
 fn test_challenge_1_catalog_integrity() {
     let registry = ShellRegistry::new();
 
-    // 1. All 50 canonical shells
+    // 1. All 46 canonical shells
     assert_eq!(
         registry.len(),
-        50,
-        "Expected 50 canonical shells in catalog, got {}",
+        46,
+        "Expected 46 canonical shells in catalog, got {}",
         registry.len()
     );
 
     let all_shells = registry.get_all();
-    assert_eq!(all_shells.len(), 50);
+    assert_eq!(all_shells.len(), 46);
 
     let mut seen_ids = HashSet::new();
     let mut seen_names = HashSet::new();
@@ -218,13 +218,11 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
         let q = query_pool[i % query_pool.len()];
         let results = registry.search(q);
         if q == "cyber" {
-            assert!(results
-                .iter()
-                .any(|s| s.id == "cyber_ta"));
+            assert!(results.iter().any(|s| s.id == "cyber_ta"));
         } else if q == "non_existent_companion_query_xyz" {
             assert!(results.is_empty());
         } else if q.trim().is_empty() {
-            assert_eq!(results.len(), 50);
+            assert_eq!(results.len(), 46);
         }
     }
 
@@ -248,7 +246,7 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
     // Test Multi-Field Sorting Stability & Ordering
     // 1. Sort by Date Ascending & Descending
     let by_date_asc = registry.sort_by(SortField::Date, SortOrder::Ascending);
-    assert_eq!(by_date_asc.len(), 50);
+    assert_eq!(by_date_asc.len(), 46);
     for i in 0..by_date_asc.len() - 1 {
         assert!(
             by_date_asc[i].date <= by_date_asc[i + 1].date,
@@ -259,7 +257,7 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
     }
 
     let by_date_desc = registry.sort_by(SortField::Date, SortOrder::Descending);
-    assert_eq!(by_date_desc.len(), 50);
+    assert_eq!(by_date_desc.len(), 46);
     for i in 0..by_date_desc.len() - 1 {
         assert!(
             by_date_desc[i].date >= by_date_desc[i + 1].date,
@@ -275,7 +273,7 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
 
     // 2. Sort by DownloadCount Ascending & Descending
     let by_dl_asc = registry.sort_by(SortField::DownloadCount, SortOrder::Ascending);
-    assert_eq!(by_dl_asc.len(), 50);
+    assert_eq!(by_dl_asc.len(), 46);
     for i in 0..by_dl_asc.len() - 1 {
         assert!(
             by_dl_asc[i].download_count <= by_dl_asc[i + 1].download_count,
@@ -284,11 +282,11 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
             by_dl_asc[i + 1].download_count
         );
     }
-    assert_eq!(by_dl_asc.first().unwrap().download_count, 5100); // cosmic_singularity
+    assert_eq!(by_dl_asc.first().unwrap().download_count, 39200); // viper
     assert_eq!(by_dl_asc.last().unwrap().download_count, 500000); // ghostshell
 
     let by_dl_desc = registry.sort_by(SortField::DownloadCount, SortOrder::Descending);
-    assert_eq!(by_dl_desc.len(), 50);
+    assert_eq!(by_dl_desc.len(), 46);
     for i in 0..by_dl_desc.len() - 1 {
         assert!(
             by_dl_desc[i].download_count >= by_dl_desc[i + 1].download_count,
@@ -298,11 +296,11 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
         );
     }
     assert_eq!(by_dl_desc.first().unwrap().download_count, 500000);
-    assert_eq!(by_dl_desc.last().unwrap().download_count, 5100);
+    assert_eq!(by_dl_desc.last().unwrap().download_count, 39200);
 
     // 3. Sort by Theme Ascending & Descending
     let by_theme_asc = registry.sort_by(SortField::Theme, SortOrder::Ascending);
-    assert_eq!(by_theme_asc.len(), 50);
+    assert_eq!(by_theme_asc.len(), 46);
     for i in 0..by_theme_asc.len() - 1 {
         assert!(
             by_theme_asc[i].theme.name.to_lowercase()
@@ -314,7 +312,7 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
     }
 
     let by_theme_desc = registry.sort_by(SortField::Theme, SortOrder::Descending);
-    assert_eq!(by_theme_desc.len(), 50);
+    assert_eq!(by_theme_desc.len(), 46);
     for i in 0..by_theme_desc.len() - 1 {
         assert!(
             by_theme_desc[i].theme.name.to_lowercase()
@@ -327,7 +325,7 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
 
     // 4. Sort by Name Ascending & Descending
     let by_name_asc = registry.sort_by(SortField::Name, SortOrder::Ascending);
-    assert_eq!(by_name_asc.len(), 50);
+    assert_eq!(by_name_asc.len(), 46);
     for i in 0..by_name_asc.len() - 1 {
         assert!(
             by_name_asc[i].name.to_lowercase() <= by_name_asc[i + 1].name.to_lowercase(),
@@ -338,7 +336,7 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
     }
 
     let by_name_desc = registry.sort_by(SortField::Name, SortOrder::Descending);
-    assert_eq!(by_name_desc.len(), 50);
+    assert_eq!(by_name_desc.len(), 46);
     for i in 0..by_name_desc.len() - 1 {
         assert!(
             by_name_desc[i].name.to_lowercase() >= by_name_desc[i + 1].name.to_lowercase(),

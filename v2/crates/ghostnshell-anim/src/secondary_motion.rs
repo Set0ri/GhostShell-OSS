@@ -217,10 +217,13 @@ pub fn apply_5zone_secondary_motion(
 
     let breath_lift = phase.sin() * spec.breath_amp_px;
     let head_rot_rad = (phase + 0.3).sin() * (spec.head_nod_deg * std::f32::consts::PI / 180.0);
-    let shoulder_rot_rad = (phase - 0.5).sin() * (spec.shoulder_swing_deg * std::f32::consts::PI / 180.0);
+    let shoulder_rot_rad =
+        (phase - 0.5).sin() * (spec.shoulder_swing_deg * std::f32::consts::PI / 180.0);
 
     // Extract key skeletal landmarks
-    let (neck_x, neck_y) = skeleton.joint_xy(2).unwrap_or((w as f32 * 0.5, h as f32 * 0.3));
+    let (neck_x, neck_y) = skeleton
+        .joint_xy(2)
+        .unwrap_or((w as f32 * 0.5, h as f32 * 0.3));
     let head_radius = skeleton.head_radius_px.max(12.0);
     let floor_y = spec.floor_y;
 
@@ -250,8 +253,10 @@ pub fn apply_5zone_secondary_motion(
 
             let mut head_w = 0.0f32;
             if dist_head < head_radius * 1.65 && fy <= neck_y + head_radius * 0.45 {
-                let u_radial = ((head_radius * 1.65 - dist_head) / (head_radius * 0.35)).clamp(0.0, 1.0);
-                let u_neck = ((neck_y + head_radius * 0.45 - fy) / (head_radius * 0.30)).clamp(0.0, 1.0);
+                let u_radial =
+                    ((head_radius * 1.65 - dist_head) / (head_radius * 0.35)).clamp(0.0, 1.0);
+                let u_neck =
+                    ((neck_y + head_radius * 0.45 - fy) / (head_radius * 0.30)).clamp(0.0, 1.0);
                 let s_radial = u_radial * u_radial * (3.0 - 2.0 * u_radial);
                 let s_neck = u_neck * u_neck * (3.0 - 2.0 * u_neck);
                 head_w = s_radial.min(s_neck);
@@ -281,7 +286,8 @@ pub fn apply_5zone_secondary_motion(
                 // Zone 3: Shoulder pendulums (smoothly weighted radially from neck center)
                 let dx_center = (fx - neck_x).abs();
                 if dx_center > head_radius * 0.55 {
-                    let s_shld = ((dx_center - head_radius * 0.55) / (head_radius * 0.35)).clamp(0.0, 1.0);
+                    let s_shld =
+                        ((dx_center - head_radius * 0.55) / (head_radius * 0.35)).clamp(0.0, 1.0);
                     let shld_blend = s_shld * s_shld * (3.0 - 2.0 * s_shld);
                     let sign = if fx < neck_x { -1.0 } else { 1.0 };
                     body_disp_x = -sin_shld * local_lift * sign * shld_blend;
@@ -343,7 +349,9 @@ pub fn transform_skeleton_pose(
 
     let breath_lift = phase.sin() * spec.breath_amp_px;
     let head_rot_rad = (phase + 0.3).sin() * (spec.head_nod_deg * std::f32::consts::PI / 180.0);
-    let (neck_x, neck_y) = base.joint_xy(2).unwrap_or((base.width as f32 * 0.5, base.height as f32 * 0.3));
+    let (neck_x, neck_y) = base
+        .joint_xy(2)
+        .unwrap_or((base.width as f32 * 0.5, base.height as f32 * 0.3));
 
     let cos_head = head_rot_rad.cos();
     let sin_head = head_rot_rad.sin();
@@ -548,7 +556,8 @@ mod tests {
             ..Default::default()
         };
 
-        let deformed = apply_5zone_secondary_motion(&rgba, w as u32, h as u32, &skel, 0.5, &spec).unwrap();
+        let deformed =
+            apply_5zone_secondary_motion(&rgba, w as u32, h as u32, &skel, 0.5, &spec).unwrap();
         assert_eq!(deformed.len(), w * h * 4);
     }
 
@@ -569,7 +578,8 @@ mod tests {
         }
         let skel = synthesize_default_skeleton(w as u32, h as u32);
         let spec = FluidHarmonicMotionSpec::default();
-        let deformed = apply_5zone_secondary_motion(&rgba, w as u32, h as u32, &skel, 0.75, &spec).unwrap();
+        let deformed =
+            apply_5zone_secondary_motion(&rgba, w as u32, h as u32, &skel, 0.75, &spec).unwrap();
         assert_eq!(deformed.len(), w * h * 4);
         // Planted sole center remains opaque and anchored (no void tear at ankle)
         let (ax, ay) = skel.joint_xy(14).unwrap();

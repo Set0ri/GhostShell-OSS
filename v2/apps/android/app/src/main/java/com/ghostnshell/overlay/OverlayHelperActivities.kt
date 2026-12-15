@@ -4,18 +4,17 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import androidx.lifecycle.lifecycleScope
+import com.ghostnshell.sensory.readChatPhoto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.ghostnshell.NativeEngine
-import java.io.ByteArrayOutputStream
-import java.util.Base64
-import kotlin.math.max
 
 /**
  * Shared in-memory attachment state between `OverlayImagePickerActivity` and `GhostOverlayService`
@@ -55,87 +54,29 @@ class OverlayImagePickerActivity : ComponentActivity() {
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri: Uri? ->
-        if (uri != null) {
-            processPickedImage(uri)
+        lifecycleScope.launch {
+            if (uri != null) processPickedImage(uri)
+            finish()
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
         }
-        finish()
-        @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) return
         runCatching { pickImageLauncher.launch("image/*") }.onFailure { finish() }
     }
 
-    private fun processPickedImage(uri: Uri) {
-        val dm = resources.displayMetrics
-        val handle = NativeEngine.ensureSharedHandle(filesDir, dm.widthPixels, dm.heightPixels, spawnDefaults = false)
-        var displayName = uri.lastPathSegment ?: "photo.jpg"
-        runCatching {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) {
-                    val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx >= 0) displayName = c.getString(idx) ?: displayName
-                }
-            }
+    private suspend fun processPickedImage(uri: Uri) {
+        val photo = withContext(Dispatchers.IO) { readChatPhoto(contentResolver, uri) }
+        if (photo == null) {
+            android.widget.Toast.makeText(this, "Couldn’t open that image.", android.widget.Toast.LENGTH_SHORT).show()
+            return
         }
-        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        runCatching {
-            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, boundsOpts) }
-        }
-        val maxDim = max(boundsOpts.outWidth, boundsOpts.outHeight).coerceAtLeast(1)
-        var sample = 1
-        while (maxDim / sample > 1024) sample *= 2
-        val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val decoded = runCatching {
-            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
-        }.getOrNull() ?: return
-
-        val longest = max(decoded.width, decoded.height).coerceAtLeast(1)
-        val scaled = if (longest > 1024) {
-            val ratio = 1024f / longest.toFloat()
-            Bitmap.createScaledBitmap(
-                decoded,
-                (decoded.width * ratio).toInt().coerceAtLeast(1),
-                (decoded.height * ratio).toInt().coerceAtLeast(1),
-                true,
-            )
-        } else {
-            decoded
-        }
-        val thumbRatio = (120f / max(scaled.width, scaled.height).coerceAtLeast(1)).coerceAtMost(1f)
-        val thumb = Bitmap.createScaledBitmap(
-            scaled,
-            (scaled.width * thumbRatio).toInt().coerceAtLeast(24),
-            (scaled.height * thumbRatio).toInt().coerceAtLeast(24),
-            true,
-        )
-        val jpegOut = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, 75, jpegOut)
-        val jpegBytes = jpegOut.toByteArray()
-        val b64 = Base64.getEncoder().encodeToString(jpegBytes)
-        if (scaled !== decoded) decoded.recycle()
-        if (thumb !== scaled) scaled.recycle()
-
-        OverlayAttachmentState.thumbnailBitmap = thumb
-        OverlayAttachmentState.filename = displayName
-        OverlayAttachmentState.base64Jpeg = b64
-
-        NativeEngine.executeRpcMap(
-            handle,
-            "ui.multimodal",
-            mapOf(
-                "action" to "attach_file",
-                "filename" to displayName,
-                "mime_type" to "image/jpeg",
-                "byte_size" to jpegBytes.size,
-                "preview_base64" to b64,
-            ),
-        )
+        OverlayAttachmentState.thumbnailBitmap = photo.thumbnail
+        OverlayAttachmentState.filename = photo.name
+        OverlayAttachmentState.base64Jpeg = photo.jpeg
         GhostOverlayService.activeInstance?.onOverlayAttachmentReady() ?: run {
             if (GhostOverlayService.isActive) {
                 val svc = Intent(this, GhostOverlayService::class.java).apply {
@@ -172,19 +113,9 @@ class OverlayMediaProjectionActivity : ComponentActivity() {
     ) { res ->
         val data = res.data
         if (res.resultCode == Activity.RESULT_OK && data != null) {
-            val liveSvc = GhostOverlayService.activeInstance
-            if (liveSvc != null) {
-                liveSvc.onMediaProjectionGranted(res.resultCode, data, requestedMode, requestedHz)
-            } else {
-                val upIntent = Intent(this, GhostOverlayService::class.java).apply {
-                    action = GhostOverlayService.ACTION_UPGRADE_MEDIA_PROJECTION
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(upIntent)
-                } else {
-                    startService(upIntent)
-                }
-            }
+            GhostOverlayService.activeInstance?.onMediaProjectionGranted(res.resultCode, data, requestedMode, requestedHz)
+        } else {
+            GhostOverlayService.activeInstance?.finishChatSnapshot(false)
         }
         finish()
         @Suppress("DEPRECATION")
@@ -195,13 +126,13 @@ class OverlayMediaProjectionActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestedMode = intent?.getStringExtra(EXTRA_VISION_MODE) ?: MODE_SNAPSHOT
         requestedHz = intent?.getIntExtra(EXTRA_VISION_HZ, 2)?.coerceIn(1, 5) ?: 2
+        if (savedInstanceState != null) return
         val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
-        val captureIntent = mgr?.createScreenCaptureIntent()
-        if (captureIntent != null) {
-            runCatching { projectionLauncher.launch(captureIntent) }.onFailure { finish() }
-        } else {
-            finish()
-        }
+        runCatching { projectionLauncher.launch(checkNotNull(mgr).createScreenCaptureIntent()) }
+            .onFailure {
+                GhostOverlayService.activeInstance?.finishChatSnapshot(false)
+                finish()
+            }
     }
 
     companion object {
@@ -209,6 +140,7 @@ class OverlayMediaProjectionActivity : ComponentActivity() {
         const val EXTRA_VISION_HZ = "com.ghostnshell.overlay.VISION_HZ"
         const val MODE_SNAPSHOT = "snapshot"
         const val MODE_LIVE = "live"
+        const val MODE_CLIP = "clip"
 
         fun launchFromOverlay(context: Context, mode: String, hz: Int = 2) {
             val intent = Intent(context, OverlayMediaProjectionActivity::class.java).apply {
@@ -217,6 +149,24 @@ class OverlayMediaProjectionActivity : ComponentActivity() {
                 putExtra(EXTRA_VISION_HZ, hz.coerceIn(1, 5))
             }
             runCatching { context.startActivity(intent) }
+                .onFailure { GhostOverlayService.activeInstance?.finishChatSnapshot(false) }
         }
+    }
+}
+
+/** Microphone service promotion requires a visible Activity even for an existing grant. */
+class OverlayMicrophoneActivity : ComponentActivity() {
+    private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            GhostOverlayService.activeInstance?.onMicrophoneGranted()
+        } else {
+            android.widget.Toast.makeText(this, "Allow microphone access in app settings to use voice.", android.widget.Toast.LENGTH_LONG).show()
+        }
+        finish()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) microphone.launch(android.Manifest.permission.RECORD_AUDIO)
     }
 }

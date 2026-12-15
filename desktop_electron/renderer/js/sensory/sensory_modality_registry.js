@@ -90,6 +90,23 @@ function computeDigestChangeRatio(prevDigest, nextDigest) {
   return Number((changed / nextDigest.length).toFixed(2));
 }
 
+function _extractCaptureDataUrl(captureResult) {
+  if (!captureResult) return null;
+  if (typeof captureResult === 'string') return captureResult;
+  if (typeof captureResult === 'object') {
+    if (captureResult.success === false && captureResult.errorCode) {
+      throw new SensoryModalityError(
+        captureResult.errorCode,
+        captureResult.error || `Capture blocked (${captureResult.errorCode})`,
+        captureResult.modalityId || 'screenshot'
+      );
+    }
+    if (typeof captureResult.data === 'string') return captureResult.data;
+    if (typeof captureResult.dataUrl === 'string') return captureResult.dataUrl;
+  }
+  return null;
+}
+
 /**
  * 1. Attachment Modality Provider (Explicit User File / Image / Clip / Text Drop)
  */
@@ -167,7 +184,8 @@ class ScreenshotModalityProvider {
     const maxEdge = this.qualityLevel === _Q.FULL ? 1024 : (this.qualityLevel === _Q.REDUCED ? 640 : 384);
     let rawDataUrl = null;
     if (this._captureFn) {
-      rawDataUrl = await this._captureFn({ modalityId: this.id, maxEdge, userInitiated: Boolean(options.userInitiated) });
+      const capRes = await this._captureFn({ modalityId: this.id, maxEdge, userInitiated: Boolean(options.userInitiated) });
+      rawDataUrl = _extractCaptureDataUrl(capRes);
     }
 
     const digest = computeStringDigest(rawDataUrl || '');
@@ -228,14 +246,15 @@ class VideoClipModalityProvider {
   }
 
   async sampleKeyframe(options = {}) {
-    if (this.qualityLevel === _Q.SHED) {
+    if (this.qualityLevel === _Q.SHED && !options.userInitiated) {
       throw new SensoryModalityError('BUDGET_SHED', 'Video modality is shed by Resource Governor', this.id);
     }
 
     const maxEdge = this.qualityLevel === _Q.FULL ? 512 : 384;
-    const capturedUrl = this._captureFn
+    const capRes = this._captureFn
       ? await this._captureFn({ modalityId: this.id, maxEdge, userInitiated: Boolean(options.userInitiated) })
       : null;
+    const capturedUrl = _extractCaptureDataUrl(capRes);
     const rawDataUrl = capturedUrl || options.mockFrameDataUrl || null;
 
     if (!rawDataUrl) {
@@ -254,6 +273,7 @@ class VideoClipModalityProvider {
       delta
     };
 
+    if (options.clipOnly) return frameEntry;
     this._frames.push(frameEntry);
     const cutoff = now - this.windowDurationMs;
     const cap = this.qualityLevel === _Q.FULL ? this.maxFrames : Math.max(4, Math.floor(this.maxFrames / 2));
@@ -265,8 +285,9 @@ class VideoClipModalityProvider {
   }
 
   async capture(options = {}) {
-    await this.sampleKeyframe(options);
-    if (this._frames.length === 0) {
+    const sample = await this.sampleKeyframe(options);
+    if (options.clipOnly) return sample;
+    if (!sample || this._frames.length === 0) {
       return {
         modalityId: this.id,
         kind: 'video_clip',
@@ -409,9 +430,10 @@ class LiveShareModalityProvider {
       throw new SensoryModalityError('BUDGET_SHED', 'LiveShare stream is temporarily shed by Resource Governor', this.id);
     }
     const maxEdge = this.qualityLevel === _Q.FULL ? 768 : 512;
-    const rawDataUrl = this._captureFn
-      ? await this._captureFn({ modalityId: this.id, maxEdge, roiFocus: options.roiFocus || null })
-      : (options.mockFrameDataUrl || null);
+    const capRes = this._captureFn
+      ? await this._captureFn({ modalityId: this.id, maxEdge, userInitiated: Boolean(options.userInitiated), roiFocus: options.roiFocus || null })
+      : null;
+    const rawDataUrl = _extractCaptureDataUrl(capRes) || options.mockFrameDataUrl || null;
 
     const digest = computeStringDigest(rawDataUrl || '');
     const changeRatio = rawDataUrl ? computeDigestChangeRatio(this._lastDigest, digest) : 0;
@@ -685,10 +707,53 @@ class SensoryModalityRegistry {
     }
 
     const percept = await provider.capture(options);
+    if (options.clipOnly) return percept;
     if (percept && this.worldBlackboard && !percept.skippedStatic) {
       this.worldBlackboard.recordModalityPercept(modalityId, percept);
     }
     return percept;
+  }
+
+  // Both chat surfaces accept four keyframes. Keep explicit recordings separate
+  // from the rolling buffer and leave background observation settings untouched.
+  async recordChatClip(durationMs, signal, onStarted) {
+    signal.throwIfAborted();
+    const access = this.permissionGate?.evaluateAccess('video', { userInitiated: true });
+    if (access && !access.allowed) throw new SensoryModalityError(access.code, access.message, 'video');
+    if (globalThis.window?.ghostShellApi?.platform === 'win32' &&
+        !window.confirm(`Capture four screen snapshots over ${durationMs / 1000} seconds for review in your draft?`)) {
+      throw new Error('Screen clip cancelled.');
+    }
+    const frames = [];
+    let start;
+    for (let i = 0; i < 4; i++) {
+      signal.throwIfAborted();
+      if (i) {
+        await new Promise(resolve => {
+          const finish = () => {
+            clearTimeout(timer);
+            signal.removeEventListener('abort', finish);
+            resolve();
+          };
+          const timer = setTimeout(finish, Math.max(0, start + durationMs * i / 3 - performance.now()));
+          signal.addEventListener('abort', finish, { once: true });
+        });
+        signal.throwIfAborted();
+      }
+      const sample = await this.capture('video', { userInitiated: true, clipOnly: true });
+      signal.throwIfAborted();
+      if (!sample?.dataUrl) throw new Error('Could not record this clip. Check screen recording access.');
+      if (i === 0) {
+        // The OS picker may still be open before this first successful frame.
+        start = performance.now();
+        onStarted?.();
+      }
+      frames.push(sample);
+    }
+    return {
+      kind: 'video_clip_attachment', sourceModality: 'video', frames,
+      frameCount: frames.length, durationMs, previewDataUrl: frames.at(-1).dataUrl
+    };
   }
 
   /**

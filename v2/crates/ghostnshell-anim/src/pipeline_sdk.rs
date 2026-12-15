@@ -1,5 +1,3 @@
-#![allow(clippy::chunks_exact_to_as_chunks)]
-
 use serde::{Deserialize, Serialize};
 
 /// Bounding box of content inside an image or sprite cel.

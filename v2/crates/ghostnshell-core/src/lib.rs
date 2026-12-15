@@ -244,7 +244,10 @@ mod tests {
         integrator.step_fixed(&mut jump, 0.016, &bounds);
         assert_eq!(jump.x, bounds.min_x);
         assert!(jump.vx > 0.0);
-        assert!(!jump.is_facing_left(), "Wall bounce should flip facing_left");
+        assert!(
+            !jump.is_facing_left(),
+            "Wall bounce should flip facing_left"
+        );
 
         // 3. Balloon always clears lingering climbing flag
         let mut balloon = CompanionStateSnapshot::new(3, 500.0, 100.0, 1000, 600);
@@ -280,7 +283,11 @@ mod tests {
         let r30 = run_decay(3, 0.10 / 3.0);
         let r60 = run_decay(6, 0.10 / 6.0);
         let r120 = run_decay(12, 0.10 / 12.0);
-        assert!(r30 > 0.01 && r30 < 0.10, "Unexpected decayed rotation: {}", r30);
+        assert!(
+            r30 > 0.01 && r30 < 0.10,
+            "Unexpected decayed rotation: {}",
+            r30
+        );
         assert!((r30 - r60).abs() < 1e-4, "30Hz={} vs 60Hz={}", r30, r60);
         assert!((r60 - r120).abs() < 1e-4, "60Hz={} vs 120Hz={}", r60, r120);
     }

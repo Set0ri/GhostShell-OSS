@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CharacterAssets
+import com.ghostnshell.mobile.trackDock
+import com.ghostnshell.mobile.rememberDockState
+import com.ghostnshell.mobile.PhoneControl
 import android.util.Log
 import android.app.ActivityManager
 import android.content.Context
@@ -58,6 +62,10 @@ import com.example.tinyavatar.TinyAvatarBehaviorEngine
 import com.example.ui.components.CompanionActionRegistry
 import com.example.ui.components.CompanionPreviewAction
 import com.example.ui.components.CompanionShell
+import com.ghostnshell.mobile.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.graphics.asImageBitmap
 import com.example.ui.components.AvatarSprite
 import com.example.ui.components.AvatarState
 import com.example.ui.components.HD2DBackgroundEngine
@@ -479,6 +487,7 @@ fun DashboardScreen(
 
     // Current active panel: "HOME", "CHAT", "LABS", "SETTINGS"
     var activePanel by remember { mutableStateOf(initialPanel) }
+    var shellsHomeTap by remember { mutableStateOf(0) }
 
     var activeDialogue by remember(profile.selectedShellId) {
         mutableStateOf(getCharacterReadyToDeployMessage(profile.selectedShellId))
@@ -806,7 +815,7 @@ fun DashboardScreen(
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFF6200EE)
                                 ),
-                                shape = RoundedCornerShape(14.dp)
+                                shape = PhoneControl.button
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -832,7 +841,7 @@ fun DashboardScreen(
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFF2C2442)
                                     ),
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = PhoneControl.button
                                 ) {
                                     Text("Copy Only", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFD0BCFF))
                                 }
@@ -848,7 +857,7 @@ fun DashboardScreen(
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFF231D33)
                                     ),
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = PhoneControl.button
                                 ) {
                                     Text("Clear Only", fontSize = 11.sp, color = Color(0xFFA0A0AB))
                                 }
@@ -904,18 +913,43 @@ fun DashboardScreen(
                 activePanel = "CHARCARD"
             }
 
-            Box(
+            fun deployFromCollection(shellId: String) {
+                val chosen = com.example.ui.components.CompanionShellRegistry.find(shellId)
+                coroutineScope.launch {
+                    val p = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
+                    p.edit().putString("selected_shell_id", chosen.id).apply()
+                    repository.updateProfile(profile.copy(selectedShellId = chosen.id, name = chosen.name))
+                    if (!isTinyAvatarRunning) {
+                        toggleDeployRecall()
+                    }
+                }
+            }
+
+            var stageControls by remember { mutableStateOf(false) }
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .blur(deployBlurRadius.value.dp)
                     .statusBarsPadding()
                     .navigationBarsPadding()
+                    .imePadding()
             ) {
-                Row(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    // Left Navigation Rail (Closed by default)
-                    GhostShellLeftRail(
+                val phone = maxWidth < 600.dp
+                val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                val phoneBg = if (activeTheme == CompanionTheme.GOOGLE_LIGHT) Color(0xFFF5F7FC) else Color(0xFF0B0F19)
+                val phoneAccent = if (activeTheme == CompanionTheme.GOOGLE_LIGHT) Color(0xFF066B61) else Color(0xFF7EE3CE)
+                androidx.activity.compose.BackHandler(enabled = phone && (activePanel != "HOME" || stageControls)) {
+                    when (activePanel) {
+                        "CHARCARD" -> activePanel = charCardReturnPanel
+                        "PROFILE" -> activePanel = "SETTINGS"
+                        "HOME" -> stageControls = false
+                        else -> { stageControls = false; activePanel = "HOME" }
+                    }
+                }
+                val dock = rememberDockState(activePanel, keyboard || !phone)
+                Column(Modifier.fillMaxSize().then(if (phone) Modifier.trackDock(dock) else Modifier)) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    if (!phone) GhostShellLeftRail(
                         activePanel = activePanel,
                         isCollapsed = isRailCollapsed,
                         onToggleCollapsed = {
@@ -942,6 +976,10 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (phone) {
+                                CircleAction(Icons.Rounded.ArrowBack, "Back to stage", activeTheme.panelTextPrimary) { stageControls = false }
+                                Spacer(Modifier.weight(1f))
+                            }
                             GhostShellTopRightAppearanceTray(
                                 theme = activeTheme,
                                 profile = profile,
@@ -981,7 +1019,7 @@ fun DashboardScreen(
                     }
 
                     val density = LocalDensity.current
-                    val maxHeaderPx = with(density) { 44.dp.toPx() }
+                    val maxHeaderPx = with(density) { 62.dp.toPx() }
                     var headerScrollOffsetPx by remember(activePanel) { mutableFloatStateOf(0f) }
                     val scrollAwayHeaderConnection = remember(activePanel, maxHeaderPx) {
                         object : NestedScrollConnection {
@@ -1016,9 +1054,9 @@ fun DashboardScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .nestedScroll(scrollAwayHeaderConnection)
+                            .then(if (phone) Modifier.background(phoneBg) else Modifier.nestedScroll(scrollAwayHeaderConnection))
                     ) {
-                        if (activePanel != "HOME" && activePanel != "SHELLDEX") {
+                        if (!phone && activePanel != "HOME" && activePanel != "SHELLDEX") {
                             val visibleHeaderHeightDp = with(density) {
                                 (maxHeaderPx + headerScrollOffsetPx).coerceAtLeast(0f).toDp()
                             }
@@ -1048,7 +1086,7 @@ fun DashboardScreen(
                                 },
                                 label = "active_panel_content"
                             ) { panel ->
-                            when (panel) {
+                            when (if (phone && panel == "SHELLDEX") "HOME" else panel) {
                                 "SETTINGS" -> {
                                     val settingsState = SettingsPageUiState(
                                         profile = profile,
@@ -1249,19 +1287,9 @@ fun DashboardScreen(
                                         allShells = shelldexShells,
                                         selectedShellId = profile.selectedShellId,
                                         isDeployed = isTinyAvatarRunning,
-                                        onSelectAndDeployShell = { shellId ->
-                                            val chosen = com.example.ui.components.CompanionShellRegistry.find(shellId)
-                                            coroutineScope.launch {
-                                                val p = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
-                                                p.edit().putString("selected_shell_id", chosen.id).apply()
-                                                repository.updateProfile(profile.copy(selectedShellId = chosen.id, name = chosen.name))
-                                                if (!isTinyAvatarRunning) {
-                                                    toggleDeployRecall()
-                                                }
-                                            }
-                                        },
+                                        onSelectAndDeployShell = ::deployFromCollection, onRecall = toggleDeployRecall,
                                         onOpenCharacterCard = { shellId -> openInlineCharacterCard(shellId) },
-                                        onOpenBuildStudio = { activePanel = "HOME" },
+                                        onOpenBuildStudio = { stageControls = true; activePanel = "HOME" },
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
@@ -1281,16 +1309,58 @@ fun DashboardScreen(
                                         CharacterCardPrefsStore.getCard(context, currentShellObj)
                                     }
 
-                                    fun rotateShellSelection(direction: Int) {
+                                    fun nearbyShell(direction: Int): String {
+                                        if (allShellsList.size < 2) return currentShellObj.id
                                         val currentIdx = allShellsList.indexOfFirst { it.id == profile.selectedShellId }.coerceAtLeast(0)
                                         val nextIdx = (currentIdx + direction + allShellsList.size) % allShellsList.size
-                                        val targetShell = allShellsList[nextIdx]
+                                        return allShellsList[nextIdx].id
+                                    }
+
+                                    fun rotateShellSelection(direction: Int) {
+                                        if (allShellsList.size < 2) return
+                                        val targetShell = com.example.ui.components.CompanionShellRegistry.find(nearbyShell(direction))
                                         coroutineScope.launch {
                                             val p = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
                                             p.edit().putString("selected_shell_id", targetShell.id).apply()
                                             repository.updateProfile(profile.copy(selectedShellId = targetShell.id, name = targetShell.name))
                                         }
                                         activeDialogue = getCharacterReadyToDeployMessage(targetShell.id)
+                                    }
+
+                                    if (phone && !stageControls) {
+                                        ShelldexScreen(
+                                            theme = activeTheme, allShells = allShellsList,
+                                            selectedShellId = profile.selectedShellId, isDeployed = isTinyAvatarRunning,
+                                            onSelectAndDeployShell = ::deployFromCollection, onRecall = toggleDeployRecall,
+                                            onOpenCharacterCard = ::openInlineCharacterCard,
+                                            onOpenBuildStudio = { stageControls = true; activePanel = "HOME" },
+                                            openCollection = panel == "SHELLDEX", homeTap = shellsHomeTap,
+                                            pedestal = { scrollPx, islands ->
+                                                ShellLanding(
+                                                    currentShellObj.id, currentShellObj.name.substringBefore(" ("),
+                                                    currentShellObj.name.substringAfter(" (", "Companion").removeSuffix(")"),
+                                                    isTinyAvatarRunning, phoneBg, activeTheme.panelTextPrimary, phoneAccent, activeTheme.chrome,
+                                                    toggleDeployRecall, ::rotateShellSelection, { stageControls = true },
+                                                    onIslands = islands,
+                                                    scrollPx = scrollPx, previousId = nearbyShell(-1), nextId = nearbyShell(1),
+                                                    shellCount = if (isMultiShellEnabled && secondaryShellId != profile.selectedShellId) 2 else 1,
+                                                ) { id, modifier ->
+                                                    val shell = com.example.ui.components.CompanionShellRegistry.find(id)
+                                                    val image = remember(id) {
+                                                        shell.assetDirectory?.let { dir ->
+                                                            runCatching {
+                                                                CharacterAssets.open(context.assets, "characters/${CharacterAssets.directory(dir)}/preview.png").use {
+                                                                    android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap()
+                                                                }
+                                                            }.getOrNull()
+                                                        }
+                                                    }
+                                                    if (image != null) androidx.compose.foundation.Image(image, null, modifier)
+                                                    else AvatarSprite(AvatarState.IDLE, modifier, shell.name, id)
+                                                }
+                                            },
+                                        )
+                                        return@AnimatedContent
                                     }
 
                                     Column(
@@ -1653,7 +1723,7 @@ fun DashboardScreen(
                                                         fontSize = 15.sp,
                                                     )
                                                     Text(
-                                                        text = "Minimal Pokédex & Onboarding Floating Islands",
+                                                        text = "Shells and islands",
                                                         color = Color(0xFF94A3B8),
                                                         fontSize = 11.5.sp,
                                                         maxLines = 1,
@@ -1923,7 +1993,7 @@ fun DashboardScreen(
                                                                 "chopper_shimeji" -> "Chopper"
                                                                 "sora_shimeji" -> "Sora"
                                                                 "cyra_shimeji" -> "Cyra"
-                                                                "viper_shimeji" -> "Viper"
+                                                                "viper_shimeji" -> "Hina"
                                                                 "hinata_shimeji" -> "Hinata"
                                                                 "menhera_chan" -> "Kurumi"
                                                                 "zoro_shimeji" -> "Zoro"
@@ -2219,7 +2289,22 @@ fun DashboardScreen(
                     }
                     }
                 }
-            }
+                }
+                if (phone && !keyboard) {
+                    val panels = listOf("HOME", "CHAT", "LABS", "SETTINGS")
+                    val destination = when (val panel = if (activePanel == "CHARCARD") charCardReturnPanel else activePanel) {
+                        "SHELLDEX" -> "HOME"
+                        "PROFILE" -> "SETTINGS"
+                        else -> panel
+                    }
+                    PhoneDock(dock, panels.indexOf(destination),
+                        phoneBg, activeTheme.chrome) {
+                        stageControls = false
+                        if (it == 0 && activePanel == "HOME") shellsHomeTap++
+                        activePanel = panels[it]
+                    }
+                }
+                }
             }
 
             com.example.ui.components.DeveloperOverlayHUD(
@@ -2258,7 +2343,7 @@ fun DashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Text(
-                                text = "Screen Overlay Permission",
+                                text = "Take your shell with you",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = activeTheme.panelTextPrimary,
@@ -2268,7 +2353,7 @@ fun DashboardScreen(
                             MinimalTutorialAnimatedSvg(theme = activeTheme)
 
                             Text(
-                                text = "Deploying to shell requires permission to display over other apps so your companion can interact with you anywhere on your phone—walking on walls, climbing ceilings, and keeping you company!",
+                                text = "Allow GhostShell to display over other apps. Your shell can join you on the home screen, too. Tap it for tools or drag it to move.",
                                 fontSize = 13.sp,
                                 color = activeTheme.panelTextSecondary,
                                 textAlign = TextAlign.Center,
@@ -2302,13 +2387,13 @@ fun DashboardScreen(
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = activeTheme.accentColor
                                     ),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(48.dp)
                                 ) {
                                     Text(
-                                        text = "Grant & Deploy",
+                                        text = if (isOverlayGranted) "Deploy" else "Allow access",
                                         color = Color.White,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 13.sp,

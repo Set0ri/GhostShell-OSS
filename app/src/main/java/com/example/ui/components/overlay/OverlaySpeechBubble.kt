@@ -1,5 +1,6 @@
 package com.example.ui.components.overlay
 
+import com.ghostnshell.mobile.PhoneControl
 import android.graphics.Bitmap
 import android.view.MotionEvent
 import androidx.compose.animation.AnimatedVisibility
@@ -184,7 +185,7 @@ fun OverlaySpeechBubble(
     val showReplyPill = onReply != null && !isPairedWithTalk && !isThinking
     val showBeak = !isPairedWithTalk
     val maxBubbleWidth = if (isPairedWithTalk) OverlayGeometry.TalkPanelWidth else OverlayGeometry.SpeechBubbleWidth
-    val cardShape = RoundedCornerShape(17.dp)
+    val cardShape = RoundedCornerShape(PhoneControl.BUBBLE_RADIUS.dp)
 
     // Bottom clearance inside measured bounds so both the 8.dp beak and -9.dp Reply pill overhang never clip!
     val bottomOverhangSpaceDp = when {
@@ -315,6 +316,7 @@ fun OverlaySpeechBubble(
                 ) {
                     CompanionVectorIcon(
                         name = "close",
+                        interactionSource = closeInteraction,
                         color = theme.panelTextSecondary.copy(alpha = 0.82f),
                         size = 10.5.dp
                     )
@@ -343,11 +345,7 @@ fun OverlaySpeechBubble(
             // Bottom-Right Leftward-Expanding Reply Pill (`end: 6.dp, bottom: -9.dp` overhang, `23.dp` height)
             if (showReplyPill && onReply != null) {
                 val expandReplyLabel = isReplyHovered || isReplyPressed
-                val replyPillBg = when (theme) {
-                    CompanionTheme.GOOGLE_LIGHT -> Color(0xF2FFFFFF)
-                    CompanionTheme.GOOGLE_DARK -> Color(0xEE1E2332)
-                    CompanionTheme.NEON_COSMOS -> Color(0xEE221B3D)
-                }
+                val replyPillBg = theme.chrome.elevated
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
@@ -390,7 +388,7 @@ fun OverlaySpeechBubble(
                                 text = "Reply...",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = theme.accentColor,
+                                color = theme.chrome.selectedText,
                                 maxLines = 1
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -398,7 +396,8 @@ fun OverlaySpeechBubble(
                     }
                     CompanionVectorIcon(
                         name = "reply",
-                        color = theme.accentColor,
+                        interactionSource = replyInteraction,
+                        color = theme.chrome.selectedText,
                         size = 12.dp
                     )
                 }

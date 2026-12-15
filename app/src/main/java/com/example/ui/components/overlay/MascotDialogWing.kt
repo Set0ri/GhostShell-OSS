@@ -176,7 +176,7 @@ fun MascotDialogWing(
                     onCloseClicked = { callbacks.onChatIconClick() },
                     theme = theme,
                     characterName = state.characterName,
-                    isVoiceListening = state.isVoiceListening,
+                    isVoiceListening = state.isVoiceCapturing,
                     replyContextAuthor = state.characterName,
                     replyContextText = state.replyContextText,
                     onClearReplyContext = { callbacks.onClearReplyContext() }

@@ -17,12 +17,11 @@ function _chatIcon(name, size = 15, extraClass = '') {
   if (_ChatHudIcons && typeof _ChatHudIcons.renderHudIcon === 'function') {
     return _ChatHudIcons.renderHudIcon(name, size, extraClass);
   }
-  return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>`;
+  return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="status"><circle cx="12" cy="12" r="8"/></svg>`;
 }
 
-const CHAT_PENCIL_SVG = `<svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.085 6.5l5.415 5.415l-8.793 8.792a1 1 0 0 1 -.707 .293h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 .293 -.707zm5.406 -2.698a3.828 3.828 0 0 1 1.716 6.405l-.292 .293l-5.415 -5.415l.293 -.292a3.83 3.83 0 0 1 3.698 -.991"/></svg>`;
-const CHAT_REFRESH_SVG = `<svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4.755 10.059a7.5 7.5 0 0 1 12.548-3.364l1.903 1.903h-3.183a.75.75 0 1 0 0 1.5h4.992a.75.75 0 0 0 .75-.75V4.356a.75.75 0 0 0-1.5 0v3.18l-1.9-1.9A9 9 0 0 0 3.306 9.67a.75.75 0 1 0 1.45.388Zm15.408 3.352a.75.75 0 0 0-.919.53 7.5 7.5 0 0 1-12.548 3.364l-1.902-1.903h3.183a.75.75 0 0 0 0-1.5H2.984a.75.75 0 0 0-.75.75v4.992a.75.75 0 0 0 1.5 0v-3.18l1.9 1.9a9 9 0 0 0 15.059-4.035.75.75 0 0 0-.53-.918Z" clip-rule="evenodd"/></svg>`;
-const CHAT_COPY_SVG = `<svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.926 7.074a3.67 3.67 0 0 1 1.074 2.593v8.666a3.667 3.667 0 0 1 -3.667 3.667h-8.666a3.667 3.667 0 0 1 -3.667 -3.667v-8.666q 0 -.053 .005 -.102a3.66 3.66 0 0 1 3.662 -3.565h8.666c.973 0 1.905 .386 2.593 1.074"/><path d="M17.374 3.514a1 1 0 1 1 -1.748 .972c-.221 -.398 -.342 -.486 -.626 -.486h-10c-.548 0 -1 .452 -1 1v9.998c0 .36 .194 .692 .507 .87a1 1 0 1 1 -.99 1.738a3 3 0 0 1 -1.517 -2.606v-10c0 -1.652 1.348 -3 3 -3h10c1.094 0 1.828 .533 2.374 1.514"/></svg>`;
+const CHAT_PENCIL_SVG = `<svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="pencil"><path d="M12.085 6.5l5.415 5.415l-8.793 8.792a1 1 0 0 1 -.707 .293h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 .293 -.707zm5.406 -2.698a3.828 3.828 0 0 1 1.716 6.405l-.292 .293l-5.415 -5.415l.293 -.292a3.83 3.83 0 0 1 3.698 -.991"/></svg>`;
+const CHAT_COPY_SVG = `<svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="copy"><path d="M20.926 7.074a3.67 3.67 0 0 1 1.074 2.593v8.666a3.667 3.667 0 0 1 -3.667 3.667h-8.666a3.667 3.667 0 0 1 -3.667 -3.667v-8.666q 0 -.053 .005 -.102a3.66 3.66 0 0 1 3.662 -3.565h8.666c.973 0 1.905 .386 2.593 1.074"/><path d="M17.374 3.514a1 1 0 1 1 -1.748 .972c-.221 -.398 -.342 -.486 -.626 -.486h-10c-.548 0 -1 .452 -1 1v9.998c0 .36 .194 .692 .507 .87a1 1 0 1 1 -.99 1.738a3 3 0 0 1 -1.517 -2.606v-10c0 -1.652 1.348 -3 3 -3h10c1.094 0 1.828 .533 2.374 1.514"/></svg>`;
 
 class ChatComponent {
   constructor(app) {
@@ -30,14 +29,21 @@ class ChatComponent {
     this.container = (typeof document !== 'undefined') ? document.getElementById('chatContainer') : null;
     this.messages = [];
     this.visionAttached = false;
-    this.isListening = false;
     this.isGenerating = false;
     this.streamTimer = null;
     this.attachedThumbnail = null;
     this.attachedClip = null;
-    this.activeModel = 'gemini-3.8-flash-high';
-    this.activeModelName = 'Gemini 3.8 Flash';
-    this.activeModelTier = 'High';
+    this.models = [
+      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
+      { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
+      { id: 'Claude Sonnet 4.6', name: 'Claude Sonnet 4.6', tier: 'OpenRouter' },
+      { id: 'local-companion', name: 'Local Heuristic', tier: 'On-Device' }
+    ];
+    this.activeModel = this.models[0].id;
+    this.activeModelName = this.models[0].name;
+    this.activeModelTier = '';
+    this.pendingRequest = null;
+    this.attachmentVersion = 0;
     this.modelMenuOpen = false;
     this.plusMenuOpen = false;
   }
@@ -77,6 +83,7 @@ class ChatComponent {
   render() {
     if (!this.container) return;
     const curShell = this.app ? this.app.getCurrentShell() : { id: 'luffy_shimeji', name: 'Luffy', quote: 'Ready!' };
+    this.shellId = curShell.id;
     const meta = this._getCardAndProfile(curShell);
     const basePath = (typeof getShellAssetBasePath === 'function' && curShell && curShell.assetDir)
       ? getShellAssetBasePath(curShell)
@@ -87,14 +94,14 @@ class ChatComponent {
       this.messages.push({
         sender: meta.displayName,
         text: meta.greeting,
+        greeting: true,
         isUser: false,
         avatar: spriteSrc,
         time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
       });
     }
 
-    const hasUserTurns = this.messages.some(m => m.isUser);
-
+    this.modelMenuOpen = this.plusMenuOpen = false;
     this.container.innerHTML = `
       <div class="chat-header-row" id="chatHeaderRow">
         <div class="chat-persona-pill">
@@ -112,26 +119,30 @@ class ChatComponent {
             ${CHAT_PENCIL_SVG}
             <span>Character Card</span>
           </button>
-          <button type="button" class="ghost-pill-btn icon-only" id="btnChatNewThread" title="Reset conversation">
-            ${CHAT_REFRESH_SVG}
+          <button type="button" class="ghost-pill-btn" id="btnChatNewThread" title="New conversation" aria-label="New conversation">
+            ${_chatIcon("plus", 16)} <span>New chat</span>
           </button>
         </div>
       </div>
 
-      <div class="chat-messages-log" id="chatMessagesLog"></div>
+      <div class="chat-conversation">
+        <div class="chat-messages-log" role="log" aria-label="Conversation" id="chatMessagesLog"></div>
+        <button type="button" id="chatJumpLatest" hidden>${_chatIcon('chevronDown', 15)} Latest</button>
+      </div>
+      <div class="chat-request-state" id="chatRequestState" role="status" hidden>${_chatIcon('waveform', 16)} <span></span></div>
 
-      <div class="chat-prompt-chips" id="chatPromptChipsRow" style="${hasUserTurns ? 'display: none;' : 'display: flex;'}">
+      <div class="chat-prompt-chips" id="chatPromptChipsRow">
         <button type="button" class="prompt-chip accent" id="btnVisionScan">
-          <span>Scan workspace</span>
+          ${_chatIcon('visionScan', 19)} <span>Scan workspace</span>
         </button>
         <button type="button" class="prompt-chip" data-prompt="What are we tackling first today?">
-          What are we tackling first?
+          ${_chatIcon('dashboard', 19)} <span>Plan my day</span>
         </button>
         <button type="button" class="prompt-chip" data-prompt="What special moves can you do?">
-          Special moves
+          ${_chatIcon('sparkles', 19)} <span>Special moves</span>
         </button>
         <button type="button" class="prompt-chip" data-prompt="Keep me focused for the next 25 minutes.">
-          25m focus sprint
+          ${_chatIcon('zap', 19)} <span>Focus for 25 min</span>
         </button>
       </div>
 
@@ -154,6 +165,7 @@ class ChatComponent {
             <textarea
               class="input-card-textarea auto-grow-textarea"
               id="chatInput"
+              aria-label="Message" aria-controls="chatAutocompletePopup" aria-autocomplete="list"
               placeholder="Ask anything, @ to mention, / for actions"
               rows="1"
             ></textarea>
@@ -161,95 +173,70 @@ class ChatComponent {
 
           <div class="input-card-toolbar">
             <div class="toolbar-left-group">
-              <button type="button" class="btn-action-plus" id="btnChatPlus" title="Add attachment or command">
-                <svg class="hud-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <button type="button" class="btn-action-plus" id="btnChatPlus" aria-expanded="false" aria-controls="plusActionsMenu" title="Add attachment or command">
+                <svg class="hud-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" data-shell-icon="plus">
                   <path fill-rule="evenodd" d="M12 3.75a.75.75 0 0 1 .75.75v6.75h6.75a.75.75 0 0 1 0 1.5h-6.75v6.75a.75.75 0 0 1-1.5 0v-6.75H4.5a.75.75 0 0 1 0-1.5h6.75V4.5a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd"/>
                 </svg>
               </button>
 
               <div class="plus-actions-menu" id="plusActionsMenu" style="display: none;">
-                <div class="action-menu-item" data-action="vision">
+                <button type="button" class="action-menu-item" data-action="vision">
                   <span class="menu-item-icon">${_chatIcon('vision', 15)}</span>
                   <span class="menu-item-label">Screen Snapshot</span>
-                </div>
-                <div class="action-menu-item" data-action="video_clip">
+                </button>
+                <button type="button" class="action-menu-item" data-action="video_clip">
                   <span class="menu-item-icon">${_chatIcon('film', 15)}</span>
-                  <span class="menu-item-label">Attach Recent Video Clip (4s)</span>
-                </div>
-                <div class="action-menu-item" data-action="file">
+                  <span class="menu-item-label">Record Screen Clip (4s)</span>
+                </button>
+                <button type="button" class="action-menu-item" data-action="file">
                   <span class="menu-item-icon">${_chatIcon('photo', 15)}</span>
                   <span class="menu-item-label">Attach Image</span>
-                </div>
-                <div class="action-menu-item" data-action="mention">
+                </button>
+                <button type="button" class="action-menu-item" data-action="mention">
                   <span class="menu-item-icon">${_chatIcon('atSymbol', 15)}</span>
                   <span class="menu-item-label">Mention Shell</span>
-                </div>
-                <div class="action-menu-item" data-action="actions">
+                </button>
+                <button type="button" class="action-menu-item" data-action="actions">
                   <span class="menu-item-icon">${_chatIcon('commandLine', 15)}</span>
                   <span class="menu-item-label">Quick Actions</span>
-                </div>
+                </button>
               </div>
 
               <div class="model-selector-container" id="modelSelectorContainer">
-                <button type="button" class="btn-model-selector" id="btnModelSelector" title="Select AI Model">
+                <button type="button" class="btn-model-selector" id="btnModelSelector" aria-expanded="false" aria-controls="modelDropdownMenu" title="Select AI Model">
                   <span class="model-name" id="currentModelName">${this.activeModelName}</span>
-                  ${this.activeModelTier ? `<span class="model-tier" id="currentModelTier">${this.activeModelTier}</span>` : ''}
-                  <svg class="model-chevron hud-svg-icon" id="modelChevron" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
+                  <span class="model-tier" id="currentModelTier">${this.activeModelTier}</span>
+                  <svg class="model-chevron hud-svg-icon" id="modelChevron" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true" data-shell-icon="chevronDown">
                     <path fill-rule="evenodd" d="M12.53 16.28a.75.75 0 0 1-1.06 0l-7.5-7.5a.75.75 0 0 1 1.06-1.06L12 14.69l6.97-6.97a.75.75 0 1 1 1.06 1.06l-7.5 7.5Z" clip-rule="evenodd"/>
                   </svg>
                 </button>
 
                 <div class="model-dropdown-menu" id="modelDropdownMenu" style="display: none;">
-                  <div class="model-dropdown-item ${this.activeModel === 'gemini-3.8-flash-high' ? 'active' : ''}" data-model="gemini-3.8-flash-high" data-name="Gemini 3.8 Flash" data-tier="High">
-                    <div class="model-item-info">
-                      <span class="model-item-title">Gemini 3.8 Flash</span>
-                      <span class="model-item-badge">High</span>
-                    </div>
-                    <span class="model-item-check">${this.activeModel === 'gemini-3.8-flash-high' ? _chatIcon('check', 12) : ''}</span>
-                  </div>
-                  <div class="model-dropdown-item ${this.activeModel === 'gemini-3.8-flash' ? 'active' : ''}" data-model="gemini-3.8-flash" data-name="Gemini 3.8 Flash" data-tier="">
-                    <div class="model-item-info">
-                      <span class="model-item-title">Gemini 3.8 Flash</span>
-                    </div>
-                    <span class="model-item-check">${this.activeModel === 'gemini-3.8-flash' ? _chatIcon('check', 12) : ''}</span>
-                  </div>
-                  <div class="model-dropdown-item ${this.activeModel === 'gemini-3.8-pro-high' ? 'active' : ''}" data-model="gemini-3.8-pro-high" data-name="Gemini 3.8 Pro" data-tier="High">
-                    <div class="model-item-info">
-                      <span class="model-item-title">Gemini 3.8 Pro</span>
-                      <span class="model-item-badge">High</span>
-                    </div>
-                    <span class="model-item-check">${this.activeModel === 'gemini-3.8-pro-high' ? _chatIcon('check', 12) : ''}</span>
-                  </div>
-                  <div class="model-dropdown-item ${this.activeModel === 'gemini-1.5-flash' ? 'active' : ''}" data-model="gemini-1.5-flash" data-name="Gemini 1.5 Flash" data-tier="Standard">
-                    <div class="model-item-info">
-                      <span class="model-item-title">Gemini 1.5 Flash</span>
-                      <span class="model-item-badge">Standard</span>
-                    </div>
-                    <span class="model-item-check">${this.activeModel === 'gemini-1.5-flash' ? _chatIcon('check', 12) : ''}</span>
-                  </div>
-                  <div class="model-dropdown-item ${this.activeModel === 'local-companion' ? 'active' : ''}" data-model="local-companion" data-name="Local Heuristic" data-tier="On-Device">
-                    <div class="model-item-info">
-                      <span class="model-item-title">Local Heuristic</span>
-                      <span class="model-item-badge">On-Device</span>
-                    </div>
-                    <span class="model-item-check">${this.activeModel === 'local-companion' ? _chatIcon('check', 12) : ''}</span>
-                  </div>
+                  ${this.models.map(({ id, name, tier = '' }) => `
+                    <button type="button" aria-pressed="${this.activeModel === id}" class="model-dropdown-item ${this.activeModel === id ? 'active' : ''}" data-model="${id}" data-name="${name}" data-tier="${tier}">
+                      <div class="model-item-info">
+                        <span class="model-item-title">${name}</span>
+                        ${tier ? `<span class="model-item-badge">${tier}</span>` : ''}
+                      </div>
+                      <span class="model-item-check">${this.activeModel === id ? _chatIcon('check', 12) : ''}</span>
+                    </button>
+                  `).join('')}
                 </div>
               </div>
             </div>
 
             <div class="toolbar-right-group">
-              <button type="button" class="btn-voice-mic ${this.isListening ? 'listening' : ''}" id="chatMicBtn" title="Voice Dictation">
-                <svg class="hud-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <button type="button" class="btn-voice-mic" id="chatMicBtn" title="Voice Dictation">
+                <svg class="hud-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" data-shell-icon="mic">
                   <path d="M8.25 4.5a3.75 3.75 0 1 1 7.5 0v8.25a3.75 3.75 0 1 1-7.5 0V4.5Z"/><path d="M6 10.5a.75.75 0 0 1 .75.75v1.5a5.25 5.25 0 1 0 10.5 0v-1.5a.75.75 0 0 1 1.5 0v1.5a6.751 6.751 0 0 1-6 6.709v2.291h3a.75.75 0 0 1 0 1.5h-7.5a.75.75 0 0 1 0-1.5h3v-2.291a6.751 6.751 0 0 1-6-6.709v-1.5A.75.75 0 0 1 6 10.5Z"/>
                 </svg>
               </button>
 
               <button type="button" class="btn-chat-action ${this.isGenerating ? 'state-stop' : 'state-send'}" id="btnChatAction" title="${this.isGenerating ? 'Stop generating' : 'Send message'}">
-                <svg class="action-icon-send hud-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <svg class="action-icon-send hud-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" data-shell-icon="arrowUp">
                   <path fill-rule="evenodd" d="M11.47 2.47a.75.75 0 0 1 1.06 0l7.5 7.5a.75.75 0 1 1-1.06 1.06l-6.22-6.22V21a.75.75 0 0 1-1.5 0V4.81l-6.22 6.22a.75.75 0 1 1-1.06-1.06l7.5-7.5Z" clip-rule="evenodd"/>
                 </svg>
-                <svg class="action-icon-stop hud-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <svg class="action-icon-stop hud-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" data-shell-icon="stop">
                   <rect x="6" y="6" width="12" height="12" rx="3" fill="#EA4335" />
                 </svg>
               </button>
@@ -257,13 +244,14 @@ class ChatComponent {
             </div>
           </div>
 
-          <div class="chat-autocomplete-popup" id="chatAutocompletePopup" style="display: none;"></div>
+          <div class="chat-autocomplete-popup" id="chatAutocompletePopup" role="listbox" aria-label="Suggestions" style="display: none;"></div>
         </div>
       </div>
     `;
 
     this._bindEvents();
     this.renderMessages();
+    this._updateActionButtonState();
   }
 
   _bindEvents() {
@@ -283,6 +271,28 @@ class ChatComponent {
     const btnEditCard = document.getElementById('btnChatEditCard');
     const btnNewThread = document.getElementById('btnChatNewThread');
 
+    const log = document.getElementById('chatMessagesLog');
+    const latest = document.getElementById('chatJumpLatest');
+    const syncLatest = () => {
+      if (latest && log.clientHeight) latest.hidden = this._nearLatest(log);
+    };
+    log?.addEventListener?.('scroll', syncLatest, { passive: true });
+    this.logResizeObserver?.disconnect();
+    if (log && latest && typeof ResizeObserver !== 'undefined') {
+      // Wrapping text, growing drafts and toggling the rail all change the viewport.
+      this.logResizeObserver = new ResizeObserver(() => {
+        if (!log.clientHeight || this.container.classList.contains('chat-welcome')) return;
+        if (latest.hidden) log.scrollTop = log.scrollHeight;
+        syncLatest();
+      });
+      this.logResizeObserver.observe(log);
+    }
+    latest?.addEventListener?.('click', () => {
+      log.scrollTop = log.scrollHeight;
+      latest.hidden = true;
+      input.focus();
+    });
+
     if (btnEditCard) {
       btnEditCard.addEventListener('click', () => {
         const curShell = this.app ? this.app.getCurrentShell() : null;
@@ -295,8 +305,10 @@ class ChatComponent {
     if (btnNewThread) {
       btnNewThread.addEventListener('click', () => {
         this.stopGeneration();
+        this._clearAttachment();
         this.messages = [];
         this.render();
+        document.getElementById('chatInput')?.focus();
       });
     }
 
@@ -305,32 +317,60 @@ class ChatComponent {
         input.style.height = 'auto';
         input.style.height = Math.min(input.scrollHeight, 148) + 'px';
         this._handleAutocomplete(input.value);
+        this._updateActionButtonState();
       });
     }
 
+    // Keep keyboard focus in the open menu. The textarea keeps focus
+    // when choosing a slash command or a mention.
+    for (const [trigger, menu] of [[plusBtn, plusMenu], [modelBtn, modelMenu]]) {
+      if (!trigger || !menu) continue;
+      trigger.addEventListener('keydown', e => {
+        if (e.key === 'Escape') this._outsideClickHandler?.();
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        if (menu.style.display === 'none') trigger.click();
+        const buttons = menu.querySelectorAll('button');
+        buttons[e.key === 'ArrowUp' ? buttons.length - 1 : 0]?.focus();
+      });
+      menu.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          this._outsideClickHandler?.();
+          trigger.focus();
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          const items = [...menu.querySelectorAll('button')];
+          const offset = e.key === 'ArrowDown' ? 1 : -1;
+          items[(items.indexOf(document.activeElement) + offset + items.length) % items.length]?.focus();
+        }
+      });
+      trigger.addEventListener('focusout', e => {
+        if (e.relatedTarget && !menu.contains(e.relatedTarget)) this._outsideClickHandler?.();
+      });
+      menu.addEventListener('focusout', e => {
+        if (e.relatedTarget && !menu.contains(e.relatedTarget) && e.relatedTarget !== trigger) this._outsideClickHandler?.();
+      });
+    }
     if (plusBtn && plusMenu) {
       plusBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.plusMenuOpen = !this.plusMenuOpen;
+        const open = !this.plusMenuOpen;
+        this._outsideClickHandler();
+        this.plusMenuOpen = open;
+        plusBtn.setAttribute('aria-expanded', String(open));
         plusMenu.style.display = this.plusMenuOpen ? 'flex' : 'none';
-        if (modelMenu) modelMenu.style.display = 'none';
-        this.modelMenuOpen = false;
-        if (modelBtn) modelBtn.classList.remove('open');
       });
 
       plusMenu.querySelectorAll('.action-menu-item').forEach(item => {
         item.addEventListener('click', (e) => {
           e.stopPropagation();
           const action = item.getAttribute('data-action');
-          plusMenu.style.display = 'none';
-          this.plusMenuOpen = false;
+          this._outsideClickHandler();
+          input?.focus();
 
           if (action === 'vision') {
-            this.visionAttached = true;
-            this.attachedThumbnail = null;
-            this.attachedClip = null;
-            if (attachmentBox) attachmentBox.style.display = 'flex';
-            if (visionChip) visionChip.classList.add('attached');
+            this._runCommand('/vision');
           } else if (action === 'video_clip') {
             this.attachVideoClip();
           } else if (action === 'file') {
@@ -340,32 +380,37 @@ class ChatComponent {
             fileInput.onchange = (ev) => {
               const file = ev.target.files && ev.target.files[0];
               if (file) {
+                this._clearAttachment();
+                const version = this.attachmentVersion;
+                this._showAttachmentProgress('Reading…');
                 const reader = new FileReader();
                 reader.onload = (re) => {
+                  if (version !== this.attachmentVersion) return;
+                  this.attachmentLoading = false;
                   this.attachedThumbnail = re.target.result;
                   this.visionAttached = true;
+                  this._updateActionButtonState();
                   if (attachmentBox) {
                     attachmentBox.style.display = 'flex';
-                    const thumbImg = attachmentBox.querySelector('.thumbnail-img');
-                    if (thumbImg) thumbImg.src = this.attachedThumbnail;
+                    const img = document.createElement('img');
+                    img.className = 'thumbnail-img';
+                    img.alt = file.name;
+                    img.src = this.attachedThumbnail;
+                    attachmentBox.querySelector('.thumbnail-clip-badge')?.replaceWith(img);
                   }
+                };
+                reader.onerror = () => {
+                  if (version !== this.attachmentVersion) return;
+                  this._clearAttachment();
+                  this.addMessage('System', 'Unable to open this image.', false);
                 };
                 reader.readAsDataURL(file);
               }
             };
             fileInput.click();
-          } else if (action === 'mention') {
-            if (input) {
-              input.value += (input.value && !input.value.endsWith(' ') ? ' ' : '') + '@';
-              input.focus();
-              this._handleAutocomplete(input.value);
-            }
-          } else if (action === 'actions') {
-            if (input) {
-              input.value += (input.value && !input.value.endsWith(' ') ? ' ' : '') + '/';
-              input.focus();
-              this._handleAutocomplete(input.value);
-            }
+          } else if (input && (action === 'mention' || action === 'actions')) {
+            input.value += (input.value && !input.value.endsWith(' ') ? ' ' : '') + (action === 'mention' ? '@' : '/');
+            input.dispatchEvent(new Event('input'));
           }
         });
       });
@@ -374,11 +419,12 @@ class ChatComponent {
     if (modelBtn && modelMenu) {
       modelBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.modelMenuOpen = !this.modelMenuOpen;
+        const open = !this.modelMenuOpen;
+        this._outsideClickHandler();
+        this.modelMenuOpen = open;
+        modelBtn.setAttribute('aria-expanded', String(open));
         modelMenu.style.display = this.modelMenuOpen ? 'flex' : 'none';
         modelBtn.classList.toggle('open', this.modelMenuOpen);
-        if (plusMenu) plusMenu.style.display = 'none';
-        this.plusMenuOpen = false;
       });
 
       modelMenu.querySelectorAll('.model-dropdown-item').forEach(item => {
@@ -399,6 +445,7 @@ class ChatComponent {
 
           modelMenu.querySelectorAll('.model-dropdown-item').forEach(i => {
             i.classList.remove('active');
+            i.setAttribute('aria-pressed', String(i === item));
             const check = i.querySelector('.model-item-check');
             if (check) check.innerHTML = '';
           });
@@ -406,9 +453,8 @@ class ChatComponent {
           const check = item.querySelector('.model-item-check');
           if (check) check.innerHTML = _chatIcon('check', 12);
 
-          modelMenu.style.display = 'none';
-          this.modelMenuOpen = false;
-          if (modelBtn) modelBtn.classList.remove('open');
+          this._outsideClickHandler();
+          input?.focus();
         });
       });
     }
@@ -423,6 +469,9 @@ class ChatComponent {
         if (mm) mm.style.display = 'none';
         if (ap) ap.style.display = 'none';
         if (mb) mb.classList.remove('open');
+        document.getElementById('btnChatPlus')?.setAttribute?.('aria-expanded', 'false');
+        mb?.setAttribute?.('aria-expanded', 'false');
+        document.getElementById('chatInput')?.removeAttribute?.('aria-activedescendant');
         this.plusMenuOpen = false;
         this.modelMenuOpen = false;
       };
@@ -432,78 +481,87 @@ class ChatComponent {
     if (removeAttachBtn) {
       removeAttachBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.visionAttached = false;
-        this.attachedThumbnail = null;
-        this.attachedClip = null;
-        if (attachmentBox) attachmentBox.style.display = 'none';
-        if (visionChip) visionChip.classList.remove('attached');
+        this._clearAttachment();
       });
     }
 
     if (visionChip) {
       visionChip.addEventListener('click', () => {
-        this.visionAttached = !this.visionAttached;
-        visionChip.classList.toggle('attached', this.visionAttached);
-        if (attachmentBox) attachmentBox.style.display = this.visionAttached ? 'flex' : 'none';
+        if (this.visionAttached) this._clearAttachment();
+        else this._runCommand('/vision');
       });
     }
 
     if (micBtn) {
-      micBtn.addEventListener('click', () => {
-        this.isListening = !this.isListening;
-        micBtn.classList.toggle('listening', this.isListening);
-        if (this.isListening) {
-          if (input) input.placeholder = 'Listening... Speak now';
-          setTimeout(() => {
-            if (this.isListening) {
-              this.isListening = false;
-              micBtn.classList.remove('listening');
-              if (input) {
-                input.value = "Hey! Let's conquer whatever task we have today!";
-                input.placeholder = 'Ask anything, @ to mention, / for actions';
-              }
-            }
-          }, 2200);
-        } else if (input) {
-          input.placeholder = 'Ask anything, @ to mention, / for actions';
-        }
+      micBtn.addEventListener('click', async () => {
+        input?.focus();
+        try {
+          if (await globalThis.window?.ghostShellApi?.startDictation?.()) return;
+        } catch (_) {}
+        const tip = globalThis.window?.ghostShellApi?.platform === 'win32'
+          ? 'No dictation added. Check microphone access or use Windows + H.'
+          : 'Use your keyboard’s dictation shortcut to enter a message.';
+        this.addMessage('System', tip, false);
       });
     }
 
-    const doSend = async () => {
+    const doSend = async (event, scan = false) => {
       if (this.isGenerating) {
-        this.stopGeneration();
+        if (event?.currentTarget === actionBtn) this.stopGeneration();
         return;
       }
 
-      const text = input ? input.value.trim() : '';
+      if (this.attachmentLoading) return;
+      const text = scan ? 'Observe my current desktop screen and share one concise in-character comment on what you see.'
+        : input?.value.trim() || '';
+      if (!scan && this._runCommand(text)) {
+        input.value = '';
+        input.dispatchEvent(new Event('input'));
+        this._outsideClickHandler?.();
+        return;
+      }
       if (!text && !this.visionAttached && !this.attachedThumbnail && !this.attachedClip) return;
-      if (input) {
+      if ((scan || this.visionAttached) && this.activeModel === 'local-companion') {
+        this.addMessage('System', 'Local chat supports text only. Choose a vision model to analyze attachments.', false);
+        return;
+      }
+      const request = this.pendingRequest = { id: crypto.randomUUID(), model: this.activeModel };
+      this.isGenerating = true;
+      this._updateActionButtonState();
+      const version = this.attachmentVersion;
+      const hadClip = !scan && Boolean(this.attachedClip);
+      const hadVision = scan || Boolean(this.visionAttached);
+      const videoClipFrames = hadClip ? this.attachedClip.frames.map(f => f.dataUrl || f) : null;
+      let screenshotBase64 = !scan && !hadClip ? this.attachedThumbnail : null;
+      request.modality = hadClip ? 'video' : hadVision && !screenshotBase64 ? 'screenshot' : null;
+      if (!hadClip && hadVision && !screenshotBase64) {
+        try {
+          screenshotBase64 = await this._captureVisionScreenshot();
+          if (this.pendingRequest !== request) return;
+          if (!scan && version !== this.attachmentVersion) return this.stopGeneration();
+          if (!screenshotBase64) throw new Error('No screen image was captured. Check screen recording access.');
+        } catch (capErr) {
+          if (this.pendingRequest !== request) return;
+          this.stopGeneration();
+          this.addMessage('Privacy Gate', capErr.message || 'Screen capture blocked.', false);
+          return;
+        }
+      }
+      if (!scan && input && input.value.trim() === text) {
         input.value = '';
         input.style.height = 'auto';
+        this._outsideClickHandler?.();
       }
-
       let contextPrefix = '';
-      const hadClip = Boolean(this.attachedClip);
-      const hadVision = Boolean(this.visionAttached);
-      const videoClipFrames = (this.attachedClip && Array.isArray(this.attachedClip.frames))
-        ? this.attachedClip.frames.map(f => (typeof f === 'string' ? f : (f && f.dataUrl ? f.dataUrl : null))).filter(Boolean)
-        : (this.attachedClip && this.attachedClip.previewDataUrl ? [this.attachedClip.previewDataUrl] : null);
-      const screenshotBase64 = (!hadClip && this.attachedThumbnail) ? this.attachedThumbnail : null;
-
-      if (this.attachedClip) {
-        contextPrefix = `[🎬 4s Screen Clip attached (${this.attachedClip.frameCount || 4} frames, motion ${Math.round((this.attachedClip.motionIntensity || 0.25) * 100)}%)]\n`;
-        this.attachedClip = null;
-        this.visionAttached = false;
-        if (attachmentBox) attachmentBox.style.display = 'none';
-      } else if (this.visionAttached) {
-        contextPrefix = `[📷 Screen Perception attached]\n`;
-      }
+      if (hadClip) contextPrefix = '[Screen clip attached]\n';
+      else if (hadVision) contextPrefix = '[Image attached]\n';
+      if (!scan) this._clearAttachment();
 
       const curShell = this.app ? this.app.getCurrentShell() : { id: 'luffy_shimeji', name: 'Luffy' };
       const meta = this._getCardAndProfile(curShell);
       const userMessage = `${contextPrefix}${text}`.trim();
       this.addMessage(meta.userName, userMessage, true);
+      if (text.trim()) globalThis.Growth?.earn(curShell, 'chat');
 
       if (this.app && this.app.labs && this.app.labs.worldBlackboard) {
         const wb = this.app.labs.worldBlackboard;
@@ -522,13 +580,7 @@ class ChatComponent {
         });
       }
 
-      const starters = document.getElementById('chatPromptChipsRow');
-      if (starters) starters.style.display = 'none';
-
-      this.isGenerating = true;
-      this._updateActionButtonState();
-
-      let replyText = `${meta.displayName}: Got it, ${meta.userName === 'Master' ? 'friend' : meta.userName}! "${text}"`;
+      let replyText = 'Chat is unavailable.';
       if (typeof window !== 'undefined' && window.ghostShellApi && (typeof window.ghostShellApi.sendMultimodalChatMessage === 'function' || typeof window.ghostShellApi.sendChatMessage === 'function')) {
         try {
           const personaContext = (this.app && this.app.cardStore && typeof this.app.cardStore.buildPromptPersonaBlock === 'function')
@@ -540,24 +592,28 @@ class ChatComponent {
           const consciousnessContext = telemConsciousness
             ? `Mood=${telemConsciousness.mood || 'Calm'}, Phase=${(this.app.labs.engineTelemetry.worldAi && this.app.labs.engineTelemetry.worldAi.phase) || 'ACTIVE_COMPANION'}`
             : '';
-          const payloadText = personaContext ? `${personaContext}\n\nUser: ${text}` : text;
+          request.sent = true;
+          this._updateActionButtonState();
           const res = (typeof window.ghostShellApi.sendMultimodalChatMessage === 'function')
             ? await window.ghostShellApi.sendMultimodalChatMessage({
               shellId: curShell.id,
-              text: payloadText,
-              model: this.activeModel,
+              text,
+              requestId: request.id,
+              model: request.model,
               consciousnessContext,
               personaBlock: personaContext,
               screenshotBase64,
               videoClipFrames
             })
-            : await window.ghostShellApi.sendChatMessage(curShell.id, payloadText, this.activeModel);
-          if (res && res.text) replyText = res.text;
+            : await window.ghostShellApi.sendChatMessage(curShell.id, text, request.model);
+          replyText = res?.text || res?.error || 'The model returned no reply.';
         } catch (err) {
-          console.warn('Chat send error:', err);
+          replyText = 'Could not send your message. Please try again.';
         }
       }
 
+      if (this.pendingRequest !== request) return;
+      this.pendingRequest = null;
       this.streamCompanionReply(meta.displayName, replyText);
     };
 
@@ -565,6 +621,30 @@ class ChatComponent {
     if (sendBtn) sendBtn.addEventListener('click', doSend);
     if (input) {
       input.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
+        if (e.key === 'Escape') this._outsideClickHandler?.();
+        const popup = document.getElementById('chatAutocompletePopup');
+        if (popup && popup.style.display === 'flex' && !e.shiftKey) {
+          const options = [...popup.querySelectorAll('.autocomplete-item')];
+          const selected = options.findIndex(item => item.classList.contains('selected'));
+          if (options.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault();
+            const index = e.key === 'ArrowDown' ? selected + 1 : selected < 0 ? options.length - 1 : selected - 1;
+            const current = options[(index + options.length) % options.length];
+            for (const item of options) {
+              item.classList.toggle('selected', item === current);
+              item.setAttribute('aria-selected', String(item === current));
+            }
+            input.setAttribute('aria-activedescendant', current.id);
+            current.scrollIntoView({ block: 'nearest' });
+            return;
+          }
+          if (options.length && (e.key === 'Tab' || (selected >= 0 && e.key === 'Enter'))) {
+            e.preventDefault();
+            options[Math.max(0, selected)].click();
+            return;
+          }
+        }
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           doSend();
@@ -574,49 +654,142 @@ class ChatComponent {
 
     document.querySelectorAll('.prompt-chip[data-prompt]').forEach(chip => {
       chip.addEventListener('click', () => {
+        if (this.isGenerating) return;
         const promptText = chip.getAttribute('data-prompt');
+        if (input?.value.trim()) {
+          const { value, selectionStart, selectionEnd } = input;
+          const before = /\S$/.test(value.slice(0, selectionStart)) ? ' ' : '';
+          const after = /^\S/.test(value.slice(selectionEnd)) ? ' ' : '';
+          input.setRangeText(before + promptText + after, selectionStart, selectionEnd, 'end');
+          input.dispatchEvent(new Event('input'));
+          input.focus();
+          return;
+        }
         if (input) input.value = promptText;
         doSend();
       });
     });
 
     const btnVision = document.getElementById('btnVisionScan');
-    if (btnVision) {
-      btnVision.addEventListener('click', async () => {
-        const curShell = this.app ? this.app.getCurrentShell() : { name: 'Luffy' };
-        const meta = this._getCardAndProfile(curShell);
-        const gate = (this.app && this.app.labs && this.app.labs.permissionGate) ? this.app.labs.permissionGate : null;
-        if (gate && gate.privacyShieldPaused) {
-          this.addMessage('Privacy Gate', 'Privacy Shutter is active — screen perception paused. 🛡️', false);
-          return;
-        }
-        const registry = (this.app && this.app.labs && this.app.labs.sensoryRegistry) ? this.app.labs.sensoryRegistry : null;
-        if (registry && typeof registry.capture === 'function') {
-          try {
-            const percept = await registry.capture('screenshot', { userInitiated: true });
-            if (percept && percept.payload && percept.payload.dataUrl) {
-              this.attachedThumbnail = percept.payload.dataUrl;
-              this.visionAttached = true;
-            }
-          } catch (err) {
-            if (err && (err.code === 'PRIVACY_SHIELD_PAUSED' || err.code === 'PERMISSION_DENIED')) {
-              this.addMessage('Privacy Gate', err.message || 'Screen perception blocked by permission settings. 🛡️', false);
-              return;
-            }
-          }
-        }
-        this.addMessage('System', 'Vision snapshot captured active workspace. Analyzing context...', false);
-        setTimeout(() => {
-          this.streamCompanionReply(meta.displayName, `I can see your GhostShell 2.0 workspace cleanly — everything looks crisp and focused!`);
-        }, 500);
-      });
+    if (btnVision) btnVision.addEventListener('click', event => doSend(event, true));
+  }
+
+  _runCommand(text) {
+    switch (text.toLowerCase()) {
+      case '/cheer':
+      case '/snooze':
+        this.app.stage.setState(text.toLowerCase() === '/cheer' ? 'cheer' : 'sleep');
+        return true;
+      case '/zen': {
+        const settings = this.app.settings;
+        const enabled = !settings.settings.zen_sanctuary_mode;
+        settings.saveSetting('zen_sanctuary_mode', enabled);
+        const checkbox = document.getElementById('chkZenSanctuaryMode');
+        if (checkbox) checkbox.checked = enabled;
+        this.addMessage('System', enabled ? 'Zen mode on.' : 'Zen mode off.', false);
+        return true;
+      }
+      case '/vision':
+        this._clearAttachment();
+        this.visionAttached = true;
+        this._updateActionButtonState();
+        document.getElementById('inputCardAttachments').style.display = 'flex';
+        document.getElementById('chatVisionChip')?.classList.add('attached');
+        return true;
+      case '/clear':
+        document.getElementById('btnChatNewThread').click();
+        return true;
+      default:
+        return false;
     }
+  }
+
+  syncCapturePermissions(gate) {
+    const blocked = id => !gate.evaluateAccess(id, { userInitiated: true }).allowed;
+    if (this.pendingRequest?.modality && blocked(this.pendingRequest.modality)) this.stopGeneration();
+    // Keep explicitly selected local images independent from screen permission.
+    if (this.recording || this.attachedClip) {
+      if (blocked('video')) this._clearAttachment();
+    } else if (this.visionAttached && !this.attachedThumbnail && blocked('screenshot')) {
+      this._clearAttachment();
+    }
+  }
+
+  _showAttachmentProgress(message) {
+    this.attachmentLoading = true;
+    this._updateActionButtonState();
+    if (typeof document === 'undefined') return;
+    const box = document.getElementById('inputCardAttachments');
+    if (!box) return;
+    box.style.display = 'flex';
+    const label = box.querySelector('.thumbnail-icon');
+    if (label) {
+      label.className = 'thumbnail-clip-badge';
+      label.textContent = message;
+    }
+  }
+
+  _clearAttachment() {
+    this.attachmentVersion++;
+    this.attachmentLoading = false;
+    this.recording?.abort();
+    this.recording = null;
+    this.visionAttached = false;
+    this.attachedThumbnail = null;
+    this.attachedClip = null;
+    this._updateActionButtonState();
+    if (typeof document === 'undefined') return;
+    const box = document.getElementById('inputCardAttachments');
+    if (box) {
+      box.style.display = 'none';
+      const preview = box.querySelector('.thumbnail-img, .thumbnail-clip-badge');
+      if (preview) preview.outerHTML = `<span class="thumbnail-icon">${_chatIcon('vision', 14)}</span>`;
+    }
+    document.getElementById('chatVisionChip')?.classList.remove('attached');
+  }
+
+  async _captureVisionScreenshot() {
+    const registry = (this.app && this.app.labs && this.app.labs.sensoryRegistry)
+      ? this.app.labs.sensoryRegistry
+      : (this.app && this.app.sensoryRegistry ? this.app.sensoryRegistry : null);
+    if (registry && typeof registry.capture === 'function') {
+      const percept = await registry.capture('screenshot', { userInitiated: true });
+      const dataUrl = (percept && (percept.dataUrl || percept.previewDataUrl || (percept.payload && percept.payload.dataUrl))) || null;
+      return dataUrl;
+    }
+    if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.captureScreenThumbnail === 'function') {
+      const cap = await window.ghostShellApi.captureScreenThumbnail({
+        maxWidth: 1024,
+        maxHeight: 576,
+        quality: 72,
+        userInitiated: true
+      });
+      if (cap && cap.success === false && cap.errorCode) {
+        const err = new Error(cap.error || `Screen capture blocked (${cap.errorCode}).`);
+        err.code = cap.errorCode;
+        throw err;
+      }
+      if (cap && cap.success && typeof cap.data === 'string') {
+        return cap.data;
+      }
+      if (typeof cap === 'string') return cap;
+    }
+    return null;
   }
 
   _updateActionButtonState() {
     const actionBtn = (typeof document !== 'undefined') ? document.getElementById('btnChatAction') : null;
     if (!actionBtn) return;
 
+    const input = document.getElementById('chatInput');
+    const waiting = document.getElementById('chatRequestState');
+    if (waiting) {
+      waiting.hidden = !this.pendingRequest;
+      if (!waiting.hidden) waiting.querySelector('span').textContent = this.pendingRequest.sent ? 'Thinking…' : 'Preparing message…';
+    }
+    const ready = Boolean(input?.value?.trim() || this.visionAttached || this.attachedThumbnail || this.attachedClip);
+    actionBtn.disabled = !this.isGenerating && (Boolean(this.attachmentLoading) || !ready);
+    actionBtn.setAttribute('aria-label', this.isGenerating ? 'Stop generating' : 'Send message');
     if (this.isGenerating) {
       actionBtn.classList.remove('state-send');
       actionBtn.classList.add('state-stop');
@@ -629,6 +802,9 @@ class ChatComponent {
   }
 
   stopGeneration() {
+    const request = this.pendingRequest;
+    this.pendingRequest = null;
+    if (request?.sent) globalThis.window?.ghostShellApi?.cancelChatMessage?.(request.id)?.catch?.(console.warn);
     if (this.streamTimer) {
       clearInterval(this.streamTimer);
       this.streamTimer = null;
@@ -638,58 +814,37 @@ class ChatComponent {
   }
 
   async attachVideoClip() {
-    let clip = null;
-    const registry = (this.app && this.app.labs && this.app.labs.sensoryRegistry)
-      ? this.app.labs.sensoryRegistry
-      : (this.app && this.app.sensoryRegistry ? this.app.sensoryRegistry : null);
-
-    if (registry && typeof registry.exportVideoClipForChat === 'function') {
-      try {
-        clip = registry.exportVideoClipForChat();
-      } catch (err) {
-        if (err && err.code === 'EMPTY_VIDEO_BUFFER' && typeof registry.capture === 'function') {
-          try {
-            await registry.capture('video', {
-              userInitiated: true,
-              mockFrameDataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
-            });
-            clip = registry.exportVideoClipForChat();
-          } catch (_) {
-            clip = null;
-          }
+    const registry = this.app?.labs?.sensoryRegistry || this.app?.sensoryRegistry;
+    this._clearAttachment();
+    const controller = this.recording = new AbortController();
+    this._showAttachmentProgress('4s…');
+    try {
+      const clip = await registry.recordChatClip(4000, controller.signal, () => {
+        if (controller.signal.aborted) return;
+        const badge = this.container?.querySelector?.('.thumbnail-clip-badge');
+        if (badge) {
+          badge.dataset.shellLive = 'recording';
+          badge.innerHTML = `${_chatIcon('film', 14)} Recording 4s`;
         }
+      });
+      if (controller.signal.aborted) return null;
+      this.attachedClip = clip;
+      this.visionAttached = true;
+      this.attachmentLoading = false;
+      this.recording = null;
+      this._updateActionButtonState();
+      const badge = this.container?.querySelector?.('.thumbnail-clip-badge');
+      if (badge) {
+        delete badge.dataset.shellLive;
+        badge.innerHTML = `${_chatIcon('film', 14)} 4s clip`;
       }
+      return clip;
+    } catch (err) {
+      if (controller.signal.aborted) return null;
+      this._clearAttachment();
+      this.addMessage('System', err.message || 'Unable to record a clip.', false);
+      return null;
     }
-
-    if (!clip) {
-      let thumb = null;
-      if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.captureScreenThumbnail === 'function') {
-        try {
-          thumb = await window.ghostShellApi.captureScreenThumbnail({ modalityId: 'video', maxEdge: 512, userInitiated: true });
-        } catch (_) {}
-      }
-      clip = {
-        modalityId: 'attachment',
-        sourceModality: 'video',
-        kind: 'video_clip_attachment',
-        clipId: `clip_${Date.now()}`,
-        fileName: 'screen_clip_4s.clip',
-        frameCount: 12,
-        durationMs: 4000,
-        motionIntensity: 0.28,
-        previewDataUrl: thumb || null,
-        capturedAtMs: Date.now()
-      };
-    }
-
-    this.attachedClip = clip;
-    this.attachedThumbnail = clip.previewDataUrl || null;
-    this.visionAttached = true;
-
-    if (this.container && this.container.innerHTML) {
-      this.render();
-    }
-    return clip;
   }
 
   _handleAutocomplete(text) {
@@ -697,6 +852,7 @@ class ChatComponent {
     const input = (typeof document !== 'undefined') ? document.getElementById('chatInput') : null;
     if (!popup || !input) return;
 
+    input?.removeAttribute?.('aria-activedescendant');
     const trimmed = text || '';
     const atMatch = trimmed.match(/@(\w*)$/);
     const slashMatch = trimmed.match(/\/(\w*)$/);
@@ -738,11 +894,11 @@ class ChatComponent {
         return;
       }
 
-      popup.innerHTML = filtered.slice(0, 5).map(c => `
-        <div class="autocomplete-item" data-mention="${c.shortName}">
+      popup.innerHTML = filtered.slice(0, 5).map((c, i) => `
+        <div class="autocomplete-item" role="option" id="chatOption${i}" data-mention="${this._escapeHtml(c.shortName)}">
           <img src="${c.avatar || '../../assets/characters/ghostshell/preview.png'}" class="item-avatar" alt="${c.shortName}" />
-          <span>@${c.name}</span>
-          <span class="item-badge">${c.shortName}</span>
+          <span>@${this._escapeHtml(c.name)}</span>
+          <span class="item-badge">${this._escapeHtml(c.shortName)}</span>
         </div>
       `).join('');
 
@@ -753,17 +909,18 @@ class ChatComponent {
           const mention = item.getAttribute('data-mention');
           input.value = input.value.replace(/@\w*$/, `@${mention} `);
           popup.style.display = 'none';
+          input.dispatchEvent(new Event('input'));
           input.focus();
         });
       });
     } else if (slashMatch) {
       const q = slashMatch[1].toLowerCase();
       const actions = [
-        { cmd: '/vision', desc: 'Scan active screen workspace', icon: '👁️' },
-        { cmd: '/cheer', desc: 'Cheer and celebrate milestone', icon: '🎉' },
-        { cmd: '/snooze', desc: 'Put companion into snooze rest', icon: '💤' },
-        { cmd: '/zen', desc: 'Toggle quiet Zen mode', icon: '🍃' },
-        { cmd: '/clear', desc: 'Clear chat conversation log', icon: '🧹' }
+        { cmd: '/vision', desc: 'Scan active screen workspace', icon: 'visionScan' },
+        { cmd: '/cheer', desc: 'Cheer and celebrate milestone', icon: 'sparkles' },
+        { cmd: '/snooze', desc: 'Put companion into snooze rest', icon: 'moon' },
+        { cmd: '/zen', desc: 'Toggle quiet Zen mode', icon: 'wind' },
+        { cmd: '/clear', desc: 'Clear chat conversation log', icon: 'refresh' }
       ];
 
       const filtered = actions.filter(a => a.cmd.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q));
@@ -772,9 +929,9 @@ class ChatComponent {
         return;
       }
 
-      popup.innerHTML = filtered.map(a => `
-        <div class="autocomplete-item" data-cmd="${a.cmd}">
-          <span style="font-size: 14px;">${a.icon}</span>
+      popup.innerHTML = filtered.map((a, i) => `
+        <div class="autocomplete-item" role="option" id="chatOption${i}" data-cmd="${a.cmd}">
+          ${_chatIcon(a.icon, 16)}
           <span><strong>${a.cmd}</strong> — ${a.desc}</span>
         </div>
       `).join('');
@@ -785,19 +942,9 @@ class ChatComponent {
           e.stopPropagation();
           const cmd = item.getAttribute('data-cmd');
           popup.style.display = 'none';
-          if (cmd === '/clear') {
-            this.messages = [];
-            this.renderMessages();
-            input.value = '';
-          } else if (cmd === '/vision') {
-            this.visionAttached = true;
-            const attachBox = document.getElementById('inputCardAttachments');
-            if (attachBox) attachBox.style.display = 'flex';
-            input.value = input.value.replace(/\/\w*$/, '');
-          } else {
-            input.value = cmd + ' ';
-          }
-          input.focus();
+          if (this._runCommand(cmd)) input.value = input.value.replace(/\/\w*$/, '');
+          input.dispatchEvent(new Event('input'));
+          document.getElementById('chatInput')?.focus();
         });
       });
     } else {
@@ -819,14 +966,19 @@ class ChatComponent {
       time: timeStr
     };
     this.messages.push(msgObj);
-    this.renderMessages();
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      msgObj.text = fullText;
+      this.isGenerating = false;
+      this._updateActionButtonState();
+      this.renderMessages({ appended: true });
+      return;
+    }
+    this.renderMessages({ appended: true });
 
     this.isGenerating = true;
     this._updateActionButtonState();
 
     const log = (typeof document !== 'undefined') ? document.getElementById('chatMessagesLog') : null;
-    const lastBubble = log ? log.lastElementChild : null;
-    const contentDiv = lastBubble ? lastBubble.querySelector('.bubble-text-content') : null;
 
     const words = String(fullText || '').split(' ');
     let wordIdx = 0;
@@ -838,9 +990,11 @@ class ChatComponent {
     this.streamTimer = setInterval(() => {
       if (wordIdx < words.length) {
         msgObj.text += (wordIdx > 0 ? ' ' : '') + words[wordIdx];
-        if (contentDiv) contentDiv.textContent = msgObj.text;
+        const follow = this._nearLatest(log);
+        const bubble = log?.querySelector('[data-msg-idx="' + this.messages.indexOf(msgObj) + '"] .bubble-text-content');
+        if (bubble) bubble.textContent = msgObj.text;
         wordIdx++;
-        if (log) log.scrollTop = log.scrollHeight;
+        if (log && follow) log.scrollTop = log.scrollHeight;
       } else {
         clearInterval(this.streamTimer);
         this.streamTimer = null;
@@ -864,7 +1018,7 @@ class ChatComponent {
       avatar: isUser ? null : (curShell.avatar || `${basePath}/idle.gif`),
       time: timeStr
     });
-    this.renderMessages();
+    this.renderMessages({ appended: true, follow: isUser });
   }
 
   _escapeHtml(str) {
@@ -876,13 +1030,33 @@ class ChatComponent {
       .replace(/'/g, '&#39;');
   }
 
-  renderMessages() {
+  _nearLatest(log) {
+    return !log || this.container?.classList?.contains?.('chat-welcome') ||
+      log.scrollHeight - log.scrollTop - log.clientHeight < 42;
+  }
+
+  renderMessages({ appended = false, follow = false } = {}) {
     const log = (typeof document !== 'undefined') ? document.getElementById('chatMessagesLog') : null;
     if (!log) return;
 
+    const top = log.scrollTop;
+    const atEnd = follow || this._nearLatest(log);
+    const welcome = this.messages.length === 1 && this.messages[0].greeting;
+    this.container?.classList?.toggle('chat-welcome', Boolean(welcome));
+    const starters = document.getElementById('chatPromptChipsRow');
+    if (starters) starters.style.display = welcome ? 'flex' : 'none';
     log.innerHTML = this.messages.map((msg, index) => {
       const safeText = this._escapeHtml(msg.text);
       const safeSender = this._escapeHtml(msg.sender);
+      if (welcome) {
+        return `<div class="chat-intro">
+          <div class="chat-portrait">
+            ${_chatIcon('sparkles', 21)}
+            <img src="${this._escapeHtml(msg.avatar)}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="" />
+          </div>
+          <h2>${safeText}</h2>
+        </div>`;
+      }
       if (msg.isUser) {
         return `
           <div class="chat-message-row user" data-msg-idx="${index}">
@@ -923,13 +1097,21 @@ class ChatComponent {
       }
     }).join('');
 
+    if (appended) log.lastElementChild?.classList.add('chat-new-message');
     log.querySelectorAll('.chat-msg-copy').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const idx = parseInt(btn.getAttribute('data-copy-idx'), 10);
         const targetMsg = this.messages[idx];
         if (targetMsg && typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(targetMsg.text || '').catch(() => {});
+          navigator.clipboard.writeText(targetMsg.text || '').then(() => {
+            btn.innerHTML = _chatIcon('check', 14);
+            btn.title = 'Copied';
+            setTimeout(() => {
+              btn.innerHTML = CHAT_COPY_SVG;
+              btn.title = 'Copy message';
+            }, 1400);
+          }).catch(() => { btn.title = 'Could not copy'; });
         }
       });
     });
@@ -939,18 +1121,26 @@ class ChatComponent {
         e.stopPropagation();
         const idx = parseInt(btn.getAttribute('data-idx'), 10);
         if (!isNaN(idx) && idx >= 0 && idx < this.messages.length) {
+          if (this.streamTimer && idx === this.messages.length - 1) this.stopGeneration();
           this.messages.splice(idx, 1);
           this.renderMessages();
         }
       });
     });
 
-    log.scrollTop = log.scrollHeight;
+    log.scrollTop = atEnd ? log.scrollHeight : top;
+    const latest = document.getElementById('chatJumpLatest');
+    if (latest && (follow || log.clientHeight)) latest.hidden = welcome || this._nearLatest(log);
   }
 
   update() {
     const curShell = this.app ? this.app.getCurrentShell() : null;
     if (!curShell) return;
+    if (this.shellId !== curShell.id) {
+      this.stopGeneration();
+      this._clearAttachment();
+      this.shellId = curShell.id;
+    }
     const meta = this._getCardAndProfile(curShell);
     const basePath = (typeof getShellAssetBasePath === 'function' && curShell.assetDir)
       ? getShellAssetBasePath(curShell)
@@ -961,7 +1151,14 @@ class ChatComponent {
     if (quote) quote.textContent = `"${curShell.quote || 'Ready for action.'}"`;
 
     const headerSprite = (typeof document !== 'undefined') ? document.getElementById('chatHeaderSprite') : null;
-    if (headerSprite) headerSprite.src = spriteSrc;
+    if (headerSprite) {
+      headerSprite.src = spriteSrc;
+      headerSprite.alt = meta.displayName;
+    }
+    if (this.messages.length === 1 && this.messages[0].greeting) {
+      Object.assign(this.messages[0], { sender: meta.displayName, text: meta.greeting, avatar: spriteSrc });
+      this.renderMessages();
+    }
 
     const titleEl = (typeof document !== 'undefined') ? document.getElementById('chatTitleMain') : null;
     if (titleEl) titleEl.textContent = meta.displayName;
@@ -970,7 +1167,7 @@ class ChatComponent {
     if (bondEl) bondEl.textContent = this._formatRelLabel(meta.relationship);
 
     const input = (typeof document !== 'undefined') ? document.getElementById('chatInput') : null;
-    if (input) input.placeholder = `Message ${meta.displayName}... (@ to mention, / for commands)`;
+    if (input) input.placeholder = 'Ask anything, @ to mention, / for actions';
   }
 }
 

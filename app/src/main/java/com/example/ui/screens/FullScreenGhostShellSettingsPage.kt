@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import com.ghostnshell.mobile.PhoneControl
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -95,7 +98,8 @@ data class SettingsPageActions(
     val onLightingEnabledChange: (Boolean) -> Unit = {},
     val onDeployRecallToggle: () -> Unit = {},
     val onBackClicked: () -> Unit = {},
-    val onTabChanged: (String) -> Unit = {}
+    val onTabChanged: (String) -> Unit = {},
+    val onOpenShelldex: () -> Unit = { onTabChanged("SHELLDEX") }
 )
 
 @Composable
@@ -253,11 +257,12 @@ fun FullScreenGhostShellSettingsPage(
                             fontWeight = FontWeight.Black,
                             color = theme.panelTextPrimary
                         )
-                        Text(
-                            text = "Configure your shell's body, behavior, notifications, permissions, and intelligence.",
-                            fontSize = 11.5.sp,
-                            color = theme.panelTextSecondary
-                        )
+                    }
+                    Box(Modifier.heightIn(min = PhoneControl.touch).clip(PhoneControl.button)
+                        .background(theme.accentColor.copy(.13f))
+                        .clickable { onTabChanged("PROFILE") }.padding(horizontal = 17.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text("Profile", color = theme.panelTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -296,7 +301,7 @@ fun FullScreenGhostShellSettingsPage(
                                 decorationBox = { inner ->
                                     if (searchQuery.isEmpty()) {
                                         Text(
-                                            text = "Search settings (e.g. size, bubble, temperature, climb, api)...",
+                                            text = "Search settings",
                                             color = theme.panelTextSecondary,
                                             fontSize = 12.sp,
                                             maxLines = 1,
@@ -324,27 +329,15 @@ fun FullScreenGhostShellSettingsPage(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        categories.forEach { cat ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val labels = listOf("All", "Body", "Crew", "Privacy", "AI")
+                        categories.forEachIndexed { index, cat ->
                             val isSel = activeCategory == cat
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (isSel) theme.accentColor else surfaceBg)
-                                    .clickable { activeCategory = cat }
-                                    .padding(horizontal = 13.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = cat,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSel) Color.White else theme.panelTextPrimary
-                                )
+                            Box(Modifier.weight(1f).heightIn(min = PhoneControl.touch).clip(PhoneControl.button)
+                                .background(if (isSel) theme.chrome.selection else Color.Transparent)
+                                .clickable { activeCategory = cat }, contentAlignment = Alignment.Center) {
+                                Text(labels[index], fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
+                                    color = if (isSel) theme.chrome.selectedText else theme.panelTextPrimary)
                             }
                         }
                     }
@@ -352,7 +345,7 @@ fun FullScreenGhostShellSettingsPage(
             }
         }
 
-        // SECTION 01 · ACTIVE SHELL SUMMARY (Links to Character Card & Profile)
+        // SECTION 01 · ACTIVE SHELL SUMMARY (Links to Edit shell & Profile)
         if (matchesFilter("Movement & Body", "active shell character card persona profile deploy recall")) {
             item {
                 SettingsElevatedCard(
@@ -361,19 +354,18 @@ fun FullScreenGhostShellSettingsPage(
                     theme = theme,
                     cardBg = cardBg
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(surfaceBg)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Box(
                                 modifier = Modifier
@@ -383,10 +375,10 @@ fun FullScreenGhostShellSettingsPage(
                                 contentAlignment = Alignment.Center
                             ) {
                                 AvatarSprite(
-                                    state = AvatarState.SITTING,
+                                    state = AvatarState.IDLE,
                                     characterName = profile.name,
                                     shellId = profile.selectedShellId,
-                                    sizeScale = 0.90f,
+                                    sizeScale = 0.38f,
                                     animationFrame = settingsTicks
                                 )
                             }
@@ -400,8 +392,8 @@ fun FullScreenGhostShellSettingsPage(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Edit persona in Character Card · Identity in Profile",
-                                    fontSize = 10.5.sp,
+                                    text = "Your current companion",
+                                    fontSize = 12.sp,
                                     color = theme.panelTextSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -409,20 +401,22 @@ fun FullScreenGhostShellSettingsPage(
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(
                                 modifier = Modifier
+                                    .weight(1f).heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(
                                         if (theme == CompanionTheme.GOOGLE_LIGHT) Color.White
                                         else Color.White.copy(alpha = 0.10f)
                                     )
                                     .clickable { onTabChanged("CHARCARD") }
-                                    .padding(horizontal = 11.dp, vertical = 7.dp)
+                                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "Character Card",
-                                    fontSize = 10.5.sp,
+                                    text = "Edit shell",
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = theme.panelTextPrimary
                                 )
@@ -430,14 +424,16 @@ fun FullScreenGhostShellSettingsPage(
 
                             Box(
                                 modifier = Modifier
+                                    .weight(1f).heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(if (isTinyAvatarRunning) Color(0xFFEA4335) else theme.accentColor)
                                     .clickable { onDeployRecallToggle() }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = if (isTinyAvatarRunning) "Recall" else "Deploy",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White
                                 )
@@ -452,12 +448,12 @@ fun FullScreenGhostShellSettingsPage(
         if (matchesFilter("Movement & Body", "body size scale climb physics frame rate fps ambient light contact shadows")) {
             item {
                 SettingsElevatedCard(
-                    title = "Body Size, Surface Climbing & Physics",
+                    title = "Movement",
                     iconName = "fps",
                     theme = theme,
                     cardBg = cardBg
                 ) {
-                    // Body Size on Screen (Default 0.50f = 60.dp = "100%", with 3 Canonical Presets)
+                    // The exact visual size appears beside the slider.
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -494,7 +490,7 @@ fun FullScreenGhostShellSettingsPage(
                             CompanionTheme.SHELL_SIZE_PRESETS.forEach { preset ->
                                 val isSelected = kotlin.math.abs(activeScale - preset.scale) < 0.015f
                                 SettingsSegmentedChip(
-                                    label = "${preset.label} (${preset.visualDp}dp)",
+                                    label = preset.label,
                                     isSelected = isSelected,
                                     theme = theme,
                                     modifier = Modifier.weight(1f)
@@ -538,7 +534,7 @@ fun FullScreenGhostShellSettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Kinematics Frame Rate",
+                                text = "Frame rate",
                                 color = theme.panelTextSecondary,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold
@@ -550,7 +546,7 @@ fun FullScreenGhostShellSettingsPage(
                                 fontWeight = FontWeight.Black
                             )
                         }
-                        val modes = listOf(24 to "24 Clean", 30 to "30 FPS", 60 to "60 FPS", 90 to "90 FPS", 120 to "120 FPS")
+                        val modes = listOf(24, 30, 60, 90, 120).map { it to it.toString() }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -755,20 +751,21 @@ fun FullScreenGhostShellSettingsPage(
                                 val isSel = secondaryDuoShellId == sh.id
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(if (isSel) theme.accentColor else surfaceBg)
+                                        .clip(PhoneControl.button)
+                                        .background(if (isSel) theme.chrome.selection else theme.chrome.pill)
                                         .clickable {
                                             secondaryDuoShellId = sh.id
                                             sharedPrefs.edit().putString("companion_secondary_shell_id", sh.id).apply()
                                             com.example.tinyavatar.TinyAvatar.instance?.multiShellCoordinator?.setSecondaryShellId(sh.id)
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        .heightIn(min = PhoneControl.touch).padding(horizontal = PhoneControl.compactInset, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = sh.name,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isSel) Color.White else theme.panelTextPrimary
+                                        color = if (isSel) theme.chrome.selectedText else theme.panelTextPrimary
                                     )
                                 }
                             }
@@ -1128,13 +1125,7 @@ private fun SettingsSegmentedChip(
         label = "chip_scale"
     )
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            theme.accentColor.copy(alpha = 0.18f)
-        } else if (theme == CompanionTheme.GOOGLE_LIGHT) {
-            Color.Black.copy(alpha = 0.04f)
-        } else {
-            Color.White.copy(alpha = 0.06f)
-        },
+        targetValue = if (isSelected) theme.chrome.selection else theme.chrome.pill,
         label = "chip_bg"
     )
 
@@ -1144,18 +1135,21 @@ private fun SettingsSegmentedChip(
                 scaleX = scaleFactor
                 scaleY = scaleFactor
             }
-            .clip(RoundedCornerShape(12.dp))
+            .heightIn(min = PhoneControl.touch)
+            .clip(PhoneControl.button)
+            .semantics { selected = isSelected }
             .background(bgColor)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(vertical = 9.dp, horizontal = 6.dp),
+            .padding(vertical = 9.dp, horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            fontSize = 10.5.sp,
-            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-            color = if (isSelected) theme.accentColor else theme.panelTextPrimary,
-            maxLines = 1,
+            fontSize = 12.sp, lineHeight = 15.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = if (isSelected) theme.chrome.selectedText else theme.panelTextPrimary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }

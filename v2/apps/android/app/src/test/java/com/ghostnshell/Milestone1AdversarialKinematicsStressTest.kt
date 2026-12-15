@@ -179,7 +179,11 @@ class Milestone1AdversarialKinematicsStressTest {
     fun testShellOverlayViewDirectionalScaleAndMathZeroDivisionSafety() {
         // 1. Verify directional scale math across raster vs procedural vector rigs
         val rasterShells = listOf("aria", "luffy", "zoro", "antigravity", "jinx", "ekko")
-        val rigShells = listOf("cosmic_singularity", "custom_holo_core", "vector_knight")
+        val rigShells = listOf("vector_knight")
+        for (legacyId in listOf("cosmic_singularity", "custom_holo_core")) {
+            // Retired procedural shells now resolve to the raster starter.
+            assertEquals("ghostshell", ShellCatalogData.normalizeShellId(legacyId))
+        }
 
         for (shellId in rasterShells) {
             val norm = ShellCatalogData.normalizeShellId(shellId)

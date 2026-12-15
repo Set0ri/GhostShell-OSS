@@ -39,6 +39,7 @@ import {
   normalizeCollectibleType,
 } from './public/js/collectibles.js';
 import { CompanionUiFsm, RigFsmCoordinator } from './public/js/fsm.js';
+import { ShellUiRigApp } from './public/js/stage_app.js';
 import {
   createSafeViewport,
   inflateRect,
@@ -52,7 +53,49 @@ const { createRigServer } = require('./server.js');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+function checkCaptureIndicators() {
+  const app = Object.assign(Object.create(ShellUiRigApp.prototype), {
+    voiceOwner: null,
+    coordinator: new RigFsmCoordinator(),
+    entities: new Map([[1, { actor: {} }], [2, { actor: {} }]]),
+    syncNow() {},
+    showToast() {},
+    runSimulatedVoiceCommand() { assert.fail('never simulate a command after denial'); },
+  });
+  const first = app.coordinator.ensure(1);
+  const second = app.coordinator.ensure(2);
+  const original = globalThis.window;
+  globalThis.window = { SpeechRecognition: class { start() {} stop() {} } };
+  try {
+    app.toggleVoiceRecognition(1);
+    assert.ok(first.micPending && !first.micActive);
+    const late = app.speechRecSession.onstart;
+    app.speechRecSession.onerror({ error: 'not-allowed' });
+    assert.ok(!first.micPending && !first.micActive);
+    app.toggleVoiceRecognition(2);
+    late();
+    assert.ok(!first.micActive && !second.micActive);
+    app.speechRecSession.onstart();
+    assert.ok(second.micActive);
+    app.stopActiveVoiceSession(1);
+    assert.ok(second.micActive, 'closing another tray does not stop the microphone');
+    app.toggleVoiceRecognition(1);
+    assert.ok(first.micPending && !second.micActive);
+    app.toggleVoiceRecognition(1);
+    assert.ok(!first.micPending && !first.micActive);
+    app.executeCompanionCommand(1, 'record_clip');
+    assert.ok(first.clipPreviewActive);
+    app.executeCompanionCommand(1, 'record_clip');
+    assert.ok(!first.clipPreviewActive && !app.entities.get(1).clipTimer);
+  } finally {
+    app.stopClipPreview(1);
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  }
+}
+
 async function runAll() {
+  checkCaptureIndicators();
   // 1. Icons, Compact 9+ Badge Formatting, Chat Frequency formatting & Speech TTL sanity
   assert.ok(icon('bell', 14).includes('<svg'), 'Lucide icon SVG should render');
   assert.ok(icon('bellOff', 14).includes('<svg'), 'Lucide bellOff SVG should render for Do Not Disturb');
@@ -501,6 +544,29 @@ async function runAll() {
   walker.step(0.016, deskVp, false, Date.now() + 200);
   assert.ok(Math.abs(walker.vx) > 0, 'Unhovered shell must smoothly resume autonomous patrol');
 
+  for (const left of [true, false]) {
+    const actor = new RigCompanionActor({ id: 7, name: 'Ignis', shellId: 'ignis', x: 360, y: deskVp.safeBottom });
+    const side = left ? 'left' : 'right';
+    const now = Date.now();
+    actor.autonomousWalk = false;
+    for (const act of ['walk', 'run', 'dash', 'crawl']) {
+      actor.triggerExplicitAction(act + '_' + side);
+      const x = actor.x;
+      actor.step(0.016, deskVp, false, now);
+      assert.equal(actor.activePose, act);
+      assert.ok(left ? actor.x < x : actor.x > x);
+      assert.equal(actor.facingLeft, left);
+    }
+    actor.triggerExplicitAction(side + '_wall_climb');
+    actor.y = deskVp.safeTop + actor.getPixelSize() + 0.1;
+    actor.step(0.016, deskVp, false, now);
+    assert.equal(actor.activePose, 'ceiling');
+    assert.equal(actor.facingLeft, !left);
+    const x = actor.x;
+    actor.step(0.016, deskVp, false, now + 16);
+    assert.ok(left ? actor.x > x : actor.x < x);
+  }
+
   // 4b. Snooze / Deep Sleep (`Zzz` for SNOOZE_ZZZ_DURATION_MS -> Quiet Sleep -> Wake to Default Behavior)
   const sleepStartMs = 50_000;
   sm1.pushIncomingNotification('Queued before sleep');
@@ -622,6 +688,20 @@ async function runAll() {
   try {
     const healthRes = await fetch(`${base}/api/health`).then((r) => r.json());
     assert.equal(healthRes.ok, true);
+    const geometry = await fetch(`${base}/desktop/renderer/js/spatial_solver.js`);
+    assert.equal(geometry.status, 200);
+    assert.match(await geometry.text(), /export function resolveShellChromeLayout/);
+    const status = await fetch(`${base}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({jsonrpc: '2.0', id: 99, method: 'engine.status', params: {}}),
+    }).then(r => r.json());
+    if (status.result.performance_config) {
+      assert.equal(status.result.snapshot_struct_bytes, 64);
+      assert.ok(status.result.performance_config.physics_hz > 0);
+    } else {
+      assert.equal(status.result.physics_hz, 120);
+    }
 
     const assetsRes = await fetch(`${base}/api/assets`).then((r) => r.json());
     assert.equal(assetsRes.ok, true);
@@ -1100,9 +1180,9 @@ async function runAll() {
   }
 
   // ===========================================================================
-  // 8. Milestone M5 68-Shell Catalog Explorer & Asset Proxy Integration Tests
+  // 8. Milestone M5 Shell Catalog Explorer & Asset Proxy Integration Tests
   // ===========================================================================
-  console.log('[Test Rig] Running Section 8: Milestone M5 68-Shell Catalog Explorer & Asset Proxy...');
+  console.log('[Test Rig] Running Section 8: Milestone M5 Shell Catalog Explorer & Asset Proxy...');
 
   // 8.1 Static HTML and Module Verification
   const indexHtmlM5 = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
@@ -1133,21 +1213,21 @@ async function runAll() {
   assert.ok(workbenchM5Src.includes('spawnCompanion'), 'workbench_m5.js must implement 1-click stage spawn via spawnCompanion');
   assert.ok(workbenchM5Src.includes('TIER_A_CORE_SHELLS'), 'workbench_m5.js must export TIER_A_CORE_SHELLS');
   assert.ok(workbenchM5Src.includes('TIER_B_CANONICAL_SHELLS'), 'workbench_m5.js must export TIER_B_CANONICAL_SHELLS');
-  assert.ok(workbenchM5Src.includes('ALL_68_SHELLS'), 'workbench_m5.js must export ALL_68_SHELLS');
+  assert.ok(workbenchM5Src.includes('ALL_SHELLS'), 'workbench_m5.js must export ALL_SHELLS');
 
   // 8.3 Pure Deterministic Catalog Unit Tests
   const {
     TIER_A_CORE_SHELLS: testTierA,
     TIER_B_CANONICAL_SHELLS: testTierB,
-    ALL_68_SHELLS: testAll68,
+    ALL_SHELLS: testAll,
     filterShells: testFilter,
     validateShellManifest: testValidate,
     getTurnaroundCels: testTurnaround,
   } = await import('./public/workbench_m5.js');
 
-  assert.equal(testTierA.length, 18, 'TIER_A_CORE_SHELLS must contain exactly 18 CC-BY-4.0 shells');
-  assert.equal(testTierB.length, 50, 'TIER_B_CANONICAL_SHELLS must contain exactly 50 local imported shells');
-  assert.equal(testAll68.length, 68, 'ALL_68_SHELLS must contain exactly 68 total shells');
+  assert.equal(testTierA.length, 16, 'TIER_A_CORE_SHELLS must contain exactly 16 CC-BY-4.0 shells');
+  assert.equal(testTierB.length, 46, 'TIER_B_CANONICAL_SHELLS must contain exactly 46 local imported shells');
+  assert.equal(testAll.length, 62, 'ALL_SHELLS must contain exactly 62 total shells');
 
   // Verify manifest validation on every Tier A shell
   for (const shell of testTierA) {
@@ -1159,14 +1239,14 @@ async function runAll() {
   }
 
   // Verify search filter behavior
-  const ghostMatch = testFilter(testAll68, { query: 'ghostshell' });
+  const ghostMatch = testFilter(testAll, { query: 'ghostshell' });
   assert.ok(ghostMatch.length >= 2, 'Search for ghostshell should match ghostshell and ghostshell_ghost');
 
-  const tierAMatch = testFilter(testAll68, { category: 'tier_a' });
-  assert.equal(tierAMatch.length, 18, 'Tier A category filter must return exactly 18 shells');
+  const tierAMatch = testFilter(testAll, { category: 'tier_a' });
+  assert.equal(tierAMatch.length, 16, 'Tier A category filter must return exactly 16 shells');
 
-  const tierBMatch = testFilter(testAll68, { category: 'tier_b' });
-  assert.equal(tierBMatch.length, 50, 'Tier B category filter must return exactly 50 shells');
+  const tierBMatch = testFilter(testAll, { category: 'tier_b' });
+  assert.equal(tierBMatch.length, 46, 'Tier B category filter must return exactly 46 shells');
 
   // Verify turnaround angle cels
   const frontTurn = testTurnaround(testTierA[0], 0);
@@ -1186,9 +1266,9 @@ async function runAll() {
     // Test /api/catalog
     const catalogResp = await fetch(`${baseM5}/api/catalog`).then((r) => r.json());
     assert.equal(catalogResp.ok, true, '/api/catalog must return ok: true');
-    assert.equal(catalogResp.data.total_count, 68, 'Catalog total_count must equal 68');
-    assert.equal(catalogResp.data.tier_a_count, 18, 'Catalog tier_a_count must equal 18');
-    assert.equal(catalogResp.data.tier_b_count, 50, 'Catalog tier_b_count must equal 50');
+    assert.equal(catalogResp.data.total_count, 62, 'Catalog total_count must equal 62');
+    assert.equal(catalogResp.data.tier_a_count, 16, 'Catalog tier_a_count must equal 16');
+    assert.equal(catalogResp.data.tier_b_count, 46, 'Catalog tier_b_count must equal 46');
 
     // Test bridge-assets path traversal security
     const travAttempt1 = await fetch(`${baseM5}/api/bridge-assets/characters/..%2F..%2FCargo.toml`);
@@ -1335,7 +1415,9 @@ async function runAll() {
   assert.ok(hexDump.includes('0030:'), 'Hex dump must contain line offset 0030:');
 
   // 9.4 Live HTTP Server RPC Tests
-  const srvM6 = createRigServer({ enableWatch: false });
+  // M6 fixtures expect the built-in pair of companions and the rig snapshot schema.
+  // Always exercise that adapter, regardless of how quickly the native bridge boots.
+  const srvM6 = createRigServer({ enableWatch: false, spawnBridge: false });
   await new Promise((resolve) => srvM6.listen(0, '127.0.0.1', resolve));
   try {
     const portM6 = srvM6.address().port;

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.ghostnshell.motion.AnimatedShellIcon
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -104,7 +105,7 @@ fun DeveloperOverlayHUD(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.clickable { isCollapsed = !isCollapsed }
                     ) {
-                        Icon(
+                        AnimatedShellIcon(
                             imageVector = Icons.Rounded.DeveloperMode,
                             contentDescription = "HUD",
                             tint = theme.accentColor,
@@ -132,7 +133,7 @@ fun DeveloperOverlayHUD(
                             modifier = Modifier.clickable { isCollapsed = !isCollapsed }
                         )
 
-                        Icon(
+                        AnimatedShellIcon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Close HUD",
                             tint = Color.Gray,

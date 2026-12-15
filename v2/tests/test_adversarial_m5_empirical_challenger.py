@@ -130,7 +130,7 @@ class TestHygieneAndPathLeakage(unittest.TestCase):
         self.assertFalse((CHARACTERS_DIR / "pip").exists(), "pip must be removed")
 
         # Must exist
-        expected_renamed = ["cyber_ta", "starlight_witch", "cosmic_singularity", "custom_holo_core"]
+        expected_renamed = ["cyber_ta", "starlight_witch"]
         for slug in expected_renamed:
             slug_dir = CHARACTERS_DIR / slug
             self.assertTrue(slug_dir.is_dir(), f"Core directory {slug} must exist")
@@ -141,9 +141,9 @@ class TestHygieneAndPathLeakage(unittest.TestCase):
             toml_content = manifest.read_text(encoding="utf-8")
             self.assertIn("ground_anchor_y = 236", toml_content)
 
-        # Check all 15 physical character folders have shell.toml
+        # Check all 13 physical character folders have shell.toml
         subdirs = [d for d in CHARACTERS_DIR.iterdir() if d.is_dir()]
-        self.assertEqual(len(subdirs), 15, f"Expected exactly 15 character subdirectories, found {len(subdirs)}")
+        self.assertEqual(len(subdirs), 13, f"Expected exactly 13 character subdirectories, found {len(subdirs)}")
         for d in subdirs:
             self.assertTrue((d / "shell.toml").is_file(), f"Missing shell.toml in {d.name}")
 
@@ -219,59 +219,40 @@ class TestProvenanceManifest(unittest.TestCase):
 
 
 class TestGitignorePacks(unittest.TestCase):
-    """Area 2: Gitignore Verification on packs/local_imported/"""
+    """The release bundles tracked packs alongside ignored personal imports."""
+
+    def setUp(self):
+        # Use the actual ignore rules without writing fixtures into a user's pack tree.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.git("init", "-q", check=True)
+        shutil.copy(REPO_ROOT / ".gitignore", self.root)
+        self.fixture = "packs/local_imported/private_shell"
+        pack = self.root / self.fixture
+        pack.mkdir(parents=True)
+        (pack / "manifest.json").write_text("{}", encoding="utf-8")
+
+    def git(self, *args, **kwargs):
+        return subprocess.run(["git", *args], cwd=self.root, capture_output=True, text=True, **kwargs)
 
     def test_packs_git_check_ignore(self):
-        """Verifies packs/ directory and files are ignored by git."""
-        test_paths = [
-            "packs/local_imported",
-            "packs/local_imported/soul_bard",
-            "packs/local_imported/soul_bard/idle.gif",
-            "packs/local_imported/soul_bard/shell.toml",
-            "packs/local_imported/soul_bard/manifest.json",
-            "packs/local_imported/arbitrary_dir/arbitrary_file.png",
-        ]
-        for p in test_paths:
-            res = subprocess.run(
-                ["git", "check-ignore", "-v", p],
-                cwd=str(REPO_ROOT),
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res.returncode, 0, f"git check-ignore failed for {p}")
-            self.assertIn(".gitignore:30:packs/*", res.stdout, f"Expected .gitignore:30:packs/* match for {p}")
+        for suffix in ("", "/idle.gif", "/shell.toml", "/manifest.json", "/actions/idle.png"):
+            res = self.git("check-ignore", "-v", self.fixture + suffix)
+            self.assertEqual(res.returncode, 0, res.stdout)
+            self.assertIn(".gitignore:", res.stdout)
+        self.assertEqual(self.git("check-ignore", "packs/registry.json").returncode, 1)
 
     def test_packs_untracked_in_git_status(self):
-        """Verifies no file in packs/ is tracked in git status."""
-        res = subprocess.run(
-            ["git", "status", "--porcelain", "packs/"],
-            cwd=str(REPO_ROOT),
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        self.assertEqual(res.stdout.strip(), "", "packs/ has tracked or untracked non-ignored changes in git status!")
+        self.assertEqual(self.git("status", "--porcelain", "packs/", check=True).stdout, "")
 
     def test_packs_in_git_status_ignored(self):
-        """Verifies packs/ appears in git status --ignored."""
-        res = subprocess.run(
-            ["git", "status", "--ignored", "-s", "packs/"],
-            cwd=str(REPO_ROOT),
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        self.assertIn("!! packs/local_imported/", res.stdout, "packs/local_imported/ must be reported as ignored (!!)")
+        status = self.git("status", "--ignored", "-uall", "-s", "packs/", check=True)
+        self.assertIn(f"!! {self.fixture}/manifest.json", status.stdout)
 
     def test_adversarial_git_add_rejection(self):
-        """Ensures git add rejects packs/local_imported/ without -f."""
-        res = subprocess.run(
-            ["git", "add", "--dry-run", "packs/local_imported/"],
-            cwd=str(REPO_ROOT),
-            capture_output=True,
-            text=True,
-        )
-        self.assertNotEqual(res.returncode, 0, "git add without -f on ignored directory must fail")
+        res = self.git("add", "--dry-run", self.fixture)
+        self.assertNotEqual(res.returncode, 0)
         self.assertIn("ignored by one of your .gitignore files", res.stderr + res.stdout)
 
 
@@ -324,7 +305,7 @@ class TestCLIMigrationAdversarial(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(res.returncode, 0)
-            self.assertIn("0/50 shells migrated", res.stdout)
+            self.assertIn("0/46 shells migrated", res.stdout)
 
     def test_dry_run_leaves_dest_untouched(self):
         """Dry-run must not create files in destination."""
@@ -377,7 +358,7 @@ class TestCLIMigrationAdversarial(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(res.returncode, 0)
-            self.assertIn("1/50 shells migrated", res.stdout)
+            self.assertIn("1/46 shells migrated", res.stdout)
 
             # Check migrated output in clean_slug folder 'soul_bard'
             migrated_shell = Path(tmp_dest) / "soul_bard"
@@ -437,14 +418,31 @@ class TestCLIMigrationAdversarial(unittest.TestCase):
 
 
 class TestMigratedRuntimePacks(unittest.TestCase):
-    """Area 3 continued: Verification of actual packs/local_imported/ directory"""
+    """Area 3 continued: Verification of the optional catalog and personal imports"""
 
     def test_existing_migrated_packs_invariants(self):
-        """Verifies the actual 50 migrated packs in packs/local_imported/ meet all invariants."""
-        self.assertTrue(PACKS_DIR.is_dir(), "packs/local_imported/ must exist")
-        shell_dirs = [d for d in PACKS_DIR.iterdir() if d.is_dir()]
-        self.assertEqual(len(shell_dirs), 50, f"Expected 50 migrated shells, found {len(shell_dirs)}")
-
+        """Every download must have a unique ID, pinned archive, and both kinds of preview."""
+        registry = json.loads((PACKS_DIR.parent / "registry.json").read_text(encoding="utf-8"))
+        slugs = {s["slug"] for s in registry["shells"]}
+        self.assertEqual(len(slugs), 46)
+        self.assertEqual(len(slugs), len(registry["shells"]))
+        self.assertEqual(len(slugs), registry["count"])
+        tracked = subprocess.check_output(
+            ["git", "ls-files", "--", "packs/local_imported/"], cwd=REPO_ROOT, text=True
+        ).splitlines()
+        self.assertEqual(tracked, [], "A public clone must not embed personal packs")
+        previews = REPO_ROOT / "assets" / "store_previews"
+        self.assertEqual(json.loads((previews / "registry.json").read_text(encoding="utf-8")), registry)
+        for entry in registry["shells"]:
+            slug = entry["slug"]
+            self.assertRegex(slug, r"^[a-z0-9_]+$")
+            self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
+            self.assertGreater(entry["sizeBytes"], 0)
+            self.assertEqual(entry["zipFile"], f"zips/{slug}.zip")
+            self.assertTrue(entry["downloadUrl"].endswith("/" + entry["zipFile"]))
+            self.assertTrue((previews / slug / "idle.gif").read_bytes().startswith(b"GIF8"))
+            self.assertTrue((previews / slug / "preview.png").read_bytes().startswith(b"\x89PNG"))
+        shell_dirs = [PACKS_DIR / slug for slug in sorted(slugs) if (PACKS_DIR / slug).exists()]
         for sdir in shell_dirs:
             shell_toml = sdir / "shell.toml"
             manifest_json = sdir / "manifest.json"
@@ -488,30 +486,20 @@ class TestWorkbenchM5Parity(unittest.TestCase):
         self.assertIn("FLOOR_Y = 236", content, "workbench_m5.js must define FLOOR_Y = 236")
 
     def test_workbench_m5_slug_alignment_with_migrated_packs(self):
-        """Verifies that all 50 Tier B slugs in workbench_m5.js match the actual folders in packs/local_imported/."""
+        """Verifies that all active Tier B slugs in workbench_m5.js match the distributed catalog and miniature previews."""
         m5_js = REPO_ROOT / "v2" / "apps" / "shell_ui_rig" / "public" / "workbench_m5.js"
         self.assertTrue(m5_js.is_file(), "workbench_m5.js must exist")
         content = m5_js.read_text(encoding="utf-8")
 
         # Extract TIER_B_CANONICAL_SHELLS slug entries
-        slug_matches = re.findall(r"slug:\s*['\"]([^'\"]+)['\"]", content)
-        # First 18 are Tier A, remaining 50 are Tier B
-        tier_b_slugs = slug_matches[18:]
-        self.assertEqual(len(tier_b_slugs), 50, f"Expected 50 Tier B slugs in workbench_m5.js, found {len(tier_b_slugs)}")
+        tier_b = content.split("export const TIER_B_CANONICAL_SHELLS =", 1)[1].split("].map", 1)[0]
+        tier_b_slugs = re.findall(r"slug:\s*'([^']+)'", tier_b)
+        self.assertEqual(len(tier_b_slugs), 46)
+        self.assertEqual(set(tier_b_slugs), {row["slug"] for row in json.loads(
+            (REPO_ROOT / "packs" / "registry.json").read_text())["shells"]})
 
-        actual_pack_dirs = {d.name for d in PACKS_DIR.iterdir() if d.is_dir()}
-
-        missing_on_disk = []
-        for s in tier_b_slugs:
-            if s not in actual_pack_dirs:
-                missing_on_disk.append(s)
-
-        self.assertEqual(
-            missing_on_disk,
-            [],
-            f"The following {len(missing_on_disk)} slugs defined in workbench_m5.js DO NOT EXIST on disk in packs/local_imported/:\n"
-            + "\n".join(missing_on_disk)
-        )
+        previews = REPO_ROOT / "assets" / "store_previews"
+        self.assertEqual(set(tier_b_slugs), {p.name for p in previews.iterdir() if p.is_dir()})
 
 
 if __name__ == "__main__":

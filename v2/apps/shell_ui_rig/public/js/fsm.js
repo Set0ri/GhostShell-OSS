@@ -67,6 +67,8 @@ export class CompanionUiFsm {
 
     this.draftText = '';
     this.micActive = false;
+    this.micPending = false;
+    this.clipPreviewActive = false;
     this.screenShareActive = false;
     /** @type {null | 'right-wing' | 'left-wing'} */
     this.wingSideLock = null;
@@ -526,7 +528,7 @@ export class CompanionUiFsm {
   hasProtectedTalkState() {
     return Boolean(
       String(this.draftText || '').trim().length > 0 ||
-      this.micActive ||
+      this.micActive || this.micPending ||
       this.screenShareActive
     );
   }

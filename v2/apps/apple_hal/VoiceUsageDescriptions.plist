@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>GhostShell uses the microphone when you tap Voice to dictate a message or speak a companion command.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>GhostShell uses Apple Speech Recognition to turn your spoken message or command into text. Audio may be sent to Apple.</string>
+</dict>
+</plist>

@@ -176,6 +176,7 @@ class TrueAiEngine {
 
   stop(newStatus = 'Stopped') {
     this.isRunning = false;
+    this.overlayApp?.stopLiveShare?.();
     this.status = newStatus;
     if (this.loopTimer) {
       clearInterval(this.loopTimer);
@@ -1309,7 +1310,7 @@ class TrueAiEngine {
     const allCompanions = companionsMap ? Array.from(companionsMap.values()) : [];
 
     // 1. Lead Companion executes primary action
-    if (primaryComp && primaryComp.physics && decision.companion_action) {
+    if (primaryComp && primaryComp.physics && !primaryComp.physics.isWardrobeBusy && decision.companion_action) {
       primaryComp.physics.triggerAction(decision.companion_action, {
         targetWindow: decision.target_window || decision.targetWindow || null
       });
@@ -1333,7 +1334,7 @@ class TrueAiEngine {
       this._clearSwarmTimers();
 
       wingmen.forEach((wingman, idx) => {
-        if (!wingman.physics) return;
+        if (!wingman.physics || wingman.physics.isWardrobeBusy) return;
         const reactionAction = swarmReactions[idx % swarmReactions.length] || 'sit';
 
         // Orient wingman toward the primary companion
@@ -1343,7 +1344,8 @@ class TrueAiEngine {
 
         // Stagger kinematic reactions slightly for delightful organic swarm dynamics
         const timer = setTimeout(() => {
-          if (wingman.physics && typeof wingman.physics.triggerAction === 'function') {
+          // A wardrobe change may have started during the stagger.
+          if (wingman.physics && !wingman.physics.isWardrobeBusy && typeof wingman.physics.triggerAction === 'function') {
             wingman.physics.triggerAction(reactionAction);
           }
         }, (idx + 1) * 120);
@@ -1506,9 +1508,31 @@ class TrueAiEngine {
     try {
       // Step 1: OBSERVE - Permission-gated & governor-aware sensory capture
       let screenshotBase64 = null;
-      if (this.overlayApp && this.overlayApp.sensoryRegistry) {
+      const live = this.overlayApp?._liveSession;
+      if (live) {
+        // Consent is scoped to the current Live Share session. If capture fails
+        // do not silently switch to a different source or keep a lit button.
+        try {
+          const frame = await this.overlayApp.sensoryRegistry.capture('liveshare', {
+            userInitiated: true, forceEmit: true
+          });
+          if (live !== this.overlayApp._liveSession) return;
+          if (!frame?.dataUrl) throw new Error('Live Share could not capture the screen.');
+          if (!live.started) {
+            live.started = true;
+            this.overlayApp._syncVisionTiles?.();
+          }
+          screenshotBase64 = frame.dataUrl;
+        } catch (err) {
+          if (live !== this.overlayApp._liveSession) return;
+          this.overlayApp.stopLiveShare();
+          this.overlayApp.actionDock?.hide();
+          this.overlayApp.speechBubble?.show(err.message || 'Live Share stopped.', true, { author: 'Live Share' });
+          return;
+        }
+      } else if (this.overlayApp && this.overlayApp.sensoryRegistry) {
         const reg = this.overlayApp.sensoryRegistry;
-        const preferredOrder = ['liveshare', 'video', 'screenshot'];
+        const preferredOrder = ['video', 'screenshot'];
         for (let mIdx = 0; mIdx < preferredOrder.length; mIdx++) {
           const modId = preferredOrder[mIdx];
           const ch = this.overlayApp.resourceGovernor ? this.overlayApp.resourceGovernor.getChannel(modId) : null;
@@ -1606,6 +1630,7 @@ class TrueAiEngine {
         };
       }
 
+      if (live && live !== this.overlayApp._liveSession) return;
       if (queryResult && queryResult.success && queryResult.decision) {
         this.consecutiveErrors = 0;
         this.requestsThisHour++;

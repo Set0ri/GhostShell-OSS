@@ -6,7 +6,7 @@
  * Isolates OS-specific windowing, click-through hit-testing, live Win32 auto-hide taskbar
  * floor tracking (`SHAppBarMessage` + `Shell_TrayWnd`), real OS CPU/RAM telemetry,
  * Character Studio PNG/GIF upload slicing, inline System Tray PNG icon generation, and
- * non-duplicating 50-shell multi-directory sprite & 24fps strip asset resolution across
+ * non-duplicating multi-directory sprite & 24fps strip asset resolution across
  * Windows (`win32`), macOS (`darwin`), and Linux (`linux`).
  */
 
@@ -20,14 +20,14 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const { spawn, execFile } = require('child_process');
 const { pathToFileURL } = require('url');
+const { collectClips } = require('./action_clips.js');
 
 const GHOST_V2_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.resolve(GHOST_V2_ROOT, '..');
 const CANONICAL_CHARACTERS_DIR = path.join(REPO_ROOT, 'assets', 'characters');
 const INSTALLED_PACKS_DIR = path.join(REPO_ROOT, 'packs', 'installed');
 const STORE_PREVIEWS_DIR = path.join(REPO_ROOT, 'assets', 'store_previews');
-const SIBLING_PACKS_REPO_DIR = path.resolve(REPO_ROOT, '..', 'GhostShell-shell-packs');
-const REMOTE_PACK_BASE_URL = process.env.GHOSTSHELL_PACK_BASE_URL || 'https://raw.githubusercontent.com/Set0ri/GhostShell-shell-packs/main';
+const shelldex = require('../../../shared/shelldex.cjs');
 const LEGACY_CHARACTERS_DIR = CANONICAL_CHARACTERS_DIR;
 const ANDROID_CHARACTERS_DIR = CANONICAL_CHARACTERS_DIR;
 const V2_CHARACTERS_DIR = CANONICAL_CHARACTERS_DIR;
@@ -60,7 +60,8 @@ const SHELL_DIR_ALIASES = Object.freeze({
   sailor_moon: 'sailor_moon_12fps',
   serpent_heiress: 'draco',
   serpent_duelist: 'draco_24fps',
-  cosmic_singularity: 'cosmic_singularity',
+  carmine_sweetheart: 'horned_darling',
+  carmine_sweetheart_shimeji: 'horned_darling',
 });
 
 const ANDROID_PRIMARY_SHELL_IDS = new Set();
@@ -107,12 +108,36 @@ const SHELL_PRESENTATION_MODES = Object.freeze({
   thorn_assassin: 'cel_24fps',
   prism_netrunner: 'cel_24fps',
   flash_goddess: 'cel_24fps',
-  cosmic_singularity: 'vector_rig',
-  custom_holo_core: 'vector_rig',
   vector_knight: 'vector_rig',
 });
 
+const archivedShells = new Set(['cosmic_singularity', 'custom_holo_core', 'portrait_skater',
+  'live_skater', 'key_wanderer', 'spotlight_dancer', 'carmine_sweetheart']);
+const isActiveSlug = id => !archivedShells.has(String(id).trim().toLowerCase().split('/').pop().replace(/_shimeji$/, ''));
 const extraCharacterRoots = new Set();
+
+// Native BYO imports live in <pack>__<slug>_<digest> folders. Index them
+// at startup and after catalog mutations, never while stepping an animation.
+const importedPacks = new Map();
+function refreshImportedPacks(root) {
+  importedPacks.clear();
+  if (!fs.existsSync(root)) return;
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/_[a-f0-9]{12}$/.test(entry.name)) continue;
+    const dir = path.join(root, entry.name);
+    try {
+      const file = path.join(dir, 'manifest.json');
+      const { pack, slug } = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!isActiveSlug(slug) || entry.name.slice(0, -13) !== pack + '__' + slug) continue;
+      const modified = fs.statSync(file).mtimeMs;
+      for (const key of [slug, pack + '/' + slug]) {
+        if (!importedPacks.has(key) || importedPacks.get(key).modified < modified) {
+          importedPacks.set(key, { dir, modified });
+        }
+      }
+    } catch { /* Skip incomplete installs. */ }
+  }
+}
 
 function registerStudioCharacterRoot(rootDir) {
   if (typeof rootDir === 'string' && rootDir.trim()) {
@@ -361,7 +386,8 @@ function candidateFolderNames(normalizedShellId) {
 }
 
 function locateCharacterDirectories(normalizedShellId, extraRoots = []) {
-  const names = candidateFolderNames(normalizedShellId);
+  const slug = normalizedShellId.split('/').pop();
+  const names = candidateFolderNames(slug).filter(isActiveSlug);
   const dynamicRoots = [];
   if (Array.isArray(extraRoots)) {
     for (const r of extraRoots) {
@@ -389,6 +415,12 @@ function locateCharacterDirectories(normalizedShellId, extraRoots = []) {
     }
   };
 
+  const imported = importedPacks.get(normalizedShellId);
+  if (imported) {
+    pushIfDir(normalizedShellId.split('/').pop(), imported.dir, 'imported');
+    // Do not fill gaps with another revision of the same pack.
+    if (matches.length) return { primary: matches[0], allDirs: [imported.dir] };
+  }
   for (const root of dynamicRoots) {
     for (const name of names) {
       pushIfDir(name, path.join(root, name), 'studio');
@@ -443,13 +475,7 @@ function resolveStorePreviewUrl(normalizedShellId) {
 }
 
 function resolveModularRegistry() {
-  const localReg = path.join(SIBLING_PACKS_REPO_DIR, 'registry.json');
-  if (fs.existsSync(localReg)) {
-    try {
-      return JSON.parse(fs.readFileSync(localReg, 'utf8'));
-    } catch (_) {}
-  }
-  return { modules: [] };
+  return shelldex.readCatalog(REPO_ROOT);
 }
 
 function listShellModules() {
@@ -460,44 +486,23 @@ function listShellModules() {
   const installedDirs = fs.existsSync(INSTALLED_PACKS_DIR)
     ? fs.readdirSync(INSTALLED_PACKS_DIR).filter((n) => !n.startsWith('.') && fs.statSync(path.join(INSTALLED_PACKS_DIR, n)).isDirectory())
     : [];
-  const installedSet = new Set([...coreDirs, ...installedDirs]);
-  const modules = Array.isArray(reg.modules) ? reg.modules.map((m) => ({
+  const installedSet = new Set([...coreDirs, ...installedDirs].filter(isActiveSlug));
+  const modules = Array.isArray(reg.modules) ? reg.modules.filter(m => isActiveSlug(m.slug) && isActiveSlug(m.id)).map((m) => ({
     ...m,
     installed: installedSet.has(m.slug),
   })) : [];
   return {
     ok: true,
-    coreDirs,
-    installedDirs,
+    coreDirs: coreDirs.filter(isActiveSlug),
+    installedDirs: installedDirs.filter(isActiveSlug),
     availableDirs: Array.from(installedSet),
     modules,
   };
 }
 
-function downloadToTemp(url, destPath) {
-  return new Promise((resolve, reject) => {
-    const client = url.startsWith('https:') ? https : http;
-    const req = client.get(url, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        res.resume();
-        return downloadToTemp(res.headers.location, destPath).then(resolve, reject);
-      }
-      if (res.statusCode !== 200) {
-        res.resume();
-        return reject(new Error(`HTTP ${res.statusCode}`));
-      }
-      const out = fs.createWriteStream(destPath);
-      res.pipe(out);
-      out.on('finish', () => out.close(resolve));
-      out.on('error', reject);
-    });
-    req.on('error', reject);
-  });
-}
-
 async function installShellModule(slug) {
-  const safeInput = String(slug || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-  if (!safeInput) return { ok: false, error: 'Invalid module slug' };
+  const safeInput = String(slug || '').trim().toLowerCase();
+  if (!/^[a-z0-9_-]+$/.test(safeInput) || !isActiveSlug(safeInput)) return { ok: false, error: 'Invalid module slug' };
   const reg = resolveModularRegistry();
   const cands = candidateFolderNames(safeInput);
   const meta = (reg.modules || []).find((m) => cands.includes(m.slug) || m.id === safeInput || cands.includes(m.id));
@@ -510,45 +515,11 @@ async function installShellModule(slug) {
     return { ok: true, slug: safeSlug, alreadyInstalled: true, bundle: resolveShellSpriteBundle(safeSlug), ...status };
   }
 
-  let zipPath = path.join(SIBLING_PACKS_REPO_DIR, 'zips', `${safeSlug}.zip`);
-  let tmpZip = null;
-
-  if (!fs.existsSync(zipPath)) {
-    fs.mkdirSync(path.join(REPO_ROOT, 'packs', '.tmp'), { recursive: true });
-    tmpZip = path.join(REPO_ROOT, 'packs', '.tmp', `${safeSlug}.zip`);
-    const remoteUrl = (meta && meta.url) || `${REMOTE_PACK_BASE_URL}/zips/${safeSlug}.zip`;
-    await downloadToTemp(remoteUrl, tmpZip);
-    zipPath = tmpZip;
+  try {
+    await shelldex.install(REPO_ROOT, safeSlug);
+  } catch (err) {
+    return {ok:false, error:err.message};
   }
-
-  if (meta && meta.sha256) {
-    const hash = crypto.createHash('sha256').update(fs.readFileSync(zipPath)).digest('hex');
-    if (hash.toLowerCase() !== String(meta.sha256).toLowerCase()) {
-      if (tmpZip && fs.existsSync(tmpZip)) fs.unlinkSync(tmpZip);
-      return { ok: false, error: 'Pack SHA-256 verification failed' };
-    }
-  }
-
-  fs.mkdirSync(destDir, { recursive: true });
-  const pyExtract = [
-    'import sys, os, zipfile',
-    'zf_path, out_dir = sys.argv[1], os.path.abspath(sys.argv[2])',
-    'with zipfile.ZipFile(zf_path, "r") as zf:',
-    '  for m in zf.infolist():',
-    '    if m.is_dir(): continue',
-    '    target = os.path.abspath(os.path.join(out_dir, m.filename))',
-    '    if not (target == out_dir or target.startswith(out_dir + os.sep)): raise RuntimeError("Unsafe zip path")',
-    '    os.makedirs(os.path.dirname(target), exist_ok=True)',
-    '    with zf.open(m, "r") as src, open(target, "wb") as dst: dst.write(src.read())',
-  ].join('\n');
-
-  await new Promise((resolve, reject) => {
-    execFile('python', ['-c', pyExtract, zipPath, destDir], { windowsHide: true }, (err, _out, stderr) => {
-      if (tmpZip && fs.existsSync(tmpZip)) try { fs.unlinkSync(tmpZip); } catch (_) {}
-      if (err) reject(new Error(stderr || err.message));
-      else resolve();
-    });
-  });
 
   registerStudioCharacterRoot(INSTALLED_PACKS_DIR);
   const status = listShellModules();
@@ -556,7 +527,8 @@ async function installShellModule(slug) {
 }
 
 function uninstallShellModule(slug) {
-  const safeSlug = String(slug || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  const safeSlug = String(slug || '').trim();
+  if (!/^[a-zA-Z0-9_-]+$/.test(safeSlug)) return {ok:false,error:'Invalid module slug'};
   const destDir = path.join(INSTALLED_PACKS_DIR, safeSlug);
   if (fs.existsSync(destDir)) {
     fs.rmSync(destDir, { recursive: true, force: true });
@@ -565,7 +537,9 @@ function uninstallShellModule(slug) {
 }
 
 function resolveShellSpriteBundle(shellId, extraRoots = []) {
-  const normalized = String(shellId || 'aria').toLowerCase().trim();
+  const requested = String(shellId || 'aria').toLowerCase().trim();
+  const normalized = importedPacks.has(requested) || /^(?:[a-z0-9_-]+\/)?[a-z0-9_-]+$/.test(requested)
+    ? requested : 'aria';
   const { primary, allDirs } = locateCharacterDirectories(normalized, extraRoots);
   const { folderName, charDir, sourceRoot } = primary;
   const exists = allDirs.length > 0;
@@ -588,14 +562,18 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
   let portrait1kUrl = null;
   const shimeUrls = {};
   const visualHooks = {};
-  const stripSheets = {};
+  const stripSheets = Object.create(null);
+  const clips = Object.create(null);
+  const overrides = Object.create(null);
   let rigManifest = null;
   let rigUrl = null;
 
   if (exists) {
     for (const dir of allDirs) {
       try {
-        const entries = fs.readdirSync(dir);
+        const files = fs.readdirSync(dir, { withFileTypes: true });
+        collectClips(dir, files, clips, overrides);
+        const entries = files.map(f => f.name);
         if (!portrait1kUrl) {
           const p1k = entries.find((f) => /_shell_1k\.png$/i.test(f));
           if (p1k) {
@@ -657,7 +635,7 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
   const preferStrip = (stripKey) => (is24FpsStripShell && stripSheets[stripKey] ? stripSheets[stripKey] : null);
 
   const idleUrl =
-    preferStrip('idle') ||
+    overrides.idle || preferStrip('idle') ||
     pickUrl(['idle.gif', 'idle.png', 'sheets/idle_strip.png', 'shime1.png', 'preview.png', 'walk.gif', 'run.gif', `${folderName}_rig_strip.png`, `${normalized}_rig_strip.png`, `${folderName}_strip.png`, `${normalized}_strip.png`]);
   const walkUrl =
     preferStrip('walk') ||
@@ -666,7 +644,7 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
     preferStrip('run') ||
     pickUrl(['run.gif', 'dash.gif', 'run.png', 'sheets/run_strip.png', 'walk.gif', 'sheets/walk_strip.png', `${folderName}_rig_strip.png`, `${normalized}_rig_strip.png`]);
   const dashUrl = preferStrip('dash') || preferStrip('run') || pickUrl(['dash.gif', 'run.gif', 'sheets/run_strip.png', 'walk.gif']) || runUrl;
-  const jumpUrl = preferStrip('jump') || pickUrl(['jump.gif', 'sheets/jump_strip.png', 'shime22.png', 'walk.gif']) || walkUrl;
+  const jumpUrl = preferStrip('jump') || pickUrl(['jump.gif', 'sheets/jump_strip.png', 'shime22.png', 'fall.gif', 'walk.gif']) || walkUrl;
   const fallUrl = preferStrip('fall') || pickUrl(['fall.gif', 'sheets/fall_strip.png', 'shime4.png', 'idle.gif']) || idleUrl;
   const landingUrl = preferStrip('land') || preferStrip('landing') || pickUrl(['landing.gif', 'sheets/land_strip.png', 'sheets/landing_strip.png', 'shime18.png', 'sit.gif']) || idleUrl;
   const climbUrl = preferStrip('climb') || pickUrl(['climb.gif', 'sheets/climb_strip.png', 'shime12.png', 'shime13.png', 'walk.gif']) || walkUrl;
@@ -799,10 +777,17 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
     orbi_cozy_nap: sleepUrl || previewUrl,
   };
 
-  for (const [k, url] of Object.entries(stripSheets)) {
-    if (!actions[k]) {
-      actions[k] = url;
-    }
+  // Preserve authored strips and allow a manifest to correct mislabeled files.
+  // These choices are shared by the wardrobe, lab and live overlay.
+  for (const [key, url] of Object.entries(stripSheets)) {
+    if (is24FpsStripShell || !actions[key]) actions[key] = url;
+  }
+  for (const [key, url] of Object.entries(clips)) {
+    if (actions[key] !== stripSheets[key] || !actions[key]) actions[key] = url;
+  }
+  Object.assign(actions, overrides);
+  for (const key of Object.keys(overrides)) {
+    if (stripSheets[key] !== overrides[key]) delete stripSheets[key];
   }
 
   const presentationMode =
@@ -823,6 +808,7 @@ function resolveShellSpriteBundle(shellId, extraRoots = []) {
     presentation_mode: presentationMode,
     is_24fps_strip_shell: is24FpsStripShell,
     strip_sheets: stripSheets,
+    declared_stills: [...new Set(Object.values(overrides).filter(url => /\.png$/i.test(url)))],
     preview_url: effectivePreview,
     portrait_url: portrait1kUrl || effectivePreview,
     idle_url: actions.idle || storePreviewUrl,
@@ -1211,6 +1197,7 @@ class HostBridgeProcess {
     this.pending = new Map();
     this.stdoutBuffer = '';
     this.cachedApiKeys = {};
+    this.keySaveIds = new Map();
   }
 
   start() {
@@ -1249,8 +1236,11 @@ class HostBridgeProcess {
       env,
     });
 
+    const connection = this.proc;
+    this.stdoutBuffer = '';
     this.proc.stdout.setEncoding('utf8');
     this.proc.stdout.on('data', (chunk) => {
+      if (this.proc !== connection) return;
       this.stdoutBuffer += chunk;
       let idx;
       while ((idx = this.stdoutBuffer.indexOf('\n')) !== -1) {
@@ -1274,12 +1264,13 @@ class HostBridgeProcess {
     });
 
     this.proc.on('exit', (code) => {
-      for (const [, req] of this.pending) {
+      for (const [id, req] of this.pending) {
+        if (req.connection !== connection) continue;
+        this.pending.delete(id);
         clearTimeout(req.timer);
         req.reject(new Error(`host_bridge exited with code ${code}`));
       }
-      this.pending.clear();
-      this.proc = null;
+      if (this.proc === connection) this.proc = null;
     });
   }
 
@@ -1287,24 +1278,29 @@ class HostBridgeProcess {
     if (!this.proc) {
       this.start();
     }
-    if ((method === 'ai.set_key' || method === 'ai.set_api_key') && params && typeof params.provider === 'string') {
-      const provKey = params.provider.trim().toLowerCase();
-      const rawVal = String(params.key ?? params.api_key ?? '').trim();
-      if (rawVal) {
-        this.cachedApiKeys[provKey] = rawVal;
-      } else {
-        delete this.cachedApiKeys[provKey];
-      }
-    }
     const id = this.nextId++;
     const payload = JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n';
-    return new Promise((resolve, reject) => {
+    const response = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`RPC timeout after ${timeoutMs}ms calling ${method}`));
       }, timeoutMs);
-      this.pending.set(id, { resolve, reject, timer });
+      this.pending.set(id, { resolve, reject, timer, connection: this.proc });
       this.proc.stdin.write(payload, 'utf8');
+    });
+    if (method !== 'ai.set_key' && method !== 'ai.set_api_key') return response;
+    const name = String(params.provider || '').trim().toLowerCase();
+    if (name === 'antigravity') return response;
+    const provider = name === 'openai' ? 'chatgpt' : name;
+    const value = String(params.key ?? params.api_key ?? '').trim();
+    return response.then(result => {
+      // A slower discovery reply must not undo a newer confirmed removal.
+      if (result?.success && id > (this.keySaveIds.get(provider) || 0)) {
+        this.keySaveIds.set(provider, id);
+        if (value) this.cachedApiKeys[provider] = value;
+        else delete this.cachedApiKeys[provider];
+      }
+      return result;
     });
   }
 
@@ -1749,7 +1745,7 @@ function getHalDiagnostics() {
 function isShellAssetAvailable(shellId, extraRoots = []) {
   const normalized = String(shellId || '').toLowerCase().trim();
   if (!normalized) return false;
-  if (normalized === 'toko' || normalized === 'aria' || normalized === 'toko_shimeji' || normalized === 'cosmic_singularity' || normalized === 'custom_holo_core') {
+  if (normalized === 'toko' || normalized === 'aria' || normalized === 'toko_shimeji') {
     return true;
   }
   const { allDirs } = locateCharacterDirectories(normalized, extraRoots);
@@ -1770,6 +1766,7 @@ module.exports = {
   FULL_24FPS_STRIP_SHELL_IDS,
   buildInlineTrayIconDataUrl,
   registerStudioCharacterRoot,
+  refreshImportedPacks,
   sampleOsTelemetry,
   getAvailableDiskBytes,
   getOverlayWindowConfig,

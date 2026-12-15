@@ -1,5 +1,7 @@
 package com.ghostnshell.ui
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -36,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +70,7 @@ fun LabStudioScreen(
     engineHandle: Long,
     uploadedSpriteBase64: Pair<String, String>? = null,
     onRequestSpriteUpload: () -> Unit = {},
+    onClearSpriteUpload: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val theme = LocalGhostTheme.current
@@ -91,12 +95,17 @@ fun LabStudioScreen(
     }
     var simulatorProbeResult by remember { mutableStateOf("") }
 
-    var studioName by remember { mutableStateOf("Nebula Sprite") }
-    var studioBio by remember { mutableStateOf("Custom mobile Studio companion with 24fps Living Light aura.") }
-    var studioCadence by remember { mutableStateOf("Chill") }
-    var studioAnchorY by remember { mutableStateOf("0.92") }
-    var studioPipeline by remember { mutableStateOf("STRIP_1XN") }
-    var selectedRecipe by remember { mutableStateOf("eat_popcorn") }
+    // The packaged Mech Pilot is also a first-release starter. Keep a separate name for edits.
+    val starterName = "GhostShell Pilot"
+    val starterBio = "A curious little ghost piloting a mint-green mech. Cheerful, helpful and quietly mischievous."
+    var studioName by rememberSaveable { mutableStateOf(starterName) }
+    var studioBio by rememberSaveable { mutableStateOf(starterBio) }
+    val upload = uploadedSpriteBase64
+    var studioCadence by rememberSaveable { mutableStateOf("Chill") }
+    var studioAnchorY by rememberSaveable { mutableStateOf("0.92") }
+    var studioPipeline by rememberSaveable { mutableStateOf("STRIP_1XN") }
+    var selectedRecipe by rememberSaveable { mutableStateOf("eat_popcorn") }
+    var building by remember { mutableStateOf(false) }
     var studioStatus by remember { mutableStateOf("") }
 
     var genUiQuery by remember { mutableStateOf("widget_0042") }
@@ -123,11 +132,13 @@ fun LabStudioScreen(
     val hud = telemetry.obj("hud").orEmpty()
     val resObj = hud.obj("resources").orEmpty()
     val timObj = hud.obj("timing").orEmpty()
-    val bbObj = hud.obj("bounding_boxes")
-    val boxesOn = hud.optBool("bounding_boxes_enabled")
-        ?: telemetry.optBool("bounding_boxes_enabled")
-        ?: bbObj?.bool("physics_aabb", false)
-        ?: false
+    LaunchedEffect(engineHandle, activeSection) {
+        while (activeSection == "telemetry") {
+            telemetry = NativeEngine.executeRpcAsync(engineHandle, "lab.get_telemetry")
+            worldState = NativeEngine.executeRpcAsync(engineHandle, "engine.get_world_state")
+            kotlinx.coroutines.delay(1500)
+        }
+    }
     val cpuPct = hud.optDouble("estimated_cpu_percent")
         ?: resObj.optDouble("estimated_cpu_percent")
         ?: telemetry.numDouble("cpu_percent", telemetry.numDouble("cpu_pct", 0.0))
@@ -204,7 +215,7 @@ fun LabStudioScreen(
                         GlassPillButton(
                             text = "Copy Crash Report",
                             icon = Icons.Rounded.ContentCopy,
-                            selected = true,
+                            primary = true,
                             compact = true,
                             onClick = { copyToClipboard("GhostNShellCrashReport", pendingCrashReport.orEmpty()) },
                         )
@@ -222,31 +233,23 @@ fun LabStudioScreen(
             }
         }
 
-        // Lab Workspace Section Tabs
-        LiquidGlassCard(modifier = Modifier.fillMaxWidth(), elevated = false, contentPadding = 10.dp) {
-            GlassFlowPillGroup(
-                options = listOf(
-                    "studio" to "4-Step Studio",
-                    "motion" to "Motion Lab",
-                    "telemetry" to "Telemetry & Governor",
-                    "mcp" to "MCP & GenUI",
-                ),
-                selectedKey = activeSection,
-                onSelect = { activeSection = it },
-                compact = true,
-            )
-        }
+        GlassSegmentedRow(
+            options = listOf("studio" to "Create", "motion" to "Motion", "telemetry" to "Usage", "mcp" to "MCP"),
+            selectedKey = activeSection,
+            onSelect = { activeSection = it },
+            iconFor = { key ->
+                when (key) {
+                    "studio" -> Icons.Rounded.AutoAwesome
+                    "motion" -> Icons.Rounded.Bolt
+                    "telemetry" -> Icons.Rounded.Speed
+                    else -> Icons.Rounded.Extension
+                }
+            },
+        )
 
         if (activeSection == "motion") {
-            LabScreen(engineHandle = engineHandle, scrollable = false)
+            LabScreen(engineHandle = engineHandle, scrollable = false, upload = upload)
         } else if (activeSection == "studio") {
-            // Unconditional DualTrackPreviewCard side-by-side at top of Studio workflow
-            DualTrackPreviewCard(
-                engineHandle = engineHandle,
-                secondaryMotionAmplitude = secondaryMotionAmplitude,
-                onAmplitudeChange = { secondaryMotionAmplitude = it },
-            )
-
             // Progressive 4-Step Character Creation Studio
             LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -256,43 +259,63 @@ fun LabStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "4-Step Character Studio (Step $unlockedStep / 4)",
+                            text = "Create Shell",
                             color = theme.textPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f),
                         )
                         GlassPillButton(
                             text = "Reset",
+                            enabled = !building,
                             compact = true,
                             onClick = {
                                 studioState = NativeEngine.executeRpcMap(engineHandle, "studio.reset")
-                                studioStatus = "Studio reset to Step 1."
+                                studioName = starterName
+                                studioBio = starterBio
+                                studioCadence = "Chill"
+                                studioAnchorY = "0.92"
+                                studioPipeline = "STRIP_1XN"
+                                selectedRecipe = "eat_popcorn"
+                                secondaryMotionAmplitude = 1f
+                                onClearSpriteUpload()
+                                studioStatus = ""
                             },
                         )
                     }
 
+                    Row(Modifier.fillMaxWidth().semantics { stateDescription = "Step $unlockedStep of 4" },
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        repeat(4) { step ->
+                            val ink by androidx.compose.animation.animateColorAsState(
+                                if (step < unlockedStep) theme.accentTertiary else theme.textSecondary.copy(alpha = .14f),
+                                label = "Creation step")
+                            Box(Modifier.weight(1f).height(4.dp).background(ink, RoundedCornerShape(2.dp)))
+                        }
+                    }
                     GlassTextField(
                         value = studioName,
                         onValueChange = { studioName = it },
-                        labelText = "Step 1: Character Name",
+                        labelText = "Shell name",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     GlassTextField(
                         value = studioBio,
                         onValueChange = { studioBio = it },
-                        labelText = "Step 1: Persona & Bio",
+                        labelText = "Personality",
+                        singleLine = false,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     GlassFlowPillGroup(
-                        options = listOf("Chill", "Zen", "Active", "Emotional").map { it to "Cadence: $it" },
+                        options = listOf("Chill", "Zen", "Active", "Emotional").map { it to it },
                         selectedKey = studioCadence,
                         onSelect = { studioCadence = it },
                         compact = true,
                     )
-                    GlassPillButton(
-                        text = "Unlock Step 2",
-                        selected = unlockedStep >= 2,
+                    if (unlockedStep == 1) GlassPillButton(
+                        text = "Choose sprite",
+                        enabled = studioName.isNotBlank(),
+                        primary = true,
                         compact = true,
                         onClick = {
                             studioState = NativeEngine.executeRpcMap(
@@ -306,7 +329,7 @@ fun LabStudioScreen(
                                     "personality_traits" to listOf("Expressive"),
                                 ),
                             )
-                            studioStatus = "Step 1 complete -> Step 2 unlocked."
+                            studioStatus = "Choose your sprite or continue with the preview."
                         },
                     )
 
@@ -317,48 +340,53 @@ fun LabStudioScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             GlassPillButton(
-                                text = uploadedSpriteBase64?.first?.let { "Sprite: $it" } ?: "Step 2: Pick PNG/GIF",
+                                text = upload?.first ?: "Replace sprite",
                                 icon = Icons.Rounded.UploadFile,
                                 compact = true,
                                 onClick = onRequestSpriteUpload,
                             )
-                            GlassPillButton(
-                                text = "Unlock Step 3",
-                                selected = unlockedStep >= 3,
+                            if (unlockedStep == 2) GlassPillButton(
+                                text = "Use sprite",
+                                primary = true,
                                 compact = true,
                                 onClick = {
-                                    val imgName = uploadedSpriteBase64?.first ?: "studio_strip.png"
+                                    val imgName = upload?.first ?: PILOT_FILE
                                     studioState = NativeEngine.executeRpcMap(
                                         engineHandle,
                                         "studio.step2",
                                         mapOf("image_filenames" to listOf(imgName), "anchor_y" to (studioAnchorY.toDoubleOrNull() ?: 0.92)),
                                     )
-                                    studioStatus = "Step 2 complete -> Step 3 pipeline unlocked."
+                                    studioStatus = "Choose how to read the frames."
                                 },
                             )
                         }
                         GlassTextField(
                             value = studioAnchorY,
                             onValueChange = { studioAnchorY = it },
-                            labelText = "Step 2: Planted Sole Anchor Y",
+                            labelText = "Foot position",
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
 
                     if (unlockedStep >= 3) {
                         GlassFlowPillGroup(
-                            options = listOf("STRIP_1XN", "GIF_FRAMES", "CEL_24FPS", "ATLAS_6X6", "VECTOR_RIG", "GRID_4X3", "SINGLE_IDLE").map { it to it },
+                            options = listOf(
+                                "STRIP_1XN" to "Sprite strip", "GIF_FRAMES" to "GIF frames",
+                                "CEL_24FPS" to "24 fps", "ATLAS_6X6" to "6 × 6 atlas",
+                                "VECTOR_RIG" to "Vector rig", "GRID_4X3" to "4 × 3 grid",
+                                "SINGLE_IDLE" to "Still",
+                            ),
                             selectedKey = studioPipeline,
                             onSelect = { studioPipeline = it },
                             compact = true,
                         )
-                        GlassPillButton(
-                            text = "Lock Pipeline ($studioPipeline) -> Unlock Step 4",
-                            selected = unlockedStep >= 4,
+                        if (unlockedStep == 3) GlassPillButton(
+                            text = "Choose action",
+                            primary = true,
                             compact = true,
                             onClick = {
                                 studioState = NativeEngine.executeRpcMap(engineHandle, "studio.step3", mapOf("pipeline" to studioPipeline))
-                                studioStatus = "Step 3 complete -> Step 4 compile unlocked."
+                                studioStatus = "Pick an action for your shell."
                             },
                         )
                     }
@@ -366,98 +394,103 @@ fun LabStudioScreen(
                     if (unlockedStep >= 4) {
                         GlassFlowPillGroup(
                             options = listOf(
-                                "eat_popcorn" to "Recipe: Popcorn",
-                                "slytherin_silk_aura" to "Recipe: Silk Aura",
-                                "pirate_feast_glow" to "Recipe: Feast Glow",
+                                "eat_popcorn" to "Popcorn",
+                                "slytherin_silk_aura" to "Silk aura",
+                                "pirate_feast_glow" to "Feast glow",
                             ),
                             selectedKey = selectedRecipe,
                             onSelect = { selectedRecipe = it },
                             compact = true,
                         )
                         GlassPillButton(
-                            text = "Step 4: Slice Frames, Compile & Spawn",
+                            text = if (building) "Building…" else "Build and add to stage",
+                            enabled = !building && studioName.isNotBlank(),
                             icon = Icons.Rounded.AutoAwesome,
-                            selected = true,
+                            primary = true,
                             onClick = {
+                                if (building) return@GlassPillButton
+                                building = true
                                 scope.launch {
-                                    val refList = if (uploadedSpriteBase64 != null) {
-                                        listOf(mapOf("filename" to uploadedSpriteBase64.first, "bytes_base64" to uploadedSpriteBase64.second))
-                                    } else {
-                                        emptyList()
+                                    try {
+                                        val source = upload ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                            val bytes = context.assets.open(PILOT_STRIP).use { it.readBytes() }
+                                            PILOT_FILE to android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                                        }
+                                        val refList = listOf(mapOf("filename" to source.first, "bytes_base64" to source.second))
+                                        val res = NativeEngine.executeRpcAsync(
+                                            engineHandle,
+                                            "lab.studio.compile",
+                                            mapOf(
+                                                "name" to studioName,
+                                                "description" to studioBio,
+                                                "bio" to studioBio,
+                                                "speech_cadence" to studioCadence,
+                                                "anchor_y" to (studioAnchorY.toDoubleOrNull() ?: 0.92),
+                                                "pipeline" to studioPipeline,
+                                                "recipe_ids" to listOf(selectedRecipe),
+                                                "reference_images" to refList,
+                                                "spawn" to true,
+                                            ),
+                                        )
+                                        val compiledShellId = res.str("shell_id")
+                                        val compiledSprites = (res["compiled_sprites"] as? Map<*, *>)
+                                            ?: (res.obj("shell")?.get("compiled_sprites") as? Map<*, *>)
+                                        if (compiledShellId.isNotEmpty()) {
+                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                SpriteAssetRenderer.materializeCompiledSprites(context.applicationContext, compiledShellId, compiledSprites)
+                                            }
+                                        }
+                                        reloadLab()
+                                        studioStatus = if (compiledShellId.isNotBlank() && res.numInt("spawned_companion_id", -1) >= 0) {
+                                            "$studioName is on stage · ${res.numInt("frames_sliced")} frames"
+                                        } else "Couldn’t add this shell. Check the image and try again."
+                                    } catch (cancel: kotlinx.coroutines.CancellationException) {
+                                        throw cancel
+                                    } catch (_: Exception) {
+                                        studioStatus = "Couldn’t build this shell. Check the sprite and try again."
+                                    } finally {
+                                        building = false
                                     }
-                                    val res = NativeEngine.executeRpcAsync(
-                                        engineHandle,
-                                        "lab.studio.compile",
-                                        mapOf(
-                                            "name" to studioName,
-                                            "description" to studioBio,
-                                            "bio" to studioBio,
-                                            "speech_cadence" to studioCadence,
-                                            "anchor_y" to (studioAnchorY.toDoubleOrNull() ?: 0.92),
-                                            "pipeline" to studioPipeline,
-                                            "recipe_ids" to listOf(selectedRecipe),
-                                            "reference_images" to refList,
-                                            "spawn" to true,
-                                        ),
-                                    )
-                                    val compiledShellId = res.str("shell_id")
-                                    val compiledSprites = (res["compiled_sprites"] as? Map<*, *>)
-                                        ?: (res.obj("shell")?.get("compiled_sprites") as? Map<*, *>)
-                                    if (compiledShellId.isNotEmpty()) {
-                                        SpriteAssetRenderer.materializeCompiledSprites(context.applicationContext, compiledShellId, compiledSprites)
-                                    }
-                                    reloadLab()
-                                    studioStatus = "Compiled '$compiledShellId' (${res.numInt("frames_sliced")} real frames materialized into studio_shells/) & spawned!"
                                 }
                             },
                         )
                     }
                     if (studioStatus.isNotEmpty()) {
-                        Text(text = studioStatus, color = statusGoodColor, fontSize = 12.sp)
+                        Text(text = studioStatus, color = theme.textSecondary, fontSize = 14.sp)
                     }
                 }
             }
+            DualTrackPreviewCard(
+                engineHandle = engineHandle,
+                secondaryMotionAmplitude = secondaryMotionAmplitude,
+                onAmplitudeChange = { secondaryMotionAmplitude = it },
+                upload = upload,
+            )
+
         } else if (activeSection == "telemetry") {
-            // Telemetry HUD, COPY LOGS, Bounding-Boxes + Foveated Rings & Error Ring
+            OverlayDiagnostics(engineHandle)
             LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Lab Telemetry HUD & 64-Entry Error Ring",
+                        text = "Device estimates",
                         color = theme.textPrimary,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = String.format(Locale.US, "CPU %.1f%%  |  GPU %.1f%%  |  RAM %d MB  |  VRAM %d MB  |  Tick %.2f ms", cpuPct, gpuPct, ramMb, vramMb, tickMs),
+                        text = String.format(Locale.US, "CPU %.1f%%  ·  GPU %.1f%%\nRAM %d MB  ·  VRAM %d MB  ·  %.2f ms", cpuPct, gpuPct, ramMb, vramMb, tickMs),
                         color = theme.accentSecondary,
                         fontSize = 12.sp,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(text = "Debug Bounding-Boxes & 48/160/320/640dp Rings", color = theme.textPrimary, fontSize = 13.5.sp)
-                            Text(text = "Visualizes Contact, Near, Social, and Peripheral foveated tiers.", color = theme.textMuted, fontSize = 11.5.sp)
-                        }
-                        GlassToggleSwitch(
-                            checked = boxesOn,
-                            onCheckedChange = {
-                                NativeEngine.executeRpcMap(engineHandle, "lab.toggle_bounding_boxes")
-                                reloadLab()
-                            },
-                        )
-                    }
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         GlassPillButton(
-                            text = "COPY LOGS",
+                            text = "Copy logs",
                             icon = Icons.Rounded.ContentCopy,
-                            selected = true,
+                            primary = true,
                             compact = true,
                             onClick = {
                                 val payload = JsonCodec.stringify(
@@ -472,7 +505,7 @@ fun LabStudioScreen(
                             },
                         )
                         GlassPillButton(
-                            text = "Emit Test Diagnostic",
+                            text = "Test log",
                             icon = Icons.Rounded.BugReport,
                             compact = true,
                             onClick = {
@@ -481,7 +514,7 @@ fun LabStudioScreen(
                             },
                         )
                         GlassPillButton(
-                            text = "Record Crash Note",
+                            text = "Crash note",
                             compact = true,
                             onClick = {
                                 CrashDiagnosticStore.recordDiagnostic(context, "Manual Lab Diagnostic Snapshot", "CPU=$cpuPct% RAM=${ramMb}MB Mode=$perfModeName")
@@ -506,7 +539,7 @@ fun LabStudioScreen(
             LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Feature Eligibility Governor & Frame Budget",
+                        text = "Performance budget",
                         color = theme.textPrimary,
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -624,7 +657,7 @@ fun LabStudioScreen(
             LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Sub-0.2ms GenUI Wyhash & 128d PQ Lookup",
+                        text = "Find a widget",
                         color = theme.textPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -633,13 +666,13 @@ fun LabStudioScreen(
                         GlassTextField(
                             value = genUiQuery,
                             onValueChange = { genUiQuery = it },
-                            labelText = "Widget ID or Vector Query",
+                            labelText = "Widget ID or keywords",
                             modifier = Modifier.weight(1f),
                         )
                         GlassPillButton(
                             text = "Query",
                             icon = Icons.Rounded.Search,
-                            selected = true,
+                            primary = true,
                             compact = true,
                             onClick = {
                                 val r = NativeEngine.executeRpcMap(engineHandle, "genui.query", mapOf("widget_id" to genUiQuery))
@@ -650,7 +683,7 @@ fun LabStudioScreen(
                         )
                     }
                     GlassPillButton(
-                        text = "Predownload Top GenUI Bundle",
+                        text = "Download popular widgets",
                         compact = true,
                         onClick = {
                             val r = NativeEngine.executeRpcMap(engineHandle, "genui.predownload", mapOf("widget_ids" to listOf("widget_0001", "widget_0002", "widget_0042")))
@@ -667,13 +700,13 @@ fun LabStudioScreen(
             LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Outbound MCP Client Bridge (HTTP JSON-RPC + Local)",
+                        text = "MCP connections",
                         color = theme.textPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     GlassFlowPillGroup(
-                        options = listOf("tasks", "browser", "email").map { it to "Upstream: $it" },
+                        options = listOf("tasks", "browser", "email").map { it to it.replaceFirstChar { letter -> letter.uppercase() } },
                         selectedKey = mcpUpstreamServer,
                         onSelect = { srv ->
                             mcpUpstreamServer = srv
@@ -686,12 +719,12 @@ fun LabStudioScreen(
                         GlassTextField(
                             value = mcpUpstreamUrl,
                             onValueChange = { mcpUpstreamUrl = it },
-                            labelText = "HTTP MCP Endpoint for '$mcpUpstreamServer' (blank = embedded)",
+                            labelText = "Server URL (optional)",
                             modifier = Modifier.weight(1f),
                         )
                         GlassPillButton(
                             text = "Save",
-                            selected = true,
+                            primary = true,
                             compact = true,
                             onClick = {
                                 scope.launch {
@@ -721,7 +754,7 @@ fun LabStudioScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         GlassPillButton(
-                            text = "Tasks: List",
+                            text = "List tasks",
                             icon = Icons.Rounded.Extension,
                             compact = true,
                             onClick = {
@@ -738,7 +771,7 @@ fun LabStudioScreen(
                             },
                         )
                         GlassPillButton(
-                            text = "Browser: Open Docs",
+                            text = "Open docs",
                             compact = true,
                             onClick = {
                                 scope.launch {
@@ -758,7 +791,7 @@ fun LabStudioScreen(
                             },
                         )
                         GlassPillButton(
-                            text = "Email: Draft",
+                            text = "Draft email",
                             compact = true,
                             onClick = {
                                 scope.launch {

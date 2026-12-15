@@ -12,24 +12,24 @@ pub const JOINT_COUNT: usize = 18;
 pub const CANONICAL_FLOOR_Y: f32 = 236.0;
 
 pub const JOINT_NAMES: [&str; JOINT_COUNT] = [
-    "Crown",      // 0
-    "Head",       // 1
-    "Neck",       // 2
-    "Thorax",     // 3
-    "Waist",      // 4
-    "Pelvis",     // 5
-    "ShoulderL",  // 6
-    "ElbowL",     // 7
-    "WristL",     // 8
-    "ShoulderR",  // 9
-    "ElbowR",     // 10
-    "WristR",     // 11
-    "HipL",       // 12
-    "KneeL",      // 13
-    "AnkleL",     // 14
-    "HipR",       // 15
-    "KneeR",      // 16
-    "AnkleR",     // 17
+    "Crown",     // 0
+    "Head",      // 1
+    "Neck",      // 2
+    "Thorax",    // 3
+    "Waist",     // 4
+    "Pelvis",    // 5
+    "ShoulderL", // 6
+    "ElbowL",    // 7
+    "WristL",    // 8
+    "ShoulderR", // 9
+    "ElbowR",    // 10
+    "WristR",    // 11
+    "HipL",      // 12
+    "KneeL",     // 13
+    "AnkleL",    // 14
+    "HipR",      // 15
+    "KneeR",     // 16
+    "AnkleR",    // 17
 ];
 
 /// 2D anatomical joint description.
@@ -77,14 +77,13 @@ pub struct SpriteSkeleton2D {
 impl SpriteSkeleton2D {
     /// Helper to look up joint coordinates by ID or name.
     pub fn joint_xy(&self, id: u8) -> Option<(f32, f32)> {
-        self.joints
-            .iter()
-            .find(|j| j.id == id)
-            .map(|j| (j.x, j.y))
+        self.joints.iter().find(|j| j.id == id).map(|j| (j.x, j.y))
     }
 
     pub fn joint_by_name(&self, name: &str) -> Option<&Joint2D> {
-        self.joints.iter().find(|j| j.name.eq_ignore_ascii_case(name))
+        self.joints
+            .iter()
+            .find(|j| j.name.eq_ignore_ascii_case(name))
     }
 }
 
@@ -389,24 +388,24 @@ pub fn estimate_sprite_skeleton(
 
     // Construct 18 joints
     let coords: [(f32, f32); JOINT_COUNT] = [
-        (head_x, crown_y),        // 0: Crown
-        (head_x, head_y),         // 1: Head
-        (head_x, neck_y),         // 2: Neck
-        (center_x, thorax_y),     // 3: Thorax
-        (center_x, waist_y),      // 4: Waist
-        (center_x, pelvis_y),     // 5: Pelvis
+        (head_x, crown_y),          // 0: Crown
+        (head_x, head_y),           // 1: Head
+        (head_x, neck_y),           // 2: Neck
+        (center_x, thorax_y),       // 3: Thorax
+        (center_x, waist_y),        // 4: Waist
+        (center_x, pelvis_y),       // 5: Pelvis
         (shoulder_l_x, shoulder_y), // 6: ShoulderL
-        (elbow_l_x, elbow_y),     // 7: ElbowL
-        (wrist_l_x, wrist_y),     // 8: WristL
+        (elbow_l_x, elbow_y),       // 7: ElbowL
+        (wrist_l_x, wrist_y),       // 8: WristL
         (shoulder_r_x, shoulder_y), // 9: ShoulderR
-        (elbow_r_x, elbow_y),     // 10: ElbowR
-        (wrist_r_x, wrist_y),     // 11: WristR
-        (hip_l_x, hip_y),         // 12: HipL
-        (knee_l_x, knee_l_y),     // 13: KneeL
-        (ankle_l_x, ankle_l_y),   // 14: AnkleL
-        (hip_r_x, hip_y),         // 15: HipR
-        (knee_r_x, knee_r_y),     // 16: KneeR
-        (ankle_r_x, ankle_r_y),   // 17: AnkleR
+        (elbow_r_x, elbow_y),       // 10: ElbowR
+        (wrist_r_x, wrist_y),       // 11: WristR
+        (hip_l_x, hip_y),           // 12: HipL
+        (knee_l_x, knee_l_y),       // 13: KneeL
+        (ankle_l_x, ankle_l_y),     // 14: AnkleL
+        (hip_r_x, hip_y),           // 15: HipR
+        (knee_r_x, knee_r_y),       // 16: KneeR
+        (ankle_r_x, ankle_r_y),     // 17: AnkleR
     ];
 
     let joints = coords
@@ -455,24 +454,132 @@ pub fn synthesize_default_skeleton(width: u32, height: u32) -> SpriteSkeleton2D 
     let floor_y = (CANONICAL_FLOOR_Y * h / 256.0).min(h - 1.0);
 
     let joints = vec![
-        Joint2D { id: 0, name: "Crown".into(), x: cx, y: h * 0.16, confidence: 0.98 },
-        Joint2D { id: 1, name: "Head".into(), x: cx, y: h * 0.25, confidence: 0.98 },
-        Joint2D { id: 2, name: "Neck".into(), x: cx, y: h * 0.36, confidence: 0.96 },
-        Joint2D { id: 3, name: "Thorax".into(), x: cx, y: h * 0.46, confidence: 0.97 },
-        Joint2D { id: 4, name: "Waist".into(), x: cx, y: h * 0.58, confidence: 0.95 },
-        Joint2D { id: 5, name: "Pelvis".into(), x: cx, y: h * 0.64, confidence: 0.96 },
-        Joint2D { id: 6, name: "ShoulderL".into(), x: cx - w * 0.12, y: h * 0.44, confidence: 0.92 },
-        Joint2D { id: 7, name: "ElbowL".into(), x: cx - w * 0.18, y: h * 0.54, confidence: 0.89 },
-        Joint2D { id: 8, name: "WristL".into(), x: cx - w * 0.22, y: h * 0.65, confidence: 0.86 },
-        Joint2D { id: 9, name: "ShoulderR".into(), x: cx + w * 0.12, y: h * 0.44, confidence: 0.92 },
-        Joint2D { id: 10, name: "ElbowR".into(), x: cx + w * 0.18, y: h * 0.54, confidence: 0.89 },
-        Joint2D { id: 11, name: "WristR".into(), x: cx + w * 0.22, y: h * 0.65, confidence: 0.86 },
-        Joint2D { id: 12, name: "HipL".into(), x: cx - w * 0.08, y: h * 0.66, confidence: 0.94 },
-        Joint2D { id: 13, name: "KneeL".into(), x: cx - w * 0.09, y: h * 0.78, confidence: 0.91 },
-        Joint2D { id: 14, name: "AnkleL".into(), x: cx - w * 0.10, y: floor_y, confidence: 0.99 },
-        Joint2D { id: 15, name: "HipR".into(), x: cx + w * 0.08, y: h * 0.66, confidence: 0.94 },
-        Joint2D { id: 16, name: "KneeR".into(), x: cx + w * 0.09, y: h * 0.78, confidence: 0.91 },
-        Joint2D { id: 17, name: "AnkleR".into(), x: cx + w * 0.10, y: floor_y, confidence: 0.99 },
+        Joint2D {
+            id: 0,
+            name: "Crown".into(),
+            x: cx,
+            y: h * 0.16,
+            confidence: 0.98,
+        },
+        Joint2D {
+            id: 1,
+            name: "Head".into(),
+            x: cx,
+            y: h * 0.25,
+            confidence: 0.98,
+        },
+        Joint2D {
+            id: 2,
+            name: "Neck".into(),
+            x: cx,
+            y: h * 0.36,
+            confidence: 0.96,
+        },
+        Joint2D {
+            id: 3,
+            name: "Thorax".into(),
+            x: cx,
+            y: h * 0.46,
+            confidence: 0.97,
+        },
+        Joint2D {
+            id: 4,
+            name: "Waist".into(),
+            x: cx,
+            y: h * 0.58,
+            confidence: 0.95,
+        },
+        Joint2D {
+            id: 5,
+            name: "Pelvis".into(),
+            x: cx,
+            y: h * 0.64,
+            confidence: 0.96,
+        },
+        Joint2D {
+            id: 6,
+            name: "ShoulderL".into(),
+            x: cx - w * 0.12,
+            y: h * 0.44,
+            confidence: 0.92,
+        },
+        Joint2D {
+            id: 7,
+            name: "ElbowL".into(),
+            x: cx - w * 0.18,
+            y: h * 0.54,
+            confidence: 0.89,
+        },
+        Joint2D {
+            id: 8,
+            name: "WristL".into(),
+            x: cx - w * 0.22,
+            y: h * 0.65,
+            confidence: 0.86,
+        },
+        Joint2D {
+            id: 9,
+            name: "ShoulderR".into(),
+            x: cx + w * 0.12,
+            y: h * 0.44,
+            confidence: 0.92,
+        },
+        Joint2D {
+            id: 10,
+            name: "ElbowR".into(),
+            x: cx + w * 0.18,
+            y: h * 0.54,
+            confidence: 0.89,
+        },
+        Joint2D {
+            id: 11,
+            name: "WristR".into(),
+            x: cx + w * 0.22,
+            y: h * 0.65,
+            confidence: 0.86,
+        },
+        Joint2D {
+            id: 12,
+            name: "HipL".into(),
+            x: cx - w * 0.08,
+            y: h * 0.66,
+            confidence: 0.94,
+        },
+        Joint2D {
+            id: 13,
+            name: "KneeL".into(),
+            x: cx - w * 0.09,
+            y: h * 0.78,
+            confidence: 0.91,
+        },
+        Joint2D {
+            id: 14,
+            name: "AnkleL".into(),
+            x: cx - w * 0.10,
+            y: floor_y,
+            confidence: 0.99,
+        },
+        Joint2D {
+            id: 15,
+            name: "HipR".into(),
+            x: cx + w * 0.08,
+            y: h * 0.66,
+            confidence: 0.94,
+        },
+        Joint2D {
+            id: 16,
+            name: "KneeR".into(),
+            x: cx + w * 0.09,
+            y: h * 0.78,
+            confidence: 0.91,
+        },
+        Joint2D {
+            id: 17,
+            name: "AnkleR".into(),
+            x: cx + w * 0.10,
+            y: floor_y,
+            confidence: 0.99,
+        },
     ];
 
     let planted_soles = PlantedSoles {
@@ -496,7 +603,12 @@ pub fn synthesize_default_skeleton(width: u32, height: u32) -> SpriteSkeleton2D 
         width,
         height,
         head_radius_px: w * 0.14,
-        body_bbox: ((w * 0.25) as u32, (h * 0.15) as u32, (w * 0.75) as u32, (floor_y as u32)),
+        body_bbox: (
+            (w * 0.25) as u32,
+            (h * 0.15) as u32,
+            (w * 0.75) as u32,
+            (floor_y as u32),
+        ),
         has_floating_props: false,
     }
 }
@@ -526,7 +638,7 @@ mod tests {
         for y in 40..236 {
             for x in 100..156 {
                 let idx = (y * w + x) * 4;
-                rgba[idx] = 255;     // R
+                rgba[idx] = 255; // R
                 rgba[idx + 1] = 200; // G
                 rgba[idx + 2] = 180; // B
                 rgba[idx + 3] = 255; // A

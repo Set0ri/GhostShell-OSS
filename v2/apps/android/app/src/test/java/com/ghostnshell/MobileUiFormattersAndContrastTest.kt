@@ -1,5 +1,7 @@
 package com.ghostnshell
 
+import androidx.compose.ui.graphics.Color
+import com.ghostnshell.mobile.FloatingChrome
 import com.ghostnshell.engine.ShellCatalogData
 import com.ghostnshell.ui.GhostThemeSpec
 import com.ghostnshell.ui.MobileUiFormatters
@@ -17,7 +19,7 @@ class MobileUiFormattersAndContrastTest {
     @Test
     fun testAllCanonical50ShellsFormatCleanly() {
         val shells = ShellCatalogData.createCanonical52()
-        assertEquals("Expected 50 canonical shipped shells", 50, shells.size)
+        assertEquals("Expected 46 active shells", 46, shells.size)
         for (shell in shells) {
             val model = MobileUiFormatters.formatShellDisplay(
                 id = shell.id,
@@ -93,6 +95,42 @@ class MobileUiFormattersAndContrastTest {
                     "${theme.name} [$label] textSecondary contrast $secondaryRatio < 4.5",
                     secondaryRatio >= 4.5,
                 )
+            }
+        }
+    }
+
+    @Test
+    fun desktopSelectionStaysSubtleAndLegibleOnBothSidesOfTheTray() {
+        for (chrome in listOf(FloatingChrome.Day, FloatingChrome.Night, FloatingChrome.Glass,
+            FloatingChrome.Catppuccin, FloatingChrome.Neon)) {
+            assertTrue(chrome.selection.alpha in 0.10f..0.23f)
+            assertTrue(chrome.pill.alpha < chrome.hover.alpha)
+            for (paper in listOf(chrome.spine, chrome.drawer, chrome.elevated)) {
+                fun contrast(ink: Color, fill: Color, min: Double) {
+                    val ratio = MobileUiFormatters.computeContrastRatio(ink, fill, paper)
+                    assertTrue("$ink on $fill over $paper has ratio $ratio", ratio >= min)
+                }
+                contrast(chrome.selectedText, chrome.selection, 4.5)
+                contrast(chrome.accent, chrome.selection, 3.0)
+                contrast(chrome.ink, chrome.pill, 4.5)
+                contrast(chrome.secondary, paper, 4.5)
+                contrast(chrome.countInk, chrome.count, 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun actionAccentsHaveReadableContrastOnPhoneSurfaces() {
+        for (theme in listOf(GhostThemeSpec.GoogleLight, GhostThemeSpec.Obsidian)) {
+            val colors = theme.accents
+            val backdrop = MobileUiFormatters.alphaComposite(
+                theme.ambientGlowA.copy(alpha = if (theme.isLight) .075f else .12f), theme.bgDeep,
+            )
+            for (ink in listOf(colors.blue, colors.violet, colors.jade, colors.amber)) {
+                for (surface in listOf(backdrop, theme.bgDeep, theme.cardElevated, theme.cardTranslucent)) {
+                    val ratio = MobileUiFormatters.computeContrastRatio(ink, surface, backdrop)
+                    assertTrue("${theme.name} $ink on $surface has ratio $ratio", ratio >= 4.5)
+                }
             }
         }
     }

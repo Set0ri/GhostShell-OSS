@@ -1,30 +1,42 @@
+const DexLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
+  : (typeof require === 'function' ? require('../shell_library.js') : null);
+
 /**
  * GhostShell OSS — Shelldex Component
  *
- * Dual-view specimen registry & slim floating-island onboarding slice:
- *  1. Minimal Pokédex View (`dex`): numbered specimens (#001..), hover-reveal metadata,
- *     category filters, search, and borderless liquid-glass Specimen Inspector.
+ *  1. Collection (`dex`): filter the full catalog, then open a shell to
+ *     explore its habitat or step through just the matching results.
  *  2. Floating Island View (`island`):
  *     - Single Island diorama with cursor-anchored mouse-wheel zoom (0.45x–2.40x),
  *       drag-pan, ambient fireflies canvas, island rotation, `+ New Egg` onboarding creator,
- *       and luminous zero-shake egg hatch celebration into real GhostShell companions.
+ *       and five replayable hatch scenes for the starter companions.
  *     - Zero-text Gallery Grid (`gallery`) showcasing all 6 feathered floating islands
  *       with their inhabiting companions or incubating eggs.
  *
  * Strictly enforces GhostShell zero-border liquid-glass styling and raw base animations.
  */
 
+const dexIcons = (typeof window !== 'undefined' && window.HudIcons)
+  ? window.HudIcons
+  : (typeof require !== 'undefined' ? require('./hud_icons.js') : null);
+
+const dexHatch = typeof SHELLDEX_HATCH !== 'undefined' ? SHELLDEX_HATCH : require('./shelldex_hatch.js');
+const dexEggs = typeof EggArt !== 'undefined' ? EggArt : require('./egg_art.js');
+
 const SHELLDEX_STORAGE_KEY = 'ghostshell_shelldex_v1';
 const SHELLDEX_DEFAULT_ZOOM = 0.86;
 const SHELLDEX_MIN_ZOOM = 0.45;
 const SHELLDEX_MAX_ZOOM = 2.40;
 
+// The Deploy preview aligns sprite feet to stageFloor (% of the full artwork).
+// The Shelldex camera and egg markers keep their own anchor.
 const SHELLDEX_ISLANDS = Object.freeze([
   {
     id: 'yggdrasil_nocturne',
     name: 'Yggdrasil Nocturne',
     scapeUrl: 'assets/shelldex/scapes/yggdrasil_clearing_pixel.webp',
     anchor: { x: 50, y: 69 },
+    stageFloor: 73,
     accent: '#2DD4BF',
     fireflyColor: '#86efac',
     defaultShellId: 'ghostshell_shimeji',
@@ -35,6 +47,7 @@ const SHELLDEX_ISLANDS = Object.freeze([
     name: 'Spirit Lagoon',
     scapeUrl: 'assets/shelldex/scapes/spirit_lagoon_pixel.webp',
     anchor: { x: 50, y: 66 },
+    stageFloor: 73,
     accent: '#38BDF8',
     fireflyColor: '#7dd3fc',
     defaultShellId: 'orbi_pink_shimeji',
@@ -44,6 +57,7 @@ const SHELLDEX_ISLANDS = Object.freeze([
     name: 'Sakura Falls',
     scapeUrl: 'assets/shelldex/scapes/sakura_waterfall_shrine_pixel.webp',
     anchor: { x: 50, y: 68 },
+    stageFloor: 76,
     accent: '#F472B6',
     fireflyColor: '#fbcfe8',
     defaultShellId: 'starlight_witch_shimeji',
@@ -53,6 +67,7 @@ const SHELLDEX_ISLANDS = Object.freeze([
     name: 'Aurora Citadel',
     scapeUrl: 'assets/shelldex/scapes/aurora_glacier_citadel_pixel.webp',
     anchor: { x: 50, y: 67 },
+    stageFloor: 65,
     accent: '#60A5FA',
     fireflyColor: '#bae6fd',
     defaultShellId: 'orbi_navy_shimeji',
@@ -62,6 +77,7 @@ const SHELLDEX_ISLANDS = Object.freeze([
     name: 'Astral Library',
     scapeUrl: 'assets/shelldex/scapes/celestial_library_courtyard_pixel.webp',
     anchor: { x: 50, y: 68 },
+    stageFloor: 68,
     accent: '#A855F7',
     fireflyColor: '#ddd6fe',
     defaultShellId: 'antigravity_shimeji',
@@ -71,41 +87,81 @@ const SHELLDEX_ISLANDS = Object.freeze([
     name: 'Kintsugi Forge',
     scapeUrl: 'assets/shelldex/scapes/volcanic_kintsugi_forge_pixel.webp',
     anchor: { x: 50, y: 69 },
+    stageFloor: 63,
     accent: '#F59E0B',
     fireflyColor: '#fde68a',
     defaultShellId: 'cyra_shimeji',
   },
 ]);
 
+const dexRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('../shell_roster.js');
+// These local eggs have their own reveal cels and keep stable save IDs.
+const pastoralEggs = [
+  { id: 'nightbud', name: 'Nightbud', art: 'nightbud', scene: 'grove', accent: '#92D7F4',
+    hatchShellId: 'nightlight_pastoral_hd_shimeji', greeting: 'I heard you through the shell.' },
+  { id: 'snowdrop', name: 'Snowdrop', art: 'snowdrop', scene: 'blossom', accent: '#FFCE89',
+    hatchShellId: 'milk_pastoral_hd_shimeji', greeting: 'Did I sleep through breakfast?' },
+];
+// Dedicated save IDs keep the original eggs hatchable even after a pack changes.
+const hdEggs = [
+  { id:'lunar_signal', name:'Lucy', art:'moonwell', scene:'stars', accent:'#ADA4FF',
+    hatchShellId:dexRoster.starters.lucy, greeting:'I know a quiet spot where we can see the moon.' },
+  { id:'thorn_princess', name:'Yor', art:'north-star', scene:'rose', accent:'#2DD4BF',
+    hatchShellId:dexRoster.starters.yor, greeting:'Oh! I picked this rose for you.' },
+  { id:'darling', name:'Zero Two', art:'aurora-fold', scene:'blossom', accent:'#FFAAC6',
+    hatchShellId:dexRoster.starters.zero, greeting:'There you are, darling.' },
+];
 const SHELLDEX_STARTER_EGGS = Object.freeze([
   {
     id: 'jade_kintsugi',
-    name: 'Luminous Jade Egg',
-    subtitle: 'Quiet Sanctuary Spirit',
-    gifUrl: '../assets/shelldex/eggs/jade_kintsugi/gifs/idle_breathe_256.gif',
-    hatchGifUrl: '../assets/shelldex/eggs/jade_kintsugi/gifs/hatching_white_glow_256.gif',
+    name: 'Jade', art: 'north-star',
+    scene: 'grove',
+    greeting: 'I could hear you from inside.',
     hatchShellId: 'ghostshell_shimeji',
     accent: '#2DD4BF',
   },
   {
+    id: 'midnight_rose',
+    name: 'Iolite', art: 'moonwell',
+    scene: 'rose',
+    greeting: 'Oh! I picked this one for you.',
+    hatchShellId: 'yor_plugsuit_hd_shimeji',
+    accent: '#ADA4FF',
+  },
+  {
     id: 'obsidian_rune',
-    name: 'Obsidian Gold Egg',
-    subtitle: 'Bold Horizon Voyager',
-    gifUrl: '../assets/shelldex/eggs/obsidian_rune/gifs/idle_breathe_256.gif',
-    hatchGifUrl: '../assets/shelldex/eggs/obsidian_rune/gifs/hatching_white_glow_256.gif',
+    name: 'Rose Opal', art: 'aurora-fold',
+    scene: 'blossom',
+    greeting: 'I saved my very first snowflake for you.',
     hatchShellId: 'orbi_pink_shimeji',
-    accent: '#F59E0B',
+    accent: '#FFAAC6',
   },
   {
     id: 'starlight_prism',
-    name: 'Starlight Prism Egg',
-    subtitle: 'Astral Companion Spark',
-    gifUrl: '../assets/shelldex/eggs/starlight_prism/gifs/idle_breathe_256.gif',
-    hatchGifUrl: '../assets/shelldex/eggs/starlight_prism/gifs/hatching_white_glow_256.gif',
+    name: 'Onyx', art: 'tidal-gold', scene: 'tide',
+    greeting: 'You caught me! I’m still figuring out gravity.',
     hatchShellId: 'antigravity_shimeji',
-    accent: '#A855F7',
+    accent: '#B0C9DF',
   },
+  {
+    id: 'first_light', name: 'Cinnabar', art: 'first-light', scene: 'sun',
+    greeting: 'I saved the first ray of sun for you.',
+    hatchShellId: 'ghostshell_shimeji', accent: '#FFB870',
+  },
+  // The built-in Iolite egg has a distinct save id. Removing an installed
+  // pack must never turn an existing Iolite egg into another shell.
+  {
+    id: 'moonwell', name: 'Iolite', art: 'moonwell', scene: 'stars',
+    greeting: 'I followed the stars all the way here.',
+    hatchShellId: 'orbi_pink_shimeji', accent: '#ADA4FF',
+  },
+  ...hdEggs,
+  ...pastoralEggs,
 ]);
+
+const dexPrints = typeof SHELLDEX_PRINTS !== 'undefined'
+  ? SHELLDEX_PRINTS
+  : require('./shelldex_prints.js');
 
 const SHELLDEX_CATEGORIES = Object.freeze([
   { id: 'All', label: 'All' },
@@ -122,6 +178,10 @@ function escapeHtml(value) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function renderEggArt(egg, className, label = '') {
+  return dexEggs.render(egg.art, className, escapeHtml(label));
 }
 
 function getShellListFromRuntime(app) {
@@ -144,17 +204,7 @@ function getShellListFromRuntime(app) {
         : null);
   const filteredRaw = isAvail ? rawList.filter((s) => s && isAvail(s)) : rawList;
   const list = (filteredRaw.length ? filteredRaw : rawList).slice();
-  const pinnedOrder = ['ghostshell_shimeji', 'ghostshell_ghost_shimeji'];
-  list.sort((a, b) => {
-    const ai = pinnedOrder.indexOf(a.id);
-    const bi = pinnedOrder.indexOf(b.id);
-    if (ai !== -1 || bi !== -1) {
-      if (ai === -1) return 1;
-      if (bi === -1) return -1;
-      return ai - bi;
-    }
-    return 0;
-  });
+  list.sort(dexRoster.featuredFirst);
   return list;
 }
 
@@ -180,7 +230,7 @@ function matchesShelldexCategory(shellCategory, filterCategory) {
   if (cat === filterCategory) return true;
   const aliases = {
     'GhostShell Core': ['GhostShell Core'],
-    'Anime Legends': ['Anime Legends', 'Straw Hat Pirates', 'Adventures', 'Magic & Academy', 'Legends & Knights', 'Cosmic & Mythic'],
+    'Anime Legends': ['Anime Legends', 'Straw Hat Pirates', 'Adventures', 'Magic & Academy', 'Legends & Knights', 'Cosmic & Mythic', 'Fantasy'],
     'Mascots & Cyber': ['Mascots & Cyber', 'Tech & City', 'Cyber & SciFi', 'Mecha & Pilots', 'Tech & Brawlers', 'Tech & Tactical', 'Arcane & Piltover', 'Arcane'],
     'Chibi & Idol': ['Chibi & Idol', 'Chibi & Mascots'],
     'Procedural Vector': ['Procedural Vector'],
@@ -202,7 +252,7 @@ class ShelldexComponent {
     this.selectedShellId = (app && app.currentShellId) || 'ghostshell_shimeji';
     this.activeIslandId = SHELLDEX_ISLANDS[0].id;
     this.eggPickerOpen = false;
-    this.hatchingInProgress = false;
+    this.showAllEggs = false;
     this.revealState = null;
 
     this.state = this._loadState();
@@ -226,6 +276,19 @@ class ShelldexComponent {
     this._lastTs = 0;
     this._particles = this._createParticles();
     this._boundGlobalEvents = false;
+    this.motionPreference = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    this.motionPreference?.addEventListener?.('change', () => {
+      const dialog = this.container?.querySelector?.('#dexDetails[open]');
+      if (dialog) {
+        if (this.motionPreference.matches) {
+          this._stopGreeting?.();
+          dialog.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+        }
+        this._setPrintMotion(dialog.querySelector('.dex-print'), this._getShellById(this.selectedShellId));
+      }
+      this._stopRafLoop();
+      if (this.viewMode === 'island' && this.islandSubMode === 'single') this._ensureRafLoop();
+    });
   }
 
   _defaultState() {
@@ -235,6 +298,7 @@ class ShelldexComponent {
         occupants[isl.id] = {
           kind: 'egg',
           eggId: isl.starterEggId,
+          choicePending: true,
           shellId: null,
         };
       } else {
@@ -247,6 +311,7 @@ class ShelldexComponent {
     }
     return {
       firstEggHatched: false,
+      nextHatch: 0,
       hatchedShellIds: [],
       occupants,
     };
@@ -262,13 +327,19 @@ class ShelldexComponent {
       if (!parsed || typeof parsed !== 'object') return fallback;
       const mergedOccupants = { ...fallback.occupants, ...(parsed.occupants || {}) };
       for (const isl of SHELLDEX_ISLANDS) {
+        const saved = mergedOccupants[isl.id];
+        if (saved?.kind === 'shell') {
+          const shellId = dexRoster.resolve(saved.shellId);
+          mergedOccupants[isl.id] = shellId ? { ...saved, shellId } : fallback.occupants[isl.id];
+        }
         if (!mergedOccupants[isl.id]) {
           mergedOccupants[isl.id] = fallback.occupants[isl.id];
         }
       }
       return {
         firstEggHatched: Boolean(parsed.firstEggHatched),
-        hatchedShellIds: Array.isArray(parsed.hatchedShellIds) ? parsed.hatchedShellIds : [],
+        nextHatch: Number.isInteger(parsed.nextHatch) && dexHatch.scenes[parsed.nextHatch] ? parsed.nextHatch : 0,
+        hatchedShellIds: Array.isArray(parsed.hatchedShellIds) ? dexRoster.activeIds(parsed.hatchedShellIds) : [],
         occupants: mergedOccupants,
       };
     } catch (_) {
@@ -324,6 +395,15 @@ class ShelldexComponent {
     return SHELLDEX_STARTER_EGGS.find((e) => e.id === eggId) || SHELLDEX_STARTER_EGGS[0];
   }
 
+  // Use the unfiltered catalog so search and sorting never renumber a shell.
+  getHabitat(shellId, catalog = this._getAllShells()) {
+    const index = catalog.findIndex(shell => shell.id === shellId);
+    return {
+      number: index < 0 ? null : String(index + 1).padStart(3, '0'),
+      island: this._findHomeIslandForShell(shellId, Math.max(0, index))
+    };
+  }
+
   _findHomeIslandForShell(shellId, indexInDex) {
     for (const isl of SHELLDEX_ISLANDS) {
       const occ = this.state.occupants[isl.id];
@@ -335,6 +415,9 @@ class ShelldexComponent {
   }
 
   _resolveRestSprite(shell) {
+    if (shell?.id === 'yor_plugsuit_hd_shimeji') {
+      return { url: getShellAssetBasePath(shell) + '/preview.png', needsCanvasFreeze: false };
+    }
     if (typeof window !== 'undefined' && typeof window.getStaticRestSpriteInfo === 'function') {
       return window.getStaticRestSpriteInfo(shell);
     }
@@ -453,6 +536,7 @@ class ShelldexComponent {
   }
 
   selectIsland(islandId, switchToSingle = true) {
+    this.eggPickerOpen = false;
     const isl = this._getIslandById(islandId);
     this.activeIslandId = isl.id;
     this.cam.targetZoom = SHELLDEX_DEFAULT_ZOOM;
@@ -477,31 +561,41 @@ class ShelldexComponent {
     this.selectIsland(SHELLDEX_ISLANDS[nextIdx].id, true);
   }
 
-  placeNewEgg(eggId, islandId = this.activeIslandId) {
+  placeNewEgg(eggId, islandId = this.activeIslandId, source = null) {
     const egg = this._getStarterEggById(eggId);
+    if (!this._getAllShells().some(shell => shell.id === egg.hatchShellId)) return null;
     const isl = this._getIslandById(islandId);
+    // If the first choice was made on another island, retire its placeholder.
+    for (const other of SHELLDEX_ISLANDS) {
+      if (other.id !== isl.id && this.state.occupants[other.id]?.choicePending) {
+        this.state.occupants[other.id] = { kind: 'shell', shellId: other.defaultShellId, eggId: null };
+      }
+    }
     this.state.occupants[isl.id] = {
       kind: 'egg',
       eggId: egg.id,
       shellId: null,
     };
     this._saveState();
-    this.eggPickerOpen = false;
-    this.viewMode = 'island';
-    this.islandSubMode = 'single';
-    this.activeIslandId = isl.id;
-    this.render();
-    this._ensureRafLoop();
+    if (source && this.viewMode === 'dex') {
+      // Launch directly from the chosen card. Keep the collection behind
+      // the dialog and leave the separate island camera alone.
+      this.activeIslandId = isl.id;
+      this.eggPickerOpen = false;
+      this.hatchActiveIslandEgg(source);
+    } else this.selectIsland(isl.id);
     return { islandId: isl.id, eggId: egg.id };
   }
 
-  hatchActiveIslandEgg() {
+  hatchActiveIslandEgg(source = null) {
     const isl = this._getIslandById(this.activeIslandId);
     const occ = this.state.occupants[isl.id];
-    if (!occ || occ.kind !== 'egg') return null;
+    if (this.revealState || !occ || occ.kind !== 'egg') return null;
 
     const egg = this._getStarterEggById(occ.eggId);
-    const targetShell = this._getShellById(egg.hatchShellId);
+    // A saved local pack egg must never hatch the catalog's fallback shell.
+    const targetShell = this._getAllShells().find(shell => shell.id === egg.hatchShellId);
+    if (!targetShell) return null;
 
     this.state.occupants[isl.id] = {
       kind: 'shell',
@@ -513,29 +607,29 @@ class ShelldexComponent {
       this.state.hatchedShellIds.push(targetShell.id);
     }
     this.selectedShellId = targetShell.id;
+    // Commit once. The presentation can be replayed or skipped independently.
+    const scene = egg.scene || dexHatch.scenes[this.state.nextHatch].id;
+    this.state.nextHatch = (this.state.nextHatch + 1) % dexHatch.scenes.length;
+    this.revealState = { island: isl, egg, shell: targetShell, scene };
     this._saveState();
-
-    if (this.app && typeof this.app.selectShell === 'function') {
-      this.app.selectShell(targetShell.id);
-    }
-
-    this.hatchingInProgress = true;
-    this.revealState = {
-      island: isl,
-      egg,
-      shell: targetShell,
-    };
-    this.render();
+    this._stopRafLoop();
+    this.app?.selectShell?.(targetShell.id);
+    if (this.container) this._showHatchReveal(source);
     return this.revealState;
   }
 
-  dismissReveal() {
-    this.hatchingInProgress = false;
+  _closeHatch() {
+    this.stopHatch?.();
+    this.stopHatch = null;
     this.revealState = null;
+  }
+
+  dismissReveal() {
+    this._closeHatch();
     this.render();
-    if (this.viewMode === 'island' && this.islandSubMode === 'single') {
-      this._ensureRafLoop();
-    }
+    const focus = this.viewMode === 'dex' ? '[data-dex-shell].is-selected:not([hidden])' : '#shelldexActiveVessel';
+    const target = this.container?.querySelector(focus) || this.container?.querySelector('#btnShelldexNewEgg');
+    target?.focus({ preventScroll: this.viewMode === 'island' });
   }
 
   setZoom(nextZoom, opts = {}) {
@@ -560,13 +654,17 @@ class ShelldexComponent {
       this.cam.targetPanY = 0;
     }
 
-    if (opts.instant) {
-      this.cam.zoom = this.cam.targetZoom;
-      this.cam.panX = this.cam.targetPanX;
-      this.cam.panY = this.cam.targetPanY;
-      this._applyStageTransform(0);
+    if (opts.instant || this.motionPreference?.matches) {
+      this._snapCamera();
     }
     return this.getCameraState();
+  }
+
+  _snapCamera() {
+    this.cam.zoom = this.cam.targetZoom;
+    this.cam.panX = this.cam.targetPanX;
+    this.cam.panY = this.cam.targetPanY;
+    this._applyStageTransform(0);
   }
 
   _clampPan(zoomVal) {
@@ -606,6 +704,12 @@ class ShelldexComponent {
   }
 
   onTabActivated() {
+    if (this.app?.currentShellId && this.lastActiveShell !== this.app.currentShellId) {
+      this.lastActiveShell = this.app.currentShellId;
+      this.selectedShellId = this.lastActiveShell;
+      this.searchQuery = '';
+      this.activeCategory = 'All';
+    }
     this.render();
     if (this.viewMode === 'island' && this.islandSubMode === 'single') {
       this._ensureRafLoop();
@@ -615,33 +719,39 @@ class ShelldexComponent {
   update() {
     if (!this.container) return;
     if (this.app && this.app.currentTab === 'tab-shelldex') {
+      const restoreSelection = this.container.querySelector?.('[data-dex-shell]:focus');
       this.render();
+      if (restoreSelection) this.container.querySelector('[data-dex-shell].is-selected')?.focus();
     }
   }
 
   render() {
-    if (!this.container) return;
+    // selectShell and deployment notifications refresh the whole view. Preserve
+    // the source egg and the running modal until the user leaves the reveal.
+    if (!this.container || this.revealState) return;
     const allShells = this._getAllShells();
     const pendingEggs = this._getPendingEggEntries();
 
     this.container.innerHTML = `
       <div class="shelldex-shell-root">
         ${this._renderTopBar(allShells, pendingEggs)}
-        ${this.eggPickerOpen ? this._renderEggCreatorPopover() : ''}
-        <div class="shelldex-body">
-          ${this.viewMode === 'dex'
-            ? this._renderDexView(allShells, pendingEggs)
-            : this._renderIslandView(allShells)}
-        </div>
-        ${this.revealState ? this._renderHatchRevealOverlay() : ''}
+        ${this.eggPickerOpen ? this._renderEggCreatorPopover() : `
+          <div class="shelldex-body">
+            ${this.viewMode === 'dex'
+              ? this._renderDexView(allShells, pendingEggs)
+              : this._renderIslandView(allShells)}
+          </div>`}
       </div>
     `;
 
-    this._bindEvents();
+    this._openPrint = null;
+    this._bindEvents(allShells);
+    if (this.eggPickerOpen) return this._stopRafLoop();
+    if (this.viewMode === 'dex') this._filterDex();
     this._freezeGifCanvas(this.container);
     this._registerStripSprites(this.container);
 
-    if (this.viewMode === 'island' && this.islandSubMode === 'single' && !this.revealState) {
+    if (this.viewMode === 'island' && this.islandSubMode === 'single') {
       this._applyStageTransform(0);
       this._ensureRafLoop();
     } else {
@@ -651,37 +761,37 @@ class ShelldexComponent {
 
   _renderTopBar(allShells, pendingEggs) {
     const eggBadge = pendingEggs.length > 0
-      ? `<span class="shelldex-egg-pill" data-action="jump-first-egg" title="View incubating egg on Floating Island">${pendingEggs.length} Egg</span>`
+      ? `<button type="button" class="shelldex-egg-pill" data-action="jump-first-egg" title="Open egg">${pendingEggs.length} ${pendingEggs.length === 1 ? 'egg' : 'eggs'}</button>`
       : '';
 
     return `
       <header class="shelldex-header">
         <div class="shelldex-title-cluster">
-          <h2 class="shelldex-title">Shelldex</h2>
-          <span class="shelldex-count-pill" id="shelldexTotalBadge">${allShells.length}</span>
+          <h1 class="shelldex-title">Shelldex</h1>
+          <span class="shelldex-count-pill" id="shelldexTotalBadge" aria-live="polite">${allShells.length}</span>
           ${eggBadge}
         </div>
 
         <div class="shelldex-header-controls">
-          <div class="shelldex-mode-switch" role="tablist" aria-label="Shelldex View Mode">
+          <div class="shelldex-mode-switch" role="group" aria-label="Shelldex view">
             <button
               type="button"
               class="shelldex-mode-btn ${this.viewMode === 'dex' ? 'is-active' : ''}"
               data-shelldex-mode="dex"
-              aria-selected="${this.viewMode === 'dex' ? 'true' : 'false'}"
+              aria-pressed="${this.viewMode === 'dex' ? 'true' : 'false'}"
             >
-              <svg class="hud-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg class="hud-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="dashboard">
                 <path fill-rule="evenodd" d="M3 6a3 3 0 0 1 3-3h2.25a3 3 0 0 1 3 3v2.25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Zm9.75 0a3 3 0 0 1 3-3H18a3 3 0 0 1 3 3v2.25a3 3 0 0 1-3 3h-2.25a3 3 0 0 1-3-3V6ZM3 15.75a3 3 0 0 1 3-3h2.25a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2.25Zm9.75 0a3 3 0 0 1 3-3H18a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3h-2.25a3 3 0 0 1-3-3v-2.25Z" clip-rule="evenodd"/>
               </svg>
-              <span>Dex</span>
+              <span>Collection</span>
             </button>
             <button
               type="button"
               class="shelldex-mode-btn ${this.viewMode === 'island' ? 'is-active' : ''}"
               data-shelldex-mode="island"
-              aria-selected="${this.viewMode === 'island' ? 'true' : 'false'}"
+              aria-pressed="${this.viewMode === 'island' ? 'true' : 'false'}"
             >
-              <svg class="hud-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg class="hud-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="globe">
                 <path fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25Zm0 8.625a1.125 1.125 0 1 0 0 2.25 1.125 1.125 0 0 0 0-2.25Z" clip-rule="evenodd"/>
               </svg>
               <span>Islands</span>
@@ -691,224 +801,754 @@ class ShelldexComponent {
           <button
             type="button"
             class="shelldex-new-egg-btn ${this.eggPickerOpen ? 'is-active' : ''}"
-            id="btnShelldexNewEgg"
+            id="btnShelldexNewEgg" aria-expanded="${this.eggPickerOpen}"
             title="Place a new onboarding egg on an island or forge a custom shell"
           >
-            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="egg">
               <path d="M12 2.5c-4.2 0-7.5 5.4-7.5 11.2 0 4.3 3.2 7.8 7.5 7.8s7.5-3.5 7.5-7.8C19.5 7.9 16.2 2.5 12 2.5Z"/>
             </svg>
-            <span>+ New Egg</span>
+            <span>New egg</span>
           </button>
         </div>
       </header>
     `;
   }
 
+  _needsFirstChoice(islandId) {
+    return !this.state.firstEggHatched && this.state.occupants[islandId]?.choicePending;
+  }
+
+  _openEggPicker(islandId = this.activeIslandId) {
+    this.activeIslandId = islandId;
+    this.showAllEggs = this.state.firstEggHatched && !this._getAllShells().some(s =>
+      [...hdEggs, ...pastoralEggs].some(egg => egg.hatchShellId === s.id));
+    this.eggPickerOpen = true;
+    this.render();
+    const center = this.container.querySelector('[data-place-egg="thorn_princess"], [data-place-egg="jade_kintsugi"]');
+    (center || this.container.querySelector('[data-place-egg]'))?.focus();
+  }
+
   _renderEggCreatorPopover() {
     const activeIsl = this._getIslandById(this.activeIslandId);
+    const available = new Set(this._getAllShells().map(shell => shell.id));
+    const moon = available.has('yor_plugsuit_hd_shimeji') ? 'midnight_rose' : 'moonwell';
+    const choices = ['first_light', moon, 'jade_kintsugi', 'obsidian_rune', 'starlight_prism']
+      .map(id => this._getStarterEggById(id)).filter(egg => available.has(egg.hatchShellId));
+    const installed = hdEggs.filter(egg => available.has(egg.hatchShellId));
+    const starters = installed.length ? hdEggs.map((egg,i) =>
+      available.has(egg.hatchShellId) ? egg : choices.find(e => e.art === egg.art)
+    ).filter(Boolean) : choices.slice(1, 4);
+    const grove = pastoralEggs.filter(egg => available.has(egg.hatchShellId));
+    const expanded = this.showAllEggs || (!installed.length && !grove.length && choices.length <= 3);
+    const visible = expanded ? choices : starters.concat(grove);
+    const more = installed.length || grove.length ? 'Other eggs' : choices.length === 5 ? 'Show all five' : 'Show all eggs';
     return `
       <div class="shelldex-egg-popover" id="shelldexEggPopover" role="dialog" aria-label="Create New Egg">
         <div class="shelldex-egg-popover-head">
           <div class="shelldex-egg-popover-titles">
-            <span class="shelldex-popover-title">Nurture a New Egg</span>
-            <span class="shelldex-popover-sub">Placed on ${escapeHtml(activeIsl.name)} · Click to hatch into a GhostShell</span>
+            <span class="shelldex-popover-title">${this.state.firstEggHatched ? 'Choose an egg' : 'Choose your first egg'}</span>
+            <span class="shelldex-popover-sub">Your egg will appear on ${escapeHtml(activeIsl.name)}.</span>
           </div>
-          <button type="button" class="shelldex-popover-close" data-action="close-egg-popover" aria-label="Close">✕</button>
+          <button type="button" class="shelldex-popover-close" data-action="close-egg-popover" aria-label="Close">${dexIcons.renderHudIcon('close', 16)}</button>
         </div>
 
-        <div class="shelldex-starter-egg-row">
-          ${SHELLDEX_STARTER_EGGS.map((egg) => {
-            const shell = this._getShellById(egg.hatchShellId);
-            return `
-              <button type="button" class="shelldex-starter-egg-card" data-place-egg="${egg.id}">
-                <span class="shelldex-starter-egg-glow" style="background: radial-gradient(circle, ${egg.accent}44 0%, transparent 72%);"></span>
-                <img class="shelldex-starter-egg-img" src="${egg.gifUrl}" alt="${escapeHtml(egg.name)}" />
-                <span class="shelldex-starter-egg-name">${escapeHtml(egg.name)}</span>
-                <span class="shelldex-starter-egg-hint">${escapeHtml(shell.shortName || shell.name)}</span>
-              </button>
-            `;
-          }).join('')}
+        <div class="shelldex-starter-egg-row" id="starterEggs">
+          ${visible.map((egg, slot) => `
+            <button type="button" class="shelldex-starter-egg-card" data-place-egg="${egg.id}"
+              data-stone="${egg.art}" style="--egg-color:${egg.accent};--slot:${slot}">
+              <svg class="egg-sky" viewBox="-100 -120 200 300" aria-hidden="true">${dexEggs.pool}</svg>
+              ${renderEggArt(egg, 'shelldex-starter-egg-img')}
+              <span class="shelldex-starter-egg-name">${escapeHtml(egg.name)}</span>
+            </button>
+          `).join('')}
         </div>
-
         <div class="shelldex-egg-popover-footer">
+          ${(installed.length || grove.length ? choices.length > 0 : choices.length > 3) ? `<button type="button" class="shelldex-forge-btn" data-action="more-eggs"
+            aria-controls="starterEggs" aria-expanded="${expanded}">${expanded ? (grove.length ? 'Show starters' : 'Show starter trio') : more}</button>` : ''}
           <button type="button" class="shelldex-forge-btn" id="btnShelldexOpenBuildStudio">
-            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sparkles">
               <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>
             </svg>
-            <span>Forge Custom Shell in Build Studio</span>
+            <span>Build a custom shell</span>
           </button>
         </div>
       </div>
     `;
   }
 
+  openLineage(shellId) {
+    this.lastActiveShell = this.app.currentShellId;
+    this.viewMode = 'dex';
+    this.activeCategory = 'Evolving';
+    this.searchQuery = '';
+    this.selectedShellId = shellId;
+    this.app.switchTab('tab-shelldex');
+    const card = this.container.querySelector('[data-dex-shell].is-selected');
+    if (card) this._openPrint(card, null, true);
+  }
+
+  _edition(shell) {
+    const base = dexPrints.get(shell.id);
+    const growth = globalThis.Growth?.get(shell);
+    return growth ? { ...base, rarity: growth.rarity, growth } : base;
+  }
+
+  // Replace only the art on evolution. Preserve the filter, focus, tilt and
+  // which side of an open card the player is reading.
+  refreshGrowth(shell) {
+    const grid = this.container?.querySelector('#shelldexDexGrid');
+    const card = grid?.querySelector('[data-dex-shell="' + shell.id + '"]');
+    if (!card?.dataset.rarity) return;
+    const edition = this._edition(shell);
+    const { number, island } = this.getHabitat(shell.id);
+    card.innerHTML = this._renderPrint(shell, number, island, edition) +
+      (this.app?.isShellDeployed?.(shell.id) ? '<span class="dex-live-dot" title="Deployed"></span>' : '');
+    this._freezeGifCanvas(card);
+    const previous = card.dataset.rarity;
+    card.dataset.rarity = edition.rarity;
+    card.dataset.search = card.dataset.search.replace(previous.toLowerCase(), edition.rarity.toLowerCase());
+    card.setAttribute('aria-label', card.getAttribute('aria-label').replace(previous, edition.rarity));
+    const dialog = this.container.querySelector('#dexDetails[open]');
+    if (!dialog || shell.id !== this.selectedShellId) return;
+    const print = card.querySelector('.dex-print').cloneNode(true);
+    dialog.querySelector('#dexDetailHabitat').replaceChildren(print);
+    dialog.querySelector('#dexDetailRank').textContent = edition.rarity;
+    this._growthPortrait(dialog, shell, edition);
+    this._freezeGifCanvas(print);
+    this._setPrintMotion(print, shell);
+  }
+
+  _renderPrint(shell, number, island, edition) {
+    const name = escapeHtml(edition?.name || shell.shortName || shell.name);
+    const rest = this._resolveRestSprite(shell);
+    const scene = edition ? `assets/shelldex/still-worlds/${edition.art}.webp` : island.scapeUrl;
+    // URLs in these custom properties resolve from css/shelldex.css.
+    const layer = edition ? `--isle: url('../assets/shelldex/still-worlds/islands/${edition.art}.webp'); --light: ${edition.glow};` : '';
+    const finish = edition && edition.slot == null ? edition.rarity : '';
+    const icon = edition?.icon ? dexIcons.renderHudIcon(edition.icon, 13) : '';
+    const showRank = edition?.growth || edition?.icon || (finish && !['Mythic', 'Masterpiece'].includes(finish));
+    return `
+      <span class="dex-print"${edition?.growth ? ' data-growth="' + edition.growth.index + '"' : ''} data-art="${edition?.art || 'classic'}"
+            ${edition ? `data-motion="${edition.motion}"` : ''} ${finish ? `data-finish="${finish}"` : ''}
+            style="--scene: url('../${scene}'); ${layer} --tint: ${island.accent}; --floor: ${edition?.floor || island.stageFloor}%">
+        <span class="dex-sky"></span>
+        <span class="dex-space" aria-hidden="true">
+          <span class="dex-float">
+            <span class="dex-land"></span>
+            <span class="dex-card-sprite-box">
+              ${rest.needsCanvasFreeze ? '<canvas class="dex-rest-canvas"></canvas>' : ''}
+              <img class="dex-rest-img" src="${escapeHtml(rest.url)}" alt="" draggable="false" loading="lazy"
+                   data-needs-freeze="${Boolean(rest.needsCanvasFreeze)}"
+                   data-fallback-src="${escapeHtml(getHoverIdleFallbackUrl(shell))}" />
+            </span>
+          </span>
+        </span>
+        <span class="dex-card-num">#${number}</span>
+        <span class="dex-card-foot">
+          ${showRank ? `<span class="dex-rank">${icon}${edition.rarity}</span>` : ''}
+          <span class="dex-card-name">${name}</span>
+          ${edition?.art === 'ink' ? '<span class="dex-seal" lang="ja">神話</span>' : ''}
+          ${edition?.growth ? globalThis.Growth.face(shell) : !edition || ['Rare', 'Epic'].includes(edition.rarity)
+            ? `<span class="dex-caption">${edition?.title || island.name}</span>` : ''}
+        </span>
+        ${edition?.art === 'tide' ? '<span class="dex-series">SW · 01</span>' : ''}
+      </span>`;
+  }
+
   _renderDexView(allShells, pendingEggs) {
-    const q = this.searchQuery.trim().toLowerCase();
-    const filtered = allShells.filter((shell) => {
-      const catOk = matchesShelldexCategory(shell.category, this.activeCategory);
-      const qOk = !q ||
-        (shell.name || '').toLowerCase().includes(q) ||
-        (shell.shortName || '').toLowerCase().includes(q) ||
-        (shell.category || '').toLowerCase().includes(q);
-      return catOk && qOk;
-    });
+    const selected = allShells.find(shell => shell.id === this.selectedShellId) || this._getShellById(this.selectedShellId);
+    this.selectedShellId = selected.id;
+    const pending = pendingEggs[0];
+    const choosing = pending && this._needsFirstChoice(pending.island.id);
+    const eggCard = pending ? `
+      <button type="button" class="dex-specimen-card is-egg-entry" data-dex-egg-island="${pending.island.id}">
+        <span class="dex-print" data-art="egg" data-stone="${pending.egg.art}" style="--egg-color:${pending.egg.accent}">
+          <svg class="egg-sky" viewBox="-100 -120 200 300" aria-hidden="true">${dexEggs.pool}</svg>
+          ${renderEggArt(pending.egg, 'dex-egg-art')}
+          <span class="dex-card-num">#000</span>
+          <span class="dex-card-foot">
+            <span class="dex-card-name">Mystery Egg</span>
+            <span class="dex-caption">${choosing ? 'Choose your first egg' : pending.island.name}</span>
+          </span>
+        </span>
+      </button>` : '';
 
-    const selected = this._getShellById(this.selectedShellId);
-    const selectedIdx = Math.max(0, allShells.findIndex((s) => s.id === selected.id));
-    const selectedDexNo = String(selectedIdx + 1).padStart(3, '0');
-    const selectedIdle = this._resolveIdleSprite(selected);
-    const selectedStripClass = this._stripClassForInfo(selectedIdle);
-    const isSelectedDeployed = this.app && typeof this.app.isShellDeployed === 'function'
-      ? this.app.isShellDeployed(selected.id)
-      : false;
-    const homeIsland = this._findHomeIslandForShell(selected.id, selectedIdx);
-    const homeOcc = this.state.occupants[homeIsland.id];
-
-    const eggBannerCard = pendingEggs.length > 0 && !q && this.activeCategory === 'All'
-      ? pendingEggs.slice(0, 1).map(({ island, egg }) => `
-          <button type="button" class="dex-specimen-card is-egg-entry" data-dex-egg-island="${island.id}">
-            <span class="dex-card-num">#000</span>
-            <div class="dex-card-sprite-box">
-              <img class="dex-hover-img" src="${egg.gifUrl}" alt="${escapeHtml(egg.name)}" />
-            </div>
-            <div class="dex-card-foot">
-              <span class="dex-card-name">Mystery Egg</span>
-              <span class="dex-card-hover-meta">Hatch on ${escapeHtml(island.name)}</span>
-            </div>
-          </button>
-        `).join('')
-      : '';
-
-    const cardsHtml = filtered.map((shell) => {
-      const idx = allShells.findIndex((s) => s.id === shell.id);
-      const dexNum = String(idx + 1).padStart(3, '0');
-      const rest = this._resolveRestSprite(shell);
-      const idle = this._resolveIdleSprite(shell);
-      const fallbackUrl = getHoverIdleFallbackUrl(shell);
-      const stripClass = this._stripClassForInfo(idle);
+    // Card order changes with reviews. Catalog numbers and island addresses stay stable.
+    const cards = allShells.map((shell, idx) => {
+      const number = String(idx + 1).padStart(3, '0');
+      const island = this._findHomeIslandForShell(shell.id, idx);
+      const edition = this._edition(shell);
       const isSelected = shell.id === selected.id;
-      const isDeployed = this.app && typeof this.app.isShellDeployed === 'function'
-        ? this.app.isShellDeployed(shell.id)
-        : false;
-      return `
-        <div
-          class="dex-specimen-card ${isSelected ? 'is-selected' : ''} ${isDeployed ? 'is-deployed' : ''}"
-          data-dex-shell="${escapeHtml(shell.id)}"
-          role="button"
-          tabindex="0"
-          aria-pressed="${isSelected ? 'true' : 'false'}"
-        >
-          <span class="dex-card-num">#${dexNum}</span>
-          ${isDeployed ? '<span class="dex-live-dot" title="Deployed"></span>' : ''}
-          <div class="dex-card-sprite-box">
-            <canvas class="dex-rest-canvas" aria-hidden="true"></canvas>
-            <img
-              class="dex-rest-img"
-              src="${rest.url}"
-              data-fallback-src="${escapeHtml(fallbackUrl)}"
-              data-needs-freeze="${rest.needsCanvasFreeze ? 'true' : 'false'}"
-              alt="${escapeHtml(shell.shortName || shell.name)}"
-              loading="lazy"
-            />
-            <img
-              class="dex-hover-img ${stripClass}"
-              src="${idle.url}"
-              data-fallback-src="${escapeHtml(fallbackUrl)}"
-              alt="${escapeHtml(shell.shortName || shell.name)} idle"
-              loading="lazy"
-            />
-          </div>
-          <div class="dex-card-foot">
-            <span class="dex-card-name">${escapeHtml(shell.shortName || shell.name)}</span>
-            <span class="dex-card-hover-meta">${escapeHtml(shell.category || 'Shell')}</span>
-          </div>
-        </div>
-      `;
-    }).join('');
+      const deployed = this.app?.isShellDeployed?.(shell.id);
+      const keywords = [`#${number}`, shell.name, shell.shortName, shell.category, island.name,
+        edition?.growth && 'Evolving', edition && 'Still Worlds', edition?.rarity, edition?.title];
+      const label = [`#${number}`, shell.name, edition?.rarity, edition?.title, deployed && 'deployed'].filter(Boolean);
+      const card = `
+        <button type="button" class="dex-specimen-card${isSelected ? ' is-selected' : ''}${deployed ? ' is-deployed' : ''}"
+          data-dex-shell="${escapeHtml(shell.id)}" ${edition?.growth ? 'data-rarity="' + edition.rarity + '"' : ''} data-category="${escapeHtml(shell.category)}"
+          data-search="${escapeHtml(keywords.join(' ').toLowerCase())}"
+          aria-label="${escapeHtml(label.join(', '))}" aria-haspopup="dialog" aria-current="${isSelected}">
+          ${this._renderPrint(shell, number, island, edition)}
+          ${deployed ? '<span class="dex-live-dot" title="Deployed"></span>' : ''}
+        </button>`;
+      return { shell, card };
+    });
+    if (DexLibrary) cards.sort((a, b) =>
+      dexRoster.featuredFirst(a.shell, b.shell) || DexLibrary.compare(a.shell, b.shell));
 
     return `
-      <div class="shelldex-dex-layout">
-        <div class="shelldex-dex-main">
-          <div class="shelldex-dex-toolbar">
-            <div class="shelldex-search-wrap">
-              <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path fill-rule="evenodd" d="M10.5 3.75a6.75 6.75 0 1 0 0 13.5 6.75 6.75 0 0 0 0-13.5ZM2.25 10.5a8.25 8.25 0 1 1 14.59 5.28l4.69 4.69a.75.75 0 1 1-1.06 1.06l-4.69-4.69A8.25 8.25 0 0 1 2.25 10.5Z" clip-rule="evenodd"/>
-              </svg>
-              <input
-                type="text"
-                class="shelldex-search-input"
-                id="shelldexSearchInput"
-                placeholder="Search specimens..."
-                value="${escapeHtml(this.searchQuery)}"
-              />
-            </div>
-
-            <div class="shelldex-cat-pills">
-              ${SHELLDEX_CATEGORIES.map((cat) => `
-                <button
-                  type="button"
-                  class="shelldex-cat-pill ${cat.id === this.activeCategory ? 'is-active' : ''}"
-                  data-dex-cat="${escapeHtml(cat.id)}"
-                >${escapeHtml(cat.label)}</button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="shelldex-dex-grid" id="shelldexDexGrid">
-            ${eggBannerCard}
-            ${cardsHtml || '<div class="shelldex-empty-note">No matching GhostShell specimens.</div>'}
-          </div>
-        </div>
-
-        <aside class="shelldex-inspector" id="shelldexInspector" aria-label="Specimen Inspector">
-          <div class="shelldex-inspector-stage">
-            <span class="shelldex-inspector-aura" style="background: radial-gradient(circle, ${homeIsland.accent}44 0%, transparent 72%);"></span>
-            <img
-              class="shelldex-inspector-sprite ${selectedStripClass}"
-              src="${selectedIdle.url}"
-              data-fallback-src="${escapeHtml(getHoverIdleFallbackUrl(selected))}"
-              alt="${escapeHtml(selected.name)}"
+      <div class="shelldex-dex-main">
+        <div class="shelldex-dex-toolbar">
+          <div data-shell-control class="shelldex-search-wrap">
+            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="search">
+              <path fill-rule="evenodd" d="M10.5 3.75a6.75 6.75 0 1 0 0 13.5 6.75 6.75 0 0 0 0-13.5ZM2.25 10.5a8.25 8.25 0 1 1 14.59 5.28l4.69 4.69a.75.75 0 1 1-1.06 1.06l-4.69-4.69A8.25 8.25 0 0 1 2.25 10.5Z" clip-rule="evenodd"/>
+            </svg>
+            <input
+              type="search"
+              class="shelldex-search-input"
+              id="shelldexSearchInput"
+              placeholder="Search name, rarity or number" aria-label="Search shells by name, rarity, category, island or number"
+              value="${escapeHtml(this.searchQuery)}"
             />
           </div>
 
-          <div class="shelldex-inspector-meta">
-            <div class="shelldex-inspector-id-row">
-              <span class="shelldex-inspector-num">#${selectedDexNo}</span>
-              <span class="shelldex-inspector-cat">${escapeHtml(selected.category || 'Companion')}</span>
-            </div>
-            <h3 class="shelldex-inspector-name">${escapeHtml(selected.name)}</h3>
-            <p class="shelldex-inspector-quote">"${escapeHtml(selected.quote || 'Ready for deployment.')}"</p>
-            <p class="shelldex-inspector-bio">${escapeHtml(selected.bio || '')}</p>
+          <div class="shelldex-cat-pills">
+            ${(allShells.some(s => globalThis.Growth?.get(s))
+              ? [SHELLDEX_CATEGORIES[0], { id: 'Evolving', label: 'Evolving' }, ...SHELLDEX_CATEGORIES.slice(1)]
+              : SHELLDEX_CATEGORIES).map((cat) => `
+              <button
+                type="button"
+                class="shelldex-cat-pill ${cat.id === this.activeCategory ? 'is-active' : ''}"
+                data-dex-cat="${escapeHtml(cat.id)}"
+              >${escapeHtml(cat.label)}</button>
+            `).join('')}
           </div>
+        </div>
 
-          <button
-            type="button"
-            class="shelldex-inspector-island-link"
-            data-jump-island="${homeIsland.id}"
-            title="Inspect on ${escapeHtml(homeIsland.name)}"
-          >
-            <img class="shelldex-island-mini-thumb" src="${homeIsland.scapeUrl}" alt="${escapeHtml(homeIsland.name)}" />
-            <div class="shelldex-island-mini-copy">
-              <span class="shelldex-island-mini-label">Habitat Island</span>
-              <span class="shelldex-island-mini-name">${escapeHtml(homeIsland.name)} ${homeOcc && homeOcc.kind === 'egg' ? '· Egg Ready' : ''}</span>
-            </div>
-            <span class="shelldex-island-mini-arrow">→</span>
-          </button>
-
-          <div class="shelldex-inspector-actions">
-            <button type="button" class="shelldex-primary-btn ${isSelectedDeployed ? 'is-deployed' : ''}" id="btnDexDeployShell">
-              ${isSelectedDeployed ? 'Recall Shell' : 'Deploy Shell'}
-            </button>
-            <button type="button" class="shelldex-secondary-btn" id="btnDexViewIsland" data-jump-island="${homeIsland.id}">
-              Island View
-            </button>
-            <button type="button" class="shelldex-secondary-btn" id="btnDexOpenCard">
-              Card
-            </button>
+        <div class="shelldex-dex-grid" id="shelldexDexGrid">
+          ${eggCard}
+          ${cards.map(item => item.card).join('')}
+          <div class="panel-empty" role="status" id="dexEmpty" hidden>
+            No shells found. <button type="button" id="resetDexFilters">Clear filters</button>
           </div>
-        </aside>
+        </div>
       </div>
+
+      <dialog id="dexDetails" aria-labelledby="dexDetailName" closedby="any">
+        <div class="dex-detail-stage">
+          <button type="button" class="dex-round" id="btnDexClose" title="Close (Esc)" aria-label="Close shell details" autofocus>
+            ${dexIcons.renderHudIcon('close', 18)}
+          </button>
+          <button type="button" class="dex-round" id="btnDexPrevious" title="Previous (←)" aria-label="Previous shell" aria-keyshortcuts="ArrowLeft">
+            ${dexIcons.renderHudIcon('chevronLeft', 18)}
+          </button>
+          <div class="dex-zoom">
+            <div class="dex-tilt">
+              <div class="dex-turn">
+                <button type="button" id="dexDetailHabitat" aria-label="Flip to shell details"></button>
+                <article id="dexReverse" inert>
+                  <header class="dex-detail-header">
+                    <span id="dexDetailCategory"></span>
+                    <span id="dexDetailNumber"></span>
+                  </header>
+                  <button type="button" class="dex-medallion" id="btnDexReplay" aria-label="Replay reveal" title="Replay reveal">${dexIcons.renderHudIcon('play', 14)}</button>
+                  <span id="dexDetailRank"></span>
+                  <h2 id="dexDetailName" aria-live="polite"></h2>
+                  <span id="dexDetailTitle"></span>
+                  <p id="dexDetailQuote"></p>
+                  <div id="dexLineage"></div>
+                  <div id="dexTraits"></div>
+                  <footer class="dex-detail-footer">
+                    <button type="button" id="btnDexViewIsland">
+                      ${dexIcons.renderHudIcon('globe', 15)} <span></span> ${dexIcons.renderHudIcon('chevronRight', 13)}
+                    </button>
+                    <button type="button" id="btnDexAbout" aria-controls="dexDetailBio" aria-expanded="false">
+                      About ${dexIcons.renderHudIcon('chevronDown', 14)}
+                    </button>
+                  </footer>
+                  <p id="dexDetailBio" hidden></p>
+                </article>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="dex-round" id="btnDexNext" title="Next (→)" aria-label="Next shell" aria-keyshortcuts="ArrowRight">
+            ${dexIcons.renderHudIcon('chevronRight', 18)}
+          </button>
+        </div>
+        <div class="dex-detail-actions" role="group" aria-label="Card actions">
+          <button type="button" id="btnDexFlip" title="Flip card" aria-controls="dexReverse" aria-pressed="false">
+            ${dexIcons.renderHudIcon('refresh', 15)} Flip
+          </button>
+          <button type="button" id="btnDexDeployShell"></button>
+          <button type="button" id="btnDexOpenCard" title="Edit card" aria-label="Edit card">
+            ${dexIcons.renderHudIcon('pencil', 15)} Edit
+          </button>
+        </div>
+      </dialog>
     `;
+  }
+
+  // Keep the grid, caret and already decoded sprite frames in place during search.
+  _filterDex() {
+    const grid = this.container.querySelector?.('#shelldexDexGrid');
+    if (!grid) return;
+    const q = this.searchQuery.trim().toLowerCase();
+    const terms = q.split(/[\s·]+/).filter(Boolean);
+    const cards = grid.querySelectorAll('[data-dex-shell]');
+    let count = 0;
+    let first = null;
+    let selected = null;
+    for (const card of cards) {
+      const inCategory = this.activeCategory === 'Evolving' ? Boolean(card.dataset.rarity)
+        : matchesShelldexCategory(card.dataset.category, this.activeCategory);
+      const visible = inCategory && terms.every(term => card.dataset.search.includes(term));
+      card.hidden = !visible;
+      if (!visible) continue;
+      count++;
+      if (!first) first = card;
+      if (card.dataset.dexShell === this.selectedShellId) selected = card;
+    }
+    const egg = grid.querySelector('[data-dex-egg-island]');
+    if (egg) egg.hidden = this.activeCategory !== 'All' || Boolean(q && !'mystery egg #000'.includes(q));
+    this.container.querySelectorAll('[data-dex-cat]').forEach(button => {
+      const active = button.dataset.dexCat === this.activeCategory;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    this.container.querySelector('#shelldexTotalBadge').textContent = String(count);
+    this.container.querySelector('#dexEmpty').hidden = Boolean(count || (egg && !egg.hidden));
+    if (!selected && first) this._selectSpecimen(first);
+  }
+
+  _selectSpecimen(card) {
+    if (this.selectedShellId === card.dataset.dexShell) return;
+    const previous = this.container.querySelector('[data-dex-shell].is-selected');
+    previous?.classList.remove('is-selected');
+    previous?.setAttribute('aria-current', 'false');
+    card.classList.add('is-selected');
+    card.setAttribute('aria-current', 'true');
+    this.selectedShellId = card.dataset.dexShell;
+  }
+
+  // Measure from untransformed frames so the artwork grows out of its actual slot.
+  _zoomPrint(target, slot, stage, returning = false) {
+    if (this.motionPreference?.matches || !slot.width || !stage.width ||
+        slot.bottom <= 0 || slot.top >= window.innerHeight) return;
+    target.getAnimations().forEach(animation => animation.cancel());
+    const from = returning ? stage : slot;
+    const to = returning ? slot : stage;
+    const dx = from.left + from.width / 2 - to.left - to.width / 2;
+    const dy = from.top + from.height / 2 - to.top - to.height / 2;
+    target.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})`, zIndex: 2 },
+      { transform: 'none', zIndex: 2 },
+    ], {
+      duration: returning ? 275 : 425,
+      easing: 'cubic-bezier(.2,.8,.22,1)',
+    });
+  }
+
+  // Keep the painted print visible while the optional cutouts decode. Commit
+  // a whole scene at once, and only if it still belongs to the active card.
+  async _mountDiorama(print, planes) {
+    const space = print.querySelector('.dex-space');
+    const island = space.querySelector('.dex-float');
+    const art = print.dataset.art;
+    const images = new Map();
+    // Don't retire the original painting until the island itself is ready.
+    const textures = planes.includes('plinth') ? planes : ['island', ...planes];
+    try {
+      await Promise.all(textures.map(name => {
+        if (name === 'sun' || name === 'ring') return;
+        const image = new Image();
+        const file = name === 'island' ? `islands/${art}` : `depth/${art}-${name}`;
+        image.src = `assets/shelldex/still-worlds/${file}.webp`;
+        images.set(name, image);
+        return image.decode();
+      }));
+    } catch (error) {
+      console.warn('Using the original Shelldex print for', art, error);
+      return;
+    }
+    if (!print.isConnected || this.motionPreference?.matches || print.classList.contains('has-depth')) return;
+
+    for (const name of planes) {
+      const image = images.get(name);
+      const texture = image ? `url("${image.src}")` : 'var(--scene)';
+      if (name === 'plinth') {
+        island.style.setProperty('--isle', texture);
+        continue;
+      }
+      const layer = document.createElement('span');
+      layer.className = 'dex-plane';
+      layer.dataset.plane = name;
+      layer.style.setProperty('--texture', texture);
+      if (name === 'colonnade' || name === 'wisteria') island.append(layer);
+      else space.append(layer);
+    }
+    print.classList.add('has-depth');
+  }
+
+  _setPrintMotion(print, shell) {
+    const box = print.querySelector('.dex-card-sprite-box');
+    if (this.motionPreference?.matches) {
+      print.classList.remove('has-depth');
+      print.querySelectorAll('.dex-dust, .dex-plane').forEach(node => node.remove());
+      print.querySelector('.dex-float').style.removeProperty('--isle');
+      box.querySelector('.dex-actor')?.remove();
+      box.classList.remove('is-playing');
+      return;
+    }
+    const idle = this._resolveIdleSprite(shell);
+    const image = new Image();
+    image.className = `dex-idle ${this._stripClassForInfo(idle)}`;
+    image.alt = '';
+    image.draggable = false;
+    image.dataset.fallbackSrc = getHoverIdleFallbackUrl(shell);
+    image.addEventListener('load', () => image.closest('.dex-card-sprite-box')?.classList.add('is-playing'), { once: true });
+    // Keep the contact shadow and the parallax transform on the ground.
+    const actor = document.createElement('span');
+    actor.className = 'dex-actor';
+    actor.append(image);
+    box.append(actor);
+    image.src = idle.url;
+    this._registerStripSprites(print);
+    this._dressPrint(print);
+    const planes = dexPrints.get(shell.id)?.planes;
+    if (planes) this._mountDiorama(print, planes);
+  }
+
+  // Only the enlarged card gets moving foreground particles. The phase offsets
+  // are deterministic so revisiting a scene never produces a flash of new lights.
+  _dressPrint(print) {
+    const { art, motion } = print.dataset;
+    if (!motion) return;
+    const dust = document.createElement('span');
+    dust.className = 'dex-dust';
+    dust.setAttribute('aria-hidden', 'true');
+    const count = art === 'void' || art === 'ink' ? 5 : (motion === 'ember' ? 19 : 13);
+    for (let i = 0; i < count; i++) {
+      const mote = document.createElement('i');
+      const phase = i * 17 + art.length;
+      const x = ((i * 23 + art.length) % 36) + (i % 2 ? 61 : 3);
+      const y = motion === 'ember' ? 34 + phase % 42 : 12 + (phase * 7) % 57;
+      mote.style.cssText = `left: ${x}%; top: ${y}%; --size: ${1 + i % 4 * .48}px;
+        --phase: -${phase * 127}ms; --drift: ${3.4 + i % 5 * .87}s`;
+      dust.append(mote);
+    }
+    print.querySelector('.dex-space').append(dust);
+  }
+
+  _revealPrint(print, shell, opening = false, collecting = false) {
+    this._stopGreeting?.();
+    if (this.motionPreference?.matches) return;
+    const sprite = print.querySelector('.dex-card-sprite-box');
+    const delay = collecting ? dexHatch.collectDuration : opening ? 260 : 80;
+    this._stopGreeting = ShellGreeting.play(
+      sprite.querySelector('.dex-actor'), sprite.querySelector('.dex-idle'), shell, delay, collecting
+    );
+    if (!opening) return;
+    if (!collecting) sprite.animate({ opacity: [0, 1] }, { duration: 220, delay: 215, fill: 'backwards' });
+    print.querySelector('.dex-card-foot').animate([
+      { opacity: 0, translate: '0 6px' },
+      { opacity: 1, translate: '0 0' },
+    ], { duration: 360, delay: collecting ? 480 : 255, easing: 'ease-out', fill: 'backwards' });
+  }
+
+  // Read the fixed stage, not the animated hit target. Use the most recent
+  // sample once per frame and let the last few pixels outside the card ease
+  // back to neutral, so a moving edge can't toggle its own hover state.
+  _bindPrintTilt(dialog, stage, surface) {
+    let x = 0, y = 0, targetX = 0, targetY = 0;
+    let frame = 0, last = 0;
+    const center = () => {
+      dialog.classList.remove('is-inspecting');
+      cancelAnimationFrame(frame);
+      frame = last = 0;
+      x = targetX = 0;
+      y = targetY = 0;
+      surface.style.removeProperty('--dx');
+      surface.style.removeProperty('--dy');
+    };
+    const step = now => {
+      if (!dialog.open || !dialog.isConnected || this.motionPreference?.matches) return center();
+      const dt = last ? Math.min(now - last, 34) : 16;
+      const gain = 1 - Math.exp(-dt / 78);
+      x += (targetX - x) * gain;
+      y += (targetY - y) * gain;
+      const settled = Math.max(Math.abs(targetX - x), Math.abs(targetY - y)) < .001;
+      if (settled) {
+        x = targetX;
+        y = targetY;
+      }
+      surface.style.setProperty('--dx', x.toFixed(4));
+      surface.style.setProperty('--dy', y.toFixed(4));
+      last = settled ? 0 : now;
+      frame = settled ? 0 : requestAnimationFrame(step);
+    };
+    const aim = (nextX, nextY) => {
+      if (targetX === nextX && targetY === nextY) return;
+      targetX = nextX;
+      targetY = nextY;
+      if (!frame) frame = requestAnimationFrame(step);
+    };
+    dialog.addEventListener('pointermove', event => {
+      if (dialog.classList.contains('is-collecting')) return;
+      if (event.pointerType === 'touch' || this.motionPreference?.matches || dialog.classList.contains('is-flipped')) {
+        return center();
+      }
+      const r = stage.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const { clientX, clientY } = event;
+      const exploring = clientX > r.left + 32 && clientX < r.right - 32 &&
+        clientY > r.top + 24 && clientY < r.bottom - 50;
+      dialog.classList.toggle('is-inspecting', exploring);
+      const outside = Math.max(0, r.left - clientX, clientX - r.right, r.top - clientY, clientY - r.bottom);
+      const weight = Math.max(0, 1 - outside / 56);
+      const axis = n => weight * Math.max(-1, Math.min(1, 2 * n - 1));
+      aim(axis((clientX - r.left) / r.width), axis((clientY - r.top) / r.height));
+    });
+    const leave = () => {
+      dialog.classList.remove('is-inspecting');
+      aim(0, 0);
+    };
+    dialog.addEventListener('pointerleave', leave);
+    dialog.addEventListener('pointercancel', leave);
+    dialog.addEventListener('close', center);
+    return center;
+  }
+
+  _growthPortrait(dialog, shell, edition) {
+    const replay = dialog.querySelector('#btnDexReplay');
+    replay.querySelector('.growth-portrait')?.remove();
+    const p = edition?.growth;
+    const label = p?.index ? 'Replay evolution' : 'Replay reveal';
+    replay.title = label;
+    replay.setAttribute('aria-label', label);
+    if (!p) return;
+    const picture = this.motionPreference?.matches ? document.createElement('canvas') : new Image();
+    picture.className = 'growth-portrait';
+    picture.setAttribute('aria-hidden', 'true');
+    replay.prepend(picture);
+    if (this.motionPreference?.matches) {
+      picture.width = picture.height = 140;
+      picture.dataset.age = p.form;
+      globalThis.Growth.paintLineage(replay, shell);
+    } else {
+      picture.src = this._resolveIdleSprite(shell).url;
+    }
+  }
+
+  _showPrintInfo(dialog, shell, number, island, edition) {
+    const find = id => dialog.querySelector('#' + id);
+    const reverse = find('dexReverse');
+    const part = edition?.slot;
+    find('dexDetailNumber').textContent = '#' + number;
+    const lineage = find('dexLineage');
+    lineage.innerHTML = globalThis.Growth?.lineage(shell) || '';
+    this._growthPortrait(dialog, shell, edition);
+    if (edition?.growth) globalThis.Growth.paintLineage(lineage, shell);
+    find('dexDetailCategory').textContent = edition?.growth ? 'Evolving' : part != null
+      ? `Still Worlds · 0${part + 1}` : shell.category || 'Companion';
+    find('dexDetailRank').textContent = edition?.rarity || 'Classic';
+    find('dexDetailName').textContent = part != null ? shell.shortName || shell.name : shell.name;
+    find('dexDetailTitle').textContent = edition?.title || shell.special_action_name || '';
+    find('dexDetailQuote').textContent = edition?.story || shell.quote || '';
+    find('dexTraits').innerHTML = edition?.affinity ? [
+      ['Affinity', edition.affinity, 'globe'],
+      ['Nature', edition.nature, 'sparkles'],
+      ['Peak hour', edition.peak, 'moonStar'],
+    ].map(([label, value, icon]) =>
+      `<span>${dexIcons.renderHudIcon(icon, 16)}<strong>${value}</strong>${label}</span>`
+    ).join('') : '';
+    const islandLink = find('btnDexViewIsland');
+    islandLink.dataset.jumpIsland = island.id;
+    islandLink.querySelector('span').textContent = island.name;
+    const deployed = this.app?.isShellDeployed?.(shell.id);
+    find('btnDexDeployShell').innerHTML = deployed
+      ? `${dexIcons.renderHudIcon('recall', 15)} Recall`
+      : `${dexIcons.renderHudIcon('deploy', 15)} Deploy`;
+    const bio = find('dexDetailBio');
+    const traits = edition?.growth && edition.affinity
+      ? [edition.affinity, edition.nature, edition.peak].join(' · ') + '.'
+      : '';
+    const story = edition?.growth && [edition.title, edition.story].filter(Boolean).join('. ');
+    bio.textContent = [story, traits, edition?.story && shell.quote, shell.bio].filter(Boolean).join(' ');
+    bio.hidden = true;
+    const about = find('btnDexAbout');
+    about.hidden = !bio.textContent;
+    about.setAttribute('aria-expanded', 'false');
+    reverse.scrollTop = 0;
+  }
+
+  // Keep the grid, filter and dialog controls mounted while browsing.
+  _bindDexDetails(grid, catalog) {
+    const dialog = this.container.querySelector('#dexDetails');
+    const find = id => dialog.querySelector('#' + id);
+    const previous = find('btnDexPrevious');
+    const next = find('btnDexNext');
+    const deploy = find('btnDexDeployShell');
+    const islandLink = find('btnDexViewIsland');
+    const about = find('btnDexAbout');
+    const bio = find('dexDetailBio');
+    const habitat = find('dexDetailHabitat');
+    const flip = find('btnDexFlip');
+    const reverse = find('dexReverse');
+    const stage = dialog.querySelector('.dex-detail-stage');
+    const zoom = dialog.querySelector('.dex-zoom');
+    const center = this._bindPrintTilt(dialog, stage, zoom);
+    let cards = [];
+    let index = 0;
+    let lastRect;
+    let originCard;
+    let transferFlight;
+    const stopTransfer = () => {
+      transferFlight?.cancel();
+      transferFlight = null;
+    };
+
+    const turn = back => {
+      stopTransfer();
+      center();
+      dialog.classList.toggle('is-flipped', back);
+      flip.setAttribute('aria-pressed', String(back));
+      habitat.inert = back;
+      reverse.inert = !back;
+    };
+    const show = (position, direction = 0, transfer, back = false) => {
+      index = (position + cards.length) % cards.length;
+      const card = cards[index];
+      const shell = catalog.find(item => item.id === card.dataset.dexShell);
+      if (!shell) return;
+      this._selectSpecimen(card);
+      const { number, island } = this.getHabitat(shell.id, catalog);
+      const edition = this._edition(shell);
+      this._showPrintInfo(dialog, shell, number, island, edition);
+      previous.hidden = next.hidden = cards.length < 2;
+
+      // Clone the same art layers, swapping in a live sprite only for the open card.
+      const print = card.querySelector('.dex-print').cloneNode(true);
+      dialog.dataset.art = print.dataset.art;
+      dialog.style.setProperty('--scene', print.style.getPropertyValue('--scene'));
+      dialog.style.setProperty('--light', edition?.glow || island.accent);
+      dialog.toggleAttribute('data-finish', print.hasAttribute('data-finish'));
+      habitat.replaceChildren(print);
+      const rest = print.querySelector('.dex-rest-img');
+      rest.loading = 'eager';
+      rest.classList.remove('frozen-hidden');
+      print.querySelector('canvas')?.classList.remove('ready');
+      this._freezeGifCanvas(print);
+      this._setPrintMotion(print, shell);
+      turn(back);
+      zoom.getAnimations().forEach(animation => animation.cancel());
+      this._revealPrint(print, shell, !dialog.open, !!transfer);
+      if (!dialog.open) {
+        const origin = card.getBoundingClientRect();
+        dialog.showModal();
+        lastRect = stage.getBoundingClientRect();
+        if (transfer) {
+          const arrival = print.querySelector('.dex-card-sprite-box');
+          transferFlight = dexHatch.collect(transfer.dialog, transfer.from, arrival, dialog, lastRect);
+          transferFlight?.addEventListener('finish', () => { transferFlight = null; }, { once: true });
+        } else this._zoomPrint(zoom, origin, lastRect);
+      } else if (!this.motionPreference?.matches) {
+        zoom.animate([
+          { opacity: .35, translate: `${direction * 32}px 0`, scale: .97 },
+          { opacity: 1, translate: '0 0', scale: 1 },
+        ], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
+    };
+
+    // The visible face can change between pointer down and up. Listen on
+    // their shared stage, leaving the controls on the reverse independent.
+    zoom.addEventListener('click', event => {
+      const control = event.target.closest('button, a');
+      if (control && control !== habitat) return;
+      turn(!habitat.inert);
+      flip.focus({ preventScroll: true });
+    });
+    flip.addEventListener('click', () => turn(!habitat.inert));
+    find('btnDexReplay').addEventListener('click', () => {
+      const shell = this._getShellById(this.selectedShellId);
+      const p = globalThis.Growth?.get(shell);
+      if (p?.index && GrowthEffects.reveal(shell, p, this.app)) return;
+      turn(false);
+      flip.focus({ preventScroll: true });
+      this._revealPrint(habitat.firstElementChild, this._getShellById(this.selectedShellId));
+    });
+    const open = (card, transfer, back) => {
+      cards = Array.from(grid.querySelectorAll('[data-dex-shell]:not([hidden])'));
+      const position = cards.indexOf(card);
+      if (position < 0) return;
+      originCard = card;
+      show(position, 0, transfer, back);
+    };
+    const step = delta => {
+      if (cards.length > 1) show(index + delta, delta);
+    };
+    grid.addEventListener('click', event => {
+      const card = event.target.closest('[data-dex-shell]');
+      if (card) open(card);
+    });
+    this.container.querySelector('#shelldexSearchInput').addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) open(grid.querySelector('[data-dex-shell].is-selected'));
+    });
+    previous.addEventListener('click', () => step(-1));
+    next.addEventListener('click', () => step(1));
+    dialog.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      step(event.key === 'ArrowLeft' ? -1 : 1);
+    });
+    find('btnDexClose').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+      if (dialog.open || !dialog.isConnected) return;
+      stopTransfer();
+      this._stopGreeting?.();
+      this._stopGreeting = null;
+      habitat.replaceChildren();
+      const card = cards[index];
+      if (card) {
+        card.focus({ preventScroll: true });
+        if (card !== originCard) card.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        this._zoomPrint(card, card.getBoundingClientRect(), lastRect, true);
+      }
+      cards = [];
+    });
+    about.addEventListener('click', () => {
+      bio.hidden = !bio.hidden;
+      about.setAttribute('aria-expanded', String(!bio.hidden));
+      if (!bio.hidden) bio.scrollIntoView({ block: 'nearest' });
+    });
+    islandLink.addEventListener('click', () => {
+      dialog.close();
+      this.selectIsland(islandLink.dataset.jumpIsland);
+    });
+    deploy.addEventListener('click', () => {
+      const shellId = this.selectedShellId;
+      dialog.close();
+      this.app?.selectShell?.(shellId);
+      this.app?.toggleShellDeployment?.(shellId);
+    });
+    find('btnDexOpenCard').addEventListener('click', () => {
+      dialog.close();
+      this.app?.openCharacterCard?.(this.selectedShellId, 'tab-shelldex');
+    });
+    return open;
+  }
+
+  _inspectIslandShell(shellId, transfer) {
+    this.searchQuery = '';
+    this.activeCategory = 'All';
+    this.selectedShellId = shellId;
+    this.setViewMode('dex');
+    const card = this.container.querySelector('[data-dex-shell].is-selected');
+    // An island can open an offscreen print. Give it a visible home for
+    // the return flight before the modal freezes scrolling.
+    if (!card) return;
+    card.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    this._openPrint(card, transfer);
   }
 
   _renderIslandView() {
@@ -923,6 +1563,8 @@ class ShelldexComponent {
     const occ = this.state.occupants[isl.id] || { kind: 'shell', shellId: isl.defaultShellId };
     const isEgg = occ.kind === 'egg';
     const egg = isEgg ? this._getStarterEggById(occ.eggId) : null;
+    const eggAction = this._needsFirstChoice(isl.id) ? 'Choose an egg' : 'Hatch Egg';
+    const missingPack = egg && !this._getAllShells().some(candidate => candidate.id === egg.hatchShellId);
     const shell = !isEgg ? this._getShellById(occ.shellId || isl.defaultShellId) : null;
     const idleInfo = shell ? this._resolveIdleSprite(shell) : null;
     const stripClass = this._stripClassForInfo(idleInfo);
@@ -937,12 +1579,13 @@ class ShelldexComponent {
           class="shelldex-island-vessel is-egg"
           id="shelldexActiveVessel"
           style="left: ${isl.anchor.x}%; top: ${isl.anchor.y}%;"
-          title="${escapeHtml(egg.name)} — Click to Hatch"
+          ${missingPack ? 'disabled' : ''}
+          title="${missingPack ? 'Reinstall this shell pack to hatch' : eggAction}"
         >
           <span class="shelldex-vessel-aura" style="background: radial-gradient(circle, ${egg.accent}88 0%, transparent 72%);"></span>
           <span class="shelldex-vessel-shadow"></span>
-          <img class="shelldex-vessel-img" src="${egg.gifUrl}" alt="${escapeHtml(egg.name)}" draggable="false" />
-          <span class="shelldex-vessel-hover-tip">Click to Hatch ${escapeHtml(egg.name)}</span>
+          ${renderEggArt(egg, 'shelldex-vessel-img', egg.name)}
+          <span class="shelldex-vessel-hover-tip">${missingPack ? 'Reinstall the shell pack' : eggAction}</span>
         </button>
       `
       : `
@@ -973,22 +1616,27 @@ class ShelldexComponent {
             </div>
           </div>
 
+          <div class="island-camera" role="group" aria-label="Island zoom">
+            <button type="button" data-zoom="out" aria-label="Zoom out">${dexIcons.renderHudIcon('minus', 16)}</button>
+            <button type="button" data-zoom="reset" title="Reset the view">Reset</button>
+            <button type="button" data-zoom="in" aria-label="Zoom in">${dexIcons.renderHudIcon('plus', 16)}</button>
+          </div>
           <div class="shelldex-island-dock">
-            <button type="button" class="shelldex-dock-icon-btn" data-action="prev-island" aria-label="Previous Island" title="Previous Island ([)">‹</button>
+            <button type="button" class="shelldex-dock-icon-btn" data-action="prev-island" aria-label="Previous Island" title="Previous Island ([)">${dexIcons.renderHudIcon('chevronLeft', 16)}</button>
             <span class="shelldex-dock-island-name" id="shelldexIslandTitle">${escapeHtml(isl.name)}</span>
-            <button type="button" class="shelldex-dock-icon-btn" data-action="next-island" aria-label="Next Island" title="Next Island (])">›</button>
+            <button type="button" class="shelldex-dock-icon-btn" data-action="next-island" aria-label="Next Island" title="Next Island (])">${dexIcons.renderHudIcon('chevronRight', 16)}</button>
 
             <span class="shelldex-dock-sep" aria-hidden="true"></span>
 
             <button type="button" class="shelldex-dock-pill-btn" data-action="open-gallery" title="Open All Islands Gallery Grid">
-              <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="dashboard">
                 <path fill-rule="evenodd" d="M3 6a3 3 0 0 1 3-3h2.25a3 3 0 0 1 3 3v2.25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Zm9.75 0a3 3 0 0 1 3-3H18a3 3 0 0 1 3 3v2.25a3 3 0 0 1-3 3h-2.25a3 3 0 0 1-3-3V6ZM3 15.75a3 3 0 0 1 3-3h2.25a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2.25Zm9.75 0a3 3 0 0 1 3-3H18a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3h-2.25a3 3 0 0 1-3-3v-2.25Z" clip-rule="evenodd"/>
               </svg>
               <span>Gallery</span>
             </button>
 
             ${isEgg
-              ? `<button type="button" class="shelldex-dock-accent-btn" id="btnDockHatchEgg">Hatch Egg</button>`
+              ? `<button type="button" class="shelldex-dock-accent-btn" id="btnDockHatchEgg" ${missingPack ? 'disabled' : ''}>${missingPack ? 'Pack missing' : eggAction}</button>`
               : `<button type="button" class="shelldex-dock-pill-btn ${isDeployed ? 'is-deployed' : ''}" id="btnDockDeployShell">${isDeployed ? 'Recall' : 'Deploy'}</button>`
             }
           </div>
@@ -1007,6 +1655,7 @@ class ShelldexComponent {
       const idleInfo = shell ? this._resolveIdleSprite(shell) : null;
       const stripClass = this._stripClassForInfo(idleInfo);
       const isActive = isl.id === this.activeIslandId;
+      const anchor = `left: ${isl.anchor.x}%; top: ${isl.anchor.y}%;`;
 
       return `
         <button
@@ -1016,13 +1665,9 @@ class ShelldexComponent {
           aria-label="${escapeHtml(isl.name)}"
         >
           <img class="shelldex-gallery-scape" src="${isl.scapeUrl}" alt="" draggable="false" />
-          <img
-            class="shelldex-gallery-vessel ${isEgg ? 'is-egg' : 'is-shell'} ${stripClass}"
-            src="${isEgg ? egg.gifUrl : idleInfo.url}"
-            style="left: ${isl.anchor.x}%; top: ${isl.anchor.y}%;"
-            alt=""
-            draggable="false"
-          />
+          ${isEgg
+            ? `<span class="shelldex-gallery-vessel is-egg" style="${anchor}">${renderEggArt(egg, 'gallery-egg')}</span>`
+            : `<img class="shelldex-gallery-vessel is-shell ${stripClass}" src="${idleInfo.url}" style="${anchor}" alt="" draggable="false" />`}
         </button>
       `;
     }).join('');
@@ -1039,32 +1684,100 @@ class ShelldexComponent {
     `;
   }
 
-  _renderHatchRevealOverlay() {
-    const { island, egg, shell } = this.revealState;
-    const idleInfo = this._resolveIdleSprite(shell);
-    const stripClass = this._stripClassForInfo(idleInfo);
-
-    return `
-      <div class="shelldex-reveal-overlay" id="shelldexRevealOverlay" role="dialog" aria-label="Shell Hatched">
-        <div class="shelldex-reveal-bloom" style="background: radial-gradient(circle, rgba(255,255,255,0.28) 0%, ${egg.accent}66 34%, transparent 72%);"></div>
-        <div class="shelldex-reveal-content">
-          <div class="shelldex-reveal-sprite-stage">
-            <img class="shelldex-reveal-sprite ${stripClass}" src="${idleInfo.url}" alt="${escapeHtml(shell.name)}" />
+  _showHatchReveal(source) {
+    const { island, egg, shell, scene } = this.revealState;
+    const edition = this._edition(shell);
+    const name = escapeHtml(edition?.name || shell.shortName || shell.name);
+    const { number } = this.getHabitat(shell.id);
+    source ??= this.container.querySelector('#shelldexActiveVessel .shelldex-vessel-img');
+    const rest = this._resolveRestSprite(shell);
+    const folder = getShellAssetBasePath(shell);
+    const idleUrl = edition?.growth ? this._resolveIdleSprite(shell).url : folder + '/idle.gif';
+    const deployed = this.app?.isShellDeployed?.(shell.id);
+    this.container.insertAdjacentHTML('beforeend', `
+      <dialog id="shelldexRevealOverlay" class="hatch-scene" data-egg="${egg.id}" aria-label="Hatching ${escapeHtml(egg.name)}">
+        <div class="hatch-night" aria-hidden="true"></div>
+        <div class="hatch-sky" aria-hidden="true"></div>
+        <div class="hatch-horizon" aria-hidden="true"></div>
+        <div class="hatch-island" aria-hidden="true"></div>
+        <div class="hatch-shadow" aria-hidden="true"></div>
+        <canvas aria-hidden="true"></canvas>
+        <span class="hatch-friend" aria-hidden="true">
+          <img class="hatch-idle" src="${idleUrl}" data-fallback-src="${rest.url}" alt="">
+          <img class="hatch-rest" src="${rest.url}" alt="">
+        </span>
+        <audio preload="none"></audio>
+        <button type="button" id="btnHatchSound" aria-label="Hatch sound">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+            stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" data-shell-icon="speaker">
+            <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+            <path class="hatch-on" d="M16 9a4.5 4.5 0 0 1 0 6M19 6a8.5 8.5 0 0 1 0 12"/>
+            <path class="hatch-off" d="m16 10 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+        <button type="button" id="btnRevealSkip" autofocus>Skip ${dexIcons.renderHudIcon('chevronRight', 15)}</button>
+        <div class="hatch-result" inert>
+          <button type="button" class="hatch-flip" aria-label="Flip ${name} card" aria-pressed="false">
+            <span class="hatch-print" data-shell="${escapeHtml(shell.id)}">
+              <span class="hatch-turn">
+                ${this._renderPrint(shell, number, island, edition)}
+                <span class="hatch-back" id="hatchBack">
+                  <span class="hatch-edition">#${number} · ${escapeHtml(edition?.rarity || 'Classic')}</span>
+                  <span class="hatch-emblem"></span>
+                  <span class="hatch-back-name">${name}</span>
+                  <span class="hatch-subtitle">${escapeHtml(edition?.title || island.name)}</span>
+                  <span class="hatch-story">${escapeHtml(edition?.story || shell.quote || egg.greeting)}</span>
+                  <span class="hatch-turn-hint">${dexIcons.renderHudIcon('refresh', 14)} Flip back</span>
+                </span>
+              </span>
+            </span>
+          </button>
+          <div class="hatch-caption">
+            <div class="hatch-place">Companion unlocked</div>
+            <h2 class="shelldex-reveal-title" id="hatchName">${name}</h2>
+            <button type="button" id="btnHatchGreet" disabled title="Greet ${name} again">
+              “${escapeHtml(egg.greeting)}” ${dexIcons.renderHudIcon('refresh', 13)}
+            </button>
+            <div class="hatch-actions">
+              <button type="button" id="btnRevealInspect">${dexIcons.renderHudIcon('photo', 17)} Card details</button>
+              <button type="button" id="btnRevealDeploy" ${deployed ? 'hidden' : ''}>
+                ${dexIcons.renderHudIcon('monitor', 17)} Deploy to desktop
+              </button>
+            </div>
           </div>
-          <span class="shelldex-reveal-eyebrow">${escapeHtml(island.name)} · Awakened</span>
-          <h3 class="shelldex-reveal-title">${escapeHtml(shell.name)}</h3>
-          <p class="shelldex-reveal-sub">${escapeHtml(shell.quote || 'Joined your GhostShell Shelldex.')}</p>
-          <div class="shelldex-reveal-actions">
-            <button type="button" class="shelldex-primary-btn" id="btnRevealDeploy">Deploy to Desktop</button>
-            <button type="button" class="shelldex-secondary-btn" id="btnRevealInspect">Inspect in Dex</button>
-            <button type="button" class="shelldex-secondary-btn" id="btnRevealContinue">Continue</button>
-          </div>
+          <button type="button" id="btnRevealContinue">Continue ${dexIcons.renderHudIcon('arrowRight', 16)}</button>
+          <div class="hatch-replays" role="group" aria-label="Replay the hatch"></div>
         </div>
-      </div>
-    `;
+      </dialog>
+    `);
+    const dialog = this.container.querySelector('#shelldexRevealOverlay');
+    const dismiss = () => this.dismissReveal();
+    dialog.querySelector('#btnRevealContinue').addEventListener('click', () => {
+      if (this.viewMode !== 'island' || dialog.classList.contains('is-instant') || this.motionPreference?.matches) return dismiss();
+      const from = dialog.querySelector('.hatch-friend').getBoundingClientRect();
+      dismiss();
+      const arrival = this.container.querySelector('#shelldexActiveVessel img');
+      if (arrival) dexHatch.returnToIsland(dialog, from, arrival);
+    });
+    dialog.querySelector('#btnRevealInspect').addEventListener('click', () => {
+      const transfer = !this.motionPreference?.matches && !dialog.classList.contains('is-instant')
+        ? { dialog, from: dialog.querySelector('.hatch-friend').getBoundingClientRect() } : null;
+      this._closeHatch();
+      this._inspectIslandShell(shell.id, transfer);
+    });
+    dialog.querySelector('#btnRevealDeploy').addEventListener('click', () => {
+      dismiss();
+      if (!this.app?.isShellDeployed?.(shell.id)) this.app?.toggleShellDeployment?.(shell.id);
+    });
+    const quiet = () => {
+      const settings = this.app?.settings?.settings;
+      return this.app?.doNotDisturb || settings?.do_not_disturb || settings?.zen_sanctuary_mode ||
+        /^(MUTE|MUTE_ALL)$|SILENT/i.test(settings?.mute_level);
+    };
+    this.stopHatch = dexHatch.open(dialog, source, shell, scene, this.motionPreference, dismiss, quiet);
   }
 
-  _bindEvents() {
+  _bindEvents(catalog) {
     if (!this.container || typeof this.container.querySelectorAll !== 'function') return;
 
     this.container.querySelectorAll('[data-shelldex-mode]').forEach((btn) => {
@@ -1078,10 +1791,16 @@ class ShelldexComponent {
     if (newEggBtn) {
       newEggBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.eggPickerOpen = !this.eggPickerOpen;
-        this.render();
+        if (!this.eggPickerOpen) return this._openEggPicker();
+        this.container.querySelector('[data-action="close-egg-popover"]').click();
       });
     }
+
+    this.container.querySelector('[data-action="more-eggs"]')?.addEventListener('click', () => {
+      this.showAllEggs = !this.showAllEggs;
+      this.render();
+      this.container.querySelector('[data-action="more-eggs"]')?.focus({ preventScroll: true });
+    });
 
     const closeEggBtn = this.container.querySelector('[data-action="close-egg-popover"]');
     if (closeEggBtn) {
@@ -1089,13 +1808,18 @@ class ShelldexComponent {
         e.stopPropagation();
         this.eggPickerOpen = false;
         this.render();
+        this.container.querySelector('#btnShelldexNewEgg')?.focus();
       });
     }
 
     this.container.querySelectorAll('[data-place-egg]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.placeNewEgg(btn.getAttribute('data-place-egg'), this.activeIslandId);
+        const from = btn.querySelector('.egg-stone')?.getBoundingClientRect();
+        const placed = this.placeNewEgg(btn.getAttribute('data-place-egg'), this.activeIslandId, btn.querySelector('img'));
+        if (!placed || this.revealState) return;
+        this.container.querySelector('#shelldexActiveVessel')?.focus({ preventScroll: true });
+        if (from && !this.motionPreference?.matches) dexEggs.land(this.container, from);
       });
     });
 
@@ -1115,84 +1839,63 @@ class ShelldexComponent {
     this.container.querySelectorAll('[data-action="jump-first-egg"], [data-dex-egg-island]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const targetId = btn.getAttribute('data-dex-egg-island');
-        if (targetId) {
-          this.selectIsland(targetId, true);
-        } else {
-          const pending = this._getPendingEggEntries();
-          this.selectIsland(pending.length ? pending[0].island.id : SHELLDEX_ISLANDS[0].id, true);
+        const targetId = btn.getAttribute('data-dex-egg-island') || this._getPendingEggEntries()[0]?.island.id;
+        if (this._needsFirstChoice(targetId)) return this._openEggPicker(targetId);
+        if (this.viewMode === 'dex') {
+          this.activeIslandId = targetId;
+          const image = this.container.querySelector('[data-dex-egg-island] img');
+          return this.hatchActiveIslandEgg(image);
         }
+        const from = btn.querySelector('.egg-stone')?.getBoundingClientRect();
+        this.selectIsland(targetId);
+        if (from && !this.motionPreference?.matches) dexEggs.land(this.container, from);
       });
     });
 
     const searchInput = this.container.querySelector('#shelldexSearchInput');
     if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        this.searchQuery = e.target.value || '';
-        const caret = e.target.selectionStart || this.searchQuery.length;
-        this.render();
-        const fresh = this.container.querySelector('#shelldexSearchInput');
-        if (fresh) {
-          fresh.focus();
-          try { fresh.setSelectionRange(caret, caret); } catch (_) {}
+      searchInput.addEventListener('input', () => {
+        this.searchQuery = searchInput.value;
+        this._filterDex();
+      });
+      this.container.querySelector('#resetDexFilters').addEventListener('click', () => {
+        this.searchQuery = searchInput.value = '';
+        this.activeCategory = 'All';
+        this._filterDex();
+        searchInput.focus();
+      });
+      this.container.querySelectorAll('[data-dex-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.activeCategory = btn.dataset.dexCat;
+          this._filterDex();
+        });
+      });
+      const grid = this.container.querySelector('#shelldexDexGrid');
+      this._openPrint = this._bindDexDetails(grid, catalog);
+      grid.addEventListener('keydown', event => {
+        const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
+        if (!(event.key in offsets)) return;
+        const cards = Array.from(grid.querySelectorAll('.dex-specimen-card:not([hidden])'));
+        const index = cards.indexOf(event.target);
+        if (index < 0) return;
+        event.preventDefault();
+        const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+        const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+        const next = cards[index + offsets[event.key] * (vertical ? columns : 1)];
+        if (next) {
+          next.focus();
+          if (next.dataset.dexShell) this._selectSpecimen(next);
         }
       });
     }
 
-    this.container.querySelectorAll('[data-dex-cat]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.activeCategory = btn.getAttribute('data-dex-cat') || 'All';
-        this.render();
+    this.container.querySelectorAll('[data-zoom]').forEach(button => {
+      button.addEventListener('click', () => {
+        const mode = button.dataset.zoom;
+        const zoom = mode === 'reset' ? SHELLDEX_DEFAULT_ZOOM : this.cam.targetZoom * (mode === 'in' ? 1.2 : 1 / 1.2);
+        this.setZoom(zoom);
       });
     });
-
-    this.container.querySelectorAll('[data-dex-shell]').forEach((card) => {
-      const activate = () => {
-        this.selectedShellId = card.getAttribute('data-dex-shell');
-        this.render();
-      };
-      card.addEventListener('click', (e) => {
-        e.stopPropagation();
-        activate();
-      });
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          activate();
-        }
-      });
-    });
-
-    this.container.querySelectorAll('[data-jump-island]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.selectIsland(btn.getAttribute('data-jump-island'), true);
-      });
-    });
-
-    const deployDexBtn = this.container.querySelector('#btnDexDeployShell');
-    if (deployDexBtn) {
-      deployDexBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (this.app && typeof this.app.selectShell === 'function') {
-          this.app.selectShell(this.selectedShellId);
-        }
-        if (this.app && typeof this.app.toggleShellDeployment === 'function') {
-          this.app.toggleShellDeployment(this.selectedShellId);
-        }
-      });
-    }
-
-    const openCardBtn = this.container.querySelector('#btnDexOpenCard');
-    if (openCardBtn) {
-      openCardBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (this.app && typeof this.app.openCharacterCard === 'function') {
-          this.app.openCharacterCard(this.selectedShellId, 'tab-shelldex');
-        }
-      });
-    }
 
     const prevIslBtn = this.container.querySelector('[data-action="prev-island"]');
     if (prevIslBtn) {
@@ -1230,6 +1933,8 @@ class ShelldexComponent {
       });
     });
 
+    const chooseOrHatch = () => this._needsFirstChoice(this.activeIslandId)
+      ? this._openEggPicker() : this.hatchActiveIslandEgg();
     const activeVesselBtn = this.container.querySelector('#shelldexActiveVessel');
     const dockHatchBtn = this.container.querySelector('#btnDockHatchEgg');
     if (activeVesselBtn) {
@@ -1237,17 +1942,16 @@ class ShelldexComponent {
         e.stopPropagation();
         const occ = this.state.occupants[this.activeIslandId];
         if (occ && occ.kind === 'egg') {
-          this.hatchActiveIslandEgg();
+          chooseOrHatch();
         } else if (occ && occ.shellId) {
-          this.selectedShellId = occ.shellId;
-          this.setViewMode('dex');
+          this._inspectIslandShell(occ.shellId);
         }
       });
     }
     if (dockHatchBtn) {
       dockHatchBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.hatchActiveIslandEgg();
+        chooseOrHatch();
       });
     }
 
@@ -1262,36 +1966,6 @@ class ShelldexComponent {
       });
     }
 
-    const revDeployBtn = this.container.querySelector('#btnRevealDeploy');
-    if (revDeployBtn && this.revealState) {
-      revDeployBtn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const sid = this.revealState.shell.id;
-        this.dismissReveal();
-        if (this.app && typeof this.app.selectShell === 'function') this.app.selectShell(sid);
-        if (this.app && typeof this.app.toggleShellDeployment === 'function') {
-          await this.app.toggleShellDeployment(sid);
-        }
-      });
-    }
-    const revInspectBtn = this.container.querySelector('#btnRevealInspect');
-    if (revInspectBtn && this.revealState) {
-      revInspectBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.selectedShellId = this.revealState.shell.id;
-        this.revealState = null;
-        this.hatchingInProgress = false;
-        this.setViewMode('dex');
-      });
-    }
-    const revContinueBtn = this.container.querySelector('#btnRevealContinue');
-    if (revContinueBtn) {
-      revContinueBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.dismissReveal();
-      });
-    }
-
     const viewport = this.container.querySelector('#shelldexStageViewport');
     if (viewport) {
       viewport.addEventListener('wheel', (ev) => {
@@ -1303,12 +1977,12 @@ class ShelldexComponent {
       }, { passive: false });
 
       viewport.addEventListener('dblclick', (ev) => {
-        if (ev.target && ev.target.closest('.shelldex-island-dock, .shelldex-island-vessel')) return;
+        if (ev.target && ev.target.closest('.shelldex-island-dock, .shelldex-island-vessel, .island-camera')) return;
         this.setZoom(SHELLDEX_DEFAULT_ZOOM, { resetPan: true });
       });
 
       viewport.addEventListener('pointerdown', (ev) => {
-        if (ev.target && ev.target.closest('.shelldex-island-dock, .shelldex-island-vessel')) return;
+        if (ev.target && ev.target.closest('.shelldex-island-dock, .shelldex-island-vessel, .island-camera')) return;
         this._dragPan = {
           startX: ev.clientX,
           startY: ev.clientY,
@@ -1330,9 +2004,11 @@ class ShelldexComponent {
             this.cam.targetPanX = this._dragPan.basePanX + dx;
             this.cam.targetPanY = this._dragPan.basePanY + dy;
             this._clampPan(this.cam.targetZoom);
+            if (this.motionPreference?.matches) this._snapCamera();
             return;
           }
         }
+        if (this.motionPreference?.matches) return;
         const rect = viewport.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         const nx = Math.max(-0.5, Math.min(0.5, (ev.clientX - rect.left) / rect.width - 0.5));
@@ -1357,7 +2033,12 @@ class ShelldexComponent {
       window.addEventListener('pointerup', stopPan);
       window.addEventListener('pointercancel', stopPan);
       window.addEventListener('keydown', (e) => {
-        if (!this.app || this.app.currentTab !== 'tab-shelldex') return;
+        if (this.revealState || !this.app || this.app.currentTab !== 'tab-shelldex') return;
+        if (e.key === 'Escape' && this.eggPickerOpen) {
+          this.container.querySelector('[data-action="close-egg-popover"]')?.click();
+          return;
+        }
+        if (this.eggPickerOpen) return;
         if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
         if (this.viewMode === 'island' && this.islandSubMode === 'single') {
           if (e.key === '[') this.cycleIsland(-1);
@@ -1370,6 +2051,10 @@ class ShelldexComponent {
   _applyStageTransform(elapsedSec) {
     const frameEl = this.container && this.container.querySelector ? this.container.querySelector('#shelldexStageFrame') : null;
     if (!frameEl) return;
+    if (this.motionPreference?.matches) {
+      frameEl.style.transform = `translate(${this.cam.panX}px, ${this.cam.panY}px) scale(${this.cam.zoom})`;
+      return;
+    }
     const floatY = Math.sin(elapsedSec * 0.85) * 4.2;
     frameEl.style.transform = `perspective(1200px) translate3d(${this.cam.panX.toFixed(2)}px, ${(this.cam.panY + floatY).toFixed(2)}px, 0) rotateX(${this.cam.tiltX.toFixed(2)}deg) rotateY(${this.cam.tiltY.toFixed(2)}deg) scale(${this.cam.zoom.toFixed(4)})`;
   }
@@ -1418,6 +2103,11 @@ class ShelldexComponent {
   }
 
   _ensureRafLoop() {
+    if (this.revealState || this.eggPickerOpen) return;
+    if (this.motionPreference?.matches) {
+      this._snapCamera();
+      return;
+    }
     if (this._rafId !== null || typeof requestAnimationFrame !== 'function') return;
     let prev = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const tick = (now) => {

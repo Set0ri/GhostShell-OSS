@@ -27,7 +27,7 @@ fn test_challenge_kinematics_jitter_bounds_100k_steps() {
         sum_jitter += jitter as f64;
         sum_sq_jitter += (jitter as f64) * (jitter as f64);
 
-        if jitter < -0.0800001 || jitter > 0.0800001 {
+        if !(-0.0800001..=0.0800001).contains(&jitter) {
             violations += 1;
             println!(
                 "[VIOLATION] Jitter {} exceeded [-0.08, +0.08] at step {}",

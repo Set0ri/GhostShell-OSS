@@ -13,8 +13,7 @@
 //!    (reservations, commits, timeouts, settlements) under zero-overshoot invariants.
 
 use ghostnshell_ai::budget::{
-    div_ceil_nano_usd, BudgetError, ReservationStatus, UnifiedBudgetLedger,
-    TOKENS_PER_MILLION,
+    div_ceil_nano_usd, BudgetError, ReservationStatus, UnifiedBudgetLedger, TOKENS_PER_MILLION,
 };
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -173,7 +172,9 @@ fn test_reconcile_timeout_prevents_double_spend() {
     assert_eq!(ledger.remaining_budget_nano(), 300_000);
 
     // 8. Commit Session C with 150,000 nano-USD
-    ledger.commit(res_c, 150_000).expect("Commit C should succeed");
+    ledger
+        .commit(res_c, 150_000)
+        .expect("Commit C should succeed");
     assert_eq!(ledger.current_spent_nano(), 650_000);
     assert_eq!(ledger.total_reserved_nano(), 0);
 
@@ -230,7 +231,9 @@ fn test_multithreaded_concurrency_stress_50k_operations() {
                                 tr.fetch_add(1, Ordering::Relaxed);
                                 // Commit immediately with actual <= requested
                                 let actual = req_nano.saturating_sub((i % 5) as u128);
-                                guard.commit(id, actual).expect("Immediate commit must succeed");
+                                guard
+                                    .commit(id, actual)
+                                    .expect("Immediate commit must succeed");
                                 tc.fetch_add(1, Ordering::Relaxed);
                             }
                             Err(BudgetError::CapExceeded { .. }) => {
@@ -241,22 +244,20 @@ fn test_multithreaded_concurrency_stress_50k_operations() {
                     }
 
                     // 6..=7: Reserve + Timeout (20%)
-                    6..=7 => {
-                        match guard.reserve(&format!("sess_to_{t}_{i}"), req_nano) {
-                            Ok(id) => {
-                                tr.fetch_add(1, Ordering::Relaxed);
-                                guard
-                                    .reconcile_timeout(id)
-                                    .expect("Timeout transition must succeed");
-                                tt.fetch_add(1, Ordering::Relaxed);
-                                local_pending.push((id, req_nano));
-                            }
-                            Err(BudgetError::CapExceeded { .. }) => {
-                                tj.fetch_add(1, Ordering::Relaxed);
-                            }
-                            Err(e) => panic!("Unexpected reserve error: {:?}", e),
+                    6..=7 => match guard.reserve(&format!("sess_to_{t}_{i}"), req_nano) {
+                        Ok(id) => {
+                            tr.fetch_add(1, Ordering::Relaxed);
+                            guard
+                                .reconcile_timeout(id)
+                                .expect("Timeout transition must succeed");
+                            tt.fetch_add(1, Ordering::Relaxed);
+                            local_pending.push((id, req_nano));
                         }
-                    }
+                        Err(BudgetError::CapExceeded { .. }) => {
+                            tj.fetch_add(1, Ordering::Relaxed);
+                        }
+                        Err(e) => panic!("Unexpected reserve error: {:?}", e),
+                    },
 
                     // 8: Settle a previously timed-out reservation (10%)
                     8 => {

@@ -177,7 +177,7 @@ def query_taskbar_state(last_thickness: int = 48) -> dict:
     }
 
 
-def query_desktop_windows(tb: dict, limit: int = 12) -> list[dict]:
+def query_desktop_windows(tb: dict, limit: int = 12, *, physical: bool = False) -> list[dict]:
     user32 = ctypes.windll.user32
     try:
         dwmapi = ctypes.windll.dwmapi
@@ -240,11 +240,13 @@ def query_desktop_windows(tb: dict, limit: int = 12) -> list[dict]:
             y = int(round((rc.top - mon_top) / scale))
             w = int(round((rc.right - rc.left) / scale))
             h = int(round((rc.bottom - rc.top) / scale))
-            if w < 160 or h < 100:
-                return True
-            if rc.right <= mon_left or rc.bottom <= mon_top:
-                return True
-            if x >= screen_w or y >= screen_h:
+            if physical:
+                # Include secondary monitors and negative desktop coordinates.
+                # Electron converts the native frame using the relevant display.
+                if rc.right - rc.left < 160 or rc.bottom - rc.top < 100:
+                    return True
+            elif (w < 160 or h < 100 or rc.right <= mon_left or rc.bottom <= mon_top
+                  or x >= screen_w or y >= screen_h):
                 return True
 
             results.append({
@@ -260,6 +262,10 @@ def query_desktop_windows(tb: dict, limit: int = 12) -> list[dict]:
                 "isForeground": bool(hwnd == fg_hwnd),
                 "zIndex": len(results),
             })
+            if physical:
+                results[-1]["physicalBounds"] = {
+                    "x": rc.left, "y": rc.top, "width": rc.right - rc.left, "height": rc.bottom - rc.top
+                }
         except Exception:
             pass
         return True
@@ -268,10 +274,10 @@ def query_desktop_windows(tb: dict, limit: int = 12) -> list[dict]:
     return results
 
 
-def build_payload(last_thickness: int = 48, include_windows: bool = True) -> tuple[dict, int]:
+def build_payload(last_thickness: int = 48, include_windows: bool = True, *, physical: bool = False) -> tuple[dict, int]:
     tb = query_taskbar_state(last_thickness=last_thickness)
     new_thickness = int(tb["taskbarThickness"])
-    windows = query_desktop_windows(tb) if include_windows else []
+    windows = query_desktop_windows(tb, physical=physical) if include_windows else []
     payload = {
         "type": "taskbar-update",
         "hasTray": bool(tb.get("hasTray", True)),
@@ -291,6 +297,8 @@ def build_payload(last_thickness: int = 48, include_windows: bool = True) -> tup
 def main() -> int:
     parser = argparse.ArgumentParser(description="GhostShell Win32 DPI-aware taskbar & window tracker")
     parser.add_argument("--once", action="store_true", help="Print one JSON snapshot and exit")
+    parser.add_argument("--physical-windows", action="store_true", help="Include native frames across all displays")
+    parser.add_argument("--taskbar-only", action="store_true", help="Skip application window enumeration")
     args = parser.parse_args()
 
     if sys.platform != "win32":
@@ -310,7 +318,7 @@ def main() -> int:
     _enable_dpi_awareness()
 
     if args.once:
-        payload, _ = build_payload(48, include_windows=True)
+        payload, _ = build_payload(48, include_windows=not args.taskbar_only, physical=args.physical_windows)
         sys.stdout.write(json.dumps(payload) + "\n")
         sys.stdout.flush()
         return 0
@@ -326,8 +334,8 @@ def main() -> int:
         tb = query_taskbar_state(last_thickness=last_thickness)
         last_thickness = int(tb["taskbarThickness"])
 
-        if scan_windows:
-            last_windows = query_desktop_windows(tb)
+        if scan_windows and not args.taskbar_only:
+            last_windows = query_desktop_windows(tb, physical=args.physical_windows)
             last_win_scan = now
 
         tb_sig = (tb["autoHide"], tb["visible"], tb["edge"], tb["floorOffset"], last_windows)

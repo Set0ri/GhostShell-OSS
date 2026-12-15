@@ -19,7 +19,7 @@ fn test_challenge_planted_sole_lock_zero_displacement() {
     let spec = FluidHarmonicMotionSpec {
         floor_y,
         planted_sole_lock: true,
-        breath_amp_px: 5.0,     // exaggerated vertical breathing
+        breath_amp_px: 5.0, // exaggerated vertical breathing
         head_nod_deg: 5.0,
         shoulder_swing_deg: 8.0,
         hair_wave_amp_px: 6.0,
@@ -42,7 +42,9 @@ fn test_challenge_planted_sole_lock_zero_displacement() {
         let right_ankle_y = transformed.joint_xy(17).unwrap().1;
 
         let left_drift = (left_y - floor_y).abs().max((left_ankle_y - floor_y).abs());
-        let right_drift = (right_y - floor_y).abs().max((right_ankle_y - floor_y).abs());
+        let right_drift = (right_y - floor_y)
+            .abs()
+            .max((right_ankle_y - floor_y).abs());
 
         if left_drift > max_left_drift {
             max_left_drift = left_drift;
@@ -63,7 +65,10 @@ fn test_challenge_planted_sole_lock_zero_displacement() {
         );
     }
 
-    assert_eq!(max_left_drift, 0.0, "Left sole drift must be strictly 0.00px");
+    assert_eq!(
+        max_left_drift, 0.0,
+        "Left sole drift must be strictly 0.00px"
+    );
     assert_eq!(
         max_right_drift, 0.0,
         "Right sole drift must be strictly 0.00px"
@@ -93,9 +98,9 @@ fn test_challenge_schaefer_similarity_mls_zero_shear() {
 
         let (crown_trans_x, crown_trans_y) = transformed.joint_xy(0).unwrap();
         let (head_trans_x, head_trans_y) = transformed.joint_xy(1).unwrap();
-        let trans_head_dist =
-            ((crown_trans_x - head_trans_x).powi(2) + (crown_trans_y - head_trans_y).powi(2))
-                .sqrt();
+        let trans_head_dist = ((crown_trans_x - head_trans_x).powi(2)
+            + (crown_trans_y - head_trans_y).powi(2))
+        .sqrt();
 
         let distortion = (trans_head_dist - orig_head_dist).abs();
         // Discretization quantization error on 0.1px rounded Joint2D must remain strictly under 0.10px

@@ -41,6 +41,11 @@ use ghostnshell_lab::settings_cascade::{
 };
 use ghostnshell_persistence::ForagingStatsManager;
 
+mod group_motion;
+mod orbi_motion;
+mod surface_motion;
+use orbi_motion::PairMotion;
+
 /// Maximum pinned zero-copy companion snapshot slots exported across C-ABI / JNI / Swift.
 pub const MAX_SNAPSHOT_SLOTS: usize = 256;
 
@@ -105,6 +110,8 @@ pub struct SharedGhostEngine {
     pub orbi_assembled: bool,
     pub orbi_group_stage_index: usize,
     pub orbi_comfort_flip: bool,
+    orbi_motion: Option<PairMotion>,
+    routes: HashMap<u32, surface_motion::Route>,
     /// Stacked rider -> (carrier_id, offset_y, remaining_sec)
     pub stack_links: HashMap<u32, (u32, f32, f32)>,
     pub active_group_race: Option<ActiveGroupRace>,
@@ -126,8 +133,7 @@ pub struct SharedGhostEngine {
     pub snapshot_count: usize,
     // High-Frequency SPSC Triple-Buffer Datapath (Approved Protocol)
     pub buffer_pool: std::sync::Arc<crate::triple_buffer::PinnedBufferPool>,
-    pub producer_lock:
-        std::sync::Arc<parking_lot::Mutex<crate::triple_buffer::ProducerState>>,
+    pub producer_lock: std::sync::Arc<parking_lot::Mutex<crate::triple_buffer::ProducerState>>,
     pub producer_idx: usize,
     pub is_poisoned: bool,
     // v1 Parity: per-companion runtime scale, pin/snooze locks & autonomous sky-drop spawner
@@ -137,6 +143,11 @@ pub struct SharedGhostEngine {
     pub auto_item_timer: f32,
     pub auto_item_counter: u32,
     pub spatial_grid_dirty: bool,
+}
+
+// Wrap the unbounded frame count before the snapshot's saturating u16 cast.
+fn clip_frame(phase_seconds: f32, fps: f32, frames: u16) -> u16 {
+    ((phase_seconds * fps).floor() % f32::from(frames.max(1))) as u16
 }
 
 impl SharedGhostEngine {
@@ -197,6 +208,8 @@ impl SharedGhostEngine {
             orbi_assembled: false,
             orbi_group_stage_index: 0,
             orbi_comfort_flip: false,
+            orbi_motion: None,
+            routes: HashMap::new(),
             stack_links: HashMap::new(),
             active_group_race: None,
             active_leapfrog: None,
@@ -577,6 +590,8 @@ impl SharedGhostEngine {
         if self.companions.iter().any(|c| c.companion_id == id) {
             return;
         }
+        let shell_id =
+            ghostnshell_catalog::registry::archived_redirect(shell_id).unwrap_or(shell_id);
         let is_main = self.companions.is_empty();
         let archetype = self
             .catalog
@@ -649,20 +664,7 @@ impl SharedGhostEngine {
         self.companion_scales.remove(&id);
         self.pinned_companions.remove(&id);
         self.snoozed_companions.remove(&id);
-        self.stack_links.remove(&id);
-        self.stack_links.retain(|_, (carrier, _, _)| *carrier != id);
-        if let Some(ref mut race) = self.active_group_race {
-            race.runners.retain(|&rid| rid != id);
-            if race.runners.len() < 2 {
-                self.active_group_race = None;
-            }
-        }
-        if let Some(ref mut leap) = self.active_leapfrog {
-            leap.participants.retain(|&pid| pid != id);
-            if leap.participants.len() < 2 {
-                self.active_leapfrog = None;
-            }
-        }
+        self.leave_group_motion(id);
         if self.active_rival_a_id == Some(id) {
             self.active_rival_a_id = self
                 .companion_shell_ids
@@ -1162,6 +1164,9 @@ impl SharedGhostEngine {
             self.spatial_grid_dirty = true;
         }
 
+        self.step_routes(dt_seconds);
+        let pair = self.step_pair(dt_seconds);
+        let relay = self.active_leapfrog.as_ref();
         // 2b. Solo & multi-companion ForagingDash steering toward dropped CollectibleItems
         let unclaimed_items: Vec<(f32, f32)> = self
             .items
@@ -1175,7 +1180,20 @@ impl SharedGhostEngine {
                 SwarmFoveatedTier::PERIPHERAL_MAX * SwarmFoveatedTier::PERIPHERAL_MAX;
             const CONTACT_SQ: f32 = SwarmFoveatedTier::CONTACT_MAX * SwarmFoveatedTier::CONTACT_MAX;
             for snap in &mut self.companions {
-                if snap.is_dragging() {
+                if snap.is_dragging()
+                    || self.routes.contains_key(&snap.companion_id)
+                    || pair.is_some_and(|ids| ids.contains(&snap.companion_id))
+                    || relay.is_some_and(|r| r.participants.contains(&snap.companion_id))
+                    || self.stack_links.contains_key(&snap.companion_id)
+                    || self
+                        .stack_links
+                        .values()
+                        .any(|link| link.0 == snap.companion_id)
+                    || self
+                        .active_group_race
+                        .as_ref()
+                        .is_some_and(|r| r.runners.contains(&snap.companion_id))
+                {
                     continue;
                 }
                 let comp_id = snap.companion_id;
@@ -1346,6 +1364,9 @@ impl SharedGhostEngine {
                 } else {
                     LocomotionState::Sitting as u8
                 };
+            } else if self.routes.contains_key(&comp_id) {
+                snap.scale_x = 1.0;
+                snap.scale_y = 1.0;
             } else if is_attentive_held && !snap.is_dragging() {
                 snap.vx = 0.0;
                 if !snap.is_grounded() && !snap.is_climbing() {
@@ -1395,8 +1416,18 @@ impl SharedGhostEngine {
                         });
                     }
                 }
-            } else if self.stack_links.contains_key(&comp_id) {
-                // Stacked riders mirror their carrier inside step_generic_group_behaviors
+            } else if self.stack_links.contains_key(&comp_id)
+                || pair.is_some_and(|ids| ids.contains(&comp_id))
+                || relay.is_some_and(|r| r.participants.contains(&comp_id))
+                || self
+                    .active_group_race
+                    .as_ref()
+                    .is_some_and(|r| r.runners.contains(&comp_id))
+            {
+                // Group motion is integrated separately from individual patrols.
+                // Start each frame at unit scale before the shared spring pass.
+                snap.scale_x = 1.0;
+                snap.scale_y = 1.0;
             } else if let Some(integrator) = self.integrators.get_mut(&comp_id) {
                 let old_state = snap.locomotion_state;
                 integrator.update(snap, dt_seconds, mode, &self.bounds);
@@ -1464,7 +1495,7 @@ impl SharedGhostEngine {
             };
             snap.total_frames = total_frames;
             let phase_t = (elapsed + (comp_id as f32) * 0.37).max(0.0);
-            snap.current_frame = ((phase_t * frame_fps).floor() as u16) % total_frames.max(1);
+            snap.current_frame = clip_frame(phase_t, frame_fps, total_frames);
         }
 
         self.step_generic_group_behaviors(dt_seconds);
@@ -1579,7 +1610,7 @@ impl SharedGhostEngine {
                     || self.companions[di].is_dragging()
                     || self.snoozed_companions.contains(&hid)
                     || self.snoozed_companions.contains(&did);
-                if !dragging_either {
+                if !dragging_either && !self.in_group_motion(hid) && !self.in_group_motion(did) {
                     let hx0 = self.companions[hi].x;
                     let hy0 = self.companions[hi].y;
                     let dx0 = self.companions[di].x;
@@ -1710,13 +1741,31 @@ impl SharedGhostEngine {
                                 e.insert(16.0);
                                 let stage = CoupleStage::from_index(stage_idx);
                                 let (h_line, d_line) = match stage_idx % 8 {
-                                    0 => ("Watch where you're strolling!", "Hmph! Maybe keep your eyes forward on the screen."),
-                                    1 => ("Need a hand with that spell scroll?", "As if I'd need extra notes... well, maybe one glance."),
-                                    2 => ("Caught you smiling over there.", "I was merely admiring the desktop wallpaper!"),
+                                    0 => (
+                                        "Watch where you're strolling!",
+                                        "Hmph! Maybe keep your eyes forward on the screen.",
+                                    ),
+                                    1 => (
+                                        "Need a hand with that spell scroll?",
+                                        "As if I'd need extra notes... well, maybe one glance.",
+                                    ),
+                                    2 => (
+                                        "Caught you smiling over there.",
+                                        "I was merely admiring the desktop wallpaper!",
+                                    ),
                                     3 => ("Care for a quick friendly duel?", "Keep up if you can!"),
-                                    4 => ("Brought an extra cup of Earl Grey.", "...Surprisingly thoughtful of you."),
-                                    5 => ("Quiet evening out here on the taskbar.", "Don't ruin the starlight by talking too loud."),
-                                    6 => ("Always got your back.", "And I suppose I've got yours too."),
+                                    4 => (
+                                        "Brought an extra cup of Earl Grey.",
+                                        "...Surprisingly thoughtful of you.",
+                                    ),
+                                    5 => (
+                                        "Quiet evening out here on the taskbar.",
+                                        "Don't ruin the starlight by talking too loud.",
+                                    ),
+                                    6 => (
+                                        "Always got your back.",
+                                        "And I suppose I've got yours too.",
+                                    ),
                                     _ => (stage.name(), "Right beside you."),
                                 };
                                 self.active_speeches.insert(hid, (h_line.to_string(), 4.5));
@@ -1730,47 +1779,53 @@ impl SharedGhostEngine {
 
         // 5b. Live elastic captain + crewmate proximity dialogue & 10-crew auto-formation
         if self.companion_shell_ids.len() >= 2 {
-            let luffy_entry = self
-                .companion_shell_ids
+            // Resolve eligible speakers from live snapshots, using actor ID
+            // to break distance ties independently of HashMap iteration order.
+            let available = |id: &u32| {
+                !self.snoozed_companions.contains(id)
+                    && !self.active_speeches.contains_key(id)
+                    && !self.pinned_companions.contains(id)
+            };
+            let captain = self
+                .companions
                 .iter()
-                .find(|(cid, s)| {
-                    !self.snoozed_companions.contains(cid)
-                        && CharacterSubsetEngine::is_luffy_variant(s)
+                .filter(|c| {
+                    available(&c.companion_id)
+                        && self
+                            .companion_shell_ids
+                            .get(&c.companion_id)
+                            .is_some_and(|s| CharacterSubsetEngine::is_luffy_variant(s))
                 })
-                .map(|(&cid, _)| cid);
-            if let Some(lid) = luffy_entry {
-                if let Some(l_snap) = self.companions.iter().find(|c| c.companion_id == lid) {
-                    let lx = l_snap.x;
-                    let ly = l_snap.y;
-                    let mut triggered_partner: Option<(u32, String, String)> = None;
-                    for (&pid, p_shell) in &self.companion_shell_ids {
-                        if pid == lid || self.snoozed_companions.contains(&pid) {
-                            continue;
-                        }
-                        let pair_key = (lid.min(pid), lid.max(pid));
-                        if self.pair_dialogue_cooldowns.contains_key(&pair_key) {
-                            continue;
-                        }
-                        if let Some(p_snap) = self.companions.iter().find(|c| c.companion_id == pid)
+                .min_by_key(|c| c.companion_id);
+            if let Some(lead) = captain {
+                let lid = lead.companion_id;
+                let partner = self
+                    .companions
+                    .iter()
+                    .filter_map(|c| {
+                        let pid = c.companion_id;
+                        let pair = (lid.min(pid), lid.max(pid));
+                        if pid == lid
+                            || !available(&pid)
+                            || self.pair_dialogue_cooldowns.contains_key(&pair)
                         {
-                            let dist = ((lx - p_snap.x).powi(2) + (ly - p_snap.y).powi(2)).sqrt();
-                            if dist <= SwarmFoveatedTier::NEAR_MAX {
-                                if let Some((l_line, p_line)) =
-                                    CharacterSubsetEngine::get_luffy_pair_dialogue(p_shell)
-                                {
-                                    triggered_partner =
-                                        Some((pid, l_line.to_string(), p_line.to_string()));
-                                    break;
-                                }
-                            }
+                            return None;
                         }
-                    }
-                    if let Some((pid, l_line, p_line)) = triggered_partner {
-                        let pair_key = (lid.min(pid), lid.max(pid));
-                        self.pair_dialogue_cooldowns.insert(pair_key, 18.0);
-                        self.active_speeches.insert(lid, (l_line, 5.0));
-                        self.active_speeches.insert(pid, (p_line, 5.0));
-                    }
+                        let distance = (lead.x - c.x).powi(2) + (lead.y - c.y).powi(2);
+                        if distance > SwarmFoveatedTier::NEAR_MAX.powi(2) {
+                            return None;
+                        }
+                        let shell = self.companion_shell_ids.get(&pid)?;
+                        let lines = CharacterSubsetEngine::get_luffy_pair_dialogue(shell)?;
+                        Some((distance, pid, lines))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+                if let Some((_, pid, (line, response))) = partner {
+                    self.pair_dialogue_cooldowns
+                        .insert((lid.min(pid), lid.max(pid)), 18.0);
+                    self.active_speeches.insert(lid, (line.to_string(), 5.0));
+                    self.active_speeches
+                        .insert(pid, (response.to_string(), 5.0));
                 }
             }
 
@@ -1854,7 +1909,10 @@ impl SharedGhostEngine {
                 .map(|(&cid, _)| cid);
             if let (Some(pid), Some(nid)) = (pink_id, navy_id) {
                 let pair_key = (pid.min(nid), pid.max(nid));
-                if !self.pair_dialogue_cooldowns.contains_key(&pair_key) {
+                if !self.in_group_motion(pid)
+                    && !self.in_group_motion(nid)
+                    && !self.pair_dialogue_cooldowns.contains_key(&pair_key)
+                {
                     let dist_opt = match (
                         self.companions.iter().find(|c| c.companion_id == pid),
                         self.companions.iter().find(|c| c.companion_id == nid),
@@ -1899,6 +1957,7 @@ impl SharedGhostEngine {
                 let id_a = self.companions[i].companion_id;
                 if (has_snoozed && self.snoozed_companions.contains(&id_a))
                     || self.is_companion_attentive_held(id_a)
+                    || self.routes.contains_key(&id_a)
                     || self.stack_links.contains_key(&id_a)
                     || self
                         .active_leapfrog
@@ -1920,6 +1979,7 @@ impl SharedGhostEngine {
                     let id_b = self.companions[j].companion_id;
                     if (has_snoozed && self.snoozed_companions.contains(&id_b))
                         || self.is_companion_attentive_held(id_b)
+                        || self.routes.contains_key(&id_b)
                         || self.stack_links.contains_key(&id_b)
                         || self
                             .active_leapfrog
@@ -2053,7 +2113,8 @@ impl SharedGhostEngine {
                             if b.is_dragging()
                                 || !b.is_grounded()
                                 || (has_pinned && self.pinned_companions.contains(&b.companion_id))
-                                || (has_snoozed && self.snoozed_companions.contains(&b.companion_id))
+                                || (has_snoozed
+                                    && self.snoozed_companions.contains(&b.companion_id))
                                 || self.is_companion_attentive_held(b.companion_id)
                             {
                                 continue;
@@ -2071,8 +2132,10 @@ impl SharedGhostEngine {
                                     a.companion_id.min(b.companion_id),
                                     "generic_group_play_auto".to_string(),
                                 );
-                                if !self.rule_cooldowns.contains_key(&cd_key) {
-                                    self.rule_cooldowns.insert(cd_key, 20.0);
+                                if let std::collections::hash_map::Entry::Vacant(slot) =
+                                    self.rule_cooldowns.entry(cd_key)
+                                {
+                                    slot.insert(20.0);
                                     group_pair = Some((a.companion_id, b.companion_id));
                                     break;
                                 }
@@ -2092,6 +2155,8 @@ impl SharedGhostEngine {
         // 6b. Live CustomBehaviorEngine evaluation across `1`, `subset`, and `all` targets
         if !self.custom_behavior_engine.rules.is_empty() && !self.companions.is_empty() {
             let mut perception = FoveatedPerceptionSystem::new();
+            let mut neighbors = Vec::new();
+            let mut nearby_companions: Vec<(String, f32)> = Vec::new();
             let mut pending_actions: Vec<(u32, String, Option<String>, Vec<BehaviorAction>)> =
                 Vec::new();
             let active_item_types: Vec<String> = self
@@ -2115,22 +2180,26 @@ impl SharedGhostEngine {
                     .get(&cid)
                     .cloned()
                     .unwrap_or_else(|| cid.to_string());
-                let mut neighbors =
-                    perception.scan_neighbors(self.engine_grid_ref(), cid, snap.x, snap.y);
-                neighbors.retain(|n| n.is_companion);
-                let nearest_tier = neighbors.first().map(|n| n.tier);
-                let nearby_companions: Vec<(String, f32)> = neighbors
+                if !self
+                    .custom_behavior_engine
+                    .rules
                     .iter()
-                    .map(|n| {
-                        let s = self
-                            .companion_shell_ids
-                            .get(&n.companion_id)
-                            .cloned()
-                            .unwrap_or_else(|| n.companion_id.to_string());
-                        (s, n.distance)
-                    })
-                    .collect();
-                let nearest_target = nearby_companions.first().map(|(s, _)| s.clone());
+                    .any(|r| r.enabled && r.target.matches(&shell_id))
+                {
+                    continue;
+                }
+                perception.scan_into(self.engine_grid_ref(), cid, snap.x, snap.y, &mut neighbors);
+                let companions = neighbors.iter().filter(|n| n.is_companion);
+                let nearest_tier = companions.clone().next().map(|n| n.tier);
+                nearby_companions.clear();
+                nearby_companions.extend(companions.map(|n| {
+                    let s = self
+                        .companion_shell_ids
+                        .get(&n.companion_id)
+                        .cloned()
+                        .unwrap_or_else(|| n.companion_id.to_string());
+                    (s, n.distance)
+                }));
 
                 let loco_name = match LocomotionState::from_u8(snap.locomotion_state) {
                     Some(LocomotionState::Idle) | None => "idle",
@@ -2175,10 +2244,11 @@ impl SharedGhostEngine {
                         roll,
                     ) {
                         self.rule_cooldowns.insert(cooldown_key, 4.0);
-                        matched_actions.extend(rule.actions.clone());
+                        matched_actions.extend_from_slice(&rule.actions);
                     }
                 }
                 if !matched_actions.is_empty() {
+                    let nearest_target = nearby_companions.first().map(|(s, _)| s.clone());
                     pending_actions.push((cid, shell_id, nearest_target, matched_actions));
                 }
             }
@@ -2401,7 +2471,12 @@ impl SharedGhostEngine {
         // tosses, custom rules, social gaze) write `facing_left` independently of motion. The
         // sprite must always face its actual direction of travel, so the final word comes from
         // this tick's real horizontal displacement.
-        Self::reconcile_facing_with_motion(&mut self.companions, &pre_tick_x, dt_seconds);
+        Self::reconcile_motion(
+            &mut self.companions,
+            &pre_tick_x,
+            dt_seconds,
+            Some(self.bounds),
+        );
 
         // 7. Sync snapshot buffer for host zero-copy read
         self.sync_snapshot_buffer();
@@ -2416,6 +2491,15 @@ impl SharedGhostEngine {
         companions: &mut [CompanionStateSnapshot],
         pre_tick_x: &[(u32, f32)],
         dt_seconds: f32,
+    ) {
+        Self::reconcile_motion(companions, pre_tick_x, dt_seconds, None);
+    }
+
+    fn reconcile_motion(
+        companions: &mut [CompanionStateSnapshot],
+        pre_tick_x: &[(u32, f32)],
+        dt_seconds: f32,
+        bounds: Option<ScreenBoundaries>,
     ) {
         if dt_seconds <= 0.0 {
             return;
@@ -2454,6 +2538,14 @@ impl SharedGhostEngine {
             };
             let dx = snap.x - x0;
             if !dx.is_finite() || (dx / dt_seconds).abs() < Self::FACING_RECONCILE_MIN_SPEED {
+                continue;
+            }
+            // At impact displacement still points into the wall. Preserve
+            // the integrator's reflected heading for the next step.
+            if bounds.is_some_and(|b| {
+                (snap.x == b.min_x && snap.vx > 0.0 && !snap.is_facing_left())
+                    || (snap.x == b.max_x && snap.vx < 0.0 && snap.is_facing_left())
+            }) {
                 continue;
             }
             let moving_left = dx < 0.0;
@@ -2742,7 +2834,11 @@ impl SharedGhostEngine {
 
         if let Some(h) = self.companions.iter().find(|c| c.companion_id == actor_id) {
             h_x = h.x;
-            if let Some(d) = self.companions.iter().find(|c| c.companion_id == partner_id) {
+            if let Some(d) = self
+                .companions
+                .iter()
+                .find(|c| c.companion_id == partner_id)
+            {
                 d_x = d.x;
                 found_both = true;
             }
@@ -2822,6 +2918,12 @@ impl SharedGhostEngine {
             res
         };
 
+        // An explicit interaction is also a proximity interaction. Do not
+        // immediately replace it with the next automatic one on the next tick.
+        self.leave_group_motion(pid);
+        self.leave_group_motion(nid);
+        self.pair_dialogue_cooldowns
+            .insert((pid.min(nid), pid.max(nid)), 14.0);
         let mid_x = {
             let px = self
                 .companions
@@ -2837,7 +2939,12 @@ impl SharedGhostEngine {
                 .unwrap_or(self.width as f32 * 0.55);
             ((px + nx) * 0.5).clamp(80.0, (self.width as f32 - 80.0).max(80.0))
         };
-        let ground_y = (self.height as f32 - 72.0).max(120.0);
+        let ground_y = self.bounds.max_y;
+        self.orbi_motion = PairMotion::start(
+            [pid, nid],
+            OrbiGroupStage::from_index(chosen.stage_index),
+            mid_x,
+        );
 
         let dash_right = mid_x < (self.width as f32 * 0.5);
         for &cid in &[pid, nid] {
@@ -2847,7 +2954,13 @@ impl SharedGhostEngine {
             } else {
                 chosen.navy_action.as_str()
             };
+            if let Some(ig) = self.integrators.get_mut(&cid) {
+                ig.desync.reset_with_range((4.5, 6.0));
+            }
             if let Some(snap) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
+                snap.set_climbing(false);
+                snap.set_grounded(chosen.action_id != "orbi_binary_orbit");
+                snap.y = ground_y;
                 match chosen.action_id.as_str() {
                     "orbi_binary_orbit" => {
                         snap.x = if is_pink { mid_x - 42.0 } else { mid_x + 42.0 };
@@ -2857,16 +2970,14 @@ impl SharedGhostEngine {
                         snap.set_locomotion_state(LocomotionState::Balloon);
                     }
                     "orbi_sync_dash" => {
-                        snap.x = if is_pink { mid_x - 28.0 } else { mid_x + 28.0 };
-                        snap.y = ground_y;
+                        snap.x = if is_pink { mid_x - 32.0 } else { mid_x + 32.0 };
                         snap.vx = if dash_right { 220.0 } else { -220.0 };
                         snap.vy = 0.0;
                         snap.set_facing_left(!dash_right);
-                        snap.set_locomotion_state(LocomotionState::ForagingDash);
+                        snap.set_locomotion_state(LocomotionState::Run);
                     }
                     "orbi_cozy_nap" => {
                         snap.x = if is_pink { mid_x - 29.0 } else { mid_x + 29.0 };
-                        snap.y = ground_y;
                         snap.vx = 0.0;
                         snap.vy = 0.0;
                         snap.set_facing_left(!is_pink);
@@ -2874,7 +2985,6 @@ impl SharedGhostEngine {
                     }
                     "orbi_confetti_cheer" => {
                         snap.x = if is_pink { mid_x - 32.0 } else { mid_x + 32.0 };
-                        snap.y = ground_y;
                         snap.vx = 0.0;
                         snap.vy = -120.0;
                         snap.set_facing_left(!is_pink);
@@ -2882,7 +2992,6 @@ impl SharedGhostEngine {
                     }
                     _ => {
                         snap.x = if is_pink { mid_x - 34.0 } else { mid_x + 34.0 };
-                        snap.y = ground_y;
                         snap.vx = 0.0;
                         snap.vy = 0.0;
                         snap.set_facing_left(!is_pink);
@@ -2923,8 +3032,8 @@ impl SharedGhostEngine {
         }
 
         let behavior = if let Some(raw) = behavior_override {
-            let b = GenericGroupPlayEngine::from_id(raw)
-                .unwrap_or(GenericGroupBehavior::StackTower);
+            let b =
+                GenericGroupPlayEngine::from_id(raw).unwrap_or(GenericGroupBehavior::StackTower);
             self.generic_group_play_index = ((b as usize) + 1) % 3;
             b
         } else {
@@ -2933,6 +3042,16 @@ impl SharedGhostEngine {
             b
         };
 
+        for &id in &participant_ids {
+            self.leave_group_motion(id);
+            if let Some(ig) = self.integrators.get_mut(&id) {
+                ig.desync.reset_with_range((5.3, 6.0));
+                ig.surface_hold_seconds = 0.0;
+            }
+            if let Some(c) = self.companions.iter_mut().find(|c| c.companion_id == id) {
+                c.set_climbing(false);
+            }
+        }
         self.stack_links.clear();
         self.active_group_race = None;
         self.active_leapfrog = None;
@@ -3003,16 +3122,22 @@ impl SharedGhostEngine {
                 )
             }
             GenericGroupBehavior::SprintRace => {
+                // A race uses its own course. Foraging stops when there are no
+                // collectibles and cannot be used to drive a group sprint.
+                let spacing = 58.0_f32.min((self.bounds.max_x - self.bounds.min_x) / 6.0);
+                let span = (participant_ids.len() - 1) as f32 * spacing;
+                let start = (mid_x - span * 0.5).clamp(self.bounds.min_x, self.bounds.max_x - span);
                 for (idx, &cid) in participant_ids.iter().enumerate() {
                     if let Some(snap) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
-                        snap.x = (mid_x - dir * 36.0 + (idx as f32) * 18.0)
-                            .clamp(self.bounds.min_x + 20.0, (self.width as f32 - 20.0).max(40.0));
+                        let offset = idx as f32 * spacing;
+                        snap.x = start + if dir > 0.0 { offset } else { span - offset };
                         snap.y = ground_y;
                         snap.vx = dir * (210.0 + (idx as f32) * 18.0);
                         snap.vy = 0.0;
                         snap.set_grounded(true);
+                        snap.set_climbing(false);
                         snap.set_facing_left(dir < 0.0);
-                        snap.set_locomotion_state(LocomotionState::ForagingDash);
+                        snap.set_locomotion_state(LocomotionState::Run);
                         self.active_actions.insert(cid, ("dash".to_string(), 2.8));
                     }
                 }
@@ -3044,36 +3169,7 @@ impl SharedGhostEngine {
                         bx.partial_cmp(&ax).unwrap_or(std::cmp::Ordering::Equal)
                     }
                 });
-                let spacing = 76.0;
-                let base_x = (mid_x - dir * ((ordered.len() as f32 - 1.0) * spacing * 0.5))
-                    .clamp(self.bounds.min_x + 40.0, (self.width as f32 - 40.0).max(80.0));
-                for (idx, &cid) in ordered.iter().enumerate() {
-                    if let Some(snap) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
-                        snap.x = (base_x + dir * (idx as f32) * spacing)
-                            .clamp(self.bounds.min_x + 20.0, (self.width as f32 - 20.0).max(40.0));
-                        snap.y = ground_y;
-                        snap.set_facing_left(dir < 0.0);
-                        if idx == 0 {
-                            snap.vx = dir * 215.0;
-                            snap.vy = -410.0;
-                            snap.set_grounded(false);
-                            snap.set_locomotion_state(LocomotionState::Jump);
-                            self.active_actions.insert(cid, ("jump".to_string(), 1.2));
-                        } else {
-                            snap.vx = 0.0;
-                            snap.vy = 0.0;
-                            snap.set_grounded(true);
-                            snap.set_locomotion_state(LocomotionState::Sitting);
-                            self.active_actions.insert(cid, ("sit".to_string(), 1.2));
-                        }
-                    }
-                }
-                self.active_leapfrog = Some(ActiveLeapfrog {
-                    participants: ordered,
-                    dir,
-                    hops_remaining: 2,
-                    hop_cooldown_sec: 1.05,
-                });
+                self.start_relay(ordered, mid_x, dir);
                 format!(
                     "Leapfrog! {} are vaulting across the taskbar!",
                     names.join(" & ")
@@ -3081,7 +3177,8 @@ impl SharedGhostEngine {
             }
         };
 
-        self.active_speeches.insert(leader_id, (dialogue.clone(), 4.5));
+        self.active_speeches
+            .insert(leader_id, (dialogue.clone(), 4.5));
         self.sync_snapshot_buffer();
         Some(GenericGroupBehaviorResult {
             behavior_id: behavior.action_id().to_string(),
@@ -3187,15 +3284,28 @@ impl SharedGhostEngine {
         // 2. Step Active Sprint Race
         if let Some(mut race) = self.active_group_race.take() {
             race.remaining_sec -= dt_seconds;
-            for (idx, &cid) in race.runners.iter().enumerate() {
-                if let Some(r) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
-                    if !r.is_dragging() {
-                        r.x = (r.x + (idx as f32) * 18.0 * race.dir * dt_seconds)
-                            .clamp(self.bounds.min_x, self.bounds.max_x);
-                    }
+            // Respect a participant's manual interruption instead of moving
+            // the dragged, pinned or resting shell across the finish line.
+            race.runners.retain(|&cid| {
+                if self.pinned_companions.contains(&cid)
+                    || self.snoozed_companions.contains(&cid)
+                    || self.is_companion_attentive_held(cid)
+                {
+                    return false;
                 }
-            }
-            if race.remaining_sec <= 0.0 {
+                let Some(r) = self.companions.iter_mut().find(|c| c.companion_id == cid) else {
+                    return false;
+                };
+                if r.is_dragging() || r.locomotion_state_enum() != LocomotionState::Run {
+                    return false;
+                }
+                r.x = (r.x + r.vx * dt_seconds).clamp(self.bounds.min_x, self.bounds.max_x);
+                if r.x == self.bounds.min_x || r.x == self.bounds.max_x {
+                    race.remaining_sec = 0.0;
+                }
+                true
+            });
+            if race.remaining_sec <= 0.0 || race.runners.is_empty() {
                 let mut best: Option<(u32, f32)> = None;
                 for &cid in &race.runners {
                     if let Some(r) = self.companions.iter().find(|c| c.companion_id == cid) {
@@ -3207,7 +3317,8 @@ impl SharedGhostEngine {
                 }
                 if let Some((winner_id, _)) = best {
                     for &cid in &race.runners {
-                        if let Some(r) = self.companions.iter_mut().find(|c| c.companion_id == cid) {
+                        if let Some(r) = self.companions.iter_mut().find(|c| c.companion_id == cid)
+                        {
                             r.vx = 0.0;
                             if cid == winner_id {
                                 r.set_locomotion_state(LocomotionState::Cheer);
@@ -3218,89 +3329,17 @@ impl SharedGhostEngine {
                             }
                         }
                     }
-                    self.active_speeches
-                        .insert(winner_id, ("Won the sprint race! High five!".to_string(), 3.5));
+                    self.active_speeches.insert(
+                        winner_id,
+                        ("Won the sprint race! High five!".to_string(), 3.5),
+                    );
                 }
             } else {
                 self.active_group_race = Some(race);
             }
         }
 
-        // 3. Step Active Leapfrog Relay
-        if let Some(mut leap) = self.active_leapfrog.take() {
-            leap.hop_cooldown_sec -= dt_seconds;
-            if leap.hop_cooldown_sec <= 0.0 {
-                if leap.hops_remaining == 0 {
-                    for &cid in &leap.participants {
-                        if let Some(c) = self.companions.iter_mut().find(|x| x.companion_id == cid) {
-                            c.vx = 0.0;
-                            c.vy = 0.0;
-                            c.set_locomotion_state(LocomotionState::Cheer);
-                            self.active_actions.insert(cid, ("cheer".to_string(), 2.5));
-                        }
-                    }
-                    if let Some(&leader) = leap.participants.first() {
-                        self.active_speeches
-                            .insert(leader, ("Leapfrog relay complete! High five!".to_string(), 3.2));
-                    }
-                } else {
-                    leap.hops_remaining -= 1;
-                    leap.hop_cooldown_sec = 1.05;
-                    let ground_y = self.bounds.max_y;
-                    let mut ordered: Vec<(u32, f32)> = leap
-                        .participants
-                        .iter()
-                        .filter_map(|&cid| {
-                            self.companions
-                                .iter()
-                                .find(|c| c.companion_id == cid)
-                                .map(|c| (cid, c.x))
-                        })
-                        .collect();
-                    if ordered.len() >= 2 {
-                        ordered.sort_by(|a, b| {
-                            if leap.dir > 0.0 {
-                                a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal)
-                            } else {
-                                b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
-                            }
-                        });
-                        let front_x = ordered[ordered.len() - 1].1;
-                        if (leap.dir > 0.0 && front_x >= self.bounds.max_x - 160.0)
-                            || (leap.dir < 0.0 && front_x <= self.bounds.min_x + 160.0)
-                        {
-                            leap.dir = -leap.dir;
-                            ordered.reverse();
-                        }
-                        let leaper_id = ordered[0].0;
-                        for (cid, _) in ordered {
-                            if let Some(c) =
-                                self.companions.iter_mut().find(|x| x.companion_id == cid)
-                            {
-                                c.set_facing_left(leap.dir < 0.0);
-                                if cid == leaper_id {
-                                    c.vx = leap.dir * 215.0;
-                                    c.vy = -410.0;
-                                    c.set_grounded(false);
-                                    c.set_locomotion_state(LocomotionState::Jump);
-                                    self.active_actions.insert(cid, ("jump".to_string(), 1.2));
-                                } else {
-                                    c.y = ground_y;
-                                    c.vx = 0.0;
-                                    c.vy = 0.0;
-                                    c.set_grounded(true);
-                                    c.set_locomotion_state(LocomotionState::Sitting);
-                                    self.active_actions.insert(cid, ("sit".to_string(), 1.2));
-                                }
-                            }
-                        }
-                        self.active_leapfrog = Some(leap);
-                    }
-                }
-            } else {
-                self.active_leapfrog = Some(leap);
-            }
-        }
+        self.step_relay(dt_seconds);
     }
 
     pub fn compute_straw_hat_formation(
@@ -3606,9 +3645,7 @@ impl SharedGhostEngine {
     }
 
     pub fn user_grab_start(&mut self, companion_id: u32, current_time: f64) {
-        self.stack_links.remove(&companion_id);
-        self.stack_links
-            .retain(|_, (carrier, _, _)| *carrier != companion_id);
+        self.leave_group_motion(companion_id);
         let entry = self
             .control_leases
             .entry(companion_id)
@@ -3831,16 +3868,58 @@ mod tests {
     use serde_json::{json, Value};
 
     #[test]
+    fn nearby_dialogue_uses_eligible_partners_and_stable_distance_ties() {
+        let mut engine = SharedGhostEngine::new(1920, 1080);
+        engine.spawn_companion_with_shell(1, "elastic_captain", 900.0, 1000.0);
+        engine.spawn_companion_with_shell(3, "triple_blade_wanderer", 980.0, 1000.0);
+        engine.spawn_companion_with_shell(2, "weather_navigator", 820.0, 1000.0);
+        engine.spawn_companion_with_shell(4, "flame_chef", 960.0, 1000.0);
+        engine.snoozed_companions.insert(4);
+        engine.tick(0.001);
+        assert!(engine.pair_dialogue_cooldowns.contains_key(&(1, 2)));
+        assert!(engine.active_speeches[&1].0.contains("Nami"));
+        assert!(!engine.active_speeches.contains_key(&4));
+        engine.tick(0.001);
+        assert!(!engine.pair_dialogue_cooldowns.contains_key(&(1, 3)));
+        engine.active_speeches.clear();
+        engine.tick(0.001);
+        assert!(engine.pair_dialogue_cooldowns.contains_key(&(1, 3)));
+        assert!(engine.active_speeches[&1].0.contains("Zoro"));
+    }
+
+    #[test]
+    fn clip_frame_wraps_across_the_snapshot_limit_at_every_cadence() {
+        for (frames, fps) in [
+            (2, 2),
+            (2, 6),
+            (2, 4),
+            (4, 7),
+            (6, 8),
+            (6, 7),
+            (6, 12),
+            (4, 6),
+        ] {
+            for step in [0, 1, 65_534, 65_535, 65_536, 65_537, 198_000] {
+                let phase = (step as f32 + 0.5) / fps as f32;
+                assert_eq!(
+                    clip_frame(phase, fps as f32, frames),
+                    (step % i32::from(frames)) as u16
+                );
+            }
+        }
+    }
+
+    #[test]
     fn test_all_catalog_shells_have_programmed_defaults_and_user_display_name_cascade() {
         let engine = SharedGhostEngine::new(1920, 1080);
         let catalog_len = engine.catalog.len();
         assert_eq!(
-            catalog_len, 50,
-            "Catalog must contain all 50 canonical shells"
+            catalog_len, 46,
+            "Catalog must contain all active canonical shells"
         );
         assert_eq!(
             engine.settings_store.cascade.character_defaults.len(),
-            50,
+            catalog_len,
             "Every canonical catalog shell must have a registered CharacterDefaultProfile"
         );
 
@@ -3859,9 +3938,11 @@ mod tests {
         let darling_alias = engine.resolve_companion_settings("horned_darling", false);
         assert_eq!(darling_alias.speech_cadence, SpeechCadence::Emotional);
 
-        let cosmic = engine.resolve_companion_settings("cosmic_singularity_shimeji", false);
-        assert_eq!(cosmic.speech_cadence, SpeechCadence::Zen);
-        assert_eq!(cosmic.physical_behavior, PhysicalBehavior::Zen);
+        let mut migrated = SharedGhostEngine::new(1920, 1080);
+        migrated.spawn_companion_with_shell(1, "cosmic_singularity_shimeji", 30.0, 60.0);
+        migrated.spawn_companion_with_shell(2, "carmine_sweetheart", 30.0, 60.0);
+        assert_eq!(migrated.companion_shell_ids[&1], "ghostshell");
+        assert_eq!(migrated.companion_shell_ids[&2], "horned_darling");
 
         let wanderer = engine.resolve_companion_settings("triple_blade_wanderer", false);
         assert_eq!(wanderer.speech_cadence, SpeechCadence::Idle);

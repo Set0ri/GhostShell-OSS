@@ -1,17 +1,32 @@
 package com.ghostnshell
 
+import com.ghostnshell.overlay.ScreenLedges
 import android.Manifest
+import android.content.ComponentName
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
+import android.os.IBinder
 import android.os.Bundle
-import android.provider.Settings
+import android.widget.Toast
+import com.ghostnshell.sensory.ScreenCaptureService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +48,13 @@ import com.ghostnshell.ui.GhostThemeBus
 import com.ghostnshell.ui.GhostThemeSpec
 import com.ghostnshell.ui.HubSubSection
 import java.util.Base64
+import kotlinx.coroutines.CompletableDeferred
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.ghostnshell.sensory.readChatPhoto
+import com.ghostnshell.sensory.ScreenShare
 
 class MainActivity : ComponentActivity() {
 
@@ -41,7 +63,7 @@ class MainActivity : ComponentActivity() {
 
     private var activeTab by mutableStateOf(GhostMobileTab.STAGE)
     private var hubSubSection by mutableStateOf(HubSubSection.CASCADE)
-    private var activeThemeName by mutableStateOf("Obsidian")
+    private var activeThemeName by mutableStateOf(GhostThemeSpec.GoogleLight.name)
     private val themeBusListener: (String) -> Unit = { updated ->
         runOnUiThread {
             activeThemeName = GhostThemeSpec.byName(updated).name
@@ -50,19 +72,43 @@ class MainActivity : ComponentActivity() {
     private var studioUploadedSprite by mutableStateOf<Pair<String, String>?>(null)
     private var chatAttachedPhoto by mutableStateOf<Pair<String, String>?>(null)
     private var pendingContentMode: Int = CONTENT_FOR_STAGE
-    private var pendingProjectionForLiveShare: Boolean = false
-    private var pendingAudioForClip: Boolean = false
-    private var pendingMicCallback: ((String) -> Unit)? = null
+    private enum class Capture { SNAPSHOT, CLIP, LIVE }
+    private var pendingCapture: Capture? = null
+    private var chatCapture: CompletableDeferred<Boolean>? = null
+
+    // A chat retry must wait for this exact frame, not an earlier screenshot in the hub.
+    private suspend fun captureForChat(): Boolean {
+        if (chatCapture != null || pendingCapture != null || sensory.isRecordingClip) return false
+        if (sensory.localSandboxCapture || sensory.isLiveSharing) return sensory.captureScreenshot()["ok"] != false
+        if (captureConnection != null) return false
+        val result = CompletableDeferred<Boolean>()
+        chatCapture = result
+        try {
+            requestCapture(Capture.SNAPSHOT)
+            return result.await()
+        } finally {
+            chatCapture = null
+        }
+    }
+    private var captureConnection: ServiceConnection? = null
+    private var pendingVoice: (() -> Unit)? = null
+
+    private fun notice(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
     private val audioPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            if (pendingAudioForClip) {
-                sensory.toggleClipCapture()
-            } else {
-                val cb = pendingMicCallback ?: {}
-                pendingMicCallback = null
-                sensory.toggleMicVoice(cb)
-            }
+        val start = pendingVoice
+        pendingVoice = null
+        if (granted) start?.invoke()
+        else notice("Allow microphone access in app settings to use voice.")
+    }
+
+    private fun voice(dictate: Boolean, callback: (String) -> Unit) {
+        if (sensory.isMicListening) return sensory.stopMicVoice()
+        if (pendingVoice != null) return
+        val start = { sensory.toggleMicVoice(callback, dictateOnly = dictate) }
+        if (hasMicPermission()) start() else {
+            pendingVoice = start
+            audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -76,32 +122,100 @@ class MainActivity : ComponentActivity() {
                     studioUploadedSprite = fn to Base64.getEncoder().encodeToString(bytes)
                 }
             }
-            CONTENT_FOR_CHAT -> {
-                val res = sensory.attachContentUri(uri)
-                val fn = res.str("filename", uri.lastPathSegment?.substringAfterLast('/') ?: "photo.jpg")
-                val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-                if (bytes != null && bytes.isNotEmpty()) {
-                    chatAttachedPhoto = fn to Base64.getEncoder().encodeToString(bytes.take(524_288).toByteArray())
+            else -> lifecycleScope.launch {
+                val photo = withContext(Dispatchers.IO) { readChatPhoto(contentResolver, uri) }
+                if (photo == null) notice("Couldn’t open that image. Choose another photo.")
+                else {
+                    chatAttachedPhoto = photo.name to photo.jpeg
+                    activeTab = GhostMobileTab.CHAT
                 }
-            }
-            else -> {
-                sensory.attachContentUri(uri)
             }
         }
     }
 
-    private val projectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        val data = res.data ?: return@registerForActivityResult
-        if (Settings.canDrawOverlays(this)) {
-            val svcIntent = Intent(this, GhostOverlayService::class.java).apply {
-                action = GhostOverlayService.ACTION_UPGRADE_MEDIA_PROJECTION
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svcIntent) else startService(svcIntent)
+    private fun onFrameCaptured() {
+        if (chatCapture != null) chatCapture?.complete(true)
+        else sensory.takeSnapshot()?.let {
+            chatAttachedPhoto = "Screenshot" to it
+            activeTab = GhostMobileTab.CHAT
         }
-        if (sensory.bindMediaProjection(res.resultCode, data)) {
-            if (pendingProjectionForLiveShare) sensory.toggleLiveScreenShare() else sensory.captureScreenshot()
+    }
+
+    private fun releaseCaptureService() {
+        captureConnection?.let { unbindService(it) }
+        captureConnection = null
+        chatCapture?.complete(false)
+    }
+
+    private fun requestCapture(mode: Capture) {
+        if (mode == Capture.CLIP && sensory.isRecordingClip) return sensory.stopClipCapture()
+        if (mode == Capture.LIVE) ScreenShare.owner?.let { return it.stopLiveScreenShare() }
+        if (ScreenShare.owner != null) {
+            val frame = ScreenShare.frame
+            if (mode == Capture.SNAPSHOT && frame != null) {
+                chatAttachedPhoto = "Screenshot" to frame
+                activeTab = GhostMobileTab.CHAT
+            } else notice("Finish the current share first.")
+            return
+        }
+        if (pendingCapture != null || captureConnection != null || sensory.isLiveSharing) {
+            notice("Finish the current screen capture first.")
+            return
+        }
+        if (sensory.localSandboxCapture) {
+            when (mode) {
+                Capture.SNAPSHOT -> if (sensory.captureScreenshot()["ok"] != false) onFrameCaptured()
+                Capture.LIVE -> sensory.startLiveScreenShare()
+                Capture.CLIP -> notice("Turn off local capture to record a screen clip.")
+            }
+            return
+        }
+        pendingCapture = mode
+        runCatching { projectionLauncher.launch(checkNotNull(sensory.createMediaProjectionIntent())) }
+            .onFailure {
+                pendingCapture = null
+                chatCapture?.complete(false)
+                notice("Screen capture is unavailable.")
+            }
+    }
+
+    private val projectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val mode = pendingCapture ?: return@registerForActivityResult
+        pendingCapture = null
+        val data = res.data
+        if (res.resultCode != RESULT_OK || data == null) {
+            chatCapture?.complete(false)
+            return@registerForActivityResult
+        }
+        // Wait for foreground promotion before consuming the single-use projection token.
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+                if (captureConnection !== this) return
+                val promoted = runCatching { (binder as ScreenCaptureService.CaptureBinder).enterForeground() }.isSuccess
+                if (!promoted || !sensory.bindMediaProjection(res.resultCode, data, waitForPicker = mode != Capture.CLIP)) {
+                    releaseCaptureService()
+                    notice("Screen capture could not start.")
+                    return
+                }
+                when (mode) {
+                    Capture.SNAPSHOT -> sensory.captureSingleFrame { onFrameCaptured() }
+                    Capture.LIVE -> sensory.startLiveScreenShare()
+                    Capture.CLIP -> sensory.toggleClipCapture()
+                }
+            }
+
+            override fun onServiceDisconnected(name: ComponentName) {
+                if (captureConnection === this) {
+                    sensory.endProjection()
+                    releaseCaptureService()
+                }
+            }
+        }
+        if (runCatching { bindService(Intent(this, ScreenCaptureService::class.java), connection, BIND_AUTO_CREATE) }.getOrDefault(false)) {
+            captureConnection = connection
         } else {
-            if (pendingProjectionForLiveShare) sensory.toggleLiveScreenShare() else sensory.captureScreenshot()
+            chatCapture?.complete(false)
+            notice("Screen capture service is unavailable.")
         }
     }
 
@@ -116,6 +230,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        activeTab = GhostMobileTab.entries.getOrNull(savedInstanceState?.getInt("tab") ?: -1) ?: activeTab
+        pendingContentMode = savedInstanceState?.getInt("picker") ?: pendingContentMode
+        pendingCapture = Capture.entries.getOrNull(savedInstanceState?.getInt("capture") ?: -1)
         CrashDiagnosticStore.install(applicationContext)
         val dm = resources.displayMetrics
         engineHandle = NativeEngine.ensureSharedHandle(
@@ -126,9 +243,10 @@ class MainActivity : ComponentActivity() {
         )
         sensory = AndroidSensoryController(applicationContext) { engineHandle }.apply {
             sandboxViewProvider = { window?.decorView }
+            onProjectionStopped = { releaseCaptureService() }
         }
         val ping = NativeEngine.executeRpcMap(engineHandle, "engine.ping")
-        activeThemeName = GhostThemeSpec.byName(ping.str("theme", "Obsidian")).name
+        activeThemeName = GhostThemeSpec.byName(ping.str("theme", GhostThemeSpec.GoogleLight.name)).name
         GhostThemeBus.register(themeBusListener)
         if (intent?.getBooleanExtra(GhostOverlayService.EXTRA_PICK_ATTACHMENT, false) == true) {
             pendingContentMode = CONTENT_FOR_CHAT
@@ -136,6 +254,17 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            val daylight = GhostThemeSpec.byName(activeThemeName).isLight
+            // Three-button navigation can keep the system's tint even with an app theme override.
+            // Leave the gesture handle over the app and give the button strip its system surface.
+            val density = LocalDensity.current
+            val buttonBar = WindowInsets.navigationBars.getBottom(density) > with(density) { 32.dp.roundToPx() }
+            val lightNavigation = if (buttonBar) !isSystemInDarkTheme() else daylight
+            androidx.compose.runtime.LaunchedEffect(daylight, lightNavigation) {
+                val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = daylight
+                bars.isAppearanceLightNavigationBars = lightNavigation
+            }
             GhostLiquidGlassTheme(themeName = activeThemeName) {
                 GhostMobileShellScaffold(
                     engineHandle = engineHandle,
@@ -145,77 +274,46 @@ class MainActivity : ComponentActivity() {
                     onSelectTab = { activeTab = it },
                     hubSubSection = hubSubSection,
                     onSelectHubSubSection = { hubSubSection = it },
-                    onMicTrigger = { cb ->
-                        if (hasMicPermission()) sensory.toggleMicVoice(cb)
-                        else {
-                            pendingAudioForClip = false
-                            pendingMicCallback = cb
-                            audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    },
+                    onMicTrigger = { cb -> voice(false, cb) },
                     onAttachTrigger = {
                         pendingContentMode = CONTENT_FOR_STAGE
                         contentPickerLauncher.launch("image/*")
                     },
-                    onScreenshotTrigger = {
-                        if (sensory.hasMediaProjection() || sensory.localSandboxCapture) {
-                            sensory.captureScreenshot()
-                        } else {
-                            pendingProjectionForLiveShare = false
-                            sensory.createMediaProjectionIntent()?.let { projectionLauncher.launch(it) } ?: sensory.captureScreenshot()
-                        }
-                    },
-                    onClipTrigger = {
-                        if (hasMicPermission()) sensory.toggleClipCapture()
-                        else {
-                            pendingAudioForClip = true
-                            audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    },
-                    onLiveShareTrigger = {
-                        if (sensory.isLiveSharing || sensory.hasMediaProjection() || sensory.localSandboxCapture) {
-                            sensory.toggleLiveScreenShare()
-                        } else {
-                            pendingProjectionForLiveShare = true
-                            sensory.createMediaProjectionIntent()?.let { projectionLauncher.launch(it) } ?: sensory.toggleLiveScreenShare()
-                        }
-                    },
+                    onScreenshotTrigger = { requestCapture(Capture.SNAPSHOT) },
+                    onClipTrigger = { requestCapture(Capture.CLIP) },
+                    onLiveShareTrigger = { requestCapture(Capture.LIVE) },
                     chatAttachedPhoto = chatAttachedPhoto,
                     onRequestPhotoAttach = {
                         pendingContentMode = CONTENT_FOR_CHAT
                         contentPickerLauncher.launch("image/*")
                     },
                     onClearAttachedPhoto = { chatAttachedPhoto = null },
-                    onMicDictate = { cb ->
-                        if (hasMicPermission()) {
-                            sensory.onTranscriptOverride = { spoken ->
-                                cb(spoken)
-                                sensory.onTranscriptOverride = null
-                                true
-                            }
-                            sensory.toggleMicVoice(cb)
-                        } else {
-                            pendingAudioForClip = false
-                            pendingMicCallback = cb
-                            audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    },
-                    onVisionCaptureTrigger = {
-                        if (sensory.hasMediaProjection() || sensory.localSandboxCapture) {
-                            sensory.captureScreenshot()
-                        } else {
-                            pendingProjectionForLiveShare = false
-                            sensory.createMediaProjectionIntent()?.let { projectionLauncher.launch(it) } ?: sensory.captureScreenshot()
-                        }
-                    },
+                    onMicDictate = { cb -> voice(true, cb) },
+                    onVisionCaptureTrigger = { if (captureForChat()) sensory.takeSnapshot() else null },
+                    micListening = sensory.isMicListening,
                     studioUploadedSprite = studioUploadedSprite,
+                    onClearSpriteUpload = { studioUploadedSprite = null },
                     onRequestSpriteUpload = {
                         pendingContentMode = CONTENT_FOR_STUDIO
                         contentPickerLauncher.launch("image/*")
                     },
                 )
             }
+            if (buttonBar && lightNavigation != daylight) {
+                Box(Modifier.fillMaxSize()) {
+                    Spacer(Modifier.fillMaxWidth().align(androidx.compose.ui.Alignment.BottomCenter)
+                        .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                        .background(if (lightNavigation) Color(0xffeef2f8) else Color(0xff111521)))
+                }
+            }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("tab", activeTab.ordinal)
+        outState.putInt("picker", pendingContentMode)
+        outState.putInt("capture", pendingCapture?.ordinal ?: -1)
+        super.onSaveInstanceState(outState)
     }
 
     private fun hasMicPermission(): Boolean =
@@ -223,6 +321,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ScreenLedges.foreground = true
         if (engineHandle != 0L) {
             val ping = NativeEngine.executeRpcMap(engineHandle, "engine.ping")
             val latestTheme = ping.str("theme", activeThemeName)
@@ -230,6 +329,11 @@ class MainActivity : ComponentActivity() {
                 activeThemeName = GhostThemeSpec.byName(latestTheme).name
             }
         }
+    }
+
+    override fun onPause() {
+        ScreenLedges.foreground = false
+        super.onPause()
     }
 
     override fun onStop() {
@@ -240,6 +344,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         GhostThemeBus.unregister(themeBusListener)
         if (::sensory.isInitialized) sensory.release()
+        releaseCaptureService()
         super.onDestroy()
     }
 

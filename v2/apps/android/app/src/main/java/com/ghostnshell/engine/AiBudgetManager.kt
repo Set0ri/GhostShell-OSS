@@ -30,6 +30,7 @@ class AiBudgetManager(private var baseDir: File? = null) {
     @Volatile
     var gemmaLastError: String? = null
 
+    var preferredProvider: String? = null
     val apiKeys: MutableMap<String, String> = LinkedHashMap()
     val dynamicModelRates: MutableMap<String, Pair<Double, Double>> = ConcurrentHashMap()
     private val cachedModels: MutableMap<String, List<Map<String, Any?>>> = ConcurrentHashMap()
@@ -124,7 +125,10 @@ class AiBudgetManager(private var baseDir: File? = null) {
         val p = normalizeProvider(provider) ?: return false
         val trimmed = rawKey.trim()
         cachedModels.remove(p)
-        if (trimmed.isEmpty()) apiKeys.remove(p) else apiKeys[p] = trimmed
+        if (trimmed.isEmpty()) {
+            apiKeys.remove(p)
+            if (p == preferredProvider) preferredProvider = null
+        } else apiKeys[p] = trimmed
         return true
     }
 
@@ -176,6 +180,8 @@ class AiBudgetManager(private var baseDir: File? = null) {
         is String -> v.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
         else -> null
     }
+
+    fun knownModels(provider: String) = cachedModels[provider] ?: curatedModels(provider)
 
     fun fetchModelsForProvider(
         provider: String,

@@ -2,7 +2,6 @@ package com.example.tinyavatar
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.Service
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -23,7 +22,11 @@ object TinyAvatarNotificationManager {
         }
     }
 
-    fun promoteToForeground(service: Service) {
+    fun promoteToForeground(
+        service: TinyAvatar,
+        microphone: Boolean = service.isVoiceContinuousSessionFlow.value,
+        projection: Boolean = service.projectionForeground,
+    ): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
@@ -36,90 +39,41 @@ object TinyAvatarNotificationManager {
             nm.createNotificationChannel(channel)
         }
 
-        try {
+        return try {
             val notification = NotificationCompat.Builder(service, CHANNEL_ID)
                 .setContentTitle("GhostShell Active")
-                .setContentText("${getActiveCompanionName(service)} is currently exploring your desktop!")
+                .setContentText(when {
+                    microphone && projection -> "Listening and sharing your screen"
+                    microphone -> "Listening for voice commands"
+                    projection -> "Sharing your screen"
+                    else -> "${getActiveCompanionName(service)} is currently exploring your desktop!"
+                })
                 .setSmallIcon(android.R.drawable.ic_menu_compass)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .build()
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                service.startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                )
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                service.startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                var types = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                } else 0
+                if (microphone && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                }
+                if (projection) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                service.startForeground(NOTIFICATION_ID, notification, types)
             } else {
                 service.startForeground(NOTIFICATION_ID, notification)
             }
-            Log.i("TinyAvatar", "[SUCCESS] promoteToForeground - Service promoted successfully to foreground (dataSync | microphone)")
+            service.projectionForeground = projection
+            true
         } catch (e: Exception) {
-            Log.e("TinyAvatar", "[ERROR] promoteToForeground - Failed to promote service to foreground: ${e.message}", e)
+            Log.e("TinyAvatar", "Could not update foreground service types", e)
+            false
         }
     }
 
-    fun promoteToMediaProjection(service: Service) {
-        Log.d("TinyAvatar", "[DEBUG] promoteToMediaProjection called")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                val notification = NotificationCompat.Builder(service, CHANNEL_ID)
-                    .setContentTitle("GhostShell Active")
-                    .setContentText("${getActiveCompanionName(service)} is observing screen to assist you!")
-                    .setSmallIcon(android.R.drawable.ic_menu_compass)
-                    .setPriority(NotificationCompat.PRIORITY_LOW)
-                    .setCategory(NotificationCompat.CATEGORY_SERVICE)
-                    .build()
-                val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                } else {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                }
-                service.startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    type
-                )
-                Log.i("TinyAvatar", "[SUCCESS] promoteToMediaProjection - Foreground service promoted successfully (mediaProjection | dataSync | microphone)")
-            } catch (e: Exception) {
-                Log.e("TinyAvatar", "[ERROR] promoteToMediaProjection - Failed to promote to media projection: ${e.message}", e)
-            }
-        }
-    }
-
-    fun demoteFromMediaProjection(service: Service) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                val notification = NotificationCompat.Builder(service, CHANNEL_ID)
-                    .setContentTitle("GhostShell Active")
-                    .setContentText("${getActiveCompanionName(service)} is currently exploring your desktop!")
-                    .setSmallIcon(android.R.drawable.ic_menu_compass)
-                    .setPriority(NotificationCompat.PRIORITY_LOW)
-                    .setCategory(NotificationCompat.CATEGORY_SERVICE)
-                    .build()
-                val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                } else {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                }
-                service.startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    type
-                )
-                Log.i("TinyAvatar", "[SUCCESS] demoteFromMediaProjection - Demoted back to dataSync | microphone service type")
-            } catch (e: Exception) {
-                Log.e("TinyAvatar", "[ERROR] demoteFromMediaProjection - Failed to demote back to dataSync: ${e.message}", e)
-            }
-        }
+    fun demoteFromMediaProjection(service: TinyAvatar) {
+        if (service.projectionForeground) promoteToForeground(service, projection = false)
     }
 }

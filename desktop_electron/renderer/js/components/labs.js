@@ -1,13 +1,9 @@
+const LabsLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
+  : (typeof require === 'function' ? require('../shell_library.js') : null);
+
 /**
- * GhostShell 2.0 — Pure Single-Column `Labs` Workspace (`#tab-labs`)
- * Elevated Liquid-Glass Cards with Strictly Zero Borders (`border: none !important;`)
- *
- * Single-Column Sections (Zero 2-Column Grids, Zero Nested Scrollbars):
- *  - SECTION 01: Performance Governor, Frame Budget & Sensory Modalities
- *  - SECTION 02: Internal Homeostatic Drives, Boltzmann Action Sampler & Live Telemetry
- *  - SECTION 03: Spatial Physics, Ambient Light & Item Drop Lab
- *  - SECTION 04: Live Cognitive & Tool Call Simulators
- *  - SECTION 05: XML Behavior Test Bench & Inline Live Event / Consciousness Log
+ * The Labs preview runs only while visible. Other sections share the active
+ * shell and keep their filters and controls mounted across category changes.
  */
 
 const _LabsHudIcons = (typeof window !== 'undefined' && window.HudIcons)
@@ -18,7 +14,7 @@ function _labsIcon(name, size = 15, extraClass = '') {
   if (_LabsHudIcons && typeof _LabsHudIcons.renderHudIcon === 'function') {
     return _LabsHudIcons.renderHudIcon(name, size, extraClass);
   }
-  return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>`;
+  return `<svg class="hud-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="status"><circle cx="12" cy="12" r="8"/></svg>`;
 }
 
 const _LabsGovernorMod = (typeof window !== 'undefined' && window.ResourceGovernorLib)
@@ -55,7 +51,7 @@ class LabsComponent {
   constructor(app) {
     this.app = app;
     this.container = (typeof document !== 'undefined') ? document.getElementById('labsContainer') : null;
-    this.activeCategory = 'all';
+    this.activeCategory = 'preview';
     this.behaviorSearchQuery = '';
     this.physicsFps = 24;
     this.activeMode = 'Clean';
@@ -64,7 +60,10 @@ class LabsComponent {
     this.lightingEnabled = true;
     this.activeBehavior = 'Stand';
     this.activeQaBehavior = 'walk_left';
-    this.activeQaGroup = 'all';
+    this.activeQaGroup = 'floor';
+    this.qaSearch = '';
+    this.qaView = 'live';
+    this.qaScene = null;
     this.qaHoldMode = true;
     this.qaSyncOverlay = true;
     this.qaAutoRunning = false;
@@ -91,11 +90,7 @@ class LabsComponent {
     };
     this.boltzmannTau = 0.65;
     this.logFilter = 'all';
-    this.eventLog = [
-      { time: '12:04:01', type: 'drives', text: 'Homeostatic equilibrium steady — Energy 82%, Curiosity 64%.' },
-      { time: '12:04:08', type: 'kinematics', text: 'Boltzmann policy sampled Walk (p=0.38, τ=0.65) along Floor.' },
-      { time: '12:04:19', type: 'tools', text: 'ResourcePriorityGovernor locked Clean 24Hz budget (1.4 ms / 41.7 ms).' }
-    ];
+    this.eventLog = [];
 
     this.modes = {
       Clean: { targetFps: 24, emoji: '✨', icon: 'sparkles', frameBudget: 41.7, overhead: 1.4, cpu: 0.9, power: 'ULTRA-LOW', powerColor: '#10B981' },
@@ -121,7 +116,16 @@ class LabsComponent {
         worldBlackboard: this.worldBlackboard,
         captureScreenFn: async (opts) => {
           if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.captureScreenThumbnail === 'function') {
-            return await window.ghostShellApi.captureScreenThumbnail(opts);
+            const res = await window.ghostShellApi.captureScreenThumbnail(opts);
+            if (res && typeof res === 'object') {
+              if (res.success === false && res.errorCode) {
+                const capErr = new Error(res.error || `Capture blocked (${res.errorCode})`);
+                capErr.code = res.errorCode;
+                throw capErr;
+              }
+              return typeof res.data === 'string' ? res.data : null;
+            }
+            return typeof res === 'string' ? res : null;
           }
           return null;
         }
@@ -145,6 +149,7 @@ class LabsComponent {
     const stamp = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
     this.eventLog.unshift({ time: stamp, type, text });
     if (this.eventLog.length > 24) this.eventLog.length = 24;
+    this._updateLogRows();
   }
 
   _computeBoltzmannProbabilities() {
@@ -205,7 +210,8 @@ class LabsComponent {
       if (quickBtn) {
         quickBtn.classList.toggle('active', isLit);
         quickBtn.classList.toggle('off', !isLit);
-        quickBtn.innerHTML = `${_labsIcon(isLit ? 'sparkles' : 'moonStar', 13)} <span>${isLit ? 'Lighting FX: ON' : 'Lighting FX: OFF'}</span>`;
+        quickBtn.setAttribute?.('aria-pressed', String(isLit));
+        quickBtn.innerHTML = `${_labsIcon(isLit ? 'sparkles' : 'moonStar', 13)} <span>Lighting</span>`;
       }
     }
   }
@@ -218,6 +224,7 @@ class LabsComponent {
     container.querySelectorAll('.labs-category-pill').forEach(pill => {
       const pillCat = pill.getAttribute('data-labs-category-pill');
       pill.classList.toggle('active', pillCat === this.activeCategory);
+      pill.setAttribute?.('aria-pressed', String(pillCat === this.activeCategory));
     });
 
     container.querySelectorAll('.labs-section-card').forEach(card => {
@@ -231,20 +238,35 @@ class LabsComponent {
         card.classList.add('labs-card-hidden');
       }
     });
+    this.syncPreviewVisibility();
+  }
+
+  _releasePackPreview() {
+    if (!this._heldPackShellId) return;
+    if (typeof window !== 'undefined') {
+      window.ghostShellApi?.triggerAction?.(this._heldPackShellId, 'Stand', { qaHold: false, endPackPreview: true });
+    }
+    this._heldPackShellId = null;
+  }
+
+  syncPreviewVisibility() {
+    const visible = (!this.app?.currentTab || this.app.currentTab === 'tab-labs') &&
+      (this.activeCategory === 'preview' || this.activeCategory === 'all');
+    if (visible) {
+      if (this._qaRafId === null) this._startQaLoop();
+    } else {
+      this._cleanupQaLoop();
+      this._releasePackPreview();
+      if (this.qaAutoRunning) this.stopQaAutoRun();
+    }
   }
 
   spawnLabItem(itemType) {
-    this._appendLog('tools', `Spawned test desktop item: ${itemType}.`);
-    if (typeof window !== 'undefined' && window.ghostShellApi) {
-      if (typeof window.ghostShellApi.spawnItem === 'function') {
-        window.ghostShellApi.spawnItem(itemType);
-      } else if (typeof window.ghostShellApi.notifyOverlay === 'function') {
-        window.ghostShellApi.notifyOverlay({ type: 'spawn-item', itemType });
-      }
-    }
-    if (this.app && this.app.settings && typeof this.app.settings.spawnDesktopItem === 'function') {
-      this.app.settings.spawnDesktopItem(itemType);
-    }
+    this._appendLog('tools', `Drop requested for ${itemType}.`);
+    if (this.app?.settings?.spawnDesktopItem) return this.app.settings.spawnDesktopItem(itemType);
+    const api = globalThis.window?.ghostShellApi;
+    if (api?.spawnItem) return api.spawnItem(itemType);
+    api?.notifyOverlay?.({ type: 'spawn-item', itemType });
   }
 
   /* ========================================================================
@@ -253,38 +275,37 @@ class LabsComponent {
 
   _renderPageHeaderAndNav(curModeData, isLightingOn) {
     const categories = [
-      { id: 'all', label: 'All' },
-      { id: 'telemetry', label: 'Internal State & Telemetry' },
-      { id: 'governor', label: 'Governor & Modalities' },
-      { id: 'spatial', label: 'Physics & Drops' },
-      { id: 'simulators', label: 'Simulators' },
-      { id: 'bench', label: 'Behavior Bench & Logs' }
+      { id: 'preview', icon: 'play', label: 'Preview' },
+      { id: 'bench', icon: 'commandLine', label: 'Actions' },
+      { id: 'simulators', icon: 'cpu', label: 'Simulators' },
+      { id: 'spatial', icon: 'wind', label: 'Physics' },
+      { id: 'governor', icon: 'gauge', label: 'Performance' },
+      { id: 'telemetry', icon: 'activity', label: 'Telemetry' }
     ];
 
     return `
       <div class="labs-header-row">
-        <div class="labs-header-titles">
-          <span class="labs-main-title">Labs</span>
-          <span class="labs-sub-caption">Inspect internal drives, Boltzmann action sampling, resource budgets, kinematic primitives, and live consciousness logs.</span>
-        </div>
+        <h1 class="labs-main-title">Labs</h1>
         <div class="labs-header-actions">
-          <button type="button" class="settings-quick-lighting-pill ${isLightingOn ? 'active' : 'off'}" id="btnLabsQuickLighting" title="Toggle Ambient Light &amp; Shadows">
-            ${_labsIcon(isLightingOn ? 'sparkles' : 'moonStar', 13)} <span>${isLightingOn ? 'Lighting FX: ON' : 'Lighting FX: OFF'}</span>
+          <button type="button" class="loom-launch" id="btnCreateShell" aria-haspopup="dialog">
+            ${_labsIcon('plus', 15)} Create shell
           </button>
-          <div class="power-tier-pill" style="color: ${curModeData.powerColor}; background: ${curModeData.powerColor}22;" id="labsPowerTier">
-            ${_labsIcon('zap', 12)} <span>${curModeData.power}</span>
-          </div>
-          <div class="dev-hud-chip ${this.showDevHud ? 'active' : ''}" id="toggleDevHud" title="Toggle Developer Telemetry HUD">
-            <span>Dev HUD</span>
-            <span class="dev-hud-dot"></span>
-          </div>
+          <button type="button" class="settings-quick-lighting-pill" aria-pressed="${isLightingOn}" id="btnLabsQuickLighting" title="Change lighting for all companions and clear individual overrides">
+            ${_labsIcon(isLightingOn ? 'sparkles' : 'moonStar', 13)} <span>Lighting</span>
+          </button>
+          <button type="button" title="Change performance profile" class="power-tier-pill" style="color: ${curModeData.powerColor}; background: ${curModeData.powerColor}22;" id="labsPowerTier">
+            ${_labsIcon('zap', 13)} <span>${curModeData.targetFps} fps</span>
+          </button>
+          <button type="button" aria-pressed="${this.showDevHud}" class="dev-hud-chip ${this.showDevHud ? 'active' : ''}" id="toggleDevHud" title="Show guides, sprite filenames and motion data in the preview">
+            <span class="dev-hud-dot"></span> Preview guides
+          </button>
         </div>
       </div>
 
-      <div class="labs-category-filter-bar" role="tablist" aria-label="Labs Sections">
+      <div class="labs-category-filter-bar" role="group" aria-label="Labs sections">
         ${categories.map(cat => `
           <button type="button" class="labs-category-pill ${this.activeCategory === cat.id ? 'active' : ''}" data-labs-category-pill="${cat.id}">
-            <span>${cat.label}</span>
+            ${_labsIcon(cat.icon, 15)} <span>${cat.label}</span>
           </button>
         `).join('')}
       </div>
@@ -297,19 +318,19 @@ class LabsComponent {
         <div class="section-head-row">
           <div class="section-head-titles">
             <span class="section-step-badge">SECTION 02 • GOVERNOR &amp; BUDGET</span>
-            <span class="section-head-title">Performance Governor &amp; Frame Budget</span>
+            <span class="section-head-title" title="Performance Governor &amp; Frame Budget">Performance</span>
           </div>
-          <span class="section-meta-pill">${curModeData.targetFps} FPS Target</span>
+          <span class="section-meta-pill">${this.activeMode} · ${curModeData.targetFps} fps</span>
         </div>
 
         <div class="perf-selector-box">
-          <div class="labs-section-label">Performance Profile</div>
+          <div class="labs-section-label">Power profile</div>
           <div class="mode-chips-row">
             ${Object.keys(this.modes).map(modeKey => {
               const m = this.modes[modeKey];
               const isSel = modeKey === this.activeMode;
               return `
-                <button type="button" class="mode-chip ${isSel ? 'active' : ''}" data-mode="${modeKey}">
+                <button type="button" class="mode-chip ${isSel ? 'active' : ''}" id="labsMode${modeKey}" aria-pressed="${isSel}" data-mode="${modeKey}">
                   <span class="mode-chip-title">${_labsIcon(m.icon || 'sparkles', 13)} ${modeKey}</span>
                   <span class="mode-chip-fps">${m.targetFps} FPS</span>
                 </button>
@@ -320,7 +341,7 @@ class LabsComponent {
 
         <div class="budget-gauge-card">
           <div class="budget-gauge-top">
-            <span class="budget-card-title">Frame Budget Utilization</span>
+            <span class="budget-card-title">Frame budget</span>
             <span class="budget-card-metric" id="budgetCardMetric">
               ${curModeData.overhead.toFixed(1)} ms / ${curModeData.frameBudget.toFixed(1)} ms (${utilization}%)
             </span>
@@ -329,7 +350,7 @@ class LabsComponent {
             <div class="budget-progress-bar" id="budgetProgressBar" style="width: ${utilization}%;"></div>
           </div>
           <div class="budget-gauge-footer">
-            <span class="budget-status-text">Status: Optimal</span>
+            <span class="budget-status-text">Estimated load</span>
             <span class="budget-cpu-text">+${curModeData.cpu.toFixed(1)}% CPU Overhead</span>
           </div>
         </div>
@@ -339,29 +360,43 @@ class LabsComponent {
     `;
   }
 
+  get permissionLabels() {
+    return {
+      IMPLICIT_USER_INTENT: 'On request',
+      UNASKED: 'Ask first',
+      SESSION_ONLY: 'This session',
+      GRANTED: 'Allow',
+      DENIED: 'Block'
+    };
+  }
+
   _renderSensoryModalitiesGovernorBlock() {
+    const permissionLabels = this.permissionLabels;
     const modalities = (this.sensoryRegistry && typeof this.sensoryRegistry.listModalities === 'function')
       ? this.sensoryRegistry.listModalities()
       : [];
     const shieldPaused = Boolean(this.permissionGate && this.permissionGate.privacyShieldPaused);
-
     return `
       <div class="sensory-governor-panel" id="sensoryGovernorPanel">
         <div class="sensory-governor-header">
           <div class="sensory-governor-titles">
-            <span class="labs-section-label">Sensory Modalities &amp; Priority Stack</span>
-            <span class="sensory-governor-sub">Single-column channel list — hover any row to adjust resource priority</span>
+            <span class="labs-section-label">Input channels</span>
+            <span class="sensory-governor-sub">Choose when each input is allowed. Hover or focus to set priority.</span>
           </div>
-          <button type="button" class="privacy-shutter-pill ${shieldPaused ? 'paused' : 'active'}" id="btnPrivacyShutter" title="Global Privacy Shutter">
+          <button type="button" class="privacy-shutter-pill ${shieldPaused ? 'paused' : 'active'}" id="btnPrivacyShutter" aria-pressed="${shieldPaused}" title="Pause or resume screen capture across all channels">
             ${_labsIcon(shieldPaused ? 'shieldOff' : 'shieldCheck', 14)}
-            <span>${shieldPaused ? 'Privacy Shutter: PAUSED' : 'Privacy Gate: READY'}</span>
+            <span>${shieldPaused ? 'Resume capture' : 'Pause capture'}</span>
           </button>
         </div>
 
+        <div role="status" id="labsPermissionStatus" hidden></div>
         <div class="modality-cards-grid single-col-stack">
           ${modalities.map((mod) => {
-            const isOn = Boolean(mod.enabled) && !shieldPaused;
-            const permLabel = String(mod.permission || 'UNASKED').replace(/_/g, ' ');
+            const paused = shieldPaused && mod.id !== 'attachment';
+            const blocked = mod.permission === 'DENIED';
+            const isOn = mod.enabled && !paused && !blocked;
+            const permissions = Object.keys(permissionLabels).filter(key =>
+              key !== 'IMPLICIT_USER_INTENT' || ['attachment', 'screenshot'].includes(mod.id));
             const estMs = mod.costProfile ? Number(mod.costProfile.estFrameMs || 0).toFixed(1) : '0.4';
             const estCpu = mod.costProfile ? Number(mod.costProfile.estCpuPct || 0).toFixed(1) : '0.3';
             return `
@@ -372,17 +407,21 @@ class LabsComponent {
                     <span class="modality-card-name">${mod.displayName}</span>
                   </div>
                   <div class="modality-card-controls">
-                    <button type="button" class="modality-perm-pill perm-${String(mod.permission || 'UNASKED').toLowerCase()}" data-modality-perm="${mod.id}" title="Click to cycle permission state">
-                      ${permLabel}
-                    </button>
-                    <input type="checkbox" class="styled-checkbox modality-toggle-chk" data-modality-toggle="${mod.id}" ${mod.enabled ? 'checked' : ''} aria-label="Toggle ${mod.displayName}" />
+                    <select id="labsPermission-${mod.id}" class="modality-perm-pill"
+                      data-modality-perm="${mod.id}" aria-label="${mod.displayName} access">
+                      ${permissions.map(key => `<option value="${key}" ${mod.permission === key ? 'selected' : ''}
+                        ${paused && ['GRANTED', 'SESSION_ONLY'].includes(key) ? 'disabled' : ''}>${permissionLabels[key]}</option>`).join('')}
+                    </select>
+                    <input type="checkbox" class="styled-checkbox modality-toggle-chk" id="labsChannel-${mod.id}"
+                      data-modality-toggle="${mod.id}" aria-label="Toggle ${mod.displayName}"
+                      ${isOn ? 'checked' : ''} ${paused || blocked ? 'disabled' : ''} />
                   </div>
                 </div>
                 <div class="modality-hover-meta">
-                  <span class="modality-meta-badge">Priority P${mod.priority}</span>
+                  <span class="modality-meta-badge">Priority ${mod.priority}</span>
                   <span class="modality-meta-badge quality-${String(mod.qualityLevel || 'FULL').toLowerCase()}">${mod.qualityLevel || 'FULL'}</span>
                   <span class="modality-meta-cost">+${estMs}ms · +${estCpu}% CPU</span>
-                  <input type="range" min="10" max="100" step="5" value="${mod.priority}" class="modality-priority-slider" data-modality-priority="${mod.id}" title="Adjust resource priority (${mod.priority})" />
+                  <input type="range" min="10" max="100" step="5" value="${mod.priority}" id="labsPriority-${mod.id}" class="modality-priority-slider" data-modality-priority="${mod.id}" aria-label="${mod.displayName} priority" title="Adjust resource priority (${mod.priority})" />
                 </div>
               </div>
             `;
@@ -406,15 +445,15 @@ class LabsComponent {
         <div class="telemetry-header-row">
           <div class="section-head-titles">
             <span class="section-step-badge">SECTION 01 • LIVE TELEMETRY &amp; INTERNAL DRIVES</span>
-            <span class="section-head-title">Internal Homeostatic State, Boltzmann Sampler &amp; Telemetry</span>
+            <span class="section-head-title">State and behavior</span>
           </div>
-          <span class="sync-status-badge">LIVE</span>
+          <span class="sync-status-badge" id="labsTelemetrySource">${this.engineTelemetry ? 'Engine' : 'Preview'}</span>
         </div>
 
         <div class="labs-subcard single-col-stack">
           <div class="settings-label-split">
-            <span class="labs-section-label">Internal Homeostatic Drives</span>
-            <span class="settings-label-meta">Adjust drives to observe action distribution shifts</span>
+            <span class="labs-section-label" title="Internal Homeostatic Drives">Drives</span>
+            <span class="settings-label-meta">Adjust to see how actions change.</span>
           </div>
           ${driveRows.map(dr => `
             <div class="labs-drive-row">
@@ -422,27 +461,27 @@ class LabsComponent {
                 <span class="labs-drive-name">${dr.label}</span>
                 <span class="labs-drive-val" id="labsDriveVal_${dr.key}">${Math.round(dr.val * 100)}%</span>
               </div>
-              <input type="range" class="styled-range" min="0" max="100" value="${Math.round(dr.val * 100)}" data-labs-drive="${dr.key}" />
+              <input type="range" class="styled-range" min="0" max="100" value="${Math.round(dr.val * 100)}" aria-label="${dr.label}" data-labs-drive="${dr.key}" />
             </div>
           `).join('')}
         </div>
 
         <div class="labs-subcard single-col-stack">
           <div class="settings-label-split">
-            <span class="labs-section-label">Boltzmann Action Policy Sampler</span>
-            <button type="button" class="ghost-pill-btn" id="btnSampleBoltzmann">Sample Next Action</button>
+            <span class="labs-section-label" title="Boltzmann Action Policy Sampler">Action probabilities</span>
+            <button type="button" class="ghost-pill-btn" id="btnSampleBoltzmann">${_labsIcon('sparkles', 14)} Sample action</button>
           </div>
           <div class="labs-drive-row">
             <div class="labs-drive-header">
-              <span>Exploration Softmax Temperature (τ)</span>
+              <span>Exploration temperature (τ)</span>
               <span class="labs-drive-val" id="labsTauVal">${this.boltzmannTau.toFixed(2)}</span>
             </div>
-            <input type="range" class="styled-range" id="labsBoltzmannTauSlider" min="15" max="150" step="5" value="${Math.round(this.boltzmannTau * 100)}" />
+            <input type="range" class="styled-range" aria-label="Exploration temperature" id="labsBoltzmannTauSlider" min="15" max="150" step="5" value="${Math.round(this.boltzmannTau * 100)}" />
           </div>
           <div class="boltzmann-bars-stack" id="boltzmannBarsStack">
             ${probs.map(p => `
               <div class="boltzmann-prob-row">
-                <span class="boltzmann-act-name">${p.action}</span>
+                <span class="boltzmann-act-name">${p.action.replace(/([a-z])([A-Z])/g, '$1 $2')}</span>
                 <div class="boltzmann-bar-track">
                   <div class="boltzmann-bar-fill" style="width: ${Math.round(p.prob * 100)}%;"></div>
                 </div>
@@ -458,20 +497,23 @@ class LabsComponent {
             <span class="stat-card-value" id="telemCoords">X: ${this.coords.x} | Y: ${this.coords.y}</span>
           </div>
           <div class="telemetry-stat-row">
-            <span class="stat-card-title">Contact Surface</span>
-            <span class="stat-card-value" id="telemSurface" style="color: #10B981;">${this.contactSurface}</span>
+            <span class="stat-card-title">Contact surface</span>
+            <span class="stat-card-value" id="telemSurface">${this.contactSurface}</span>
           </div>
           <div class="telemetry-stat-row">
-            <span class="stat-card-title">Active Behavior</span>
-            <span class="stat-card-value" id="telemBehavior" style="color: #F59E0B;">${this.activeBehavior}</span>
+            <span class="stat-card-title">Active behavior</span>
+            <span class="stat-card-value" id="telemBehavior">${this.activeBehavior}</span>
           </div>
           <div class="telemetry-stat-row">
-            <span class="stat-card-title">Physics Loop</span>
+            <span class="stat-card-title">Physics loop</span>
             <span class="stat-card-value" id="telemLoop">${this.physicsFps} Hz</span>
           </div>
         </div>
 
-        ${this._renderConsciousnessAndWorldTelemetryRow()}
+        <details class="panel-disclosure" id="labsEngineDetails">
+          <summary>Engine details ${_labsIcon('chevronRight', 16, 'disclosure-icon')}</summary>
+          ${this._renderConsciousnessAndWorldTelemetryRow()}
+        </details>
       </section>
     `;
   }
@@ -501,7 +543,7 @@ class LabsComponent {
         </div>
         <div class="telemetry-stat-row engine-pulse-card">
           <span class="stat-card-title">${_labsIcon('globe', 12)} World AI Director (<span id="telemWorldMetrics">Flow ${Math.round((worldSnap.flowStateScore || 0) * 100)}% • Excitement ${Math.round((worldSnap.excitement || 0) * 100)}%</span>)</span>
-          <span class="stat-card-value" id="telemWorldPhase" style="color: #38BDF8;">${worldSnap.phase}</span>
+          <span class="stat-card-value" id="telemWorldPhase">${worldSnap.phase}</span>
         </div>
       </div>
     `;
@@ -513,31 +555,31 @@ class LabsComponent {
         <div class="section-head-row">
           <div class="section-head-titles">
             <span class="section-step-badge">SECTION 03 • SPATIAL, LIGHTING &amp; FORAGING</span>
-            <span class="section-head-title">Physics Loop Frequency, Ambient Light &amp; Item Drops</span>
+            <span class="section-head-title">Movement and lighting</span>
           </div>
         </div>
 
         <div class="settings-highlight-toggle-card">
           <div class="settings-switch-row">
             <div class="settings-switch-info">
-              <span class="settings-switch-title">Ambient Light &amp; Contact Shadows</span>
-              <span class="settings-switch-sub">Toggle ambient shell aura, rim light, and floor contact shadow</span>
+              <span class="settings-switch-title">Ambient lighting</span>
+              <span class="settings-switch-sub">Show a soft glow and a shadow beneath the shell</span>
             </div>
-            <input type="checkbox" class="styled-checkbox" id="chkLabsLighting" ${isLightingOn ? 'checked' : ''} />
+            <input type="checkbox" class="styled-checkbox" aria-label="Ambient light and contact shadows" id="chkLabsLighting" ${isLightingOn ? 'checked' : ''} />
           </div>
         </div>
 
-        <div class="labs-subsection-label">SPATIAL MOVEMENT MODE</div>
+        <div class="labs-subsection-label">Movement</div>
         <div class="segmented-pills-row">
-          <button type="button" class="config-toggle-pill ${!this.isDocked ? 'active' : ''}" id="btnAutoPhysics">
-            AUTO PHYSICS
+          <button type="button" class="config-toggle-pill ${!this.isDocked ? 'active' : ''}" id="btnAutoPhysics" aria-pressed="${!this.isDocked}">
+            Free roaming
           </button>
-          <button type="button" class="config-toggle-pill ${this.isDocked ? 'active' : ''}" id="btnDockedPlace">
-            DOCKED IN PLACE
+          <button type="button" class="config-toggle-pill ${this.isDocked ? 'active' : ''}" id="btnDockedPlace" aria-pressed="${this.isDocked}">
+            Pinned
           </button>
         </div>
 
-        <div class="labs-subsection-label">PHYSICS LOOP REFRESH FREQUENCY</div>
+        <div class="labs-subsection-label">Physics refresh rate</div>
         <div class="freq-chips-row">
           ${[
             { fps: 24, sub: 'Clean' },
@@ -546,23 +588,23 @@ class LabsComponent {
             { fps: 90, sub: 'Turbo' },
             { fps: 120, sub: 'Ultra' }
           ].map(item => `
-            <button type="button" class="freq-chip ${this.physicsFps === item.fps ? 'active' : ''}" data-fps="${item.fps}">
+            <button type="button" id="labsFps${item.fps}" class="freq-chip ${this.modes[this.activeMode].targetFps === item.fps ? 'active' : ''}" aria-pressed="${this.modes[this.activeMode].targetFps === item.fps}" data-fps="${item.fps}">
               <span class="freq-val">${item.fps}Hz</span>
               <span class="freq-sub">${item.sub}</span>
             </button>
           `).join('')}
         </div>
 
-        <div class="labs-subsection-label">QUICK FORAGING ITEM DROP TEST</div>
+        <div class="labs-subsection-label">Test item drops</div>
         <div class="settings-segmented-row">
           <button type="button" class="settings-item-drop-btn" id="btnLabsSpawnCoin" data-labs-spawn-item="coin">
-            ${_labsIcon('coin', 14)} <span>Test Coin Drop</span>
+            ${_labsIcon('coin', 14)} <span>Coin</span>
           </button>
           <button type="button" class="settings-item-drop-btn" id="btnLabsSpawnMeat" data-labs-spawn-item="meat">
-            ${_labsIcon('meat', 14)} <span>Test Meat Drop</span>
+            ${_labsIcon('meat', 14)} <span>Meat</span>
           </button>
           <button type="button" class="settings-item-drop-btn" id="btnLabsSpawnFood" data-labs-spawn-item="food">
-            ${_labsIcon('snack', 14)} <span>Test Treat Drop</span>
+            ${_labsIcon('snack', 14)} <span>Treat</span>
           </button>
         </div>
       </section>
@@ -575,66 +617,62 @@ class LabsComponent {
         <div class="section-head-row">
           <div class="section-head-titles">
             <span class="section-step-badge">SECTION 04 • COGNITIVE SIMULATORS</span>
-            <span class="section-head-title">One-Shot Speech Stream &amp; Tool Call Simulators</span>
+            <span class="section-head-title">Test a response</span>
           </div>
         </div>
 
+        <p class="labs-description">Stream a sample reply here or send a test action to your desktop companion.</p>
         <div class="sim-buttons-row">
-          <button type="button" class="sim-action-btn primary" id="btnSimulateStream">
-            Stream Talk to Shell
+          <button type="button" class="sim-action-btn primary" id="btnSimulateStream" ${this.isStreaming ? 'disabled' : ''}>
+            ${_labsIcon('waveform', 18)} Preview speech
           </button>
           <button type="button" class="sim-action-btn secondary" id="btnSimulateTool">
-            Simulate Tool Call
+            ${_labsIcon('commandLine', 18)} Send test action
           </button>
         </div>
 
-        <div class="sim-output-box" id="simOutputBox" style="display: ${this.streamOutput || this.toolOutput ? 'flex' : 'none'};">
-          <div class="sim-output-header">SIMULATION OUTPUT</div>
-          <div class="sim-output-stream" id="simStreamText" style="display: ${this.streamOutput ? 'block' : 'none'};">
-            Speech Stream: "${this.streamOutput || ''}"
-          </div>
-          <div class="sim-output-tool" id="simToolText" style="display: ${this.toolOutput ? 'block' : 'none'};">
-            Tool Result: ${this.toolOutput || ''}
-          </div>
+        <div class="sim-output-box" id="simOutputBox" ${this.streamOutput || this.toolOutput ? '' : 'hidden'}>
+          <div class="sim-output-header">Simulation output</div>
+          <div class="sim-output-stream" id="simStreamText" role="status" ${this.streamOutput ? '' : 'hidden'}>${this.streamOutput || ''}</div>
+          <div class="sim-output-tool" id="simToolText" role="status" ${this.toolOutput ? '' : 'hidden'}>${this.toolOutput || ''}</div>
         </div>
       </section>
     `;
   }
 
   _renderBehaviorBenchSection() {
-    const visibleLogs = this.logFilter === 'all'
-      ? this.eventLog
-      : this.eventLog.filter(entry => entry.type === this.logFilter);
-
     return `
       <section class="labs-section-card behavior-test-bench single-col-card" data-labs-category="bench">
         <div class="section-head-row">
           <div class="test-bench-header">
             <span class="section-step-badge">SECTION 05 • KINEMATIC SEQUENCES &amp; LOGS</span>
-            <span class="test-bench-title">XML Behavior Test Bench</span>
-            <span class="test-bench-subtitle">Tap any behavior primitive below to trigger live kinematics on your active shell</span>
+            <span class="test-bench-title">Run an action</span>
+            <span class="test-bench-subtitle">Choose a move for your active companion.</span>
           </div>
-          <input
-            type="text"
-            class="settings-text-input labs-search-input"
+          <label class="labs-qa-search">
+            ${_labsIcon('search', 14)}
+            <input type="search" aria-keyshortcuts="Control+f Meta+f"
             id="labsBehaviorSearchInput"
-            value="${this.behaviorSearchQuery || ''}"
-            placeholder="Filter behaviors (e.g. Climb, Sit, Split)..."
-          />
+            aria-label="Find an action" value="${this.behaviorSearchQuery.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"
+            placeholder="Search actions" />
+          </label>
         </div>
 
-        ${this._renderBehaviorCategory('Locomotion', this.locomotion)}
+        <div class="panel-empty" id="labsNoActions" role="status" hidden>No matching actions.</div>
+        <div class="action-groups">
+        ${this._renderBehaviorCategory('Locomotion', this.locomotion, true)}
         ${this._renderBehaviorCategory('Rest & Lounging', this.resting)}
-        ${this._renderBehaviorCategory('Acrobatics & Climbs', this.acrobatics)}
+        ${this._renderBehaviorCategory('Acrobatics & Climbs', this.acrobatics, true)}
         ${this._renderBehaviorCategory('Items & Interactions', this.interactive)}
-        ${this._renderBehaviorCategory('Composed Sequences', this.composed)}
+        ${this._renderBehaviorCategory('Sequences', this.composed)}
+        </div>
 
         <div class="labs-subcard single-col-stack" id="labsLiveEventLog">
           <div class="settings-label-split">
-            <span class="labs-section-label">Live Event &amp; Consciousness Log</span>
+            <span class="labs-section-label">Event log</span>
             <div class="labs-log-filter-pills">
               ${['all', 'kinematics', 'drives', 'tools'].map(f => `
-                <button type="button" class="ghost-pill-btn ${this.logFilter === f ? 'active' : ''}" data-labs-log-filter="${f}">
+                <button type="button" class="ghost-pill-btn ${this.logFilter === f ? 'active' : ''}" aria-pressed="${this.logFilter === f}" data-labs-log-filter="${f}">
                   ${f.charAt(0).toUpperCase() + f.slice(1)}
                 </button>
               `).join('')}
@@ -642,43 +680,68 @@ class LabsComponent {
             </div>
           </div>
           <div class="labs-event-log-rows">
-            ${visibleLogs.length === 0 ? `<div class="labs-log-empty">No events recorded for this filter.</div>` : visibleLogs.map(entry => `
-              <div class="labs-log-row">
-                <span class="labs-log-time">${entry.time}</span>
-                <span class="labs-log-tag tag-${entry.type}">${entry.type}</span>
-                <span class="labs-log-msg">${entry.text}</span>
-              </div>
-            `).join('')}
+            ${this._renderLogRows()}
           </div>
         </div>
       </section>
     `;
   }
 
-  _renderBehaviorCategory(title, actions) {
-    const q = (this.behaviorSearchQuery || '').trim().toLowerCase();
-    const visibleActions = q
-      ? actions.filter(a => a.toLowerCase().includes(q))
-      : actions;
+  _renderLogRows() {
+    const visibleLogs = this.logFilter === 'all'
+      ? this.eventLog
+      : this.eventLog.filter(entry => entry.type === this.logFilter);
 
+    return visibleLogs.length === 0 ? `<div class="labs-log-empty">${this.logFilter === 'all' ? 'Run an action to see it here.' : 'No events for this filter.'}</div>` : visibleLogs.map(entry => `
+              <div class="labs-log-row">
+                <span class="labs-log-time">${entry.time}</span>
+                <span class="labs-log-tag tag-${entry.type}">${entry.type}</span>
+                <span class="labs-log-msg">${String(entry.text).replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</span>
+              </div>
+            `).join('');
+  }
+
+  _updateLogRows() {
+    const rows = this.container?.querySelector?.('.labs-event-log-rows');
+    if (rows) rows.innerHTML = this._renderLogRows();
+  }
+
+  _renderStripToggle(label, count) {
+    return `<button type="button" class="panel-strip-toggle">
+      ${_labsIcon('chevronRight', 14, 'strip-chevron')}
+      <span class="strip-label">${label}</span>
+      <span class="panel-strip-count">${count}</span>
+    </button>`;
+  }
+
+  _renderBehaviorCategory(title, actions, open = false) {
+    const key = title.toLowerCase().replace(/[^a-z]+/g, '-');
     return `
-      <div class="behavior-category-block" data-behavior-group="${title}">
-        <div class="settings-label-split">
-          <span class="behavior-category-title">${title}</span>
-          <span class="settings-label-meta">${visibleActions.length} actions</span>
-        </div>
-        <div class="behavior-chips-wrap">
-          ${visibleActions.map(action => `
-            <div class="behavior-action-chip ${action === this.activeBehavior ? 'active' : ''}" data-action="${action}">
-              ${action}
-            </div>
+      <div class="behavior-category-block" data-behavior-group="${title}"
+        data-strip="actions-${key}" data-label="${title}" ${open ? '' : 'data-closed'}>
+        ${this._renderStripToggle(title, actions.length)}
+        <div class="behavior-chips-wrap panel-strip-list">
+          ${actions.map(action => `
+            <button type="button" class="behavior-action-chip ${action === this.activeBehavior ? 'active' : ''}" data-action="${action}" aria-pressed="${action === this.activeBehavior}">
+              ${action.replace(/([a-z])([A-Z])/g, '$1 $2')}
+            </button>
           `).join('')}
         </div>
       </div>
     `;
   }
 
+  onTabActivated() {
+    if (this._needsRender || !this.container?.firstElementChild) this.render();
+    else this.syncPreviewVisibility();
+  }
+
   render() {
+    if (this.container?.closest?.('.tab-pane:not(.active)')) {
+      this._needsRender = true;
+      return;
+    }
+    this._needsRender = false;
     if (!this.container) return;
 
     const curModeData = this.modes[this.activeMode] || this.modes.Balanced;
@@ -687,6 +750,9 @@ class LabsComponent {
     this.lightingEnabled = isLightingOn;
 
     const prevScrollTop = this.container.scrollTop || 0;
+    const focused = typeof document !== 'undefined' && document.activeElement;
+    const focusId = focused && this.container.contains?.(focused) ? focused.id : '';
+    const showEngine = this.container.querySelector?.('#labsEngineDetails')?.open;
 
     this.container.innerHTML = `
       <div class="labs-scroll-stack">
@@ -700,10 +766,12 @@ class LabsComponent {
       </div>
     `;
 
+    if (showEngine) this.container.querySelector('#labsEngineDetails').open = true;
+    globalThis.bindPanelControls?.(this.container);
     this._bindEvents();
-    if (this.activeCategory !== 'all') {
-      this.setCategoryFilter(this.activeCategory);
-    }
+    this.setCategoryFilter(this.activeCategory);
+    if (this.behaviorSearchQuery) this._filterBehaviorChipsDom(this.behaviorSearchQuery);
+    if (focusId) this.container.querySelector('#' + focusId)?.focus?.({ preventScroll: true });
     if (prevScrollTop > 0) {
       this.container.scrollTop = prevScrollTop;
     }
@@ -713,10 +781,21 @@ class LabsComponent {
     this.behaviorSearchQuery = query || '';
     if (!this.container || typeof this.container.querySelectorAll !== 'function') return;
     const q = this.behaviorSearchQuery.trim().toLowerCase();
-    this.container.querySelectorAll('.behavior-action-chip[data-action]').forEach(chip => {
-      const act = (chip.getAttribute('data-action') || '').toLowerCase();
-      chip.style.display = (!q || act.includes(q)) ? '' : 'none';
+    const words = q.split(/\s+/);
+    let total = 0;
+    this.container.querySelectorAll('[data-behavior-group]').forEach(group => {
+      let count = 0;
+      group.querySelectorAll('[data-action]').forEach(chip => {
+        const text = (group.dataset.behaviorGroup + ' ' + chip.dataset.action).toLowerCase();
+        chip.hidden = !words.every(word => text.includes(word));
+        if (!chip.hidden) count++;
+      });
+      group.hidden = !count;
+      group.filterStrip?.(q, count);
+      total += count;
     });
+    const empty = this.container.querySelector?.('#labsNoActions');
+    if (empty) empty.hidden = total > 0;
   }
 
   _refreshBoltzmannDom() {
@@ -724,15 +803,11 @@ class LabsComponent {
     const stack = this.container.querySelector('#boltzmannBarsStack');
     if (!stack) return;
     const probs = this._computeBoltzmannProbabilities();
-    stack.innerHTML = probs.map(p => `
-      <div class="boltzmann-prob-row">
-        <span class="boltzmann-act-name">${p.action}</span>
-        <div class="boltzmann-bar-track">
-          <div class="boltzmann-bar-fill" style="width: ${Math.round(p.prob * 100)}%;"></div>
-        </div>
-        <span class="boltzmann-act-pct">${Math.round(p.prob * 100)}%</span>
-      </div>
-    `).join('');
+    stack.querySelectorAll('.boltzmann-prob-row').forEach((row, index) => {
+      const value = Math.round(probs[index].prob * 100) + '%';
+      row.querySelector('.boltzmann-bar-fill').style.width = value;
+      row.querySelector('.boltzmann-act-pct').textContent = value;
+    });
   }
 
   _bindEvents() {
@@ -749,10 +824,15 @@ class LabsComponent {
         : null;
     };
 
+    byId('btnCreateShell')?.addEventListener('click', () => {
+      this.creator ||= new ShellCreator(this.app);
+      this.creator.open();
+    });
     this.container.querySelectorAll('[data-labs-category-pill]').forEach(pill => {
       pill.addEventListener('click', () => {
         const cat = pill.getAttribute('data-labs-category-pill');
         this.setCategoryFilter(cat);
+        this.container?.closest?.('#viewportStack')?.scrollTo({ top: 0 });
       });
     });
 
@@ -797,7 +877,6 @@ class LabsComponent {
         }
         this._appendLog('kinematics', `Boltzmann sampled ${chosen.action} (p=${chosen.prob.toFixed(2)}, τ=${this.boltzmannTau.toFixed(2)}).`);
         this.triggerBehaviorAction(chosen.action);
-        this.render();
       });
     }
 
@@ -805,7 +884,11 @@ class LabsComponent {
     this.container.querySelectorAll('[data-labs-log-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
         this.logFilter = btn.getAttribute('data-labs-log-filter') || 'all';
-        this.render();
+        this.container.querySelectorAll('[data-labs-log-filter]').forEach(item => {
+          item.classList.toggle('active', item === btn);
+          item.setAttribute('aria-pressed', String(item === btn));
+        });
+        this._updateLogRows();
       });
     });
 
@@ -813,7 +896,7 @@ class LabsComponent {
     if (btnClearLog) {
       btnClearLog.addEventListener('click', () => {
         this.eventLog = [];
-        this.render();
+        this._updateLogRows();
       });
     }
 
@@ -822,7 +905,6 @@ class LabsComponent {
       btnQuickLight.addEventListener('click', () => {
         const next = !this._isLightingActive();
         this.setLightingEnabled(next, true);
-        this.render();
       });
     }
 
@@ -830,7 +912,6 @@ class LabsComponent {
     if (chkLabsLighting) {
       chkLabsLighting.addEventListener('change', (e) => {
         this.setLightingEnabled(Boolean(e.target.checked), true);
-        this.render();
       });
     }
 
@@ -856,14 +937,16 @@ class LabsComponent {
       });
     });
 
-    this.container.querySelectorAll('[data-modality-perm]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const modId = btn.getAttribute('data-modality-perm');
-        this.cycleModalityPermission(modId);
+    this.container.querySelectorAll('[data-modality-perm]').forEach(select => {
+      select.addEventListener('change', () => {
+        this.setModalityPermission(select.dataset.modalityPerm, select.value);
       });
     });
 
     this.container.querySelectorAll('[data-modality-priority]').forEach(slider => {
+      slider.addEventListener('input', () => {
+        slider.parentElement.querySelector('.modality-meta-badge').textContent = 'Priority ' + slider.value;
+      });
       slider.addEventListener('change', (e) => {
         const modId = slider.getAttribute('data-modality-priority');
         const prio = parseInt(e.target.value, 10);
@@ -876,25 +959,12 @@ class LabsComponent {
       hudBtn.addEventListener('click', () => {
         this.showDevHud = !this.showDevHud;
         hudBtn.classList.toggle('active', this.showDevHud);
+        hudBtn.setAttribute('aria-pressed', String(this.showDevHud));
       });
     }
 
-    const btnAuto = byId('btnAutoPhysics');
-    const btnDock = byId('btnDockedPlace');
-    if (btnAuto && btnDock) {
-      btnAuto.addEventListener('click', () => {
-        this.isDocked = false;
-        btnAuto.classList.add('active');
-        btnDock.classList.remove('active');
-        this._notifyCompanionAction('pin', false);
-      });
-      btnDock.addEventListener('click', () => {
-        this.isDocked = true;
-        btnDock.classList.add('active');
-        btnAuto.classList.remove('active');
-        this._notifyCompanionAction('pin', true);
-      });
-    }
+    byId('btnAutoPhysics')?.addEventListener('click', () => this.app.settings.setDocked(false));
+    byId('btnDockedPlace')?.addEventListener('click', () => this.app.settings.setDocked(true));
 
     this.container.querySelectorAll('.freq-chip[data-fps]').forEach(chip => {
       chip.addEventListener('click', () => {
@@ -915,6 +985,10 @@ class LabsComponent {
       btnStream.addEventListener('click', () => this.simulateStreamingSpeech());
     }
 
+    byId('labsPowerTier')?.addEventListener('click', () => {
+      this.container.querySelector('[data-labs-category-pill="governor"]')?.click();
+    });
+
     const btnTool = byId('btnSimulateTool');
     if (btnTool) {
       btnTool.addEventListener('click', () => this.simulateToolCall());
@@ -927,6 +1001,13 @@ class LabsComponent {
       });
     }
 
+    searchInput?.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !searchInput.value) return;
+      event.preventDefault();
+      searchInput.value = '';
+      this._filterBehaviorChipsDom('');
+    });
+
     this.container.querySelectorAll('.behavior-action-chip[data-action]').forEach(chip => {
       chip.addEventListener('click', () => {
         const action = chip.getAttribute('data-action');
@@ -935,90 +1016,105 @@ class LabsComponent {
     });
   }
 
-  setMode(modeKey) {
-    if (!this.modes[modeKey]) return;
-    this.activeMode = modeKey;
-    const modeData = this.modes[modeKey];
-    this.physicsFps = modeData.targetFps;
-    this._appendLog('tools', `Governor profile switched to ${modeKey} (${modeData.targetFps} FPS).`);
-    if (this.resourceGovernor && typeof this.resourceGovernor.applyProfile === 'function') {
-      this.resourceGovernor.applyProfile(modeKey.toUpperCase());
+  // Apply saved preferences without writing them back on startup. Live telemetry
+  // may report a different tick rate, so only the target drives the selector.
+  syncMotionPreferences({ fps, is_docked }) {
+    if (is_docked !== undefined) this.isDocked = Boolean(is_docked);
+    const mode = Object.keys(this.modes).find(key => this.modes[key].targetFps === Number(fps));
+    if (mode) {
+      this.activeMode = mode;
+      this.physicsFps = Number(fps);
+      this.resourceGovernor?.applyProfile?.(mode.toUpperCase());
     }
     if (this.container) this.render();
+  }
 
-    if (typeof window !== 'undefined' && window.ghostShellApi) {
-      if (typeof window.ghostShellApi.saveSettings === 'function') {
-        window.ghostShellApi.saveSettings({ fps: modeData.targetFps, governor_profile: modeKey.toUpperCase() });
-      }
-      if (typeof window.ghostShellApi.notifyOverlay === 'function') {
-        window.ghostShellApi.notifyOverlay({
-          type: 'governor-profile-updated',
-          profileId: modeKey.toUpperCase()
-        });
-        window.ghostShellApi.notifyOverlay({
-          type: 'settings-updated',
-          settings: { fps: modeData.targetFps }
-        });
-      }
-    }
+  setMode(modeKey) {
+    if (this.modes[modeKey]) this.setPhysicsFps(this.modes[modeKey].targetFps);
   }
 
   setPhysicsFps(fps) {
-    this.physicsFps = fps;
-    if (fps <= 24) this.activeMode = 'Clean';
-    else if (fps <= 30) this.activeMode = 'Eco';
-    else if (fps <= 60) this.activeMode = 'Balanced';
-    else if (fps <= 90) this.activeMode = 'Turbo';
-    else this.activeMode = 'Ultra';
-    if (this.resourceGovernor && typeof this.resourceGovernor.applyProfile === 'function') {
-      this.resourceGovernor.applyProfile(this.activeMode.toUpperCase());
+    this.syncMotionPreferences({ fps });
+    const profileId = this.activeMode.toUpperCase();
+    const update = { fps, governor_profile: profileId };
+    this._appendLog('tools', `Governor profile switched to ${this.activeMode} (${fps} FPS).`);
+    const settings = this.app?.settings;
+    if (settings?.settings) {
+      Object.assign(settings.settings, update);
+      settings.render();
     }
-    if (this.container) this.render();
-
     if (typeof window !== 'undefined' && window.ghostShellApi) {
-      if (typeof window.ghostShellApi.saveSettings === 'function') {
-        window.ghostShellApi.saveSettings({ fps, governor_profile: this.activeMode.toUpperCase() });
-      }
-      if (typeof window.ghostShellApi.notifyOverlay === 'function') {
-        window.ghostShellApi.notifyOverlay({
-          type: 'settings-updated',
-          settings: { fps }
-        });
-      }
+      window.ghostShellApi.saveSettings?.(update);
+      window.ghostShellApi.notifyOverlay?.({ type: 'governor-profile-updated', profileId });
+      window.ghostShellApi.notifyOverlay?.({ type: 'settings-updated', settings: update });
     }
   }
 
-  setPrivacyShield(paused) {
+  async setPrivacyShield(paused) {
     const next = Boolean(paused);
-    this._appendLog('tools', next ? 'Privacy Shutter engaged — perception paused.' : 'Privacy Gate ready.');
-    if (this.permissionGate && typeof this.permissionGate.setPrivacyShield === 'function') {
-      this.permissionGate.setPrivacyShield(next);
-    }
-    if (typeof window !== 'undefined' && window.ghostShellApi) {
-      if (typeof window.ghostShellApi.setPrivacyShield === 'function') {
-        window.ghostShellApi.setPrivacyShield(next);
+    const api = globalThis.window?.ghostShellApi;
+    if (api?.setPrivacyShield) {
+      let result;
+      try {
+        result = await api.setPrivacyShield(next);
+      } catch {
+        result = null;
       }
-      if (typeof window.ghostShellApi.notifyOverlay === 'function') {
-        window.ghostShellApi.notifyOverlay({ type: 'privacy-shield-updated', paused: next });
+      if (!result?.success) {
+        this._showAccessError('Could not change capture settings. Try again.');
+        return;
       }
     }
+    this._appendLog('tools', next ? 'Screen capture paused.' : 'Screen capture resumed.');
+    this.permissionGate?.setPrivacyShield(next);
+    api?.notifyOverlay?.({ type: 'privacy-shield-updated', paused: next });
+    this.app?.settings?.syncCaptureControls?.();
     if (this.container) this.render();
   }
 
-  setModalityEnabled(modalityId, enabled) {
-    const isOn = Boolean(enabled);
-    if (this.resourceGovernor && typeof this.resourceGovernor.setChannelEnabled === 'function') {
-      this.resourceGovernor.setChannelEnabled(modalityId, isOn);
+  _showAccessError(message) {
+    this._appendLog('tools', message);
+    if (this.container) this.render();
+    this.app?.settings?.syncCaptureControls?.(message);
+    const status = this.container?.querySelector?.('#labsPermissionStatus');
+    if (status) {
+      status.hidden = false;
+      status.textContent = message;
     }
-    if (isOn && this.permissionGate && typeof this.permissionGate.getPermission === 'function') {
-      const curPerm = this.permissionGate.getPermission(modalityId);
-      if (curPerm === 'UNASKED' || curPerm === 'IMPLICIT_USER_INTENT') {
-        this.permissionGate.setPermission(modalityId, 'SESSION_ONLY');
-        if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.setModalityPermission === 'function') {
-          window.ghostShellApi.setModalityPermission(modalityId, 'SESSION_ONLY');
-        }
+  }
+
+  async _requestPermission(modalityId, state) {
+    const api = globalThis.window?.ghostShellApi;
+    if (api?.setModalityPermission) {
+      let result;
+      try {
+        result = await api.setModalityPermission(modalityId, state);
+      } catch {
+        result = { success: false };
+      }
+      if (!result?.success) {
+        this._showAccessError(result?.error || 'Access unchanged. Please try again.');
+        return false;
       }
     }
+    this.permissionGate.setPermission(modalityId, state);
+    this.app?.settings?.syncCaptureControls?.();
+    return true;
+  }
+
+  async setModalityEnabled(modalityId, enabled) {
+    const isOn = Boolean(enabled);
+    if (isOn && this.permissionGate) {
+      const curPerm = this.permissionGate.getPermission(modalityId);
+      if (curPerm === 'DENIED') {
+        this._appendLog('tools', 'Change this channel’s permission before enabling it.');
+        if (this.container) this.render();
+        return;
+      }
+      if ((curPerm === 'UNASKED' || curPerm === 'IMPLICIT_USER_INTENT') &&
+          !await this._requestPermission(modalityId, 'SESSION_ONLY')) return;
+    }
+    this.resourceGovernor?.setChannelEnabled(modalityId, isOn);
     if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.notifyOverlay === 'function') {
       window.ghostShellApi.notifyOverlay({
         type: 'governor-channel-updated',
@@ -1029,18 +1125,11 @@ class LabsComponent {
     if (this.container) this.render();
   }
 
-  cycleModalityPermission(modalityId) {
-    if (!this.permissionGate) return;
-    const order = ['UNASKED', 'SESSION_ONLY', 'GRANTED', 'DENIED'];
-    const cur = this.permissionGate.getPermission(modalityId);
-    const idx = order.indexOf(cur);
-    const nextState = order[(idx + 1) % order.length];
-    this.permissionGate.setPermission(modalityId, nextState);
+  async setModalityPermission(modalityId, nextState) {
+    if (!this.permissionGate || nextState === this.permissionGate.getPermission(modalityId)) return;
+    if (!await this._requestPermission(modalityId, nextState)) return;
 
     if (typeof window !== 'undefined' && window.ghostShellApi) {
-      if (typeof window.ghostShellApi.setModalityPermission === 'function') {
-        window.ghostShellApi.setModalityPermission(modalityId, nextState);
-      }
       if (typeof window.ghostShellApi.notifyOverlay === 'function') {
         window.ghostShellApi.notifyOverlay({
           type: 'sensory-permission-updated',
@@ -1071,6 +1160,8 @@ class LabsComponent {
     if (!telemetry) return;
     this.engineTelemetry = telemetry;
     if (typeof document !== 'undefined') {
+      const source = document.getElementById('labsTelemetrySource');
+      if (source && source.textContent !== 'Engine') source.textContent = 'Engine';
       const hbEl = document.getElementById('telemHeartbeatStrata');
       if (hbEl && telemetry.heartbeat && telemetry.heartbeat.strata && telemetry.heartbeat.strata.KINEMATICS) {
         hbEl.textContent = `${telemetry.heartbeat.strata.KINEMATICS.effectiveHz}Hz • 4Hz • 1Hz • 0.2Hz`;
@@ -1097,29 +1188,27 @@ class LabsComponent {
 
   simulateStreamingSpeech() {
     if (this.isStreaming) return;
-    this.isStreaming = true;
-    this._appendLog('tools', 'Dispatched streaming speech stimulus to active shell.');
-
-    const streamBox = (typeof document !== 'undefined') ? document.getElementById('simStreamText') : null;
-    const outBox = (typeof document !== 'undefined') ? document.getElementById('simOutputBox') : null;
-    if (outBox) outBox.style.display = 'flex';
-    if (streamBox) streamBox.style.display = 'block';
-
-    const fullMessage = `Streaming tokens from Gemini: Ready and focused! Let's build something extraordinary today.`;
-    const words = fullMessage.split(' ');
-    let currentIdx = 0;
-    this.streamOutput = '';
-
-    const interval = setInterval(() => {
-      if (currentIdx < words.length) {
-        this.streamOutput += (currentIdx > 0 ? ' ' : '') + words[currentIdx];
-        if (streamBox) streamBox.textContent = `Speech Stream: "${this.streamOutput}"`;
-        currentIdx++;
-      } else {
-        clearInterval(interval);
-        this.isStreaming = false;
+    const words = 'Ready when you are. What should we work on first?'.split(' ');
+    const instant = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let count = instant ? words.length : 1;
+    const tick = () => {
+      this.streamOutput = words.slice(0, count).join(' ');
+      this.isStreaming = count < words.length;
+      const button = this.container?.querySelector?.('#btnSimulateStream');
+      const output = this.container?.querySelector?.('#simStreamText');
+      if (button && output) {
+        button.disabled = this.isStreaming;
+        this.container.querySelector('#simOutputBox').hidden = output.hidden = false;
+        output.setAttribute('aria-busy', String(this.isStreaming));
+        output.textContent = this.streamOutput;
       }
-    }, 55);
+      if (this.isStreaming) {
+        count++;
+        this.streamTimeout = setTimeout(tick, 95);
+      }
+    };
+    tick();
+    this._appendLog('tools', 'Previewed a sample reply.');
 
     if (this.app && this.app.stage && typeof this.app.stage.triggerJump === 'function') {
       this.app.stage.triggerJump();
@@ -1128,37 +1217,28 @@ class LabsComponent {
 
   simulateToolCall() {
     const testCases = [
-      { tool: 'change_pose', param: 'Jumping', action: 'jump', notice: 'Kinematic leap triggered' },
-      { tool: 'say_dialogue', param: 'Ready when you are!', action: 'cheer', notice: 'Speech bubble updated' },
-      { tool: 'recenter', param: 'center', action: 'center', notice: 'Position aligned to display origin' },
-      { tool: 'change_pose', param: 'SitAndDangleLegs', action: 'sit', notice: 'Resting kinematics active' }
+      { tool: 'change_pose', param: 'Jumping', label: 'Jump' },
+      { tool: 'say_dialogue', param: 'Ready when you are!', label: 'Cheer' },
+      { tool: 'recenter', param: 'center', label: 'Return to center' },
+      { tool: 'change_pose', param: 'SitAndDangleLegs', label: 'Sit and dangle legs' }
     ];
 
     const currentCase = testCases[this.toolCycleIndex % testCases.length];
     this.toolCycleIndex++;
 
-    const latencyMs = Math.round(12 + Math.random() * 8);
-    this.toolOutput = `[PASSED in ${latencyMs}ms] ${currentCase.tool} ➔ ${currentCase.notice}`;
-    this._appendLog('tools', this.toolOutput);
+    this.toolOutput = `${currentCase.tool} · ${currentCase.label}`;
+    this._appendLog('tools', 'Simulated ' + this.toolOutput);
 
-    const outBox = (typeof document !== 'undefined') ? document.getElementById('simOutputBox') : null;
-    const toolBox = (typeof document !== 'undefined') ? document.getElementById('simToolText') : null;
-    if (outBox) outBox.style.display = 'flex';
-    if (toolBox) {
-      toolBox.style.display = 'block';
-      toolBox.textContent = `Tool Result: ${this.toolOutput}`;
+    const output = this.container?.querySelector?.('#simToolText');
+    if (output) {
+      this.container.querySelector('#simOutputBox').hidden = output.hidden = false;
+      output.textContent = this.toolOutput;
     }
 
     if (currentCase.tool === 'say_dialogue') {
       const bubble = (typeof document !== 'undefined') ? document.getElementById('stageDialogueBubble') : null;
       if (bubble) bubble.textContent = currentCase.param;
-      this.triggerBehaviorAction('ThrowIe');
-      if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.triggerAction === 'function') {
-        const curShell = this.app ? this.app.getCurrentShell() : { id: 'luffy_shimeji' };
-        window.ghostShellApi.triggerAction(curShell.id, 'cheer');
-      }
-    } else if (currentCase.tool === 'recenter') {
-      this.triggerBehaviorAction('center');
+      this.triggerBehaviorAction('cheer');
     } else {
       this.triggerBehaviorAction(currentCase.param);
     }
@@ -1166,7 +1246,7 @@ class LabsComponent {
 
   triggerBehaviorAction(actionName) {
     this.activeBehavior = actionName;
-    this._appendLog('kinematics', `Triggered XML behavior primitive: ${actionName}.`);
+    this._appendLog('kinematics', `Requested ${actionName.replace(/([a-z])([A-Z])/g, '$1 $2')}.`);
 
     const schema = (typeof ShimejiActionSchema !== 'undefined')
       ? ShimejiActionSchema
@@ -1196,7 +1276,10 @@ class LabsComponent {
 
     if (this.container && typeof this.container.querySelectorAll === 'function') {
       this.container.querySelectorAll('.behavior-action-chip').forEach(chip => {
-        chip.classList.toggle('active', chip.getAttribute('data-action') === actionName);
+        const current = chip.getAttribute('data-action') === actionName;
+        chip.classList.toggle('active', current);
+        chip.setAttribute?.('aria-pressed', String(current));
+        if (current) globalThis.revealStripItem?.(chip);
       });
     }
 
@@ -1255,6 +1338,11 @@ class LabsComponent {
     if (typeof resolvePhysicalCharDir !== 'undefined') {
       return {
         resolvePhysicalCharDir,
+        getShellAssetBasePath: typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : null,
+        resolvePackClip: typeof resolvePackClip === 'function' ? resolvePackClip : null,
+        packArtwork: typeof packArtwork === 'function' ? packArtwork : null,
+        getPackActionNames: typeof getPackActionNames === 'function' ? getPackActionNames : null,
+        packActionLabel: typeof packActionLabel === 'function' ? packActionLabel : null,
         uses24FpsSpriteStrips: (typeof uses24FpsSpriteStrips !== 'undefined') ? uses24FpsSpriteStrips : (() => false),
         getStripFrameCount: (typeof getStripFrameCount !== 'undefined') ? getStripFrameCount : null,
         hasShimeFrames: (typeof hasShimeFrames !== 'undefined') ? hasShimeFrames : (() => false)
@@ -1313,6 +1401,7 @@ class LabsComponent {
       ? dataMod.resolvePhysicalCharDir(rawDir)
       : rawDir;
     const EngineCls = this._getQaPhysicsClass();
+    if (this._qaGroupsDir === physDir && this._qaGroupsShell === curShell.id && this._qaGroups) return this._qaGroups;
     const solos = (EngineCls && typeof EngineCls.getCharacterSoloActions === 'function')
       ? EngineCls.getCharacterSoloActions(physDir)
       : [];
@@ -1320,7 +1409,7 @@ class LabsComponent {
     const groups = [
       {
         id: 'floor',
-        label: 'Floor Locomotion',
+        label: 'Floor',
         actions: [
           { id: 'walk_left', label: 'Walk Left', surface: 'Floor', hint: 'Faces left + left floor stride' },
           { id: 'walk_right', label: 'Walk Right', surface: 'Floor', hint: 'Flipped right + right floor stride' },
@@ -1334,7 +1423,7 @@ class LabsComponent {
       },
       {
         id: 'walls',
-        label: 'Walls & Climb',
+        label: 'Walls',
         actions: [
           { id: 'climb_left_wall', label: 'Climb Left Wall', surface: 'Left Wall', hint: 'Locked to x = leftWallX ascending' },
           { id: 'climb_right_wall', label: 'Climb Right Wall', surface: 'Right Wall', hint: 'Locked to x = rightWallX ascending' },
@@ -1361,7 +1450,7 @@ class LabsComponent {
       },
       {
         id: 'air',
-        label: 'Jumps, Float & Land',
+        label: 'Air',
         actions: [
           { id: 'jump', label: 'Jump', surface: 'Air', hint: 'Standard upward leap arc' },
           { id: 'jump_very_high', label: 'Jump Very High', surface: 'Air', hint: 'High-impulse vertical leap' },
@@ -1374,7 +1463,7 @@ class LabsComponent {
       },
       {
         id: 'poses',
-        label: 'Poses & Specials',
+        label: 'Poses',
         actions: [
           { id: 'Stand', label: 'Idle / Stand', surface: 'Floor', hint: 'Baseline idle resting loop' },
           { id: 'Sit', label: 'Sit', surface: 'Floor', hint: 'Seated rest posture' },
@@ -1403,6 +1492,23 @@ class LabsComponent {
       });
     }
 
+    const indexed = LabsLibrary?.keys(curShell) || [];
+    const clips = indexed.length ? indexed : (dataMod.getPackActionNames?.(curShell) || []);
+    if (clips.length) {
+      groups.push({
+        id: 'clips',
+        label: 'Pack (' + clips.length + ')',
+        actions: clips.map(id => ({
+          id: 'clip_' + id, label: dataMod.packActionLabel(id, curShell), surface: 'Preview',
+          gif: LabsLibrary?.file(curShell, id) || curShell.capabilities?.clips?.[id],
+          hint: indexed.length ? LabsLibrary.describe(id).priority + ' · ' + LabsLibrary.role(id).replace(/_/g, ' ') : 'Play the animation in place'
+        }))
+      });
+    }
+
+    this._qaGroupsDir = physDir;
+    this._qaGroupsShell = curShell.id;
+    this._qaGroups = groups;
     return groups;
   }
 
@@ -1442,10 +1548,12 @@ class LabsComponent {
       : rawDir;
 
     if (!this.qaEngine || this._qaEngineShellId !== shellId) {
+      this._releasePackPreview();
       this.qaEngine = new EngineCls({
-        width: 440,
-        height: 220,
-        size: 76,
+        windowWidth: 440,
+        windowHeight: 220,
+        width: 76,
+        height: 76,
         scale: 0.65,
         floorY: 220 - 76,
         ceilingY: 0,
@@ -1453,7 +1561,8 @@ class LabsComponent {
         rightWallX: 440 - 76,
         hasGravity: true,
         cadenceMode: 'Active',
-        characterDir: physDir
+        characterDir: physDir,
+        shell: curShell
       });
       this._qaEngineShellId = shellId;
       this.qaEngine.setQaHoldMode(this.qaHoldMode);
@@ -1474,6 +1583,21 @@ class LabsComponent {
     return rawUrl;
   }
 
+  _qaCatalogSource(shell, action) {
+    if (!LabsLibrary?.record(shell)) return null;
+    // Use the selected action's drawing even after the simulation has landed
+    // or moved to another state. The catalog knows each pack's fallbacks.
+    const key = action.toLowerCase().replace(/_(?:left|right)(?:_wall)?$/, '');
+    const states = {
+      move: 'run', crawl_floor: 'floor_crawl', climb_down: 'climb', grab: 'climb',
+      wall_jump: 'jump', ceiling_crawl: 'crawl', hang_ceiling: 'crawl', ceiling_drop: 'fall',
+      jump_very_high: 'jump', float_down: 'balloon', bouncing: 'jump', tripping: 'fall',
+      pinched: 'dragged', stand: 'idle', sitanddanglelegs: 'ledge_dangle',
+      sitandlookup: 'sit', sprawl: 'sit', special: 'cheer'
+    };
+    return LabsLibrary.file(shell, key, true) || LabsLibrary.fromState(shell, states[key] || key, null, true);
+  }
+
   _resolveQaBaseSprite(shell, qaDef, engine) {
     const dataMod = this._getQaDataModule();
     const rawDir = (shell && shell.assetDir) ? shell.assetDir : 'ghostshell';
@@ -1486,9 +1610,25 @@ class LabsComponent {
     const stageProto = this._getQaStageProto();
     const actId = (qaDef && qaDef.id) ? qaDef.id : (this.activeQaBehavior || 'walk_left');
 
+    // Explicit previews address the drawing itself. During live travel
+    // the engine can substitute a controlled descent for the balloon.
+    if (actId.startsWith('clip_')) {
+      const clip = shell?.capabilities?.clips?.[actId.slice(5)];
+      const alternate = dataMod.packArtwork?.(shell, clip) || shell?.capabilities?.motion?.alternates?.[clip];
+      if (alternate) return dir + '/' + alternate;
+    }
+    if (actId.startsWith('clip_') && LabsLibrary?.file(shell, actId.slice(5))) {
+      return dir + '/' + LabsLibrary.file(shell, actId.slice(5));
+    }
+    if (shell?.capabilities?.clips && dataMod.resolvePackClip) {
+      const file = dataMod.resolvePackClip(shell, actId.replace(/^clip_/, ''));
+      return dir + '/' + file;
+    }
     if (qaDef && qaDef.gif) {
       return this._toQaStripUrl(shell, `${dir}/${qaDef.gif}`);
     }
+    const catalogSource = this._qaCatalogSource(shell, actId);
+    if (catalogSource) return dir + '/' + catalogSource;
     if (engine && engine.currentFallbackGif && String(engine.currentFallbackGif).endsWith('.gif') && actId === (qaDef && qaDef.id)) {
       if (qaDef && qaDef.groupId === 'solo') {
         return this._toQaStripUrl(shell, `${dir}/${engine.currentFallbackGif}`);
@@ -1550,6 +1690,13 @@ class LabsComponent {
       ? dataMod.getShellAssetBasePath(shell || physDir)
       : `../../assets/characters/${physDir}`;
     const st = engine.state;
+    if (!shell?.capabilities?.clips && LabsLibrary) {
+      const src = LabsLibrary.fromState(shell, st, engine, true);
+      if (src) return dir + '/' + src;
+    }
+    if (shell?.capabilities?.clips && dataMod.resolvePackClip) {
+      return dir + '/' + dataMod.resolvePackClip(shell, st, engine);
+    }
     const fallbackGif = engine.currentFallbackGif || '';
 
     if (st === 'land') {
@@ -1640,31 +1787,35 @@ class LabsComponent {
   _renderBehaviorQaBenchSection() {
     const curShell = this._getQaCurrentShell();
     const groups = this._getQaBehaviorGroups(curShell);
+    if (this._qaEngineShellId !== curShell.id && this._findQaBehaviorDef(this.activeQaBehavior, curShell).groupId === 'custom') {
+      this.activeQaBehavior = 'Stand';
+      this.activeQaGroup = 'poses';
+    }
     const engine = this._ensureQaEngine();
     const curDef = this._findQaBehaviorDef(this.activeQaBehavior, curShell);
     const baseSrc = this._resolveQaBaseSprite(curShell, curDef, engine);
     const liveSrc = this._resolveQaLiveSprite(curShell, engine);
-    const filteredGroups = (this.activeQaGroup === 'all')
-      ? groups
-      : groups.filter(g => g.id === this.activeQaGroup);
+    if (this.activeQaGroup !== 'all' && !groups.some(group => group.id === this.activeQaGroup)) {
+      this.activeQaGroup = 'floor';
+    }
 
     const groupTabsHtml = [
       { id: 'all', label: 'All' },
       ...groups.map(g => ({ id: g.id, label: g.label }))
     ].map(tab => `
-      <button type="button" class="labs-qa-group-tab ${this.activeQaGroup === tab.id ? 'active' : ''}" data-qa-group-id="${tab.id}">
+      <button type="button" class="labs-qa-group-tab ${this.activeQaGroup === tab.id ? 'active' : ''}" data-qa-group-id="${tab.id}" aria-pressed="${this.activeQaGroup === tab.id}">
         ${tab.label}
       </button>
     `).join('');
 
-    const groupsHtml = filteredGroups.map(grp => `
-      <div class="labs-qa-action-group" data-qa-action-group="${grp.id}">
-        <div class="labs-qa-action-group-title">${grp.label}</div>
-        <div class="labs-qa-action-pills">
+    const groupsHtml = groups.map(grp => `
+      <div class="labs-qa-action-group" data-strip="qa-${grp.id}" data-label="${grp.label}" data-qa-action-group="${grp.id}" ${this.activeQaGroup !== 'all' && this.activeQaGroup !== grp.id ? 'hidden' : ''}>
+        ${this._renderStripToggle(grp.id === 'solo' ? 'Solos' : grp.label.replace(/ \(\d+\)$/, ''), grp.actions.length)}
+        <div class="labs-qa-action-pills panel-strip-list">
           ${grp.actions.map(act => `
             <button type="button"
               class="labs-qa-action-pill ${this.activeQaBehavior === act.id ? 'active' : ''}"
-              data-qa-behavior-id="${act.id}"
+              data-qa-behavior-id="${act.id}" aria-pressed="${this.activeQaBehavior === act.id}"
               title="${act.hint || act.label}">
               <span>${act.label}</span>
             </button>
@@ -1681,85 +1832,106 @@ class LabsComponent {
       : ((_d, _s, fr) => (fr ? -1 : 1));
     const initFacing = engine ? scaleFn(curShell.assetDir, initState, engine.isFacingRight, false) : 1;
 
+    const deployed = this.app?.isShellDeployed?.(curShell.id);
+    const scene = this.qaScene || (this.app?.currentTheme === 'GOOGLE_LIGHT' ? 'coast' : 'roofs');
+    const scenes = [['coast', 'Seaside promenade'], ['roofs', 'Moonlit rooftop'], ['grid', 'Studio grid']];
+    const views = [
+      ['live', 'Live', 'Follow the companion’s movement'],
+      ['source', 'Source', 'Watch the original clip in place'],
+      ['compare', 'Compare', 'Show live motion and source animation side by side']
+    ];
+
     return `
-      <div class="labs-section-card labs-qa-bench-card" id="labsQaBenchCard" data-labs-category="all bench behaviors">
-        <div class="labs-section-header">
-          <div class="labs-section-title-group">
-            <span class="labs-section-badge">QA TEST BENCH • LIVE BEHAVIOR &amp; ANIMATION LAB</span>
-            <h3>Surface Kinematics &amp; Base Animation Verifier</h3>
+      <section class="labs-section-card labs-qa-bench-card" id="labsQaBenchCard" data-labs-category="preview"
+        data-view="${this.qaView}" data-scene="${scene}" aria-label="Animation preview">
+        <div class="qa-stage-header">
+          <div class="qa-views" role="group" aria-label="Preview mode">
+            ${views.map(([id, label, title]) => `
+              <button type="button" data-qa-view="${id}" aria-pressed="${this.qaView === id}" title="${title}">${label}</button>
+            `).join('')}
+          </div>
+          <div class="qa-scenes" role="group" aria-label="Stage background">
+            ${scenes.map(([id, label]) => `
+              <button type="button" data-qa-scene="${id}" aria-pressed="${scene === id}"
+                aria-label="${label}" title="${label}"><span aria-hidden="true"></span></button>
+            `).join('')}
           </div>
           <div class="labs-qa-header-controls">
-            <button type="button" class="labs-mini-btn" id="btnLabsQaShellPrev" title="Previous Companion">&larr;</button>
-            <span class="labs-qa-shell-badge" id="labsQaShellBadge">${curShell.shortName || curShell.name || 'GhostShell'}</span>
-            <button type="button" class="labs-mini-btn" id="btnLabsQaShellNext" title="Next Companion">&rarr;</button>
-            <button type="button" class="labs-mini-btn" id="btnLabsQaDeployOverlay" title="Deploy shell to Desktop Overlay">Deploy Overlay</button>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaShellPrev" aria-label="Previous companion" title="Previous companion">${_labsIcon('arrowLeft', 15)}</button>
+            <span class="labs-qa-shell-badge" id="labsQaShellBadge"></span>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaShellNext" aria-label="Next companion" title="Next companion">${_labsIcon('arrowRight', 15)}</button>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaDeployOverlay" title="${deployed ? 'Recall from desktop' : 'Deploy to desktop'}" aria-label="${deployed ? 'Recall' : 'Deploy'} companion">
+              ${_labsIcon(deployed ? 'recall' : 'deploy', 14)} <span>${deployed ? 'Recall' : 'Deploy'}</span>
+            </button>
           </div>
         </div>
 
-        <div class="labs-qa-toolbar">
+        <div class="qa-stage${curShell.assetDir === 'ghostshell' ? ' qa-stage-ghostshell' : ''}" id="labsQaStage">
+          <div class="labs-qa-arena" id="labsQaArena">
+            <span class="qa-view-label">Live</span>
+            <div class="labs-qa-guide labs-qa-guide-ceiling" id="labsQaGuideCeiling">CEILING</div>
+            <div class="labs-qa-guide labs-qa-guide-left" id="labsQaGuideLeftWall">L</div>
+            <div class="labs-qa-guide labs-qa-guide-right" id="labsQaGuideRightWall">R</div>
+            <div class="labs-qa-guide labs-qa-guide-floor" id="labsQaGuideFloor">FLOOR</div>
+            <div class="labs-qa-actor" id="labsQaActor">
+              <img class="labs-qa-actor-img" id="labsQaActorImg" src="${liveSrc}" alt="Live motion" style="transform:scaleX(${initFacing});" draggable="false" />
+            </div>
+          </div>
+          <div class="labs-qa-base-viewport" id="labsQaBaseViewport">
+            <span class="qa-view-label">Source</span>
+            <img class="labs-qa-base-img" id="labsQaBaseSpriteImg" src="${baseSrc}" alt="Source animation" draggable="false" />
+          </div>
+        </div>
+
+        <div class="labs-qa-telem-row">
+          <span class="labs-qa-telem-chip">File <strong id="labsQaAssetFile">${String(baseSrc).split('/').pop()}</strong></span>
+          <span class="labs-qa-telem-chip">State <strong id="labsQaTelemState">${initState}</strong></span>
+          <span class="labs-qa-telem-chip">Position <strong id="labsQaTelemPos">${initX}, ${initY}</strong></span>
+          <span class="labs-qa-telem-chip">Velocity <strong id="labsQaTelemVel">0.0, 0.0</strong></span>
+          <span class="labs-qa-telem-chip">Surface <strong id="labsQaTelemSurface">${curDef.surface || 'Floor'}</strong></span>
+          <span class="labs-qa-telem-chip" id="labsQaHintText">${curDef.hint || curDef.label}</span>
+        </div>
+
+        <div class="labs-qa-toolbar" role="group" aria-label="Playback controls">
           <div class="labs-qa-toolbar-left">
-            <button type="button" class="labs-qa-toggle-btn ${this.qaHoldMode ? 'active' : ''}" id="btnLabsQaHold">
-              ${_labsIcon('activity', 13)} <span>Hold / Loop: ${this.qaHoldMode ? 'ON' : 'OFF'}</span>
-            </button>
-            <button type="button" class="labs-qa-toggle-btn ${this.qaSyncOverlay ? 'active' : ''}" id="btnLabsQaSyncOverlay">
-              ${_labsIcon('globe', 13)} <span>Sync Overlay: ${this.qaSyncOverlay ? 'ON' : 'OFF'}</span>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaPrev" title="Previous action" aria-label="Previous action">${_labsIcon('chevronLeft', 15)}</button>
+            <div class="qa-current-action" role="status">
+              <strong id="labsQaSelectedLabel">${curDef.label}</strong>
+              <span id="labsQaPosition"></span>
+            </div>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaNext" title="Next action" aria-label="Next action">${_labsIcon('chevronRight', 15)}</button>
+            <button type="button" class="labs-qa-toggle-btn" id="btnLabsQaAutoRun" title="Cycle through the visible actions" aria-pressed="false">
+              ${_labsIcon('play', 13)} <span>Cycle</span>
             </button>
           </div>
           <div class="labs-qa-toolbar-right">
-            <button type="button" class="labs-qa-toggle-btn ${this.qaAutoRunning ? 'active' : ''}" id="btnLabsQaAutoRun">
-              ${_labsIcon('zap', 13)} <span>${this.qaAutoRunning ? 'Stop Cycle' : 'Run All'}</span>
+            <button type="button" class="labs-qa-toggle-btn ${this.qaHoldMode ? 'active' : ''}" id="btnLabsQaHold" aria-pressed="${this.qaHoldMode}" title="Keep the live action running">
+              ${_labsIcon('activity', 13)} <span>Loop</span>
             </button>
-            <button type="button" class="labs-mini-btn" id="btnLabsQaPrev">Prev</button>
-            <button type="button" class="labs-mini-btn" id="btnLabsQaNext">Next</button>
-            <button type="button" class="labs-mini-btn" id="btnLabsQaReset">Reset Center</button>
+            <button type="button" class="labs-qa-toggle-btn ${this.qaSyncOverlay ? 'active' : ''}" id="btnLabsQaSyncOverlay" aria-pressed="${this.qaSyncOverlay}" title="Mirror actions on the desktop shell">
+              ${_labsIcon('globe', 13)} <span>Sync desktop</span>
+            </button>
+            <button type="button" class="labs-mini-btn" id="btnLabsQaReset" title="Reset preview" aria-label="Reset preview">${_labsIcon('refresh', 15)}</button>
           </div>
         </div>
 
-        <div class="labs-qa-stage-grid">
-          <div class="labs-qa-panel labs-qa-live-panel">
-            <div class="labs-qa-panel-header">
-              <span>LIVE BOUNDED PHYSICS PREVIEW</span>
-              <span class="labs-qa-selected-pill" id="labsQaSelectedLabel">${curDef.label}</span>
-            </div>
-            <div class="labs-qa-arena" id="labsQaArena">
-              <div class="labs-qa-guide labs-qa-guide-ceiling" id="labsQaGuideCeiling">CEILING</div>
-              <div class="labs-qa-guide labs-qa-guide-left" id="labsQaGuideLeftWall">L</div>
-              <div class="labs-qa-guide labs-qa-guide-right" id="labsQaGuideRightWall">R</div>
-              <div class="labs-qa-guide labs-qa-guide-floor" id="labsQaGuideFloor">FLOOR</div>
-              <div class="labs-qa-actor" id="labsQaActor" style="left:${initX}px; top:${initY}px; width:76px; height:76px;">
-                <img class="labs-qa-actor-img" id="labsQaActorImg" src="${liveSrc}" alt="Live QA Preview" style="transform:scaleX(${initFacing});" />
-              </div>
-            </div>
-            <div class="labs-qa-telem-row">
-              <span class="labs-qa-telem-chip">State: <strong id="labsQaTelemState">${initState}</strong></span>
-              <span class="labs-qa-telem-chip">Pos: <strong id="labsQaTelemPos">${initX}, ${initY}</strong></span>
-              <span class="labs-qa-telem-chip">Vel: <strong id="labsQaTelemVel">0.0, 0.0</strong></span>
-              <span class="labs-qa-telem-chip">Surface: <strong id="labsQaTelemSurface">${curDef.surface || 'Floor'}</strong></span>
-            </div>
+        <div class="labs-qa-filters">
+          <div class="labs-qa-group-tabs" id="labsQaGroupTabs" role="group" aria-label="Action groups">
+            ${groupTabsHtml}
           </div>
-
-          <div class="labs-qa-panel labs-qa-base-panel">
-            <div class="labs-qa-panel-header">
-              <span>RAW BASE ANIMATION (ZERO MOTION / TRANSFORMS)</span>
-              <span class="labs-qa-selected-pill" id="labsQaAssetFile">${String(baseSrc).split('/').pop()}</span>
-            </div>
-            <div class="labs-qa-base-viewport" id="labsQaBaseViewport">
-              <img class="labs-qa-base-img" id="labsQaBaseSpriteImg" src="${baseSrc}" alt="Raw Base Animation" />
-            </div>
-            <div class="labs-qa-telem-row">
-              <span class="labs-qa-telem-chip">Hint: <strong id="labsQaHintText">${curDef.hint || curDef.label}</strong></span>
-            </div>
-          </div>
+          <label class="labs-qa-search">
+            ${_labsIcon('search', 14)}
+            <input id="labsQaSearch" type="search" aria-label="Find an action in all groups" placeholder="Find an action" aria-keyshortcuts="Control+f Meta+f" />
+          </label>
         </div>
-
-        <div class="labs-qa-group-tabs" id="labsQaGroupTabs">
-          ${groupTabsHtml}
+        <div id="labsQaEmpty" class="panel-empty" role="status" hidden>
+          No matching actions. <button type="button" id="btnLabsQaClear">Clear search</button>
         </div>
 
         <div class="labs-qa-actions-matrix" id="labsQaActionsMatrix">
           ${groupsHtml}
         </div>
-      </div>
+      </section>
     `;
   }
 
@@ -1773,22 +1945,46 @@ class LabsComponent {
 
     const byId = (id) => this.container.querySelector(`#${id}`);
 
+    const shell = this._getQaCurrentShell();
+    const card = this.app?.cardStore?.getCard?.(shell);
+    const badge = byId('labsQaShellBadge');
+    const name = shell.shortName || shell.name || 'GhostShell';
+    const clean = name.includes('_') ? name.replace(/_shimeji$/, '').replaceAll('_', ' ')
+      .replace(/\b[a-z]/g, letter => letter.toUpperCase()).replace(/\bHd\b/g, 'HD') : name;
+    badge.textContent = badge.title = card?.isCustomized ? card.displayName : clean;
+
+    // Change only the presentation. Both views keep their existing image nodes,
+    // simulation and playback position throughout the switch.
+    const bindChoice = (key, prop) => {
+      const choices = bench.querySelectorAll('[data-qa-' + key + ']');
+      for (const button of choices) {
+        button.addEventListener('click', () => {
+          this[prop] = bench.dataset[key] = button.getAttribute('data-qa-' + key);
+          for (const item of choices) item.setAttribute('aria-pressed', String(item === button));
+        });
+      }
+    };
+    bindChoice('view', 'qaView');
+    bindChoice('scene', 'qaScene');
+
     const holdBtn = byId('btnLabsQaHold');
     if (holdBtn) {
       holdBtn.addEventListener('click', () => {
         this.qaHoldMode = !this.qaHoldMode;
         if (this.qaEngine) this.qaEngine.setQaHoldMode(this.qaHoldMode);
+        if (this.activeQaBehavior?.startsWith('clip_')) this.runQaBehavior(this.activeQaBehavior);
         holdBtn.classList.toggle('active', this.qaHoldMode);
-        holdBtn.innerHTML = `${_labsIcon('activity', 13)} <span>Hold / Loop: ${this.qaHoldMode ? 'ON' : 'OFF'}</span>`;
+        holdBtn.setAttribute('aria-pressed', String(this.qaHoldMode));
       });
     }
 
     const syncBtn = byId('btnLabsQaSyncOverlay');
     if (syncBtn) {
       syncBtn.addEventListener('click', () => {
+        if (this.qaSyncOverlay) this._releasePackPreview();
         this.qaSyncOverlay = !this.qaSyncOverlay;
         syncBtn.classList.toggle('active', this.qaSyncOverlay);
-        syncBtn.innerHTML = `${_labsIcon('globe', 13)} <span>Sync Overlay: ${this.qaSyncOverlay ? 'ON' : 'OFF'}</span>`;
+        syncBtn.setAttribute('aria-pressed', String(this.qaSyncOverlay));
       });
     }
 
@@ -1807,17 +2003,22 @@ class LabsComponent {
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
         this.stopQaAutoRun();
+        this.qaSearch = '';
+        byId('labsQaSearch').value = '';
+        this._setQaGroup(this.activeQaGroup);
         const engine = this._ensureQaEngine();
         if (engine) {
-          engine.x = Math.round((engine.bounds.width - engine.size) * 0.5);
+          engine.x = Math.round((engine.leftWallX + engine.rightWallX) / 2);
           engine.y = engine.floorY;
           engine.vx = 0;
           engine.vy = 0;
           engine.triggerAction('Stand', { qaHold: this.qaHoldMode });
         }
         this.activeQaBehavior = 'Stand';
+        this._syncQaSelection(this._findQaBehaviorDef('Stand'));
         this._syncQaArenaFrame();
         if (this.qaSyncOverlay) {
+          this._heldPackShellId = null;
           this._notifyCompanionAction('Stand', { qaHold: false });
         }
       });
@@ -1845,10 +2046,35 @@ class LabsComponent {
       });
     }
 
+    const search = byId('labsQaSearch');
+    search.value = this.qaSearch;
+    const filter = () => {
+      this.qaSearch = search.value;
+      this._setQaGroup(this.activeQaGroup);
+    };
+    search.addEventListener('input', filter);
+    const clearSearch = () => {
+      search.value = '';
+      filter();
+      search.focus();
+    };
+    search.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && search.value) {
+        event.preventDefault();
+        clearSearch();
+      }
+    });
+    byId('btnLabsQaClear').addEventListener('click', clearSearch);
+    this._setQaGroup(this.activeQaGroup);
+    this._updateCycleButton();
+
     bench.querySelectorAll('[data-qa-group-id]').forEach(tab => {
       tab.addEventListener('click', () => {
-        this.activeQaGroup = tab.getAttribute('data-qa-group-id') || 'all';
-        this.render();
+        search.value = this.qaSearch = '';
+        this._setQaGroup(tab.dataset.qaGroupId);
+        if (this.activeQaGroup !== 'all') {
+          bench.querySelector('[data-qa-action-group]:not([hidden]) .panel-strip-toggle[aria-expanded=false]')?.click();
+        }
       });
     });
 
@@ -1861,7 +2087,64 @@ class LabsComponent {
 
     this._lastSyncReset();
     this._syncQaArenaFrame();
-    this._startQaLoop();
+  }
+
+  _setQaGroup(id) {
+    this.activeQaGroup = id;
+    if (!this.container?.querySelector?.('#labsQaBenchCard')) return;
+    const query = this.qaSearch.trim().toLowerCase();
+    const words = query.split(/\s+/);
+    this.container.querySelectorAll('[data-qa-group-id]').forEach(item => {
+      const selected = item.dataset.qaGroupId === (query ? 'all' : id);
+      item.classList.toggle('active', selected);
+      item.setAttribute('aria-pressed', String(selected));
+    });
+    // Keep the arena mounted while filtering. The same ordered list drives the
+    // counter, keyboard buttons and automatic playback.
+    this._visibleQaIds = [];
+    this.container.querySelectorAll('[data-qa-action-group]').forEach(group => {
+      const include = query || id === 'all' || group.dataset.qaActionGroup === id;
+      const name = group.dataset.label;
+      const start = this._visibleQaIds.length;
+      group.querySelectorAll('[data-qa-behavior-id]').forEach(btn => {
+        const text = (name + ' ' + btn.textContent + ' ' + btn.dataset.qaBehaviorId).toLowerCase();
+        btn.hidden = !include || !words.every(word => text.includes(word));
+        if (!btn.hidden) this._visibleQaIds.push(btn.dataset.qaBehaviorId);
+      });
+      group.hidden = start === this._visibleQaIds.length;
+      group.filterStrip?.(query, this._visibleQaIds.length - start);
+      if (!group.hidden && !query) globalThis.revealStripItem?.(group.querySelector('.active'));
+    });
+    const empty = !this._visibleQaIds.length;
+    this.container.querySelector('#labsQaEmpty').hidden = !empty;
+    this.container.querySelector('#labsQaActionsMatrix').hidden = empty;
+    for (const id of ['btnLabsQaPrev', 'btnLabsQaNext', 'btnLabsQaAutoRun']) {
+      this.container.querySelector('#' + id).disabled = empty;
+    }
+    if (empty && this.qaAutoRunning) this.stopQaAutoRun();
+    this._updateQaPosition();
+  }
+
+  _updateQaPosition() {
+    const label = this.container?.querySelector?.('#labsQaPosition');
+    if (!label || !this._visibleQaIds) return;
+    const index = this._visibleQaIds.indexOf(this.activeQaBehavior);
+    const total = this._visibleQaIds.length;
+    label.textContent = index < 0 ? total + (total === 1 ? ' action' : ' actions') : (index + 1) + ' / ' + total;
+  }
+
+  _syncQaSelection(def) {
+    if (!this.container?.querySelectorAll) return;
+    if (!this.qaSearch.trim() && this.activeQaGroup !== 'all' && this.activeQaGroup !== def.groupId && def.groupId !== 'custom') {
+      this._setQaGroup(def.groupId);
+    }
+    this._updateQaPosition();
+    this.container.querySelectorAll('[data-qa-behavior-id]').forEach(btn => {
+      const current = btn.getAttribute('data-qa-behavior-id') === def.id;
+      btn.classList.toggle('active', current);
+      btn.setAttribute?.('aria-pressed', String(current));
+      if (current) globalThis.revealStripItem?.(btn);
+    });
   }
 
   _lastSyncReset() {
@@ -1870,12 +2153,13 @@ class LabsComponent {
   }
 
   _stepQaBehavior(delta) {
-    const curShell = this._getQaCurrentShell();
-    const list = this._getAllQaBehaviorDefs(curShell);
-    if (!list.length) return;
-    const idx = list.findIndex(a => a.id === this.activeQaBehavior);
-    const nextIdx = (idx < 0) ? 0 : (idx + delta + list.length) % list.length;
-    this.runQaBehavior(list[nextIdx].id);
+    const ids = this._visibleQaIds || this._getAllQaBehaviorDefs(this._getQaCurrentShell())
+      .filter(def => this.activeQaGroup === 'all' || def.groupId === this.activeQaGroup)
+      .map(def => def.id);
+    if (!ids.length) return;
+    const index = ids.indexOf(this.activeQaBehavior);
+    const start = index < 0 && delta < 0 ? 0 : index;
+    this.runQaBehavior(ids[(start + delta + ids.length) % ids.length]);
   }
 
   runQaBehavior(behaviorId, opts = {}) {
@@ -1888,39 +2172,34 @@ class LabsComponent {
       engine.setQaHoldMode(this.qaHoldMode);
       engine.triggerAction(def.id, { qaHold: this.qaHoldMode, resetArena: true });
     }
-    this._appendLog('kinematics', `QA Bench triggered: ${def.label} (${def.id}).`);
+    this._appendLog('kinematics', `Previewed ${def.label}.`);
     this._syncQaArenaFrame();
 
-    if (this.container && typeof this.container.querySelectorAll === 'function') {
-      this.container.querySelectorAll('[data-qa-behavior-id]').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-qa-behavior-id') === def.id);
-      });
-    }
+    this._syncQaSelection(def);
 
     if (this.qaSyncOverlay && opts.syncOverlay !== false) {
+      this._heldPackShellId = this.qaHoldMode && def.id.startsWith('clip_') ? curShell.id : null;
       this._notifyCompanionAction(def.id, { qaHold: this.qaHoldMode });
     }
     return { behavior: def.id, engineState: engine ? engine.state : null };
   }
 
+  _updateCycleButton() {
+    const button = this.container?.querySelector?.('#btnLabsQaAutoRun');
+    if (!button) return;
+    const running = this.qaAutoRunning;
+    button.classList.toggle('active', running);
+    button.setAttribute('aria-pressed', String(running));
+    button.innerHTML = `${_labsIcon(running ? 'stop' : 'play', 13)} <span>${running ? 'Stop' : 'Cycle'}</span>`;
+  }
+
   toggleQaAutoRun() {
-    if (this.qaAutoRunning) {
-      this.stopQaAutoRun();
-    } else {
-      this.qaAutoRunning = true;
-      const autoBtn = (this.container && typeof this.container.querySelector === 'function')
-        ? this.container.querySelector('#btnLabsQaAutoRun')
-        : null;
-      if (autoBtn) {
-        autoBtn.classList.add('active');
-        autoBtn.innerHTML = `${_labsIcon('zap', 13)} <span>Stop Cycle</span>`;
-      }
-      if (typeof setInterval === 'function' && this.container && typeof this.container.querySelector === 'function' && this.container.querySelector('#labsQaArena')) {
-        this._qaAutoTimer = setInterval(() => {
-          this._stepQaBehavior(1);
-        }, 2600);
-      }
-    }
+    if (this.qaAutoRunning) return this.stopQaAutoRun();
+    if (!this._visibleQaIds?.length || !this.container?.querySelector?.('#labsQaArena')) return;
+    this.qaAutoRunning = true;
+    this._updateCycleButton();
+    if (!this._visibleQaIds.includes(this.activeQaBehavior)) this._stepQaBehavior(1);
+    this._qaAutoTimer = setInterval(() => this._stepQaBehavior(1), 2600);
   }
 
   stopQaAutoRun() {
@@ -1929,13 +2208,7 @@ class LabsComponent {
       clearInterval(this._qaAutoTimer);
       this._qaAutoTimer = null;
     }
-    const autoBtn = (this.container && typeof this.container.querySelector === 'function')
-      ? this.container.querySelector('#btnLabsQaAutoRun')
-      : null;
-    if (autoBtn) {
-      autoBtn.classList.remove('active');
-      autoBtn.innerHTML = `${_labsIcon('zap', 13)} <span>Run All</span>`;
-    }
+    this._updateCycleButton();
   }
 
   _syncQaArenaFrame() {
@@ -1956,10 +2229,14 @@ class LabsComponent {
     this._syncQaStripImage(baseImgEl, baseSrc, curShell, '_qaLastBaseSrc');
 
     if (engine) {
-      actorEl.style.left = `${Math.round(engine.x)}px`;
-      actorEl.style.top = `${Math.round(engine.y)}px`;
-      actorEl.style.width = `${engine.size}px`;
-      actorEl.style.height = `${engine.size}px`;
+      // Translate by the same fraction of the sprite as of the arena. CSS can
+      // resize both at once without measuring layout or resetting the engine.
+      const x = Math.max(0, Math.min(1, (engine.x - engine.leftWallX) / (engine.rightWallX - engine.leftWallX)));
+      const y = Math.max(0, Math.min(1, (engine.y - engine.ceilingY) / (engine.floorY - engine.ceilingY)));
+      actorEl.style.left = x * 100 + '%';
+      actorEl.style.top = y * 100 + '%';
+      actorEl.style.transform = 'translate(' + (-100 * x) + '%, ' + (-100 * y) + '%)';
+      actorEl.style.setProperty?.('--contact', Math.max(0, 1 - (1 - y) * 3));
       if (actorImgEl) {
         const scaleFn = (typeof window !== 'undefined' && typeof window.getSpriteFacingScaleX === 'function')
           ? window.getSpriteFacingScaleX
@@ -1978,24 +2255,22 @@ class LabsComponent {
       if (gLeft) gLeft.classList.toggle('surface-active', (st === 'climb' && !engine.isFacingRight) || engine.x <= engine.leftWallX + 2);
       if (gRight) gRight.classList.toggle('surface-active', (st === 'climb' && engine.isFacingRight) || engine.x >= engine.rightWallX - 2);
 
-      const stEl = this.container.querySelector('#labsQaTelemState');
-      const posEl = this.container.querySelector('#labsQaTelemPos');
-      const velEl = this.container.querySelector('#labsQaTelemVel');
-      const surfEl = this.container.querySelector('#labsQaTelemSurface');
-      const lblEl = this.container.querySelector('#labsQaSelectedLabel');
-      const fileEl = this.container.querySelector('#labsQaAssetFile');
-      const hintEl = this.container.querySelector('#labsQaHintText');
-      if (stEl) stEl.textContent = st;
-      if (posEl) posEl.textContent = `${Math.round(engine.x)}, ${Math.round(engine.y)}`;
-      if (velEl) velEl.textContent = `${Number(engine.vx || 0).toFixed(1)}, ${Number(engine.vy || 0).toFixed(1)}`;
-      if (surfEl) {
-        surfEl.textContent = (st === 'crawl') ? 'Ceiling'
-          : (st === 'climb') ? (engine.isFacingRight ? 'Right Wall' : 'Left Wall')
-            : (engine.y < engine.floorY - 2 ? 'Air' : 'Floor');
-      }
-      if (lblEl) lblEl.textContent = def.label;
-      if (fileEl) fileEl.textContent = String(baseSrc || liveSrc).split('/').pop();
-      if (hintEl) hintEl.textContent = def.hint || def.label;
+      const surface = st === 'crawl' ? 'Ceiling'
+        : st === 'climb' ? (engine.isFacingRight ? 'Right Wall' : 'Left Wall')
+          : engine.y < engine.floorY - 2 ? 'Air' : 'Floor';
+      const write = (selector, text) => {
+        const el = this.container.querySelector(selector);
+        if (el && el.textContent !== text) el.textContent = text;
+      };
+      const selected = this.container.querySelector('#labsQaSelectedLabel');
+      if (selected && selected.title !== def.label) selected.textContent = selected.title = def.label;
+      if (!this.showDevHud) return;
+      write('#labsQaTelemState', st);
+      write('#labsQaTelemPos', `${Math.round(engine.x)}, ${Math.round(engine.y)}`);
+      write('#labsQaTelemVel', `${Number(engine.vx || 0).toFixed(1)}, ${Number(engine.vy || 0).toFixed(1)}`);
+      write('#labsQaTelemSurface', surface);
+      write('#labsQaAssetFile', String(baseSrc || liveSrc).split('/').pop());
+      write('#labsQaHintText', def.hint || def.label);
     }
   }
 
@@ -2034,6 +2309,8 @@ class LabsComponent {
   }
 
   destroy() {
+    clearTimeout(this.streamTimeout);
+    this._releasePackPreview();
     this.stopQaAutoRun();
     this._cleanupQaLoop();
   }

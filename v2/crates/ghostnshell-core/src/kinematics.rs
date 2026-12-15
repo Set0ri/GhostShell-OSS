@@ -140,6 +140,8 @@ pub struct KinematicIntegrator {
     pub desync: DesyncTracker,
     pub land_recovery_timer: f32,
     pub social_pose_timer: f32,
+    /// Remaining simulation time for an explicit wall grab or ceiling hang.
+    pub surface_hold_seconds: f32,
 }
 
 impl Default for KinematicIntegrator {
@@ -160,6 +162,7 @@ impl Default for KinematicIntegrator {
             desync: DesyncTracker::new(1, (2.5, 6.0)),
             land_recovery_timer: 0.0,
             social_pose_timer: 0.0,
+            surface_hold_seconds: 0.0,
         }
     }
 }
@@ -530,6 +533,19 @@ impl KinematicIntegrator {
         snapshot.scale_x = self.spring.scale_x;
         snapshot.scale_y = self.spring.scale_y;
 
+        // Grabbing a surface is stationary. Dragging or leaving the surface
+        // cancels the hold immediately, even before its timer has elapsed.
+        if self.surface_hold_seconds > 0.0 {
+            if snapshot.locomotion_state_enum().is_wall_state() && !snapshot.is_dragging() {
+                self.surface_hold_seconds = (self.surface_hold_seconds - safe_dt).max(0.0);
+                snapshot.vx = 0.0;
+                snapshot.vy = 0.0;
+                snapshot.rotation = 0.0;
+                return;
+            }
+            self.surface_hold_seconds = 0.0;
+        }
+
         // If actively dragging, bypass physics kinematics
         if snapshot.is_dragging() {
             self.drag_history.push(snapshot.vx, snapshot.vy);
@@ -609,12 +625,14 @@ impl KinematicIntegrator {
                         && self.desync.next_unit_roll() < climb_chance
                     {
                         snapshot.set_facing_left(true);
+                        snapshot.vx = 0.0;
                         snapshot.set_climbing(true);
                         snapshot.set_grounded(false);
                         snapshot.set_locomotion_state(LocomotionState::ClimbingWall);
                         self.desync.reset_with_range((2.2, 5.5));
                     } else {
                         snapshot.set_facing_left(false);
+                        snapshot.vx = snapshot.vx.abs();
                     }
                 } else if snapshot.x >= bounds.max_x {
                     snapshot.x = bounds.max_x;
@@ -628,12 +646,14 @@ impl KinematicIntegrator {
                         && self.desync.next_unit_roll() < climb_chance
                     {
                         snapshot.set_facing_left(false);
+                        snapshot.vx = 0.0;
                         snapshot.set_climbing(true);
                         snapshot.set_grounded(false);
                         snapshot.set_locomotion_state(LocomotionState::ClimbingWall);
                         self.desync.reset_with_range((2.2, 5.5));
                     } else {
                         snapshot.set_facing_left(true);
+                        snapshot.vx = -snapshot.vx.abs();
                     }
                 }
             }
@@ -643,9 +663,11 @@ impl KinematicIntegrator {
                 if (snapshot.x - bounds.min_x).abs() <= (bounds.max_x - snapshot.x).abs() {
                     snapshot.x = bounds.min_x;
                     snapshot.set_facing_left(true);
+                    snapshot.vx = -snapshot.vx.abs();
                 } else {
                     snapshot.x = bounds.max_x;
                     snapshot.set_facing_left(false);
+                    snapshot.vx = snapshot.vx.abs();
                 }
                 // Ascend wall vertically
                 let climb_speed = 75.0 * climb_scale * (1.0 + self.biological_speed_jitter());
@@ -658,20 +680,18 @@ impl KinematicIntegrator {
                 // If reached ceiling, transition to CeilingCrawl (or drop if autonomous roll declines)
                 if snapshot.y <= bounds.min_y {
                     snapshot.y = bounds.min_y;
-                    if self.autonomous_enabled {
-                        let crawl_p = self.archetype.ceiling_crawl_propensity();
-                        if self.desync.next_unit_roll() <= crawl_p.max(0.25) {
-                            // Turn inward across ceiling
-                            let on_left_wall = (snapshot.x - bounds.min_x).abs() < 8.0;
-                            snapshot.set_facing_left(!on_left_wall);
-                            snapshot.set_locomotion_state(LocomotionState::CeilingCrawl);
+                    let crawl_p = self.archetype.ceiling_crawl_propensity();
+                    snapshot.vy = 0.0;
+                    if !self.autonomous_enabled || self.desync.next_unit_roll() <= crawl_p.max(0.25)
+                    {
+                        snapshot.set_facing_left(snapshot.x == bounds.max_x);
+                        snapshot.set_locomotion_state(LocomotionState::CeilingCrawl);
+                        if self.autonomous_enabled {
                             self.desync.reset_with_range((2.5, 6.5));
-                        } else {
-                            snapshot.set_climbing(false);
-                            snapshot.set_locomotion_state(LocomotionState::Fall);
                         }
                     } else {
-                        snapshot.set_locomotion_state(LocomotionState::CeilingCrawl);
+                        snapshot.set_climbing(false);
+                        snapshot.set_locomotion_state(LocomotionState::Fall);
                     }
                 }
             }
@@ -690,9 +710,11 @@ impl KinematicIntegrator {
                 if snapshot.x <= bounds.min_x {
                     snapshot.x = bounds.min_x;
                     snapshot.set_facing_left(false);
+                    snapshot.vx = snapshot.vx.abs();
                 } else if snapshot.x >= bounds.max_x {
                     snapshot.x = bounds.max_x;
                     snapshot.set_facing_left(true);
+                    snapshot.vx = -snapshot.vx.abs();
                 }
             }
 
@@ -894,6 +916,8 @@ impl KinematicIntegrator {
         snapshot.set_climbing(false);
         let inward_dir = if snapshot.is_facing_left() { 1.0 } else { -1.0 };
         snapshot.vx = inward_dir * push_inward_speed.abs();
+        snapshot.set_facing_left(inward_dir < 0.0);
+        snapshot.set_grounded(false);
         snapshot.vy = -upward_impulse.abs();
         snapshot.set_locomotion_state(LocomotionState::Fall);
     }

@@ -4,8 +4,7 @@
  * Implements physical companion motion inside `SafeViewport` so every interaction feel
  * (Attentive Hold, `< 5px` Click vs `>= 5px` Pick-Up, Ballistic Toss, Gravity, Wall Climb,
  * Ceiling Crawl, Pinned Lock, and Mobile IME Floor Lift) behaves identically to production:
- * - Zero-Moonwalk Rule (GhostShell 1.0 parity): Sprite assets natively face LEFT (`flip = 1`
- *   when `facingLeft === true`, `flip = -1` when `facingLeft === false`).
+ * - Facing follows movement. The renderer accounts for the native facing of each sprite.
  * - Attentive Hold: When `isAttentiveHold === true` and no explicit user locomotion override
  *   is running, horizontal autonomous patrol pauses (`vx = 0`) so open UI never drifts away!
  */
@@ -14,6 +13,8 @@ import { clamp } from './spatial_solver.js';
 
 /** Duration (ms) that the minimal floating `Zzz` drift stays visible after entering Snooze before fading away */
 export const SNOOZE_ZZZ_DURATION_MS = 4800;
+
+const GROUND_SPEED = new Map([['walk', 82], ['run', 145], ['dash', 205], ['crawl', 40]]);
 
 export class RigCompanionActor {
   /**
@@ -173,26 +174,44 @@ export class RigCompanionActor {
     }
     this.isSnoozed = false;
     this.snoozeZzzUntilMs = 0;
-    if (actionKey === 'walk' || actionKey === 'run') {
+    const directional = /^(walk|run|dash|crawl|jump|ceiling_crawl)_(left|right)$/.exec(actionKey);
+    if (directional) {
+      actionKey = directional[1];
+      this.facingLeft = directional[2] === 'left';
+    }
+    if (GROUND_SPEED.has(actionKey)) {
       this.surfaceMode = 'floor';
       this.explicitAction = actionKey;
       this.explicitActionUntilMs = now + durationMs;
       this.userLocomotionOverrideUntilMs = now + durationMs;
       this.locomotionStartedAtMs = now;
-      const speed = actionKey === 'run' ? 145 : 82;
+      const speed = GROUND_SPEED.get(actionKey);
       this.vx = this.facingLeft ? -speed : speed;
       return;
     }
-    if (actionKey === 'climb') {
+    if (actionKey === 'ceiling' || actionKey === 'ceiling_crawl') {
+      this.surfaceMode = 'ceiling';
+      this.explicitAction = 'ceiling';
+      this.explicitActionUntilMs = this.userLocomotionOverrideUntilMs = now + durationMs;
+      this.locomotionStartedAtMs = now;
+      this.vx = this.facingLeft ? -48 : 48;
+      this.vy = 0;
+      return;
+    }
+    if (actionKey === 'climb' || actionKey === 'left_wall_climb' || actionKey === 'right_wall_climb') {
       this.explicitAction = 'climb';
       this.explicitActionUntilMs = now + durationMs;
       this.userLocomotionOverrideUntilMs = now + durationMs;
       this.locomotionStartedAtMs = now;
+      if (actionKey === 'climb') this.facingLeft = this.x <= (this.screenCenterX ?? this.x);
+      else this.facingLeft = actionKey === 'left_wall_climb';
       this.surfaceMode = this.facingLeft ? 'wall_left' : 'wall_right';
+      this.vx = 0;
       this.vy = -88;
       return;
     }
     if (actionKey === 'jump') {
+      if (!directional && this.surfaceMode.startsWith('wall_')) this.facingLeft = this.surfaceMode === 'wall_right';
       this.surfaceMode = 'airborne';
       this.vy = -520;
       this.vx = (this.facingLeft ? -1 : 1) * 110;
@@ -201,6 +220,10 @@ export class RigCompanionActor {
       this.explicitAction = 'jump';
       this.explicitActionUntilMs = now + 900;
       return;
+    }
+    if (!this.isPinned && this.surfaceMode !== 'dragged') {
+      this.surfaceMode = 'floor';
+      this.vx = this.vy = 0;
     }
     this.explicitAction = actionKey;
     this.explicitActionUntilMs = now + durationMs;
@@ -219,7 +242,7 @@ export class RigCompanionActor {
     }
     this.isForaging = false;
     this.userLocomotionOverrideUntilMs = 0;
-    if (this.explicitAction === 'walk' || this.explicitAction === 'run' || this.explicitAction === 'climb') {
+    if (GROUND_SPEED.has(this.explicitAction) || this.explicitAction === 'climb' || this.explicitAction === 'ceiling') {
       this.explicitAction = null;
       this.explicitActionUntilMs = 0;
     }
@@ -231,7 +254,7 @@ export class RigCompanionActor {
     } else if (this.surfaceMode === 'floor' && !this.isSnoozed) {
       this.vx = 0;
       this.vy = 0;
-      if (this.activePose === 'walk' || this.activePose === 'run') {
+      if (GROUND_SPEED.has(this.activePose)) {
         this.activePose = 'idle';
       }
     }
@@ -303,6 +326,7 @@ export class RigCompanionActor {
     const maxX = Math.max(minX, vp.safeRight - halfW);
     const floorY = vp.safeBottom;
     const ceilingY = vp.safeTop + px;
+    this.screenCenterX = (minX + maxX) / 2;
 
     // Relax squash/stretch spring smoothly toward 1.0
     const relax = Math.min(1, safeDt * 12);
@@ -325,11 +349,13 @@ export class RigCompanionActor {
       return;
     }
 
+    if (this.surfaceMode === 'floor' && this.explicitAction) this.y = floorY;
+
     // Ceiling latch mode (for testing top-edge & top-corner UI flips!)
     if (this.surfaceMode === 'ceiling') {
       this.y = ceilingY;
       const holdActive = isAttentiveHold && nowMs >= this.userLocomotionOverrideUntilMs;
-      if (!holdActive && this.autonomousWalk && !this.isSnoozed) {
+      if (!holdActive && (this.autonomousWalk || nowMs < this.userLocomotionOverrideUntilMs) && !this.isSnoozed) {
         if (Math.abs(this.vx) < 10) this.vx = this.facingLeft ? -48 : 48;
         this.x += this.vx * safeDt;
         if (this.x <= minX) {
@@ -360,7 +386,11 @@ export class RigCompanionActor {
           this.y = ceilingY;
           this.surfaceMode = 'ceiling';
           this.vy = 0;
-          this.vx = this.surfaceMode === 'wall_left' ? 54 : -54;
+          this.vx = this.facingLeft ? 54 : -54;
+          this.facingLeft = this.vx < 0;
+          this.activePose = 'ceiling';
+          this.explicitAction = null;
+          return;
         } else if (this.y >= floorY) {
           this.y = floorY;
           this.surfaceMode = 'floor';
@@ -395,6 +425,7 @@ export class RigCompanionActor {
           return;
         }
         this.vx = Math.abs(this.vx) * 0.45;
+        this.facingLeft = false;
       } else if (this.x >= maxX) {
         this.x = maxX;
         if (Math.abs(this.vx) > 260 && this.y < floorY - 60) {
@@ -405,6 +436,7 @@ export class RigCompanionActor {
           return;
         }
         this.vx = -Math.abs(this.vx) * 0.45;
+        this.facingLeft = true;
       }
 
       if (this.y <= ceilingY && this.vy < -180) {
@@ -424,6 +456,7 @@ export class RigCompanionActor {
         }
         this.vy = 0;
         this.vx *= 0.35;
+        if (this.explicitAction === 'jump') this.explicitAction = null;
         this.surfaceMode = 'floor';
       } else {
         this.activePose = this.vy < -40 ? 'jump' : 'fall';
@@ -446,14 +479,14 @@ export class RigCompanionActor {
     if (holdActive) {
       this.vx = 0;
       const nonLocoExplicit =
-        this.explicitAction && this.explicitAction !== 'walk' && this.explicitAction !== 'run'
+        this.explicitAction && !GROUND_SPEED.has(this.explicitAction)
           ? this.explicitAction
           : null;
       this.activePose = nonLocoExplicit || 'idle';
       return;
     }
 
-    if (this.explicitAction && this.explicitAction !== 'walk' && this.explicitAction !== 'run') {
+    if (this.explicitAction && !GROUND_SPEED.has(this.explicitAction)) {
       this.vx = 0;
       this.activePose = this.explicitAction;
       return;
@@ -502,6 +535,6 @@ export class RigCompanionActor {
     // Strict Zero-Moonwalk synchronization: facingLeft matches velocity sign!
     const flippedAtWall = this.x <= minX || this.x >= maxX;
     this.setFacingLeftSmooth(this.vx < 0, nowMs, flippedAtWall);
-    this.activePose = this.explicitAction === 'run' ? 'run' : 'walk';
+    this.activePose = GROUND_SPEED.has(this.explicitAction) ? this.explicitAction : 'walk';
   }
 }

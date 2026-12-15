@@ -10,7 +10,10 @@
  * tracks live Win32 auto-hide taskbar floor transitions, and captures desktop screenshots.
  */
 
+const mediaAccess = require('../../../desktop_electron/media_permissions').mediaPermissions(require('electron'));
 const fs = require('fs');
+const { desktopSurfaces } = require('./spatial/desktop_surfaces');
+const { StageTicks } = require('./stage_ticks');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { app, BrowserWindow, Menu, Tray, desktopCapturer, ipcMain, nativeImage, screen, session } = require('electron');
@@ -26,6 +29,7 @@ if (app) {
 const {
   buildInlineTrayIconDataUrl,
   registerStudioCharacterRoot,
+  refreshImportedPacks,
   sampleOsTelemetry,
   getAvailableDiskBytes,
   getOverlayWindowConfig,
@@ -163,6 +167,8 @@ const ALLOWED_RPC_METHODS = new Set([
   'ui.push_message',
 ]);
 
+const stageTicks = new StageTicks();
+let lastStageOwner;
 let bridge = null;
 let hubWindow = null;
 let overlayWindow = null;
@@ -171,10 +177,9 @@ let systemTray = null;
 let taskbarTracker = null;
 let studioShellsRoot = null;
 let isQuitting = false;
-const sensoryConsent = {
-  mic: false,
-  screen: false,
-};
+// A permission is scoped to the requesting document, never shared between windows.
+const observing = new WeakSet();
+const micRequests = new WeakSet();
 
 function isTrustedAppWebContents(wc) {
   if (!wc) return false;
@@ -218,7 +223,15 @@ function currentWorkArea() {
 
 function broadcastOverlayStatus() {
   const active = isOverlayWindowActive();
+  const owner = active ? overlayWindow : hubWindow;
+  if (owner !== lastStageOwner) {
+    stageTicks.transfer();
+    lastStageOwner = owner;
+  }
   const payload = { active, overlayActive: active, visible: active, workArea: currentWorkArea() };
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.webContents.send('ghost:overlay-status', payload);
+  }
   if (hubWindow && !hubWindow.isDestroyed()) {
     hubWindow.webContents.send('ghost:overlay-status', payload);
   }
@@ -457,6 +470,12 @@ function computeThumbnailRegionHash(bitmapBuf, width, height) {
 }
 
 function registerIpcHandlers() {
+  ipcMain.handle('ghost:desktop-surfaces', async (event) => {
+    assertTrustedIpcSender(event);
+    if (!isOverlayWindowActive() || event.sender !== overlayWindow.webContents) return [];
+    return desktopSurfaces(overlayWindow, hubWindow);
+  });
+
   ipcMain.handle('ghost:rpc', async (event, method, params) => {
     assertTrustedIpcSender(event);
     if (!ALLOWED_RPC_METHODS.has(method)) {
@@ -466,27 +485,40 @@ function registerIpcHandlers() {
       throw new Error('Native Rust host_bridge is not initialized');
     }
     const rpcParams = { ...(params || {}) };
-    if (method === 'ui.multimodal') {
-      if (rpcParams.mic_active !== undefined) {
-        sensoryConsent.mic = Boolean(rpcParams.mic_active);
-      }
-      if (rpcParams.screen_sharing !== undefined || rpcParams.vision_active !== undefined) {
-        sensoryConsent.screen = Boolean(rpcParams.screen_sharing ?? rpcParams.vision_active);
-      }
-    }
     if (method === 'onboarding.get_state' && rpcParams.available_disk_bytes === undefined) {
       rpcParams.available_disk_bytes = getAvailableDiskBytes();
     }
-    return bridge.call(method, rpcParams);
+    if (method === 'engine.tick') {
+      const isStage = rpcParams.stage_loop === true;
+      delete rpcParams.stage_loop;
+      const isOwner = () => {
+        const owner = isOverlayWindowActive() ? overlayWindow : hubWindow;
+        return owner && !owner.isDestroyed() && owner.webContents === event.sender;
+      };
+      return stageTicks.advance(bridge, rpcParams, isStage ? isOwner : null);
+    }
+    const result = await bridge.call(method, rpcParams);
+    if (method === 'catalog.import_pack' || method === 'catalog.remove_pack') {
+      refreshImportedPacks(path.join(app.getPath('userData'), 'packs'));
+    }
+    return result;
   });
 
-  ipcMain.handle('ghost:set-sensory-consent', async (event, next = {}) => {
+  ipcMain.handle('ghost:set-sensory-consent', async (event, kind, start) => {
     assertTrustedIpcSender(event);
-    if (next && typeof next === 'object') {
-      if (next.mic !== undefined) sensoryConsent.mic = Boolean(next.mic);
-      if (next.screen !== undefined) sensoryConsent.screen = Boolean(next.screen);
-    }
-    return { ...sensoryConsent };
+    const frame = event.senderFrame;
+    const grants = kind === 'mic' ? micRequests : kind === 'observe' ? observing : null;
+    if (!grants) return false;
+    grants.delete(frame);
+    if (!start) return true;
+    const allowed = kind === 'mic'
+      ? await mediaAccess.microphone('Record a short voice message for transcription by your configured provider or local speech recognition.')
+      : await mediaAccess.screen({
+          interactive: true, detail: 'Send periodic screenshots of the primary display to your companion’s AI until you pause observation?'
+        });
+    if (!allowed || event.sender.isDestroyed() || frame !== event.sender.mainFrame) return false;
+    grants.add(frame);
+    return true;
   });
 
   ipcMain.handle('ghost:hal-info', async (event) => {
@@ -560,7 +592,9 @@ function registerIpcHandlers() {
 
   ipcMain.handle('ghost:capture-screenshot', async (event, opts = {}) => {
     assertTrustedIpcSender(event);
-    if (!sensoryConsent.screen && !opts?.userInitiated) {
+    const interactive = opts?.userInitiated === true;
+    if ((!interactive && !observing.has(event.senderFrame)) ||
+        !await mediaAccess.screen({ interactive, detail: 'Send one screenshot of the primary display to your companion’s AI?' })) {
       return { ok: false, error: 'Screen capture requires explicit user consent' };
     }
     const thumbW = Math.max(320, Math.min(1920, Number(opts.width || 1280)));
@@ -569,8 +603,10 @@ function registerIpcHandlers() {
       types: ['screen'],
       thumbnailSize: { width: thumbW, height: thumbH },
     });
-    const src = sources[0];
-    if (!src || !src.thumbnail) {
+    if (!interactive && !observing.has(event.senderFrame)) return { ok: false, error: 'Screen observation stopped' };
+    const src = sources.find(source => String(source.display_id) === String(screen.getPrimaryDisplay().id))
+      || (sources.length === 1 ? sources[0] : null);
+    if (!src || !src.thumbnail || src.thumbnail.isEmpty()) {
       return { ok: false, error: 'No desktop screen source available' };
     }
     const dispInfo = currentDisplayInfo();
@@ -724,52 +760,38 @@ function registerIpcHandlers() {
 }
 
 function configureDisplayMediaHandler() {
-  try {
-    if (session && session.defaultSession) {
-      const checkMediaAllowed = (webContents, permission, requestingOrigin) => {
-        if (!isTrustedAppWebContents(webContents)) return false;
-        if (requestingOrigin && !isTrustedRendererUrl(requestingOrigin)) return false;
-        if (permission === 'audioCapture' || permission === 'media') {
-          return Boolean(sensoryConsent.mic);
-        }
-        if (permission === 'display-capture') {
-          return Boolean(sensoryConsent.screen);
-        }
-        return false;
-      };
-
-      if (typeof session.defaultSession.setPermissionCheckHandler === 'function') {
-        session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
-          return checkMediaAllowed(webContents, permission, requestingOrigin);
-        });
-      }
-      if (typeof session.defaultSession.setPermissionRequestHandler === 'function') {
-        session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
-          const origin = details?.requestingUrl || webContents?.getURL?.() || '';
-          callback(checkMediaAllowed(webContents, permission, origin));
-        });
-      }
-      if (typeof session.defaultSession.setDisplayMediaRequestHandler === 'function') {
-        session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
-          try {
-            const frame = request?.frame;
-            if (!frame || !isTrustedRendererUrl(frame.url) || !sensoryConsent.screen) {
-              callback({});
-              return;
-            }
-            const sources = await desktopCapturer.getSources({ types: ['screen'] });
-            if (sources && sources.length > 0) {
-              callback({ video: sources[0] });
-            } else {
-              callback({});
-            }
-          } catch (_) {
-            callback({});
-          }
-        });
-      }
+  const permissions = session.defaultSession;
+  function checkMediaAllowed(wc, permission, origin, details) {
+    // Chromium may report a local document's origin as just file://.
+    if (!isTrustedAppWebContents(wc) || !isTrustedRendererUrl(wc.mainFrame.url)) return false;
+    if (origin && origin !== 'file://' && !isTrustedRendererUrl(origin)) return false;
+    if (permission === 'display-capture') return true; // The display handler prompts before selecting a source.
+    if (permission !== 'media' && permission !== 'audioCapture') return false;
+    if (details?.mediaType === 'video' || details?.mediaTypes?.some(type => type !== 'audio')) return false;
+    return micRequests.has(wc.mainFrame);
+  }
+  permissions.setPermissionCheckHandler(checkMediaAllowed);
+  permissions.setPermissionRequestHandler((wc, permission, callback, details) => {
+    const origin = details?.requestingUrl || wc?.getURL();
+    callback(details?.isMainFrame !== false && checkMediaAllowed(wc, permission, origin, details));
+  });
+  permissions.setDisplayMediaRequestHandler(async (request, callback) => {
+    const frame = request.frame;
+    const trusted = () => frame && [overlayWindow, hubWindow].some(win =>
+      win && !win.isDestroyed() && win.webContents.mainFrame === frame && isTrustedRendererUrl(frame.url));
+    try {
+      if (!trusted() || !request.userGesture || !request.videoRequested || request.audioRequested ||
+          !await mediaAccess.screen({
+            interactive: true, detail: 'Share the primary display for this screen recording or live session? Audio stays off.'
+          }) || !trusted()) return callback({});
+      const sources = await desktopCapturer.getSources({ types: ['screen'] });
+      const primary = sources.find(source => String(source.display_id) === String(screen.getPrimaryDisplay().id));
+      const source = primary || (sources.length === 1 ? sources[0] : null);
+      callback(source && trusted() ? { video: source } : {});
+    } catch {
+      callback({});
     }
-  } catch (_) {}
+  });
 }
 
 app.whenReady().then(async () => {
@@ -781,6 +803,7 @@ app.whenReady().then(async () => {
   studioShellsRoot = path.join(userDataDir, 'studio_shells');
   registerStudioCharacterRoot(studioShellsRoot);
   registerStudioCharacterRoot(INSTALLED_PACKS_DIR);
+  refreshImportedPacks(path.join(userDataDir, 'packs'));
 
   if (session && session.defaultSession) {
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {

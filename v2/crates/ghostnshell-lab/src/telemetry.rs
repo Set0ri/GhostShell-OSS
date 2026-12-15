@@ -270,7 +270,52 @@ pub fn sample_os_process_raw() -> (u64, u64) {
             .unwrap_or(0);
         (rss, cpu_100ns)
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "android")))]
+    #[cfg(target_os = "macos")]
+    {
+        // Darwin's proc_taskinfo (sys/proc_info.h) starts with six u64
+        // counters and ends with twelve i32 fields.
+        #[repr(C)]
+        #[derive(Default)]
+        struct TaskInfo {
+            virtual_bytes: u64,
+            resident_bytes: u64,
+            user_ns: u64,
+            system_ns: u64,
+            thread_times: [u64; 2],
+            counters: [i32; 12],
+        }
+        unsafe extern "C" {
+            fn proc_pidinfo(pid: i32, flavor: i32, arg: u64, buf: *mut TaskInfo, size: i32) -> i32;
+        }
+        const PROC_PIDTASKINFO: i32 = 4;
+        let mut info = TaskInfo::default();
+        let size = std::mem::size_of::<TaskInfo>() as i32;
+        // SAFETY: the kernel writes at most size bytes into this initialized,
+        // correctly aligned, integer-only buffer. Ignore incomplete samples.
+        if unsafe {
+            proc_pidinfo(
+                std::process::id() as i32,
+                PROC_PIDTASKINFO,
+                0,
+                &mut info,
+                size,
+            )
+        } == size
+        {
+            (
+                info.resident_bytes,
+                info.user_ns.saturating_add(info.system_ns) / 100,
+            )
+        } else {
+            (0, 0)
+        }
+    }
+    #[cfg(not(any(
+        target_os = "windows",
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos"
+    )))]
     {
         (0, 0)
     }

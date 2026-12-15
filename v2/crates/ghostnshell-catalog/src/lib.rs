@@ -91,12 +91,12 @@ mod tests {
     }
 
     #[test]
-    fn test_all_50_shells_present_and_zero_roxie_live_captures() {
+    fn test_active_shells_present_and_zero_roxie_live_captures() {
         let registry = ShellRegistry::new();
         assert_eq!(
             registry.len(),
-            50,
-            "Must contain all 50 canonical shells (with roxie* excluded and antigravity_witch_24fps included)"
+            46,
+            "Canonical roster excludes archived shells"
         );
 
         assert!(registry.get("roxie").is_none());
@@ -157,10 +157,10 @@ mod tests {
 
         let by_downloads_desc = registry.sort_by(SortField::DownloadCount, SortOrder::Descending);
         assert_eq!(by_downloads_desc[0].id, "ghostshell");
-        assert_eq!(by_downloads_desc.last().unwrap().id, "cosmic_singularity");
+        assert_eq!(by_downloads_desc.last().unwrap().id, "viper");
 
         let by_downloads_asc = registry.sort_by(SortField::DownloadCount, SortOrder::Ascending);
-        assert_eq!(by_downloads_asc[0].id, "cosmic_singularity");
+        assert_eq!(by_downloads_asc[0].id, "viper");
         assert_eq!(by_downloads_asc.last().unwrap().id, "ghostshell");
 
         let by_date_asc = registry.sort_by(SortField::Date, SortOrder::Ascending);
@@ -316,14 +316,48 @@ mod tests {
         let fallback = registry
             .remove_byo_pack("indie_creator/nebula_fox")
             .unwrap();
-        assert_eq!(fallback, "cosmic_singularity");
+        assert_eq!(fallback, "ghostshell");
         assert_eq!(
             registry
                 .migrate_persisted_shell_id("indie_creator/nebula_fox")
                 .to_canonical_key(),
-            "builtin/cosmic_singularity"
+            "builtin/ghostshell"
         );
 
         let _ = std::fs::remove_dir_all(&temp_root);
     }
+}
+
+#[test]
+fn archived_saves_resolve_without_relisting_the_old_packs() {
+    let catalog = ShellRegistry::new();
+    for id in [
+        "cosmic_singularity",
+        "custom_holo_core",
+        "portrait_skater",
+        "live_skater",
+        "key_wanderer",
+        "spotlight_dancer",
+        "carmine_sweetheart",
+    ] {
+        assert!(catalog.get_all().iter().all(|s| s.id != id));
+        let target = if id == "carmine_sweetheart" {
+            "horned_darling"
+        } else {
+            "ghostshell"
+        };
+        for key in [
+            id.to_string(),
+            format!("builtin/{id}"),
+            format!("local_imported/{id}_shimeji"),
+        ] {
+            let saved = catalog.migrate_persisted_shell_id(&key);
+            assert_eq!(saved.slug, target);
+            assert!(catalog.get(target).is_some());
+        }
+    }
+    assert_eq!(
+        catalog.get("carmine_sweetheart_shimeji").unwrap().id,
+        "horned_darling"
+    );
 }

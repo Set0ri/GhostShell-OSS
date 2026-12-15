@@ -11,7 +11,7 @@
  * - 5-Model Picker + 4-Bar Animated Voice Mic Dictation
  */
 
-import { icon } from '../icons.js';
+import { icon, syncMediaIcon } from '../icons.js';
 import {
   callRpc,
   ensureShellAssets,
@@ -48,6 +48,7 @@ let sharedSensory = null;
 function getTerminalSensory(onUpdate, onTranscriptReply) {
   if (!sharedSensory) {
     sharedSensory = new MultimodalSensoryController({ onUpdate, onTranscriptReply });
+    window.addEventListener('pagehide', () => sharedSensory.cancelCaptures());
   } else {
     sharedSensory.onUpdate = onUpdate;
     sharedSensory.onTranscriptReply = onTranscriptReply;
@@ -64,6 +65,7 @@ function stopActiveStream() {
 
 export function setChatTerminalTargetShell(shellId) {
   if (shellId && typeof shellId === 'string') {
+    if (shellId !== termState.targetShellId) sharedSensory?.cancelCaptures();
     termState.targetShellId = shellId;
   }
 }
@@ -111,14 +113,14 @@ export async function renderChatTerminalView(container, cleanupRef) {
     }
   }
 
-  const resolveActiveCompanionId = async (shellId) => {
+  const resolveActiveCompanionId = async (shellId, fallback = 1) => {
     const found = companions.find((c) => c.shell_id === shellId);
     if (found) return found.id;
     try {
       const spawned = await callRpc('engine.spawn_companion', { shell_id: shellId });
-      return spawned?.companion_id || 1;
+      return spawned?.companion_id || fallback;
     } catch (_) {
-      return 1;
+      return fallback;
     }
   };
 
@@ -192,7 +194,7 @@ export async function renderChatTerminalView(container, cleanupRef) {
         <div class="plus-flyout-menu" id="chat-plus-flyout" style="display:none;">
           <button class="ctx-menu-item" data-term-plus="snapshot"><span>${icon('camera', 14)} One-Shot Desktop Snapshot</span></button>
           <button class="ctx-menu-item" data-term-plus="file"><span>${icon('paperclip', 14)} Attach Image or File</span></button>
-          <button class="ctx-menu-item" data-term-plus="clip"><span>${icon('video', 14)} Record 8s WebM Clip</span></button>
+          <button class="ctx-menu-item" data-term-plus="clip"><span>${icon('video', 14)} <span id="clip-action-label">Record 8s WebM Clip</span></span></button>
           <button class="ctx-menu-item" data-term-plus="share"><span>${icon('monitor', 14)} Toggle Live Screen Share</span></button>
         </div>
 
@@ -211,8 +213,7 @@ export async function renderChatTerminalView(container, cleanupRef) {
             placeholder="Message @${escapeHtml(termState.targetShellId)} or type / for commands..."
           />
           <button class="btn" id="btn-chat-mic" title="Voice Dictation">
-            ${icon('mic', 14)}
-            <span class="mic-wave-bars"><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span></span>
+            ${icon('mic', 18)}
           </button>
           <button class="btn btn-primary btn-chat-action ${termState.activeStream ? 'state-stop' : ''}" id="btn-chat-send">
             ${termState.activeStream ? `${icon('stop', 14)} Stop` : `${icon('send', 14)} Send`}
@@ -228,12 +229,17 @@ export async function renderChatTerminalView(container, cleanupRef) {
   }
 
   const micBtn = container.querySelector('#btn-chat-mic');
+  const syncCaptureIcons = () => {
+    syncMediaIcon(micBtn, 'listening', sensory.micCapturing);
+    syncMediaIcon(container.querySelector('[data-term-plus="share"]'), 'sharing', sensory.liveShareActive);
+    syncMediaIcon(container.querySelector('[data-term-plus="clip"]'), 'recording', sensory.clipCapturing);
+    // The flyout closes on selection. Keep recording visible on its opener.
+    syncMediaIcon(container.querySelector('#btn-chat-plus'), 'recording', sensory.clipCapturing);
+    const label = container.querySelector('#clip-action-label');
+    if (label) label.textContent = sensory.clipCapturing ? 'Cancel recording' : 'Record 8s WebM Clip';
+  };
   const sensory = getTerminalSensory(
-    () => {
-      if (micBtn) {
-        micBtn.classList.toggle('is-listening', Boolean(sensory.micListening));
-      }
-    },
+    syncCaptureIcons,
     async ({ transcript, reply }) => {
       if (transcript) {
         termState.messages.push({
@@ -257,13 +263,16 @@ export async function renderChatTerminalView(container, cleanupRef) {
     }
   );
 
+  syncCaptureIcons();
   if (cleanupRef) {
     cleanupRef.current = () => {
+      sensory.cancelCaptures();
       stopActiveStream();
     };
   }
 
   container.querySelector('#chat-target-shell').addEventListener('change', async (e) => {
+    sensory.cancelCaptures();
     termState.targetShellId = e.target.value;
     await renderChatTerminalView(container, cleanupRef);
   });
@@ -305,9 +314,19 @@ export async function renderChatTerminalView(container, cleanupRef) {
     btn.addEventListener('click', async () => {
       plusMenu.style.display = 'none';
       const kind = btn.getAttribute('data-term-plus');
-      const cid = await resolveActiveCompanionId(termState.targetShellId);
+      if (kind === 'clip' && sensory.clipCapturing) {
+        sensory.cancelScreenClip();
+        return;
+      }
+      const cid = await resolveActiveCompanionId(termState.targetShellId, null);
+      if (btn.isConnected === false) return;
+      if (!cid && !(kind === 'share' && sensory.liveShareActive)) {
+        showToast('Choose an available companion before sharing.');
+        return;
+      }
       if (kind === 'snapshot') {
         const snapOut = await sensory.captureScreenAndSend(cid);
+        if (snapOut?.cancelled || btn.isConnected === false) return;
         if (snapOut?.ok) {
           termState.attachments.push('Desktop Snapshot');
           termState.messages.push({
@@ -328,16 +347,19 @@ export async function renderChatTerminalView(container, cleanupRef) {
         }
       } else if (kind === 'file') {
         const fileRes = await sensory.openFileAttachmentPicker(cid);
-        if (fileRes?.attached || fileRes?.ok !== false) {
+        if (fileRes?.cancelled || btn.isConnected === false) return;
+        if (fileRes?.attached || fileRes?.ok) {
           termState.attachments.push('Attached File');
         }
       } else if (kind === 'clip') {
         const clipRes = await sensory.recordScreenClip(cid, 8000);
+        if (clipRes?.cancelled || btn.isConnected === false) return;
         if (clipRes?.ok !== false) {
           termState.attachments.push('8s WebM Clip');
         }
       } else if (kind === 'share') {
         const r = await sensory.toggleLiveScreenShare(cid);
+        if (r.cancelled || btn.isConnected === false) return;
         showToast(r.active ? 'Live Screen Share active' : 'Live Screen Share stopped');
       }
       await renderChatTerminalView(container, cleanupRef);
@@ -352,9 +374,14 @@ export async function renderChatTerminalView(container, cleanupRef) {
   });
 
   micBtn.addEventListener('click', async () => {
-    const cid = await resolveActiveCompanionId(termState.targetShellId);
+    const cid = sensory.micListening ? undefined : await resolveActiveCompanionId(termState.targetShellId, null);
+    if (micBtn.isConnected === false) return;
+    if (cid === null) {
+      showToast('Choose an available companion before recording.');
+      return;
+    }
     await sensory.toggleSpeechRecognition(cid);
-    micBtn.classList.toggle('is-listening', Boolean(sensory.micListening));
+    syncCaptureIcons();
   });
 
   inputEl.addEventListener('input', () => {
@@ -403,14 +430,15 @@ export async function renderChatTerminalView(container, cleanupRef) {
       const candidate = mentionMatch[1].toLowerCase();
       if (shells.some((s) => s.id.toLowerCase() === candidate)) {
         routedShellId = candidate;
-        termState.targetShellId = candidate;
+        setChatTerminalTargetShell(candidate);
         if (mentionMatch[2].trim()) {
           text = mentionMatch[2].trim();
         }
       }
     }
 
-    const compId = await resolveActiveCompanionId(routedShellId);
+    const vision = text === '/vision' || text.startsWith('/vision ');
+    const compId = await resolveActiveCompanionId(routedShellId, vision ? null : 1);
 
     if (text === '/clear') {
       termState.messages = [];
@@ -418,7 +446,12 @@ export async function renderChatTerminalView(container, cleanupRef) {
       await renderChatTerminalView(container, cleanupRef);
       return;
     }
-    if (text === '/vision' || text.startsWith('/vision ')) {
+    if (vision) {
+      if (inputEl.isConnected === false) return;
+      if (!compId) {
+        showToast('Choose an available companion before sharing.');
+        return;
+      }
       const visionPrompt = text === '/vision' ? undefined : text.slice(8).trim();
       termState.messages.push({
         id: `usr_${Date.now()}`,
@@ -428,6 +461,7 @@ export async function renderChatTerminalView(container, cleanupRef) {
         text,
       });
       const snapOut = await sensory.captureScreenAndSend(compId, visionPrompt || undefined);
+      if (snapOut?.cancelled || inputEl.isConnected === false) return;
       if (snapOut?.ok) {
         termState.messages.push({
           id: `sys_${Date.now() + 1}`,

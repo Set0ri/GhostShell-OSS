@@ -184,7 +184,10 @@ mod tests {
 
         // Tier 2: GlobalUser
         cascade
-            .persist_user("theme_id".to_string(), ConfigValue::String("cyberpunk".to_string()))
+            .persist_user(
+                "theme_id".to_string(),
+                ConfigValue::String("cyberpunk".to_string()),
+            )
             .unwrap();
         let (val2, tier2) = cascade.resolve_with_tier("theme_id").unwrap();
         assert_eq!(val2.as_str().unwrap(), "cyberpunk");
@@ -192,14 +195,20 @@ mod tests {
 
         // Tier 3: WorkspaceProject overrides Tier 2
         cascade
-            .persist_workspace("theme_id".to_string(), ConfigValue::String("neon_noir".to_string()))
+            .persist_workspace(
+                "theme_id".to_string(),
+                ConfigValue::String("neon_noir".to_string()),
+            )
             .unwrap();
         let (val3, tier3) = cascade.resolve_with_tier("theme_id").unwrap();
         assert_eq!(val3.as_str().unwrap(), "neon_noir");
         assert_eq!(tier3, "WorkspaceProject");
 
         // Tier 4: EphemeralSession overrides Tier 3
-        cascade.set_ephemeral("theme_id".to_string(), ConfigValue::String("vaporwave".to_string()));
+        cascade.set_ephemeral(
+            "theme_id".to_string(),
+            ConfigValue::String("vaporwave".to_string()),
+        );
         let (val4, tier4) = cascade.resolve_with_tier("theme_id").unwrap();
         assert_eq!(val4.as_str().unwrap(), "vaporwave");
         assert_eq!(tier4, "EphemeralSession");
@@ -267,7 +276,10 @@ mod tests {
         let rehydrated = PingPongWalManager::new(&temp_dir).unwrap();
         assert_eq!(rehydrated.current_epoch, 1);
         assert_eq!(rehydrated.current_seq, 3);
-        assert_eq!(rehydrated.current_checkpoint.latest_git_commit_sha, "epoch1_commit3");
+        assert_eq!(
+            rehydrated.current_checkpoint.latest_git_commit_sha,
+            "epoch1_commit3"
+        );
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

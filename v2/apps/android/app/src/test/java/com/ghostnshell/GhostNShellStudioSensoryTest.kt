@@ -34,6 +34,24 @@ class GhostNShellStudioSensoryTest {
         Files.createTempDirectory(prefix).toFile().apply { deleteOnExit() }
 
     @Test
+    fun daylightIsDefaultAndSavedDarkModeSurvivesRestart() {
+        val dir = newTempDir("daylight_")
+        val h = NativeEngine.create(720, 1600, dir, spawnDefaults = false)
+        try {
+            assertEquals("GoogleLight", NativeEngine.executeRpcMap(h, "engine.ping").str("theme"))
+            NativeEngine.executeRpcMap(h, "theme.set", mapOf("theme" to "Obsidian"))
+        } finally {
+            NativeEngine.destroy(h)
+        }
+        val restored = NativeEngine.create(720, 1600, dir, spawnDefaults = false)
+        try {
+            assertEquals("Obsidian", NativeEngine.executeRpcMap(restored, "engine.ping").str("theme"))
+        } finally {
+            NativeEngine.destroy(restored)
+        }
+    }
+
+    @Test
     fun testSettingsCascadeNonClobberingChatDisplayAndDiskPersistence() {
         val dir = newTempDir("gns_cascade_")
         val h1 = NativeEngine.create(1080, 2200, dir, spawnDefaults = true)
@@ -192,6 +210,7 @@ class GhostNShellStudioSensoryTest {
         val dir = newTempDir("gns_studio_")
         val h = NativeEngine.create(1080, 2200, dir, spawnDefaults = false)
         try {
+            val initialCatalogSize = NativeEngine.getManagedRuntime(h)!!.catalog.size
             val stripPng = CharacterStudioKt.encodeRgbaPng(192, 64, 1)
             val b64Png = Base64.getEncoder().encodeToString(stripPng)
             val resPng = NativeEngine.executeRpcMap(
@@ -230,7 +249,7 @@ class GhostNShellStudioSensoryTest {
                 ),
             )
             assertEquals(3, resGif.numInt("frames_sliced"))
-            assertEquals(52, resGif.numInt("catalog_count"))
+            assertEquals(initialCatalogSize + 2, resGif.numInt("catalog_count"))
         } finally {
             NativeEngine.destroy(h)
         }
@@ -374,12 +393,13 @@ class GhostNShellStudioSensoryTest {
             assertTrue(lastClaudeBody.get().contains("\"media_type\":\"image/jpeg\"") && lastClaudeBody.get().contains("/9j/4AAQSkZJ"))
 
             NativeEngine.executeRpcMap(h, "settings.update_cascade", mapOf("tier" to "main_shell", "user_display_name" to "Major Kusanagi", "chat_ai" to "API"))
-            val tb1 = NativeEngine.executeRpcMap(h, "talk_bar.send", mapOf("message" to "Check in", "provider" to "OpenRouter", "model" to "dyn/test-v1", "endpoint_override" to "$base/v1/chat"))
+            val tb1 = NativeEngine.executeRpcMap(h, "talk_bar.send", com.ghostnshell.sensory.chatParams("Check in", "/9j/4AAQSkZJ") + mapOf("provider" to "OpenRouter", "model" to "dyn/test-v1", "endpoint_override" to "$base/v1/chat"))
             assertEquals("Greetings Major Kusanagi / Major Kusanagi", tb1.str("reply"))
             assertTrue(lastOpenRouterBody.get().contains("data:image/jpeg;base64,/9j/4AAQSkZJ"))
             assertTrue(lastOpenRouterBody.get().contains("Major Kusanagi"))
             val tb2 = NativeEngine.executeRpcMap(h, "talk_bar.send", mapOf("message" to "Ping", "user_name" to "Batou", "provider" to "OpenRouter", "model" to "dyn/test-v1", "endpoint_override" to "$base/v1/chat"))
             assertEquals("Greetings Batou / Batou", tb2.str("reply"))
+            assertFalse("Attachments belong to one turn", lastOpenRouterBody.get().contains("data:image"))
 
             // When actual provider usage exceeds remaining cap, commitSpend clamps to hard_cap_usd
             NativeEngine.executeRpcMap(h, "budget.set_hard_cap", mapOf("hard_cap_usd" to 0.145))

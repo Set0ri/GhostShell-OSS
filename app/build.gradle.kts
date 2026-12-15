@@ -20,10 +20,28 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
+  val preparePrints = tasks.register<Sync>("preparePrints") {
+    into(layout.buildDirectory.dir("generated/printAssets"))
+    val prints = rootProject.file("shared/android/prints/index.json")
+    val catalog = groovy.json.JsonSlurper().parse(prints) as Map<*, *>
+    from(prints) { into("still-worlds") }
+    from(rootProject.file("desktop_electron/renderer/assets/shelldex/still-worlds")) {
+        into("still-worlds")
+        include(catalog.values.map { (it as Map<*, *>)["art"].toString() + ".webp" })
+    }
+  }
   sourceSets {
     getByName("main") {
-      assets.srcDirs("src/main/assets", "../assets")
+      kotlin.srcDir(rootProject.file("shared/android"))
+      assets.srcDirs("src/main/assets", "../assets", layout.buildDirectory.dir("generated/printAssets").get().asFile)
     }
+  }
+
+  tasks.withType<com.android.build.gradle.tasks.MergeSourceSetFolders>().configureEach {
+    dependsOn(preparePrints)
+  }
+  tasks.matching { it.name.contains("lint", ignoreCase = true) }.configureEach {
+    dependsOn(preparePrints)
   }
 
   signingConfigs {
@@ -68,6 +86,12 @@ android {
       isIncludeAndroidResources = true
       isReturnDefaultValues = true
       all {
+        // Optional compatibility test input, never an APK asset source.
+        providers.gradleProperty("ghostshellKnightAssets").orNull?.let { path ->
+          val folder = rootProject.file(path)
+          it.inputs.dir(folder)
+          it.systemProperty("ghostshell.knightAssets", folder.absolutePath)
+        }
         it.maxHeapSize = "2048m"
         it.testLogging {
           events("passed", "skipped", "failed")

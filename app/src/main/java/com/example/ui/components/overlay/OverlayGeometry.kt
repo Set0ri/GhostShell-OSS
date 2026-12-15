@@ -1,5 +1,6 @@
 package com.example.ui.components.overlay
 
+import com.ghostnshell.mobile.TrayMetrics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
@@ -14,8 +15,8 @@ import kotlin.math.roundToLong
  * 1:1 synchronized with canonical `GhostNShell 2.0/apps/shell_ui_rig/public/js/spatial_solver.js`
  * and `fsm.js`:
  *  - Default 50% scale (`0.50f` -> `60.dp`, labeled `"100%"` default; presets `75%`=45.dp, `100%`=60.dp, `145%`=87.dp)
- *  - Locked `126.dp` 3-button-high tray (`46.dp` darker spine, `132.dp` Vision `2x3`, `172.dp` Settings `3x3`)
- *  - Preferred `left-wing` tray orientation (reversing Spine/Drawer order so `46.dp` Spine hugs shell)
+ *  - Locked `162.dp` 3-button-high tray (`56.dp` darker spine, `170.dp` Vision `2x3`, `220.dp` Settings `3x3`)
+ *  - Preferred `left-wing` tray orientation (reversing Spine/Drawer order so `56.dp` Spine hugs shell)
  *  - Scenario 1 (Variant B): Side-by-side `left-wing` tray + `right` L2 message (`>= 18.dp` lateral clearance)
  *    with automatic narrow-screen / edge vertical-stack fallback (`min(crownY - 15.dp, wingTop - 12.dp) - bubbleH`)
  *  - Scenario 2 (Flow 1): 1-tap L5 Talk -> Tray transition (preserving draft) and 1-tap Tray -> Pure Ambient Idle
@@ -39,10 +40,10 @@ object OverlayGeometry {
     val ReplyPillBottomOverhang: Dp = 10.dp
 
     // Lateral Two-Tone Outward-Expanding 3-Button-High Tray (L4 / L6)
-    val ActionDockWidth: Dp = 46.dp
-    val VisionTrayWidth: Dp = 132.dp
-    val SettingsTrayWidth: Dp = 172.dp
-    val ActionTrayHeight: Dp = 126.dp
+    val ActionDockWidth: Dp = TrayMetrics.SPINE.dp
+    val VisionTrayWidth: Dp = (TrayMetrics.SPINE + TrayMetrics.VISION).dp
+    val SettingsTrayWidth: Dp = (TrayMetrics.SPINE + TrayMetrics.SETTINGS).dp
+    val ActionTrayHeight: Dp = TrayMetrics.HEIGHT.dp
     val ActionTrayCornerRadius: Dp = 23.dp
     val TrayTooltipHeadroom: Dp = 28.dp
 
@@ -172,9 +173,9 @@ object OverlayGeometry {
     val ExpandedSpeechBubbleWidth: Dp = 248.dp
     val SpeechBubbleHeight: Dp = 84.dp
     val TalkPanelWidth: Dp = 288.dp
-    val TalkPanelHeight: Dp = 92.dp
-    val VisionPanelWidth: Dp = 132.dp
-    val VisionPanelHeight: Dp = 126.dp
+    val TalkPanelHeight: Dp = 108.dp
+    val VisionPanelWidth: Dp = (TrayMetrics.SPINE + TrayMetrics.VISION).dp
+    val VisionPanelHeight: Dp = TrayMetrics.HEIGHT.dp
     val PerformancePanelWidth: Dp = 280.dp
     val PerformancePanelHeight: Dp = 490.dp
 
@@ -234,7 +235,7 @@ object OverlayGeometry {
     /**
      * Resolves preferred tray wing side:
      * Preferred is `left-wing` (`isTrayOnRight = false`), placing the tray to the left of the shell
-     * with the `46.dp` Spine hugging the shell and Drawer expanding leftward.
+     * with the `56.dp` Spine hugging the shell and Drawer expanding leftward.
      * Flips to `right-wing` (`isTrayOnRight = true`) near the left screen edge when `left-wing` would clip.
      */
     fun resolvePreferredTrayOnRight(

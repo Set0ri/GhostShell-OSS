@@ -12,8 +12,8 @@ android {
         applicationId = "com.ghostnshell"
         minSdk = 26
         targetSdk = 36
-        versionCode = 200
-        versionName = "2.0.0"
+        versionCode = 208
+        versionName = "2.0.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -50,6 +50,13 @@ android {
             include("characters/**", "recipes/**", "textures/**", "brand/**", "PROVENANCE.json")
             duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         }
+        val prints = rootProject.file("../../../shared/android/prints/index.json")
+        val catalog = groovy.json.JsonSlurper().parse(prints) as Map<*, *>
+        from(prints) { into("still-worlds") }
+        from(rootProject.file("../../../desktop_electron/renderer/assets/shelldex/still-worlds")) {
+            into("still-worlds")
+            include(catalog.values.map { (it as Map<*, *>)["art"].toString() + ".webp" })
+        }
         from("src/main/assets") {
             duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         }
@@ -59,12 +66,17 @@ android {
 
     sourceSets {
         getByName("main") {
+            kotlin.srcDir(rootProject.file("../../../shared/android"))
             jniLibs.srcDirs("src/main/jniLibs", generatedJniDir)
             assets.setSrcDirs(listOf(mergedAssetsDir))
         }
     }
 
     tasks.withType<com.android.build.gradle.tasks.MergeSourceSetFolders>().configureEach {
+        dependsOn(prepareV2Assets)
+    }
+
+    tasks.matching { it.name.contains("lint", ignoreCase = true) }.configureEach {
         dependsOn(prepareV2Assets)
     }
 
@@ -104,9 +116,9 @@ val buildRustJni = tasks.register<Exec>("buildRustJni") {
     }
     onlyIf { hasCargoNdk }
     if (isWin) {
-        commandLine("cmd", "/c", "cargo ndk -t arm64-v8a -t x86_64 -o \"$generatedJniPath\" build --package ghostnshell-ffi --release")
+        commandLine("cmd", "/c", "cargo ndk --platform 26 -t arm64-v8a -t x86_64 -o \"$generatedJniPath\" build --locked --lib --package ghostnshell-ffi --release")
     } else {
-        commandLine("cargo", "ndk", "-t", "arm64-v8a", "-t", "x86_64", "-o", generatedJniPath, "build", "--package", "ghostnshell-ffi", "--release")
+        commandLine("cargo", "ndk", "--platform", "26", "-t", "arm64-v8a", "-t", "x86_64", "-o", generatedJniPath, "build", "--locked", "--lib", "--package", "ghostnshell-ffi", "--release")
     }
 }
 

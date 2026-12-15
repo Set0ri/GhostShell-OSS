@@ -92,11 +92,21 @@ class TestLiveSwarmBehaviorSimulation(unittest.TestCase):
 
     def test_luffy_pairs_straw_hat_formations_and_bump_spring_recoil(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
-            for partner in ("triple_blade_wanderer", "weather_navigator", "flame_chef"):
+            expected = {
+                "triple_blade_wanderer": ("Zoro", "Captain"),
+                "weather_navigator": ("Nami", "island"),
+                "flame_chef": ("Sanji", "feast"),
+            }
+            captain = None
+            for partner, (name, reply) in expected.items():
                 pair = bridge.call("swarm.spawn_luffy_pair", {"partner_id": partner, "luffy_variant": "elastic_captain"})
                 self.assertTrue(pair["success"])
-                self.assertTrue(pair["luffy_dialogue"])
-                self.assertTrue(pair["partner_dialogue"])
+                self.assertEqual(pair["partner_shell"], partner)
+                self.assertIn(name, pair["luffy_dialogue"])
+                self.assertIn(reply, pair["partner_dialogue"])
+                captain = captain or pair["luffy_id"]
+                self.assertEqual(pair["luffy_id"], captain)
+                self.assertNotEqual(captain, pair["partner_id"])
 
             bad_partner = bridge.call_raw("swarm.spawn_luffy_pair", {"partner_id": "nonexistent_pirate"})
             self.assertEqual(bad_partner["error"]["code"], -32602)

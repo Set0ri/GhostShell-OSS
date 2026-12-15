@@ -1,10 +1,10 @@
 """
-GhostNShell 2.0 Pipeline SDK — Non-Duplicating 50-Shell Catalog Asset Resolver (`catalog_assets.py`).
+GhostNShell 2.0 Pipeline SDK — Non-Duplicating Catalog Asset Resolver (`catalog_assets.py`).
 
-Resolves all 50 canonical companion shells in `ghostnshell-catalog` across:
+Resolves all active canonical companion shells in `ghostnshell-catalog` across:
 1. `assets/characters/` (canonical repository character sprite library)
 2. `packs/` (user-installed BYO character packs)
-3. `v2/assets/characters/` (procedural vector rigs `cosmic_singularity` & `custom_holo_core`)
+3. `v2/assets/characters/`
 without duplicating legacy v1 binary files.
 """
 
@@ -35,7 +35,6 @@ CANONICAL_44_SHELL_IDS: Tuple[str, ...] = (
     "ignis",
     "impact_brawler",
     "kaori",
-    "key_wanderer",
     "lavender_fist",
     "limitless_sorcerer",
     "loose_cannon",
@@ -51,7 +50,6 @@ CANONICAL_44_SHELL_IDS: Tuple[str, ...] = (
     "slingshot_inventor",
     "soul_bard",
     "spatial_surgeon",
-    "spotlight_dancer",
     "triple_blade_wanderer",
     "vesper",
     "viper",
@@ -63,8 +61,6 @@ CANONICAL_52_SHELL_IDS: Tuple[str, ...] = tuple(
     sorted(
         set(CANONICAL_44_SHELL_IDS)
         | {
-            "cosmic_singularity",
-            "custom_holo_core",
             "cyber_ta",
             "ghostshell",
             "ghostshell_ghost",
@@ -75,15 +71,13 @@ CANONICAL_52_SHELL_IDS: Tuple[str, ...] = tuple(
     )
 )
 
-# Backwards-compatible aliases so callers resolve all 50 canonical shells
+# Backwards-compatible aliases so callers resolve all active canonical shells
 CANONICAL_50_SHELL_IDS: Tuple[str, ...] = CANONICAL_52_SHELL_IDS
 CANONICAL_47_SHELL_IDS: Tuple[str, ...] = CANONICAL_52_SHELL_IDS
 
 SHIPPED_CORE_19_SHELL_IDS: Tuple[str, ...] = (
     "antigravity",
     "aria",
-    "cosmic_singularity",
-    "custom_holo_core",
     "cyber_ta",
     "cyra",
     "ghostshell",
@@ -99,6 +93,8 @@ SHIPPED_CORE_19_SHELL_IDS: Tuple[str, ...] = (
 
 # Fallback aliases when dedicated directory is absent in a custom single-root override
 SHELL_DIRECTORY_ALIASES: Dict[str, str] = {
+    "carmine_sweetheart": "horned_darling",
+    "carmine_sweetheart_shimeji": "horned_darling",
     "ghostshell_shimeji": "ghostshell",
     "ghostshell_mech": "ghostshell",
     "ghostshell_ghost_shimeji": "ghostshell_ghost",
@@ -116,8 +112,6 @@ SHELL_PRESENTATION_MODES: Dict[str, str] = {
     "elastic_captain": "cel_24fps",
     "sun_liberator": "cel_24fps",
     "plugsuit_pilot_zero": "cel_24fps",
-    "cosmic_singularity": "vector_rig",
-    "custom_holo_core": "vector_rig",
 }
 
 
@@ -150,7 +144,7 @@ class ResolvedShellAssets:
 
 
 class CatalogAssetResolver:
-    """Maps all 50 GhostNShell 2.0 shell IDs to character sprite directories with canonical + BYO lookup."""
+    """Maps all active GhostNShell 2.0 shell IDs to character sprite directories with canonical + BYO lookup."""
 
     def __init__(self, characters_root: Optional[Path | str] = None) -> None:
         v2_root = Path(__file__).resolve().parents[2]
@@ -187,7 +181,7 @@ class CatalogAssetResolver:
             if pack_dir.is_dir():
                 return candidate, pack_dir
 
-            # 3. Dedicated GhostNShell 2.0 procedural assets directory (cosmic_singularity, custom_holo_core)
+            # 3. Dedicated GhostNShell 2.0 procedural assets directory
             v2_dir = self.v2_characters_root / candidate
             if v2_dir.is_dir():
                 return candidate, v2_dir

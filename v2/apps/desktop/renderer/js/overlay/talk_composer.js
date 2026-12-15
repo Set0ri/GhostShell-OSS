@@ -367,6 +367,7 @@ export function buildTalkComposerDom(comp, displayName, callbacks) {
     if (cmdLower === '/vision' || cmdLower.startsWith('/vision ')) {
       const visionPrompt = text.length > 7 ? text.slice(8).trim() : undefined;
       const snapRes = await callbacks.sensory.captureScreenAndSend(comp.id, visionPrompt || undefined);
+      if (snapRes?.cancelled) return;
       const replyText = snapRes?.ok
         ? snapRes.reply || 'Captured desktop vision frame.'
         : `Vision capture failed: ${snapRes?.reason || 'Desktop capture permission or display source unavailable.'}`;

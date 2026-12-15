@@ -84,7 +84,10 @@ fn send_http_json(stream: &mut TcpStream, status: &str, json_body: &str) {
     send_http_response(stream, status, "application/json", json_body.as_bytes());
 }
 
-fn read_line_bounded<R: BufRead>(reader: &mut R, max_bytes: usize) -> std::io::Result<Option<String>> {
+fn read_line_bounded<R: BufRead>(
+    reader: &mut R,
+    max_bytes: usize,
+) -> std::io::Result<Option<String>> {
     let mut buf = Vec::new();
     let read = reader
         .by_ref()
@@ -126,9 +129,7 @@ fn is_allowed_loopback_host(host: Option<&str>) -> bool {
         if after.is_empty() {
             return true;
         }
-        return after
-            .strip_prefix(':')
-            .is_some_and(is_valid_port_str);
+        return after.strip_prefix(':').is_some_and(is_valid_port_str);
     }
     let (name, port_opt) = match h.rsplit_once(':') {
         Some((n, p)) => (n, Some(p)),
@@ -400,7 +401,11 @@ fn handle_http_client(
             .unwrap_or("")
             .trim_matches('/');
         if rel.is_empty() || rel.contains("..") || rel.contains('\\') || rel.contains('\0') {
-            send_http_json(&mut stream, "400 Bad Request", "{\"error\":\"Invalid asset path\"}");
+            send_http_json(
+                &mut stream,
+                "400 Bad Request",
+                "{\"error\":\"Invalid asset path\"}",
+            );
             return;
         }
         let (shell_id, file_part) = match rel.split_once('/') {
@@ -444,7 +449,11 @@ fn handle_http_client(
         } else {
             "405 Method Not Allowed"
         };
-        send_http_json(&mut stream, status, "{\"error\":\"Unsupported HTTP method or route\"}");
+        send_http_json(
+            &mut stream,
+            status,
+            "{\"error\":\"Unsupported HTTP method or route\"}",
+        );
         return;
     }
 
@@ -1007,6 +1016,9 @@ fn main() {
         let stdin = std::io::stdin();
         let stdout_writer = Arc::new(Mutex::new(std::io::stdout()));
         let mut active_workers: Vec<std::thread::JoinHandle<()>> = Vec::new();
+        // One desktop stage can advance at a time. Keep its serialized reply
+        // on this stdio connection only, including already-drained hooks.
+        let mut last_step: Option<(u64, String)> = None;
         for line in stdin.lock().lines() {
             let Ok(line) = line else {
                 break;
@@ -1016,26 +1028,42 @@ fn main() {
                 continue;
             }
             active_workers.retain(|h| !h.is_finished());
-            let should_offload = serde_json::from_str::<Value>(trimmed)
-                .ok()
-                .and_then(|v| v.get("method").and_then(|m| m.as_str()).map(String::from))
-                .is_some_and(|method| {
-                    matches!(
-                        method.as_str(),
-                        "talk_bar.send"
-                            | "ai.chat"
-                            | "ai.vision_ooda"
-                            | "budget.execute_query"
-                            | "budget.query_provider_usage"
-                            | "ai.sync_provider_usage"
-                            | "ai.get_hub_state"
-                            | "ai.list_models"
-                            | "ai.set_key"
-                            | "ai.set_api_key"
-                            | "mcp.client_call"
-                            | "onboarding.update"
-                    )
-                });
+            let request = serde_json::from_str::<Value>(trimmed).unwrap_or_default();
+            let method = request.get("method").and_then(Value::as_str).unwrap_or("");
+            let ticket = request["params"]["stage_receipt"].as_u64();
+            if method == "bridge.recover_stage_tick" {
+                // No dispatch on this path. A miss must never re-execute the tick.
+                // Keep the original number spellings. A second parse in Rust
+                // can round an f64 differently from the renderer's JSON parser.
+                let reply = match &last_step {
+                    Some((saved, raw)) if Some(*saved) == ticket => json!({
+                        "jsonrpc": "2.0", "id": request["id"], "result": raw
+                    }),
+                    _ => json!({
+                        "jsonrpc": "2.0", "id": request["id"],
+                        "error": {"code": -32004, "message": "Stage reply unavailable"}
+                    }),
+                };
+                let mut out = stdout_writer.lock();
+                let _ = writeln!(out, "{}", reply);
+                let _ = out.flush();
+                continue;
+            }
+            let should_offload = matches!(
+                method,
+                "talk_bar.send"
+                    | "ai.chat"
+                    | "ai.vision_ooda"
+                    | "budget.execute_query"
+                    | "budget.query_provider_usage"
+                    | "ai.sync_provider_usage"
+                    | "ai.get_hub_state"
+                    | "ai.list_models"
+                    | "ai.set_key"
+                    | "ai.set_api_key"
+                    | "mcp.client_call"
+                    | "onboarding.update"
+            );
             if should_offload {
                 let raw_owned = trimmed.to_string();
                 let rt_bg = Arc::clone(&runtime);
@@ -1051,6 +1079,9 @@ fn main() {
                 let mut out = stdout_writer.lock();
                 let _ = writeln!(out, "{}", resp);
                 let _ = out.flush();
+                if method == "engine.tick" {
+                    last_step = ticket.map(|id| (id, resp));
+                }
             }
         }
         for handle in active_workers {

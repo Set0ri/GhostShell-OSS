@@ -18,14 +18,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,9 +47,14 @@ import com.example.ui.components.CompanionShell
 import com.example.ui.components.CompanionShellRegistry
 import com.example.ui.components.overlay.CompanionTheme
 import com.example.ui.components.overlay.OverlayBehaviorPillBar
+import com.example.ui.components.overlay.ShellRenderState
+import com.example.ui.components.overlay.ShellRenderCallbacks
+import com.example.ui.components.overlay.UnifiedActionTrayContainer
+import androidx.compose.ui.test.onNodeWithContentDescription
 import com.example.ui.components.overlay.OverlaySpeechBubble
 import com.example.ui.components.overlay.OverlayTalkPanel
 import com.example.ui.screens.FullScreenGhostShellSettingsPage
+import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.SettingsPageActions
 import com.example.ui.screens.SettingsPageUiState
 import com.example.ui.theme.AvatarCompanionTheme
@@ -67,6 +79,14 @@ class GhostShellMobileScreenshotTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @Test
+    fun daylightDefaultRespectsSavedTheme() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        check(CompanionTheme.load(app) == CompanionTheme.GOOGLE_LIGHT)
+        CompanionTheme.save(app, CompanionTheme.GOOGLE_DARK)
+        check(CompanionTheme.load(app) == CompanionTheme.GOOGLE_DARK)
+    }
 
     private class InMemoryCompanionDao(initialProfile: CompanionProfile) : CompanionDao {
         private val profileState = MutableStateFlow<CompanionProfile?>(initialProfile)
@@ -108,8 +128,8 @@ class GhostShellMobileScreenshotTest {
         assertTrue("Expected width > 100 for $fileName, got ${bmp.width}", bmp.width > 100)
         assertTrue("Expected height > 100 for $fileName, got ${bmp.height}", bmp.height > 100)
 
-        val sampleStepX = (bmp.width / 32).coerceAtLeast(1)
-        val sampleStepY = (bmp.height / 32).coerceAtLeast(1)
+        val sampleStepX = (bmp.width / 96).coerceAtLeast(1)
+        val sampleStepY = (bmp.height / 96).coerceAtLeast(1)
         val uniqueColors = HashSet<Int>()
         var y = 0
         while (y < bmp.height) {
@@ -250,6 +270,126 @@ class GhostShellMobileScreenshotTest {
                     fontWeight = FontWeight.SemiBold
                 )
             }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun mobile_v1_phone_navigation() {
+        val assets = org.robolectric.RuntimeEnvironment.getApplication().assets
+        for (art in assets.list("still-worlds").orEmpty().filter { it.endsWith(".webp") }) {
+            checkNotNull(com.ghostnshell.mobile.ShellPrints.load(assets, art.removeSuffix(".webp")))
+        }
+        val panel = mutableStateOf("HOME")
+        val repository = CompanionRepository(InMemoryCompanionDao(CompanionProfile(
+            name = "GhostShell", selectedShellId = "ghostshell_shimeji", userName = "Explorer"
+        )))
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            AvatarCompanionTheme {
+                key(panel.value) { DashboardScreen(repository, initialPanel = panel.value) }
+            }
+        }
+        fun capture(name: String) {
+            composeTestRule.mainClock.advanceTimeBy(800)
+            if (name in listOf("islands", "gallery", "shelldex", "egg")) {
+                // Allow the asset loader on Dispatchers.IO to finish before sampling the UI.
+                composeTestRule.waitUntil(5000) {
+                    composeTestRule.mainClock.advanceTimeByFrame()
+                    composeTestRule.onAllNodesWithContentDescription(
+                        if (name == "shelldex") "GhostShell" else if (name == "egg") "Luminous Jade Egg" else "Yggdrasil Nocturne",
+                        substring = true,
+                    ).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
+            composeTestRule.waitForIdle()
+            captureAndAssertRoborazziPng("phone_v1_$name.png")
+        }
+        for (name in listOf("HOME", "CHAT", "PROFILE", "CHARCARD", "SETTINGS", "LABS", "SHELLDEX")) {
+            composeTestRule.runOnIdle { panel.value = name }
+            capture(name.lowercase())
+            if (name == "SETTINGS") {
+                composeTestRule.onNodeWithText("Profile").performClick()
+                capture("profile")
+            }
+            if (name == "HOME") {
+                composeTestRule.onNodeWithText("Shelldex").performClick()
+                composeTestRule.mainClock.advanceTimeBy(500)
+                composeTestRule.onNodeWithContentDescription("Single card view").performClick()
+                capture("list")
+                composeTestRule.onNodeWithContentDescription("Grid view").performClick()
+                composeTestRule.mainClock.advanceTimeBy(300)
+                composeTestRule.onNodeWithText("Shells").performClick()
+                composeTestRule.mainClock.advanceTimeBy(500)
+                composeTestRule.onNodeWithContentDescription("Next shell").performClick()
+                capture("next")
+                composeTestRule.onNodeWithContentDescription("Previous shell").performClick()
+                composeTestRule.mainClock.advanceTimeBy(500)
+                composeTestRule.onNodeWithContentDescription("Stage controls").performClick()
+                capture("tools")
+            }
+        }
+        composeTestRule.onAllNodes(androidx.compose.ui.test.hasScrollToIndexAction())[0].performScrollToIndex(0)
+        composeTestRule.mainClock.advanceTimeBy(400)
+        composeTestRule.onNodeWithText("Islands").performClick()
+        capture("islands")
+        composeTestRule.onNodeWithText("Gallery").performClick()
+        capture("gallery")
+        composeTestRule.onNodeWithText("+ New Egg").performClick()
+        capture("egg")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun mobile_v1_phone_trays() {
+        val mode = mutableStateOf("")
+        val profile = CompanionProfile(name = "GhostShell", selectedShellId = "ghostshell_shimeji")
+        val callbacks = java.lang.reflect.Proxy.newProxyInstance(
+            ShellRenderCallbacks::class.java.classLoader, arrayOf(ShellRenderCallbacks::class.java),
+        ) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> return@newProxyInstance proxy === args?.firstOrNull()
+                "hashCode" -> return@newProxyInstance System.identityHashCode(proxy)
+                "toString" -> return@newProxyInstance "Tray test"
+                "onSettingsIconClick" -> mode.value = "SETTINGS"
+                "onVisionIconClick" -> mode.value = "VISION"
+            }
+            null
+        } as ShellRenderCallbacks
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            AvatarCompanionTheme(theme = CompanionTheme.GOOGLE_DARK) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    listOf(Color(0xFF393F6A), Color(0xFF997B93), Color(0xFF172638))
+                )), contentAlignment = Alignment.Center) {
+                    val state = ShellRenderState(
+                        theme = CompanionTheme.GOOGLE_DARK, profile = profile, characterName = "GhostShell",
+                        avatarState = com.example.ui.components.AvatarState.IDLE, walkFrame = 0, walkingDirection = 1,
+                        isDragging = false, showMenu = true, showTray = mode.value.isNotEmpty(), activeSubmenu = "",
+                        showBubble = false, bubbleSpeechText = "", isBubbleCollapsed = false, isSnoozed = false,
+                        showSnoozePill = false, isVisionActive = false, isChillMode = false, isTelemetryEnabled = false,
+                        muteLevel = "None", loadingBrainSpeech = false, attachedImageBitmap = null,
+                        windowState = com.example.tinyavatar.TinyAvatar.WindowComposeState(),
+                        currentX = 0, currentY = 0, lastAppliedX = 0, lastAppliedY = 0, chatInputText = "",
+                        trayMode = mode.value,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val sprite = androidx.compose.runtime.remember {
+                            context.assets.open("characters/ghostshell/preview.png").use { BitmapFactory.decodeStream(it).asImageBitmap() }
+                        }
+                        androidx.compose.foundation.Image(sprite, state.characterName, Modifier.size(64.dp))
+                        UnifiedActionTrayContainer(state, callbacks, isOnRightHalf = false, includeTooltipHeadroom = false)
+                    }
+                }
+            }
+        }
+        for ((label, name) in listOf("Talk" to "tray", "Vision" to "vision", "Controls" to "controls")) {
+            composeTestRule.mainClock.advanceTimeBy(450)
+            if (name != "tray") composeTestRule.onNodeWithContentDescription(label).performClick()
+            composeTestRule.mainClock.advanceTimeBy(450)
+            composeTestRule.waitForIdle()
+            captureAndAssertRoborazziPng("phone_v1_$name.png")
         }
     }
 

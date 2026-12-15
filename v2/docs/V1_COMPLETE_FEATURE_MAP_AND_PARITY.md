@@ -303,7 +303,7 @@ GhostShell v1 mounts **up to 6 decoupled `TYPE_APPLICATION_OVERLAY` windows** (`
 | 76 | `com/example/ui/components/TerminalChatBubble.kt` | Borderless Liquid-Glass chat message card with inline Base64/URI image preview and `HH:mm` timestamp | `apps/android/.../ui/ChatHistoryScreen.kt` |
 | 77 | `com/example/ui/components/UsoppFrameMapper.kt` | Per-state sprite sheet / `3×8` 24fps strip / atlas frame coordinate mapper for `Usopp` | `crates/ghostnshell-anim/`, `apps/android/.../overlay/SpriteAssetRenderer.kt` |
 | 78 | `com/example/ui/components/VesperFrameMapper.kt` | Per-state sprite sheet / `3×8` 24fps strip / atlas frame coordinate mapper for `Vesper` | `crates/ghostnshell-anim/`, `apps/android/.../overlay/SpriteAssetRenderer.kt` |
-| 79 | `com/example/ui/components/ViperFrameMapper.kt` | Per-state sprite sheet / `3×8` 24fps strip / atlas frame coordinate mapper for `Viper` | `crates/ghostnshell-anim/`, `apps/android/.../overlay/SpriteAssetRenderer.kt` |
+| 79 | `com/example/ui/components/ViperFrameMapper.kt` | Per-state sprite sheet / `3×8` 24fps strip / atlas frame coordinate mapper for `Hina` | `crates/ghostnshell-anim/`, `apps/android/.../overlay/SpriteAssetRenderer.kt` |
 | 80 | `com/example/ui/components/ZeroTwoFrameMapper.kt` | Per-state sprite sheet / `3×8` 24fps strip / atlas frame coordinate mapper for `ZeroTwo` | `crates/ghostnshell-anim/`, `apps/android/.../overlay/SpriteAssetRenderer.kt` |
 | 81 | `com/example/ui/components/icons/CompanionIcons.kt` | Custom vector `ImageVector` icon glyphs (zero raw Unicode emojis) | `apps/android/.../ui/GhostIcons.kt` |
 | 82 | `com/example/ui/components/overlay/CompanionLighting.kt` | 17 character `LightProfile`s, inverse-height dual shadow math, `SquashSpring`, rising motes | `apps/android/.../overlay/ShellOverlayView.kt` |
@@ -435,7 +435,7 @@ GhostShell v1 mounts **up to 6 decoupled `TYPE_APPLICATION_OVERLAY` windows** (`
 | `L1766` | `35. Voice Command Multi-Shell Dispatch, Pure Lateral Locomotion & Ambient Speech Cycles` | `crates/ghostnshell-ui/`, `shell_ui_wings.js`, `chat_terminal.js`, `OverlaySatelliteWings.kt`, `ChatHistoryScreen.kt` |
 | `L1823` | `36. Dynamic Companion Pedestal Departure & Reappearance Lifecycle` | `crates/ghostnshell-{core,anim,catalog,swarm}/`, `pipelines/ghostnshell_pipeline/`, Desktop & Android 1:1 Hosts |
 | `L1894` | `37. Multi-Shell Drag Decoupling, Close Target Precision, and Head Badge Presentation Synchronization` | `crates/ghostnshell-ui/`, `shell_ui_wings.js`, `chat_terminal.js`, `OverlaySatelliteWings.kt`, `ChatHistoryScreen.kt` |
-| `L1932` | `38. Sora, Cyra & Viper Companion Architecture & Walk Cycle Calibration` | `crates/ghostnshell-{core,anim,catalog,swarm}/`, `pipelines/ghostnshell_pipeline/`, Desktop & Android 1:1 Hosts |
+| `L1932` | `38. Sora, Cyra & Hina Companion Architecture & Walk Cycle Calibration` | `crates/ghostnshell-{core,anim,catalog,swarm}/`, `pipelines/ghostnshell_pipeline/`, Desktop & Android 1:1 Hosts |
 | `L2000` | `39. Multi-Stage Chroma-Key Pipeline (Full-Body & Portrait)` | `crates/ghostnshell-{core,anim,catalog,swarm}/`, `pipelines/ghostnshell_pipeline/`, Desktop & Android 1:1 Hosts |
 | `L2055` | `40. Sovereign Shell Integration (`ghostshell` & `ghostshell_ghost`)` | `crates/ghostnshell-{core,anim,catalog,swarm}/`, `pipelines/ghostnshell_pipeline/`, Desktop & Android 1:1 Hosts |
 | `L2103` | `41. Decoupled Pedestal Z-Order Architecture & Full-Body Sprite Restoration` | `crates/ghostnshell-{core,anim,catalog,swarm}/`, `pipelines/ghostnshell_pipeline/`, Desktop & Android 1:1 Hosts |

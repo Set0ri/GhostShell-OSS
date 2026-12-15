@@ -67,9 +67,13 @@ function restartTimer() {
   if (timer) clearInterval(timer);
   timer = setInterval(() => { if (playing) setFrame(curFrame + 1); }, Math.round(1000 / fpsOptions[fpsIdx]));
 }
+const frameIcon = name => window.HudIcons.renderHudIcon(name, 14);
+document.getElementById('prevBtn').innerHTML = frameIcon('chevronLeft') + ' Prev';
+document.getElementById('nextBtn').innerHTML = 'Next ' + frameIcon('chevronRight');
+
 function updatePlayBtn() {
   const btn = document.getElementById('playBtn');
-  btn.textContent = playing ? `Pause (${fpsOptions[fpsIdx]} fps)` : 'Play';
+  btn.innerHTML = playing ? frameIcon('pause') + ` Pause (${fpsOptions[fpsIdx]} fps)` : frameIcon('play') + ' Play';
   btn.classList.toggle('active', playing);
 }
 
@@ -93,5 +97,6 @@ window.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') { playing = false; updatePlayBtn(); setFrame(curFrame - 1); }
 });
 
+updatePlayBtn();
 buildGrid();
 restartTimer();

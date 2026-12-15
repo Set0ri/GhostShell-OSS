@@ -1,8 +1,16 @@
+const MotionLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
+  : (typeof require === 'function' ? require('../shell_library.js') : null);
+
 /**
  * Shimeji Kinematic Physics & Autonomous Behavior Engine
  * 1:1 match with Android AvatarSprite.kt, ShimejiPhysicsEngine.py, and ShimejiBehaviorEngine.py
  * Fully integrated with Shimeji-ee actions.xml and behaviors.xml schema.
  */
+
+const Travel = (typeof require !== 'undefined') ? require('./surface_motion.js') : SurfaceMotion;
+
+const WardrobeController = typeof require === 'function'
+  ? require('./ruby_wardrobe.js') : (typeof RubyWardrobe !== 'undefined' ? RubyWardrobe : null);
 
 const ActionSchema = (typeof require !== 'undefined')
   ? require('./shimeji_action_schema.js')
@@ -160,6 +168,56 @@ const ZERO_LELOUCH_SUSTAINED_ACTIONS = new Set([
 ]);
 const CODE_GEASS_SUSTAINED_ACTION_HOLD_MS = 7200;
 const DEFAULT_CUSTOM_ACTION_HOLD_MS = 4500;
+
+// These still use world physics. Other declared clips can use the existing timed pose state.
+const PACK_MOVEMENT = new Set([
+  'walk_left', 'walk_right', 'run_left', 'run_right',
+  'idle', 'stand', 'resting', 'sit', 'sleep', 'walk', 'run', 'dash', 'fall',
+  'jump', 'climb', 'ceiling', 'crawl', 'landing', 'land', 'balloon', 'cheer'
+]);
+
+// Follow one direct bridge, or two linked through the shared standing pose.
+// This is a visual clock only. It never queues physics actions or timers.
+class PackPlayback {
+  constructor(motion) {
+    this.motion = motion;
+    this.route = [];
+    this.target = null;
+    this.elapsed = 0;
+  }
+
+  select(file, physics) {
+    if (file !== this.target) {
+      const { poses, bridges } = this.motion;
+      const from = poses[this.target]?.[1];
+      const to = poses[file]?.[0];
+      const cut = this.motion.cuts?.[this.target + '>' + file];
+      const interrupted = this.route.length > 0;
+      this.target = file;
+      this.route = [];
+      this.elapsed = 0;
+      if (from && to && from !== to && !cut && !physics.qaHoldMode) {
+        const direct = bridges[from + '>' + to];
+        const out = bridges[from + '>stand'];
+        const into = bridges['stand>' + to];
+        if (direct) this.route = [direct];
+        else if (out && into && !interrupted && !physics.isDragging) this.route = [out, into];
+      }
+      if (physics.customActionHoldRemainingMs > 0) {
+        for (const step of this.route) physics.customActionHoldRemainingMs += step.ms;
+      }
+    }
+    return this.route[0]?.file || file;
+  }
+
+  advance(ms) {
+    if (!this.route.length) return;
+    this.elapsed += ms;
+    while (this.route.length && this.elapsed + 0.001 >= this.route[0].ms) {
+      this.elapsed -= this.route.shift().ms;
+    }
+  }
+}
 
 class ShimejiPhysicsEngine {
   static isReiShell(shellOrId) {
@@ -380,6 +438,9 @@ class ShimejiPhysicsEngine {
   }
 
   getActionHoldDurationMs(actionName) {
+    const caps = this.shell?.capabilities;
+    const duration = caps?.motion?.durations?.[caps.clips?.[actionName]];
+    if (duration) return duration;
     return ShimejiPhysicsEngine.getCustomActionHoldDurationMs(
       actionName,
       this.shell || this.shellId || this.assetDir
@@ -460,6 +521,10 @@ class ShimejiPhysicsEngine {
     this.isFacingRight = true;
     this._climbWallSide = null;
     this.desktopWindows = [];
+    this.surfaceRoute = null;
+    this.frontFlight = null;
+    this.frontAir = this.state === ShimejiState.FALL && this._usesFrontFall();
+    Travel.settings(this, options);
     this.activeWindowLedge = null;
     this._activeClimbWindow = null;
     this._pendingLedgeTarget = null;
@@ -584,7 +649,35 @@ class ShimejiPhysicsEngine {
     return this.qaHoldMode;
   }
 
+  get floatOnFall() {
+    return this.shell?.capabilities?.motion?.floatOnFall === true;
+  }
+
+  get wardrobe() {
+    // An existing engine can be reassigned to a different shell in the overlay.
+    if (this._wardrobeShell !== this.shell || this._wardrobeClips !== this.shell?.capabilities?.clips) {
+      this._wardrobeShell = this.shell;
+      this._wardrobeClips = this.shell?.capabilities?.clips;
+      this._wardrobe = WardrobeController?.create(this.shell);
+    }
+    return this._wardrobe;
+  }
+
+  get isWardrobeBusy() {
+    return Boolean(this.wardrobe && (this.wardrobe.off || this.wardrobe.preview ||
+      this.customActionHoldRemainingMs > 0));
+  }
+
+  displayPackClip(file) {
+    if (this.wardrobe) file = this.wardrobe.display(file);
+    const motion = this.shell?.capabilities?.motion;
+    if (!motion) return file;
+    if (this._playback?.motion !== motion) this._playback = new PackPlayback(motion);
+    return this._playback.select(file, this);
+  }
+
   _usesBalloonDrop() {
+    if (this.floatOnFall) return true;
     return (
       this.assetDir === 'luffy' || this.shellId === 'luffy' || this.shellId === 'luffy_shimeji' ||
       this.assetDir === 'ignis' || this.shellId === 'ignis' || this.shellId === 'ignis_shimeji' ||
@@ -624,8 +717,22 @@ class ShimejiPhysicsEngine {
     );
   }
 
+  beginDescent() {
+    this.currentActionDef = this.currentPoseFrame = this.frontFlight = null;
+    this.actionQueue = [];
+    this.vx = 0;
+    this.vy = 0.65;
+    this._floatToFloorMode = true;
+    this.setState(ShimejiState.BALLOON);
+    this.currentActionName = 'descend';
+    this.currentFallbackGif = this.shell.capabilities.clips.descend;
+    this._emitTick();
+  }
+
   hasBalloonCapability() {
+    if (this.shell?.capabilities?.clips?.descend) return true;
     if (this.hasBalloon !== undefined) return Boolean(this.hasBalloon);
+    if (this.shell?.capabilities?.hasBalloonGif || MotionLibrary?.file(this.shell, 'balloon')) return true;
     const id = String(this.shellId || '').toLowerCase();
     const dir = String(this.assetDir || '').toLowerCase();
     const archId = (this.archetype && this.archetype.id) || '';
@@ -640,6 +747,7 @@ class ShimejiPhysicsEngine {
   }
 
   hasLandingGif() {
+    if (this.shell?.capabilities?.hasLandingGif || MotionLibrary?.pick(this.shell, 'landing', 'land')) return true;
     const dir = String(this.assetDir || '').toLowerCase();
     const id = String(this.shellId || '').toLowerCase();
     const landingDirs = ['luffy', 'luffy_24fps', 'luffy_gear5_24fps', 'rei_ayanami_24fps', 'antigravity_witch_24fps', 'yor_forger_24fps', 'yoruichi_24fps', 'zero_two_plugsuit_12fps', 'lucy_24fps', 'lucy_lounge_12fps', 'raven_24fps', 'kallen_24fps', 'cc_24fps', 'zero_lelouch_24fps', 'orbi_pink', 'orbi_navy', 'hot_ta', 'antigravity_ta_24fps', 'ekko', 'jinx', 'vesper', 'ignis', 'draco', 'draco_24fps', 'harry', 'kaori', 'korra', 'knight'];
@@ -772,25 +880,41 @@ class ShimejiPhysicsEngine {
     }
   }
 
-  setDesktopWindows(windows) {
-    const list = Array.isArray(windows) ? windows : [];
-    const maxW = this.windowWidth || 1920;
-    const maxH = this.windowHeight || 1080;
-    this.desktopWindows = list
-      .filter(w => w && Number(w.width) >= 160 && Number(w.height) >= 100 && Number(w.y) < maxH - 40)
-      .map(w => ({
-        hwnd: Number(w.hwnd || 0),
-        title: String(w.title || 'Desktop Window'),
-        x: Math.round(Number(w.x || 0)),
-        y: Math.round(Number(w.y || 0)),
-        width: Math.round(Number(w.width || 400)),
-        height: Math.round(Number(w.height || 300)),
-        topLedgeY: Math.round(Number(w.topLedgeY !== undefined ? w.topLedgeY : w.y || 0)),
-        isForeground: Boolean(w.isForeground),
-        zIndex: Number(w.zIndex || 0)
-      }))
-      .slice(0, 12);
+  setTravelSettings(settings) {
+    Travel.settings(this, settings);
+    if (this.windowSensing === false) this.setDesktopWindows([]);
+    else if (this.surfaceRoute) Travel.refresh(this);
+  }
 
+  stopSurfaceVisit() { Travel.release(this, true); }
+
+  visitWindow(preferClimb = true, seatOnly = false) {
+    let choices = Travel.choices(this);
+    if (seatOnly || (this.wardrobe && choices.some(c => !c.goal.hang))) {
+      choices = choices.filter(c => !c.goal.hang);
+    }
+    if (!choices.length) return false;
+    // On repeated visits, transfer to another visible frame when possible.
+    const current = this.surfaceRoute?.id;
+    const pool = choices.length > 1 ? choices.filter(c => c.win.hwnd !== current) : choices;
+    const climb = preferClimb && pool.find(c => c.goal.climb);
+    return Travel.begin(this, climb || pool[0], preferClimb);
+  }
+
+  visitSurface(panels = [], hwnd = null, index = 0) {
+    const choices = Travel.choices(this, panels, hwnd);
+    if (!choices.length) return null;
+    const choice = choices[index % choices.length];
+    if (!Travel.begin(this, choice)) return null;
+    return { panel: !!choice.panel, climb: this.surfaceRoute.useEdge, hang: choice.goal.hang, count: choices.length };
+  }
+
+  setDesktopWindows(windows) {
+    this.desktopWindows = Travel.localWindows(this, windows);
+    if (this.surfaceRoute) {
+      Travel.refresh(this);
+      return;
+    }
     if (this.state === ShimejiState.LEDGE_DANGLE && this.activeWindowLedge && this.activeWindowLedge.hwnd) {
       const updated = this.desktopWindows.find(w => w.hwnd === this.activeWindowLedge.hwnd);
       if (!updated) {
@@ -994,7 +1118,26 @@ class ShimejiPhysicsEngine {
     }
   }
 
+  _usesFrontFall() {
+    const clips = this.shell?.capabilities?.clips;
+    if (!clips?.fall_front) return false;
+    // Keep a front-facing default unmirrored through descent and touchdown.
+    return clips.fall === clips.fall_front || (!this.surfaceRoute && Math.abs(this.vx) < 0.45);
+  }
+
   setState(newState) {
+    this._stride = null;
+    if (this.surfaceRoute && this.surfaceRoute.expected !== newState) Travel.release(this);
+    if (this.floatOnFall && newState === ShimejiState.BALLOON && !this.isDragging) {
+      this.frontFlight = null;
+      this.frontAir = this._usesFrontFall();
+    } else if (!['jump', 'fall', 'land'].includes(newState)) {
+      this.frontFlight = null;
+      this.frontAir = false;
+    } else if (this.frontFlight || newState === 'jump' || newState === 'fall') {
+      this.frontAir = !!this.frontFlight || (newState === ShimejiState.FALL && this._usesFrontFall());
+    }
+
     if (this.state === newState) {
       if (!this._inStartActionDef) {
         this._syncActionForState(newState);
@@ -1048,8 +1191,23 @@ class ShimejiPhysicsEngine {
     this.climbSpeed = this.baseClimbSpeed * this.paceFactor;
   }
 
+  _advanceCustomHold(dt) {
+    this.customActionHoldRemainingMs -= dt * 1000;
+    this.behaviorCountdown = Math.max(0, this.customActionHoldRemainingMs);
+    this.wardrobe?.advance(this);
+    if (this.customActionHoldRemainingMs <= 0) this._completeCustomActionHoldToIdle();
+  }
+
   _completeCustomActionHoldToIdle() {
+    // A looping Labs preview keeps playing until Loop is released or another action starts.
+    if (this.qaHoldMode && (this.shell?.capabilities?.clips || MotionLibrary?.record(this.shell)) && this._qaRepeatAction?.startsWith('clip_')) {
+      this.customActionHoldRemainingMs = this.getActionHoldDurationMs(this.currentActionName);
+      this.behaviorCountdown = this.customActionHoldRemainingMs;
+      return;
+    }
     this.customActionHoldRemainingMs = 0;
+    const next = this.wardrobe?.finish(this.currentActionName);
+    if (next) return this.triggerAction(next.action, next.options);
     this.actionQueue = [];
     this.currentActionDef = null;
     this.currentPoseFrame = null;
@@ -1071,6 +1229,7 @@ class ShimejiPhysicsEngine {
    * into calm IDLE ('Stand') when the user hovers, presses, or clicks the shell.
    */
   haltLocomotionForAttention() {
+    if (this.surfaceRoute || this.frontFlight) return;
     if (this.isDragging || this.isSnoozed) return;
     this.actionQueue = [];
     this.vx = 0;
@@ -1300,12 +1459,19 @@ class ShimejiPhysicsEngine {
     }
   }
 
+  travelSpeed() {
+    const mode = this.state === ShimejiState.RUN ? (this.currentFallbackGif === 'dash.gif' ? 'dash' : 'run') : 'walk';
+    if (Travel.isYor(this)) return Travel.speed(this, mode);
+    return (this.walkSpeed ?? 0) * 60 * (mode === 'dash' ? 2.15 : mode === 'run' ? 1.6 : 1);
+  }
+
   tick(dtOverrideSec = null) {
     const now = performance.now();
     const dt = (typeof dtOverrideSec === 'number' && Number.isFinite(dtOverrideSec) && dtOverrideSec >= 0)
       ? Math.min(dtOverrideSec, 0.1)
       : Math.min((now - this.lastTickTime) / 1000, 0.1);
     this.lastTickTime = now;
+    this._playback?.advance(dt * 1000);
 
     // Frame-rate independent kinematic step multiplier when driven by HeartbeatClock (e.g. 24 Hz Clean / 12 Hz Dormant).
     // Preserves 1.0x exact per-tick parity for unit tests calling tick() directly without HeartbeatClock.
@@ -1324,12 +1490,41 @@ class ShimejiPhysicsEngine {
 
     if (this.isPinned) {
       if (!this.isSnoozed && this.customActionHoldRemainingMs > 0) {
-        this.customActionHoldRemainingMs -= dt * 1000;
-        this.behaviorCountdown = Math.max(0, this.customActionHoldRemainingMs);
-        if (this.customActionHoldRemainingMs <= 0) {
-          this._completeCustomActionHoldToIdle();
-        }
+        this._advanceCustomHold(dt);
       }
+      this._emitTick();
+      return;
+    }
+
+    if (this.neighborArc) {
+      const arc = this.neighborArc;
+      if (this.width !== arc.width || this.floorY !== arc.floor || !['jump','fall','balloon'].includes(this.state)) {
+        this.neighborArc = null;
+      } else {
+        arc.time += dt;
+        const t = Math.min(1, arc.time / arc.seconds);
+        this.x = arc.start + (arc.end - arc.start) * t;
+        this.y = arc.floor - 4 * arc.lift * t * (1 - t);
+        this.vy = (8 * t - 4) * arc.lift / (arc.seconds * 60);
+        if (t >= 1) {
+          this.neighborArc = null;
+          this.vx = this.vy = 0;
+          this.setState(ShimejiState.LAND);
+        } else if (t >= .5 && this.state === 'jump') {
+          this.setState(this._usesBalloonDrop() ? ShimejiState.BALLOON : ShimejiState.FALL);
+        }
+        this._emitTick();
+        return;
+      }
+    }
+    if (this.frontFlight) {
+      Travel.tickFront(this, dt);
+      this._emitTick();
+      return;
+    }
+
+    if (this.surfaceRoute) {
+      Travel.tick(this, dt);
       this._emitTick();
       return;
     }
@@ -1344,11 +1539,7 @@ class ShimejiPhysicsEngine {
       if (!isAirborne) {
         this.vy = 0;
         if (this.customActionHoldRemainingMs > 0) {
-          this.customActionHoldRemainingMs -= dt * 1000;
-          this.behaviorCountdown = Math.max(0, this.customActionHoldRemainingMs);
-          if (this.customActionHoldRemainingMs <= 0) {
-            this._completeCustomActionHoldToIdle();
-          }
+          this._advanceCustomHold(dt);
         } else if (
           this.state === ShimejiState.WALK ||
           this.state === ShimejiState.RUN ||
@@ -1385,6 +1576,13 @@ class ShimejiPhysicsEngine {
     }
 
     this.stateTimer += dt * 1000;
+
+    // These authored GIFs have their own foot contacts. Applying XML velocity
+    // as well would count each stride twice and make travel depend on frame rate.
+    if (Travel.gait(this, dt)) {
+      this._emitTick();
+      return;
+    }
 
     // 1. Advance discrete pose frames and velocities from XML Action Definition
     if (this.currentActionDef && this.currentActionDef.poses && this.currentActionDef.poses.length > 0) {
@@ -1446,7 +1644,9 @@ class ShimejiPhysicsEngine {
         this.state === ShimejiState.JUMP
       );
       if (!isAirborneState) {
-        this.actionDurationTicks++;
+        // GIF movement is in 60 Hz units. Expiring it once per display tick
+        // would end a stride halfway through on a 120 Hz display.
+        this.actionDurationTicks += this.shell?.capabilities?.motion ? stepScale : 1;
         if (this.actionDurationTicks >= this.actionMaxDurationTicks) {
           if (this.actionQueue && this.actionQueue.length > 0) {
             this._startActionDef(this.actionQueue.shift());
@@ -1678,14 +1878,17 @@ class ShimejiPhysicsEngine {
       case ShimejiState.JUMP: {
         // Airborne dynamics (semi-implicit Euler in canonical 60Hz velocity units)
         const isFullFloat = Boolean(this._floatToFloorMode && this.state === ShimejiState.BALLOON);
+        const floating = this.floatOnFall && this.state !== ShimejiState.JUMP;
         const effectiveGravity = isFullFloat
           ? (this.gravity * 0.14)
-          : ((this.state === ShimejiState.BALLOON) ? (this.gravity * 0.28) : this.gravity);
+          : ((floating || this.state === ShimejiState.BALLOON) ? (this.gravity * 0.28) : this.gravity);
         this.vy += effectiveGravity * stepScale;
         if (isFullFloat) {
           this.vy = Math.min(this.vy, 1.85);
           this.vx = Math.sin(this.stateTimer * 0.004) * 1.15;
           this.isFacingRight = (this.vx >= 0);
+        } else if (floating) {
+          this.vy = Math.min(this.vy, 3);
         } else if (this.state === ShimejiState.BALLOON) {
           // Smooth, floaty, comical weightless balloon terminal velocity clamp
           this.vy = Math.min(this.vy, 3.8);
@@ -1727,7 +1930,7 @@ class ShimejiPhysicsEngine {
 
         // Balloon deflation before touchdown (skipped when floating all the way down intentionally)
         const deflateThreshold = Math.max(this.ceilingY + 40, this.floorY - 140);
-        if (!isFullFloat && this.state === ShimejiState.BALLOON && this.y >= deflateThreshold) {
+        if (!this.floatOnFall && !isFullFloat && this.state === ShimejiState.BALLOON && this.y >= deflateThreshold) {
           this.currentFallbackGif = 'fall.gif';
           this.currentActionName = 'Falling';
           this.isDeploymentDrop = false;
@@ -1755,8 +1958,15 @@ class ShimejiPhysicsEngine {
           }
         }
 
+        // A lateral balloon follows its actual travel, including a wall rebound.
+        if (this.floatOnFall && !this.frontAir && Math.abs(this.vx) >= 0.45) {
+          this.isFacingRight = this.vx > 0;
+        }
+
         // Floor collision
         if (this.y >= this.floorY) {
+          // Ordinary drops also finish here. Leaving this set blocks typing and social actions.
+          this.isDeploymentDrop = false;
           this.y = this.floorY;
           const holdLandMs = (this.qaHoldMode || this._floatToFloorMode || this._landHoldDurationMs > 350) ? Math.max(580, this._landHoldDurationMs || 580) : 350;
           this._floatToFloorMode = false;
@@ -1791,7 +2001,7 @@ class ShimejiPhysicsEngine {
       }
 
       case ShimejiState.LAND:
-        if (this.stateTimer > (this._landHoldDurationMs || 350)) {
+        if (this.stateTimer > (this.frontAir ? 420 : (this._landHoldDurationMs || 350))) {
           this._landHoldDurationMs = 350;
           if (this.qaHoldMode && this._qaRepeatAction && ['jump', 'jump_very_high', 'float_down', 'float_all_the_way_down', 'fall', 'land', 'Landing', 'landing', 'wall_jump_left', 'wall_jump_right', 'ceiling_drop', 'drop_from_ceiling', 'Bouncing'].includes(this._qaRepeatAction)) {
             const repeatAct = this._qaRepeatAction;
@@ -1867,11 +2077,7 @@ class ShimejiPhysicsEngine {
 
     // 3. Autonomous behavior decider matching behaviors.xml border conditions
     if (!this.isSnoozed && this.customActionHoldRemainingMs > 0) {
-      this.customActionHoldRemainingMs -= dt * 1000;
-      this.behaviorCountdown = Math.max(0, this.customActionHoldRemainingMs);
-      if (this.customActionHoldRemainingMs <= 0) {
-        this._completeCustomActionHoldToIdle();
-      }
+      this._advanceCustomHold(dt);
     } else if (this.cadenceMode === 'Mute') {
       this.vx = 0;
       const isAirborneOrLanding = (
@@ -1888,7 +2094,9 @@ class ShimejiPhysicsEngine {
     } else if (!this.isSnoozed && !this.qaHoldMode && this.state !== ShimejiState.CLIMBING_WALL && this.state !== ShimejiState.CEILING_CRAWL && this.state !== ShimejiState.BALLOON && this.state !== ShimejiState.FALL) {
       this.behaviorCountdown -= dt * 1000;
       if (this.behaviorCountdown <= 0) {
-        this._decideAutonomousBehavior();
+        this._choosingBehavior = true;
+        try { this._decideAutonomousBehavior(); }
+        finally { this._choosingBehavior = false; }
       }
     }
 
@@ -1920,6 +2128,14 @@ class ShimejiPhysicsEngine {
     this.behaviorCountdown = dwellBase / effPace;
 
     const border = this.getBorderCondition(true);
+
+    const wardrobeAction = border === 'Floor' && this.wardrobe?.choose(this);
+    if (wardrobeAction) {
+      // The overlay callback already dispatches the action through the companion manager.
+      if (this.onAutonomousSoloAction) this.onAutonomousSoloAction(wardrobeAction);
+      else this.triggerAction(wardrobeAction);
+      return;
+    }
 
     // Mode-specific action bias
     if (this.cadenceMode === 'Chill') {
@@ -2163,6 +2379,7 @@ class ShimejiPhysicsEngine {
   }
 
   startDrag(clientX, clientY) {
+    Travel.release(this);
     if (this.displayTopology) {
       this._refreshMonitorSurfaceBounds();
       this._dragStartMonitorId = this.activeMonitorId;
@@ -2175,6 +2392,13 @@ class ShimejiPhysicsEngine {
     this.customActionHoldRemainingMs = 0;
     this.triggerAction('Pinched');
     this.setState(ShimejiState.BALLOON);
+    const held = this.shell?.capabilities?.clips?.dragged;
+    if (held) {
+      this.currentFallbackGif = held;
+      this.currentActionName = 'dragged';
+      this.customActionHoldRemainingMs = 0;
+      this._emitTick();
+    }
     this.dragHistory = [{ x: clientX, y: clientY, t: performance.now() }];
   }
 
@@ -2197,6 +2421,25 @@ class ShimejiPhysicsEngine {
     if (this.dragHistory.length > 5) this.dragHistory.shift();
 
     this._emitTick();
+  }
+
+  dragLanding() {
+    let releaseVx = 0;
+    let releaseVy = 0;
+
+    if (this.dragHistory.length >= 2) {
+      const first = this.dragHistory[0];
+      const last = this.dragHistory[this.dragHistory.length - 1];
+      const dt = (last.t - first.t) / 1000;
+      if (dt > 0.01) {
+        releaseVx = Math.max(-16, Math.min(16, (last.x - first.x) / dt * 0.05));
+        releaseVy = Math.max(-18, Math.min(16, (last.y - first.y) / dt * 0.05));
+      }
+    }
+
+    const heldStill = this.dragHistory.length && performance.now() - this.dragHistory.at(-1).t > 135;
+    const gentle = heldStill || Math.hypot(releaseVx, releaseVy) < 4;
+    return { releaseVx, releaseVy, gentle, target: gentle ? Travel.dropTarget(this) : null };
   }
 
   endDrag() {
@@ -2223,19 +2466,12 @@ class ShimejiPhysicsEngine {
     }
     this._dragStartMonitorId = null;
 
-    let releaseVx = 0;
-    let releaseVy = 0;
-
-    if (this.dragHistory.length >= 2) {
-      const first = this.dragHistory[0];
-      const last = this.dragHistory[this.dragHistory.length - 1];
-      const dt = (last.t - first.t) / 1000;
-      if (dt > 0.01) {
-        releaseVx = Math.max(-16, Math.min(16, (last.x - first.x) / dt * 0.05));
-        releaseVy = Math.max(-18, Math.min(16, (last.y - first.y) / dt * 0.05));
-      }
+    const { releaseVx, releaseVy, gentle, target } = this.dragLanding();
+    if (target && Travel.begin(this, target, false, true)) return;
+    if (gentle && this.shell?.capabilities?.clips?.descend && this.floorY - this.y > this.height) {
+      return this.beginDescent();
     }
-
+    if (this.floatOnFall && Math.abs(releaseVx) >= 0.45) this.isFacingRight = releaseVx > 0;
     this.vx = releaseVx;
     this.vy = releaseVy;
     this.triggerAction('Thrown');
@@ -2246,7 +2482,35 @@ class ShimejiPhysicsEngine {
     }
   }
 
+  _playPackPose(action, gif, options) {
+    this.vx = 0;
+    this.vy = 0;
+    this.actionQueue = [];
+    this.currentActionDef = null;
+    this.currentPoseFrame = null;
+    this.currentActionName = action;
+    this.currentFallbackGif = gif;
+    this.customActionHoldRemainingMs = this.getActionHoldDurationMs(action);
+    this.behaviorCountdown = this.customActionHoldRemainingMs;
+    const previous = this.state;
+    this._inStartActionDef = true;
+    try {
+      this.setState(ShimejiState.CHEER);
+      if (previous === this.state) {
+        this.listeners.stateChange.forEach(fn => fn(this.state, previous));
+      }
+    } finally {
+      this._inStartActionDef = false;
+    }
+    this.listeners.action?.forEach(fn => fn(action, options));
+  }
+
   triggerAction(action, options = {}) {
+    this.currentActionAutonomous = options?.autonomous === true || this._choosingBehavior === true;
+    this.neighborArc = null;
+    Travel.release(this);
+    this.frontFlight = null;
+    this._stride = null;
     if (!(options && options.preserveStack)) {
       this.detachFromStack(false);
     }
@@ -2257,6 +2521,11 @@ class ShimejiPhysicsEngine {
       this.qaHoldMode = options.qaHold;
     }
     this._qaRepeatAction = this.qaHoldMode ? action : null;
+    if (this.wardrobe) action = this.wardrobe.request(action, options);
+    if (MotionLibrary?.record(this.shell)) {
+      this._rigRequest = MotionLibrary.record(this.shell).rig ? String(action).replace(/^clip_/, '').toLowerCase() : null;
+      action = MotionLibrary.command(this.shell, action, this.isFacingRight);
+    }
     if (options && options.resetArena) {
       this.x = Math.round(this.leftWallX + Math.max(0, (this.rightWallX - this.leftWallX) * 0.5));
     }
@@ -2268,6 +2537,50 @@ class ShimejiPhysicsEngine {
     if (this.isSnoozed && action !== 'sleep' && action !== 'snooze' && action !== 'pin') {
       this.isSnoozed = false;
     }
+    const clips = this.shell?.capabilities?.clips;
+    if (clips?.descend && ['descend', 'float_down', 'float_all_the_way_down', 'balloon', 'Balloon'].includes(action)) {
+      if (this.floorY - this.y < this.height) this.y = Math.max(0, this.ceilingY + 4);
+      return this.beginDescent();
+    }
+    if (typeof action === 'string' && MotionLibrary?.record(this.shell)) {
+      const preview = action.startsWith('clip_');
+      const requested = (preview ? action.slice(5) : action).toLowerCase();
+      const key = requested.startsWith('theme_')
+        ? MotionLibrary.keys(this.shell).find(k => MotionLibrary.role(k) === requested)
+        : requested;
+      const file = MotionLibrary.file(this.shell, key);
+      // In-place previews are explicit. Normal movement must still run the physics engine.
+      if (file && (preview || (requested.startsWith('theme_') && key) ||
+          (!clips && !PACK_MOVEMENT.has(key) && !MotionLibrary.social(key) &&
+           ['auto', 'manual'].includes(MotionLibrary.describe(key).playback) && action === key))) {
+        return this._playPackPose(key, file, options);
+      }
+    }
+    if (clips && typeof action === 'string') {
+      if (Travel.startFront(this, action)) return;
+      const preview = action.startsWith('clip_');
+      const key = (preview ? action.slice(5) : action).toLowerCase();
+      const gif = Object.prototype.hasOwnProperty.call(clips, key) && clips[key];
+      const timed = this.shell.capabilities.motion?.durations?.[gif];
+      if (gif && (preview || key === 'fall_side' || (timed && (key === 'cheer' || !PACK_MOVEMENT.has(key))) ||
+          (!PACK_MOVEMENT.has(key) && gif === key + '.gif'))) {
+        return this._playPackPose(key, gif, options);
+      }
+      if (key === 'dash') action = this.isFacingRight ? 'dash_right' : 'dash_left';
+      if (key === 'ceiling') action = this.isFacingRight ? 'ceiling_crawl_right' : 'ceiling_crawl_left';
+      if (key === 'crawl') action = 'crawl_floor';
+      if (key === 'resting') action = 'Stand';
+    }
+    if ((Travel.isYor(this) || this.wardrobe || MotionLibrary?.record(this.shell)) && ['climb_window', 'climb_window_left', 'climb_window_right', 'jump_to_window_ledge'].includes(action)) {
+      const win = this._pickTargetWindow(options.targetWindow || options.windowTitle || null);
+      const side = action.endsWith('_right') ? 'right' : action.endsWith('_left') ? 'left' : null;
+      const goal = win && Travel.target(this, win, null, side);
+      if (goal) {
+        Travel.begin(this, {win, goal, panel: null}, action !== 'jump_to_window_ledge');
+        return;
+      }
+      if (win) return;
+    }
     this.currentActionName = action;
     let startedFromSchema = false;
     // 1. If XML Action Definition is available in ActionSchema, start it
@@ -2278,7 +2591,8 @@ class ShimejiPhysicsEngine {
         if (schemaDef.type === ActionSchema.ACTION_TYPES.SEQUENCE) {
           const chain = ActionSchema.resolveActionChain(action);
           if (chain.length > 0) {
-            this.actionQueue = chain.slice(1);
+            // A buoyant throw settles directly into the regular landing state.
+            this.actionQueue = this.floatOnFall && action === 'Thrown' ? [] : chain.slice(1);
             this._startActionDef(chain[0], options);
           }
         } else {
@@ -2292,12 +2606,26 @@ class ShimejiPhysicsEngine {
     this._inStartActionDef = startedFromSchema;
     try {
       switch (action) {
+        case 'jump_left':
+        case 'jump_right':
+          this.currentActionDef = null;
+          this.currentPoseFrame = null;
+          this.actionQueue = [];
+          this.isFacingRight = action === 'jump_right';
+          this.vx = (this.isFacingRight ? 1 : -1) * Math.max(1, this.walkSpeed);
+          this.vy = -11;
+          this.setState(ShimejiState.JUMP);
+          this.currentFallbackGif = 'jump.gif';
+          break;
+
         case 'jump':
         case 'Jumping':
         case 'Bouncing':
           this.y = Math.min(this.floorY, this.y > this.ceilingY + 20 ? this.y : this.floorY);
           this.vy = (action === 'Bouncing') ? -8.5 : -11;
-          this.vx = (Math.random() - 0.5) * 6;
+          this.vx = Travel.isYor(this) && ['run', 'walk'].includes(this.state)
+            ? (this.isFacingRight ? 1 : -1) * Math.max(1, this.walkSpeed)
+            : (Math.random() - 0.5) * 6;
           this.setState(ShimejiState.JUMP);
           if (!startedFromSchema) this.currentFallbackGif = 'jump.gif';
           break;
@@ -3048,7 +3376,7 @@ class ShimejiPhysicsEngine {
         case 'climb_window_right': {
           const targetWin = this._pickTargetWindow(options.targetWindow || options.windowTitle || null);
           if (!targetWin) {
-            this.triggerAction(actLower === 'climb_window_right' ? 'climb_right_wall' : 'climb_left_wall', options);
+            this.triggerAction(action === 'climb_window_right' ? 'climb_right_wall' : 'climb_left_wall', options);
             break;
           }
           this.currentActionDef = null;
@@ -3056,8 +3384,8 @@ class ShimejiPhysicsEngine {
           this.actionQueue = [];
           this._pendingLedgeTarget = null;
           this.activeWindowLedge = null;
-          const chooseRightEdge = actLower === 'climb_window_right' || (
-            actLower === 'climb_window' &&
+          const chooseRightEdge = action === 'climb_window_right' || (
+            action === 'climb_window' &&
             Math.abs(this.x - (targetWin.x + targetWin.width)) < Math.abs(this.x - (targetWin.x - this.width))
           );
           const edgeX = chooseRightEdge
@@ -3190,6 +3518,12 @@ class ShimejiPhysicsEngine {
   }
 
   getCharacterSoloActions() {
+    const clips = this.shell?.capabilities?.clips;
+    if (clips) {
+      // Only floor-safe gestures should be selected autonomously.
+      return ['wave', 'think', 'hair_tuck', 'salute', 'read', 'yawn', 'giggle', 'special']
+        .filter(key => clips[key] === key + '.gif');
+    }
     const id = String(this.shellId || '').toLowerCase();
     const dir = String(this.assetDir || '').toLowerCase();
     if (

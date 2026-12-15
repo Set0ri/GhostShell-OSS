@@ -100,7 +100,7 @@ object AndroidPersistence {
             "autonomous_mcp_opt_in" to rt.autonomousMcpOptIn,
             "active_theme" to rt.activeThemeName,
             "performance_mode" to rt.perfMode.toMap(),
-            "api_keys" to LinkedHashMap(rt.aiBudget.apiKeys),
+            "preferred_provider" to rt.aiBudget.preferredProvider,
             "selected_models" to LinkedHashMap(rt.aiBudget.selectedModels),
             "hard_cap_usd" to rt.aiBudget.hardCapUsd,
             "current_spend_usd" to rt.aiBudget.currentSpendUsd,
@@ -200,7 +200,7 @@ object AndroidPersistence {
         rt.aiBudget.gemmaStatus = if (rt.aiBudget.gemmaWeightsPath != null) "VerifiedReady" else sm.str("gemma_status", "Uninstalled")
         rt.agyControllerEnabled = sm.bool("agy_controller_enabled", true)
         rt.autonomousMcpOptIn = sm.bool("autonomous_mcp_opt_in", false)
-        rt.activeThemeName = sm.str("active_theme", "Obsidian")
+        rt.activeThemeName = sm.str("active_theme", DEFAULT_THEME).ifBlank { DEFAULT_THEME }
         rt.checkpointSeq = sm.numLong("checkpoint_seq", 0L)
         sm.obj("performance_mode")?.let { pm ->
             rt.perfMode.mode = pm.str("mode", rt.perfMode.mode)
@@ -217,7 +217,7 @@ object AndroidPersistence {
             sm.numDouble("current_spend_usd", 0.0),
             sm.numLong("fallback_invocations", 0L),
         )
-        sm.obj("api_keys")?.forEach { (k, v) -> (v as? String)?.let { rt.aiBudget.apiKeys[k] = it } }
+        rt.aiBudget.preferredProvider = sm.optStr("preferred_provider")
         sm.obj("selected_models")?.forEach { (k, v) -> (v as? String)?.let { rt.aiBudget.selectedModels[k] = it } }
         sm.obj("saved_nicknames")?.forEach { (k, v) -> (v as? String)?.let { rt.sim.savedNicknames[k] = it } }
         sm.obj("scuffle_board")?.forEach { (sid, rawStats) ->

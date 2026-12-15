@@ -261,7 +261,11 @@ impl HostRuntime {
             // View 4: Swarm, Foveated Awareness & Custom Behavior Studio
             // =====================================================================
             "regex.test" => {
-                let pattern = params.get("pattern").and_then(|v| v.as_str()).unwrap_or("").trim();
+                let pattern = params
+                    .get("pattern")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim();
                 let input = params.get("input").and_then(|v| v.as_str()).unwrap_or("");
 
                 if pattern.is_empty() {
@@ -279,8 +283,20 @@ impl HostRuntime {
                         let duration_us = t0.elapsed().as_micros() as u64;
 
                         let debug_str = format!("{:?}", re);
-                        let state_variants = ["Accept", "Split", "AnchorStart", "AnchorEnd", "WordBoundary", "Any", "Lit", "Class"];
-                        let states: usize = state_variants.iter().map(|name| debug_str.matches(name).count()).sum();
+                        let state_variants = [
+                            "Accept",
+                            "Split",
+                            "AnchorStart",
+                            "AnchorEnd",
+                            "WordBoundary",
+                            "Any",
+                            "Lit",
+                            "Class",
+                        ];
+                        let states: usize = state_variants
+                            .iter()
+                            .map(|name| debug_str.matches(name).count())
+                            .sum();
 
                         rpc_ok(
                             id,
@@ -294,13 +310,11 @@ impl HostRuntime {
                             }),
                         )
                     }
-                    Err(e) => {
-                        rpc_typed_err(
-                            id,
-                            RpcErrorCode::InvalidParams,
-                            format!("RegexCompileError: {}", e),
-                        )
-                    }
+                    Err(e) => rpc_typed_err(
+                        id,
+                        RpcErrorCode::InvalidParams,
+                        format!("RegexCompileError: {}", e),
+                    ),
                 }
             }
 
@@ -348,10 +362,7 @@ impl HostRuntime {
                 };
                 let harry_id = rt.find_or_spawn_shell("scarlet_duelist", 360.0);
                 let draco_id = rt.find_or_spawn_shell(draco_shell, 680.0);
-                if let Some(res) = rt
-                    .engine
-                    .trigger_wand_duel(harry_id, draco_id, action)
-                {
+                if let Some(res) = rt.engine.trigger_wand_duel(harry_id, draco_id, action) {
                     rt.engine.active_speeches.remove(&harry_id);
                     rt.engine.active_speeches.remove(&draco_id);
                     rt.companion_speeches
@@ -392,9 +403,8 @@ impl HostRuntime {
                 };
                 let harry_id = rt.find_or_spawn_shell("scarlet_duelist", 360.0);
                 let draco_id = rt.find_or_spawn_shell(draco_shell, 680.0);
-                let (stage_idx, stage_name) = rt
-                    .engine
-                    .advance_rival_couple_stage(harry_id, draco_id);
+                let (stage_idx, stage_name) =
+                    rt.engine.advance_rival_couple_stage(harry_id, draco_id);
                 rt.companion_actions
                     .insert(harry_id, (stage_name.to_string(), now_secs + 4.5));
                 rt.companion_actions
@@ -709,10 +719,13 @@ impl HostRuntime {
                     n.set_facing_left(true);
                 }
                 let action_opt = params.get("action").and_then(|v| v.as_str());
-                let res = rt
-                    .engine
-                    .trigger_orbi_group_interaction(Some(action_opt.unwrap_or("orbi_snow_day_play")));
+                let res = rt.engine.trigger_orbi_group_interaction(Some(
+                    action_opt.unwrap_or("orbi_snow_day_play"),
+                ));
                 if let Some(ref info) = res {
+                    // A previous solo pose must not mask the new group action.
+                    rt.companion_actions.remove(&pink_id);
+                    rt.companion_actions.remove(&navy_id);
                     rt.companion_speeches
                         .insert(pink_id, info.pink_dialogue.clone());
                     rt.companion_speeches
@@ -738,6 +751,9 @@ impl HostRuntime {
                 let action_opt = params.get("action").and_then(|v| v.as_str());
                 let res = rt.engine.trigger_orbi_group_interaction(action_opt);
                 if let Some(ref info) = res {
+                    // A previous solo pose must not mask the new group action.
+                    rt.companion_actions.remove(&pink_id);
+                    rt.companion_actions.remove(&navy_id);
                     rt.companion_speeches
                         .insert(pink_id, info.pink_dialogue.clone());
                     rt.companion_speeches
@@ -798,7 +814,7 @@ impl HostRuntime {
                 let char_val = params
                     .get("char")
                     .and_then(|v| v.as_str())
-                    .unwrap_or("Aria");
+                    .unwrap_or("Toko");
                 let configured_display = rt.engine.settings_store.cascade.user_display_name.trim();
                 let fallback_display = if configured_display.is_empty() {
                     "Explorer"

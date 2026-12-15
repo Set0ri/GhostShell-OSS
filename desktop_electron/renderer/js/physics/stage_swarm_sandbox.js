@@ -5,7 +5,7 @@
  * `Deploy` workspace when `Swarm` mode is toggled ON.
  *
  * Autonomous physical behaviors:
- *  - `walk`: Floor strolling with accurate native-left sprite orientation flips
+ *  - `walk`: Floor strolling with pack-specific sprite orientation
  *  - `idle`: Calm standing breather
  *  - `chill`: Relaxed sitting/lounging (`sit_strip.png` / `sit.gif`)
  *  - `climb`: Scaling the left and right walls of the stage
@@ -15,6 +15,7 @@
  *  - Dynamic floor-projected elliptical contact shadow per actor + elastic pass-by hops
  */
 
+const SwarmSizes = typeof ShellSizes !== 'undefined' ? ShellSizes : require('../shell_sizes.js').ShellSizes;
 const SWARM_STAGE_STATES = Object.freeze(['walk', 'idle', 'chill', 'climb', 'hang', 'fall', 'cheer']);
 
 const STATE_LABELS = Object.freeze({
@@ -42,128 +43,185 @@ class StageSwarmSandbox {
     });
     this.getSpriteForState = options.getSpriteForState || null;
     this.onSelectShell = options.onSelectShell || null;
+    this.nameOf = options.nameOf || (shell => shell.shortName || shell.name || shell.id);
 
     this.actors = new Map(); // shellId -> actor state
     this.rafId = null;
     this.lastTickMs = 0;
     this.isRunning = false;
     this.bounds = { width: 680, height: 224 };
+    this.size = 120;
+    this.sizes = options.sizes ?? new SwarmSizes();
+    if (container) this.attach(container);
+  }
+
+  _detachActor(actor) {
+    if (actor.imgEl) {
+      actor.imgEl.onerror = null;
+      globalThis.window?.getSharedSpriteStripTicker?.()?.releaseElement(actor.imgEl);
+    }
+    actor.el?.parentNode?.removeChild(actor.el);
+    actor.shadowEl?.parentNode?.removeChild(actor.shadowEl);
+    actor.el = actor.flipEl = actor.imgEl = actor.tagEl = actor.shadowEl = null;
+    actor.lastSpriteKey = '';
+    actor.labelState = null;
+    actor.dragging = false;
   }
 
   attach(container) {
+    this.observer?.disconnect();
     if (this.container !== container) {
-      // Detach old DOM nodes cleanly so they re-mount into the fresh container
-      for (const actor of this.actors.values()) {
-        if (actor.el && actor.el.parentNode) {
-          actor.el.parentNode.removeChild(actor.el);
-        }
-        if (actor.shadowEl && actor.shadowEl.parentNode) {
-          actor.shadowEl.parentNode.removeChild(actor.shadowEl);
-        }
-        actor.el = null;
-        actor.flipEl = null;
-        actor.imgEl = null;
-        actor.tagEl = null;
-        actor.shadowEl = null;
-        actor.lastSpriteKey = '';
-      }
+      for (const actor of this.actors.values()) this._detachActor(actor);
     }
     this.container = container;
     this._measureBounds();
     this._syncDomActors();
-  }
-
-  _measureBounds() {
-    if (this.container && typeof this.container.getBoundingClientRect === 'function') {
-      const rect = this.container.getBoundingClientRect();
-      if (rect && rect.width > 120 && rect.height > 100) {
-        this.bounds.width = rect.width;
-        this.bounds.height = rect.height;
-      }
+    // Keep the floor, walls and hit targets aligned even when motion is paused.
+    if (container && typeof ResizeObserver !== 'undefined') {
+      this.observer = new ResizeObserver(() => {
+        if (this._measureBounds()) this._syncDomActors();
+      });
+      this.observer.observe(container);
     }
   }
 
-  _getFloorY() {
-    return Math.max(108, this.bounds.height - 20);
+  _measureBounds() {
+    const rect = this.container?.getBoundingClientRect?.();
+    if (!rect || rect.width < 120 || rect.height < 100) return false;
+    const width = this.container.clientWidth || rect.width;
+    const height = this.container.clientHeight || rect.height;
+    if (width === this.bounds.width && height === this.bounds.height) return false;
+    this._layout(width, height);
+    return true;
   }
 
-  /**
-   * Synchronize active shell IDs in the Swarm Stage without resetting existing actors.
-   * @param {Array<string>|Set<string>} shellIds
-   */
-  syncShells(shellIds) {
-    const incoming = Array.isArray(shellIds) ? shellIds : Array.from(shellIds || []);
-    const nextSet = new Set(incoming);
-    const hadLiveActors = this.actors.size > 0 && this.isRunning;
+  _getFloorY(actor) {
+    return this.bounds.height * .88 - (actor?.lane || 0) * this.size * .72;
+  }
 
-    // Remove recalled actors and their floor shadows
-    for (const [id, actor] of this.actors.entries()) {
-      if (!nextSet.has(id)) {
-        if (actor.el && actor.el.parentNode) {
-          actor.el.parentNode.removeChild(actor.el);
-        }
-        if (actor.shadowEl && actor.shadowEl.parentNode) {
-          actor.shadowEl.parentNode.removeChild(actor.shadowEl);
-        }
+  _ceilingY(actor) {
+    return Math.ceil((actor?.size ?? this.size) * .94) + 2;
+  }
+
+  refreshSizes() {
+    this._layout(this.bounds.width, this.bounds.height);
+    this._syncDomActors();
+  }
+
+  _layout(width, height) {
+    const count = this.actors.size;
+    const rows = Math.max(1, Math.ceil(count / Math.floor(width / 52)));
+    const cols = Math.ceil(count / rows);
+    const size = Math.max(1, Math.floor(Math.min(162, height * .57, width / (cols * .84 + .5),
+      (height * .86 - 4) / (1 + (rows - 1) * .72))));
+    const oldWidth = this.bounds.width;
+    const oldHeight = this.bounds.height;
+    const oldSize = this.size;
+    this.size = size;
+    this.bounds = { width, height };
+    let index = 0;
+    for (const actor of this.actors.values()) {
+      const oldFloor = oldHeight * .88 - (actor.lane || 0) * oldSize * .72;
+      const oldBody = actor.size ?? oldSize;
+      // Keep the lane grid stable. Each body fits its slot and stays easy to grab.
+      const relative = this.sizes.get(actor.id) / this.sizes.defaultScale;
+      actor.size = Math.min(size, Math.max(24, Math.round(size * relative)));
+      const lane = Math.floor(index / cols);
+      const laneCount = Math.min(cols, count - lane * cols);
+      const spacing = Math.min(width * .225, size * 1.8, (width - size) / Math.max(1, laneCount - 1));
+      actor.lane = lane;
+      const floor = this._getFloorY(actor);
+      if (actor.x == null) {
+        actor.x = width / 2 + (index % cols - (laneCount - 1) / 2) * spacing;
+        actor.y = actor.state === 'fall' ? Math.min(34, floor) : floor;
+      } else {
+        // Preserve progress across the walkable area and the full climb.
+        const ratio = (actor.x - oldBody / 2) / (oldWidth - oldBody);
+        actor.x = actor.size / 2 + Math.max(0, Math.min(1, ratio)) * (width - actor.size);
+        const elevation = (oldFloor - actor.y) / Math.max(1, oldFloor - Math.ceil(.94 * oldBody) - 2);
+        actor.y = floor - Math.max(0, Math.min(1, elevation)) * (floor - this._ceilingY(actor));
+      }
+      index++;
+    }
+    if ([...this.actors.values()].some(a => a.targetX != null)) this.gather();
+  }
+
+  syncShells(shellIds) {
+    const incoming = new Set(shellIds);
+    const hadLiveActors = this.actors.size > 0 && this.isRunning;
+    let changed = false;
+    for (const [id, actor] of this.actors) {
+      if (!incoming.has(id)) {
+        this._detachActor(actor);
         this.actors.delete(id);
+        changed = true;
       }
     }
 
     this._measureBounds();
-    const padX = 58;
-    const floorY = this._getFloorY();
-    const usableW = Math.max(120, this.bounds.width - padX * 2);
-
-    // Add newly deployed actors with natural, grounded initial states (or live sky-drop if added mid-session)
-    incoming.forEach((id, idx) => {
-      if (this.actors.has(id)) return;
+    for (const id of incoming) {
+      if (this.actors.has(id)) continue;
+      changed = true;
       const shell = this.getShellById(id) || { id, name: id, shortName: id, assetDir: 'luffy' };
-      const slotRatio = incoming.length > 1 ? idx / (incoming.length - 1) : 0.5;
+      const idx = this.actors.size;
       const seed = (idx * 97 + id.length * 31) % 100;
-      const groundedModes = ['walk', 'idle', 'walk', 'chill'];
-      const mode = hadLiveActors ? 'fall' : groundedModes[idx % groundedModes.length];
-
-      const x = Math.max(46, Math.min(this.bounds.width - 46, padX + slotRatio * usableW));
-      const y = mode === 'fall' ? 34 : floorY;
+      const state = hadLiveActors ? 'fall' : ['walk', 'idle', 'walk', 'chill'][idx % 4];
       const vx = (idx % 2 === 0 ? 1 : -1) * (38 + (seed % 20));
-      const vy = mode === 'fall' ? 28 : 0;
-
-      const actor = {
-        id,
-        shell,
-        state: mode,
-        x,
-        y,
-        vx,
-        vy,
+      this.actors.set(id, {
+        id, shell, state, vx, vy: state === 'fall' ? 28 : 0,
         facing: vx >= 0 ? 1 : -1,
-        wallSide: null,
         stateTimerMs: 2600 + (seed * 28),
         collisionCooldownMs: 0,
-        hopOffset: 0,
-        stripAltPhase: false,
-        el: null,
-        flipEl: null,
-        imgEl: null,
-        tagEl: null,
-        shadowEl: null,
-        lastSpriteKey: ''
-      };
-      this.actors.set(id, actor);
-    });
-
+        hopOffset: 0
+      });
+    }
+    if (changed) {
+      // Editing a paused preview should immediately produce a readable lineup.
+      // During live motion only the newcomers drop in.
+      if (!this.isRunning) {
+        for (const actor of this.actors.values()) {
+          if (actor.x == null) continue;
+          actor.x = actor.targetX = null;
+          actor.hopOffset = 0;
+          actor.state = 'idle';
+          actor.stateTimerMs = 1800;
+        }
+      }
+      this._layout(this.bounds.width, this.bounds.height);
+    }
     this._syncDomActors();
+  }
+
+  gather() {
+    const lanes = new Map();
+    for (const actor of this.actors.values()) {
+      if (actor.dragging) continue;
+      if (!lanes.has(actor.lane)) lanes.set(actor.lane, []);
+      lanes.get(actor.lane).push(actor);
+    }
+    for (const lane of lanes.values()) {
+      const spacing = Math.min(this.size * 1.08, (this.bounds.width - this.size) / Math.max(1, lane.length - 1));
+      lane.sort((a, b) => a.x - b.x).forEach((actor, i) => {
+        actor.targetX = this.bounds.width / 2 + (i - (lane.length - 1) / 2) * spacing;
+        if (actor.y < this._getFloorY(actor)) {
+          actor.state = 'fall';
+          actor.vy = 0;
+        }
+      });
+    }
   }
 
   triggerSwarmCheer() {
     let idx = 0;
     for (const actor of this.actors.values()) {
+      if (actor.dragging) continue;
+      actor.targetX = null;
       if (actor.state !== 'fall') {
-        actor.y = this._getFloorY();
+        actor.y = this._getFloorY(actor);
         actor.vy = 0;
         actor.hopOffset = 10 + (idx % 3) * 2;
         actor.state = 'cheer';
-        actor.stateTimerMs = 1900 + (idx * 180);
+        actor.stateTimerMs = 1900 + (idx % 5) * 180;
         this._renderActorDom(actor);
       }
       idx++;
@@ -173,7 +231,9 @@ class StageSwarmSandbox {
   triggerSwarmDrop() {
     let idx = 0;
     for (const actor of this.actors.values()) {
-      actor.y = 26 + (idx % 3) * 14;
+      if (actor.dragging) continue;
+      actor.targetX = null;
+      actor.y = Math.min(this._getFloorY(actor), 26 + (idx % 3) * 14);
       actor.vy = 18 + (idx % 3) * 10;
       actor.hopOffset = 0;
       actor.state = 'fall';
@@ -193,7 +253,8 @@ class StageSwarmSandbox {
       fall: 'fall',
       cheer: 'cheer'
     };
-    const mapped = stateMap[actor.state] || 'idle';
+    const mapped = actor.dragging && actor.shell.capabilities?.clips?.dragged
+      ? 'dragged' : stateMap[actor.state] || 'idle';
     if (typeof this.getSpriteForState === 'function') {
       return this.getSpriteForState(actor.shell, mapped);
     }
@@ -245,6 +306,50 @@ class StageSwarmSandbox {
     };
   }
 
+  _startClimb(actor, side) {
+    actor.state = 'climb';
+    actor.wallSide = side;
+    actor.facing = side === 'left' ? -1 : 1;
+    actor.x = side === 'left' ? actor.size / 2 : this.bounds.width - actor.size / 2;
+    actor.vy = -Math.max(42, (this._getFloorY(actor) - this._ceilingY(actor)) / 2);
+  }
+
+  _bindDrag(actor, wrap) {
+    let grab;
+    wrap.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || grab) return;
+      actor.suppressClick = false;
+      grab = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: actor.x, startY: actor.y };
+      if (e.isTrusted) wrap.setPointerCapture(e.pointerId);
+    });
+    wrap.addEventListener('pointermove', e => {
+      if (!grab || e.pointerId !== grab.id) return;
+      const dx = e.clientX - grab.x;
+      const dy = e.clientY - grab.y;
+      if (!actor.dragging && Math.hypot(dx, dy) < 4) return;
+      actor.dragging = actor.suppressClick = true;
+      actor.targetX = null;
+      actor.hopOffset = 0;
+      actor.state = 'fall';
+      const edge = actor.size / 2;
+      actor.x = Math.max(edge, Math.min(this.bounds.width - edge, grab.startX + dx));
+      actor.y = Math.max(this._ceilingY(actor), Math.min(this._getFloorY(actor), grab.startY + dy));
+      this._renderActorDom(actor);
+    });
+    const release = e => {
+      if (!grab || e.pointerId !== grab.id) return;
+      grab = null;
+      if (!actor.dragging) return;
+      actor.dragging = false;
+      actor.vy = 0;
+      const margin = actor.size / 2 + 8;
+      if (actor.x <= margin) this._startClimb(actor, 'left');
+      else if (actor.x >= this.bounds.width - margin) this._startClimb(actor, 'right');
+      this._renderActorDom(actor);
+    };
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) wrap.addEventListener(event, release);
+  }
+
   _syncDomActors() {
     if (!this.container || typeof document === 'undefined' || !document.createElement) return;
     for (const actor of this.actors.values()) {
@@ -253,11 +358,12 @@ class StageSwarmSandbox {
         shadow.className = 'swarm-actor-shadow';
         shadow.setAttribute('aria-hidden', 'true');
 
-        const wrap = document.createElement('div');
+        const wrap = document.createElement('button');
+        wrap.type = 'button';
         wrap.className = 'swarm-stage-actor';
         wrap.setAttribute('data-swarm-actor-id', actor.id);
 
-        const flip = document.createElement('div');
+        const flip = document.createElement('span');
         flip.className = 'swarm-actor-flip';
 
         const img = document.createElement('img');
@@ -265,21 +371,20 @@ class StageSwarmSandbox {
         img.alt = actor.shell.shortName || actor.shell.name || actor.id;
         img.draggable = false;
 
-        const cleanTagLabel = actor.shell && actor.shell.id === 'lucy_lounge_12fps_shimeji'
-          ? 'Lucy Lounge'
-          : String(actor.shell.shortName || actor.shell.name || actor.id)
-              .replace(/\s+\d+f(?:ps)?$/i, '')
-              .trim();
-
+        actor.name = this.nameOf(actor.shell);
+        wrap.setAttribute('aria-label', 'Focus ' + actor.name);
+        this._bindDrag(actor, wrap);
         const tag = document.createElement('span');
         tag.className = 'swarm-stage-actor-tag';
-        tag.textContent = cleanTagLabel || actor.id;
+        tag.textContent = actor.name;
 
         flip.appendChild(img);
         wrap.appendChild(flip);
         wrap.appendChild(tag);
         wrap.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (e.detail && actor.suppressClick) return;
+          actor.targetX = null;
           actor.hopOffset = 10;
           if (actor.state === 'walk' || actor.state === 'idle' || actor.state === 'chill') {
             actor.state = 'cheer';
@@ -305,7 +410,12 @@ class StageSwarmSandbox {
 
   _renderActorDom(actor) {
     if (!actor.el || !actor.imgEl) return;
-    const sprite = this._resolveActorSprite(actor);
+    const spriteState = actor.dragging ? 'dragged' : actor.state;
+    if (actor.spriteState !== spriteState || !actor.sprite) {
+      actor.sprite = this._resolveActorSprite(actor);
+      actor.spriteState = spriteState;
+    }
+    const sprite = actor.sprite;
     const spriteKey = `${sprite.url}|${sprite.stripFps || (sprite.is12FpsStrip ? 12 : (sprite.is24FpsStrip ? 24 : 0))}`;
     if (actor.lastSpriteKey !== spriteKey) {
       const hadPrevStrip = Boolean(actor.lastSpriteKey);
@@ -338,6 +448,7 @@ class StageSwarmSandbox {
         }
       }
       actor.imgEl.onerror = () => {
+        actor.imgEl.onerror = null;
         const dir = (actor.shell && actor.shell.assetDir) || 'luffy';
         if (actor.imgEl && actor.imgEl.classList) {
           actor.imgEl.classList.remove(
@@ -361,19 +472,24 @@ class StageSwarmSandbox {
             ? window.getShellAssetBasePath
             : (dataMod && typeof dataMod.getShellAssetBasePath === 'function' ? dataMod.getShellAssetBasePath : null);
           const basePath = getBaseFn ? getBaseFn(actor.shell || dir) : `../../assets/characters/${dir}`;
-          actor.imgEl.src = `${basePath}/idle.gif`;
+          actor.imgEl.src = actor.shell.avatar || `${basePath}/idle.gif`;
         }
       };
     }
 
-    // GhostShell sprites & 24fps sheets natively face LEFT:
-    // Moving right (facing > 0) flips horizontally (`scaleX(-1)`); moving left (`facing < 0`) stays native (`scaleX(1)`).
-    // Ceiling strips (`ceiling_strip.png` / `crawl.gif`) are already drawn clinging to the ceiling (`scaleY = 1`).
-    const scaleX = actor.facing > 0 ? -1 : 1;
-    const floorY = this._getFloorY();
+    // Use the same native facing as Labs and the desktop overlay.
+    const facingScale = typeof window !== 'undefined' ? window.getSpriteFacingScaleX
+      : typeof require === 'function' ? require('../data.js').getSpriteFacingScaleX : null;
+    const scaleX = facingScale ? facingScale(actor.shell?.assetDir, actor.state, actor.facing > 0)
+      : (actor.facing > 0 ? -1 : 1);
+    const floorY = this._getFloorY(actor);
     const drawY = actor.y - actor.hopOffset;
 
-    actor.el.style.transform = `translate3d(${Math.round(actor.x - 38)}px, ${Math.round(drawY - 72)}px, 0)`;
+    const size = actor.size ?? this.size;
+    const x = Math.round(actor.x - size / 2);
+    const top = Math.round(drawY - size * .94);
+    actor.el.style.width = actor.el.style.height = size + 'px';
+    actor.el.style.transform = `translate3d(${x}px, ${top}px, 0)`;
     if (actor.flipEl) {
       actor.flipEl.style.transform = `scaleX(${scaleX})`;
     } else {
@@ -385,14 +501,22 @@ class StageSwarmSandbox {
       const normElev = Math.min(1, heightAboveFloor / 140);
       const shadowScale = (1 - normElev * 0.55).toFixed(2);
       const shadowOpacity = (0.34 * (1 - normElev * 0.72)).toFixed(2);
-      actor.shadowEl.style.transform = `translate3d(${Math.round(actor.x - 24)}px, ${Math.round(floorY - 6)}px, 0) scale(${shadowScale})`;
+      actor.shadowEl.style.width = Math.round(size * .7) + 'px';
+      actor.shadowEl.style.transform = `translate3d(${Math.round(actor.x - size * .35)}px, ${Math.round(floorY - 6)}px, 0) scale(${shadowScale})`;
       actor.shadowEl.style.opacity = shadowOpacity;
     }
 
-    actor.el.setAttribute('data-actor-state', actor.state);
+    if (actor.labelState !== spriteState) {
+      actor.el.setAttribute('data-actor-state', spriteState);
+      actor.labelState = spriteState;
+    }
     if (actor.tagEl) {
-      const prettyName = (actor.shell.shortName || actor.shell.name || actor.id).replace(/\s*\(24fps\)|\s*24f$/i, '');
-      actor.tagEl.textContent = `${prettyName} · ${STATE_LABELS[actor.state] || actor.state}`;
+      const inset = Math.min(90, this.bounds.width / 2);
+      const tagX = Math.max(inset, Math.min(this.bounds.width - inset, actor.x));
+      actor.el.style.setProperty?.('--tag-x', Math.round(tagX - x) + 'px');
+      actor.el.classList.toggle('tag-below', top < 29);
+      const label = actor.name + ' · ' + (actor.dragging ? 'Dragging' : STATE_LABELS[actor.state]);
+      if (actor.tagEl.textContent !== label) actor.tagEl.textContent = label;
     }
   }
 
@@ -402,22 +526,37 @@ class StageSwarmSandbox {
    */
   step(dtMs = 16.67) {
     const dt = Math.min(0.06, Math.max(0.001, dtMs / 1000));
-    this._measureBounds();
-
-    const leftWallX = 38;
-    const rightWallX = Math.max(100, this.bounds.width - 38);
-    const ceilingY = 74;
-    const floorY = this._getFloorY();
+    if (!this.observer) this._measureBounds();
 
     const list = Array.from(this.actors.values());
 
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
+      if (a.dragging) continue;
+      const leftWallX = a.size / 2;
+      const rightWallX = this.bounds.width - leftWallX;
+      const ceilingY = this._ceilingY(a);
+      const floorY = this._getFloorY(a);
       a.stateTimerMs -= dtMs;
       if (a.collisionCooldownMs > 0) a.collisionCooldownMs = Math.max(0, a.collisionCooldownMs - dtMs);
       if (a.hopOffset > 0) a.hopOffset = Math.max(0, a.hopOffset - 68 * dt);
 
-      if (a.state === 'walk') {
+      if (a.targetX != null && a.state !== 'fall') {
+        const delta = a.targetX - a.x;
+        const distance = Math.max(140, this.bounds.width * .48) * dt;
+        if (Math.abs(delta) <= distance) {
+          a.x = a.targetX;
+          a.targetX = null;
+          a.state = 'idle';
+          a.stateTimerMs = 3200;
+          a.facing = a.x > this.bounds.width / 2 ? -1 : 1;
+          a.hopOffset = 9;
+        } else {
+          a.facing = Math.sign(delta);
+          a.x += a.facing * distance;
+          a.state = 'walk';
+        }
+      } else if (a.state === 'walk') {
         a.x += a.vx * dt;
         a.y = floorY;
         a.facing = a.vx >= 0 ? 1 : -1;
@@ -425,11 +564,7 @@ class StageSwarmSandbox {
         if (a.x <= leftWallX) {
           a.x = leftWallX;
           if ((i + Math.floor(Math.abs(a.vx))) % 4 === 0) {
-            a.state = 'climb';
-            a.wallSide = 'left';
-            a.vy = -34;
-            a.facing = -1; // face left wall
-            a.stateTimerMs = 2400;
+            this._startClimb(a, 'left');
           } else {
             a.vx = Math.abs(a.vx);
             a.facing = 1;
@@ -437,18 +572,14 @@ class StageSwarmSandbox {
         } else if (a.x >= rightWallX) {
           a.x = rightWallX;
           if ((i + Math.floor(Math.abs(a.vx))) % 4 === 2) {
-            a.state = 'climb';
-            a.wallSide = 'right';
-            a.vy = -34;
-            a.facing = 1; // face right wall
-            a.stateTimerMs = 2400;
+            this._startClimb(a, 'right');
           } else {
             a.vx = -Math.abs(a.vx);
             a.facing = -1;
           }
         }
 
-        if (a.stateTimerMs <= 0) {
+        if (a.state === 'walk' && a.stateTimerMs <= 0) {
           a.state = (i % 2 === 0) ? 'idle' : 'chill';
           a.stateTimerMs = 2400 + (i * 430) % 1800;
         }
@@ -471,12 +602,6 @@ class StageSwarmSandbox {
           a.vx = a.wallSide === 'left' ? 32 : -32;
           a.facing = a.vx >= 0 ? 1 : -1;
           a.stateTimerMs = 2400;
-        } else if (a.y >= floorY || a.stateTimerMs <= 0) {
-          a.y = floorY;
-          a.state = 'walk';
-          a.vx = a.wallSide === 'left' ? 40 : -40;
-          a.facing = a.vx >= 0 ? 1 : -1;
-          a.stateTimerMs = 2800;
         }
       } else if (a.state === 'hang') {
         a.y = ceilingY;
@@ -510,21 +635,22 @@ class StageSwarmSandbox {
     }
 
     // Gentle elastic shell-to-shell spacing & friendly greet hop on floor/ceiling
-    const minDist = 56;
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         const a = list[i];
         const b = list[j];
+        if (a.lane !== b.lane || a.dragging || b.dragging || a.targetX != null || b.targetX != null) continue;
         if (a.state === 'climb' || b.state === 'climb' || a.state === 'fall' || b.state === 'fall') continue;
         if (Math.abs(a.y - b.y) > 26) continue;
 
         const dx = b.x - a.x;
         const absDx = Math.abs(dx);
+        const minDist = (a.size + b.size) * .5 * .73;
         if (absDx < minDist) {
           const dir = dx >= 0 ? 1 : -1;
           const overlap = (minDist - absDx) * 0.5 + 1;
-          a.x = Math.max(leftWallX, Math.min(rightWallX, a.x - dir * overlap));
-          b.x = Math.max(leftWallX, Math.min(rightWallX, b.x + dir * overlap));
+          a.x = Math.max(a.size / 2, Math.min(this.bounds.width - a.size / 2, a.x - dir * overlap));
+          b.x = Math.max(b.size / 2, Math.min(this.bounds.width - b.size / 2, b.x + dir * overlap));
 
           if (a.collisionCooldownMs <= 0 && b.collisionCooldownMs <= 0) {
             const speedA = Math.max(36, Math.abs(a.vx || 40));
@@ -583,14 +709,8 @@ class StageSwarmSandbox {
 
   destroy() {
     this.stop();
-    for (const actor of this.actors.values()) {
-      if (actor.el && actor.el.parentNode) {
-        actor.el.parentNode.removeChild(actor.el);
-      }
-      if (actor.shadowEl && actor.shadowEl.parentNode) {
-        actor.shadowEl.parentNode.removeChild(actor.shadowEl);
-      }
-    }
+    this.observer?.disconnect();
+    for (const actor of this.actors.values()) this._detachActor(actor);
     this.actors.clear();
   }
 }

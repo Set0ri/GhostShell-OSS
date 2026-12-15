@@ -6,46 +6,50 @@
 
 **Physics-driven desktop & mobile AI companions ("shimeji") with Living Light, swarms, snacks, scuffles, and an embodied MCP brain.**
 
-**🪟 Windows 10/11 (Supported Today) · 🤖 Android 8.0+ (Supported Today) · 🍎 macOS & iOS (Coming Soon)**
+**Windows · macOS · Android · iPhone & iPad preview**
+
+[Install and compile](docs/install-companions.md) · [Give your agent a companion](docs/install-companions.md#give-your-coding-agent-its-own-shell) · [ShellDex](https://github.com/Set0ri/GhostShell-shell-packs)
 
 **🦀 Rust 2.0 Engine · ⚡ Electron 1.0 & 2.0 · 📱 Jetpack Compose 1.0 & 2.0 · 📜 MIT + CC-BY-4.0**
 
 <br />
 
-<img src="docs/media/ghostshell_promo_poster.png" width="760" alt="GhostShell promotional poster" />
+<img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/ghostshell_promo_poster.png" width="760" alt="GhostShell promotional poster" />
 
 <br />
 
-<img src="docs/media/screenshots/live_multi_shell_squad.gif" width="760" alt="GhostShell multi-shell squad foraging live animation" />
+<img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/live_multi_shell_squad.gif" width="760" alt="GhostShell multi-shell squad foraging live animation" />
 
 </div>
 
 ---
 
-## Platform Availability
+## Paste into a local coding agent
 
-| Platform | Status | Stack & Runtime | How to Launch |
-| :--- | :---: | :--- | :--- |
-| **🪟 Windows 10 / 11** | **✅ Available Today** | Desktop `2.0` (`v2/apps/desktop` + Rust `host_bridge`) & Desktop `1.0` (`desktop_electron/`) | Double-click `Start-GhostShell.bat` or run `.\install-and-run.ps1` |
-| **🤖 Android 8.0+ (API 26–35)** | **✅ Available Today** | Android `2.0` (`v2/apps/android/` JNI `DirectByteBuffer`) & Android `1.0` (`app/` Jetpack Compose) | `Start-GhostShell.bat -Mode android-v2` or `python scripts/dev.py android --action install` |
-| **🍎 macOS & iOS** | **🚧 Coming Soon** | Metal / SwiftUI / AppKit C-ABI contract staged in [`v2/apps/apple_hal/`](v2/apps/apple_hal/) | macOS & iOS support coming soon |
+> Set up GhostShell from https://github.com/Set0ri/GhostShell-OSS in a new folder or my existing checkout. Keep my edits. Use Node 22 or 24 LTS and run `node scripts/setup-agent.cjs` in the repo root. Merge the printed ghostshell stdio entry into this client's local MCP configuration, preserving other servers. Reload tools if supported. Call shell_list, deploy ghostshell, play cheer and say hello. Verify with shell_status. Use your own model and leave my other shells alone. No keys or screen access. If you run remotely or need a restart, give me the exact local step.
 
-> **Platform Note:** Today GhostShell runs natively on **Windows** and **Android** — **macOS and iOS support is coming soon** (the C-ABI FFI surface is already prepared in `v2/apps/apple_hal/GhostNShellFFI.h`).
+A local graphical desktop is required for the agent window. See [setup and removal](docs/install-companions.md) for manual configuration, mobile builds and provider options.
+
+| Platform | Getting started |
+| --- | --- |
+| macOS and Windows | Run `npm ci --prefix desktop_electron` then `npm start --prefix desktop_electron`. |
+| Android | [Install the Compose client](v2/apps/android/ANDROID.md) with its native runtime. |
+| iPhone and iPad | [Build the in-app SwiftUI companion](docs/install-companions.md#iphone-and-ipad) with XcodeGen and Xcode. |
 
 ---
 
-## Super-Easy Install & Run (60 Seconds)
+## Install and run
 
-GhostShell works **100% offline out of the box** — zero API keys or cloud accounts required.
+The 13 built-in shells work offline after setup. Downloads and remote AI features need a network connection. You can use the companions without an API key.
 
 ### Option A: 1-Click Launch on Windows (Recommended)
 
 1. Clone the repository:
    ```powershell
-   git clone https://github.com/Set0ri/GhostShell-OSS.git
+   git clone --depth 1 https://github.com/Set0ri/GhostShell-OSS.git
    cd GhostShell-OSS
    ```
-   > **Bundled Packs & Shelldex:** All 51 modular companion packs ship pre-bundled in [`packs/local_imported/`](packs/local_imported/) (`packs/registry.json`, also mirrored at [`Set0ri/GhostShell-shell-packs`](https://github.com/Set0ri/GhostShell-shell-packs)), and the new **Shelldex** tab provides a minimal Pokédex view + zoomable floating-island onboarding gallery.
+   > **ShellDex** has [68 optional packs](https://github.com/Set0ri/GhostShell-shell-packs). Install individual downloads in the desktop store.
 2. **Double-click [`Start-GhostShell.bat`](Start-GhostShell.bat)** in Windows Explorer (or run it from PowerShell / Command Prompt):
    ```powershell
    .\Start-GhostShell.bat                # Interactive menu (Desktop 2.0, Desktop 1.0, UI Rig, Android Install, Doctor)
@@ -87,10 +91,22 @@ python scripts/dev.py test --scope all            # Run Rust + Desktop 1.0/2.0 +
 python scripts/dev.py screenshots --update        # Re-capture Retina WebP & GIF gallery from live apps
 ```
 
+### Create a shell
+
+Open **Desktop 1.0 → Labs → Create shell**. Try the sample or add your own artwork. Review the idle, walk and run loops before deploying. Everything stays local.
+
+The [ShellLoom HD guide](docs/create-shell.md) covers the drawing layouts and CLI. From the project root, run
+
+```sh
+python scripts/dev.py shell plan
+python scripts/dev.py shell create Clover --from ./art
+python scripts/dev.py shell deploy loom_clover
+```
+
 ### Optional Cloud & Local AI Configuration
 
 To enable live LLM dialogue, `@mention` swarm routing, or `/vision` screen understanding:
-- Open **AI & models** inside the Control Hub (or copy `.env.example` to `.env` and set `GEMINI_API_KEY`) to connect **Gemini**, **Claude**, **OpenRouter**, **ChatGPT**, or quantized on-device **Local Gemma** — protected by an atomic Nano-USD hard spend cap (`$0.00` = Pure Offline Mode).
+- In Desktop 1.0, open Settings and search for Gemini. Alternatively, launch with GEMINI_API_KEY or OPENROUTER_API_KEY set locally. See [connecting an AI](docs/install-companions.md#create-deploy-and-connect-an-ai) for agent and Android options.
 
 ---
 
@@ -102,19 +118,19 @@ Every screenshot and GIF below is captured directly from the live **GhostShell**
 
 | Tray, Whisper Input & Chat Bubble Flow | Multi-Shell Squad, Snacks & Unread Badges |
 | :---: | :---: |
-| <img src="docs/media/screenshots/live_tray_input_chat_flow.gif" width="410" alt="Animated flow from hover glance to closed tray, open satellite tray, whisper input, and chat reply" /> | <img src="docs/media/screenshots/live_multi_shell_squad.gif" width="450" alt="Animated multi-shell squad walking, cheering, and foraging dropped snacks on desktop floor" /> |
+| <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/live_tray_input_chat_flow.gif" width="410" alt="Animated flow from hover glance to closed tray, open satellite tray, whisper input, and chat reply" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/live_multi_shell_squad.gif" width="450" alt="Animated multi-shell squad walking, cheering, and foraging dropped snacks on desktop floor" /> |
 | *Hover Glance → Closed 3-Button Spine → Outward Satellite Tray → Whisper Input → Speech Reply* | *5-companion squad roaming the desktop floor with Living Light contact shadows & dropped treats* |
 
 ### 1a. Desktop Mode Multi-Shell Group Behaviors (Original IP Shells)
 
 | Companion Tower Stack (`ghostshell` + Orbi Twins + `ghostshell_ghost`) | Taskbar Sprint Race (`ghostshell`, `cyber_ta`, `ignis`, `starlight_witch`) |
 | :---: | :---: |
-| <img src="docs/media/screenshots/live_group_stack_tower.gif" width="430" alt="Animated 4-shell Companion Tower Stack marching across the Windows desktop taskbar with orbi_pink, orbi_navy, and ghostshell_ghost stacked atop ghostshell before dismounting" /> | <img src="docs/media/screenshots/live_group_sprint_race.gif" width="430" alt="Animated 4-shell taskbar sprint race featuring ghostshell, cyber_ta, ignis, and starlight_witch racing to the finish line podium" /> |
+| <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/live_group_stack_tower.gif" width="430" alt="Animated 4-shell Companion Tower Stack marching across the Windows desktop taskbar with orbi_pink, orbi_navy, and ghostshell_ghost stacked atop ghostshell before dismounting" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/live_group_sprint_race.gif" width="430" alt="Animated 4-shell taskbar sprint race featuring ghostshell, cyber_ta, ignis, and starlight_witch racing to the finish line podium" /> |
 | *4-shell **Stack Tower** assembly, coordinated taskbar parade march, and parabolic dismounts (`/stack`)* | *Multi-lane **Sprint Race** across the Windows taskbar ending with live podium celebration (`/race`)* |
 
 | Alternating Leapfrog Relay (`ghostshell`, `vesper`, `kaori`) | Orbi Twins Synchronized Play (`orbi_pink` + `orbi_navy`) |
 | :---: | :---: |
-| <img src="docs/media/screenshots/live_group_leapfrog.gif" width="430" alt="Animated 3-shell alternating parabolic leapfrog relay with ghostshell, vesper, and kaori vaulting cleanly over crouching teammates on the desktop taskbar" /> | <img src="docs/media/screenshots/live_orbi_twins_group.gif" width="430" alt="Animated Orbi Pink and Orbi Navy twins performing synchronized Snow Day Flurry, Binary Orbit Dance, and Raincloud Comfort behaviors on desktop" /> |
+| <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/live_group_leapfrog.gif" width="430" alt="Animated 3-shell alternating parabolic leapfrog relay with ghostshell, vesper, and kaori vaulting cleanly over crouching teammates on the desktop taskbar" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/live_orbi_twins_group.gif" width="430" alt="Animated Orbi Pink and Orbi Navy twins performing synchronized Snow Day Flurry, Binary Orbit Dance, and Raincloud Comfort behaviors on desktop" /> |
 | *3-shell **Leapfrog Relay** with synchronized crouch poses, parabolic arcs, and finish cheer (`/leapfrog`)* | ***Orbi Twins** synchronized 3-stage showcase: Snow Day Flurry, Binary Orbit Dance, and Raincloud Comfort* |
 
 ### 1b. GhostShell 2.0 Core Architecture Demos (M6 1080p60 Showcase)
@@ -123,7 +139,7 @@ Generated deterministically by [`tools/demo_video/`](tools/demo_video/) directly
 
 | 1. Single-Shell Core Lifecycle | 2. Multi-Shell Swarm & Social Dynamics | 3. Base Zero-Motion vs 5-Zone Secondary Motion |
 | :---: | :---: | :---: |
-| <img src="docs/media/demos/video1_single_shell_lifecycle.gif" width="290" alt="GhostShell 2.0 single-shell awakening, window title-bar perch, borderless Liquid-Glass tray and inline Whisper chat" /> | <img src="docs/media/demos/video2_multi_shell_swarm.gif" width="290" alt="GhostShell 2.0 multi-shell swarm 160px spatial hash locomotion, foraging scuffles, rival emotes and parade" /> | <img src="docs/media/demos/video3_base_vs_transformed_animation.gif" width="290" alt="GhostShell 2.0 mandatory side-by-side raw unmodified Base Zero-Motion with SHA-256 verification badge vs 5-zone Secondary Motion" /> |
+| <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/demos/video1_single_shell_lifecycle.gif" width="290" alt="GhostShell 2.0 single-shell awakening, window title-bar perch, borderless Liquid-Glass tray and inline Whisper chat" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/demos/video2_multi_shell_swarm.gif" width="290" alt="GhostShell 2.0 multi-shell swarm 160px spatial hash locomotion, foraging scuffles, rival emotes and parade" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/demos/video3_base_vs_transformed_animation.gif" width="290" alt="GhostShell 2.0 mandatory side-by-side raw unmodified Base Zero-Motion with SHA-256 verification badge vs 5-zone Secondary Motion" /> |
 | *Awakening, window title-bar perch, borderless Liquid-Glass tray & inline Whisper chat.* | *`160px` spatial hash locomotion, treat foraging scuffles, rival emotes & synchronized parade.* | *Mandatory raw unmodified base animation (`SHA-256` verified) side-by-side with 5-zone harmonic secondary motion.* |
 
 ---
@@ -134,19 +150,19 @@ GhostShell's floating chrome follows a strict **Zero Borders (`border: none !imp
 
 | **1 Shell + Hover Glance Pill** | **Closed Tray (`46×126px` 3-Button Spine)** | **Open Tray (Outward Satellite Wing)** |
 | :---: | :---: | :---: |
-| <img src="docs/media/screenshots/comp_single_shell_glance.webp" width="280" alt="Single GhostShell companion on desktop floor with minimal hover glance status pill" /> | <img src="docs/media/screenshots/comp_tray_closed.webp" width="280" alt="Closed 3-button vertical spine tray beside GhostShell companion with Talk micro-tooltip" /> | <img src="docs/media/screenshots/comp_tray_open.webp" width="280" alt="Open two-tone outward-expanding 3x3 satellite tray wing with Drop Meat tooltip" /> |
+| <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/comp_single_shell_glance.webp" width="280" alt="Single GhostShell companion on desktop floor with minimal hover glance status pill" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/comp_tray_closed.webp" width="280" alt="Closed 3-button vertical spine tray beside GhostShell companion with Talk micro-tooltip" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/comp_tray_open.webp" width="280" alt="Open two-tone outward-expanding 3x3 satellite tray wing with Drop Meat tooltip" /> |
 | *Minimal status & presence pill appears gently on pointer dwell without blocking your cursor.* | *Clicking a companion reveals the compact 3-button spine (`Talk`, `Screen Vision`, `Controls`).* | *Expanding `Controls` unfurls the outward `3×3` frosted action wing while keeping the spine anchored.* |
 
 | **Whisper / Chat Input Composer** | **Chat Speech Bubble + Unread Wave Badge** |
 | :---: | :---: |
-| <img src="docs/media/screenshots/comp_whisper_input.webp" width="420" alt="Borderless pill-shaped Whisper Input composer bar with @mention and /slash actions above GhostShell" /> | <img src="docs/media/screenshots/comp_chat_bubble_and_unread.webp" width="460" alt="Companion speech bubble with tracking beak and hover Reply pill alongside a second companion with unread notification badge" /> |
+| <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/comp_whisper_input.webp" width="420" alt="Borderless pill-shaped Whisper Input composer bar with @mention and /slash actions above GhostShell" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/comp_chat_bubble_and_unread.webp" width="460" alt="Companion speech bubble with tracking beak and hover Reply pill alongside a second companion with unread notification badge" /> |
 | *`308px` translucent composer supporting `@companion` routing, `/slash` actions, attachments & voice.* | *Tracking SVG beak speech bubble with hover-reveal `↩` reply action + `28×27px` unread notification badge.* |
 
 <div align="center">
 
 #### Multiple Shells Deployed Together (5-Companion Desktop Squad)
 
-<img src="docs/media/screenshots/comp_multi_shell_squad.webp" width="840" alt="Five original GhostShell companions deployed simultaneously on the Obsidian desktop stage" />
+<img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/comp_multi_shell_squad.webp" width="840" alt="Five original GhostShell companions deployed simultaneously on the Obsidian desktop stage" />
 
 </div>
 
@@ -156,12 +172,12 @@ GhostShell's floating chrome follows a strict **Zero Borders (`border: none !imp
 
 | **GhostShell 2.0 Control Hub (`Home / Wardrobe`)** | **4-Tier Settings Cascade & Swarm Presets** |
 | :---: | :---: |
-| <img src="docs/media/screenshots/desktop_v2_hub_home.webp" width="440" alt="GhostShell 2.0 Desktop Control Hub Home and Companion Wardrobe" /> | <img src="docs/media/screenshots/desktop_v2_settings_cascade.webp" width="440" alt="GhostShell 2.0 Settings Cascade showing Behavior, Living Light, Privacy Guard, and One-Click Swarm Squad Presets" /> |
+| <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/desktop_v2_hub_home.webp" width="440" alt="GhostShell 2.0 Desktop Control Hub Home and Companion Wardrobe" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/desktop_v2_settings_cascade.webp" width="440" alt="GhostShell 2.0 Settings Cascade showing Behavior, Living Light, Privacy Guard, and One-Click Swarm Squad Presets" /> |
 | *Live preview stage, pose switcher, instant search & 1-click deploy across shipped original companions.* | *150ms auto-saved 4-tier cascade (`Global → Main → Other → Individual`), Living Light & squad presets.* |
 
 | **AI Models & Atomic Hard USD Spend Cap** | **GhostShell 1.0 Collectible Casings & Build Studio** |
 | :---: | :---: |
-| <img src="docs/media/screenshots/desktop_v2_ai_and_budget.webp" width="440" alt="GhostShell 2.0 AI and Models screen with Nano-USD Protected Spend Envelope and Antigravity MCP lease controls" /> | <img src="docs/media/screenshots/desktop_v1_casings_and_studio.webp" width="440" alt="GhostShell 1.0 Desktop Hub showcasing Cybernetic Holo-Chamber casing and 16 shipped companions" /> |
+| <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/desktop_v2_ai_and_budget.webp" width="440" alt="GhostShell 2.0 AI and Models screen with Nano-USD Protected Spend Envelope and Antigravity MCP lease controls" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/desktop_v1_casings_and_studio.webp" width="440" alt="GhostShell 1.0 Desktop Hub showcasing Cybernetic Holo-Chamber casing and 16 shipped companions" /> |
 | *Zero-overshoot Nano-USD escrow (`S + R + C_max <= B`), automatic offline fallback & MCP lease controls.* | *5 bespoke display casings (`Holo-Chamber`, `Sanctuary Alcove`, `Liquid-Pearl`, `Monolith`, `Prism`) + Build Studio.* |
 
 ---
@@ -172,11 +188,11 @@ Captured at native **Google Pixel 8** resolution via `Roborazzi` + `Robolectric`
 
 | **Android 2.0 Wardrobe & Stage** | **Android 2.0 Floating Overlay & Wing** | **Android 2.0 Chat & USD Spend Ring** | **Android 2.0 Settings Cascade** |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/media/screenshots/mobile_v2_hub_wardrobe.webp" width="210" alt="Android 2.0 Mobile Companion Studio Wardrobe screen on Pixel 8" /> | <img src="docs/media/screenshots/mobile_v2_overlay_tray.webp" width="210" alt="Android 2.0 system pass-through overlay with two-tone settings wing, speech bubble, unread badge, and composer" /> | <img src="docs/media/screenshots/mobile_v2_chat_and_budget.webp" width="210" alt="Android 2.0 Companion Dialogue with @ghostshell quick chips and Atomic Hard USD Spend Cap ring" /> | <img src="docs/media/screenshots/mobile_v2_settings.webp" width="210" alt="Android 2.0 Settings Cascade with Local Gemma, GPU Render Boost, and Sensory Sandbox toggles" /> |
+| <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/mobile_v2_hub_wardrobe.webp" width="210" alt="Android 2.0 Mobile Companion Studio Wardrobe screen on Pixel 8" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/mobile_v2_overlay_tray.webp" width="210" alt="Android 2.0 system pass-through overlay with two-tone settings wing, speech bubble, unread badge, and composer" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/mobile_v2_chat_and_budget.webp" width="210" alt="Android 2.0 Companion Dialogue with @ghostshell quick chips and Atomic Hard USD Spend Cap ring" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/mobile_v2_settings.webp" width="210" alt="Android 2.0 Settings Cascade with Local Gemma, GPU Render Boost, and Sensory Sandbox toggles" /> |
 
 | **Android 1.0 Companion Cards** | **Android 1.0 Floating Chat & Input** | **Android 1.0 Physics & Light Settings** | **Mobile Soft-Keyboard (IME) Safe-Lift** |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/media/screenshots/mobile_v1_companion_cards.webp" width="210" alt="Android 1.0 Companion Wardrobe 2x2 cards for GhostShell, Vesper, Kaori, and Orbi Pink" /> | <img src="docs/media/screenshots/mobile_v1_chat_and_input.webp" width="210" alt="Android 1.0 Floating Mobile Overlay speech bubble, GhostShell sprite, Whisper Input bar, and cadence pills" /> | <img src="docs/media/screenshots/mobile_v1_settings.webp" width="210" alt="Android 1.0 full-screen settings for body size, surface climbing, 60-120 FPS kinematics, and Living Light" /> | <img src="docs/media/screenshots/mobile_stage_ime_overlay.webp" width="260" alt="Mobile stage automatically lifting companions and Whisper Input bar above the open QWERTY soft keyboard" /> |
+| <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/mobile_v1_companion_cards.webp" width="210" alt="Android 1.0 Companion Wardrobe 2x2 cards for GhostShell, Vesper, Kaori, and Orbi Pink" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/mobile_v1_chat_and_input.webp" width="210" alt="Android 1.0 Floating Mobile Overlay speech bubble, GhostShell sprite, Whisper Input bar, and cadence pills" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/mobile_v1_settings.webp" width="210" alt="Android 1.0 full-screen settings for body size, surface climbing, 60-120 FPS kinematics, and Living Light" /> | <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/mobile_stage_ime_overlay.webp" width="260" alt="Mobile stage automatically lifting companions and Whisper Input bar above the open QWERTY soft keyboard" /> |
 
 ---
 
@@ -194,21 +210,22 @@ Captured at native **Google Pixel 8** resolution via `Roborazzi` + `Robolectric`
 
 ## Verification & Automated Test Suites
 
-Every layer of the monorepo is covered by deterministic unit, stress, parity, hygiene, and visual screenshot tests:
+Run the commands from the repository root. The Python end-to-end tests require the release host, FFmpeg, FFprobe and the demo files produced below.
 
 ```bash
-# 1. Run the unified verification gate across all stacks
-python scripts/dev.py test --scope all
-
-# 2. Or run individual stack suites directly:
-cargo test --manifest-path v2/Cargo.toml --workspace                 # 287 Rust workspace unit & FFI CRUD tests
-cd desktop_electron && npm test                                      # 15 Desktop 1.0 parity & CRUD recovery suites
-cd v2/apps/desktop && npm test                                       # Desktop 2.0 95-RPC contract, stress & modular CRUD tests
-cd v2/apps/shell_ui_rig && npm test                                  # Shell UI Rig solver, tray, talk bar & Zero-Border tests
-./gradlew :app:testDebugUnitTest :app:recordRoborazziDebug           # 327 Android 1.0 unit + Pixel 8 Roborazzi screenshot tests
-cd v2/apps/android && ./gradlew :app:testDebugUnitTest :app:recordRoborazziDebug  # 49 Android 2.0 unit + Pixel 8 Roborazzi tests
-python -m pytest tools/uap v2/tests -v                               # Python UAP, v2 E2E & visual gallery integrity tests
-python scripts/oss/verify_hygiene.py --strict                        # Zero-PII, Zero-Host-Path, Zero-Mock-Key & Zero-Border gate
+cargo build --manifest-path v2/Cargo.toml --release --bin host_bridge
+cargo test --manifest-path v2/Cargo.toml --workspace
+npm --prefix desktop_electron test
+npm --prefix v2/apps/desktop test
+node v2/apps/shell_ui_rig/test_rig.mjs
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+(cd v2/apps/android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
+python -m pip install pytest numpy pillow pyyaml opencv-python-headless scipy jsonschema
+python scripts/visual/restore_gallery.py
+python tools/demo_video/generate_demo_videos.py
+python -m pytest tools/uap v2/tests
+python scripts/oss/verify_hygiene.py --strict
+python scripts/oss/test_oss_release.py --target . --strict --run-builds
 ```
 
 ---
@@ -228,8 +245,6 @@ assets/
   brand/                          Canonical vector mark (ghostshell-mark.svg) & exo-hood SVGs
   recipes/eat_popcorn/            Non-destructive prop overlay recipe assets
   PROVENANCE.json                 Machine-readable SHA-256 & CC-BY-4.0 asset provenance
-docs/media/screenshots/           Verified Retina WebP screenshots, live GIFs & SHA-256 manifest.json
-docs/media/demos/                 Compact M6 2.0 architecture GIFs (single-shell, swarm, base vs secondary motion)
 packs/schema/                     JSON Schema for Bring-Your-Own (BYO) community character packs
 desktop_electron/                 GhostShell 1.0 Electron desktop app, casings & 15 parity test suites
 app/                              GhostShell 1.0 Android Jetpack Compose app, overlay & Roborazzi tests
@@ -249,11 +264,13 @@ dataflow.md                       Authoritative dual-stack architecture & datafl
 
 ---
 
-## Shipped Original Companions & Bring-Your-Own (BYO) Packs
+## Shells and optional downloads
 
-GhostShell ships **16 original IP-clean companion directories** in `assets/characters/` (`ghostshell`, `ghostshell_ghost`, `antigravity`, `aria`, `cyber_ta`, `cyra`, `ignis`, `kaori`, `knight`, `mentor_ta`, `orbi_navy`, `orbi_pink`, `pip`, `starlight_witch`, `vesper`, `viper`) plus **2 procedural vector rigs** (`cosmic_singularity`, `custom_holo_core`).
+GhostShell includes 13 original shells. The desktop store reads a [catalog](packs/registry.json) of 68 optional downloads. The larger animations live in [Shelldex](https://github.com/Set0ri/GhostShell-shell-packs). Select a pack in the store to install it. Both desktop versions check its size, SHA-256 digest and shell ID before installation. Python 3 is required to unpack it. An existing installation is preserved.
 
-To install a custom or community BYO pack, place a directory containing a `manifest.json` manifest (validated against [`packs/schema/ghostshell-pack.schema.json`](packs/schema/ghostshell-pack.schema.json)) inside `packs/<shell_id>/`. You can also import local personal sprite packs into gitignored `packs/local_imported/` using `python tools/migrate_local_shells.py --source <path>`.
+For an offline install, put the matching ZIP in a sibling folder named `GhostShell-shell-packs/zips/`. Personal imports stay in `packs/local_imported/` and store downloads go to `packs/installed/`. Git ignores both directories. See the [pack guide](packs/README.md) for details.
+
+The screenshots in the visual tour come from the [original media directory](https://github.com/Set0ri/GhostShell-OSS/tree/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media). They are optional documentation assets.
 
 ---
 

@@ -88,11 +88,15 @@ const AppDataModule = (typeof ALL_COMPANIONS !== 'undefined' || typeof COMPANION
     }
   : (typeof require !== 'undefined' ? require('./data.js') : { ALL_COMPANIONS: [], COMPANIONS: [], findCompanion: null });
 
+const DashboardSizes = typeof ShellSizes !== 'undefined' ? ShellSizes : require('./shell_sizes.js').ShellSizes;
+
 class GhostShellApp {
   constructor() {
     this.currentShellId = 'ghostshell_shimeji';
+    this.activeCasingId = 'adaptive';
     this.currentTheme = 'GOOGLE_LIGHT';
-    this.scale = 0.50;
+    this.shellSizes = new DashboardSizes();
+    this.scale = this.shellSizes.defaultScale;
     this.hoverModalEnabled = true;
     this.doNotDisturb = false;
     this.lightingEnabled = true;
@@ -123,7 +127,17 @@ class GhostShellApp {
     this.tutorialIntroSeen = false;
     this.buildStudio = BuildStudioComponentClass ? new BuildStudioComponentClass(this) : null;
     this.shelldex = ShelldexComponentClass ? new ShelldexComponentClass(this) : null;
-    this.activeCasingId = 'adaptive';
+
+    this._applyPlatformBodyClass();
+  }
+
+  _applyPlatformBodyClass() {
+    if (typeof document !== 'undefined' && document.body && document.body.classList && typeof document.body.classList.add === 'function' && typeof navigator !== 'undefined') {
+      const platformHint = `${navigator.platform || ''} ${navigator.userAgent || ''}`;
+      if (/mac/i.test(platformHint)) {
+        document.body.classList.add('platform-mac');
+      }
+    }
   }
 
   setCasing(casingId) {
@@ -189,11 +203,13 @@ class GhostShellApp {
   }
 
   async init() {
+    this._applyPlatformBodyClass();
     let cfg = null;
     if (typeof window !== 'undefined' && window.ghostShellApi) {
       try {
         cfg = await window.ghostShellApi.getSettings();
         if (cfg) {
+          globalThis.Growth?.configure(cfg);
           if (cfg.active_shell_id) this.currentShellId = cfg.active_shell_id;
           if (cfg.active_casing_id) {
             this.activeCasingId = cfg.active_casing_id;
@@ -201,11 +217,14 @@ class GhostShellApp {
             if (this.stage) this.stage.activeCasingId = cfg.active_casing_id;
           }
           if (cfg.theme) this.currentTheme = cfg.theme;
-          if (cfg.scale !== undefined) this.scale = cfg.scale;
+          this.shellSizes = new DashboardSizes(cfg.scale, cfg.shell_scale_overrides);
+          this.scale = this.shellSizes.get(this.currentShellId);
           if (cfg.hover_modal_enabled !== undefined) this.hoverModalEnabled = cfg.hover_modal_enabled !== false;
           if (cfg.do_not_disturb !== undefined) this.doNotDisturb = Boolean(cfg.do_not_disturb);
           this.hideChatBubble = Boolean(cfg.hide_chat_bubble || cfg.chat_display_mode === 'hide chat bubble' || cfg.bubble_style === 'HIDDEN');
           if (cfg.lighting_enabled !== undefined) this.lightingEnabled = Boolean(cfg.lighting_enabled);
+          if (Array.isArray(cfg.swarm_preview_ids)) this.swarmPreviewIds = cfg.swarm_preview_ids;
+          this.swarmScene = cfg.swarm_scene;
           if (cfg.swarm_mode_enabled !== undefined) this.swarmMode = Boolean(cfg.swarm_mode_enabled);
           if (this.nav) {
             this.nav.isCollapsed = (cfg.rail_collapsed !== undefined) ? Boolean(cfg.rail_collapsed) : true;
@@ -220,6 +239,10 @@ class GhostShellApp {
             this.cardStore.hydrateFromSettings(cfg);
           }
         }
+
+        // A re-opened window can have session permissions that differ from disk.
+        const access = await Promise.resolve(window.ghostShellApi.getSensoryPermissions?.()).catch(() => null);
+        this.labs?.permissionGate?.hydrate?.(access || cfg?.sensory_permissions_config);
 
         if (typeof window.ghostShellApi.getDeployedShells === 'function') {
           const deployedList = await window.ghostShellApi.getDeployedShells();
@@ -281,14 +304,11 @@ class GhostShellApp {
     if (this.header) this.header.render();
     if (this.stage) this.stage.render();
     if (this.wardrobe) this.wardrobe.render();
-    if (this.shelldex) this.shelldex.render();
     if (this.chat) this.chat.render();
     if (this.profile) this.profile.render();
     if (this.dossierModal && typeof this.dossierModal.renderInline === 'function') {
       this.dossierModal.renderInline(this.getCurrentShell());
     }
-    if (this.labs) this.labs.render();
-    if (this.settings) this.settings.render();
     if (this.nav) this.nav.render();
 
     if (this.resizer && typeof this.resizer.init === 'function') {
@@ -305,6 +325,22 @@ class GhostShellApp {
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     if (this._shortcutsBound) return;
     this._shortcutsBound = true;
+    // data.js invalidates the cached form before this window redraws the selection.
+    window.addEventListener('storage', e => {
+      if (!e.key?.startsWith('ghostshell.form.')) return;
+      if (e.key === 'ghostshell.form.' + this.getCurrentShell()?.assetDir) this.stage?.update();
+      this.wardrobe?.updateGrid();
+    });
+    let lastTypingMessage = -Infinity;
+    window.addEventListener('input', e => {
+      if (!e.isTrusted || !e.inputType || e.target?.type === 'password') return;
+      if (e.inputType === 'insertText') globalThis.Growth?.earn(this.getCurrentShell(), 'typing');
+      if (!this.settings?.settings?.type_along) return;
+      const now = performance.now();
+      if (now - lastTypingMessage < 300) return;
+      lastTypingMessage = now;
+      window.ghostShellApi?.notifyOverlay?.({type:'typing-activity',local:true});
+    });
     window.addEventListener('error', (e) => {
       const target = e && e.target;
       if (target && target.tagName === 'IMG' && typeof target.getAttribute === 'function') {
@@ -319,6 +355,18 @@ class GhostShellApp {
       }
     }, true);
     window.addEventListener('keydown', (e) => {
+      if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && !e.altKey && e.key?.toLowerCase() === 'f') {
+        const search = Array.from(document.querySelectorAll('.tab-pane.active :is(#settingsSearchInput, #labsQaSearch, #labsBehaviorSearchInput)'))
+          .find(input => input.getClientRects().length);
+        const modalOpen = Array.from(document.querySelectorAll('dialog[open], [aria-modal="true"]'))
+          .some(modal => modal.checkVisibility({ visibilityProperty: true }));
+        if (search && !modalOpen) {
+          e.preventDefault();
+          search.focus();
+          search.select();
+          search.scrollIntoView({ block: 'nearest' });
+        }
+      }
       if ((e.ctrlKey || e.metaKey) && e.key && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         if (this.nav && typeof this.nav.toggleCollapsed === 'function') {
@@ -399,9 +447,11 @@ class GhostShellApp {
 
   selectShell(shellId, notifyOverlay = true) {
     this.currentShellId = shellId;
+    this.scale = this.shellSizes?.get(shellId) ?? this.scale;
 
     if (this.stage && typeof this.stage.update === 'function') this.stage.update();
-    if (this.wardrobe && typeof this.wardrobe.updateGrid === 'function') this.wardrobe.updateGrid();
+    if (this.wardrobe?.updateSelection) this.wardrobe.updateSelection();
+    else this.wardrobe?.updateGrid?.();
     if (this.shelldex && typeof this.shelldex.update === 'function') this.shelldex.update();
     if (this.header && typeof this.header.update === 'function') this.header.update();
     if (this.chat && typeof this.chat.update === 'function') this.chat.update();
@@ -547,14 +597,53 @@ class GhostShellApp {
     }
   }
 
+  availableSwarmShells() {
+    const library = typeof ShellLibrary !== 'undefined' ? ShellLibrary : require('./shell_library.js');
+    return this.companions.filter(c => !AppDataModule.isCompanionAssetAvailable ||
+      AppDataModule.isCompanionAssetAvailable(c)).sort(library.compare);
+  }
+
+  getStarterSwarm() {
+    const roster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('./shell_roster.js');
+    const ranked = this.availableSwarmShells()
+      .filter(c => !roster.releaseIds.includes(c.id) || roster.releaseMember(c))
+      .map(c => c.id);
+    return roster.starterSwarm(new Set(ranked), ranked);
+  }
+
+  getSwarmPreview() {
+    if (this.swarmPreviewIds?.length) {
+      const available = new Set(this.availableSwarmShells().map(c => c.id));
+      const ids = [...new Set(this.swarmPreviewIds)].filter(id => available.has(id));
+      if (ids.length) return ids;
+    }
+    return this.getStarterSwarm();
+  }
+
+  async applySwarmCrew(ids) {
+    if (!ids.length || !this.swarmMode) return;
+    const previous = [...this.deployedShells];
+    this.swarmPreviewIds = ids;
+    this.saveSetting('swarm_preview_ids', ids);
+    if (previous.length) {
+      // Only reconcile edits to a live crew. A preview never deploys a shell.
+      const changes = [...ids.filter(id => !previous.includes(id)), ...previous.filter(id => !ids.includes(id))];
+      for (const id of changes) {
+        if (!this.swarmMode) break;
+        if (this.deployedShells.has(id) !== ids.includes(id)) await this.toggleShellDeployment(id);
+      }
+    }
+    this.stage?._syncSwarmStage();
+  }
+
   async deployTopSwarm() {
-    const top3 = ['luffy_shimeji', 'zoro_shimeji', 'toko_shimeji'];
-    top3.forEach(id => this.deployedShells.add(id));
+    const crew = this.getSwarmPreview();
+    crew.forEach(id => this.deployedShells.add(id));
     this.swarmMode = true;
     this.isSwarmActive = true;
 
     if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.deployShell === 'function') {
-      for (const id of top3) {
+      for (const id of crew) {
         await window.ghostShellApi.deployShell(id);
       }
     }
@@ -586,10 +675,7 @@ class GhostShellApp {
   }
 
   cycleTheme() {
-    const themeOrder = ['GOOGLE_LIGHT', 'GOOGLE_DARK', 'NEON', 'CATPPUCCIN', 'DARK_GLASS'];
-    const curIdx = themeOrder.indexOf(this.currentTheme);
-    const nextTheme = themeOrder[(curIdx + 1) % themeOrder.length];
-    this.setTheme(nextTheme);
+    this.setTheme(HeaderComponentClass.nextTheme(this.currentTheme));
   }
 
   setTheme(themeName) {
@@ -721,9 +807,11 @@ class GhostShellApp {
     }
     if (typeof window !== 'undefined' && window.ghostShellApi) {
       if (typeof window.ghostShellApi.saveSettings === 'function') {
-        const payload = { lighting_enabled: this.lightingEnabled };
-        if (resetOverrides) payload.shell_lighting_overrides = {};
-        window.ghostShellApi.saveSettings(payload);
+        // The overlay treats a global light change without an override map as a reset.
+        window.ghostShellApi.saveSettings({
+          lighting_enabled: this.lightingEnabled,
+          shell_lighting_overrides: { ...this.shellLightingOverrides }
+        });
       }
       if (typeof window.ghostShellApi.notifyOverlay === 'function') {
         window.ghostShellApi.notifyOverlay({
@@ -736,8 +824,29 @@ class GhostShellApp {
     return this.lightingEnabled;
   }
 
+  setShellScale(id, scale, { preview = false, remote = false } = {}) {
+    if (!id || (scale !== null && !Number.isFinite(scale))) return;
+    const patch = { [id]: scale };
+    this.shellSizes.merge(patch);
+    this.stage?.swarmSandbox?.refreshSizes();
+    const ratio = this.shellSizes.get(id);
+    if (id === this.currentShellId) {
+      this.scale = ratio;
+      this.stage?.applyScale?.(ratio);
+    }
+    if (id === (this.settings?.sizeTarget || this.currentShellId)) {
+      this.settings?.updatePreviewScale?.(ratio);
+    }
+    const api = globalThis.window?.ghostShellApi;
+    if (remote || !api) return;
+    if (preview) api.notifyOverlay?.({ type: 'shell-sizes', patch });
+    else api.saveSettings?.({ shell_scale_overrides: patch });
+  }
+
   setScale(scale) {
-    this.scale = Math.max(0.01, Math.min(2.5, scale));
+    this.shellSizes.defaultScale = DashboardSizes.clamp(scale);
+    this.stage?.swarmSandbox?.refreshSizes();
+    this.scale = this.shellSizes.get(this.currentShellId);
 
     if (this.stage && typeof this.stage.applyScale === 'function') {
       this.stage.applyScale(this.scale);
@@ -747,12 +856,12 @@ class GhostShellApp {
     }
     if (typeof window !== 'undefined' && window.ghostShellApi) {
       if (typeof window.ghostShellApi.notifyOverlay === 'function') {
-        window.ghostShellApi.notifyOverlay({ type: 'scale-updated', scale: this.scale });
+        window.ghostShellApi.notifyOverlay({ type: 'scale-updated', scale: this.shellSizes.defaultScale });
       }
       if (this._saveScaleTimeout) clearTimeout(this._saveScaleTimeout);
       this._saveScaleTimeout = setTimeout(() => {
         if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.saveSettings === 'function') {
-          window.ghostShellApi.saveSettings({ scale: this.scale });
+          window.ghostShellApi.saveSettings({ scale: this.shellSizes.defaultScale });
         }
       }, 200);
     }
@@ -786,10 +895,16 @@ class GhostShellApp {
     }
     if (tabId === 'tab-stage' && this.stage && typeof this.stage._syncSwarmStage === 'function') {
       this.stage._syncSwarmStage();
+    } else {
+      this.stage?.swarmSandbox?.stop();
     }
     if (tabId === 'tab-shelldex' && this.shelldex && typeof this.shelldex.onTabActivated === 'function') {
       this.shelldex.onTabActivated();
     }
+    // Mount the heavier workspaces only on demand and coalesce updates while hidden.
+    if (tabId === 'tab-settings') this.settings?.onTabActivated?.();
+    if (tabId === 'tab-labs') this.labs?.onTabActivated?.();
+    else this.labs?.syncPreviewVisibility?.();
     if (tabId === 'tab-labs' && typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.notifyOverlay === 'function') {
       window.ghostShellApi.notifyOverlay({ type: 'request-engine-telemetry' });
     }
@@ -797,7 +912,16 @@ class GhostShellApp {
 
   handleOverlayMessage(msg) {
     if (!msg) return;
+    if (msg.type === 'shell-growth') {
+      globalThis.Growth?.dashboard(this, msg);
+      return;
+    }
     if (msg.type === 'shell-deployed') {
+      if (msg.localPack) {
+        AppDataModule.registerModularShellCatalog([msg.localPack]);
+        this.companions = AppDataModule.ALL_COMPANIONS;
+        this.shelldex?.update?.();
+      }
       this.deployedShells.add(msg.shellId);
       if (this.deployedShells.size >= 2) this.swarmMode = true;
       if (this.header) this.header.update();
@@ -831,9 +955,9 @@ class GhostShellApp {
     } else if (msg.type === 'sensory-permissions-updated' && msg.config) {
       if (this.labs && this.labs.permissionGate && typeof this.labs.permissionGate.hydrate === 'function') {
         this.labs.permissionGate.hydrate(msg.config);
-        if (this.currentTab === 'tab-labs' && typeof this.labs.render === 'function') {
-          this.labs.render();
-        }
+        this.settings?.syncCaptureControls?.();
+        this.chat?.syncCapturePermissions?.(this.labs.permissionGate);
+        this.labs.render?.();
       }
     } else if (msg.type === 'shell-module-installed') {
       if (msg.slug && typeof AppDataModule.markPackInstalled === 'function') {
@@ -926,8 +1050,12 @@ class GhostShellApp {
       }
       if (this.wardrobe) this.wardrobe.updateGrid();
       if (this.stage) this.stage.update();
+    } else if (msg.type === 'shell-sizes') {
+      for (const [id, scale] of Object.entries(msg.patch || {})) this.setShellScale(id, scale, { remote: true });
     } else if (msg.type === 'scale-updated' && msg.scale !== undefined) {
-      this.scale = Math.max(0.01, Math.min(2.5, Number(msg.scale) || 0.50));
+      this.shellSizes.defaultScale = DashboardSizes.clamp(msg.scale);
+      this.stage?.swarmSandbox?.refreshSizes();
+      this.scale = this.shellSizes.get(this.currentShellId);
       if (this.stage && typeof this.stage.applyScale === 'function') {
         this.stage.applyScale(this.scale);
       }

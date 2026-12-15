@@ -135,7 +135,9 @@ impl CheckpointWal {
 
     /// Atomically write the latest checkpoint to PROGRESS_CHECKPOINT.json via temp-file replacement.
     pub fn write_atomic_checkpoint_json(&self, payload: &CheckpointPayload) -> std::io::Result<()> {
-        let temp_path = self.checkpoint_json_path.with_extension(format!("tmp.{}", std::process::id()));
+        let temp_path = self
+            .checkpoint_json_path
+            .with_extension(format!("tmp.{}", std::process::id()));
         let serialized = serde_json::to_string_pretty(payload)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
 
@@ -161,23 +163,34 @@ impl CheckpointWal {
 
         let mut header_buf = [0u8; 20];
         while file.read_exact(&mut header_buf).is_ok() {
-            let magic = u32::from_le_bytes([
-                header_buf[0], header_buf[1], header_buf[2], header_buf[3],
-            ]);
+            let magic =
+                u32::from_le_bytes([header_buf[0], header_buf[1], header_buf[2], header_buf[3]]);
 
             if magic == WAL_INVALIDATION_SENTINEL {
                 break; // Compaction invalidation sentinel encountered
             } else if magic == WAL_MAGIC {
                 // Dual-CRC32 Frame: [magic 4B][seq 8B][len 4B][header_crc 4B]
                 let seq = u64::from_le_bytes([
-                    header_buf[4], header_buf[5], header_buf[6], header_buf[7],
-                    header_buf[8], header_buf[9], header_buf[10], header_buf[11],
+                    header_buf[4],
+                    header_buf[5],
+                    header_buf[6],
+                    header_buf[7],
+                    header_buf[8],
+                    header_buf[9],
+                    header_buf[10],
+                    header_buf[11],
                 ]);
                 let length = u32::from_le_bytes([
-                    header_buf[12], header_buf[13], header_buf[14], header_buf[15],
+                    header_buf[12],
+                    header_buf[13],
+                    header_buf[14],
+                    header_buf[15],
                 ]) as usize;
                 let expected_header_crc = u32::from_le_bytes([
-                    header_buf[16], header_buf[17], header_buf[18], header_buf[19],
+                    header_buf[16],
+                    header_buf[17],
+                    header_buf[18],
+                    header_buf[19],
                 ]);
 
                 // Verify header CRC before allocating memory
@@ -208,14 +221,26 @@ impl CheckpointWal {
             } else if magic == LEGACY_WAL_MAGIC {
                 // Legacy frame: [magic 4B][len 4B][crc 4B][seq 8B]
                 let length = u32::from_le_bytes([
-                    header_buf[4], header_buf[5], header_buf[6], header_buf[7],
+                    header_buf[4],
+                    header_buf[5],
+                    header_buf[6],
+                    header_buf[7],
                 ]) as usize;
                 let expected_crc = u32::from_le_bytes([
-                    header_buf[8], header_buf[9], header_buf[10], header_buf[11],
+                    header_buf[8],
+                    header_buf[9],
+                    header_buf[10],
+                    header_buf[11],
                 ]);
                 let seq = u64::from_le_bytes([
-                    header_buf[12], header_buf[13], header_buf[14], header_buf[15],
-                    header_buf[16], header_buf[17], header_buf[18], header_buf[19],
+                    header_buf[12],
+                    header_buf[13],
+                    header_buf[14],
+                    header_buf[15],
+                    header_buf[16],
+                    header_buf[17],
+                    header_buf[18],
+                    header_buf[19],
                 ]);
 
                 if length > 32 * 1024 * 1024 {
@@ -361,7 +386,10 @@ impl PingPongWalManager {
             };
 
             if should_truncate {
-                let _ = OpenOptions::new().write(true).truncate(true).open(&active_wal_path);
+                let _ = OpenOptions::new()
+                    .write(true)
+                    .truncate(true)
+                    .open(&active_wal_path);
             } else {
                 let mut wal_reader = CheckpointWal::new(&active_wal_path, &active_ckpt_path);
                 wal_reader.current_seq = current_seq;
@@ -386,9 +414,15 @@ impl PingPongWalManager {
     /// Paths for given epoch (ckpt_json, wal_path).
     pub fn paths_for_epoch(&self, epoch: u64) -> (PathBuf, PathBuf) {
         if epoch.is_multiple_of(2) {
-            (self.base_dir.join("ckpt_0.json"), self.base_dir.join("wal_0.wal"))
+            (
+                self.base_dir.join("ckpt_0.json"),
+                self.base_dir.join("wal_0.wal"),
+            )
         } else {
-            (self.base_dir.join("ckpt_1.json"), self.base_dir.join("wal_1.wal"))
+            (
+                self.base_dir.join("ckpt_1.json"),
+                self.base_dir.join("wal_1.wal"),
+            )
         }
     }
 

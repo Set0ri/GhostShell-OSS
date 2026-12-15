@@ -10,7 +10,7 @@ fn main() {
 
     let mut wal = CheckpointWal::new(&wal_path, &json_path);
 
-    // Initial snapshot of main mascot Aria
+    // Initial snapshot of main mascot Toko
     let mut aria = CompanionStateSnapshot::new(1, 960.0, 1080.0, 1920, 1080);
     aria.set_locomotion_state(LocomotionState::Idle);
 

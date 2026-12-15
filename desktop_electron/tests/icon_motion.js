@@ -1,0 +1,231 @@
+'use strict';
+
+// This runs in the actual Electron renderer. No test-only API in the animation code.
+async function checkIconMotion({ check }) {
+  const { HUD_ICON_PATHS, FILLED_TRAY_PATHS, renderHudIcon, renderFilledTrayIcon } = window.HudIcons;
+  const icons = [
+    ...Object.keys(HUD_ICON_PATHS).map(name => renderHudIcon(name)),
+    ...Object.keys(FILLED_TRAY_PATHS).filter(n => !['notifBubbleFill', 'snoozeZzzWave'].includes(n))
+      .map(name => renderFilledTrayIcon(name))
+  ];
+  for (const file of ['desktop/renderer/js/icons.js', 'shell_ui_rig/public/js/icons.js']) {
+    const lib = await import(new URL('../../v2/apps/' + file, document.baseURI).href);
+    icons.push(...Object.keys(lib.LUCIDE_PATHS).map(name => lib.icon(name)),
+      ...Object.keys(lib.FILLED_TRAY_PATHS).map(name => lib.filledIcon(name)));
+  }
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;inset:0;z-index:999999;pointer-events:auto';
+  host.innerHTML = icons.map(svg => '<button style="width:36px;height:36px">' + svg + '</button>').join('');
+  document.body.append(host);
+  const before = host.innerHTML;
+  const buttons = [...host.children];
+  const hover = button => button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+  const animations = node => node.getAnimations({ subtree: true }).filter(a => a.effect.target instanceof SVGElement);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rects = buttons.map(button => button.getBoundingClientRect());
+  for (const button of buttons) hover(button);
+  if (reduced) {
+    check(!animations(host).length && host.innerHTML === before, 'reduced motion leaves SVGs untouched');
+    host.remove();
+    return;
+  }
+  for (const [index, button] of buttons.entries()) {
+    const svg = button.querySelector('svg');
+    const name = svg.dataset.shellIcon;
+    const tracks = animations(button);
+    check(tracks.length, 'no motion for ' + name);
+    const after = button.getBoundingClientRect();
+    check(JSON.stringify(rects[index]) === JSON.stringify(after), 'button shifted for ' + name);
+    for (const a of tracks) {
+      a.pause();
+      a.currentTime = a.effect.getTiming().duration * .25;
+    }
+    hover(button);
+    check(animations(button).length === tracks.length, 'stacked animations for ' + name);
+    if (name === 'trayTalk' || name === 'trayVision') {
+      const path = svg.querySelector('path');
+      const sample = getComputedStyle(path).d;
+      tracks.forEach(a => { a.currentTime = 0; });
+      check(sample !== getComputedStyle(path).d, 'SVG cutouts must move for ' + name);
+      if (name === 'trayTalk') {
+        // Only the raised dot's original location should be filled in.
+        const dots = [8.3, 12, 15.7].map(x => {
+          const point = svg.createSVGPoint();
+          point.x = x;
+          point.y = 11.15;
+          return point;
+        });
+        for (let beat = 0; beat < dots.length; beat++) {
+          tracks.forEach(a => { a.currentTime = a.effect.getTiming().duration * (beat + 1) / 4; });
+          check(dots.every((dot, n) => path.isPointInFill(dot) === (n === beat)),
+            'the three chat dots must move independently, beat ' + beat);
+        }
+      }
+    }
+  }
+  const tracks = animations(host);
+  tracks.forEach(a => a.finish());
+  await Promise.allSettled(tracks.map(a => a.finished));
+  await new Promise(requestAnimationFrame);
+  check(host.innerHTML === before && !animations(host).length, 'all SVGs return to the original markup');
+  const btn = buttons[0];
+  btn.disabled = true;
+  hover(btn);
+  check(!animations(btn).length, 'disabled control');
+  btn.disabled = false;
+  btn.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+  check(!animations(btn).length, 'touch hover does not trigger prematurely');
+  btn.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
+  check(animations(btn).length > 0, 'touch activation');
+  buttons[1].click();
+  check(animations(buttons[1]).length > 0, 'keyboard or assistive click activation');
+  const oldButton = buttons[2];
+  oldButton.id = 'replacedMotionTarget';
+  oldButton.onclick = () => {
+    const replacement = document.createElement('button');
+    replacement.id = oldButton.id;
+    replacement.innerHTML = renderFilledTrayIcon('trayPin');
+    oldButton.replaceWith(replacement);
+  };
+  oldButton.click();
+  await new Promise(requestAnimationFrame);
+  check(animations(host.children[2]).length > 0, 'motion survives a tile re-render');
+  host.remove();
+}
+
+async function checkIconEntrances({ check, settle }) {
+  const host = document.createElement('div');
+  host.id = 'motionStatuses';
+  host.style.cssText = 'position:fixed;top:20px;left:20px;z-index:999999';
+  const icon = window.HudIcons.renderHudIcon;
+  host.innerHTML = '<span>' + icon('activity') + '</span><button disabled>' + icon('play') +
+    '</button><section hidden>' + icon('globe') + '</section><span>' + icon('vision') + icon('eye') + '</span>';
+  document.body.append(host);
+  const [status, disabled, panel, eyes] = host.children;
+  const tracks = el => el.getAnimations({ subtree: true }).filter(a => a.effect.target instanceof SVGElement);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    check(!tracks(host).length, 'no automatic motion when reduced');
+  } else {
+    await settle(() => tracks(status).length);
+    check(!tracks(panel).length && !tracks(disabled).length, 'skip hidden and disabled glyphs');
+    check(!tracks(eyes).length, 'passive vision and eye icons stay still on reveal');
+    tracks(status).forEach(a => a.finish());
+    await settle(() => !tracks(status).length);
+    status.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    check(tracks(status).length, 'passive status glyph replays on hover');
+    panel.hidden = false;
+    await settle(() => tracks(panel).length);
+    const badge = document.createElement('span');
+    badge.innerHTML = icon('bell');
+    host.append(badge);
+    await settle(() => tracks(badge).length);
+    badge.remove();
+    await settle(() => !badge.querySelector('g'));
+  }
+  host.remove();
+}
+
+async function checkIconBehaviors({ check, settle }) {
+  const { syncMediaIcon } = await import(new URL(
+    '../../v2/apps/shell_ui_rig/public/js/media_icon.js', document.baseURI).href);
+  const host = document.createElement('div');
+  host.id = 'motionInteraction';
+  host.style.cssText = 'position:fixed;top:20px;left:20px;z-index:999999';
+  host.innerHTML = ['trayVision', 'trayMic', 'trayScreen', 'trayVideo'].map(name =>
+    '<button>' + window.HudIcons.renderFilledTrayIcon(name) + '</button>').join('');
+  document.body.append(host);
+  const [eye, ...media] = host.children;
+  const svg = eye.querySelector('svg');
+  const tracks = el => el.getAnimations({ subtree: true }).filter(a => a.effect.target instanceof SVGElement);
+  const original = svg.innerHTML;
+  await settle(() => tracks(media[0]).length);
+  check(!tracks(eye).length && svg.innerHTML === original, 'revealing the tray leaves Vision still');
+  eye.focus();
+  if (!document.hasFocus()) eye.dispatchEvent(new FocusEvent('focusin'));
+  eye.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+  eye.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
+  eye.click();
+  check(!tracks(eye).length && svg.innerHTML === original, 'focus, touch and click do not blink');
+
+  const enter = () => eye.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+  enter();
+  const hover = tracks(eye);
+  check(hover.length && hover.every(a => a.effect.getTiming().iterations === 1), 'one blink per hover');
+  const path = svg.querySelector('path');
+  hover.forEach(a => { a.pause(); a.currentTime = a.effect.getTiming().duration / 4; });
+  const point = svg.createSVGPoint();
+  point.y = 11;
+  const filled = x => {
+    point.x = x;
+    return path.isPointInFill(point);
+  };
+  check([1, 2, 3, 4, 5].every(dx => filled(12 - dx) === filled(12 + dx)), 'pupil never darts sideways');
+  hover.forEach(a => { a.currentTime = a.effect.getTiming().duration / 2; });
+  const lid = path.getBBox();
+  check(lid.height < 8 && Math.abs(lid.x + lid.width / 2 - 12) < .1, 'eye closes into a centered arc');
+  eye.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse' }));
+  eye.click();
+  check(hover.every(a => tracks(eye).includes(a)), 'press does not restart the blink');
+  eye.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  check(!tracks(eye).length && svg.innerHTML === original, 'leaving restores the resting eye immediately');
+  enter();
+  check(tracks(eye).length, 'a new hover can blink again');
+  tracks(eye).forEach(a => a.finish());
+  await settle(() => !tracks(eye).length && svg.innerHTML === original);
+  const activities = ['listening', 'sharing', 'recording'];
+  const live = button => tracks(button).filter(a => a.effect.getTiming().iterations === Infinity);
+  media.forEach((button, i) => syncMediaIcon(button, activities[i], true));
+  await settle(() => media.every(button => live(button).length));
+  check(live(media[0]).length === 4 && media[1].querySelector('[stroke-dasharray]') &&
+    media[2].querySelector('circle'), 'distinct live wave, share trace and recording light');
+  const waves = live(media[0]);
+  syncMediaIcon(media[0], 'listening', true);
+  media[0].click();
+  await new Promise(requestAnimationFrame);
+  check(waves.every(a => a.playState === 'running'), 'state refresh does not restart the waves');
+  media[0].disabled = true;
+  media[1].style.display = 'none';
+  media[2].inert = true;
+  await settle(() => !media.some(button => tracks(button).length));
+  media[0].disabled = false;
+  media[1].style.display = '';
+  media[2].inert = false;
+  await settle(() => media.every(button => live(button).length));
+  media.forEach((button, i) => syncMediaIcon(button, activities[i], false));
+  await settle(() => media.every(button => !tracks(button).length && !button.querySelector('g')));
+  check(media[0].ariaPressed === 'false' && media[1].ariaPressed === 'false' && media[2].ariaBusy === 'false',
+    'accessible states track capture');
+  host.remove();
+}
+
+function checkDockMotion({ check, byId }) {
+  const dock = byId('dockPrimaryBar');
+  const names = ['trayTalk', 'trayVision', 'trayControls'];
+  check(dock.querySelectorAll('button').length === names.length, 'all three rail controls rendered');
+  for (const [index, button] of [...dock.querySelectorAll('button')].entries()) {
+    const svg = button.querySelector('svg');
+    check(svg.dataset.shellIcon === names[index], 'rail uses the expected icon');
+    button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    const animations = svg.getAnimations({ subtree: true });
+    check(animations.length > 0, 'real dock animation ' + names[index]);
+    for (const track of animations) track.pause();
+  }
+  // Keep one live indicator running across the OS motion preference change.
+  dock.querySelector('button').dataset.shellLive = 'listening';
+  const zzz = [...document.querySelectorAll('.snooze-zzz-svg .zzz-glyph')].slice(0, 3);
+  check(zzz.length === 3 && zzz.every(path => getComputedStyle(path).stroke !== 'none'),
+    'snooze glyphs have visible strokes');
+  check(new Set(zzz.map(path => getComputedStyle(path).animationDelay)).size === 3, 'snooze glyphs stagger');
+}
+
+async function checkDockMotionStopped({ check, byId, settle }) {
+  const dock = byId('dockPrimaryBar');
+  await settle(() => !dock.querySelector('svg[data-shell-icon] > g'));
+  check([...dock.querySelectorAll('svg[data-shell-icon]')].every(svg => !svg.getAnimations({ subtree: true }).length),
+    'switching to reduced motion restores the dock');
+  delete dock.querySelector('button').dataset.shellLive;
+}
+
+module.exports = { checkIconMotion, checkIconEntrances, checkIconBehaviors, checkDockMotion, checkDockMotionStopped };

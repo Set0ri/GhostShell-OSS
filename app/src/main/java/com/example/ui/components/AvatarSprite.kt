@@ -173,8 +173,8 @@ internal fun resolve24FpsStripPlacement(
     customActionName: String? = null,
     duoPartnerShellId: String? = null
 ): Pair<String, String>? {
-    val normShellId = shellId.trim().lowercase()
-    val normPartnerId = duoPartnerShellId?.trim()?.lowercase()
+    val normShellId = CharacterAssets.playbackId(shellId.trim().lowercase())
+    val normPartnerId = duoPartnerShellId?.trim()?.lowercase()?.let(CharacterAssets::playbackId)
     val normAction = customActionName?.trim()
 
     if (normPartnerId != null && normPartnerId in FULL_24FPS_STRIP_SHELLS &&
@@ -549,7 +549,7 @@ fun AvatarSprite(
     }
 
     // Full-state 24fps strip playback (prefers GPU-safe 3x8 2048x256 third-strips when present, falling back to 1x24 strip) + standard walk strip cycle.
-    val normShellId = remember(shellId) { shellId.trim().lowercase() }
+    val normShellId = remember(shellId) { CharacterAssets.playbackId(shellId.trim().lowercase()) }
     val targetStripFps = remember(normShellId, shell) {
         if (normShellId in FULL_12FPS_STRIP_SHELLS || shell.assetDirectory == "lucy_lounge_12fps") 12L else 24L
     }

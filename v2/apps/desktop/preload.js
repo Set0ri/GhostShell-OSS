@@ -8,6 +8,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('ghostHost', {
   rpc: (method, params = {}) => ipcRenderer.invoke('ghost:rpc', method, params),
+  getDesktopSurfaces: () => ipcRenderer.invoke('ghost:desktop-surfaces'),
   getHalInfo: () => ipcRenderer.invoke('ghost:hal-info'),
   getOverlayState: () => ipcRenderer.invoke('ghost:overlay-state'),
   getWorkArea: () => ipcRenderer.invoke('ghost:get-work-area'),
@@ -17,6 +18,7 @@ contextBridge.exposeInMainWorld('ghostHost', {
   listShellModules: () => ipcRenderer.invoke('ghost:list-shell-modules'),
   installShellModule: (slug) => ipcRenderer.invoke('ghost:install-shell-module', slug),
   uninstallShellModule: (slug) => ipcRenderer.invoke('ghost:uninstall-shell-module', slug),
+  setSensoryConsent: (kind, start) => ipcRenderer.invoke('ghost:set-sensory-consent', kind, Boolean(start)),
   captureScreenshot: (opts = {}) => ipcRenderer.invoke('ghost:capture-screenshot', opts),
   transcribeAudio: (payload = {}) => ipcRenderer.invoke('ghost:transcribe-audio', payload),
   compileStudioUpload: (payload = {}) => ipcRenderer.invoke('ghost:studio-upload-compile', payload),

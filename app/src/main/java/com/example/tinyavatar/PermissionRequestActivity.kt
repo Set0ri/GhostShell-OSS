@@ -1,7 +1,6 @@
 package com.example.tinyavatar
 
 import android.app.Activity
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -10,21 +9,21 @@ class PermissionRequestActivity : Activity() {
 
     companion object {
         private const val REQUEST_CODE = 444
-        var onPermissionResult: ((Boolean) -> Unit)? = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                onPermissionResult?.invoke(true)
+                TinyAvatar.instance?.onVoicePermissionResult(true)
                 finish()
                 return
             }
             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_CODE)
         } else {
-            onPermissionResult?.invoke(true)
+            TinyAvatar.instance?.onVoicePermissionResult(true)
             finish()
         }
     }
@@ -33,7 +32,7 @@ class PermissionRequestActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CODE) {
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-            onPermissionResult?.invoke(granted)
+            TinyAvatar.instance?.onVoicePermissionResult(granted)
             finish()
         }
     }

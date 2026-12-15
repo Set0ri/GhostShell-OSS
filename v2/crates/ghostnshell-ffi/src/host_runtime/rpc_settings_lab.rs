@@ -76,12 +76,16 @@ pub fn query_free_disk_bytes(target_dir: &Path) -> Option<u64> {
             let mut vfs: libc::statvfs = unsafe { std::mem::zeroed() };
             let rc = unsafe { libc::statvfs(c_path.as_ptr(), &mut vfs) };
             if rc == 0 {
+                // libc exposes different integer widths across Unix targets.
+                #[allow(clippy::unnecessary_cast)]
                 let bsize = if vfs.f_frsize > 0 {
                     vfs.f_frsize as u64
                 } else {
                     vfs.f_bsize as u64
                 };
-                return Some((vfs.f_bavail as u64).saturating_mul(bsize));
+                #[allow(clippy::unnecessary_cast)]
+                let available = vfs.f_bavail as u64;
+                return Some(available.saturating_mul(bsize));
             }
         }
 
@@ -1084,7 +1088,11 @@ impl HostRuntime {
             // View 5: Consolidated Auto-Saving Settings Cascade
             // =====================================================================
             "settings.get" => {
-                let key = params.get("key").and_then(|v| v.as_str()).unwrap_or("").trim();
+                let key = params
+                    .get("key")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim();
                 if key.is_empty() {
                     return Some(rpc_typed_err(
                         id,
@@ -1109,9 +1117,19 @@ impl HostRuntime {
             }
 
             "settings.set" => {
-                let key = params.get("key").and_then(|v| v.as_str()).unwrap_or("").trim();
-                let tier = params.get("tier").and_then(|v| v.as_str()).unwrap_or("ephemeral");
-                let value_raw = params.get("value").cloned().unwrap_or(serde_json::Value::Null);
+                let key = params
+                    .get("key")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim();
+                let tier = params
+                    .get("tier")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("ephemeral");
+                let value_raw = params
+                    .get("value")
+                    .cloned()
+                    .unwrap_or(serde_json::Value::Null);
 
                 if key.is_empty() {
                     return Some(rpc_typed_err(

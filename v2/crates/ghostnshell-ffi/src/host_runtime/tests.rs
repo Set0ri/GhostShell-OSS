@@ -16,6 +16,14 @@ use std::io::{BufRead, BufReader, Read};
 use std::net::TcpListener;
 
 fn read_http_json_and_reply(listener: TcpListener, response_json: Value) -> Value {
+    reply_after_read(listener, response_json, || {})
+}
+
+fn reply_after_read(
+    listener: TcpListener,
+    response_json: Value,
+    before_reply: impl FnOnce(),
+) -> Value {
     let (mut stream, _) = listener.accept().expect("accept HTTP request");
     let mut reader = BufReader::new(stream.try_clone().expect("clone stream"));
     let mut content_len = 0usize;
@@ -33,6 +41,7 @@ fn read_http_json_and_reply(listener: TcpListener, response_json: Value) -> Valu
     }
     let mut body_bytes = vec![0u8; content_len];
     reader.read_exact(&mut body_bytes).expect("read HTTP body");
+    before_reply();
     let resp_str = response_json.to_string();
     let http = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
@@ -464,23 +473,16 @@ fn test_p0_2_concurrent_physics_tick_never_stalls_during_slow_http_chat() {
 
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind slow http");
     let addr = listener.local_addr().unwrap();
+    let (ready, received) = std::sync::mpsc::channel();
     let srv = std::thread::spawn(move || {
-        let (mut stream, _) = listener.accept().expect("accept");
-        let mut buf = [0u8; 4096];
-        let _ = std::io::Read::read(&mut stream, &mut buf);
-        // Hold the HTTP connection open for 260ms to simulate real cloud latency
-        std::thread::sleep(Duration::from_millis(260));
         let body = json!({
             "candidates": [{ "content": { "parts": [{ "text": "Slow cloud reply!" }] } }],
             "usageMetadata": { "promptTokenCount": 32, "candidatesTokenCount": 8 }
+        });
+        reply_after_read(listener, body, || {
+            ready.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(260));
         })
-        .to_string();
-        let resp = format!(
-            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-            body.len(),
-            body
-        );
-        let _ = stream.write_all(resp.as_bytes());
     });
 
     let shared_chat = Arc::clone(&shared);
@@ -498,8 +500,10 @@ fn test_p0_2_concurrent_physics_tick_never_stalls_during_slow_http_chat() {
         dispatch_rpc(&req.to_string(), &shared_chat).unwrap()
     });
 
-    // Give chat thread 40ms to enter live HTTP wait
-    std::thread::sleep(Duration::from_millis(40));
+    // Measure ticks during the simulated delay, even when the test host is busy.
+    received
+        .recv_timeout(Duration::from_secs(3))
+        .expect("chat request body");
 
     // Measure 5 physics ticks while HTTP I/O is actively blocking!
     let mut max_tick_call_ms = 0.0f64;
@@ -1162,6 +1166,14 @@ fn test_catalog_pack_crud_roundtrip_and_missing_pack_error() {
     );
     assert_eq!(import_resp["result"]["slug"], json!("aurora_wisp"));
 
+    // Reopen the same profile before listing and removing the import.
+    drop(rt);
+    let mut rt =
+        HostRuntime::with_data_dir(1280, 720, false, Some(tmp_dir.join("runtime_data")), None);
+    let sibling = tmp_dir.join("runtime_data/packs/indie_guild__aurora_wisp_hd_012345abcdef");
+    std::fs::create_dir_all(&sibling).unwrap();
+    std::fs::write(sibling.join("manifest.json"), "{}").unwrap();
+
     // 2. Read / List installed packs + spawn companion with imported pack
     let list_resp: Value = serde_json::from_str(
         &dispatch_rpc_mut(
@@ -1204,14 +1216,16 @@ fn test_catalog_pack_crud_roundtrip_and_missing_pack_error() {
         .unwrap(),
     )
     .unwrap();
+    assert!(sibling.join("manifest.json").is_file());
+    assert!(!std::path::Path::new(import_resp["result"]["install_dir"].as_str().unwrap()).exists());
     assert_eq!(remove_resp["result"]["success"], json!(true));
     assert_eq!(
         remove_resp["result"]["fallback_shell_id"],
-        json!("cosmic_singularity")
+        json!("ghostshell")
     );
     assert_eq!(
         rt.companion_shells.get(&spawned_cid).map(String::as_str),
-        Some("cosmic_singularity")
+        Some("ghostshell")
     );
 
     // 4. Removing a missing pack returns typed NotFound (-32004)
@@ -1386,4 +1400,107 @@ fn test_m2_studio_pipeline_rpc_methods() {
     assert_eq!(res["raw_base_sha256"].as_str().unwrap().len(), 64);
     assert_eq!(res["raw_base_sha256_list"].as_array().unwrap().len(), 3);
     assert_eq!(res["transformed_cels"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn capture_never_falls_back_to_another_actor() {
+    let mut rt = HostRuntime::new(1280, 720, false);
+    let cid = rt.spawn_shell("aria", None, None);
+    for method in ["ai.chat", "ai.vision_ooda"] {
+        let request = json!({
+            "jsonrpc": "2.0", "id": 1, "method": method,
+            "params": {"companion_id": cid + 99, "require_companion": true, "message": "@aria hello"}
+        });
+        let reply: Value =
+            serde_json::from_str(&dispatch_rpc_mut(&request.to_string(), &mut rt).unwrap())
+                .unwrap();
+        assert_eq!(reply["error"]["code"], RpcErrorCode::NotFound.code());
+        assert!(rt.chat_history.is_empty());
+        assert_eq!(rt.engine.companions.len(), 1);
+    }
+}
+
+#[test]
+fn provider_writes_preserve_the_last_working_route_on_failure_and_restart() {
+    let mut rt = HostRuntime::with_data_dir(1280, 720, false, None, None);
+    let model = json!({"provider":"gemini", "model":"baseline", "make_active":true});
+    rt.engine.set_api_key("gemini", "test-placeholder").unwrap();
+    let reply = handle_method_mut(json!(1), "ai.select_model", &model, &mut rt);
+    assert_eq!(reply["result"]["persisted"], false);
+
+    let dir = std::env::temp_dir().join(format!("ghost-settings-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = dir.join("state.json");
+    rt.state_store_path = Some(state.clone());
+    let reply = handle_method_mut(json!(2), "ai.select_model", &model, &mut rt);
+    assert_eq!(reply["result"]["persisted"], true);
+    let original = std::fs::read(&state).unwrap();
+    let previous_models = rt.selected_models.clone();
+
+    // A regular file cannot be a parent directory, even in a privileged test run.
+    rt.state_store_path = Some(state.join("unwritable.json"));
+    rt.engine.set_api_key("claude", "test-other").unwrap();
+    for (method, params) in [
+        ("ai.set_key", json!({"provider":"gemini","key":""})),
+        (
+            "ai.set_api_key",
+            json!({"provider":"gemini","key":"test-replacement"}),
+        ),
+        (
+            "ai.select_model",
+            json!({"provider":"gemini","model":"replacement"}),
+        ),
+        (
+            "ai.select_model",
+            json!({"provider":"claude","model":"other","make_active":true}),
+        ),
+    ] {
+        let reply = handle_method_mut(json!(3), method, &params, &mut rt);
+        assert_eq!(reply["error"]["code"], RpcErrorCode::InternalError.code());
+        assert!(!reply.to_string().contains("test-replacement"));
+        assert_eq!(rt.preferred_provider.as_deref(), Some("gemini"));
+        assert_eq!(rt.selected_models["gemini"], "baseline");
+        assert_eq!(rt.selected_models, previous_models);
+        assert_eq!(
+            rt.engine.get_api_key("gemini").as_deref(),
+            Some("test-placeholder")
+        );
+    }
+
+    let shared = Arc::new(Mutex::new(rt));
+    let failed = dispatch_set_key_unlocked(
+        json!(4),
+        &json!({"provider":"gemini","key":"test-change"}),
+        &shared,
+    );
+    assert_eq!(failed["error"]["code"], RpcErrorCode::InternalError.code());
+    assert_eq!(std::fs::read(&state).unwrap(), original);
+    let mut reload = HostRuntime::with_data_dir(1280, 720, false, None, None);
+    reload.state_store_path = Some(state.clone());
+    reload.load_persisted_state();
+    assert_eq!(reload.preferred_provider.as_deref(), Some("gemini"));
+    assert_eq!(reload.selected_models["gemini"], "baseline");
+    assert_eq!(
+        reload.engine.get_api_key("gemini").as_deref(),
+        Some("test-placeholder")
+    );
+    std::fs::remove_file(state).unwrap();
+    let _ = std::fs::remove_dir(dir);
+}
+
+#[test]
+fn pack_lookup_does_not_capture_an_hd_variant() {
+    let root = std::env::temp_dir().join(format!("ghost-variants-{}", std::process::id()));
+    let packs = root.join("packs");
+    let base = packs.join("studio__test_actor_123456abcdef");
+    let hd = packs.join("studio__test_actor_hd_abcdef123456");
+    for dir in [&base, &hd] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    assert_eq!(candidate_byo_pack_dirs("test_actor", Some(&root)), [base]);
+    assert_eq!(
+        candidate_byo_pack_dirs("studio/test_actor_hd", Some(&root)),
+        [hd]
+    );
+    std::fs::remove_dir_all(root).unwrap();
 }

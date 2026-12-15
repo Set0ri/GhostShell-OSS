@@ -282,13 +282,14 @@ object ScreenCaptureEngine {
      */
     class ContinuousSession(
         private val projection: MediaProjection,
-        private val dm: DisplayMetrics
+        private val dm: DisplayMetrics,
+        private val onStopped: (ContinuousSession) -> Unit = {}
     ) {
         private var imageReader: ImageReader? = null
         private var virtualDisplay: VirtualDisplay? = null
         private var handlerThread: HandlerThread? = null
         private var callback: MediaProjection.Callback? = null
-        private var isInitialized = false
+        @Volatile private var isInitialized = false
 
         private val frameLock = Any()
         @Volatile
@@ -323,6 +324,7 @@ object ScreenCaptureEngine {
                     override fun onStop() {
                         Log.d(TAG, "[DEBUG] MediaProjection continuous session stopped callback")
                         isInitialized = false
+                        onStopped(this@ContinuousSession)
                     }
                 }
                 callback = cb
