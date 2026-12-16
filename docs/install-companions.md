@@ -80,16 +80,18 @@ Verify the APK contains both native libraries before distribution. Build the old
 
 ### iPhone and iPad
 
-The native SwiftUI preview runs inside the app. It includes 13 built-ins, a searchable ShellDex, two scenes and playback of the available clips. It does not float over other apps, connect to the desktop MCP server or provide chat. An iOS Simulator ZIP runs in a compatible simulator on macOS. A physical device needs your own signing team and unique bundle ID.
+**iOS coming soon.** The [SwiftUI preview](https://github.com/Set0ri/GhostShell-OSS/tree/codex/ios-preview) runs inside the app on iOS and iPadOS 16 or later. It includes 13 offline companions, a searchable ShellDex and two scenes.
 
-Install Xcode, an iOS 16+ simulator runtime and XcodeGen. Run on a Mac from the project root.
+On a Mac with Xcode, an iOS Simulator runtime and [XcodeGen](https://github.com/yonaskolb/XcodeGen), start in a folder where you can create a separate checkout.
 
 ```sh
-xcodegen generate --spec ios/project.yml
+git clone --depth 1 --branch codex/ios-preview https://github.com/Set0ri/GhostShell-OSS.git GhostShell-iOS
+cd GhostShell-iOS
+bash ios/build-simulator.sh
 open ios/GhostShell.xcodeproj
 ```
 
-Choose a simulator and Run. For a phone, select your team under Signing & Capabilities and run on the connected device. For an extracted simulator app, boot the simulator and run `xcrun simctl install booted GhostShell.app`, then `xcrun simctl launch booted com.ghostshell.oss.companion`.
+Select an iPhone or iPad simulator and press **⌘R**. The existing December Simulator ZIP works only in Simulator. For a physical device, follow the [signing and build guide](https://github.com/Set0ri/GhostShell-OSS/blob/codex/ios-preview/ios/README.md#run-on-your-own-iphone-or-ipad).
 
 ## Create, deploy and connect an AI
 
