@@ -23,13 +23,10 @@ jobs:
           xcodegen generate --spec ios/project.yml
           xcodebuild -quiet build-for-testing -project ios/GhostShell.xcodeproj -scheme GhostShell -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Tour" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
       - name: Start iOS 27.2
-        timeout-minutes: 8
+        timeout-minutes: 10
         run: python3 ios/Recording/film.py boot
-      - name: Check resources and launch the native app
-        timeout-minutes: 6
-        run: python3 ios/Recording/film.py install
       - name: Exercise deployment and record iPhone 18 Pro
-        timeout-minutes: 16
+        timeout-minutes: 19
         run: python3 ios/Recording/film.py
       - name: Encrypt recording
         if: always() && hashFiles('takes/host.txt') != ''
