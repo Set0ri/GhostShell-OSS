@@ -8,13 +8,13 @@ permissions:
 jobs:
   record:
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Verify the release and prepare a fresh iPhone
-        timeout-minutes: 5
+        timeout-minutes: 14
         run: |
           set -eu
           release=GhostShell-iOS-Simulator.zip
@@ -23,20 +23,23 @@ jobs:
           unzip -q "$release" -d "$RUNNER_TEMP/shipped"
           python3 ios/Recording/portrait.py boot
       - name: Coast at daylight
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: python3 ios/Recording/portrait.py ghostshell NO light
       - name: Orbi at the rooftops
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: python3 ios/Recording/portrait.py orbi_pink YES light
       - name: Ignis in dark mode
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: python3 ios/Recording/portrait.py ignis YES dark
       - name: Vesper on the coast
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: python3 ios/Recording/portrait.py vesper NO dark
       - name: Mech at night
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: python3 ios/Recording/portrait.py viper YES dark
+      - name: Navigate the shipped app with XCTest
+        timeout-minutes: 12
+        run: bash ios/Recording/record.sh
       - name: Seal takes for the editing Mac
         if: always()
         run: |

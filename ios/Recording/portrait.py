@@ -6,7 +6,7 @@ folder = Path("takes")
 folder.mkdir(exist_ok=True)
 bundle = 'com.ghostshell.oss.companion'
 
-def sim(*arguments, timeout=30):
+def sim(*arguments, timeout=120):
     return sp.check_output(['xcrun','simctl',*arguments],timeout=timeout,text=True)
 
 def boot():
@@ -17,19 +17,21 @@ def boot():
     print(name,runtime,flush=True)
     (folder/'host.txt').write_text(f'{name} {runtime}\n'+sp.check_output(['xcodebuild','-version'],text=True))
     with open(os.environ['GITHUB_ENV'],'a') as env: print(f'IPHONE={udid}',file=env)
-    sim('bootstatus',udid,'-b',timeout=225)
-    sim('install',udid,os.environ['RUNNER_TEMP']+'/shipped/GhostShell.app')
+    sim('bootstatus',udid,'-b',timeout=400)
+    print('Installing the verified app', flush=True)
+    sim('install',udid,os.environ['RUNNER_TEMP']+'/shipped/GhostShell.app',timeout=300)
+    print('Ready for recording', flush=True)
     sim('status_bar',udid,'override','--time','09:41','--batteryState','charged','--batteryLevel','100','--wifiBars','3','--cellularBars','4')
 
 def portrait(name,night,appearance):
     device = os.environ['IPHONE']
     sim('ui',device,'appearance',appearance)
     sim('launch','--terminate-running-process',device,bundle,'-shell',name,'-rooftop',night)
-    time.sleep(3)
+    time.sleep(5)
     sim('io',device,'screenshot',str(folder/(name+'.png')))
     video=folder/(name+'.mp4')
     job=sp.Popen(['xcrun','simctl','io',device,'recordVideo','--codec=h264','--force',str(video)],stdin=sp.DEVNULL)
-    time.sleep(7)
+    time.sleep(9)
     if job.poll() is None:
         job.send_signal(signal.SIGINT)
         try: job.wait(timeout=20)
