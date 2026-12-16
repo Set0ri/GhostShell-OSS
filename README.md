@@ -8,9 +8,18 @@
 
 **Windows · macOS · Android · iPhone & iPad preview**
 
-[Install and compile](docs/install-companions.md) · [Give your agent a companion](docs/install-companions.md#give-your-coding-agent-its-own-shell) · [ShellDex](https://github.com/Set0ri/GhostShell-shell-packs)
+[Install and compile](docs/install-companions.md) · [Give your agent a companion](docs/install-companions.md#give-your-coding-agent-its-own-shell) · [Download the apps](https://github.com/Set0ri/GhostShell-OSS/releases/latest)
 
 **🦀 Rust 2.0 Engine · ⚡ Electron 1.0 & 2.0 · 📱 Jetpack Compose 1.0 & 2.0 · 📜 MIT + CC-BY-4.0**
+
+**[Browse all 81 shells](docs/shells.md) · [Get 68 more shells in ShellDex](https://github.com/Set0ri/GhostShell-shell-packs#readme)**
+
+<a href="docs/shells.md"><img src="https://raw.githubusercontent.com/Set0ri/GhostShell-shell-packs/e95fd9ca577a4be1be1949afe827f73fda393967/shelldex.png" width="880" alt="Illustrated ShellDex with 13 included shells, 22 HD editions and 46 classic packs"></a>
+
+[Built in](docs/shells.md#built-in) · [HD packs](docs/shells.md#hd-packs) · [Classic packs](docs/shells.md#classic-packs)
+
+<details>
+<summary>Original poster and live swarm</summary>
 
 <br />
 
@@ -19,6 +28,8 @@
 <br />
 
 <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media/screenshots/live_multi_shell_squad.gif" width="760" alt="GhostShell multi-shell squad foraging live animation" />
+
+</details>
 
 </div>
 
