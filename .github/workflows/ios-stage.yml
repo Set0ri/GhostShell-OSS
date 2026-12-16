@@ -1,0 +1,36 @@
+name: iPhone stage preview
+on:
+  push:
+    branches: [codex/ios-shell-stage]
+    paths: ['ios/**', '.github/workflows/ios-stage.yml']
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 23
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build companion, widget and tests
+        run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec ios/project.yml
+          xcodebuild -quiet build-for-testing -project ios/GhostShell.xcodeproj -scheme GhostShell -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Tour" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
+      - name: Exercise deployment and record iPhone 18 Pro
+        run: python3 ios/Recording/film.py
+      - name: Encrypt recording
+        if: always() && hashFiles('takes/*.mp4') != ''
+        run: tar -cf - takes | openssl smime -encrypt -binary -aes256 -outform DER -out tour.p7m ios/Recording/recipient.pem
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('tour.p7m') != ''
+        with:
+          name: tour-footage
+          path: tour.p7m
+          retention-days: 1
+          compression-level: 0

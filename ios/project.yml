@@ -2,31 +2,89 @@ name: GhostShell
 options:
   deploymentTarget:
     iOS: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: 1.1.0
+    CURRENT_PROJECT_VERSION: 2
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
 targets:
   GhostShell:
     type: application
     platform: iOS
     sources:
-      - path: GhostShell
+      - GhostShell
+      - Shared
       - path: ../assets/characters
         type: folder
         buildPhase: resources
       - path: ../desktop_electron/renderer/assets/labs
         type: folder
         buildPhase: resources
+      - path: ../desktop_electron/renderer/assets/shelldex/still-worlds
+        type: folder
+        buildPhase: resources
+      - path: ../shared/android/prints
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.companion
-        MARKETING_VERSION: 1.0.0
-        CURRENT_PROJECT_VERSION: 1
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
-        SWIFT_VERSION: "5.0"
-        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      path: GhostShell-Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSSupportsLiveActivities: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ghostshell.oss.companion
+            CFBundleURLSchemes: [ghostshell]
+    dependencies:
+      - target: ShellWidgets
+        embed: true
+  ShellWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources: [Widget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.companion.widgets
+        SKIP_INSTALL: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    info:
+      path: Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: GhostShell
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    postBuildScripts:
+      - name: Prepare widget portraits
+        script: |
+          set -eu
+          out="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/portraits"
+          mkdir -p "$out"
+          for image in "$SRCROOT"/../assets/characters/*/idle.png; do
+            name=$(basename "$(dirname "$image")")
+            sips -Z 128 "$image" --out "$out/$name.png" >/dev/null
+          done
+  Tour:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Recording/Tour.swift]
+    dependencies:
+      - target: GhostShell
+    settings:
+      base:
+        TEST_TARGET_NAME: GhostShell
+        PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.tour
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   GhostShell:
     build:
       targets:
         GhostShell: all
+    test:
+      targets: [Tour]
