@@ -1,49 +1,33 @@
-# Build GhostShell for iPhone and iPad
+# GhostShell for iPhone and iPad
 
-**iOS coming soon.** This branch is a buildable SwiftUI preview for iOS and iPadOS 16 or later. Open the app to browse 13 built-in companions, play their available actions and switch between two scenes. It works offline. Desktop overlays, chat and MCP control are outside this preview.
+This is the 1.1.0 SwiftUI preview. The public iPhone installer is still coming soon. The simulator package on the December release is an older build.
 
-## Start on a Mac
+## Try the preview
 
-Install the full [Xcode app](https://developer.apple.com/xcode/) and open it once to finish setup. In Xcode Settings, install an iOS Simulator runtime under Components or Platforms. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) with `brew install xcodegen` if you use Homebrew.
-
-Clone the whole branch so the app can include its artwork. If you already have this branch checked out, start in its repository root.
+Install full Xcode with an iOS Simulator runtime and [XcodeGen](https://github.com/yonaskolb/XcodeGen). From the root of the [iOS preview branch](https://github.com/Set0ri/GhostShell-OSS/tree/codex/ios-shell-stage), run the following commands.
 
 ```sh
-git clone --depth 1 --branch codex/ios-preview https://github.com/Set0ri/GhostShell-OSS.git GhostShell-iOS
-cd GhostShell-iOS
 xcodegen generate --spec ios/project.yml
 open ios/GhostShell.xcodeproj
 ```
 
-## Run in Simulator
+Choose the GhostShell scheme and an iPhone destination. Press ⌘R to run the app or ⌘U for the interaction tests. The app supports iOS 16 and later. For the command-line build and resource checks, run `bash ios/build-simulator.sh`.
 
-1. In Xcode, select the **GhostShell** scheme and an iPhone or iPad simulator.
-2. Press **⌘R**. Simulator builds need no development team or provider key.
-3. Search for **Orbi**, choose a shell, play an action, then change the scene using the toolbar. If Reduce Motion is on, press Play to start playback.
+For a physical device, choose a signing team and a unique bundle identifier for both the app and its widget extension. Keep the extension identifier prefixed with the new app identifier. XcodeGen overwrites manual project settings on regeneration. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
-To check the build from Terminal, run the same command as this branch's automated test from the repository root.
+## Explore
 
-```sh
-bash ios/build-simulator.sh
-```
+- Swipe the pedestal or switch from grid to single card. Tap a card for a full-screen view, swipe to browse, or hold and move to tilt it.
+- Use Solo or choose up to three shells in Swarm. Deploy adds the selection to the current GhostShell window. Tap a shell for Chat, Cheer, Snooze, Pin, Resize and Recall. Drag it onto the × to recall it. Unpin first if it stays put.
+- In Chat, action cues play the character’s bundled drawings offline. On eligible devices, opt in to Apple Intelligence in Settings for free text. The preview has no cloud account requirement. Chat history lasts for the app session.
+- In Motion Lab, try the available actions, pause playback or switch scenes.
 
-It generates the Xcode project, builds the simulator app and checks the 13 bundled idle animations and both backgrounds. With one simulator already running, you can install and launch the result.
+## Outside the app
 
-```sh
-xcrun simctl install booted ios/build/Build/Products/Debug-iphonesimulator/GhostShell.app
-xcrun simctl launch booted com.ghostshell.oss.companion
-```
+A floating iPhone window belongs to the app’s own scene. The full draggable tray stays inside GhostShell. iOS manages the placement, visibility and lifetime of Live Activities. See [Apple’s scene model](https://developer.apple.com/documentation/uikit/scenes) and [interactive Live Activities](https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities).
 
-## Run on your own iPhone or iPad
+With Live Activities enabled on iOS 16.2 or later, deploying requests a Lock Screen activity and a Dynamic Island session on supported iPhones. Long-press the Island for controls. On iOS 17 or later, Snooze, Wake and Recall use App Intents. Tap Chat to open the conversation. Add the small GhostShell widget from the Home Screen widget gallery. Tap its portrait to open the stage, or use Deploy and Recall on iOS 17 and later. The widget uses GhostShell’s logo and Deploy uses your selected shell.
 
-1. Add your Apple Account in Xcode Settings. Connect and pair your device with the Mac.
-2. Select the **GhostShell** project and target. Under **Signing & Capabilities**, enable automatic signing, choose your team and set a unique bundle identifier.
-3. Select the connected device as the run destination. Follow any Developer Mode or trust prompts on that device, then press **⌘R**. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices) for pairing and signing help.
+## Recording
 
-The simulator ZIP on the December release only runs in Simulator. A physical device needs your own signed build. Regenerating the Xcode project resets manual signing choices. Keep personal signing settings out of version control.
-
-## Troubleshooting
-
-- **Xcode can’t find the iOS SDK.** Select the full Xcode app under Xcode Settings → Locations → Command Line Tools. Check that `xcrun --sdk iphonesimulator --show-sdk-path` prints a path.
-- **No simulator destination appears.** Install a simulator runtime in Xcode and choose a matching simulator in the destination menu.
-- **Artwork is missing.** Confirm that `assets/characters` and `desktop_electron/renderer/assets/labs` are present in your checkout. Run the build script again from its root.
+The preview workflow selects the iPhone 18 Pro with iOS 27.2. It runs the app through XCTest, records the simulator display and uploads only a short-lived encrypted archive. To capture your own session locally, use Simulator’s Record Screen command. A Simulator capture cannot verify physical device performance, the on-device model, or every device-specific authorization prompt.

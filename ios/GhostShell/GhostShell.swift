@@ -36,7 +36,13 @@ struct Shell: Identifiable, Hashable {
     }()
     var printInfo: PrintInfo { Self.prints[id] ?? PrintInfo(art: id, title: name, rarity: "", story: nil) }
     func url(_ action: String) -> URL? {
-        Bundle.main.url(forResource: action, withExtension: "gif", subdirectory: "characters/" + id)
+        let folder = "characters/" + id
+        let clip = Bundle.main.url(forResource: action, withExtension: "gif", subdirectory: folder)
+        if clip == nil && action == "sleep" {
+            // Hina and Cyra rest in their existing seated pose.
+            return Bundle.main.url(forResource: "sit", withExtension: "gif", subdirectory: folder)
+        }
+        return clip
     }
     var actions: [String] {
         ["idle", "walk", "run", "jump", "cheer", "wave", "sit", "sleep", "special", "climb", "ceiling"].filter { url($0) != nil }
@@ -194,7 +200,9 @@ final class Stage: ObservableObject {
             actions[item.id] = nil
         }
         deployed = shells
-        for item in shells { play(item, item.url("deploy") != nil ? "deploy" : "hello") }
+        for item in shells {
+            play(item, ["deploy", "hello", "cheer"].first { item.url($0) != nil } ?? "idle")
+        }
         syncActivity()
     }
     func play(_ shell: Shell, _ action: String) {

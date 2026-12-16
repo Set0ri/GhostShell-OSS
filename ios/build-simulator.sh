@@ -22,10 +22,13 @@ test -x "$app/GhostShell"
 for scene in coast roofs; do
   test -s "$app/labs/$scene.webp"
 done
+test -s "$app/prints/index.json"
+test -x "$app/PlugIns/ShellWidgets.appex/ShellWidgets"
 count=0
 for source in assets/characters/*/idle.gif; do
   id=$(basename "$(dirname "$source")")
   cmp "$source" "$app/characters/$id/idle.gif"
+  test -s "$app/PlugIns/ShellWidgets.appex/portraits/$id.png"
   count=$((count + 1))
 done
 test "$count" -eq 13

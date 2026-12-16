@@ -3,24 +3,31 @@ import json
 import os
 from pathlib import Path
 import signal
+import sys
 import subprocess as sp
 import time
 
 sim = ['xcrun', 'simctl']
 runtime = 'com.apple.CoreSimulator.SimRuntime.iOS-27-2'
 model = 'iPhone 18 Pro'
-devices = json.loads(sp.check_output(sim + ['list', 'devices', 'available', '-j']))['devices'][runtime]
+devices = json.loads(sp.check_output(sim + ['list', 'devices', 'available', '-j'], timeout=90))['devices'][runtime]
 device = next((d['udid'] for d in devices if d['name'] == model), None)
 if not device:
-    device = sp.check_output(sim + ['create', model, 'com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro', runtime], text=True).strip()
+    device = sp.check_output(sim + ['create', model, 'com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro', runtime], text=True, timeout=90).strip()
 out = Path('takes')
 out.mkdir(exist_ok=True)
-host = f'{model} · {runtime} · {os.getenv("GITHUB_SHA")}\n' + sp.check_output(['xcodebuild', '-version'], text=True)
+host = f'{model} · {runtime} · {os.getenv("GITHUB_SHA")}\n' + sp.check_output(['xcodebuild', '-version'], text=True, timeout=60)
 print(host, flush=True)
 (out / 'host.txt').write_text(host)
-sp.run(sim + ['bootstatus', device, '-b'], check=True, timeout=280)
-sp.run(sim + ['status_bar', device, 'override', '--time', '09:41', '--batteryState', 'charged',
-              '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4'])
+if sys.argv[-1] == 'boot':
+    sp.check_output(sim + ['bootstatus', device, '-b'], timeout=350)
+    print("Simulator booted", flush=True)
+    try:
+        sp.check_output(sim + ['status_bar', device, 'override', '--time', '09:41', '--batteryState', 'charged',
+                               '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4'], timeout=35)
+    except (sp.CalledProcessError, sp.TimeoutExpired):
+        print('Using system time', flush=True)
+    sys.exit(0)
 products = Path(os.environ['RUNNER_TEMP']) / 'Tour/Build/Products'
 tr = next(products.glob('*.xctestrun'))
 app = products / 'Debug-iphonesimulator/GhostShell.app'
@@ -28,13 +35,21 @@ assert (app / 'prints/index.json').exists()
 assert (app / 'PlugIns/ShellWidgets.appex/portraits/ghostshell.png').exists()
 for data in json.loads((app / 'prints/index.json').read_text()).values():
     assert (app / 'still-worlds' / (data['art'] + '.webp')).exists(), data['art']
-job = sp.Popen(sim + ['io', device, 'recordVideo', '--codec=h264', '--force', str(out / 'tour.mp4')], stdin=sp.DEVNULL)
+bundle = 'com.ghostshell.oss.companion'
+if sys.argv[-1] == 'install':
+    sp.check_output(sim + ['install', device, str(app)], timeout=200)
+    sp.check_output(sim + ['launch', device, bundle], timeout=90)
+    time.sleep(5)
+    sp.check_output(sim + ['io', device, 'screenshot', str(out / 'stage.png')], timeout=45)
+    sys.exit(0)
+print('Recording the simulator', flush=True)
+job = sp.Popen(sim + ['io', device, 'recordVideo', '--codec=h264', '--force', str(out / 'tour.mp4')], stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, start_new_session=True)
 try:
     time.sleep(2)
     with (out / 'timestamps.txt').open('w') as log:
         result = sp.run(['xcodebuild', 'test-without-building', '-xctestrun', str(tr), '-destination',
                          'platform=iOS Simulator,id=' + device, '-parallel-testing-enabled', 'NO'],
-                        stdout=log, stderr=sp.STDOUT, timeout=480)
+                        stdout=log, stderr=sp.STDOUT, timeout=470, start_new_session=True)
     for line in (out / 'timestamps.txt').read_text().splitlines():
         if 'Test Case ' in line or 'error:' in line or 'Executed ' in line:
             print(line[:300], flush=True)
@@ -42,5 +57,6 @@ try:
 finally:
     if job.poll() is None:
         job.send_signal(signal.SIGINT)
-    assert job.wait(timeout=80) == 0
+    if job.wait(timeout=70) != 0:
+        raise RuntimeError("Simulator recording failed")
     assert (out / 'tour.mp4').stat().st_size > 50000
