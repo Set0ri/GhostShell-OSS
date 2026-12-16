@@ -1,0 +1,31 @@
+name: iPhone Simulator recordings
+on:
+  push:
+    branches: [codex/ios-simulator-recordings]
+    paths: ['ios/Recording/**', '.github/workflows/ios-capture.yml']
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Film the verified iOS preview
+        run: bash ios/Recording/record.sh
+      - name: Seal takes for the editing Mac
+        if: always()
+        run: |
+          set -eu
+          test -d takes
+          tar -cf - takes | openssl smime -encrypt -binary -aes256 -outform DER -out recordings.p7m ios/Recording/recipient.pem
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-footage
+          path: recordings.p7m
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
