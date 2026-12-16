@@ -13,8 +13,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Film the verified iOS preview
-        run: bash ios/Recording/record.sh
+      - name: Verify the release and prepare a fresh iPhone
+        timeout-minutes: 5
+        run: |
+          set -eu
+          release=GhostShell-iOS-Simulator.zip
+          curl --silent --show-error --location --fail --retry 3 -o "$release" "https://github.com/Set0ri/GhostShell-OSS/releases/download/v2026.12.15/$release"
+          echo "40657216637bdd384ed0bce01c61b6dc78793480e5658d4c5a3ce1bd22705a1e  $release" | shasum -a 256 -c -
+          unzip -q "$release" -d "$RUNNER_TEMP/shipped"
+          python3 ios/Recording/portrait.py boot
+      - name: Coast at daylight
+        timeout-minutes: 2
+        run: python3 ios/Recording/portrait.py ghostshell NO light
+      - name: Orbi at the rooftops
+        timeout-minutes: 2
+        run: python3 ios/Recording/portrait.py orbi_pink YES light
+      - name: Ignis in dark mode
+        timeout-minutes: 2
+        run: python3 ios/Recording/portrait.py ignis YES dark
+      - name: Vesper on the coast
+        timeout-minutes: 2
+        run: python3 ios/Recording/portrait.py vesper NO dark
+      - name: Mech at night
+        timeout-minutes: 2
+        run: python3 ios/Recording/portrait.py viper YES dark
       - name: Seal takes for the editing Mac
         if: always()
         run: |
