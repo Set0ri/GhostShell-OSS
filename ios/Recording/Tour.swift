@@ -4,7 +4,7 @@ final class Tour: XCTestCase {
     let app = XCUIApplication()
     override func setUpWithError() throws {
         continueAfterFailure = false
-        app.launchArguments += ["-live", "NO", "-shell", "ghostshell", "-nightMode", "NO", "-singleCard", "NO"]
+        app.launchArguments += ["-live", name.contains("testLive") ? "YES" : "NO", "-shell", "ghostshell", "-nightMode", "NO", "-singleCard", "NO"]
         app.launch()
         pause(1.4)
     }
@@ -77,5 +77,30 @@ final class Tour: XCTestCase {
         pause(1.3)
         XCTAssertFalse(actor.exists)
         XCTAssertTrue(item("deploy").exists)
+    }
+    func testLiveActivity() {
+        tap("deploy", 2.2)
+        tap("tab.Settings", 1.2)
+        XCTAssertTrue(app.staticTexts["Live on the Lock Screen"].waitForExistence(timeout: 4))
+        XCUIDevice.shared.press(.home)
+        pause(2.5)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = home.alerts.buttons["Allow"].firstMatch
+        if allow.exists { allow.tap(); pause() }
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.035)).press(forDuration: 1.0)
+        pause(2)
+        let recall = home.buttons["Recall"].firstMatch
+        if recall.waitForExistence(timeout: 3) {
+            recall.tap()
+            pause(1)
+            app.activate()
+            tap("tab.Shells")
+            XCTAssertFalse(item("floating.ghostshell").exists)
+        } else {
+            app.activate()
+            tap("tab.Shells")
+            XCTAssertTrue(item("floating.ghostshell").exists)
+            tap("recall")
+        }
     }
 }
