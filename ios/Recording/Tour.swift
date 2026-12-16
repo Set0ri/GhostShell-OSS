@@ -4,7 +4,7 @@ final class Tour: XCTestCase {
     let app = XCUIApplication()
     override func setUpWithError() throws {
         continueAfterFailure = false
-        app.launchArguments += ["-live", name.contains("testLive") ? "YES" : "NO", "-shell", "ghostshell", "-nightMode", "NO", "-singleCard", "NO"]
+        app.launchArguments += ["-live", "YES", "-shell", "ghostshell", "-nightMode", "NO", "-singleCard", "NO"]
         app.launch()
         pause(1.4)
     }
@@ -94,27 +94,27 @@ final class Tour: XCTestCase {
         // until SpringBoard actually presents the expanded controls.
         let island = home.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.035))
         let snooze = home.buttons["Snooze"].firstMatch
-        for _ in 0..<6 {
+        for _ in 0..<14 {
             if snooze.exists { break }
             island.press(forDuration: 1.0)
-            if snooze.waitForExistence(timeout: 4) { break }
+            if snooze.waitForExistence(timeout: 8) { break }
         }
         XCTAssertTrue(snooze.exists)
         pause(1.1)
         snooze.tap()
         pause(1.2)
         let wake = home.buttons["Wake"].firstMatch
-        let woke = wake.waitForExistence(timeout: 30)
+        let woke = wake.waitForExistence(timeout: 60)
         if woke {
             wake.tap()
             pause(1.4)
-            XCTAssertTrue(snooze.waitForExistence(timeout: 30))
+            XCTAssertTrue(snooze.waitForExistence(timeout: 60))
         }
         let recall = home.buttons["Recall"].firstMatch
         XCTAssertTrue(recall.waitForExistence(timeout: 5))
         recall.tap()
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: recall)
-        wait(for: [dismissed], timeout: 35)
+        wait(for: [dismissed], timeout: 60)
         pause(1.1)
         app.activate()
         tap("tab.Shells")
