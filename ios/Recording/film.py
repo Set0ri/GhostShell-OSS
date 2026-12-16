@@ -29,7 +29,7 @@ if sys.argv[-1] == 'boot':
     print("Simulator booted", flush=True)
     try:
         sp.check_output(sim + ['status_bar', device, 'override', '--time', '09:41', '--batteryState', 'charged',
-                               '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4'], timeout=35)
+                               '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4'], timeout=160)
     except (sp.CalledProcessError, sp.TimeoutExpired):
         print('Using system time', flush=True)
     sys.exit(0)
@@ -43,7 +43,14 @@ for data in json.loads((app / 'prints/index.json').read_text()).values():
 print('Recording the simulator', flush=True)
 job = sp.Popen(sim + ['io', device, 'recordVideo', '--codec=h264', '--force', str(out / 'tour.mp4')], stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, start_new_session=True)
 try:
-    time.sleep(2)
+    deadline = time.monotonic() + 100
+    film = out / 'tour.mp4'
+    while job.poll() is None and time.monotonic() < deadline:
+        if film.exists() and film.stat().st_size > 0:
+            break
+        time.sleep(1)
+    if job.poll() is not None:
+        raise RuntimeError("Video writer exited before the tour")
     with (out / 'timestamps.txt').open('w') as log:
         result = sp.run(['xcodebuild', 'test-without-building', '-xctestrun', str(tr), '-destination',
                          'platform=iOS Simulator,id=' + device, '-parallel-testing-enabled', 'NO', '-enableCodeCoverage', 'NO'],

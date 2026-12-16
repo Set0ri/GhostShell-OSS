@@ -89,10 +89,18 @@ final class Tour: XCTestCase {
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = home.alerts.buttons["Allow"].firstMatch
         if allow.exists { allow.tap(); pause() }
-        home.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.035)).press(forDuration: 1.0)
-        pause(2)
+        // On a freshly booted phone the first Island presentation can arrive
+        // several seconds after Activity.request returns. Retry the long press
+        // until SpringBoard actually presents the expanded controls.
+        let island = home.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.035))
         let snooze = home.buttons["Snooze"].firstMatch
-        XCTAssertTrue(snooze.waitForExistence(timeout: 30))
+        for _ in 0..<6 {
+            if snooze.exists { break }
+            island.press(forDuration: 1.0)
+            if snooze.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(snooze.exists)
+        pause(1.1)
         snooze.tap()
         pause(1.2)
         let wake = home.buttons["Wake"].firstMatch
