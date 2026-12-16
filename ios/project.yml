@@ -48,7 +48,7 @@ targets:
     type: app-extension
     platform: iOS
     deploymentTarget: "16.2"
-    sources: [Widget, Shared]
+    sources: [Widget, Shared, GhostShell/ShellIcons.xcassets]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.companion.widgets
@@ -65,10 +65,14 @@ targets:
         script: |
           set -eu
           out="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/portraits"
-          mkdir -p "$out"
+          mkdir -p "$out/resting"
           for image in "$SRCROOT"/../assets/characters/*/idle.png; do
             name=$(basename "$(dirname "$image")")
             sips -Z 128 "$image" --out "$out/$name.png" >/dev/null
+            sleepImage="$(dirname "$image")/sleep.png"
+            if [ -f "$sleepImage" ]; then
+              sips -Z 144 "$sleepImage" --out "$out/resting/$name.png" >/dev/null
+            fi
           done
   Tour:
     type: bundle.ui-testing

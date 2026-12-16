@@ -11,14 +11,6 @@ extension Color {
     })
     static let paper = Color(uiColor: .secondarySystemGroupedBackground)
 }
-struct Glyph: View {
-    let name: String
-    let size: CGFloat
-    init(_ name: String, _ size: CGFloat = 22) { self.name = name; self.size = size }
-    var body: some View {
-        Image(name).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
-    }
-}
 struct Touch: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduced
     func makeBody(configuration: Configuration) -> some View {

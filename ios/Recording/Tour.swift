@@ -108,6 +108,13 @@ final class Tour: XCTestCase {
         control("Wake").tap()
         pause(1.2)
         XCTAssertTrue(control("Snooze").exists)
+        let chat = home.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Chat")).firstMatch
+        XCTAssertTrue(chat.waitForExistence(timeout: 4))
+        chat.tap()
+        XCTAssertTrue(item("chat.jump").waitForExistence(timeout: 20))
+        pause(1.2)
+        XCUIDevice.shared.press(.home)
+        pause(2.5)
         XCTAssertTrue(control("Recall").exists)
         recall.tap()
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: recall)

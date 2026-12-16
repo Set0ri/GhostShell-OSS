@@ -19,9 +19,15 @@ struct Provider: TimelineProvider {
 
 struct Portrait: View {
     let id: String
+    var resting = false
+    private var portraitPath: String? {
+        if resting, let asleep = Bundle.main.path(forResource: id, ofType: "png", inDirectory: "portraits/resting") {
+            return asleep
+        }
+        return Bundle.main.path(forResource: id, ofType: "png", inDirectory: "portraits")
+    }
     var body: some View {
-        if let path = Bundle.main.path(forResource: id, ofType: "png", inDirectory: "portraits"),
-           let image = UIImage(contentsOfFile: path) {
+        if let path = portraitPath, let image = UIImage(contentsOfFile: path) {
             Image(uiImage: image).resizable().scaledToFit()
         } else { Image(systemName: "sparkles").resizable().scaledToFit() }
     }
@@ -68,6 +74,60 @@ struct SessionButtons: View {
     }
 }
 
+private enum IslandColor {
+    static let mint = Color(red: 0.54, green: 0.94, blue: 0.82)
+    static let lilac = Color(red: 0.78, green: 0.75, blue: 1)
+    static let sun = Color(red: 1, green: 0.84, blue: 0.53)
+    static let coral = Color(red: 1, green: 0.66, blue: 0.62)
+    static let surface = Color(white: 0.15)
+}
+
+private struct IslandTray: View {
+    let id: String
+    let resting: Bool
+
+    private func tile(_ icon: String, tint: Color, title: String? = nil) -> some View {
+        HStack(spacing: 7) {
+            Glyph(icon, 23)
+            if let title {
+                Text(title).font(.system(.subheadline, design: .rounded, weight: .bold)).lineLimit(1)
+            }
+        }
+        .foregroundStyle(tint)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(title == nil ? IslandColor.surface : tint.opacity(0.18),
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(Rectangle())
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Link(destination: URL(string: "ghostshell://chat")!) {
+                tile("Talk", tint: IslandColor.mint, title: "Chat")
+            }.accessibilityLabel("Chat")
+            // The two secondary actions together take the same width as Chat.
+            HStack(spacing: 8) {
+                if #available(iOS 17, *) {
+                    Button(intent: RestShells(id, resting: !resting)) {
+                        tile(resting ? "Light" : "Snooze", tint: resting ? IslandColor.sun : IslandColor.lilac)
+                    }.accessibilityLabel(resting ? "Wake" : "Snooze")
+                    Button(intent: RecallShells()) {
+                        tile("Recall", tint: IslandColor.coral)
+                    }.accessibilityLabel("Recall")
+                } else {
+                    Link(destination: URL(string: "ghostshell://recall")!) {
+                        tile("Recall", tint: IslandColor.coral)
+                    }.accessibilityLabel("Recall")
+                }
+            }.frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+        .padding(.top, 7)
+        .padding(.bottom, 4)
+    }
+}
+
 struct StageActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShellSession.self) { context in
@@ -82,18 +142,34 @@ struct StageActivity: Widget {
             }.padding(14).widgetURL(URL(string: "ghostshell://stage/" + context.attributes.id))
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    Portrait(id: context.attributes.id).frame(width: 48, height: 48)
+                DynamicIslandExpandedRegion(.leading, priority: 1) {
+                    HStack(spacing: 3) {
+                        Portrait(id: context.attributes.id, resting: context.state.resting)
+                            .frame(width: 44, height: 44)
+                            .background(RadialGradient(
+                                colors: [(context.state.resting ? IslandColor.lilac : IslandColor.mint).opacity(0.26), .clear],
+                                center: .center, startRadius: 5, endRadius: 22))
+                        Text(context.state.count > 1 ? "Swarm · \(context.state.count)" : context.state.names)
+                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(context.state.count == 1 && context.state.names.contains(" ") ? 2 : 1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(context.state.names))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    SessionButtons(id: context.attributes.id, resting: context.state.resting)
+                    HStack(spacing: 6) {
+                        Circle().frame(width: 6, height: 6)
+                        Text(context.state.resting ? "Snoozing" : "Deployed")
+                            .font(.system(.footnote, design: .rounded, weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(context.state.resting ? IslandColor.lilac : IslandColor.mint)
+                    .frame(height: 44).padding(.trailing, 8)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        Text(context.state.resting ? "Snoozing" : context.state.names).font(.headline).lineLimit(1)
-                        Spacer()
-                        Link("Chat", destination: URL(string: "ghostshell://chat")!)
-                    }
+                    IslandTray(id: context.attributes.id, resting: context.state.resting)
                 }
             } compactLeading: {
                 Portrait(id: context.attributes.id).frame(width: 22, height: 22)
