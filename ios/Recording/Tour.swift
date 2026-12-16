@@ -92,23 +92,26 @@ final class Tour: XCTestCase {
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.035)).press(forDuration: 1.0)
         pause(2)
         let snooze = home.buttons["Snooze"].firstMatch
-        XCTAssertTrue(snooze.waitForExistence(timeout: 10))
+        XCTAssertTrue(snooze.waitForExistence(timeout: 30))
         snooze.tap()
         pause(1.2)
         let wake = home.buttons["Wake"].firstMatch
-        let woke = wake.waitForExistence(timeout: 12)
+        let woke = wake.waitForExistence(timeout: 30)
         if woke {
             wake.tap()
             pause(1.4)
-            XCTAssertTrue(snooze.waitForExistence(timeout: 10))
+            XCTAssertTrue(snooze.waitForExistence(timeout: 30))
         }
         let recall = home.buttons["Recall"].firstMatch
         XCTAssertTrue(recall.waitForExistence(timeout: 5))
         recall.tap()
-        pause(2.5)
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: recall)
+        wait(for: [dismissed], timeout: 35)
+        pause(1.1)
         app.activate()
         tap("tab.Shells")
         XCTAssertFalse(item("floating.ghostshell").exists)
+        XCTAssertTrue(item("deploy").exists)
         XCTAssertTrue(woke, "Dynamic Island did not offer Wake after Snooze")
     }
 }

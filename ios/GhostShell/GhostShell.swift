@@ -194,6 +194,8 @@ final class Stage: ObservableObject {
         replace(with: deployed.filter { $0 != shell })
     }
     func replace(with shells: [Shell]) {
+        UserDefaults.standard.removeObject(forKey: "pendingRecall")
+        UserDefaults.standard.removeObject(forKey: "refreshLive")
         for item in deployed where !shells.contains(item) {
             resets[item.id]?.cancel()
             pinned.remove(item.id)
@@ -220,18 +222,31 @@ final class Stage: ObservableObject {
         selected = shell
         page = .chat
     }
+    func recallFromSystem() {
+        liveTask?.cancel()
+        openTray = nil
+        for shell in deployed {
+            resets[shell.id]?.cancel()
+            actions[shell.id] = nil
+            pinned.remove(shell.id)
+        }
+        deployed = []
+        liveStatus = ""
+    }
+
     func reconnect() {
         guard #available(iOS 16.2, *) else { return }
         let prefs = UserDefaults.standard
+        // Don't restore an old session while its asynchronous dismissal is in flight.
+        if prefs.bool(forKey: "pendingRecall") {
+            recallFromSystem()
+            return
+        }
         let changed = prefs.bool(forKey: "refreshLive")
         guard changed || deployed.isEmpty else { return }
         prefs.removeObject(forKey: "refreshLive")
         guard let item = ShellSession.current else {
-            if changed {
-                openTray = nil
-                deployed = []
-                liveStatus = ""
-            }
+            if changed { recallFromSystem() }
             return
         }
         let members = item.attributes.ids.compactMap { id in Shell.catalog.first { $0.id == id } }
@@ -252,7 +267,7 @@ final class Stage: ObservableObject {
             await ShellSession.endAll()
             guard !Task.isCancelled else { return }
             liveStatus = ""
-            guard !shells.isEmpty, UserDefaults.standard.object(forKey: "live") as? Bool != false else { return }
+            guard !shells.isEmpty, UserDefaults.standard.object(forKey: "live") == nil || UserDefaults.standard.bool(forKey: "live") else { return }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
                 liveStatus = "Live Activities are off. Your shell is here in the app."
                 return

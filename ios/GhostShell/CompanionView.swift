@@ -56,6 +56,9 @@ struct CompanionView: View {
         .tint(.violet)
         .preferredColorScheme(dark ? .dark : .light)
         .onAppear { stage.reconnect() }
+        .onReceive(NotificationCenter.default.publisher(for: .shellRecallRequested)) { _ in
+            stage.recallFromSystem()
+        }
         .onChange(of: phase) { value in
             if value == .active { stage.reconnect() }
         }

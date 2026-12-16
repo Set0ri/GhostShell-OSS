@@ -21,7 +21,7 @@ struct ShellSession: ActivityAttributes {
         let mostRecent = running
         running = nil
         if let mostRecent { await mostRecent.end(nil, dismissalPolicy: .immediate) }
-        for item in Activity<ShellSession>.activities {
+        for item in Activity<ShellSession>.activities where item.id != mostRecent?.id {
             await item.end(nil, dismissalPolicy: .immediate)
         }
     }
@@ -39,13 +39,14 @@ struct DeployShell: LiveActivityIntent {
     static var description = IntentDescription("Deploy the last selected companion to the Dynamic Island and Lock Screen.")
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let prefs = UserDefaults.standard
-        guard prefs.object(forKey: "live") as? Bool != false, ActivityAuthorizationInfo().areActivitiesEnabled else {
+        guard prefs.object(forKey: "live") == nil || prefs.bool(forKey: "live"), ActivityAuthorizationInfo().areActivitiesEnabled else {
             return .result(dialog: "Enable Live Activities in GhostShell and iOS Settings first.")
         }
         if ShellSession.current == nil {
             let id = prefs.string(forKey: "shell") ?? "ghostshell"
             try ShellSession.start(ids: [id], names: prefs.string(forKey: "shellName") ?? "GhostShell")
         }
+        prefs.removeObject(forKey: "pendingRecall")
         prefs.set(true, forKey: "refreshLive")
         return .result(dialog: "Deployed.")
     }
@@ -55,8 +56,13 @@ struct DeployShell: LiveActivityIntent {
 struct RecallShells: LiveActivityIntent {
     static var title: LocalizedStringResource = "Recall shells"
     @MainActor func perform() async throws -> some IntentResult {
+        // ActivityKit can acknowledge dismissal after the app has resumed.
+        let prefs = UserDefaults.standard
+        let session = ShellSession.current?.id
+        prefs.set(true, forKey: "pendingRecall")
+        prefs.removeObject(forKey: "refreshLive")
+        NotificationCenter.default.post(name: .shellRecallRequested, object: session)
         await ShellSession.endAll()
-        UserDefaults.standard.set(true, forKey: "refreshLive")
         return .result()
     }
 }
@@ -81,4 +87,8 @@ struct RestShells: LiveActivityIntent {
         }
         return .result()
     }
+}
+
+extension Notification.Name {
+    static let shellRecallRequested = Notification.Name("GhostShell.RecallRequested")
 }
