@@ -89,37 +89,36 @@ final class Tour: XCTestCase {
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = home.alerts.buttons["Allow"].firstMatch
         if allow.exists { allow.tap(); pause() }
-        // On a freshly booted phone the first Island presentation can arrive
-        // several seconds after Activity.request returns. Retry the long press
-        // until SpringBoard actually presents the expanded controls.
+        // SpringBoard collapses the Island independently of the activity.
+        // Reopen it between actions if the host has returned to compact mode.
         let island = home.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.035))
-        let snooze = home.buttons["Snooze"].firstMatch
-        for _ in 0..<14 {
-            if snooze.exists { break }
-            island.press(forDuration: 1.0)
-            if snooze.waitForExistence(timeout: 8) { break }
-        }
-        XCTAssertTrue(snooze.exists)
-        pause(1.1)
-        snooze.tap()
-        pause(1.2)
-        let wake = home.buttons["Wake"].firstMatch
-        let woke = wake.waitForExistence(timeout: 60)
-        if woke {
-            wake.tap()
-            pause(1.4)
-            XCTAssertTrue(snooze.waitForExistence(timeout: 60))
-        }
         let recall = home.buttons["Recall"].firstMatch
-        XCTAssertTrue(recall.waitForExistence(timeout: 5))
+        func control(_ name: String) -> XCUIElement {
+            let button = home.buttons[name].firstMatch
+            for _ in 0..<14 {
+                if button.exists { return button }
+                if !recall.exists { island.press(forDuration: 1.0) }
+                if button.waitForExistence(timeout: 6) { return button }
+            }
+            XCTFail("Missing Island control: " + name)
+            return button
+        }
+        control("Snooze").tap()
+        pause(1.2)
+        control("Wake").tap()
+        pause(1.2)
+        XCTAssertTrue(control("Snooze").exists)
+        XCTAssertTrue(control("Recall").exists)
         recall.tap()
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: recall)
         wait(for: [dismissed], timeout: 60)
         pause(1.1)
         app.activate()
         tap("tab.Shells")
-        XCTAssertFalse(item("floating.ghostshell").exists)
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                object: item("floating.ghostshell"))
+        wait(for: [removed], timeout: 30)
         XCTAssertTrue(item("deploy").exists)
-        XCTAssertTrue(woke, "Dynamic Island did not offer Wake after Snooze")
+        XCTAssertTrue(app.state == .runningForeground)
     }
 }
