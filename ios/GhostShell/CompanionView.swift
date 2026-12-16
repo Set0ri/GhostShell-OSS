@@ -98,7 +98,7 @@ struct NavigationDock: View {
                             .background(current ? Color.violet.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 12))
                         Text(page.rawValue).font(.caption.weight(current ? .bold : .medium))
                     }
-                    .foregroundStyle(current ? Color.indigo : Color.secondary)
+                    .foregroundStyle(current ? Color.indigo : Color.primary.opacity(0.70))
                     .frame(maxWidth: .infinity, minHeight: 55)
                     .animation(reduced ? nil : .spring(response: 0.35, dampingFraction: 0.7), value: current)
                 }
@@ -107,7 +107,7 @@ struct NavigationDock: View {
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 7)
-        .background(.ultraThinMaterial)
+        .background(Color.paper.opacity(0.85)).background(.regularMaterial)
         .overlay(alignment: .top) { Divider() }
     }
 }

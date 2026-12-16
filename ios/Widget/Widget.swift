@@ -52,16 +52,17 @@ struct StageWidget: Widget {
 }
 
 struct SessionButtons: View {
+    let id: String
     let resting: Bool
     var body: some View {
         HStack(spacing: 8) {
             if #available(iOS 17, *) {
-                Button(intent: RestShells()) {
+                Button(intent: RestShells(id, resting: !resting)) {
                     Image(systemName: resting ? "sun.max.fill" : "moon.zzz.fill").frame(width: 28, height: 34)
-                }.accessibilityLabel(resting ? "Wake" : "Snooze").buttonStyle(.bordered)
+                }.accessibilityLabel(resting ? "Wake" : "Snooze").buttonStyle(.bordered).tint(.cyan)
                 Button(intent: RecallShells()) {
                     Image(systemName: "power").frame(width: 28, height: 34)
-                }.accessibilityLabel("Recall").buttonStyle(.bordered)
+                }.accessibilityLabel("Recall").buttonStyle(.bordered).tint(.pink)
             } else { Link("Recall", destination: URL(string: "ghostshell://recall")!) }
         }
     }
@@ -77,7 +78,7 @@ struct StageActivity: Widget {
                     Text(context.state.resting ? "Snoozing" : (context.state.count == 1 ? "Deployed" : "Swarm")).font(.caption)
                 }
                 Spacer()
-                SessionButtons(resting: context.state.resting)
+                SessionButtons(id: context.attributes.id, resting: context.state.resting)
             }.padding(14).widgetURL(URL(string: "ghostshell://stage/" + context.attributes.id))
         } dynamicIsland: { context in
             DynamicIsland {
@@ -85,11 +86,11 @@ struct StageActivity: Widget {
                     Portrait(id: context.attributes.id).frame(width: 48, height: 48)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    SessionButtons(resting: context.state.resting)
+                    SessionButtons(id: context.attributes.id, resting: context.state.resting)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
-                        Text(context.state.names).font(.headline).lineLimit(1)
+                        Text(context.state.resting ? "Snoozing" : context.state.names).font(.headline).lineLimit(1)
                         Spacer()
                         Link("Chat", destination: URL(string: "ghostshell://chat")!)
                     }

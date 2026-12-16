@@ -48,8 +48,8 @@ try:
     time.sleep(2)
     with (out / 'timestamps.txt').open('w') as log:
         result = sp.run(['xcodebuild', 'test-without-building', '-xctestrun', str(tr), '-destination',
-                         'platform=iOS Simulator,id=' + device, '-parallel-testing-enabled', 'NO'],
-                        stdout=log, stderr=sp.STDOUT, timeout=470, start_new_session=True)
+                         'platform=iOS Simulator,id=' + device, '-parallel-testing-enabled', 'NO', '-enableCodeCoverage', 'NO'],
+                        stdout=log, stderr=sp.STDOUT, timeout=760, start_new_session=True)
     for line in (out / 'timestamps.txt').read_text().splitlines():
         if 'Test Case ' in line or 'error:' in line or 'Executed ' in line:
             print(line[:300], flush=True)

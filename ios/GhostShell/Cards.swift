@@ -69,7 +69,43 @@ struct CardButton: View {
 struct CardViewer: View {
     @EnvironmentObject var stage: Stage
     @Environment(\.accessibilityReduceMotion) var reduced
-    @GestureState private var tilt = CGSize.zero
+    @State private var tilt = CGSize.zero
+    @State private var touch: Date?
+    @State private var panning: Bool?
+    @State private var offset: CGFloat = 0
+
+    private func step(_ delta: Int) {
+        let roster = Shell.catalog
+        let index = roster.firstIndex(of: stage.selected) ?? 0
+        stage.selected = roster[(index + delta + roster.count) % roster.count]
+    }
+    private func swipe(_ width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { value in
+                if touch == nil { touch = value.time }
+                if panning == nil && hypot(value.translation.width, value.translation.height) > 6 {
+                    panning = !reduced && value.time.timeIntervalSince(touch ?? value.time) >= 0.28
+                }
+                if panning == true {
+                    tilt = CGSize(width: max(-1, min(1, value.translation.width / 86)),
+                                  height: max(-1, min(1, value.translation.height / 100)))
+                } else if !reduced {
+                    offset = min(width, max(-width, value.translation.width))
+                }
+            }
+            .onEnded { value in
+                let dx = value.translation.width
+                let flick = abs(value.predictedEndTranslation.width) > width * 0.33
+                let swipe = panning != true && abs(dx) > abs(value.translation.height) && (abs(dx) > width * 0.20 || flick)
+                withAnimation(reduced ? nil : .spring(response: 0.34, dampingFraction: 0.88)) {
+                    if swipe { step(dx < 0 ? 1 : -1) }
+                    offset = 0
+                    tilt = .zero
+                }
+                touch = nil
+                panning = nil
+            }
+    }
     var body: some View {
         ZStack {
             Color.black.overlay {
@@ -84,26 +120,33 @@ struct CardViewer: View {
                             .background(.white.opacity(0.16), in: Circle())
                     }.accessibilityLabel("Close card").accessibilityIdentifier("closeCard")
                 }.padding(.horizontal, 22)
-                TabView(selection: $stage.selected) {
-                    ForEach(Shell.catalog) { shell in
-                        ShellCard(shell: shell, large: true, tilt: tilt)
-                            .aspectRatio(0.67, contentMode: .fit).padding(.horizontal, 25)
-                            .rotation3DEffect(.degrees(Double(tilt.width) * 8), axis: (0, 1, 0))
-                            .rotation3DEffect(.degrees(-Double(tilt.height) * 8), axis: (1, 0, 0))
-                            .animation(reduced ? nil : .spring(response: 0.26, dampingFraction: 0.76), value: tilt)
-                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.27)
-                                .sequenced(before: DragGesture(minimumDistance: 0))
-                                .updating($tilt) { gesture, state, _ in
-                                    if !reduced, case .second(true, let drag?) = gesture {
-                                        state = CGSize(width: max(-1, min(1, drag.translation.width / 86)),
-                                                       height: max(-1, min(1, drag.translation.height / 100)))
-                                    }
-                                })
-                            .tag(shell)
+                GeometryReader { proxy in
+                    let width = proxy.size.width
+                    let current = Shell.catalog.firstIndex(of: stage.selected) ?? 0
+                    ZStack {
+                        ForEach(Shell.catalog) { shell in
+                            let raw = (Shell.catalog.firstIndex(of: shell) ?? 0) - current
+                            let delta = raw > 1 ? raw - Shell.catalog.count : (raw < -1 ? raw + Shell.catalog.count : raw)
+                            if abs(delta) <= 1 {
+                                let angle = delta == 0 ? tilt : .zero
+                                ShellCard(shell: shell, large: true, tilt: angle)
+                                    .aspectRatio(0.67, contentMode: .fit).padding(.horizontal, 25)
+                                    .rotation3DEffect(.degrees(Double(angle.width) * 8), axis: (0, 1, 0))
+                                    .rotation3DEffect(.degrees(-Double(angle.height) * 8), axis: (1, 0, 0))
+                                    .frame(width: width, height: proxy.size.height)
+                                    .offset(x: width * CGFloat(delta) + offset)
+                                    .accessibilityHidden(delta != 0)
+                            }
+                        }
                     }
+                    .frame(width: width, height: proxy.size.height)
+                    .clipped().contentShape(Rectangle())
+                    .gesture(swipe(width))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(stage.selected.name)
+                    .accessibilityIdentifier("cards")
+                    .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .accessibilityIdentifier("cards")
                 Text(stage.selected.printInfo.story ?? stage.selected.role)
                     .font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 32)
                     .frame(minHeight: 42)

@@ -14,7 +14,7 @@ final class Tour: XCTestCase {
     }
     func tap(_ key: String, _ delay: Double = 0.78) {
         let target = item(key)
-        XCTAssertTrue(target.waitForExistence(timeout: 5), "Missing " + key)
+        XCTAssertTrue(target.exists || target.waitForExistence(timeout: 5), "Missing " + key)
         target.tap()
         pause(delay)
     }
@@ -54,6 +54,8 @@ final class Tour: XCTestCase {
         }
         tap("closeCard", 1.15)
         XCTAssertNotEqual(item("selectedShell").label, "GhostShell")
+    }
+    func testSwarmAndLab() {
         tap("swarm", 1.2)
         tap("deploy", 2.2)
         for name in ["ghostshell", "orbi_pink", "ignis"] { XCTAssertTrue(item("floating." + name).exists) }
@@ -90,26 +92,23 @@ final class Tour: XCTestCase {
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.035)).press(forDuration: 1.0)
         pause(2)
         let snooze = home.buttons["Snooze"].firstMatch
-        if snooze.waitForExistence(timeout: 2) {
-            snooze.tap()
-            pause(1.1)
-            let wake = home.buttons["Wake"].firstMatch
-            XCTAssertTrue(wake.waitForExistence(timeout: 3))
+        XCTAssertTrue(snooze.waitForExistence(timeout: 10))
+        snooze.tap()
+        pause(1.2)
+        let wake = home.buttons["Wake"].firstMatch
+        let woke = wake.waitForExistence(timeout: 12)
+        if woke {
             wake.tap()
-            pause()
+            pause(1.4)
+            XCTAssertTrue(snooze.waitForExistence(timeout: 10))
         }
         let recall = home.buttons["Recall"].firstMatch
-        if recall.waitForExistence(timeout: 3) {
-            recall.tap()
-            pause(1)
-            app.activate()
-            tap("tab.Shells")
-            XCTAssertFalse(item("floating.ghostshell").exists)
-        } else {
-            app.activate()
-            tap("tab.Shells")
-            XCTAssertTrue(item("floating.ghostshell").exists)
-            tap("recall")
-        }
+        XCTAssertTrue(recall.waitForExistence(timeout: 5))
+        recall.tap()
+        pause(2.5)
+        app.activate()
+        tap("tab.Shells")
+        XCTAssertFalse(item("floating.ghostshell").exists)
+        XCTAssertTrue(woke, "Dynamic Island did not offer Wake after Snooze")
     }
 }

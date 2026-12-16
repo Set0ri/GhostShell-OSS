@@ -10,7 +10,8 @@ struct FloatingStage: View {
     private func center(_ shell: Shell, _ size: CGSize) -> CGPoint {
         let index = stage.deployed.firstIndex(of: shell) ?? 0
         let x = stage.deployed.count == 1 ? 0.80 : (CGFloat(index) + 0.5) / CGFloat(stage.deployed.count)
-        let point = locations[shell.id] ?? CGPoint(x: x, y: 0.75)
+        let parked = stage.page == .shells && stage.deployed.count == 1
+        let point = locations[shell.id] ?? CGPoint(x: parked ? 0.84 : x, y: parked ? min(0.68, 335 / max(1, size.height)) : 0.75)
         let padding = (stage.sizes[shell.id] ?? 87) * 0.5
         let bottom: CGFloat = stage.page == .chat ? 160 : 85
         return CGPoint(x: max(padding, min(size.width - padding, point.x * size.width)),
@@ -31,6 +32,12 @@ struct FloatingStage: View {
                     let held = drag == shell
                     let isFixed = stage.pinned.contains(shell.id)
                     let action = stage.actions[shell.id] ?? "idle"
+                    if !held && !isFixed && stage.page == .shells {
+                        Ellipse().fill(.black.opacity(0.16)).blur(radius: 5)
+                            .frame(width: side * 0.55, height: 9)
+                            .position(x: point.x, y: point.y + side * 0.38)
+                            .allowsHitTesting(false)
+                    }
                     ShellActor(shell: shell, action: held && shell.url("dragged") != nil ? "dragged" : action)
                         .frame(width: side, height: side)
                         .shadow(color: .black.opacity(0.22), radius: held ? 12 : 4, y: held ? 10 : 3)
