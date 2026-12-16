@@ -31,6 +31,7 @@ struct Touch: ButtonStyle {
 }
 struct CompanionView: View {
     @StateObject private var stage = Stage()
+    @Environment(\.scenePhase) private var phase
     @AppStorage("nightMode") private var dark = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
@@ -54,9 +55,16 @@ struct CompanionView: View {
         .buttonStyle(Touch())
         .tint(.violet)
         .preferredColorScheme(dark ? .dark : .light)
+        .onAppear { stage.reconnect() }
+        .onChange(of: phase) { value in
+            if value == .active { stage.reconnect() }
+        }
         .onOpenURL { url in
             guard url.scheme == "ghostshell" else { return }
-            if url.host == "recall" {
+            stage.reconnect()
+            if url.host == "chat" {
+                stage.talk(to: stage.deployed.first ?? stage.selected)
+            } else if url.host == "recall" {
                 stage.openTray = nil
                 stage.replace(with: [])
             } else if url.host == "stage" {

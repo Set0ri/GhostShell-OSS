@@ -69,11 +69,11 @@ final class Tour: XCTestCase {
         tap("deploy", 1.3)
         let actor = item("floating.ghostshell")
         let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.31, dy: 0.54))
-        actor.press(forDuration: 0.22, thenDragTo: middle, withVelocity: .slow, thenHoldForDuration: 0.1)
+        actor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.22, thenDragTo: middle, withVelocity: .slow, thenHoldForDuration: 0.1)
         pause()
         XCTAssertLessThan(actor.frame.midX, app.frame.width * 0.45)
         let target = app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.905))
-        actor.press(forDuration: 0.21, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.4)
+        actor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.21, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.4)
         pause(1.3)
         XCTAssertFalse(actor.exists)
         XCTAssertTrue(item("deploy").exists)
@@ -89,6 +89,15 @@ final class Tour: XCTestCase {
         if allow.exists { allow.tap(); pause() }
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.035)).press(forDuration: 1.0)
         pause(2)
+        let snooze = home.buttons["Snooze"].firstMatch
+        if snooze.waitForExistence(timeout: 2) {
+            snooze.tap()
+            pause(1.1)
+            let wake = home.buttons["Wake"].firstMatch
+            XCTAssertTrue(wake.waitForExistence(timeout: 3))
+            wake.tap()
+            pause()
+        }
         let recall = home.buttons["Recall"].firstMatch
         if recall.waitForExistence(timeout: 3) {
             recall.tap()

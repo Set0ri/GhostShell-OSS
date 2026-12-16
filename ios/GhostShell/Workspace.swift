@@ -83,7 +83,7 @@ struct Preferences: View {
                     }
                 }.padding(20).background(Color.paper, in: RoundedRectangle(cornerRadius: 21))
                 tip("Deploy", "On your screen", "Deploy a shell inside GhostShell. Tap it for tools, or drag it to the × to recall. iOS keeps floating controls inside the app.")
-                tip("ShellPilot", "Home Screen", "Touch and hold your Home Screen, then choose Edit → Add Widget and search for GhostShell. Tap the widget to return to your stage.")
+                tip("ShellPilot", "Home Screen", "Touch and hold your Home Screen, then choose Edit → Add Widget and search for GhostShell. Tap the portrait for your stage. On iOS 17 or later, Deploy starts a Live Activity and the power button recalls it.")
                 if !stage.deployed.isEmpty {
                     Button("Recall all") { stage.replace(with: []) }.padding(15)
                         .background(Color.paper, in: RoundedRectangle(cornerRadius: 14))

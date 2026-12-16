@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import WidgetKit
 import SwiftUI
 
@@ -31,7 +32,14 @@ struct StageWidget: Widget {
         StaticConfiguration(kind: "GhostShellStage", provider: Provider()) { _ in
             let tile = VStack(spacing: 5) {
                 Portrait(id: "ghostshell")
-                Text("GhostShell").font(.system(.headline, design: .rounded))
+                if #available(iOS 17, *) {
+                    HStack(spacing: 8) {
+                        Button(intent: DeployShell()) { Text("Deploy").font(.caption.bold()).frame(minHeight: 28) }
+                            .buttonStyle(.borderedProminent).tint(.indigo)
+                        Button(intent: RecallShells()) { Image(systemName: "power").frame(minHeight: 28) }
+                            .buttonStyle(.bordered).accessibilityLabel("Recall")
+                    }
+                } else { Text("GhostShell").font(.headline) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity).widgetURL(URL(string: "ghostshell://stage"))
             if #available(iOS 17, *) {
                 tile.containerBackground(for: .widget) { Color.indigo.opacity(0.16) }
@@ -43,6 +51,22 @@ struct StageWidget: Widget {
     }
 }
 
+struct SessionButtons: View {
+    let resting: Bool
+    var body: some View {
+        HStack(spacing: 8) {
+            if #available(iOS 17, *) {
+                Button(intent: RestShells()) {
+                    Image(systemName: resting ? "sun.max.fill" : "moon.zzz.fill").frame(width: 28, height: 34)
+                }.accessibilityLabel(resting ? "Wake" : "Snooze").buttonStyle(.bordered)
+                Button(intent: RecallShells()) {
+                    Image(systemName: "power").frame(width: 28, height: 34)
+                }.accessibilityLabel("Recall").buttonStyle(.bordered)
+            } else { Link("Recall", destination: URL(string: "ghostshell://recall")!) }
+        }
+    }
+}
+
 struct StageActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShellSession.self) { context in
@@ -50,11 +74,10 @@ struct StageActivity: Widget {
                 Portrait(id: context.attributes.id).frame(width: 60, height: 60)
                 VStack(alignment: .leading) {
                     Text(context.state.names).font(.headline).lineLimit(2)
-                    Text(context.state.count == 1 ? "Deployed" : "Swarm").font(.caption)
+                    Text(context.state.resting ? "Snoozing" : (context.state.count == 1 ? "Deployed" : "Swarm")).font(.caption)
                 }
                 Spacer()
-                Link("Recall", destination: URL(string: "ghostshell://recall")!).font(.subheadline.bold())
-                    .padding(12).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                SessionButtons(resting: context.state.resting)
             }.padding(14).widgetURL(URL(string: "ghostshell://stage/" + context.attributes.id))
         } dynamicIsland: { context in
             DynamicIsland {
@@ -62,13 +85,20 @@ struct StageActivity: Widget {
                     Portrait(id: context.attributes.id).frame(width: 48, height: 48)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Link("Recall", destination: URL(string: "ghostshell://recall")!).padding(8)
+                    SessionButtons(resting: context.state.resting)
                 }
-                DynamicIslandExpandedRegion(.bottom) { Text(context.state.names).font(.headline) }
+                DynamicIslandExpandedRegion(.bottom) {
+                    HStack {
+                        Text(context.state.names).font(.headline).lineLimit(1)
+                        Spacer()
+                        Link("Chat", destination: URL(string: "ghostshell://chat")!)
+                    }
+                }
             } compactLeading: {
                 Portrait(id: context.attributes.id).frame(width: 22, height: 22)
             } compactTrailing: {
-                Text("\(context.state.count)").bold()
+                if context.state.resting { Image(systemName: "moon.zzz.fill") }
+                else { Text("\(context.state.count)").bold() }
             } minimal: {
                 Portrait(id: context.attributes.id)
             }.widgetURL(URL(string: "ghostshell://stage/" + context.attributes.id))

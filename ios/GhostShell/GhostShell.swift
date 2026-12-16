@@ -155,7 +155,10 @@ struct Message: Identifiable {
 final class Stage: ObservableObject {
     @Published var page: Page = .shells
     @Published var selected = Shell.find(UserDefaults.standard.string(forKey: "shell") ?? "ghostshell") {
-        didSet { UserDefaults.standard.set(selected.id, forKey: "shell") }
+        didSet {
+            UserDefaults.standard.set(selected.id, forKey: "shell")
+            UserDefaults.standard.set(selected.name, forKey: "shellName")
+        }
     }
     @Published var swarm = false
     @Published var crew = [Shell.catalog[0], Shell.catalog[3], Shell.catalog[11]]
@@ -209,26 +212,46 @@ final class Stage: ObservableObject {
         selected = shell
         page = .chat
     }
+    func reconnect() {
+        guard #available(iOS 16.2, *) else { return }
+        let prefs = UserDefaults.standard
+        let changed = prefs.bool(forKey: "refreshLive")
+        guard changed || deployed.isEmpty else { return }
+        prefs.removeObject(forKey: "refreshLive")
+        guard let item = ShellSession.current else {
+            if changed {
+                openTray = nil
+                deployed = []
+                liveStatus = ""
+            }
+            return
+        }
+        let members = item.attributes.ids.compactMap { id in Shell.catalog.first { $0.id == id } }
+        guard let first = members.first else { return }
+        deployed = members
+        selected = first
+        swarm = members.count > 1
+        if swarm { crew = members }
+        for shell in members { play(shell, item.content.state.resting ? "sleep" : "idle") }
+        liveStatus = "Live on the Lock Screen"
+    }
+
     func syncActivity() {
         liveTask?.cancel()
         let shells = deployed
         liveTask = Task {
             guard #available(iOS 16.2, *) else { return }
-            for activity in Activity<ShellSession>.activities {
-                await activity.end(nil, dismissalPolicy: .immediate)
-            }
+            await ShellSession.endAll()
             guard !Task.isCancelled else { return }
             liveStatus = ""
-            guard let first = shells.first, UserDefaults.standard.object(forKey: "live") as? Bool != false else { return }
+            guard !shells.isEmpty, UserDefaults.standard.object(forKey: "live") as? Bool != false else { return }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
                 liveStatus = "Live Activities are off. Your shell is here in the app."
                 return
             }
             do {
                 let names = shells.map(\.name).joined(separator: " · ")
-                let state = ShellSession.ContentState(names: names, count: shells.count)
-                _ = try Activity.request(attributes: ShellSession(id: first.id),
-                    content: ActivityContent(state: state, staleDate: nil), pushType: nil)
+                try ShellSession.start(ids: shells.map(\.id), names: names)
                 liveStatus = "Live on the Lock Screen"
             } catch {
                 liveStatus = "Live Activity unavailable. Your shell is here in the app."
