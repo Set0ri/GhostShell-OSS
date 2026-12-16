@@ -8,7 +8,7 @@ permissions:
 jobs:
   record:
     runs-on: macos-latest
-    timeout-minutes: 32
+    timeout-minutes: 43
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,34 +23,48 @@ jobs:
           unzip -q "$release" -d "$RUNNER_TEMP/shipped"
           python3 ios/Recording/portrait.py boot
       - name: Coast at daylight
-        timeout-minutes: 3
+        timeout-minutes: 6
+        continue-on-error: true
         run: python3 ios/Recording/portrait.py ghostshell NO light
       - name: Orbi at the rooftops
-        timeout-minutes: 3
+        timeout-minutes: 6
+        continue-on-error: true
         run: python3 ios/Recording/portrait.py orbi_pink YES light
       - name: Ignis in dark mode
-        timeout-minutes: 3
+        timeout-minutes: 6
+        continue-on-error: true
         run: python3 ios/Recording/portrait.py ignis YES dark
-      - name: Vesper on the coast
-        timeout-minutes: 3
-        run: python3 ios/Recording/portrait.py vesper NO dark
-      - name: Mech at night
-        timeout-minutes: 3
-        run: python3 ios/Recording/portrait.py viper YES dark
-      - name: Navigate the shipped app with XCTest
-        timeout-minutes: 12
-        run: bash ios/Recording/record.sh
       - name: Seal takes for the editing Mac
         if: always()
         run: |
           set -eu
-          test -d takes
+          ls -lh takes
+          test -s takes/ghostshell.mp4 || test -s takes/ignis.mp4 || test -s takes/orbi_pink.mp4
           tar -cf - takes | openssl smime -encrypt -binary -aes256 -outform DER -out recordings.p7m ios/Recording/recipient.pem
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: simulator-footage
           path: recordings.p7m
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Navigate the shipped app with XCTest
+        timeout-minutes: 12
+        run: bash ios/Recording/record.sh
+
+      - name: Seal the tour
+        if: always()
+        run: |
+          set -eu
+          test -s takes/tour.mp4
+          tar -cf - takes/tour.mp4 takes/timestamps.txt takes/host.txt | openssl smime -encrypt -binary -aes256 -outform DER -out recordings.p7m ios/Recording/recipient.pem
+          mv recordings.p7m tour.p7m
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tour-footage
+          path: tour.p7m
           compression-level: 0
           retention-days: 1
           if-no-files-found: error

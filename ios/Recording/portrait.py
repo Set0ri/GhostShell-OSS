@@ -28,17 +28,24 @@ def portrait(name,night,appearance):
     sim('ui',device,'appearance',appearance)
     sim('launch','--terminate-running-process',device,bundle,'-shell',name,'-rooftop',night)
     time.sleep(5)
-    sim('io',device,'screenshot',str(folder/(name+'.png')))
+    print('Starting capture',name,flush=True)
     video=folder/(name+'.mp4')
     job=sp.Popen(['xcrun','simctl','io',device,'recordVideo','--codec=h264','--force',str(video)],stdin=sp.DEVNULL)
-    time.sleep(9)
+    # Cold simctl invocations can take longer than an entire take.
+    deadline = time.monotonic() + 100
+    while job.poll() is None and time.monotonic() < deadline:
+        if video.exists() and video.stat().st_size:
+            break
+        time.sleep(0.5)
+    print('Video writer', job.poll(), video.exists(), flush=True)
+    if job.poll() is None: time.sleep(13)
     if job.poll() is None:
         job.send_signal(signal.SIGINT)
-        try: job.wait(timeout=20)
+        try: job.wait(timeout=70)
         except sp.TimeoutExpired:
             job.terminate()
             job.wait(timeout=10)
-    sim('terminate',device,bundle)
+    print('Encoder exited',job.returncode,flush=True)
     assert video.stat().st_size>10000, name
     print(name,video.stat().st_size)
 if sys.argv[1]=='boot':
