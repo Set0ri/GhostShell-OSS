@@ -80,16 +80,7 @@ Verify the APK contains both native libraries before distribution. Build the old
 
 ### iPhone and iPad
 
-The native SwiftUI preview runs inside the app. It includes 13 built-ins, a searchable ShellDex, two scenes and playback of the available clips. It does not float over other apps, connect to the desktop MCP server or provide chat. An iOS Simulator ZIP runs in a compatible simulator on macOS. A physical device needs your own signing team and unique bundle ID.
-
-Install Xcode, an iOS 16+ simulator runtime and XcodeGen. Run on a Mac from the project root.
-
-```sh
-xcodegen generate --spec ios/project.yml
-open ios/GhostShell.xcodeproj
-```
-
-Choose a simulator and Run. For a phone, select your team under Signing & Capabilities and run on the connected device. For an extracted simulator app, boot the simulator and run `xcrun simctl install booted GhostShell.app`, then `xcrun simctl launch booted com.ghostshell.oss.companion`.
+**iOS coming soon.** You can [build the SwiftUI preview](../ios/README.md) on a Mac for Simulator or a device you sign yourself. The preview includes 13 offline companions, two scenes and a searchable ShellDex inside the app.
 
 ## Create, deploy and connect an AI
 

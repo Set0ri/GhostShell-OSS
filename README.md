@@ -6,7 +6,7 @@
 
 **Physics-driven desktop & mobile AI companions ("shimeji") with Living Light, swarms, snacks, scuffles, and an embodied MCP brain.**
 
-**Windows · macOS · Android · iPhone & iPad preview**
+**Windows · macOS · Android · iOS coming soon**
 
 [Install and compile](docs/install-companions.md) · [Give your agent a companion](docs/install-companions.md#give-your-coding-agent-its-own-shell) · [Download the apps](https://github.com/Set0ri/GhostShell-OSS/releases/latest)
 
@@ -45,7 +45,7 @@ A local graphical desktop is required for the agent window. See [setup and remov
 | --- | --- |
 | macOS and Windows | Run `npm ci --prefix desktop_electron` then `npm start --prefix desktop_electron`. |
 | Android | [Install the Compose client](v2/apps/android/ANDROID.md) with its native runtime. |
-| iPhone and iPad | [Build the in-app SwiftUI companion](docs/install-companions.md#iphone-and-ipad) with XcodeGen and Xcode. |
+| iPhone and iPad | **Coming soon.** [Build the SwiftUI preview yourself](ios/README.md) on a Mac. |
 
 ---
 
