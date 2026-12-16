@@ -43,6 +43,9 @@ struct CompanionView: View {
             if !stage.expanded { FloatingStage() }
         }
         .animation(reduced ? nil : .easeInOut(duration: 0.23), value: stage.expanded)
+        .sheet(item: $stage.sceneShell) { shell in
+            CompanionPlayer(shell: shell)
+        }
         .environmentObject(stage)
         .buttonStyle(Touch())
         .tint(.violet)
@@ -56,6 +59,7 @@ struct CompanionView: View {
         }
         .onOpenURL { url in
             guard url.scheme == "ghostshell" else { return }
+            stage.sceneShell = nil
             stage.reconnect()
             if url.host == "chat" {
                 stage.talk(to: stage.deployed.first ?? stage.selected)
@@ -333,8 +337,18 @@ struct DeployButton: View {
                 .padding(.horizontal, 23).frame(height: 49)
                 .background(stage.active ? Color.secondary.opacity(0.12) : Color.cobalt, in: RoundedRectangle(cornerRadius: 15))
             }.accessibilityIdentifier(stage.active ? "recall" : "deploy")
-            Text(stage.active ? "Tap for tools · Drag to recall" : "In the app · Live Activity when available")
-                .font(.footnote).foregroundStyle(.secondary)
+            if stage.active && !stage.swarm {
+                Button {
+                    stage.openTray = nil
+                    stage.sceneShell = stage.selected
+                } label: {
+                    Label("Picture in Picture", systemImage: "pip.enter")
+                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                }.accessibilityIdentifier("openScene")
+            } else {
+                Text(stage.active ? "Tap for tools · Drag to recall" : "In the app · Live Activity when available")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
     }
 }

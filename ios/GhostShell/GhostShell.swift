@@ -170,6 +170,7 @@ final class Stage: ObservableObject {
     @Published var crew = [Shell.catalog[0], Shell.catalog[3], Shell.catalog[11]]
     @Published private(set) var deployed = [Shell]()
     @Published var openTray: Shell?
+    @Published var sceneShell: Shell?
     @Published var pinned: Set<String> = []
     @Published var sizes: [String: CGFloat] = [:]
     @Published var actions: [String: String] = [:]
@@ -194,6 +195,7 @@ final class Stage: ObservableObject {
         replace(with: deployed.filter { $0 != shell })
     }
     func replace(with shells: [Shell]) {
+        sceneShell = nil
         UserDefaults.standard.removeObject(forKey: "pendingRecall")
         UserDefaults.standard.removeObject(forKey: "refreshLive")
         for item in deployed where !shells.contains(item) {
@@ -224,6 +226,7 @@ final class Stage: ObservableObject {
     }
     func recallFromSystem() {
         liveTask?.cancel()
+        sceneShell = nil
         openTray = nil
         for shell in deployed {
             resets[shell.id]?.cancel()

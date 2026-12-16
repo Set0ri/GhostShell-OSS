@@ -24,10 +24,14 @@ For a physical device, choose a signing team and a unique bundle identifier for 
 
 ## Outside the app
 
-A floating iPhone window belongs to the app’s own scene. The full draggable tray stays inside GhostShell. iOS manages the placement, visibility and lifetime of Live Activities. See [Apple’s scene model](https://developer.apple.com/documentation/uikit/scenes) and [interactive Live Activities](https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities).
+For motion on the Home Screen, choose Solo → Deploy → Picture in Picture. Tap the Picture in Picture control in the scene, then go Home or open another app. Drag the video to a corner or pinch to resize. Use the system controls to pause, return or close it. Closing the video leaves your shell deployed. Recall ends the session. If the device lacks Picture in Picture, the same scene plays inside GhostShell.
+
+Each silent video uses the shell’s existing walk and jump drawings against its own artwork. Shells without a jump clip cheer at the turn. The build Mac prepares these videos from local assets. Motion stays within the [system video window](https://support.apple.com/guide/iphone/iphcc3587b5d/ios). iOS controls its position and chrome. The full draggable tray and screen-edge interactions stay inside GhostShell.
 
 With Live Activities enabled on iOS 16.2 or later, deploying requests a Lock Screen activity and a Dynamic Island session on supported iPhones. Long-press the Island for controls. On iOS 17 or later, Snooze, Wake and Recall use App Intents. Tap Chat to open the conversation. Add the small GhostShell widget from the Home Screen widget gallery. Tap its portrait to open the stage, or use Deploy and Recall on iOS 17 and later. The widget uses GhostShell’s logo and Deploy uses your selected shell.
 
 ## Recording
+
+For a device check, start the video, go Home and open Settings. Watch for a complete walk in each direction. Test pause, play, moving the window, resizing and returning to the app. Repeat with Snooze, Wake and Recall from the expanded Island. A skipped Picture in Picture test only validates inline playback on that destination.
 
 The preview workflow selects the iPhone 18 Pro with iOS 27.2. It runs the app through XCTest, records the simulator display and uploads only a short-lived encrypted archive. To capture your own session locally, use Simulator’s Record Screen command. A Simulator capture cannot verify physical device performance, the on-device model, or every device-specific authorization prompt.

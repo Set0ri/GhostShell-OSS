@@ -31,16 +31,26 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.companion
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         GENERATE_INFOPLIST_FILE: YES
     info:
       path: GhostShell-Info.plist
       properties:
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
+        UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
           - CFBundleURLName: com.ghostshell.oss.companion
             CFBundleURLSchemes: [ghostshell]
+    postBuildScripts:
+      - name: Prepare Picture in Picture scenes
+        script: |
+          set -eu
+          export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+          xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macosx13.0" \
+            "$SRCROOT/Tools/PrepareScenes.swift" -o "$DERIVED_FILE_DIR/prepare-scenes"
+          "$DERIVED_FILE_DIR/prepare-scenes" "$SRCROOT/.." "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Scenes"
     dependencies:
       - target: ShellWidgets
         embed: true
@@ -70,6 +80,7 @@ targets:
             name=$(basename "$(dirname "$image")")
             sips -Z 128 "$image" --out "$out/$name.png" >/dev/null
             sleepImage="$(dirname "$image")/sleep.png"
+            if [ ! -f "$sleepImage" ]; then sleepImage="$(dirname "$image")/sit.png"; fi
             if [ -f "$sleepImage" ]; then
               sips -Z 144 "$sleepImage" --out "$out/resting/$name.png" >/dev/null
             fi

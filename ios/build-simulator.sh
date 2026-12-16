@@ -28,6 +28,7 @@ count=0
 for source in assets/characters/*/idle.gif; do
   id=$(basename "$(dirname "$source")")
   cmp "$source" "$app/characters/$id/idle.gif"
+  test -s "$app/Scenes/$id.mp4"
   test -s "$app/PlugIns/ShellWidgets.appex/portraits/$id.png"
   count=$((count + 1))
 done

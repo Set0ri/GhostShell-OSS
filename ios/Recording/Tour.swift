@@ -80,6 +80,37 @@ final class Tour: XCTestCase {
         XCTAssertFalse(actor.exists)
         XCTAssertTrue(item("deploy").exists)
     }
+    func testPictureInPicture() throws {
+        tap("deploy", 1.3)
+        tap("openScene", 1.2)
+        XCTAssertTrue(item("scene.ready").waitForExistence(timeout: 20))
+        tap("scene.pause")
+        tap("scene.play", 1.4)
+        let start = item("scene.start")
+        if !start.exists {
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "isn’t supported")).firstMatch.exists)
+            tap("scene.close")
+            tap("recall")
+            throw XCTSkip("AVKit reports no Picture in Picture support on this destination. Inline playback passed.")
+        }
+        let available = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: start)
+        wait(for: [available], timeout: 20)
+        start.tap()
+        XCTAssertTrue(item("scene.return").waitForExistence(timeout: 12))
+        XCUIDevice.shared.press(.home)
+        pause(8)
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.activate()
+        pause(5)
+        app.activate()
+        pause(1.5)
+        if item("scene.return").exists { tap("scene.return") }
+        XCTAssertTrue(item("scene.ready").waitForExistence(timeout: 10))
+        tap("scene.close")
+        tap("recall")
+        XCTAssertFalse(item("floating.ghostshell").exists)
+    }
+
     func testLiveActivity() {
         tap("deploy", 2.2)
         tap("tab.Settings", 1.2)

@@ -84,6 +84,7 @@ struct RestShells: LiveActivityIntent {
             state.resting = resting
             await item.update(ActivityContent(state: state, staleDate: nil))
             UserDefaults.standard.set(true, forKey: "refreshLive")
+            NotificationCenter.default.post(name: .shellRestRequested, object: resting)
         }
         return .result()
     }
@@ -91,4 +92,5 @@ struct RestShells: LiveActivityIntent {
 
 extension Notification.Name {
     static let shellRecallRequested = Notification.Name("GhostShell.RecallRequested")
+    static let shellRestRequested = Notification.Name("GhostShell.RestRequested")
 }

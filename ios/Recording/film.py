@@ -38,8 +38,9 @@ tr = next(products.glob('*.xctestrun'))
 app = products / 'Debug-iphonesimulator/GhostShell.app'
 assert (app / 'prints/index.json').exists()
 assert (app / 'PlugIns/ShellWidgets.appex/portraits/ghostshell.png').exists()
-for data in json.loads((app / 'prints/index.json').read_text()).values():
+for shell_id, data in json.loads((app / 'prints/index.json').read_text()).items():
     assert (app / 'still-worlds' / (data['art'] + '.webp')).exists(), data['art']
+    assert (app / 'Scenes' / (shell_id + '.mp4')).stat().st_size > 1000, shell_id
 print('Recording the simulator', flush=True)
 job = sp.Popen(sim + ['io', device, 'recordVideo', '--codec=h264', '--force', str(out / 'tour.mp4')], stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, start_new_session=True)
 try:
