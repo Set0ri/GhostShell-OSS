@@ -9,7 +9,8 @@ const fs = require('node:fs');
 const { checkIconMotion, checkIconEntrances, checkIconBehaviors, checkDockMotion, checkDockMotionStopped } = require('./icon_motion');
 const desktop = path.resolve(__dirname, '..');
 const assets = fs.readdirSync(path.join(desktop, '../assets/characters'));
-const packs = fs.readdirSync(path.join(desktop, '../packs/local_imported'));
+const imported = path.join(desktop, '../packs/local_imported');
+const packs = fs.existsSync(imported) ? fs.readdirSync(imported) : [];
 const { readPackClips, readPackMotion, readPackManifest } = require('../pack_clips.js');
 const installedRoot = path.join(desktop, '../packs/installed');
 const installed = fs.existsSync(installedRoot)
@@ -31,6 +32,7 @@ for (const slug of ['nightlight_pastoral_hd', 'milk_pastoral_hd']) {
 }
 const id = 'ghostshell_shimeji';
 const replies = {
+  'install-shell-module': {success: true, ok: true, slug: 'automata_blade'},
   'browse-shelldex': {offline:true, packs:[
     {name:'Daybreak', slug:'automata_blade', installed:false, localPreview:true, author:'Local example', sizeBytes:1500000},
     {name:'Nightfall', slug:'rubber_pirate', localPreview:true, installed:true, sizeBytes:1200000}
@@ -110,7 +112,7 @@ async function checkHub({ check, byId, settle, checkStage }) {
   await settle(() => byId('stageIsland') && byId('workspaceShell')?.textContent);
   await byId('stageIsland').decode();
   checkStage();
-  const pinned = ShellRoster.featuredIds.filter(id => hub.companions.some(s => s.id === id));
+  const pinned = ShellRoster.featuredIds.filter(id => hub.companions.some(s => s.id === id && window.isCompanionAssetAvailable(s)));
   const number = id => '#' + String(pinned.indexOf(id) + 1).padStart(3, '0');
   check(byId('stageDexNumber').textContent === number('ghostshell_shimeji'), 'initial catalog number');
   check(byId('stageMascot').dataset.casing === 'adaptive', 'initial casing');
@@ -119,13 +121,15 @@ async function checkHub({ check, byId, settle, checkStage }) {
     check(!byId(id).firstElementChild, id + ' waits for first use');
   }
 
+  document.querySelector('#categoryChips [data-cat=Starters]').click();
   const starters = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')].map(el => el.dataset.shellId);
-  check(starters.slice(0, pinned.length).join() === pinned.join(), 'installed featured shells lead Starters');
+  check(starters.slice(0, pinned.length).join() === pinned.join(), `installed featured shells lead Starters (${starters} vs ${pinned})`);
   document.querySelector('#categoryChips [data-cat=All]').click();
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
   const files = gallery.map(el => hub.companions.find(c => c.id === el.dataset.shellId));
-  check(files.slice(0, pinned.length).map(s => s.id).join() === pinned.join(), 'featured shells lead All');
+  const featured = ShellRoster.featuredIds.filter(id => files.some(s => s.id === id));
+  check(files.slice(0, featured.length).map(s => s.id).join() === featured.join(), 'featured shells lead All');
   // A family's active style can have a lower review rank than its first edition.
   const editions = hub.wardrobe.getFilteredCompanions();
   const familyOrder = [...new Set(editions.map(s => ShellVariants.key(s.id)))];
@@ -134,7 +138,7 @@ async function checkHub({ check, byId, settle, checkStage }) {
   check(files.map(s => ShellVariants.key(s.id)).join() === familyOrder.join(),
     'gallery follows the first ranked edition in every family');
   files.sort(ShellLibrary.compare);
-  check(files[0].id === 'crimson_ace_shimeji', 'the first available shell matches the quality ranking');
+  check(files[0].id === (files.some(f => f.id === 'crimson_ace_shimeji') ? 'crimson_ace_shimeji' : 'antigravity_witch_24fps_shimeji'), 'the first available shell matches the quality ranking');
   check(!files.some(shell => ShellRoster.isArchived(shell.id)), 'archived editions stay out of the wardrobe');
   if (['yor_plugsuit_hd', 'yor_thorn_dress_hd', 'lucy_netrunner_hd'].every(id => files.some(s => s.id === id + '_shimeji'))) {
     check(files[7].id === 'yor_plugsuit_hd_shimeji' && files[10].id === 'lucy_netrunner_hd_shimeji',
@@ -761,13 +765,35 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   await settle(() => window.ghostShellApp?.shelldex);
   window.ghostShellApp.switchTab('tab-shelldex');
   byId('browseShellDex').click();
+  const hub = window.ghostShellApp;
+  const original = hub.currentShellId;
   const browser = document.querySelector('.dex-packs');
-  await settle(() => browser.querySelectorAll('li').length === 2 && !browser.querySelector('[data-refresh]').disabled);
+  const cards = () => browser.querySelectorAll('#packGrid .pastel-shell-card');
+  await settle(() => cards().length === 2 && !browser.querySelector('[data-refresh]').disabled);
+  const installed = browser.querySelector('[data-shell-id="rubber_pirate_shimeji"]');
   check(browser.open && browser.textContent.includes('saved catalog') &&
-    browser.querySelector('li:last-child button').disabled, 'saved catalog protects installed editions');
+    installed.querySelector('.card-deployed-pill') && !installed.querySelector('[data-install]'),
+    'saved catalog protects installed editions');
+  const size = byId('wardrobeUnifiedSheet').dataset.previewSize;
+  const target = size === 'large' ? 'compact' : 'large';
+  browser.querySelector('[data-size="' + target + '"]').click();
+  check(byId('packSheet').dataset.previewSize === target &&
+    byId('wardrobeUnifiedSheet').dataset.previewSize === size, 'resizing packs preserves Deploy settings');
+  browser.querySelector('[data-filter=Available]').click();
+  check(cards().length === 1 && cards()[0].querySelector('[data-install]'), 'available filter keeps installable cards');
+  browser.querySelector('[data-filter=All]').click();
   input(browser.querySelector('input'), 'example');
-  check(browser.querySelectorAll('li').length === 1 && browser.querySelector('li').textContent.includes('1.5 MB'),
+  check(cards().length === 1 && cards()[0].textContent.includes('1.5 MB'),
     'community search finds the creator and shows the download size');
+  cards()[0].querySelector('.card-info-btn').click();
+  const detail = document.querySelector('.dex-pack-detail');
+  check(detail.open && detail.textContent.includes('Local example'), 'card shows pack credits before installation');
+  const install = detail.querySelector('[data-install]');
+  check(install.textContent.trim() === 'Install shell', 'installation has an explicit action');
+  install.click();
+  await settle(() => browser.querySelector('[role=status]').textContent.includes('ready in your collection'));
+  check(!detail.open && !cards()[0].querySelector('[data-install]') &&
+    hub.currentShellId === original && hub.currentTab === 'tab-shelldex', 'installation preserves the catalog and active shell');
   browser.close();
 }
 
@@ -784,8 +810,11 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   check(prints.slice(0, pinned.length).map(card => card.dataset.dexShell).join() === pinned.join(),
     'the featured shells lead the Dex');
   const ranked = prints.filter(card => !pinned.includes(card.dataset.dexShell));
-  check(['crimson_ace_shimeji','emerald_empress_shimeji'].every((id, i) =>
-    ShellVariants.key(ranked[i].dataset.dexShell) === ShellVariants.key(id)),
+  const quality = hub.companions.filter(shell => !ShellRoster.isArchived(shell.id) &&
+    window.isCompanionAssetAvailable(shell) && !pinned.includes(shell.id)).sort(ShellLibrary.compare);
+  const families = [...new Set(quality.map(shell => ShellVariants.key(shell.id)))];
+  check(families.length >= 2 && families.slice(0, 2).every((key, i) =>
+    ShellVariants.key(ranked[i].dataset.dexShell) === key),
     'the two highest rated families follow the featured shells');
   const evolving = prints.filter(card => card.querySelector('.growth-front'));
   if (evolving.length) {
@@ -1475,7 +1504,11 @@ async function main() {
   await motion('reduce');
   await run(checkReply);
   await load('overlay.html');
-  await run(checkPairMenu);
+  const pairPacks = ['crimson_ace', 'masked_tactician', 'emerald_empress', 'plugsuit_pilot_zero',
+    'scarlet_duelist', 'serpent_heiress'];
+  const missing = pairPacks.filter(slug => !packs.includes(slug) && !installed.includes(slug));
+  if (missing.length) console.log('SKIP checkPairMenu - optional packs missing:', missing.join(', '));
+  else await run(checkPairMenu);
   replies['get-deployed-shells'] = [];
   await load('overlay.html');
   await run(checkShellControls);
