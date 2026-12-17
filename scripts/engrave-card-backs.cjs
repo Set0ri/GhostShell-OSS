@@ -286,10 +286,13 @@ function riemann([name,paper,base,metal,glaze,level],study='riemann'){
 }
 
 async function save({name,rgb,mask},folder) {
-  await sharp(rgb,{raw:{width,height,channels:3}})
-    .webp({quality:name.includes("-")?90:94,effort:5,smartSubsample:true}).toFile(path.join(folder,name+'.webp'));
-  if (mask) await sharp(mask,{raw:{width,height,channels:4}}).resize(720)
-    .png({palette:true,colours:48,dither:0}).toFile(path.join(folder,name+'-foil.png'));
+  // Supersample the fine lines, then ship 2x prints. Only the moving highlight
+  // needs the lower-resolution alpha stencil. Keep full-size studio exports.
+  const shipped = folder === output;
+  await sharp(rgb,{raw:{width,height,channels:3}}).resize(shipped ? 640 : width)
+    .webp({quality:shipped ? 70 : 94,effort:5,smartSubsample:true}).toFile(path.join(folder,name+'.webp'));
+  if (mask) await sharp(mask,{raw:{width,height,channels:4}}).resize(shipped ? 320 : 720)
+    .png({palette:true,colours:shipped ? 8 : 48,dither:0,compressionLevel:9}).toFile(path.join(folder,name+'-foil.png'));
 }
 
 async function stamp() {
