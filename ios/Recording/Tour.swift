@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class Tour: XCTestCase {
     let app = XCUIApplication()
@@ -171,6 +172,88 @@ final class Tour: XCTestCase {
         XCTAssertEqual(item("chatShell").label, "GhostShell")
         #else
         throw XCTSkip("The widget placement tour uses a disposable simulator.")
+        #endif
+    }
+
+    func testWallpaperOnHomeScreen() throws {
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.environment["GHOSTSHELL_WIDGET_TOUR"] == "1" else {
+            throw XCTSkip("Requires the disposable recording simulator.")
+        }
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.press(.home)
+        pause(2.5)
+        let icon = home.icons["GhostShell"].firstMatch
+        if !icon.exists || !icon.isHittable { home.swipeLeft(); pause(1.3) }
+        XCTAssertTrue(icon.isHittable)
+        let original = icon.frame
+        let first = XCUIScreen.main.screenshot()
+        let done = home.buttons["Done"].firstMatch
+        func moveToBottom(_ coordinate: XCUICoordinate) {
+            let target = home.coordinate(withNormalizedOffset: CGVector(dx: 0.39, dy: 0.62))
+            coordinate.press(forDuration: 1.55, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.55)
+            pause(1)
+            if done.exists && done.isHittable { done.tap() }
+            else { home.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.76)).tap() }
+            pause(2.5)
+        }
+        // Keep the intended wallpaper area free of the app icon. Take a
+        // second clean reference in case iOS moves the widget up the grid.
+        moveToBottom(icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        let moved = icon.frame
+        let other = XCUIScreen.main.screenshot()
+        print("Home icon positions", original, moved)
+        icon.press(forDuration: 1.1)
+        pause(1.2)
+        let medium = home.buttons["Medium-sized widget"].firstMatch
+        XCTAssertTrue(medium.waitForExistence(timeout: 10))
+        medium.tap()
+        pause(3.2)
+        if done.exists && done.isHittable { done.tap(); pause() }
+        let tools = home.buttons["Show tools"].firstMatch
+        XCTAssertTrue(tools.waitForExistence(timeout: 25))
+        pause(2)
+        if abs(moved.midY - original.midY) < 70 && tools.frame.midY < home.frame.height * 0.56 {
+            moveToBottom(home.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.41)))
+        }
+        let frame = tools.frame
+        let top = frame.maxY - 154
+        XCTAssertTrue(top > original.maxY || frame.maxY < moved.minY, "The reference still contains an icon under the widget")
+        let clean = top > original.maxY ? first : other
+        let guide = XCUIScreen.main.screenshot()
+        print("Home widget tool bounds", frame)
+        app.activate()
+        pause()
+        UIPasteboard.general.setItems([["public.png": clean.pngRepresentation], ["public.png": guide.pngRepresentation]],
+                                      options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(250)])
+        tap("deploy.options")
+        let option = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Home Screen widget'")).firstMatch
+        if option.exists { option.tap() } else { tap("deploy.widget") }
+        let paste = item("home.paste")
+        if paste.waitForExistence(timeout: 4) { paste.tap() } else { app.buttons["Paste"].firstMatch.tap() }
+        let consent = home.alerts.buttons["Allow Paste"].firstMatch
+        if consent.waitForExistence(timeout: 2) { consent.tap() }
+        XCTAssertTrue(item("home.matched").waitForExistence(timeout: 18), "Automatic position detection was inconclusive")
+        pause(2.5)
+        tap("home.save")
+        let accepted = app.alerts.buttons["Done"].firstMatch
+        XCTAssertTrue(accepted.waitForExistence(timeout: 6))
+        accepted.tap()
+        pause(1.4)
+        XCUIDevice.shared.press(.home)
+        pause(6)
+        XCTAssertTrue(tools.waitForExistence(timeout: 10))
+        tools.tap()
+        let play = home.buttons["Play"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        play.tap()
+        pause(3.3)
+        play.tap()
+        pause(2.7)
+        home.buttons["Close tools"].firstMatch.tap()
+        pause(4)
+        #else
+        throw XCTSkip("The wallpaper tour uses only simulator screenshots.")
         #endif
     }
 

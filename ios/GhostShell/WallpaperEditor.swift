@@ -149,8 +149,12 @@ struct WallpaperEditor: View {
 }
 
 func readWallpaper(_ item: PhotosPickerItem) async -> CGImage? {
-    guard let data = try? await item.loadTransferable(type: Data.self),
-          let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+    guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
+    return decodeWallpaper(data)
+}
+
+func decodeWallpaper(_ data: Data) -> CGImage? {
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
     let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                    kCGImageSourceCreateThumbnailWithTransform: true,
                    kCGImageSourceThumbnailMaxPixelSize: 4096] as [CFString: Any]

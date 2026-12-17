@@ -25,9 +25,9 @@ jobs:
       - name: Start iOS 27.2
         timeout-minutes: 14
         run: python3 ios/Recording/film.py boot
-      - name: Exercise the Home Screen widget on iPhone 18 Pro
+      - name: Match wallpaper on the Home Screen on iPhone 18 Pro
         timeout-minutes: 19
-        run: python3 ios/Recording/film.py --widgets
+        run: python3 ios/Recording/film.py --wallpaper
       - name: Encrypt recording
         if: always() && !cancelled()
         run: test -d takes && tar -cf - takes | openssl smime -encrypt -binary -aes256 -outform DER -out tour.p7m ios/Recording/recipient.pem

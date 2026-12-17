@@ -1,6 +1,7 @@
 """Capture the native iPhone preview with the same XCUITests used to verify it."""
 import json
 import os
+import plistlib
 from pathlib import Path
 import signal
 import sys
@@ -57,7 +58,16 @@ try:
     if job.poll() is not None:
         raise RuntimeError("Video writer exited before the tour")
     selection = []
-    if "--widgets" in sys.argv:
+    if "--wallpaper" in sys.argv:
+        # Keep the pasteboard and springboard interaction test off personal devices.
+        conf = plistlib.loads(tr.read_bytes())
+        for configuration in conf["TestConfigurations"]:
+            for target in configuration["TestTargets"]:
+                target.setdefault("EnvironmentVariables", {})["GHOSTSHELL_WIDGET_TOUR"] = "1"
+        tr = tr.with_name("Wallpaper.xctestrun")
+        tr.write_bytes(plistlib.dumps(conf))
+        selection = ["-only-testing:Tour/Tour/testWallpaperOnHomeScreen"]
+    elif "--widgets" in sys.argv:
         selection = ["-only-testing:Tour/Tour/" + case for case in (
             "testHomeWidget", "testWallpaper", "testWidgetOnHomeScreen")]
     try:
@@ -69,7 +79,7 @@ try:
         result.check_returncode()
     finally:
         for line in (out / 'timestamps.txt').read_text().splitlines():
-            if 'Test Case ' in line or 'error:' in line or 'Executed ' in line or 'skipped:' in line:
+            if 'Test Case ' in line or 'error:' in line or 'Executed ' in line or 'skipped:' in line or 'Home icon positions' in line or 'Home widget tool bounds' in line:
                 print(line[:300], flush=True)
 finally:
     if job.poll() is None:

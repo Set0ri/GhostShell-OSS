@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UniformTypeIdentifiers
 
 struct WidgetSetup: View {
     var shell: Shell?
@@ -78,6 +79,34 @@ struct WidgetSetup: View {
             }
         }
         let firstImage = await readWallpaper(first)
+        let secondImage = items.count == 2 ? await readWallpaper(items[1]) : nil
+        await match(firstImage, secondImage, hasGuide: items.count == 2)
+    }
+
+    private func pastedImage(_ provider: NSItemProvider) async -> CGImage? {
+        guard let format = provider.registeredTypeIdentifiers.first(where: { UTType($0)?.conforms(to: .image) == true }) else { return nil }
+        let data: Data? = await withCheckedContinuation { continuation in
+            _ = provider.loadDataRepresentation(forTypeIdentifier: format) { data, _ in
+                continuation.resume(returning: data)
+            }
+        }
+        guard let data else { return nil }
+        return decodeWallpaper(data)
+    }
+
+    private func paste(_ providers: [NSItemProvider]) {
+        guard !loadingPhoto, let first = providers.first else { return }
+        guard providers.count <= 2 else { message = "Copy just the clean screenshot and its guide."; return }
+        loadingPhoto = true
+        Task { @MainActor in
+            defer { loadingPhoto = false }
+            let clean = await pastedImage(first)
+            let widget = providers.count == 2 ? await pastedImage(providers[1]) : nil
+            await match(clean, widget, hasGuide: providers.count == 2)
+        }
+    }
+
+    private func match(_ firstImage: CGImage?, _ secondImage: CGImage?, hasGuide: Bool) async {
         guard !Task.isCancelled else { return }
         guard let clean = firstImage,
               abs((CGFloat(clean.width) / CGFloat(clean.height)) / (screen.width / screen.height) - 1) < 0.015 else {
@@ -87,9 +116,7 @@ struct WidgetSetup: View {
         wallpaper = clean
         aligned = false
         guide = nil
-        guard items.count == 2 else { editor = true; return }
-        let secondImage = await readWallpaper(items[1])
-        guard !Task.isCancelled else { return }
+        guard hasGuide else { editor = true; return }
         guard let second = secondImage, second.width == clean.width, second.height == clean.height else {
             message = "Both screenshots need the same dimensions. Choose another pair or tap Align."
             return
@@ -161,6 +188,12 @@ struct WidgetSetup: View {
                 .accessibilityIdentifier("home.photo")
                 Spacer()
                 if loadingPhoto { ProgressView() }
+                if wallpaper == nil {
+                    PasteButton(supportedContentTypes: [.image], payloadAction: paste)
+                        .labelStyle(.iconOnly)
+                        .accessibilityLabel("Paste screenshots")
+                        .accessibilityIdentifier("home.paste")
+                }
                 if wallpaper != nil {
                     Button("Align") { editor = true }.accessibilityIdentifier("home.align")
                 }
