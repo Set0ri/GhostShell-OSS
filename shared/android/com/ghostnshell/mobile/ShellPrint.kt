@@ -122,10 +122,11 @@ internal fun ShellPrint(
                 translationY = -pose.y * size.height * .018f
             }, contentScale = ContentScale.Crop)
         }
-        if (back) {
+        // Start decoding as the flip begins, while the front is still visible.
+        if (reversed || back) {
             val number = remember(assets, id, catalog) { ShellPrints.number(assets, id, catalog) }
-            ShellBack(title, description, edition, number, tilt)
-            return@BoxWithConstraints
+            ShellBack(title, description, edition, number, tilt, visible = back)
+            if (back) return@BoxWithConstraints
         }
         if (art != "ink" && art != "void") {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(

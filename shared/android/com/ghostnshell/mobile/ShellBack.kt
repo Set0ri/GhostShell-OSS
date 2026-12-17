@@ -94,7 +94,9 @@ private fun BackPicker(modifier: Modifier, design: CardDesign, finish: String, c
 }
 
 @Composable
-internal fun ShellBack(title: String, description: String, edition: JSONObject?, number: Int, tilt: State<Offset>?) {
+internal fun ShellBack(
+    title: String, description: String, edition: JSONObject?, number: Int, tilt: State<Offset>?, visible: Boolean,
+) {
     val motion = remember { shellMotionEnabled() }
     val finish = edition?.optString("rarity")?.lowercase()?.takeIf { it in finishes } ?: "classic"
     val prefs = LocalContext.current.getSharedPreferences("shelldex", android.content.Context.MODE_PRIVATE)
@@ -105,18 +107,25 @@ internal fun ShellBack(title: String, description: String, edition: JSONObject?,
     val pearl = design == CardDesign.Pearl
     val platePath = "textures/card-backs/${design.prefix}$finish"
     val plate = backImage("$platePath.webp")
+    // Keep the previous print in place while a selection is decoding.
+    var previous by remember(finish) { mutableStateOf<ImageBitmap?>(null) }
+    if (plate != null) SideEffect { previous = plate }
     val foil = if (pearl) "textures/card-backs/$finish" else platePath
     val mask = if (motion) backImage("$foil-foil.png") else null
+    val logo = backImage("textures/card-backs/logo.png")
+    if (!visible) return
     val name = edition?.optString("title").orEmpty().ifBlank { title }
     val story = edition?.optString("story").orEmpty().ifBlank { description }
-    val logo = backImage("textures/card-backs/logo.png")
     BoxWithConstraints(Modifier.fillMaxSize().background(if (pearl) Color(0xfff3ece3) else Color(0xff080f20))
         .semantics { contentDescription = listOf(title, name, story).distinct().filter { it.isNotBlank() }.joinToString(". ") }) {
         val unit = maxWidth / 360f
         val density = LocalDensity.current
         fun type(n: Float) = with(density) { (unit * n).toSp() }
-        if (plate != null) Image(plate, null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
-        if (mask != null) Image(mask, null, Modifier.matchParentSize()
+        (plate ?: previous)?.let {
+            Image(it, if (plate != null) "${design.name} card back" else null,
+                Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
+        }
+        if (mask != null && plate != null) Image(mask, null, Modifier.matchParentSize()
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 val pose = tilt?.value ?: Offset.Zero
