@@ -102,22 +102,33 @@ final class Tour: XCTestCase {
         let option = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Home Screen widget'")).firstMatch
         if option.exists { option.tap() } else { tap("deploy.widget") }
         tap("home.photo", 1.8)
+        // A fresh simulator can spend tens of seconds loading the Photos
+        // service. Wait for the grid itself, not just its sheet or spinner.
         let photo = app.collectionViews.cells.firstMatch
-        guard photo.waitForExistence(timeout: 5), photo.isHittable else {
-            throw XCTSkip("No accessible Photos picker cell on this simulator.")
+        let image = app.images.matching(NSPredicate(format: "label CONTAINS[c] 'screenshot'")).firstMatch
+        let deadline = Date().addingTimeInterval(95)
+        var picked = false
+        while Date() < deadline {
+            let item = image.exists ? image : photo
+            if item.exists && item.isHittable && item.frame.height > 55 {
+                item.tap()
+                picked = true
+                break
+            }
+            pause(1.0)
         }
-        photo.tap()
+        XCTAssertTrue(picked, "Photos did not expose a screenshot or image cell")
         pause()
-        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Done' OR label == 'Select' OR label == 'Open'")).firstMatch
-        if confirm.waitForExistence(timeout: 3), confirm.isHittable { confirm.tap() }
+        let confirm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add' OR label == 'Done' OR label == 'Open' OR label == 'Choose'")).firstMatch
+        if confirm.waitForExistence(timeout: 5), confirm.isHittable { confirm.tap() }
         let frame = item("wallpaper.frame")
-        XCTAssertTrue(frame.waitForExistence(timeout: 9))
+        XCTAssertTrue(frame.waitForExistence(timeout: 25), "The selected screenshot did not open the editor")
         let from = frame.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.32))
         let to = frame.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.64))
         from.press(forDuration: 0.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
         pause()
-        tap("wallpaper.use")
-        XCTAssertTrue(app.buttons["Clear wallpaper"].firstMatch.waitForExistence(timeout: 4))
+        tap("wallpaper.use", 1.4)
+        XCTAssertTrue(app.buttons["Clear wallpaper"].firstMatch.waitForExistence(timeout: 8))
         tap("home.save")
         let done = app.alerts.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 4))
