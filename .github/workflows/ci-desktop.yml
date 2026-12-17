@@ -59,7 +59,7 @@ jobs:
             v2/apps/desktop/package-lock.json
             v2/apps/shell_ui_rig/package-lock.json
 
-      - name: Install Dependencies (Desktop 1.0)
+      - name: Install desktop dependencies
         working-directory: desktop_electron
         run: npm ci --no-audit
 
@@ -74,15 +74,15 @@ jobs:
       - name: Build Rust Host Bridge
         run: python scripts/oss/cargo_reproducible.py --manifest-path v2/Cargo.toml --build-release-bin host_bridge --verify-binaries v2/target/release
 
-      - name: Run Desktop 1.0 Automated Parity & Contract Suites
+      - name: Test desktop behavior and the native bridge
         working-directory: desktop_electron
-        run: npm test
+        run: node tests/run_all.js
 
-      - name: Install Dependencies (Desktop 2.0)
+      - name: Install compatibility harness dependencies
         working-directory: v2/apps/desktop
         run: npm ci --no-audit
 
-      - name: Run Desktop 2.0 RPC Contract & Smoke Tests
+      - name: Check native RPC compatibility
         working-directory: v2/apps/desktop
         run: npm test
 

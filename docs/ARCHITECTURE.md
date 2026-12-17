@@ -1,6 +1,6 @@
 # GhostShell OSS Architecture Map
 
-> [The shared runtime plan](shared-runtime-plan.md) maps the current clients and the proposed migration. The Mac and Windows releases use `desktop_electron/`. Android prefers the Rust runtime. The Rust-backed Electron app described below is a separate development client.
+> Windows and macOS run `desktop_electron/`. Android runs `v2/apps/android/` and the iOS preview lives in `ios/`. All three call the [Rust body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs). The older Electron target in `v2/apps/desktop/` is a development harness. See [the runtime plan](shared-runtime-plan.md) for the remaining work on simulation, saves and provider routing.
 
 ## 1. Repository Topology
 
@@ -20,12 +20,12 @@ GhostShell-OSS/
 |   |   |-- ghostnshell-swarm/         # Multi-agent coordination, 4-tier foveated perception (48/160/320/640px), social/duel/scuffle behavior rules
 |   |   `-- ghostnshell-ui/            # <5.0px click-vs-drag FSM, exponential bubble snooze (min(300s, 5s * 2^k)), tray chrome & sensory ports
 |   |-- apps/
-|   |   |-- desktop/                   # Alternate Electron client with a Rust child process
+|   |   |-- desktop/                   # Compatibility tests and native integration harness
 |   |   `-- android/                   # Android release, Compose + Rust via JNI with Kotlin fallback
 |   `-- tests/                         # Python integration & UI parity tests (run_all_tests.py)
 |-- scripts/oss/                       # OSS release verification & hygiene gates (verify_hygiene.py, test_oss_release.py)
 |-- tools/uap/                         # Unified Asset Pipeline (UAP) character validation & packing
-|-- desktop_electron/                  # Windows and macOS release, Electron + JavaScript, Shell Atelier
+|-- desktop_electron/                  # Windows and macOS app, Rust child process, Shell Atelier
 |-- ios/                               # SwiftUI preview and local Swift stage
 |-- shared/shelldex/                   # Generated public registry snapshot for all clients
 |-- assets/characters/                 # Bundled offline artwork

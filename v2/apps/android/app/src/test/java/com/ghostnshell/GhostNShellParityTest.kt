@@ -323,64 +323,47 @@ class GhostNShellParityTest {
     }
 
     @Test
-    fun testLiveRustJniBridgeCreateWithDirSpawnWithShellAndPersistence() {
-        val candidates = listOf(
-            File("../../../target/release/ghostnshell_ffi.dll"),
-            File("../../target/release/ghostnshell_ffi.dll"),
-            File("../../../v2/target/release/ghostnshell_ffi.dll"),
-            File("v2/target/release/ghostnshell_ffi.dll"),
-        )
-        val isWin = (System.getProperty("os.name") ?: "").lowercase().contains("win")
-        val dll = candidates.firstOrNull { it.isFile }
-        org.junit.Assume.assumeTrue("Host ghostnshell_ffi.dll must exist for live JNI verification", dll != null)
-        if (dll == null) return
-        val prevForce = NativeEngine.forceManagedRuntime
+    fun testLiveRustJniBridgeCreateWithDirSpawnWithShellAndPersistence() = withHostJni {
+        val dir = newTempDir("gns_live_jni_")
+        val h = NativeEngine.create(1080, 2200, dir, spawnDefaults = false)
+        assertTrue("Native pointer handle must be non-zero", h != 0L)
+        assertNull("Handle must be backed by Rust JNI, not managed fallback", NativeEngine.getManagedRuntime(h))
         try {
-            assertTrue("Rust ghostnshell_ffi.dll must load via JNI", NativeEngine.loadNativeLibraryFromPath(dll))
-            NativeEngine.forceManagedRuntime = false
-            val dir = newTempDir("gns_live_jni_")
-            val h = NativeEngine.create(1080, 2200, dir, spawnDefaults = false)
-            assertTrue("Native pointer handle must be non-zero", h != 0L)
-            assertNull("Handle must be backed by Rust JNI, not managed fallback", NativeEngine.getManagedRuntime(h))
-            try {
-                NativeEngine.spawnCompanion(h, 7, 360f, 1800f, "draco_24fps")
-                NativeEngine.tick(h, 1f / 60f)
-                val snaps = NativeEngine.readSnapshotsZeroCopy(NativeEngine.getDirectBuffer(h))
-                assertTrue(snaps.any { it.companionId == 7 })
-                val st = NativeEngine.executeRpcMap(h, "shell_get_state", mapOf("companion_id" to 7))
-                assertEquals("draco_24fps", st.str("shell_id"))
+            NativeEngine.spawnCompanion(h, 7, 360f, 1800f, "ignis")
+            NativeEngine.tick(h, 1f / 60f)
+            val snaps = NativeEngine.readSnapshotsZeroCopy(NativeEngine.getDirectBuffer(h))
+            assertTrue(snaps.any { it.companionId == 7 })
+            val st = NativeEngine.executeRpcMap(h, "shell_get_state", mapOf("companion_id" to 7))
+            assertEquals("ignis", st.str("shell_id"))
 
-                // Verify live Rust JNI GenUI parity for LabStudioScreen (`widget_0042`, `weather_card`, `query_vector`, `widget_ids` + `tag`)
-                val q42 = NativeEngine.executeRpcMap(h, "genui.query", mapOf("widget_id" to "widget_0042"))
-                assertTrue(q42.bool("sla_under_0_2ms"))
-                assertEquals("genui_widget_42", q42.obj("component")?.str("id"))
-                assertEquals("GenUiComponent_42", q42.obj("component")?.str("title"))
+            // Verify live Rust JNI GenUI parity for LabStudioScreen (`widget_0042`, `weather_card`, `query_vector`, `widget_ids` + `tag`)
+            val q42 = NativeEngine.executeRpcMap(h, "genui.query", mapOf("widget_id" to "widget_0042"))
+            assertTrue(q42.bool("sla_under_0_2ms"))
+            assertEquals("genui_widget_42", q42.obj("component")?.str("id"))
+            assertEquals("GenUiComponent_42", q42.obj("component")?.str("title"))
 
-                val qAlias = NativeEngine.executeRpcMap(h, "genui.query", mapOf("widget_id" to "weather_card"))
-                assertEquals("genui_widget_0", qAlias.obj("component")?.str("id"))
+            val qAlias = NativeEngine.executeRpcMap(h, "genui.query", mapOf("widget_id" to "weather_card"))
+            assertEquals("genui_widget_0", qAlias.obj("component")?.str("id"))
 
-                val targetVec = List(128) { d -> kotlin.math.sin((7 * 0.013) + (d * 0.071)) }
-                val qVec = NativeEngine.executeRpcMap(h, "genui.query", mapOf("query_vector" to targetVec))
-                assertEquals("genui_widget_7", qVec.obj("component")?.str("id"))
+            val targetVec = List(128) { d -> kotlin.math.sin((7 * 0.013) + (d * 0.071)) }
+            val qVec = NativeEngine.executeRpcMap(h, "genui.query", mapOf("query_vector" to targetVec))
+            assertEquals("genui_widget_7", qVec.obj("component")?.str("id"))
 
-                val preJni = NativeEngine.executeRpcMap(
-                    h,
-                    "genui.predownload",
-                    mapOf("widget_ids" to listOf("widget_0001", "widget_0002", "widget_0042"), "tag" to "card"),
-                )
-                assertTrue(preJni.bool("success"))
-                assertTrue(preJni.numInt("total_predownloaded") >= 3)
-                assertTrue((preJni.arr("cached_ids")?.size ?: 0) >= 3)
+            val preJni = NativeEngine.executeRpcMap(
+                h,
+                "genui.predownload",
+                mapOf("widget_ids" to listOf("widget_0001", "widget_0002", "widget_0042"), "tag" to "card"),
+            )
+            assertTrue(preJni.bool("success"))
+            assertTrue(preJni.numInt("total_predownloaded") >= 3)
+            assertTrue((preJni.arr("cached_ids")?.size ?: 0) >= 3)
 
-                NativeEngine.executeRpcMap(h, "settings.update_cascade", mapOf("tier" to "system", "user_display_name" to "JniTester"))
-            } finally {
-                NativeEngine.destroy(h)
-            }
-            assertTrue("nativeDestroy must flush state_store.json", File(dir, "state_store.json").isFile)
-            assertTrue("nativeDestroy must flush settings_cascade.json", File(dir, "settings_cascade.json").isFile)
+            NativeEngine.executeRpcMap(h, "settings.update_cascade", mapOf("tier" to "system", "user_display_name" to "JniTester"))
         } finally {
-            NativeEngine.forceManagedRuntime = if (NativeEngine.isJniLoaded) true else prevForce
+            NativeEngine.destroy(h)
         }
+        assertTrue("nativeDestroy must flush state_store.json", File(dir, "state_store.json").isFile)
+        assertTrue("nativeDestroy must flush settings_cascade.json", File(dir, "settings_cascade.json").isFile)
     }
 
     @Test

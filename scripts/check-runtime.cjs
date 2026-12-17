@@ -44,6 +44,29 @@ async function checkCatalog(call) {
   return resolved;
 }
 
+// Use an identical decision on every sample to catch hidden state in the selector.
+async function checkPlanner(call) {
+  const policy = require('../shared/behavior/policy.json');
+  const { runtime, protocol, ...spec } = (await call('runtime.info', {})).reply.result;
+  assert.equal(runtime, 'rust');
+  assert.equal(protocol, 1);
+  assert.deepEqual(spec, policy);
+  const request = {
+    version: 1, profile: 'balanced', now: 8, trace: true,
+    clips: ['idle', 'sit', 'walk', 'wave', 'jump', 'climb', 'run', 'yawn'],
+    surfaces: true, peers: true, cursor: true, draws: [0.54, 0.2, 0.65, 0.75]
+  };
+  const timings = [];
+  const first = (await call('runtime.plan', request)).reply.result;
+  assert.ok(first.sequence.length && first.sequence.every(clip => request.clips.includes(clip)));
+  for (let i = 0; i < warmup + samples; ++i) {
+    const { reply, ms } = await call('runtime.plan', request);
+    assert.deepEqual(reply.result, first);
+    if (i >= warmup) timings.push(ms);
+  }
+  return percentiles(timings);
+}
+
 async function probe(count, catalog) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghostshell-runtime-'));
   const env = { HOME: dir, USERPROFILE: dir, APPDATA: dir, LOCALAPPDATA: dir,
@@ -75,6 +98,7 @@ async function probe(count, catalog) {
   }
 
   try {
+    const planRoundTripMs = catalog ? await checkPlanner(call) : undefined;
     await call('engine.spawn_companion', { shell_id: 'unknown_runtime_probe' }, -32602);
     const actors = new Map();
     const ids = [['ghostshell_shimeji', 'ghostshell'], ['toko_shimeji', 'aria'], ['aria', 'aria']];
@@ -121,7 +145,7 @@ async function probe(count, catalog) {
     const [exitCode] = await closed;
     if (failure) throw failure;
     assert.equal(exitCode, 0);
-    return { count, roundTripMs: percentiles(rpc), engineTickMs: percentiles(ticks),
+    return { count, planRoundTripMs, roundTripMs: percentiles(rpc), engineTickMs: percentiles(ticks),
       replyBytes: percentiles(sizes), firstSnapshotBufferBytes: snapshotBytes };
   } finally {
     clearTimeout(timeout);
@@ -135,9 +159,10 @@ async function main() {
   if (!fs.existsSync(binary)) throw new Error(
     'Build host_bridge with cargo build --manifest-path v2/Cargo.toml --release --locked --bin host_bridge');
   const catalog = {};
-  const results = [await probe(1, catalog), await probe(3), await probe(10)];
+  const { planRoundTripMs, ...single } = await probe(1, catalog);
+  const results = [single, await probe(3), await probe(10)];
   console.log(JSON.stringify({ platform: process.platform, arch: process.arch, node: process.version,
-    warmup, samples, dt, catalog, results }, null, 2));
+    warmup, samples, dt, catalog, planRoundTripMs, results }, null, 2));
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

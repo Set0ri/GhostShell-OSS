@@ -1,10 +1,10 @@
 {
   "name": "ghostnshell-desktop-v2",
   "version": "2.0.0",
-  "description": "GhostNShell 2.0 Liquid-Glass Desktop Host & Multi-Shell Overlay driven by Native Rust SharedGhostEngine",
+  "description": "GhostShell native integration and desktop compatibility tests",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
+    "start": "npm start --prefix ../../../desktop_electron",
     "smoke": "node smoke_test.js",
     "test": "node smoke_test.js && node tests/test_rpc_client_stress.js && node tests/test_qol_modular_crud.js && node tests/test_voice.mjs && node tests/test_vision.mjs && node tests/test_assets.mjs && node tests/test_action_routing.mjs && node tests/test_actor_visuals.mjs && node tests/test_motion.mjs && node tests/test_surfaces.mjs && node tests/test_provider_cache.js && node tests/test_stage_ticks.mjs",
     "screenshots": "electron ../../../scripts/visual/electron_capture_runner.js --stack=v2"

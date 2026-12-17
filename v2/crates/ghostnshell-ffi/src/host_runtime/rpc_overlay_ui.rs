@@ -17,6 +17,9 @@ use super::{rpc_ok, rpc_typed_err, sanitize_base64_payload, HostRuntime, RpcErro
 impl HostRuntime {
     /// Only the owner of the simulation clock may mutate cadence or drain events.
     pub fn advance(&mut self, dt: f32, now_secs: f64) -> f64 {
+        if let Some((_, raw)) = &mut self.last_step {
+            raw.clear();
+        }
         let start = Instant::now();
         self.engine.tick(dt);
         let tick_ms = start.elapsed().as_secs_f64() * 1000.0;

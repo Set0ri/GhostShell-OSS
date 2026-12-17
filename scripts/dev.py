@@ -2,13 +2,13 @@
 """
 GhostShell Unified Developer & Release CLI (`scripts/dev.py`).
 
-Supported Today: Windows 10/11 & Android 8.0+ | Coming Soon: macOS & iOS.
+Supported Today: Windows, macOS and Android | iOS preview.
 
 Subcommands:
   - doctor      Inspect local Node, Electron, Rust/Cargo, Python, and Android/ADB toolchains.
   - install     Install desktop/rig npm dependencies (and optionally build Rust `host_bridge`).
-  - run         Launch Desktop 2.0 (`v2`), Desktop 1.0 (`v1`), or Interactive Shell UI Rig (`rig`).
-  - shell       Plan, create and deploy a local Desktop 1.0 shell.
+  - run         Launch GhostShell Desktop or the interactive Shell UI Rig (`rig`).
+  - shell       Plan, create and deploy a local desktop shell.
   - serve       Start the Live Progressive Workbench & Component Test Server (`http://127.0.0.1:4173`).
   - android     Run unit tests, assemble APK, or install onto a connected device (`v2` or `v1`).
   - check       Run OSS hygiene gates, static zero-border UI lint, and optional Cargo check.
@@ -29,14 +29,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Sequence
 
-DesktopTarget = Literal["v2", "v1", "rig"]
+DesktopTarget = Literal["desktop", "v2", "v1", "rig"]
 AndroidStack = Literal["v2", "v1"]
 AndroidAction = Literal["test", "assemble", "install"]
 TestScope = Literal["all", "rust", "desktop1", "desktop2", "rig", "python", "visual"]
 
 REPO_ROOT: Path = Path(__file__).resolve().parent.parent
-DESKTOP_V2_DIR: Path = REPO_ROOT / "v2" / "apps" / "desktop"
-DESKTOP_V1_DIR: Path = REPO_ROOT / "desktop_electron"
+DESKTOP_HARNESS_DIR: Path = REPO_ROOT / "v2" / "apps" / "desktop"
+DESKTOP_DIR: Path = REPO_ROOT / "desktop_electron"
 SHELL_RIG_DIR: Path = REPO_ROOT / "v2" / "apps" / "shell_ui_rig"
 ANDROID_V2_DIR: Path = REPO_ROOT / "v2" / "apps" / "android"
 CARGO_MANIFEST: Path = REPO_ROOT / "v2" / "Cargo.toml"
@@ -111,7 +111,7 @@ def query_version_line(exe_path: str | None, args: Sequence[str] = ("--version",
 
 def ensure_npm_installed(app_dir: Path, force_ci: bool = False) -> int:
     electron_pkg = app_dir / "node_modules" / "electron"
-    needs_loom = app_dir == DESKTOP_V1_DIR and not (electron_pkg.parent / "sharp").exists()
+    needs_loom = app_dir == DESKTOP_DIR and not (electron_pkg.parent / "sharp").exists()
     if electron_pkg.exists() and not needs_loom and not force_ci:
         return 0
     npm_bin = resolve_executable("npm")
@@ -123,14 +123,11 @@ def ensure_npm_installed(app_dir: Path, force_ci: bool = False) -> int:
 
 
 def ensure_host_bridge_built() -> int:
-    bin_path = resolve_host_bridge_binary()
-    if bin_path.exists():
-        return 0
     cargo_bin = resolve_executable("cargo")
     if not cargo_bin:
         print(
             "[ERROR] Rust 'cargo' is not installed; cannot build native host_bridge.\n"
-            "        Tip: Install Rust from https://rustup.rs, or run `--target v1` / `--target rig` with zero Rust.",
+            "        Install Rust from https://rustup.rs to build the runtime.",
             file=sys.stderr,
         )
         return 1
@@ -142,6 +139,7 @@ def ensure_host_bridge_built() -> int:
             str(CARGO_MANIFEST),
             "--build-release-bin",
             "host_bridge",
+            "--locked",
         ],
         cwd=REPO_ROOT,
         label="Building native Rust host_bridge release binary",
@@ -151,7 +149,7 @@ def ensure_host_bridge_built() -> int:
 def cmd_doctor(_args: argparse.Namespace) -> int:
     print("========================================================================================")
     print(" GhostShell Toolchain Doctor")
-    print(" Supported Today: Windows 10/11 & Android 8.0+ | Coming Soon: macOS & iOS")
+    print(" Supported Today: Windows, macOS and Android | iOS preview")
     print("========================================================================================")
     print(f" Host OS      : {platform.system()} {platform.release()} ({platform.machine()})")
     print(f" Python       : {sys.version.split()[0]} ({sys.executable})")
@@ -167,25 +165,25 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     probes: list[ProbeItem] = [
         ProbeItem("node", True, node_bin is not None, query_version_line(node_bin)),
         ProbeItem("npm", True, npm_bin is not None, query_version_line(npm_bin)),
-        ProbeItem("cargo", False, cargo_bin is not None, query_version_line(cargo_bin)),
-        ProbeItem("rustc", False, rustc_bin is not None, query_version_line(rustc_bin)),
+        ProbeItem("cargo", True, cargo_bin is not None, query_version_line(cargo_bin)),
+        ProbeItem("rustc", True, rustc_bin is not None, query_version_line(rustc_bin)),
         ProbeItem(
             "host_bridge",
             False,
             bridge_bin.exists(),
-            f"built ({bridge_bin.relative_to(REPO_ROOT)})" if bridge_bin.exists() else "not built yet (auto-built on v2 launch)",
+            f"built ({bridge_bin.relative_to(REPO_ROOT)})" if bridge_bin.exists() else "not built yet (built on desktop launch)",
         ),
         ProbeItem(
-            "electron:v2",
+            "electron:harness",
             False,
-            (DESKTOP_V2_DIR / "node_modules" / "electron").exists(),
-            "installed" if (DESKTOP_V2_DIR / "node_modules" / "electron").exists() else "missing (auto-installed via npm ci)",
+            (DESKTOP_HARNESS_DIR / "node_modules" / "electron").exists(),
+            "installed" if (DESKTOP_HARNESS_DIR / "node_modules" / "electron").exists() else "missing (auto-installed via npm ci)",
         ),
         ProbeItem(
-            "electron:v1",
+            "electron:desktop",
             False,
-            (DESKTOP_V1_DIR / "node_modules" / "electron").exists(),
-            "installed" if (DESKTOP_V1_DIR / "node_modules" / "electron").exists() else "missing (auto-installed via npm ci)",
+            (DESKTOP_DIR / "node_modules" / "electron").exists(),
+            "installed" if (DESKTOP_DIR / "node_modules" / "electron").exists() else "missing (auto-installed via npm ci)",
         ),
         ProbeItem(
             "electron:rig",
@@ -211,7 +209,7 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     print("----------------------------------------------------------------------------------------")
 
     if missing_required > 0:
-        print(f"Doctor result: {missing_required} required tool(s) missing. Please install Node.js 20+ and npm.", file=sys.stderr)
+        print(f"Doctor result: {missing_required} required tool(s) missing. Install Node.js, npm and Rust.", file=sys.stderr)
         return 1
 
     print("Doctor result: READY (Core runtime & scripting toolchains verified).")
@@ -220,9 +218,10 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
 
 def cmd_install(args: argparse.Namespace) -> int:
     target_map: dict[str, list[Path]] = {
-        "all": [DESKTOP_V1_DIR, DESKTOP_V2_DIR, SHELL_RIG_DIR],
-        "v2": [DESKTOP_V2_DIR],
-        "v1": [DESKTOP_V1_DIR],
+        "all": [DESKTOP_DIR, DESKTOP_HARNESS_DIR, SHELL_RIG_DIR],
+        "desktop": [DESKTOP_DIR],
+        "v2": [DESKTOP_DIR],
+        "v1": [DESKTOP_DIR],
         "rig": [SHELL_RIG_DIR],
     }
     for app_dir in target_map[args.target]:
@@ -244,22 +243,16 @@ def cmd_run(args: argparse.Namespace) -> int:
         print("[ERROR] 'npm' was not found on PATH.", file=sys.stderr)
         return 1
 
-    if target == "v2":
+    if target != "rig":
+        if args.skip_install and not resolve_host_bridge_binary().is_file():
+            print("Run once without --skip-install to build the Rust runtime.", file=sys.stderr)
+            return 1
         if not args.skip_install:
-            rc = ensure_npm_installed(DESKTOP_V2_DIR, force_ci=False)
+            rc = ensure_npm_installed(DESKTOP_DIR, force_ci=False)
             if rc != 0:
                 return rc
-            rc = ensure_host_bridge_built()
-            if rc != 0:
-                return rc
-        return run_step([npm_bin, "start"], cwd=DESKTOP_V2_DIR, label="Launching GhostShell 2.0 Desktop")
-
-    if target == "v1":
-        if not args.skip_install:
-            rc = ensure_npm_installed(DESKTOP_V1_DIR, force_ci=False)
-            if rc != 0:
-                return rc
-        return run_step([npm_bin, "start"], cwd=DESKTOP_V1_DIR, label="Launching GhostShell 1.0 Desktop")
+        cmd = [npm_bin, "run", "start:built"] if args.skip_install else [npm_bin, "start"]
+        return run_step(cmd, cwd=DESKTOP_DIR, label="Launching GhostShell Desktop")
 
     if not args.skip_install:
         rc = ensure_npm_installed(SHELL_RIG_DIR, force_ci=False)
@@ -274,10 +267,10 @@ def cmd_shell(args: argparse.Namespace) -> int:
         print("Install Node.js to use ShellLoom HD.", file=sys.stderr)
         return 1
     if args.action != "plan":
-        result = ensure_npm_installed(DESKTOP_V1_DIR)
+        result = ensure_npm_installed(DESKTOP_DIR)
         if result:
             return result
-    cmd = [node, str(DESKTOP_V1_DIR / "shell.js"), args.action]
+    cmd = [node, str(DESKTOP_DIR / "shell.js"), args.action]
     if args.action == "create":
         cmd.extend([args.name, "--from", str(args.folder.resolve())])
         if args.deploy:
@@ -395,7 +388,7 @@ def cmd_test(args: argparse.Namespace) -> int:
         if not npm_bin:
             print("[ERROR] 'npm' not found on PATH.", file=sys.stderr)
             return 1
-        return run_step([npm_bin, "test"], cwd=DESKTOP_V1_DIR, label="Running Desktop 1.0 Full 15-Suite Runner")
+        return run_step([npm_bin, "test"], cwd=DESKTOP_DIR, label="Running desktop tests")
 
     def run_desktop2() -> int:
         if not npm_bin:
@@ -404,7 +397,7 @@ def cmd_test(args: argparse.Namespace) -> int:
         rc_b = ensure_host_bridge_built()
         if rc_b != 0:
             return rc_b
-        return run_step([npm_bin, "test"], cwd=DESKTOP_V2_DIR, label="Running Desktop 2.0 Smoke, RPC Stress & Modular CRUD Suites")
+        return run_step([npm_bin, "test"], cwd=DESKTOP_HARNESS_DIR, label="Running desktop compatibility tests")
 
     def run_rig() -> int:
         if not npm_bin:
@@ -495,9 +488,9 @@ def cmd_screenshots(args: argparse.Namespace) -> int:
         return 1
 
     stack_dirs: dict[str, list[Path]] = {
-        "all": [DESKTOP_V2_DIR, DESKTOP_V1_DIR, SHELL_RIG_DIR],
-        "v2": [DESKTOP_V2_DIR],
-        "v1": [DESKTOP_V1_DIR],
+        "all": [DESKTOP_HARNESS_DIR, DESKTOP_DIR, SHELL_RIG_DIR],
+        "v2": [DESKTOP_HARNESS_DIR],
+        "v1": [DESKTOP_DIR],
         "rig": [SHELL_RIG_DIR],
     }
     raw_dir = Path(tempfile.mkdtemp(prefix="ghostshell-vis-raw-"))
@@ -506,7 +499,7 @@ def cmd_screenshots(args: argparse.Namespace) -> int:
             rc = ensure_npm_installed(app_dir, force_ci=False)
             if rc != 0:
                 return rc
-            if app_dir == DESKTOP_V2_DIR:
+            if app_dir != SHELL_RIG_DIR:
                 rc = ensure_host_bridge_built()
                 if rc != 0:
                     return rc
@@ -529,24 +522,24 @@ def cmd_screenshots(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dev.py",
-        description="GhostShell Unified Developer CLI (Windows 10/11 & Android 8.0+ Today; macOS & iOS Coming Soon).",
+        description="GhostShell Unified Developer CLI (Windows, macOS, Android and iOS preview).",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_doc = sub.add_parser("doctor", help="Inspect local Node, Electron, Rust, Python, and Android toolchains.")
     p_doc.set_defaults(func=cmd_doctor)
 
-    p_inst = sub.add_parser("install", help="Install npm dependencies across desktop apps.")
-    p_inst.add_argument("--target", choices=["all", "v2", "v1", "rig"], default="all")
+    p_inst = sub.add_parser("install", help="Install dependencies for the desktop and test tools.")
+    p_inst.add_argument("--target", choices=["all", "desktop", "v2", "v1", "rig"], default="desktop")
     p_inst.add_argument("--with-rust", action="store_true", help="Also compile release host_bridge binary.")
     p_inst.set_defaults(func=cmd_install)
 
-    p_run = sub.add_parser("run", help="Launch Desktop 2.0 (v2), Desktop 1.0 (v1), or Shell UI Rig (rig).")
-    p_run.add_argument("--target", choices=["v2", "v1", "rig"], default="v2")
+    p_run = sub.add_parser("run", help="Launch GhostShell Desktop or the Shell UI Rig.")
+    p_run.add_argument("--target", choices=["desktop", "v2", "v1", "rig"], default="desktop")
     p_run.add_argument("--skip-install", action="store_true", help="Skip automatic npm ci / host_bridge build checks.")
     p_run.set_defaults(func=cmd_run)
 
-    p_shell = sub.add_parser("shell", help="Create and deploy local Desktop 1.0 shells with ShellLoom HD.")
+    p_shell = sub.add_parser("shell", help="Create and deploy local desktop shells with ShellLoom HD.")
     p_shell.set_defaults(func=cmd_shell)
     actions = p_shell.add_subparsers(dest="action", required=True)
     actions.add_parser("plan", help="Print the turnaround and drawing guides.")

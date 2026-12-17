@@ -3,19 +3,23 @@ package com.ghostnshell
 import java.io.File
 import com.ghostnshell.overlay.BodyPolicy
 import com.ghostnshell.engine.JsonCodec
-import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+// System.load changes the JVM for the rest of the test worker. Restore the effective
+// routing even when the previous backend was managed because no JNI library was loaded.
+internal fun withHostJni(block: () -> Unit) {
+    val lib = File(System.getProperty("ghostshell.jni")
+        ?: "../../../target/debug/" + System.mapLibraryName("ghostnshell_ffi"))
+    val wasManaged = !NativeEngine.isJniLoaded || NativeEngine.forceManagedRuntime
+    assertTrue("Could not load $lib", NativeEngine.loadNativeLibraryFromPath(lib))
+    NativeEngine.forceManagedRuntime = false
+    try { block() } finally { NativeEngine.forceManagedRuntime = wasManaged }
+}
+
 class BodyPolicyTest {
-    @Test fun fixtureParityAndInstalledArtwork() {
-        val explicit = System.getenv("GHOSTSHELL_TEST_JNI")
-        val lib = File(explicit ?: "../../../target/debug/" + System.mapLibraryName("ghostnshell_ffi"))
-        assumeTrue("Build the host JNI library to run native parity", explicit != null || lib.isFile)
-        assertTrue(NativeEngine.loadNativeLibraryFromPath(lib))
-        val wasManaged = NativeEngine.forceManagedRuntime
-        NativeEngine.forceManagedRuntime = false
+    @Test fun fixtureParityAndInstalledArtwork() = withHostJni {
         val handle = NativeEngine.nativeCreate(1080, 1920)
         try {
             assertTrue(handle != 0L)
@@ -37,7 +41,6 @@ class BodyPolicyTest {
             }
         } finally {
             NativeEngine.nativeDestroy(handle)
-            NativeEngine.forceManagedRuntime = wasManaged
         }
     }
 }

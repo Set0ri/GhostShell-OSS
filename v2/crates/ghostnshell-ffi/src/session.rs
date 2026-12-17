@@ -65,3 +65,47 @@ pub unsafe extern "C" fn ghostshell_session_destroy(session: *mut Session) {
         drop(Box::from_raw(session));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    #[test]
+    fn session_recoveries_never_repeat_a_tick() {
+        let handle = ghostshell_session_create(1, 390, 844);
+        assert!(!handle.is_null());
+        let call = |method: &str, ticket: Value| {
+            let req = CString::new(
+                json!({"jsonrpc":"2.0","id":1,"method":method,
+                "params":{"stage_receipt":ticket,"view":"stage_v1"}})
+                .to_string(),
+            )
+            .unwrap();
+            // SAFETY: Calls are serial and the handle outlives the closure's last use.
+            unsafe {
+                let reply = ghostshell_session_call(handle, req.as_ptr());
+                assert!(!reply.is_null());
+                let v: Value = serde_json::from_slice(CStr::from_ptr(reply).to_bytes()).unwrap();
+                ghostshell_reply_free(reply);
+                v
+            }
+        };
+        let tick = "engine.tick";
+        let recover = "bridge.recover_stage_tick";
+        assert_eq!(call(tick, json!(-1))["error"]["code"], -32602);
+        let frame = call(tick, json!(7));
+        assert!(frame["result"]["elapsed_seconds"].as_f64().unwrap() > 0.0);
+        assert_eq!(call(tick, json!(7))["error"]["code"], -32009);
+        assert_eq!(call(tick, json!(5))["error"]["code"], -32009);
+        let saved = call(recover, json!(7));
+        assert_eq!(
+            serde_json::from_str::<Value>(saved["result"].as_str().unwrap()).unwrap(),
+            frame
+        );
+        call(tick, json!(8));
+        assert_eq!(call(recover, json!(7))["error"]["code"], -32004);
+        // SAFETY: No more calls can use the handle.
+        unsafe { ghostshell_session_destroy(handle) };
+    }
+}

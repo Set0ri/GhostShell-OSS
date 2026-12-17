@@ -1,12 +1,14 @@
 # One GhostShell runtime
 
-**Decision proposed on December 17, 2026 · baseline [96c288b5](https://github.com/Set0ri/GhostShell-OSS/commit/96c288b5192016cf8b12462483130c81393c4bd6).** Use Rust `HostRuntime` as the shared on-device session for Windows, macOS, Android and iOS. Keep the desktop app people already use. Treat its physical behavior as the reference when moving decisions into Rust. Start with a replayable body director and an offline comparison. Switching a production backend comes later.
+**Implementation status** — The desktop, Android and iOS source builds now call the same Rust body director through `HostRuntime`. The director selects legal sequences and returns their timing, cooldowns and recent choices. [Physical behavior](physical-behavior.md) describes the inputs and controls. Normal desktop launchers all start the existing app.
+
+The shipping desktop renderer still integrates movement and manages group and window interactions. Android also uses Rust simulation. The iOS preview animates the chosen plans on its own stage. The clients retain their existing save locations and provider settings. The remaining migration and release gates below cover these differences. No release downloads have changed.
 
 There is one desktop product and one mobile product. Each device can play offline. No account, always-on service, shared cloud database or extra app is needed. A user should be able to upgrade, pick up the same shell in the same form and interrupt it immediately even when a model request is in flight. See the [client requirements](companion-clients.md).
 
-[Current engines](#which-engine-runs-today) · [Measurements](#evidence-from-the-release-mode-bridge) · [Session contract](#one-session-and-one-clock) · [Physical behavior](#how-a-shell-chooses-what-to-do) · [Delivery sequence](#delivery-sequence) · [Upgrades](#save-migration-and-rollback) · [Release scorecard](#release-scorecard)
+[Baseline engines](#which-engine-ran-at-the-baseline) · [Measurements](#evidence-from-the-release-mode-bridge) · [Session contract](#one-session-and-one-clock) · [Physical behavior](#how-a-shell-chooses-what-to-do) · [Delivery sequence](#delivery-sequence) · [Upgrades](#save-migration-and-rollback) · [Release scorecard](#release-scorecard)
 
-## Which engine runs today?
+## Which engine ran at the baseline?
 
 The [December 15 release](https://github.com/Set0ri/GhostShell-OSS/releases/tag/v2026.12.15) and the December 17 source tree are separate baselines. The source merge added physical behavior, catalog and Atelier updates. It did not replace any published downloads. Android 2.0.9 was packaged for that release. The [development build](../v2/apps/android/app/build.gradle.kts) declares 2.0.12. iOS remains a source preview.
 
@@ -65,7 +67,7 @@ Use one session per active device profile. Each adapter implements the same oper
 
 Each actor frame includes a stable instance ID, selected edition and form, clip, phase, facing, position, velocity, contact, plan step and interruptibility. Input uses logical stage coordinates with a display ID, local origin, scale, work area and safe insets. Keep desktop origins signed and wide. Translate into the engine's bounded surface coordinates after choosing the display. Test negative origins, mixed DPI, rotation and hot-unplug. Carry target ID, revision and expiry so a reused window handle cannot inherit a visit.
 
-**Two hazards to fix before enabling a second observer.** Current `engine.get_snapshots` and `engine.get_world_state` call `advance_bubble_cadence`. Move that mutation into the owning tick and publish a cached read. The stdio bridge caches one stage receipt. A retry of `engine.tick` can advance twice. Use `bridge.recover_stage_tick` on an uncertain reply, then test loss, handoff and a stale receipt. Reject stale generations on both sides.
+**Read and retry semantics** — Snapshot and world reads leave bubble cadence and write scheduling alone. Only simulation advances change cadence. The Rust session keeps the latest numbered step receipt for recovery across stdio, JNI and C. It rejects repeated or older steps. Cross-owner handoff and crash recovery still need an end-to-end test.
 
 ## How a shell chooses what to do
 
@@ -111,7 +113,7 @@ Each row is a separately reviewable change. Keep the current client authoritativ
 | 6 · Converge iOS | Add a versioned C session API with opaque handles, explicit buffer release, error status and panic containment. Add static library output to the [crate](../v2/crates/ghostnshell-ffi/Cargo.toml) and isolate JNI dependencies. Build an XCFramework for device and simulator. Use a serial Swift owner. | Test ABI mismatch, teardown during a callback, foreground suspension, Reduce Motion and shared snapshot expiry. Verify simulator and a signed physical device. Widgets, Live Activities and Picture in Picture never start independent simulations. |
 | 7 · Retire duplicates | Roll out by platform. Keep a last-known-good build and reversible switch through a stable release. Inventory alternate desktop dependencies including browser spatial integration, test rig, assets, launch scripts and CI. Migrate remaining consumers before removing targets. | One normal desktop launch path, one Android release target, one iOS app, one implementation of each migrated decision. Remove obsolete fallbacks only after upgrade, recovery and release checks pass. Preserve historical build tags. |
 
-**First implementation PR.** Limit it to a trace format under `shared/behavior/`, a desktop recorder for synthetic scenarios, Rust fixture tests and the pure family selector. Use stable candidate ordering and inject the exact draws. Compare eligibility, chosen family and reasons. A repeated trace must return identical output. No UI swap, save migration or dependency on a model. Add sequence and group ownership in the next PR.
+**Verification** — Run `cargo test --manifest-path v2/Cargo.toml --locked --workspace` and `npm test --prefix desktop_electron`. Then use `node scripts/check-runtime.cjs` for the release bridge. Android unit tests build and load the host JNI library. The [iOS preview](../ios/README.md) runs the same fixtures in Simulator. Verify an upgrade on a copy of the profile before switching any save writer.
 
 ## Save migration and rollback
 

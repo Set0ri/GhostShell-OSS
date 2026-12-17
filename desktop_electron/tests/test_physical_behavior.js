@@ -46,7 +46,7 @@ async function simulation() {
     const rep = repertoire(shell);
     const choice = await planner({ version: 1, profile: 'balanced', now: 0,
       clips: [...rep.roles.keys()], draws: [.55, .4, .1, .95] });
-    if (choice) assert.ok(choice.sequence.every(rep.has), shell);
+    assert.ok(choice?.sequence.length && choice.sequence.every(rep.has), shell);
   }
 
   // A stale native decision cannot override manual control, even on the same form.
@@ -230,7 +230,7 @@ async function interactions() {
   }
 
   {
-    // Exercise installed forms when present, without requiring optional artwork in CI.
+    // Simulate each bundled shell and every optional form present in this checkout.
     const fs = require('node:fs');
     const path = require('node:path');
     const packs = require('../pack_clips');
@@ -240,15 +240,17 @@ async function interactions() {
       return seed / 4294967296;
     }
     let tested = 0;
-    for (const scope of ['local_imported', 'installed']) {
-      const root = path.join(__dirname, '../../packs', scope);
+    for (const scope of ['assets/characters', 'packs/local_imported', 'packs/installed']) {
+      const bundled = scope === 'assets/characters';
+      const root = path.join(__dirname, '../..', scope);
       if (!fs.existsSync(root)) continue;
       for (const assetDir of fs.readdirSync(root)) {
         const dir = path.join(root, assetDir);
-        const manifest = packs.readPackManifest(dir),
-          clips = packs.readPackClips(dir, manifest);
+        if (!fs.statSync(dir).isDirectory()) continue;
+        const manifest = packs.readPackManifest(dir);
+        const clips = bundled ? catalog.shells[assetDir].files : packs.readPackClips(dir, manifest);
         if (!clips) continue;
-        const motion = packs.readPackMotion(dir, manifest, clips);
+        const motion = bundled ? null : packs.readPackMotion(dir, manifest, clips);
         const shell = { id: assetDir + '_shimeji', assetDir, capabilities: { clips, motion } };
         for (const form of new Set(['adolescent', ...Object.keys(motion?.forms || {})])) {
           packForm(shell, form);
@@ -279,11 +281,13 @@ async function interactions() {
               assert.ok(file && fs.existsSync(path.join(dir, file)), [assetDir, form, file].join(' '));
             }
           }
+          if (bundled) assert.ok(director.actors.get(actor).recent.length, 'No Rust decision for ' + assetDir);
           tested++;
         }
         packForm(shell, 'adolescent');
       }
     }
+    assert.ok(tested >= 13);
     console.log('Simulated ' + tested + ' available forms');
   }
 }

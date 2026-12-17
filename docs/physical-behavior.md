@@ -15,7 +15,9 @@ A shell can notice a pause, walk toward a window, catch its edge, climb, pull it
 
 ## Decisions and playback
 
-The three clients read `shared/behavior/policy.json`. Each profile row follows the order of `families`. A zero removes a family. Each eligible family receives a score of `(weight × profile × context) ^ (1 / temperature)`. A weighted draw chooses a family, then the engine prefers a sequence it has not played recently. Adding more clips to one family does not multiply its probability. A small set of shared inputs in `fixtures.json` tests the same decisions on all three platforms.
+The [Rust body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs) embeds [the policy](../shared/behavior/policy.json) at build time. Desktop calls it through a private child process, Android through JNI and iOS through a static library. At a decision boundary, the client supplies the current clips, legal targets, profile, clock, four draws and previous memory. The director returns a family, ordered roles, duration and proposed memory. A client can discard an interrupted plan without spending its cooldown. Rendering and checks for moving surfaces stay local.
+
+Each profile row follows the order of `families`. A zero removes a family. Each eligible family receives a score of `(weight × profile × context) ^ (1 / temperature)`. A weighted draw chooses a family, then the engine prefers a sequence it has not played recently. Adding more clips to one family does not multiply its probability. A small set of shared inputs in `fixtures.json` tests the same decisions on all three platforms.
 
 Desktop reads ShellLoom roles from the actual files in the selected form. Aliases that share a file count once. A walk used as a fallback for a jump cannot qualify for a jump. The physics engine owns wall contacts, landings and timing. Context-specific poses such as an edge peek or a window push require an appropriate surface. A visual push can play with window movement disabled. The social coordinator reserves eligible neighbors and releases a group when one participant is grabbed, pinned, recalled or otherwise unavailable.
 

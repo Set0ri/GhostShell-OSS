@@ -43,9 +43,9 @@ A local graphical desktop is required for the agent window. See [setup and remov
 
 | Platform | Getting started |
 | --- | --- |
-| macOS and Windows | Run `npm ci --prefix desktop_electron` then `npm start --prefix desktop_electron`. |
+| macOS and Windows | Install Node.js with npm and [Rust](https://rustup.rs), then run `npm ci --prefix desktop_electron` and `npm start --prefix desktop_electron`. |
 | Android | [Install the Compose client](v2/apps/android/ANDROID.md) with its native runtime. |
-| iPhone and iPad | **Coming soon.** [Build the iOS preview yourself](https://github.com/Set0ri/GhostShell-OSS/blob/codex/ios-preview/ios/README.md) on a Mac. |
+| iPhone and iPad | **Coming soon.** [Build the iOS preview yourself](ios/README.md) on a Mac. |
 
 ---
 
@@ -63,13 +63,12 @@ The 13 built-in shells work offline after setup. Downloads and remote AI feature
    > **ShellDex** has [68 optional packs](https://github.com/Set0ri/GhostShell-shell-packs). Install individual downloads in the desktop store.
 2. **Double-click [`Start-GhostShell.bat`](Start-GhostShell.bat)** in Windows Explorer (or run it from PowerShell / Command Prompt):
    ```powershell
-   .\Start-GhostShell.bat                # Interactive menu (Desktop 2.0, Desktop 1.0, UI Rig, Android Install, Doctor)
-   .\Start-GhostShell.bat -Mode v2       # Auto-installs npm deps, builds Rust host_bridge if needed & launches Desktop 2.0
-   .\Start-GhostShell.bat -Mode v1       # Launches GhostShell 1.0 Desktop (Zero Rust required — only Node.js 20+)
+   .\Start-GhostShell.bat                # Interactive menu
+   .\Start-GhostShell.bat -Mode desktop  # Install dependencies, build the runtime and launch GhostShell
    .\Start-GhostShell.bat -Mode rig      # Launches the Interactive 2.0 Shell UI Rig (Desktop + Mobile Portrait/IME preview)
    .\Start-GhostShell.bat -Mode doctor   # Verifies your local Node, Rust, Python & Android ADB setup
    ```
-   > **Don't have Rust installed yet?** No problem! If Cargo isn't on your machine yet, `Start-GhostShell.bat` automatically offers 1-key instant launch into **GhostShell 1.0 Desktop** or the **Interactive 2.0 Shell UI Rig** using only **Node.js 20+**.
+   > Source builds require Node.js, npm and Rust with the platform linker. The portable app includes the runtime.
 
 ### Option B: 1-Command Install to Your Android Phone or Emulator
 
@@ -77,8 +76,7 @@ Plug in an Android phone with **USB Debugging** enabled (or open an Android Stud
 
 ```powershell
 # Using the Windows launcher:
-.\Start-GhostShell.bat -Mode android-v2   # Builds & installs GhostShell 2.0 APK via Gradle + ADB
-.\Start-GhostShell.bat -Mode android-v1   # Builds & installs GhostShell 1.0 APK via Gradle + ADB
+.\Start-GhostShell.bat -Mode android      # Install on a connected Android device
 
 # Or using the cross-platform developer CLI:
 python scripts/dev.py android --stack v2 --action install
@@ -92,13 +90,12 @@ Once opened on Android, tap **Deploy** (and grant the one-time *Display over oth
 
 ```bash
 python scripts/dev.py doctor                      # Check Node, Electron, Cargo, Python & Android toolchains
-python scripts/dev.py install                     # Install npm packages + compile release host_bridge
-python scripts/dev.py run --target v2             # Launch GhostShell 2.0 Desktop Control Hub & Overlay
-python scripts/dev.py run --target v1             # Launch GhostShell 1.0 Desktop Hub & Casings
+python scripts/dev.py install --with-rust         # Install desktop dependencies and build the runtime
+python scripts/dev.py run                         # Launch GhostShell Desktop
 python scripts/dev.py run --target rig            # Launch Standalone 2.0 Shell UI Rig Workbench
 python scripts/dev.py serve --port 4173           # Launch Progressive Live Component Workbench (http://127.0.0.1:4173/?workbench=1)
 python scripts/dev.py check                       # Run strict OSS hygiene, Zero-Border lint & Cargo checks
-python scripts/dev.py test --scope all            # Run Rust + Desktop 1.0/2.0 + Rig + Python UAP/v2 + Visual tests
+python scripts/dev.py test --scope all            # Run Rust + desktop and compatibility tests + Rig + Python UAP/v2 + Visual tests
 python scripts/dev.py screenshots --update        # Re-capture Retina WebP & GIF gallery from live apps
 ```
 
@@ -107,7 +104,7 @@ python scripts/dev.py screenshots --update        # Re-capture Retina WebP & GIF
 Open **Shell Atelier** from the desktop rail. [Design and review a shell](docs/shell-studio.md), prepare its drawings with [ShellLoom](docs/shellloom.md), then [submit the finished pack to ShellDex](docs/shelldex.md). The app includes the core artwork and a public catalog snapshot. Optional packs stay in your library across desktop upgrades.
 
 
-Open **Desktop 1.0 → Labs → Create shell**. Try the sample or add your own artwork. Review the idle, walk and run loops before deploying. Everything stays local.
+Open **Desktop → Labs → Create shell**. Try the sample or add your own artwork. Review the idle, walk and run loops before deploying. Everything stays local.
 
 The [ShellLoom HD guide](docs/create-shell.md) covers the drawing layouts and CLI. From the project root, run
 
@@ -120,7 +117,7 @@ python scripts/dev.py shell deploy loom_clover
 ### Optional Cloud & Local AI Configuration
 
 To enable live LLM dialogue, `@mention` swarm routing, or `/vision` screen understanding:
-- In Desktop 1.0, open Settings and search for Gemini. Alternatively, launch with GEMINI_API_KEY or OPENROUTER_API_KEY set locally. See [connecting an AI](docs/install-companions.md#create-deploy-and-connect-an-ai) for agent and Android options.
+- On desktop, open Settings and search for Gemini. Alternatively, launch with GEMINI_API_KEY or OPENROUTER_API_KEY set locally. See [connecting an AI](docs/install-companions.md#create-deploy-and-connect-an-ai) for agent and Android options.
 
 ---
 
@@ -254,18 +251,19 @@ scripts/
   visual/                         Headless Electron Retina 2x capture runner & WebP/GIF gallery optimizer
   oss/                            Strict hygiene scanner, reproducible Rust builder & 4-tier OSS release verifier
 assets/
-  characters/                     16 shipped original companion sprite & 24fps strip bundles
+  characters/                     13 shipped original companion sprite & 24fps strip bundles
   textures/                       Materiality maps (#1 Thermoptic Weave & #4 Satin Damascus)
   brand/                          Canonical vector mark (ghostshell-mark.svg) & exo-hood SVGs
   recipes/eat_popcorn/            Non-destructive prop overlay recipe assets
   PROVENANCE.json                 Machine-readable SHA-256 & CC-BY-4.0 asset provenance
 packs/schema/                     JSON Schema for Bring-Your-Own (BYO) community character packs
-desktop_electron/                 GhostShell 1.0 Electron desktop app, casings & 15 parity test suites
-app/                              GhostShell 1.0 Android Jetpack Compose app, overlay & Roborazzi tests
+desktop_electron/                 Windows and macOS app with a private Rust runtime
+ios/                              SwiftUI app with a static Rust library and companion widgets
+app/                              Legacy Android compatibility tests and sources
 v2/
   crates/                         10-crate Rust 2.0 engine (core, spatial, anim, catalog, ai, swarm, ui, lab, persistence, ffi)
-  apps/desktop/                   GhostShell 2.0 Electron Control Hub & modular Desktop Overlay
-  apps/android/                   GhostShell 2.0 Android app with zero-copy JNI DirectByteBuffer & Roborazzi tests
+  apps/desktop/                   Development harness for native integration and compatibility tests
+  apps/android/                   Android app with JNI and Roborazzi tests
   apps/apple_hal/                 C-ABI header & macOS/iOS Metal/SwiftUI integration contract (coming soon)
   apps/shell_ui_rig/              Standalone canonical 2.0 Shell UI Rig workbench (127.0.0.1 loopback)
   plugins/ghostnshell-agy-bridge/ Official 15-tool MCP server & <50ms lifecycle hooks

@@ -4,6 +4,14 @@ plugins {
     id("io.github.takahirom.roborazzi")
 }
 
+// Unit tests load the host's JNI library. APKs always use cargo-ndk's Android builds.
+val rustDir = rootProject.file("../..")
+val hostJni = rustDir.resolve("target/debug/" + System.mapLibraryName("ghostnshell_ffi"))
+val buildHostJni = tasks.register<Exec>("buildHostJni") {
+    workingDir(rustDir)
+    commandLine("cargo", "build", "--locked", "--lib", "-p", "ghostnshell-ffi", "--target-dir", "target")
+}
+
 android {
     namespace = "com.ghostnshell"
     compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -83,7 +91,9 @@ android {
     }
 
     tasks.withType<Test>().configureEach {
-        dependsOn(prepareV2Assets)
+        dependsOn(prepareV2Assets, buildHostJni)
+        inputs.file(hostJni)
+        systemProperty("ghostshell.jni", hostJni.absolutePath)
     }
 
     testOptions {
@@ -106,22 +116,11 @@ android {
 }
 
 val buildRustJni = tasks.register<Exec>("buildRustJni") {
-    val rustDir = rootProject.file("../..")
     val generatedJniPath = layout.buildDirectory.dir("generated/jniLibs").get().asFile.absolutePath
     workingDir(rustDir)
-    val isWin = org.gradle.internal.os.OperatingSystem.current().isWindows
-    val hasCargoNdk = try {
-        val checkCmd = if (isWin) listOf("cmd", "/c", "where cargo-ndk") else listOf("which", "cargo-ndk")
-        ProcessBuilder(checkCmd).start().waitFor() == 0
-    } catch (_: Exception) {
-        false
-    }
-    onlyIf { hasCargoNdk }
-    if (isWin) {
-        commandLine("cmd", "/c", "cargo ndk --platform 26 -t arm64-v8a -t x86_64 -o \"$generatedJniPath\" build --locked --lib --package ghostnshell-ffi --release")
-    } else {
-        commandLine("cargo", "ndk", "--platform", "26", "-t", "arm64-v8a", "-t", "x86_64", "-o", generatedJniPath, "build", "--locked", "--lib", "--package", "ghostnshell-ffi", "--release")
-    }
+    // A successful build must always include the same runtime for both supported ABIs.
+    commandLine("cargo", "ndk", "--platform", "26", "-t", "arm64-v8a", "-t", "x86_64",
+        "-o", generatedJniPath, "build", "--locked", "--lib", "--package", "ghostnshell-ffi", "--release")
 }
 
 tasks.named("preBuild").configure {

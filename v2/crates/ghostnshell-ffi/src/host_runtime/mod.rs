@@ -67,6 +67,8 @@ impl Default for CustomPerfExtras {
 }
 
 pub struct HostRuntime {
+    // The high-water mark survives unnumbered ticks. Only the latest frame is recoverable.
+    last_step: Option<(u64, String)>,
     pub engine: SharedGhostEngine,
     pub data_dir: Option<PathBuf>,
     pub state_store_path: Option<PathBuf>,
@@ -339,6 +341,7 @@ impl HostRuntime {
         }
 
         let mut rt = Self {
+            last_step: None,
             engine,
             data_dir,
             state_store_path,
@@ -518,7 +521,7 @@ impl HostRuntime {
 
 // Parse once. Pure decisions never acquire the simulation lock or initialize a
 // world, so an overlay can ask for a plan while the host is waiting on I/O.
-fn route(request: Value, stateful: impl FnOnce(Value, &str, &Value) -> Value) -> Option<String> {
+fn route(request: Value, stateful: impl FnOnce(Value, &str, &Value) -> String) -> Option<String> {
     let Some(obj) = request.as_object() else {
         return Some(
             rpc_typed_err(Value::Null, RpcErrorCode::InvalidRequest, "Invalid Request").to_string(),
@@ -543,7 +546,7 @@ fn route(request: Value, stateful: impl FnOnce(Value, &str, &Value) -> Value) ->
     let response = match method {
         "runtime.info" => body::info(id),
         "runtime.plan" => body::decide(id, params),
-        _ => stateful(id, method, params),
+        _ => return Some(stateful(id, method, params)),
     };
     Some(response.to_string())
 }
@@ -583,11 +586,9 @@ pub fn dispatch_request<'a>(
             "ai.set_key" | "ai.set_api_key" => dispatch_set_key_unlocked(id, params, runtime),
             "mcp.client_call" => dispatch_mcp_client_call_unlocked(id, params, runtime),
             "onboarding.update" => dispatch_onboarding_update_unlocked(id, params, runtime),
-            _ => {
-                let mut guard = runtime.lock();
-                handle_method_mut(id, method, params, &mut guard)
-            }
+            _ => return session_reply(id, method, params, &mut runtime.lock()),
         }
+        .to_string()
     })
 }
 
@@ -601,10 +602,39 @@ pub(crate) fn dispatch_serial<'a>(
 ) -> Option<String> {
     match parse(raw) {
         Ok(request) => route(request, |id, method, params| {
-            handle_method_mut(id, method, params, world())
+            session_reply(id, method, params, world())
         }),
         Err(reply) => Some(reply),
     }
+}
+
+// The check, step and receipt belong to one session lock for stdio, JNI and C.
+// Keep exact serialized bytes including hooks. Re-parsing a float can round it differently.
+fn session_reply(id: Value, method: &str, params: &Value, rt: &mut HostRuntime) -> String {
+    if method == "bridge.recover_stage_tick" {
+        return match &rt.last_step {
+            Some((n, raw)) if params["stage_receipt"].as_u64() == Some(*n) && !raw.is_empty() => {
+                rpc_ok(id, json!(raw))
+            }
+            _ => rpc_err(id, -32004, "Stage reply unavailable"),
+        }
+        .to_string();
+    }
+    if method == "engine.tick" {
+        if let Some(receipt) = params.get("stage_receipt") {
+            let Some(n) = receipt.as_u64() else {
+                return rpc_typed_err(id, RpcErrorCode::InvalidParams, "Invalid stage ticket")
+                    .to_string();
+            };
+            if rt.last_step.as_ref().is_some_and(|(prev, _)| n <= *prev) {
+                return rpc_err(id, -32009, "Stage ticket already consumed").to_string();
+            }
+            let reply = handle_method_mut(id, method, params, rt).to_string();
+            rt.last_step = Some((n, reply.clone()));
+            return reply;
+        }
+    }
+    handle_method_mut(id, method, params, rt).to_string()
 }
 
 pub fn handle_method_mut(id: Value, method: &str, params: &Value, rt: &mut HostRuntime) -> Value {

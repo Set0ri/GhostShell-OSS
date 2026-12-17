@@ -5,7 +5,10 @@
   "main": "main.js",
   "scripts": {
     "prepare": "node scripts/build_mascot_vectors.cjs",
-    "prestart": "cargo build --manifest-path ../v2/Cargo.toml --release --locked --bin host_bridge",
+    "prestart": "npm run build:runtime",
+    "pretest": "npm run build:runtime",
+    "start:built": "electron .",
+    "build:runtime": "cargo build --manifest-path ../v2/Cargo.toml --release --locked --bin host_bridge",
     "start": "electron .",
     "shell": "node shell.js",
     "test": "node tests/run_all.js",

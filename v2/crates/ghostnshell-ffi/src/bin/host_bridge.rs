@@ -1022,9 +1022,6 @@ fn main() {
         let stdin = std::io::stdin();
         let stdout_writer = Arc::new(Mutex::new(std::io::stdout()));
         let mut active_workers: Vec<std::thread::JoinHandle<()>> = Vec::new();
-        // One desktop stage can advance at a time. Keep its serialized reply
-        // on this stdio connection only, including already-drained hooks.
-        let mut last_step: Option<(u64, String)> = None;
         for line in stdin.lock().lines() {
             let Ok(line) = line else {
                 break;
@@ -1045,44 +1042,12 @@ fn main() {
                 continue;
             };
             let method = request.get("method").and_then(Value::as_str).unwrap_or("");
-            let ticket = request["params"]["stage_receipt"].as_u64();
-            // Reject repeated or reordered tickets without consuming hooks twice.
-            // Callers can still retrieve the original bytes with recover_stage_tick.
-            if method == "engine.tick"
-                && ticket
-                    .zip(last_step.as_ref())
-                    .is_some_and(|(next, (previous, _))| next <= *previous)
-            {
-                let error = json!({"jsonrpc":"2.0", "id":request["id"],
-                    "error":{"code":-32009, "message":"Stage ticket already consumed"}});
-                let mut out = stdout_writer.lock();
-                let _ = writeln!(out, "{}", error);
-                let _ = out.flush();
-                continue;
-            }
-            if method == "bridge.recover_stage_tick" {
-                // No dispatch on this path. A miss must never re-execute the tick.
-                // Keep the original number spellings. A second parse in Rust
-                // can round an f64 differently from the renderer's JSON parser.
-                let reply = match &last_step {
-                    Some((saved, raw)) if Some(*saved) == ticket => json!({
-                        "jsonrpc": "2.0", "id": request["id"], "result": raw
-                    }),
-                    _ => json!({
-                        "jsonrpc": "2.0", "id": request["id"],
-                        "error": {"code": -32004, "message": "Stage reply unavailable"}
-                    }),
-                };
-                let mut out = stdout_writer.lock();
-                let _ = writeln!(out, "{}", reply);
-                let _ = out.flush();
-                continue;
-            }
             let should_offload = matches!(
                 method,
                 "talk_bar.send"
                     | "ai.chat"
                     | "ai.vision_ooda"
+                    | "ai.body_observation"
                     | "budget.execute_query"
                     | "budget.query_provider_usage"
                     | "ai.sync_provider_usage"
@@ -1093,7 +1058,6 @@ fn main() {
                     | "mcp.client_call"
                     | "onboarding.update"
             );
-            let is_tick = method == "engine.tick";
             if should_offload {
                 let rt_bg = Arc::clone(&runtime);
                 let out_bg = Arc::clone(&stdout_writer);
@@ -1108,9 +1072,6 @@ fn main() {
                 let mut out = stdout_writer.lock();
                 let _ = writeln!(out, "{}", resp);
                 let _ = out.flush();
-                if is_tick {
-                    last_step = ticket.map(|id| (id, resp));
-                }
             }
         }
         for handle in active_workers {
