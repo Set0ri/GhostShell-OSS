@@ -21,7 +21,7 @@ jobs:
           xcodebuild -version
           command -v xcodegen || brew install xcodegen
           xcodegen generate --spec ios/project.yml
-          xcodebuild -quiet build-for-testing -project ios/GhostShell.xcodeproj -scheme GhostShell -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Tour" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
+          xcodebuild -quiet build-for-testing -project ios/GhostShell.xcodeproj -scheme GhostShell -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Tour" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) GHOSTSHELL_WIDGET_TOUR'
       - name: Start iOS 27.2
         timeout-minutes: 14
         run: python3 ios/Recording/film.py boot

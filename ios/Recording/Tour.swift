@@ -176,10 +176,7 @@ final class Tour: XCTestCase {
     }
 
     func testWallpaperOnHomeScreen() throws {
-        #if targetEnvironment(simulator)
-        guard ProcessInfo.processInfo.environment["GHOSTSHELL_WIDGET_TOUR"] == "1" else {
-            throw XCTSkip("Requires the disposable recording simulator.")
-        }
+        #if targetEnvironment(simulator) && GHOSTSHELL_WIDGET_TOUR
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCUIDevice.shared.press(.home)
         pause(2.5)
