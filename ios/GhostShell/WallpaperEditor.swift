@@ -13,6 +13,7 @@ struct WallpaperEditor: View {
     @State private var reference: CGImage?
     @State private var guideItem: PhotosPickerItem?
     @State private var guideError = false
+    @State private var suggested = false
     @State private var origin: CGPoint?
     @Environment(\.dismiss) private var dismiss
 
@@ -76,10 +77,15 @@ struct WallpaperEditor: View {
         }
     }
 
+    private var instruction: String {
+        if suggested { return "Check the suggested position. Drag or use the arrows to fine-tune." }
+        return reference == nil ? "Drag the frame over the spot where your widget sits." : "Cover the widget in your guide with the frame."
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 10) {
-                Text(reference == nil ? "Drag the frame over the spot where your widget sits." : "Cover the widget in your guide with the frame.")
+                Text(instruction)
                     .multilineTextAlignment(.center).font(.subheadline).foregroundStyle(.secondary)
                 canvas
                 HStack(spacing: 7) {
@@ -98,13 +104,13 @@ struct WallpaperEditor: View {
                     }
                 }
                 if reference == nil {
-                    PhotosPicker(selection: $guideItem, matching: .screenshots) {
+                    PhotosPicker(selection: $guideItem, matching: .images, preferredItemEncoding: .current) {
                         Label("Add placement guide", systemImage: "square.on.square")
                     }
                     Text("Optional · Choose a second screenshot with the widget in place. Only the original supplies the wallpaper.")
                         .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 } else {
-                    Button("Hide placement guide") { reference = nil; guideItem = nil }
+                    Button("Hide placement guide") { reference = nil; guideItem = nil; suggested = false }
                 }
             }
             .padding(.horizontal, 18).padding(.bottom, 8)
@@ -119,8 +125,21 @@ struct WallpaperEditor: View {
                 guard let guideItem else { return }
                 let image = await readWallpaper(guideItem)
                 guard !Task.isCancelled else { return }
-                if let image, image.width == source.width, image.height == source.height { reference = image }
-                else { guideError = true; self.guideItem = nil }
+                guard let image, image.width == source.width, image.height == source.height else {
+                    guideError = true
+                    self.guideItem = nil
+                    return
+                }
+                let original = source, footprint = crop.size, before = area
+                let center = await Task.detached(priority: .userInitiated) {
+                    WallpaperMatch.locate(source: original, guide: image, footprint: footprint)
+                }.value
+                guard !Task.isCancelled else { return }
+                reference = image
+                if let center, before == area {
+                    move(x: center.x * pixels.width, y: center.y * pixels.height)
+                    suggested = true
+                }
             }
             .alert("Choose a screenshot with the same dimensions", isPresented: $guideError) { Button("OK") {} }
         }

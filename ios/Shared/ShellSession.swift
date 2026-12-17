@@ -37,14 +37,20 @@ struct ShellSession: ActivityAttributes {
 struct DeployShell: LiveActivityIntent {
     static var title: LocalizedStringResource = "Deploy shell"
     static var description = IntentDescription("Deploy the last selected companion to the Dynamic Island and Lock Screen.")
+    @Parameter(title: "Widget position") var position: String?
+    init() {}
+    init(_ slot: HomePosition) { self.position = slot.id }
+
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let prefs = UserDefaults.standard
         guard prefs.object(forKey: "live") == nil || prefs.bool(forKey: "live"), ActivityAuthorizationInfo().areActivitiesEnabled else {
             return .result(dialog: "Enable Live Activities in GhostShell and iOS Settings first.")
         }
         if ShellSession.current == nil {
-            let id = prefs.string(forKey: "shell") ?? "ghostshell"
-            try ShellSession.start(ids: [id], names: prefs.string(forKey: "shellName") ?? "GhostShell")
+            let widget = position.flatMap { HomePosition(rawValue: $0) }.map { HomeStore(position: $0).companion }
+            let id = widget?.id ?? prefs.string(forKey: "shell") ?? "ghostshell"
+            let name = widget?.name ?? prefs.string(forKey: "shellName") ?? "GhostShell"
+            try ShellSession.start(ids: [id], names: name)
         }
         prefs.removeObject(forKey: "pendingRecall")
         prefs.set(true, forKey: "refreshLive")

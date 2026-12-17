@@ -72,7 +72,7 @@ final class Tour: XCTestCase {
         let option = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Home Screen widget'")).firstMatch
         if option.exists { option.tap() } else { tap("deploy.widget") }
         XCTAssertTrue(item("home.save").waitForExistence(timeout: 6))
-        app.buttons["Large"].firstMatch.tap()
+        app.segmentedControls.buttons["Large"].firstMatch.tap()
         pause()
         tap("home.preview.tools")
         tap("home.preview.play", 1.3)
@@ -123,6 +123,41 @@ final class Tour: XCTestCase {
         tap("deploy.options")
         if option.exists { option.tap() } else { tap("deploy.widget") }
         XCTAssertTrue(app.buttons["Clear wallpaper"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testWidgetOnHomeScreen() throws {
+        #if targetEnvironment(simulator)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.press(.home)
+        pause(2)
+        let icon = home.icons["GhostShell"].firstMatch
+        if !icon.exists || !icon.isHittable { home.swipeLeft(); pause(1.3) }
+        guard icon.exists, icon.isHittable else { throw XCTSkip("No visible GhostShell icon on the simulator Home Screen.") }
+        icon.press(forDuration: 1.1)
+        pause(1.2)
+        let medium = home.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'medium' AND label CONTAINS[c] 'widget'")).firstMatch
+        guard medium.waitForExistence(timeout: 3), medium.isHittable else {
+            throw XCTSkip("SpringBoard did not offer a medium widget shortcut.")
+        }
+        medium.tap()
+        pause(2)
+        let done = home.buttons["Done"].firstMatch
+        if done.exists && done.isHittable { done.tap(); pause() }
+        let tools = home.buttons["Show tools"].firstMatch
+        XCTAssertTrue(tools.waitForExistence(timeout: 10), "Widget failed to display its tray button")
+        tools.tap()
+        let play = home.buttons["Play"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 6))
+        play.tap()
+        pause(2)
+        let chat = home.descendants(matching: .any).matching(identifier: "Chat").firstMatch
+        XCTAssertTrue(chat.waitForExistence(timeout: 5))
+        chat.tap()
+        XCTAssertTrue(item("chatShell").waitForExistence(timeout: 8))
+        XCTAssertEqual(item("chatShell").label, "GhostShell")
+        #else
+        throw XCTSkip("The widget placement tour uses a disposable simulator.")
+        #endif
     }
 
     func testGallery() {

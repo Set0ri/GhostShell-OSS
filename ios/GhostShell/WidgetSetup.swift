@@ -12,10 +12,15 @@ struct WidgetSetup: View {
     @State private var editor = false
     @State private var area = WallpaperPlacement()
     @State private var patch: UIImage?
-    @State private var edited = false
+    private struct BackgroundDraft {
+        let area: WallpaperPlacement
+        let image: UIImage?
+    }
+    @State private var changes: [HomePosition: [HomeSize: BackgroundDraft]] = [:]
+    @State private var preferences: [HomePosition: HomeCompanion] = [:]
     @State private var message = ""
     @State private var saved = false
-    @State private var loading = false
+    @State private var initialized = false
     @State private var loadingPhoto = false
 
     private var store: HomeStore { HomeStore(position: position) }
@@ -24,17 +29,27 @@ struct WidgetSetup: View {
     private var dimensions: CGSize { measured ?? size.estimate(on: screen) }
 
     private func load() {
-        companion = store.companion
+        companion = preferences[position] ?? store.companion
         if let shell { companion.select(shell.id, shell.name) }
         companion.tools = false
         loadImage()
     }
 
     private func loadImage() {
-        patch = store.image(size)
-        area = store.placement(size)
+        if let draft = changes[position]?[size] {
+            patch = draft.image
+            area = draft.area
+        } else {
+            patch = store.image(size)
+            area = store.placement(size)
+        }
         if measured != nil { area.zoom = 1 }
-        edited = false
+    }
+
+    private func update(_ background: UIImage?) {
+        patch = background
+        changes[position, default: [:]][size] = BackgroundDraft(area: area, image: background)
+        preferences[position] = companion
     }
 
     private func save() {
@@ -43,12 +58,26 @@ struct WidgetSetup: View {
             return
         }
         do {
-            if edited { try store.setCrop(patch?.cgImage, area: area, size: size) }
-            var value = companion
-            value.tools = false
-            store.save(value)
+            for (slot, drafts) in changes {
+                for (family, draft) in drafts {
+                    try HomeStore(position: slot).setCrop(draft.image?.cgImage, area: draft.area, size: family)
+                }
+            }
+            preferences[position] = companion
+            for (slot, draft) in preferences {
+                var value = draft
+                value.tools = false
+                HomeStore(position: slot).save(value)
+            }
             saved = true
         } catch { message = "Couldn’t save the crop. Choose a screenshot and try again." }
+    }
+
+    private var installation: String {
+        if #available(iOS 17, *) {
+            return "Add the " + size.id + " GhostShell widget to your Home Screen. Hold it and choose Edit Widget → Position " + String(position.number) + "."
+        }
+        return "Hold an empty spot on the Home Screen, tap + and add the " + size.id + " GhostShell widget."
     }
 
     private var preview: some View {
@@ -80,8 +109,7 @@ struct WidgetSetup: View {
                 }
                 if patch != nil {
                     Button {
-                        patch = nil
-                        edited = true
+                        update(nil)
                     } label: { Image(systemName: "xmark.circle.fill").frame(width: 38, height: 38) }
                     .accessibilityLabel("Clear wallpaper")
                 }
@@ -132,7 +160,7 @@ struct WidgetSetup: View {
                     }.pickerStyle(.segmented)
                     preview
                     options
-                    Text("Your shell changes pose as iOS refreshes the widget. Open its tools to play between updates.")
+                    Text("Your shell changes pose when iOS refreshes the widget. Use the standard Home Screen style to show your wallpaper crop.")
                         .font(.footnote).foregroundStyle(.secondary)
                     DisclosureGroup("How to add a widget") {
                         Text("Home Screen · Touch and hold an empty spot. Choose Edit → Add Widget or +, then search for GhostShell. Hold the widget and choose Edit Widget to select a saved position.\n\nLock Screen · Hold the Lock Screen, tap Customize, then Add Widgets and select GhostShell.")
@@ -148,9 +176,14 @@ struct WidgetSetup: View {
                     Button("Save") { save() }.disabled(loadingPhoto).accessibilityIdentifier("home.save")
                 }
             }
-            .onAppear { if !loading { loading = true; load() } }
+            .onAppear { if !initialized { initialized = true; load() } }
             .onChange(of: position) { _ in load() }
             .onChange(of: size) { _ in loadImage() }
+            .onChange(of: companion) { value in
+                if changes[position] != nil || value.directChat != store.companion.directChat || value.roaming != store.companion.roaming {
+                    preferences[position] = value
+                }
+            }
             .task(id: photo) {
                 guard let photo else { return }
                 loadingPhoto = true
@@ -173,8 +206,7 @@ struct WidgetSetup: View {
                         let frame = updated.pixelRect(in: pixels, screen: screen, widget: dimensions)
                         if let crop = wallpaper.cropping(to: frame) {
                             area = updated
-                            patch = UIImage(cgImage: crop)
-                            edited = true
+                            update(UIImage(cgImage: crop))
                         }
                     }, area: area)
                 }
@@ -185,7 +217,7 @@ struct WidgetSetup: View {
             .alert("Widget saved", isPresented: $saved) {
                 Button("Done") { dismiss() }.accessibilityIdentifier("home.done")
             } message: {
-                Text("On your Home Screen, hold an empty spot and add GhostShell in \(size.id) size. Hold the widget and choose Edit Widget → Position \(position.number).")
+                Text(installation)
             }
         }
     }

@@ -85,12 +85,14 @@ struct HomeSurface: View {
     }
 
     private func scene(_ bounds: CGSize) -> some View {
+        let top: CGFloat = size == .large && shell.tools && preview == nil ? 54 : 0
         let room = CGSize(width: bounds.width - (wide && shell.tools ? 112 : 0),
-                          height: bounds.height - (shell.tools && !wide ? 56 : 0))
+                          height: bounds.height - top - (shell.tools && !wide ? 56 : 0))
         let side = max(1, min(size == .large ? 124 : 88, min(room.width, room.height) - 12))
         let margin = side * 0.5 + 6
-        let point = CGPoint(x: margin + max(0, room.width - 2 * margin) * shell.spot.x,
-                            y: margin + max(0, room.height - 2 * margin) * shell.spot.y)
+        let y = margin + max(0, room.height - 2 * margin) * shell.spot.y
+        let inset = !shell.tools && y + margin > room.height - 54 ? CGFloat(50) : 0
+        let point = CGPoint(x: margin + max(0, room.width - 2 * margin - inset) * shell.spot.x, y: y + top)
         return portrait().frame(width: side, height: side)
             .position(point)
             .animation(reduced ? nil : .easeInOut(duration: 0.75), value: point)
@@ -154,7 +156,17 @@ struct HomeSurface: View {
                 } else {
                     scene(proxy.size).accessibilityElement(children: .ignore).accessibilityLabel("Chat with " + shell.name)
                 }
-                if #available(iOS 17, *) { tray }
+                if #available(iOS 17, *) {
+                    tray
+                    if size == .large && shell.tools && preview == nil {
+                        HStack(spacing: 7) {
+                            Button(intent: DeployShell(position)) { icon("Deploy", .mint) }
+                                .accessibilityLabel("Deploy to Lock Screen")
+                            Button(intent: RecallShells()) { icon("Recall", .pink) }
+                                .accessibilityLabel("Recall Live Activity")
+                        }.padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    }
+                }
             }
             .buttonStyle(.plain)
         }

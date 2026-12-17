@@ -3,6 +3,20 @@ import CoreGraphics
 
 @main
 struct TestWidgetPlacement {
+    static func fixture(_ boxes: [CGRect]) -> CGImage {
+        let ctx = CGContext(data: nil, width: 1200, height: 2400, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        ctx.setFillColor(red: 0.1, green: 0.2, blue: 0.4, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: 1200, height: 2400))
+        ctx.setFillColor(red: 0.8, green: 0.9, blue: 1, alpha: 1)
+        for rect in boxes {
+            let frame = CGRect(x: rect.minX, y: 2400 - rect.maxY, width: rect.width, height: rect.height)
+            ctx.addPath(CGPath(roundedRect: frame, cornerWidth: 42, cornerHeight: 42, transform: nil))
+            ctx.fillPath()
+        }
+        return ctx.makeImage()!
+    }
+
     static func main() throws {
         for screen in [CGSize(width: 402, height: 874), CGSize(width: 390, height: 844), CGSize(width: 1024, height: 768)] {
             for size in HomeSize.allCases {
@@ -22,6 +36,19 @@ struct TestWidgetPlacement {
         let known = WallpaperPlacement(x: 0.25, y: 0.25).rect(in: CGSize(width: 1200, height: 2400),
             screen: CGSize(width: 400, height: 800), widget: CGSize(width: 160, height: 160))
         precondition(known == CGRect(x: 60, y: 360, width: 480, height: 480))
+        let clean = fixture([])
+        let box = CGRect(x: 630, y: 1410, width: 480, height: 480)
+        let noise = CGRect(x: 100, y: 60, width: 95, height: 33)
+        let guide = fixture([box, noise])
+        let matched = WallpaperMatch.locate(source: clean, guide: guide, footprint: box.size)!
+        precondition(abs(matched.x * 1200 - box.midX) < 3 && abs(matched.y * 2400 - box.midY) < 3)
+        precondition(WallpaperMatch.locate(source: clean, guide: clean, footprint: box.size) == nil)
+        precondition(WallpaperMatch.locate(source: clean, guide: fixture([box, known]), footprint: box.size) == nil)
+        let moved = WallpaperPlacement(x: matched.x, y: matched.y)
+        let pixels = CGSize(width: 1200, height: 2400)
+        let one = moved.pixelRect(in: pixels, screen: pixels, widget: box.size)
+        let two = WallpaperPlacement(x: moved.x + 1 / pixels.width, y: moved.y).pixelRect(in: pixels, screen: pixels, widget: box.size)
+        precondition(one.offsetBy(dx: 1, dy: 0) == two)
         var state = HomeCompanion()
         precondition(state.entry(after: 1).spot.pose == "walk")
         state.tools = true
@@ -36,6 +63,6 @@ struct TestWidgetPlacement {
         let data = try JSONEncoder().encode(state)
         let loaded = try JSONDecoder().decode(HomeCompanion.self, from: data)
         precondition(state == loaded)
-        print("Wallpaper geometry, placement scaling, route and rest checks passed.")
+        print("Wallpaper geometry, guide detection, ambiguous matches, pixel nudging, route and rest checks passed.")
     }
 }
