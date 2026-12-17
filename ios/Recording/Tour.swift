@@ -107,6 +107,9 @@ final class Tour: XCTestCase {
             throw XCTSkip("No accessible Photos picker cell on this simulator.")
         }
         photo.tap()
+        pause()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Done' OR label == 'Select' OR label == 'Open'")).firstMatch
+        if confirm.waitForExistence(timeout: 3), confirm.isHittable { confirm.tap() }
         let frame = item("wallpaper.frame")
         XCTAssertTrue(frame.waitForExistence(timeout: 9))
         let from = frame.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.32))

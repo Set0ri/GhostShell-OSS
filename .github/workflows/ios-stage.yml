@@ -25,14 +25,14 @@ jobs:
       - name: Start iOS 27.2
         timeout-minutes: 14
         run: python3 ios/Recording/film.py boot
-      - name: Exercise deployment and record iPhone 18 Pro
+      - name: Exercise the Home Screen widget on iPhone 18 Pro
         timeout-minutes: 19
-        run: python3 ios/Recording/film.py
+        run: python3 ios/Recording/film.py --widgets
       - name: Encrypt recording
-        if: always() && hashFiles('takes/host.txt') != ''
-        run: tar -cf - takes | openssl smime -encrypt -binary -aes256 -outform DER -out tour.p7m ios/Recording/recipient.pem
+        if: always() && !cancelled()
+        run: test -d takes && tar -cf - takes | openssl smime -encrypt -binary -aes256 -outform DER -out tour.p7m ios/Recording/recipient.pem
       - uses: actions/upload-artifact@v4
-        if: always() && hashFiles('tour.p7m') != ''
+        if: always() && !cancelled()
         with:
           name: tour-footage
           path: tour.p7m

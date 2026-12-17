@@ -37,7 +37,7 @@ struct TestWidgetPlacement {
             screen: CGSize(width: 400, height: 800), widget: CGSize(width: 160, height: 160))
         precondition(known == CGRect(x: 60, y: 360, width: 480, height: 480))
         let clean = fixture([])
-        let box = CGRect(x: 630, y: 1410, width: 480, height: 480)
+        let box = CGRect(x: 631, y: 1413, width: 480, height: 480)
         let noise = CGRect(x: 100, y: 60, width: 95, height: 33)
         let guide = fixture([box, noise])
         let matched = WallpaperMatch.locate(source: clean, guide: guide, footprint: box.size)!
@@ -48,7 +48,15 @@ struct TestWidgetPlacement {
         let pixels = CGSize(width: 1200, height: 2400)
         let one = moved.pixelRect(in: pixels, screen: pixels, widget: box.size)
         let two = WallpaperPlacement(x: moved.x + 1 / pixels.width, y: moved.y).pixelRect(in: pixels, screen: pixels, widget: box.size)
+        precondition(one == box)
         precondition(one.offsetBy(dx: 1, dy: 0) == two)
+        for rect in [CGRect(x: 56, y: 283, width: 1061, height: 491),
+                     CGRect(x: 61, y: 911, width: 1061, height: 1095),
+                     CGRect(x: 603, y: 355, width: 501, height: 501)] {
+            let point = WallpaperMatch.locate(source: clean, guide: fixture([rect, noise]), footprint: rect.size)!
+            let found = WallpaperPlacement(x: point.x, y: point.y).pixelRect(in: pixels, screen: pixels, widget: rect.size)
+            precondition(found == rect)
+        }
         var state = HomeCompanion()
         precondition(state.entry(after: 1).spot.pose == "walk")
         state.tools = true

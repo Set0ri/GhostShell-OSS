@@ -8,7 +8,10 @@ struct WidgetSetup: View {
     @State private var size: HomeSize = .medium
     @State private var companion = HomeCompanion()
     @State private var wallpaper: CGImage?
-    @State private var photo: PhotosPickerItem?
+    @State private var photos = [PhotosPickerItem]()
+    @State private var guide: CGImage?
+    @State private var aligned = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var editor = false
     @State private var area = WallpaperPlacement()
     @State private var patch: UIImage?
@@ -29,6 +32,8 @@ struct WidgetSetup: View {
     private var dimensions: CGSize { measured ?? size.estimate(on: screen) }
 
     private func load() {
+        wallpaper = nil
+        guide = nil
         companion = preferences[position] ?? store.companion
         if let shell { companion.select(shell.id, shell.name) }
         companion.tools = false
@@ -36,6 +41,7 @@ struct WidgetSetup: View {
     }
 
     private func loadImage() {
+        aligned = false
         if let draft = changes[position]?[size] {
             patch = draft.image
             area = draft.area
@@ -50,6 +56,57 @@ struct WidgetSetup: View {
         patch = background
         changes[position, default: [:]][size] = BackgroundDraft(area: area, image: background)
         preferences[position] = companion
+    }
+
+    private func apply(_ selection: WallpaperPlacement) {
+        guard let wallpaper else { return }
+        let pixels = CGSize(width: wallpaper.width, height: wallpaper.height)
+        let frame = selection.pixelRect(in: pixels, screen: screen, widget: dimensions)
+        if let crop = wallpaper.cropping(to: frame) {
+            area = selection
+            update(UIImage(cgImage: crop))
+        }
+    }
+
+    private func match(_ items: [PhotosPickerItem]) async {
+        guard let first = items.first else { return }
+        loadingPhoto = true
+        defer {
+            if !Task.isCancelled {
+                loadingPhoto = false
+                photos = []
+            }
+        }
+        let firstImage = await readWallpaper(first)
+        guard !Task.isCancelled else { return }
+        guard let clean = firstImage,
+              abs((CGFloat(clean.width) / CGFloat(clean.height)) / (screen.width / screen.height) - 1) < 0.015 else {
+            message = "Use an uncropped screenshot from this device in the same orientation."
+            return
+        }
+        wallpaper = clean
+        aligned = false
+        guide = nil
+        guard items.count == 2 else { editor = true; return }
+        let secondImage = await readWallpaper(items[1])
+        guard !Task.isCancelled else { return }
+        guard let second = secondImage, second.width == clean.width, second.height == clean.height else {
+            message = "Both screenshots need the same dimensions. Choose another pair or tap Align."
+            return
+        }
+        guide = second
+        let pixels = CGSize(width: clean.width, height: clean.height)
+        let footprint = area.pixelRect(in: pixels, screen: screen, widget: dimensions).size
+        let center = await Task.detached(priority: .userInitiated) {
+            WallpaperMatch.locate(source: clean, guide: second, footprint: footprint)
+        }.value
+        guard !Task.isCancelled else { return }
+        guard let center else { editor = true; return }
+        let target = WallpaperPlacement(x: center.x, y: center.y, zoom: area.zoom)
+        withAnimation(reduced ? nil : .easeInOut(duration: 0.35)) {
+            apply(target)
+            aligned = true
+        }
     }
 
     private func save() {
@@ -98,8 +155,8 @@ struct WidgetSetup: View {
     private var backdrop: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                PhotosPicker(selection: $photo, matching: .images, preferredItemEncoding: .current) {
-                    Label(patch == nil ? "Match wallpaper" : "Choose screenshot", systemImage: "photo")
+                PhotosPicker(selection: $photos, maxSelectionCount: 2, selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current) {
+                    Label(patch == nil ? "Match wallpaper" : "Replace", systemImage: "photo")
                 }
                 .accessibilityIdentifier("home.photo")
                 Spacer()
@@ -109,15 +166,24 @@ struct WidgetSetup: View {
                 }
                 if patch != nil {
                     Button {
+                        aligned = false
                         update(nil)
                     } label: { Image(systemName: "xmark.circle.fill").frame(width: 38, height: 38) }
                     .accessibilityLabel("Clear wallpaper")
                 }
             }.font(.subheadline.bold()).frame(minHeight: 40)
-            Text("Pick a full screenshot with the widget area empty. Only its crop is saved. After moving the widget, realign it here.")
-                .font(.footnote).foregroundStyle(.secondary)
-            if measured == nil {
-                Text("For an exact frame size, add the widget to your Home Screen first.")
+            if aligned {
+                Label("Wallpaper matched", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.cobalt)
+                    .accessibilityIdentifier("home.matched")
+            } else if patch == nil {
+                Text("Choose two screenshots in order. First the empty space, then the widget in place. Choose just one to align by hand.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if measured == nil {
+                    Text("Add the widget first for an exact size.").font(.footnote).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Only the crop is saved. Match again if you move the widget.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -168,6 +234,7 @@ struct WidgetSetup: View {
                     }
                 }.padding(20)
             }
+            .disabled(loadingPhoto)
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Home Screen").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -184,31 +251,14 @@ struct WidgetSetup: View {
                     preferences[position] = value
                 }
             }
-            .task(id: photo) {
-                guard let photo else { return }
-                loadingPhoto = true
-                let image = await readWallpaper(photo)
-                guard !Task.isCancelled else { return }
-                loadingPhoto = false
-                self.photo = nil
-                guard let image, abs((CGFloat(image.width) / CGFloat(image.height)) / (screen.width / screen.height) - 1) < 0.015 else {
-                    message = "Use an uncropped screenshot from this device in the same orientation."
-                    return
-                }
-                wallpaper = image
-                editor = true
-            }
+            .task(id: photos) { await match(photos) }
             .fullScreenCover(isPresented: $editor) {
                 if let wallpaper {
-                    WallpaperEditor(source: wallpaper, widget: dimensions, screen: screen, shell: companion, measured: measured != nil,
-                                    commit: { updated in
-                        let pixels = CGSize(width: wallpaper.width, height: wallpaper.height)
-                        let frame = updated.pixelRect(in: pixels, screen: screen, widget: dimensions)
-                        if let crop = wallpaper.cropping(to: frame) {
-                            area = updated
-                            update(UIImage(cgImage: crop))
-                        }
-                    }, area: area)
+                    WallpaperEditor(source: wallpaper, widget: dimensions, screen: screen, shell: companion,
+                                    measured: measured != nil, commit: { updated in
+                        aligned = false
+                        apply(updated)
+                    }, area: area, initialGuide: guide)
                 }
             }
             .alert("Wallpaper", isPresented: Binding(get: { !message.isEmpty }, set: { if !$0 { message = "" } })) {

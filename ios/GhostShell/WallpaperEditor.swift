@@ -10,6 +10,7 @@ struct WallpaperEditor: View {
     let measured: Bool
     let commit: (WallpaperPlacement) -> Void
     @State var area: WallpaperPlacement
+    let initialGuide: CGImage?
     @State private var reference: CGImage?
     @State private var guideItem: PhotosPickerItem?
     @State private var guideError = false
@@ -121,6 +122,7 @@ struct WallpaperEditor: View {
                     Button("Use crop") { commit(area); dismiss() }.accessibilityIdentifier("wallpaper.use")
                 }
             }
+            .onAppear { reference = initialGuide }
             .task(id: guideItem) {
                 guard let guideItem else { return }
                 let image = await readWallpaper(guideItem)

@@ -62,6 +62,46 @@ enum WallpaperMatch {
         }
         let outside = Int32(w * h) - area
         guard best * 100 >= area * 65, best * 100 >= total * 75, (total - best) * 5 < outside else { return nil }
+        // Find the four edges at native resolution. Comparing narrow strips
+        // avoids decoding two full screenshots into extra RGBA buffers.
+        let sw = CGFloat(source.width), sh = CGFloat(source.height)
+        let estimate = CGRect(x: (match.x * sw - footprint.width / 2).rounded(),
+                              y: (match.y * sh - footprint.height / 2).rounded(),
+                              width: footprint.width, height: footprint.height)
+        let radius = Int(ceil(4 / scale))
+        func edge(_ vertical: Bool, _ far: Bool) -> CGFloat? {
+            let at = vertical ? (far ? estimate.maxX : estimate.minX) : (far ? estimate.maxY : estimate.minY)
+            let range = CGFloat(radius)
+            let strip = vertical
+                ? CGRect(x: at - range, y: estimate.minY + footprint.height * 0.2, width: 2 * range, height: footprint.height * 0.6)
+                : CGRect(x: estimate.minX + footprint.width * 0.2, y: at - range, width: footprint.width * 0.6, height: 2 * range)
+            guard CGRect(x: 0, y: 0, width: sw, height: sh).contains(strip.integral),
+                  let before = source.cropping(to: strip.integral), let after = guide.cropping(to: strip.integral),
+                  let left = samples(before, width: before.width, height: before.height),
+                  let right = samples(after, width: after.width, height: after.height) else { return nil }
+            let length = vertical ? before.height : before.width
+            var profile = [Int](repeating: 0, count: radius * 2)
+            for i in profile.indices {
+                for j in 0..<length {
+                    let k = 4 * (vertical ? j * before.width + i : i * before.width + j)
+                    let diff = abs(Int(left[k]) - Int(right[k])) + abs(Int(left[k+1]) - Int(right[k+1])) + abs(Int(left[k+2]) - Int(right[k+2]))
+                    profile[i] += min(diff, 180)
+                }
+            }
+            var strongest = 22 * length, result: CGFloat?
+            for i in 1..<profile.count {
+                let delta = (profile[i] - profile[i-1]) * (far ? -1 : 1)
+                if delta > strongest { strongest = delta; result = at + CGFloat(i - radius) }
+            }
+            return result
+        }
+        // Keep the measured widget extent. Don't snap to an unrelated edge.
+        if let left = edge(true, false), let right = edge(true, true), abs(right - left - footprint.width) <= 2 {
+            match.x = (left + right) / (2 * sw)
+        }
+        if let top = edge(false, false), let bottom = edge(false, true), abs(bottom - top - footprint.height) <= 2 {
+            match.y = (top + bottom) / (2 * sh)
+        }
         return match
     }
 }

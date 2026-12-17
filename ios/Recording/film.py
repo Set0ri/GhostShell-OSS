@@ -56,14 +56,21 @@ try:
         time.sleep(1)
     if job.poll() is not None:
         raise RuntimeError("Video writer exited before the tour")
-    with (out / 'timestamps.txt').open('w') as log:
-        result = sp.run(['xcodebuild', 'test-without-building', '-xctestrun', str(tr), '-destination',
-                         'platform=iOS Simulator,id=' + device, '-parallel-testing-enabled', 'NO', '-enableCodeCoverage', 'NO'],
-                        stdout=log, stderr=sp.STDOUT, timeout=860, start_new_session=True)
-    for line in (out / 'timestamps.txt').read_text().splitlines():
-        if 'Test Case ' in line or 'error:' in line or 'Executed ' in line:
-            print(line[:300], flush=True)
-    result.check_returncode()
+    selection = []
+    if "--widgets" in sys.argv:
+        selection = ["-only-testing:Tour/Tour/" + case for case in (
+            "testHomeWidget", "testWallpaper", "testWidgetOnHomeScreen")]
+    try:
+        with (out / 'timestamps.txt').open('w') as log:
+            result = sp.run(['xcodebuild', 'test-without-building', '-xctestrun', str(tr), '-destination',
+                             'platform=iOS Simulator,id=' + device, '-parallel-testing-enabled', 'NO',
+                             '-enableCodeCoverage', 'NO', *selection],
+                            stdout=log, stderr=sp.STDOUT, timeout=860, start_new_session=True)
+        result.check_returncode()
+    finally:
+        for line in (out / 'timestamps.txt').read_text().splitlines():
+            if 'Test Case ' in line or 'error:' in line or 'Executed ' in line or 'skipped:' in line:
+                print(line[:300], flush=True)
 finally:
     if job.poll() is None:
         job.send_signal(signal.SIGINT)
