@@ -44,6 +44,7 @@ internal class ScreenExplorer(private val engine: Long) {
     fun stop() {
         for (id in trips.keys) route(id, true, emptyList())
         trips.clear()
+        policy?.prune(emptySet())
         climbId = null
     }
 
@@ -53,7 +54,7 @@ internal class ScreenExplorer(private val engine: Long) {
         val w = view.width
         val h = view.height
         if (reduced || w <= 0 || h <= 0) {
-            if (trips.isNotEmpty()) stop()
+            stop()
             return
         }
         val current = view.currentSnapshots()
@@ -67,7 +68,7 @@ internal class ScreenExplorer(private val engine: Long) {
         val prefs = FirstWeek.preferences(view.context)
         if (!initialized) {
             initialized = true
-            if (prefs.getBoolean("physical_engine", true)) policy = BodyPolicy.load(view.context)
+            if (prefs.getBoolean("physical_engine", true)) policy = BodyPolicy(engine)
         }
         val body = policy
         body?.prune(current.map { it.companionId }.toSet())
@@ -130,8 +131,6 @@ internal class ScreenExplorer(private val engine: Long) {
                         trips.isEmpty(), peer != null, hint?.takeIf { it.first == id && it.third > now }?.second
                             ?: if (explore == "Adventurous") "perch" else null) else null
                     if (choice != null) {
-                        actor.ready[choice.family] = now + choice.cooldown
-                        actor.recent = (listOf(choice.sequence) + actor.recent).take(3)
                         if (choice.family == "social" && peer != null) {
                             val other = peer.companionId
                             val partnerShell = view.companionMetaFor(other)?.str("shell_id").orEmpty()
@@ -144,6 +143,7 @@ internal class ScreenExplorer(private val engine: Long) {
                             partner.pending = emptyList()
                             socialAfter = now + if (social == "Frequent") 25000 else 55000
                         }
+                        actor.memory = choice.memory
                         if (choice.family != "perch") actor.pending = choice.sequence
                     }
                     val action = actor.pending.firstOrNull()

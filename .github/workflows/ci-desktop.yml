@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, master, "release/**"]
     paths:
+      - "shared/behavior/**"
       - "desktop_electron/**"
       - "shared/shelldex.cjs"
       - "packs/registry.json"
@@ -19,6 +20,7 @@ on:
   pull_request:
     branches: [main, master]
     paths:
+      - "shared/behavior/**"
       - "desktop_electron/**"
       - "shared/shelldex.cjs"
       - "packs/registry.json"
@@ -61,10 +63,6 @@ jobs:
         working-directory: desktop_electron
         run: npm ci --no-audit
 
-      - name: Run Desktop 1.0 Automated Parity & Contract Suites
-        working-directory: desktop_electron
-        run: npm test
-
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
@@ -75,6 +73,10 @@ jobs:
 
       - name: Build Rust Host Bridge
         run: python scripts/oss/cargo_reproducible.py --manifest-path v2/Cargo.toml --build-release-bin host_bridge --verify-binaries v2/target/release
+
+      - name: Run Desktop 1.0 Automated Parity & Contract Suites
+        working-directory: desktop_electron
+        run: npm test
 
       - name: Install Dependencies (Desktop 2.0)
         working-directory: v2/apps/desktop

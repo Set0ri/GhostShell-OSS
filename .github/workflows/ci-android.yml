@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, master, "release/**"]
     paths:
+      - "shared/behavior/**"
       - "app/**"
       - "shared/android/**"
       - "desktop_electron/renderer/assets/shelldex/still-worlds/*.webp"
@@ -17,6 +18,7 @@ on:
   pull_request:
     branches: [main, master]
     paths:
+      - "shared/behavior/**"
       - "app/**"
       - "shared/android/**"
       - "desktop_electron/renderer/assets/shelldex/still-worlds/*.webp"
@@ -65,7 +67,11 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
 
+      - name: Build host library for JNI contract tests
+        run: cargo build --manifest-path v2/Cargo.toml --locked --lib -p ghostnshell-ffi
       - name: Test, Lint and Assemble Android 2.0
+        env:
+          GHOSTSHELL_TEST_JNI: ${{ github.workspace }}/v2/target/debug/libghostnshell_ffi.so
         working-directory: v2/apps/android
         run: |
           chmod +x gradlew

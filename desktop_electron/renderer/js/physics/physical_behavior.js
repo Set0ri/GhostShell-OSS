@@ -46,36 +46,9 @@ const PhysicalBehavior = (() => {
     return { roles, files, form, motion, has: (id) => roles.has(id) };
   }
 
-  function assess(spec, rep, ctx) {
-    const weights = spec.profiles[ctx.profile] || spec.profiles.balanced;
-    const rows = spec.families.map((f, i) => {
-      const variants = f.variants
-        .concat(rep.motion?.sequences?.[f.id] || [])
-        .filter((seq) => seq.every((role) => rep.has(role)));
-      const remaining = Math.max(0, (ctx.ready[f.id] || 0) - ctx.now);
-      const reason = !weights[i]
-        ? 'still'
-        : remaining
-          ? 'cooldown'
-          : !variants.length
-            ? 'missing artwork'
-            : ctx.blocked[f.id] || '';
-      const utility = f.weight * weights[i] * (ctx.bias[f.id] ?? 1);
-      const weight = reason ? 0 : Math.pow(utility, 1 / spec.temperature);
-      return { f, variants, weight, reason, remaining };
-    });
-    const total = rows.reduce((sum, row) => sum + row.weight, 0);
-    for (const r of rows) r.probability = total ? r.weight / total : 0;
-    return rows;
-  }
-  function sample(rows, rng) {
-    let draw = rng();
-    for (const row of rows) if ((draw -= row.probability) < 0) return row;
-    return rows.filter((row) => row.weight).pop();
-  }
-
   class Director {
-    constructor(app, spec, rng = Math.random) {
+    constructor(app, spec, rng = Math.random, planner = globalThis.window?.ghostShellApi?.physicalPlan) {
+      this.planner = planner;
       this.app = app;
       this.spec = spec;
       this.rng = rng;
@@ -119,6 +92,9 @@ const PhysicalBehavior = (() => {
       }
       for (const c of this.manager.companions.values()) {
         this.attach(c);
+        const actor = this.actors.get(c);
+        if (!actor) continue;
+        actor.pending = null;
         if (!this.enabled || this.settings.physical_behavior === 'still') {
           this.cancel(c, 'settings');
           if (
@@ -160,6 +136,7 @@ const PhysicalBehavior = (() => {
     cancel(c, reason) {
       const a = this.actors.get(c);
       if (!a) return;
+      a.pending = null;
       if (a.party) this.release(a.party, reason);
       if (a.plan) {
         a.interrupted = reason;
@@ -255,6 +232,7 @@ const PhysicalBehavior = (() => {
           this.attach(c);
           continue;
         }
+        if (a.pending && !this.available(c)) this.cancel(c, 'input');
         const plan = a.plan;
         if (!plan) continue;
         if (plan.shell && (plan.shell !== c.shell || plan.form !== this.form(c))) {
@@ -357,7 +335,7 @@ const PhysicalBehavior = (() => {
             a &&
             !q.wardrobe?.off &&
             (q.currentActionAutonomous || q.state === 'idle') &&
-            !a.plan?.queue?.length &&
+            !a.pending && !a.plan?.queue?.length &&
             this.available(o) &&
             (a.ready.social || 0) <= this.now &&
             (rep.has('wave') || rep.has('cheer') || rep.has('sit')) &&
@@ -593,7 +571,7 @@ const PhysicalBehavior = (() => {
     decide(c) {
       const a = this.actors.get(c),
         p = c.physics;
-      if (!this.available(c)) {
+      if (a.pending || !this.available(c)) {
         p.behaviorCountdown = 600;
         return true;
       }
@@ -626,77 +604,70 @@ const PhysicalBehavior = (() => {
       const routes = this.routes(p, rep),
         peers = this.peers(c),
         pointer = this.app._lastPointerPos;
-      const quiet = this.typing || this.focused || p.isZenMode;
+      const quiet = Boolean(this.typing || this.focused || p.isZenMode);
       const age = this.now - this.inputAt;
-      const blocked = {
-        perch: !routes.length ? 'no safe ledge' : '',
-        social: !peers.length ? 'no free partner' : '',
-        curious:
-          quiet || !pointer || age < 0.6 || age > 4 || Math.abs(pointer.x - p.x) < p.width * 2
-            ? 'cursor unavailable'
-            : ''
+      // Only submit facts needed for this decision. Keep live targets, text and pixels in the host.
+      const shell = c.shell;
+      const cursor = !quiet && !!pointer && age >= 0.6 && age <= 4 && Math.abs(pointer.x - p.x) >= p.width * 2;
+      const input = {
+        version: 1, profile, now: this.now, quiet, cursor, surfaces: !!routes.length, peers: !!peers.length,
+        clips: [...rep.roles.keys()], sequences: rep.motion?.sequences || {},
+        memory: { ready: { ...a.ready }, recent: a.recent },
+        drives: Object.fromEntries(['energy','curiosity','socialDrive','appetite','playfulness']
+          .filter(key => Number.isFinite(d[key])).map(key => [key, d[key]])),
+        hint: a.hint?.until > this.now ? a.hint.id : undefined,
+        draws: Array.from({ length: 4 }, () => this.rng()), trace: true
       };
-      const e = d.energy ?? 0.8,
-        cur = d.curiosity ?? 0.5;
-      const bias = {
-        idle: quiet ? 2.6 : 1,
-        rest: (quiet ? 2 : 1) * (2 - e * 1.5),
-        explore: quiet ? 0.18 : e + 0.3,
-        habit: 0.5 + cur,
-        perch: (quiet ? 0.55 : 1) * (0.65 + cur),
-        social: 0.5 + (d.socialDrive ?? 0.5),
-        curious: 0.5 + cur
-      };
-      if (a.hint?.until > this.now) bias[a.hint.id] *= 1.7;
-      const rows = assess(this.spec, rep, { profile, now: this.now, ready: a.ready, bias, blocked });
-      const choice = sample(rows, this.rng);
-      if (!choice) {
+      p.behaviorCountdown = 300;
+      const request = Promise.resolve().then(() => this.planner(input)).then(choice => {
+        if (a.pending !== request) return;
+        if (!choice || a.party || this.manager.companions.get(c.id) !== c || c.shell !== shell ||
+            this.form(c) !== rep.form || !this.available(c) ||
+            quiet !== Boolean(this.typing || this.focused || p.isZenMode)) return;
+        if (choice.family === 'curious' && pointer?.x !== this.app._lastPointerPos?.x) return;
+        this.commit(c, a, rep, choice, quiet, pointer);
+      }).catch(error => {
+        if (a.pending !== request) return;
+        a.interrupted = 'runtime unavailable';
         p.behaviorCountdown = 3000;
-        return true;
-      }
-      const f = choice.f,
-        duration = f.seconds[0] + this.rng() * (f.seconds[1] - f.seconds[0]);
-      const fresh = choice.variants.filter((seq) => !a.recent.includes(seq.join('/')));
-      const candidates = fresh.length ? fresh : choice.variants;
-      const appetite = d.appetite ?? 0.5,
-        play = d.playfulness ?? 0.5;
-      const favored = candidates.filter((steps) =>
-        steps.some(
-          (k) =>
-            (appetite > 0.65 && ['drink', 'theme_eat'].includes(k)) ||
-            (play > 0.7 && ['jump', 'giggle', 'run'].includes(k)) ||
-            (e < 0.3 && ['yawn', 'sleep', 'recline'].includes(k))
-        )
-      );
-      const seq = pick(favored.length && this.rng() < 0.66 ? favored : candidates, this.rng);
-      a.recent = [seq.join('/'), ...a.recent].slice(0, 3);
+        console.warn('Companion runtime unavailable', error.message);
+      }).finally(() => {
+        if (a.pending === request) a.pending = null;
+      });
+      a.pending = request;
+      return true;
+    }
+    commit(c, a, rep, choice, quiet, pointer) {
+      // Re-query volatile geometry and peer eligibility after the IPC round trip.
+      const p = c.physics;
+      const { family, duration, sequence: seq, memory } = choice;
+      const peers = family === 'social' ? this.peers(c) : [];
+      const routes = family === 'perch' ? this.routes(p, rep) : [];
+      if ((family === 'perch' && !routes.length) || (family === 'social' && !peers.length)) return;
+      if (!seq.length || !seq.every(rep.has)) return;
+      a.ready = memory.ready;
+      a.recent = memory.recent;
+      a.trace = choice.trace;
       const plan = (a.plan = {
-        id: f.id,
+        id: family,
         shell: c.shell,
         form: rep.form,
         duration,
-        queue: seq.map((k) => pick(rep.roles.get(k), this.rng)),
+        queue: seq.map(k => pick(rep.roles.get(k), this.rng)),
         target: pointer?.x
       });
-      a.ready[f.id] = this.now + f.cooldown;
-      if (f.id === 'habit' && (seq.includes('drink') || seq.includes('theme_eat')))
+      if (family === 'habit' && (seq.includes('drink') || seq.includes('theme_eat')))
         c.consciousness?.feed?.({
           origin: 'INTERNAL',
           modality: 'body',
           type: 'REST_BREAK',
           drivesDelta: { appetite: -0.25 }
         });
-      a.trace = rows.map((r) => ({
-        id: r.f.id,
-        chance: Math.round(r.probability * 100),
-        reason: r.reason,
-        wait: Math.ceil(r.remaining)
-      }));
-      if (f.id === 'social') {
+      if (family === 'social') {
         this.invite(c, peers);
         return true;
       }
-      if (f.id === 'perch') {
+      if (family === 'perch') {
         const panel = this.rng() < (this.settings.window_exploration === 'adventurous' ? 0.48 : 0.17);
         const subset = routes.filter((r) => Boolean(r.panel) === panel);
         const active = subset.filter((r) => r.win.isForeground);
@@ -718,7 +689,7 @@ const PhysicalBehavior = (() => {
           );
           if (!quiet && !r.panel && gestures.length && this.rng() < 0.6)
             plan.gesture = pick(gestures, this.rng);
-          this.nextVisit = this.now + f.cooldown;
+          this.nextVisit = a.ready.perch;
           this.app._followWindow(c);
           return true;
         }
@@ -786,6 +757,6 @@ const PhysicalBehavior = (() => {
       };
     }
   }
-  return { Director, repertoire, assess, sample };
+  return { Director, repertoire };
 })();
 if (typeof module !== 'undefined') module.exports = PhysicalBehavior;

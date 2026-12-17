@@ -1,34 +1,43 @@
 package com.ghostnshell
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import com.ghostnshell.overlay.BodyPolicy
-import org.json.JSONArray
+import com.ghostnshell.engine.JsonCodec
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class BodyPolicyTest {
     @Test fun fixtureParityAndInstalledArtwork() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val body = requireNotNull(BodyPolicy.load(context))
-        val fixtures = JSONArray(context.assets.open("behavior/fixtures.json").bufferedReader().use { it.readText() })
-        for (i in 0 until fixtures.length()) {
-            val row = fixtures.getJSONObject(i)
-            val files = row.getJSONArray("clips")
-            val clips = (0 until files.length()).map { files.getString(it) }.toSet()
-            val actor = body.actor(i, "test")
-            actor.ready[row.optString("cooldown")] = 1000L
-            val result = requireNotNull(body.choose(actor, clips, row.getString("profile"), 0,
-                row.optBoolean("surfaces"), row.optBoolean("peers"), draw = row.getDouble("draw")))
-            assertEquals("row $i", row.getString("expect"), result.family)
-            assertTrue(clips.containsAll(result.sequence))
-            assertTrue(body.actor(i, "replacement").ready.isEmpty())
+        val explicit = System.getenv("GHOSTSHELL_TEST_JNI")
+        val lib = File(explicit ?: "../../../target/debug/" + System.mapLibraryName("ghostnshell_ffi"))
+        assumeTrue("Build the host JNI library to run native parity", explicit != null || lib.isFile)
+        assertTrue(NativeEngine.loadNativeLibraryFromPath(lib))
+        val wasManaged = NativeEngine.forceManagedRuntime
+        NativeEngine.forceManagedRuntime = false
+        val handle = NativeEngine.nativeCreate(1080, 1920)
+        try {
+            assertTrue(handle != 0L)
+            val body = BodyPolicy(handle)
+            val source = File("../../../../shared/behavior/fixtures.json").readText()
+            val rows = JsonCodec.parseObject("""{"rows":$source}""")["rows"] as List<*>
+            for ((i, row) in rows.withIndex()) {
+                row as Map<*, *>
+                val clips = (row["clips"] as List<*>).filterIsInstance<String>().toSet()
+                val actor = body.actor(i, "test")
+                row["cooldown"]?.let { actor.memory = mapOf("ready" to mapOf(it.toString() to 1.0)) }
+                val result = requireNotNull(body.choose(actor, clips, row["profile"].toString(), 0,
+                    row["surfaces"] == true, row["peers"] == true, draw = (row["draw"] as Number).toDouble()))
+                assertEquals("row $i", row["expect"], result.family)
+                assertTrue(clips.containsAll(result.sequence))
+                actor.memory = result.memory
+                assertTrue(actor.memory.isNotEmpty())
+                assertTrue(body.actor(i, "replacement").memory.isEmpty())
+            }
+        } finally {
+            NativeEngine.nativeDestroy(handle)
+            NativeEngine.forceManagedRuntime = wasManaged
         }
     }
 }

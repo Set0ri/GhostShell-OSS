@@ -16,7 +16,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use ghostnshell_ffi::host_runtime::{
-    dispatch_rpc, resolve_character_asset_file, resolve_character_preview_sprite, HostRuntime,
+    dispatch_request, dispatch_rpc, resolve_character_asset_file, resolve_character_preview_sprite,
+    HostRuntime,
 };
 
 const MAX_CONCURRENT_HTTP: usize = 8;
@@ -961,13 +962,18 @@ fn main() {
             })
     };
 
-    let runtime = Arc::new(Mutex::new(HostRuntime::with_data_dir(
-        width,
-        height,
-        spawn_default,
-        effective_data_dir,
-        cli_settings_path,
-    )));
+    let runtime = std::sync::LazyLock::new(|| {
+        Arc::new(Mutex::new(HostRuntime::with_data_dir(
+            width,
+            height,
+            spawn_default,
+            effective_data_dir,
+            cli_settings_path,
+        )))
+    });
+    if !ephemeral || spawn_default {
+        std::sync::LazyLock::force(&runtime);
+    }
 
     let bridge_token: Option<Arc<str>> = cli_bridge_token
         .or_else(|| {
@@ -1028,9 +1034,32 @@ fn main() {
                 continue;
             }
             active_workers.retain(|h| !h.is_finished());
-            let request = serde_json::from_str::<Value>(trimmed).unwrap_or_default();
+            let Ok(request) = serde_json::from_str::<Value>(trimmed) else {
+                let mut out = stdout_writer.lock();
+                let _ = writeln!(
+                    out,
+                    "{}",
+                    json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}})
+                );
+                let _ = out.flush();
+                continue;
+            };
             let method = request.get("method").and_then(Value::as_str).unwrap_or("");
             let ticket = request["params"]["stage_receipt"].as_u64();
+            // Reject repeated or reordered tickets without consuming hooks twice.
+            // Callers can still retrieve the original bytes with recover_stage_tick.
+            if method == "engine.tick"
+                && ticket
+                    .zip(last_step.as_ref())
+                    .is_some_and(|(next, (previous, _))| next <= *previous)
+            {
+                let error = json!({"jsonrpc":"2.0", "id":request["id"],
+                    "error":{"code":-32009, "message":"Stage ticket already consumed"}});
+                let mut out = stdout_writer.lock();
+                let _ = writeln!(out, "{}", error);
+                let _ = out.flush();
+                continue;
+            }
             if method == "bridge.recover_stage_tick" {
                 // No dispatch on this path. A miss must never re-execute the tick.
                 // Keep the original number spellings. A second parse in Rust
@@ -1064,22 +1093,22 @@ fn main() {
                     | "mcp.client_call"
                     | "onboarding.update"
             );
+            let is_tick = method == "engine.tick";
             if should_offload {
-                let raw_owned = trimmed.to_string();
                 let rt_bg = Arc::clone(&runtime);
                 let out_bg = Arc::clone(&stdout_writer);
                 active_workers.push(std::thread::spawn(move || {
-                    if let Some(resp) = dispatch_rpc(&raw_owned, &rt_bg) {
+                    if let Some(resp) = dispatch_request(request, || &rt_bg) {
                         let mut out = out_bg.lock();
                         let _ = writeln!(out, "{}", resp);
                         let _ = out.flush();
                     }
                 }));
-            } else if let Some(resp) = dispatch_rpc(trimmed, &runtime) {
+            } else if let Some(resp) = dispatch_request(request, || &runtime) {
                 let mut out = stdout_writer.lock();
                 let _ = writeln!(out, "{}", resp);
                 let _ = out.flush();
-                if method == "engine.tick" {
+                if is_tick {
                     last_step = ticket.map(|id| (id, resp));
                 }
             }

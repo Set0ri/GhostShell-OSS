@@ -2548,9 +2548,16 @@ ipcMain.handle('component-surfaces', async event => {
   return null;
 });
 
+const { CompanionRuntime } = require('./companion_runtime.cjs');
+const runtime = new CompanionRuntime(portableDesktop ? process.resourcesPath : null);
+ipcMain.handle('physical-plan', (event, input) => {
+  validateSenderFrame(event);
+  return runtime.plan(input);
+});
+
 ipcMain.handle('physical-policy', event => {
   validateSenderFrame(event);
-  return require('../shared/behavior/policy.json');
+  return runtime.info();
 });
 
 ipcMain.handle('get-settings', async (event) => {
@@ -4202,6 +4209,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('will-quit', () => {
+  runtime.close();
   keyActivity.update(false);
   stopTaskbarTracker();
 });

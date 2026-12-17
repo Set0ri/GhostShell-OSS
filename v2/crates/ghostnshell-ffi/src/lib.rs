@@ -3,8 +3,10 @@
 pub mod c_abi;
 pub mod engine;
 pub mod host_runtime;
+#[cfg(not(target_os = "ios"))]
 pub mod jni_bindings;
 pub mod napi_bindings;
+pub mod session;
 pub mod triple_buffer;
 pub mod wasm_bindings;
 

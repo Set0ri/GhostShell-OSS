@@ -1,56 +1,63 @@
 import Foundation
 
-struct PhysicalBehavior: Decodable {
-    struct Family: Decodable {
-        let id: String
-        let cooldown, weight: Double
-        let seconds: [Double]
-        let variants: [[String]]
-    }
+/// A single, serial HostRuntime handle for the foreground stage. Extensions never open it.
+@MainActor final class PhysicalBehavior {
     struct Memory {
-        var ready: [String: Double] = [:]
-        var recent: [[String]] = []
+        var history = History()
         var next = 0.0
         var remaining: [String] = []
     }
-    struct Choice {
-        let family: Family
-        let variants: [[String]]
-        let weight: Double
+    struct History: Codable {
+        var ready: [String: Double] = [:]
+        var recent: [String] = []
     }
-    let version: Int
-    let profiles: [String: [Double]]
-    let temperature: Double
-    let families: [Family]
+    struct Choice: Decodable {
+        let family: String
+        let sequence: [String]
+        let duration: Double
+        let memory: History
+    }
+    private struct Policy: Decodable {
+        struct Family: Decodable { let variants: [[String]] }
+        let version: Int
+        let families: [Family]
+    }
+    private struct Response<T: Decodable>: Decodable { let result: T? }
 
-    static let shared: PhysicalBehavior? = {
-        guard UserDefaults.standard.object(forKey: "physical_engine") as? Bool != false,
-              let url = Bundle.main.url(forResource: "policy", withExtension: "json", subdirectory: "behavior"),
-              let data = try? Data(contentsOf: url),
-              let policy = try? JSONDecoder().decode(PhysicalBehavior.self, from: data),
-              policy.version == 1 else { return nil }
-        return policy
-    }()
+    private let session: OpaquePointer
+    let roles: Set<String>
 
-    func choices(clips: Set<String>, profile: String, memory: Memory, time: Double,
-                 blocked: Set<String>, bias: [String: Double] = [:]) -> [Choice] {
-        guard let row = profiles[profile] ?? profiles["balanced"] else { return [] }
-        return zip(families, row).compactMap { family, multiplier in
-            guard multiplier > 0, !blocked.contains(family.id), (memory.ready[family.id] ?? 0) <= time else { return nil }
-            let possible = family.variants.filter { clips.isSuperset(of: $0) }
-            guard !possible.isEmpty else { return nil }
-            let fresh = possible.filter { !memory.recent.contains($0) }
-            let utility = family.weight * multiplier * (bias[family.id] ?? 1)
-            return Choice(family: family, variants: fresh.isEmpty ? possible : fresh, weight: pow(utility, 1 / temperature))
+    init?(width: UInt32, height: UInt32) {
+        guard let handle = ghostshell_session_create(1, width, height) else { return nil }
+        guard let policy: Policy = Self.request(handle, "runtime.info", [:]), policy.version == 1 else {
+            ghostshell_session_destroy(handle)
+            return nil
         }
+        session = handle
+        roles = Set(policy.families.flatMap { $0.variants.flatMap { $0 } })
     }
 
-    func choose(_ rows: [Choice], roll: Double) -> Choice? {
-        var draw = rows.reduce(0.0) { $0 + $1.weight } * roll
-        for row in rows {
-            draw -= row.weight
-            if draw < 0 { return row }
-        }
-        return rows.last
+    deinit { ghostshell_session_destroy(session) }
+
+    private static func request<T: Decodable>(_ handle: OpaquePointer, _ method: String,
+                                               _ params: [String: Any]) -> T? {
+        let envelope: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": method, "params": params]
+        guard let data = try? JSONSerialization.data(withJSONObject: envelope),
+              let reply = String(decoding: data, as: UTF8.self).withCString({ ghostshell_session_call(handle, $0) })
+        else { return nil }
+        defer { ghostshell_reply_free(reply) }
+        let bytes = Data(bytes: reply, count: strlen(reply))
+        return try? JSONDecoder().decode(Response<T>.self, from: bytes).result
+    }
+
+    func choose(clips: Set<String>, profile: String, memory: Memory, time: Double,
+                surfaces: Bool, peers: Bool, perchBias: Double = 1,
+                draw: Double = Double.random(in: 0..<1)) -> Choice? {
+        let history: [String: Any] = ["ready": memory.history.ready, "recent": memory.history.recent]
+        return Self.request(session, "runtime.plan", [
+            "version": 1, "profile": profile, "clips": Array(clips), "memory": history,
+            "now": time, "surfaces": surfaces, "peers": peers, "perchBias": perchBias,
+            "draws": [draw, Double.random(in: 0..<1), Double.random(in: 0..<1), Double.random(in: 0..<1)]
+        ])
     }
 }

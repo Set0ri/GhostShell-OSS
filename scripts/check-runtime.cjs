@@ -104,6 +104,7 @@ async function probe(count, catalog) {
         assert.ok(!('foveated_neighbors' in actor));
       }
       if (step === 1) {
+        await call('engine.tick', params, -32009);
         const recovered = await call('bridge.recover_stage_tick', { stage_receipt: 1 });
         assert.deepEqual(JSON.parse(recovered.reply.result), reply);
         snapshotBytes = frame.snapshot_buffer_bytes;

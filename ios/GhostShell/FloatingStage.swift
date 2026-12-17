@@ -25,6 +25,7 @@ struct FloatingStage: View {
     @AppStorage("physical_behavior") private var movement = "character"
     @AppStorage("window_exploration") private var exploration = "balanced"
     @AppStorage("social_encounters") private var encounters = "natural"
+    @State private var session: PhysicalBehavior?
     @State private var memories: [String: PhysicalBehavior.Memory] = [:]
     @State private var clips: [String: Set<String>] = [:]
     @State private var automatic: [String: String] = [:]
@@ -160,7 +161,11 @@ struct FloatingStage: View {
     }
 
     private func update(_ size: CGSize) {
-        guard let policy = PhysicalBehavior.shared, size.width > 0, size.height > 0 else { return }
+        guard size.width >= 1, size.height >= 1 else { return }
+        if session == nil, UserDefaults.standard.object(forKey: "physical_engine") as? Bool != false {
+            session = PhysicalBehavior(width: UInt32(size.width), height: UInt32(size.height))
+        }
+        guard let policy = session else { return }
         guard !reduced, movement != "still", stage.openTray == nil, stage.sceneShell == nil,
               stage.page != .chat, stage.page != .settings else {
             if !memories.isEmpty { resetMotion() }
@@ -186,8 +191,7 @@ struct FloatingStage: View {
                 initial.next = now + Double.random(in: 3...7)
                 memories[id] = initial
                 if clips[id] == nil {
-                    let roles = Set(policy.families.flatMap { $0.variants.flatMap { $0 } })
-                    clips[id] = Set(roles.filter { role in
+                    clips[id] = Set(policy.roles.filter { role in
                         guard let url = shell.url(role), url.deletingPathExtension().lastPathComponent == role,
                               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return false }
                         return CGImageSourceGetCount(source) > 1
@@ -221,22 +225,18 @@ struct FloatingStage: View {
                     abs(center(other, size).x - point.x) < side * 2.5 &&
                     !(clips[other.id] ?? []).isDisjoint(with: ["wave", "cheer", "sit"])
                 }
-                var blocked: Set<String> = ["curious"]
-                if edge == nil || now - changed < 4 || exploration == "edges" || !anchors.isEmpty { blocked.insert("perch") }
-                if peer == nil || now < nextSocial || encounters == "off" { blocked.insert("social") }
+                let surfaces = edge != nil && now - changed >= 4 && exploration != "edges" && anchors.isEmpty
+                let peers = peer != nil && now >= nextSocial && encounters != "off"
                 let profile = movement == "character" ? (["orbi_pink", "viper"].contains(id) ? "active" :
                     ["vesper", "cyra"].contains(id) ? "chill" : "balanced") : movement
-                let rows = policy.choices(clips: clips[id] ?? [], profile: profile, memory: memory, time: now,
-                                          blocked: blocked, bias: ["perch": exploration == "adventurous" ? 1.4 : 0.45])
-                guard let choice = policy.choose(rows, roll: Double.random(in: 0..<1)),
-                      let seq = choice.variants.randomElement() else { continue }
-                let family = choice.family
-                duration = Double.random(in: family.seconds[0]...family.seconds[1])
-                memory.ready[family.id] = now + family.cooldown
-                memory.remaining = seq
-                memory.recent = Array(([seq] + memory.recent).prefix(3))
-                if family.id == "perch", let edge { anchors[id] = edge.key }
-                if family.id == "social", let peer {
+                guard let choice = policy.choose(clips: clips[id] ?? [], profile: profile, memory: memory,
+                        time: now, surfaces: surfaces, peers: peers, perchBias: exploration == "adventurous" ? 1.4 : 0.45),
+                      !choice.sequence.isEmpty else { continue }
+                duration = choice.duration
+                memory.history = choice.memory
+                memory.remaining = choice.sequence
+                if choice.family == "perch", let edge { anchors[id] = edge.key }
+                if choice.family == "social", let peer {
                     automatic[peer.id] = ["wave", "cheer", "sit"].first { clips[peer.id]?.contains($0) == true }
                     facesLeft[peer.id] = center(peer, size).x > point.x
                     facesLeft[id] = !(facesLeft[peer.id] ?? false)

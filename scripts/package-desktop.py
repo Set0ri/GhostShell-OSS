@@ -17,6 +17,8 @@ if not mac and sys.platform != 'win32':
     sys.exit('Build on macOS or Windows')
 if not dist.exists():
     sys.exit('Run npm ci --prefix desktop_electron first')
+subprocess.run([sys.executable, 'scripts/oss/cargo_reproducible.py', '--manifest-path', 'v2/Cargo.toml',
+                '--build-release-bin', 'host_bridge', '--locked'], cwd=root, check=True)
 out.mkdir(parents=True, exist_ok=True)
 bundle = out / ('GhostShell.app' if mac else 'GhostShell')
 if bundle.exists():
@@ -57,7 +59,10 @@ if not snapshot.is_file() or any(row.get('localOnly') for row in json.loads(snap
 (app/'package.json').write_text(json.dumps(dict(name='ghostshell',version='1.0.0',main='desktop_electron/main.js')))
 subprocess.run(['npm' if mac else 'npm.cmd','ci','--omit=dev','--no-audit','--no-fund'],
                cwd=app/'desktop_electron',check=True)
+host = 'host_bridge' if mac else 'host_bridge.exe'
+shutil.copy2(root/'v2/target/release'/host, app.parent/host)
 if mac:
+    subprocess.run(['codesign', '--force', '--sign', '-', app.parent/host], check=True)
     subprocess.run(['swiftc', '-O', app/'desktop_electron/window_play.swift',
                     '-o', app/'desktop_electron/window-play'], check=True)
 arch = platform.machine().lower().replace('amd64','x64')

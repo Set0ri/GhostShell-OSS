@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "v2/crates/**"
+      - "v2/Cargo.toml"
+      - "v2/Cargo.lock"
       - 'ios/**'
       - 'shared/**'
       - 'desktop_electron/renderer/assets/shelldex/still-worlds/**'
@@ -17,6 +20,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim,x86_64-apple-ios,aarch64-apple-ios
       - run: brew install xcodegen
       - name: Build and check bundled resources
         run: bash ios/build-simulator.sh

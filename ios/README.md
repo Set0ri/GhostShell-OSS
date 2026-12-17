@@ -4,12 +4,15 @@ This is the 1.1.0 SwiftUI preview. The public iPhone installer is still coming s
 
 ## Try the preview
 
-Install full Xcode with an iOS Simulator runtime and [XcodeGen](https://github.com/yonaskolb/XcodeGen). From the repository root, run the following commands.
+Install Rust with rustup, full Xcode with an iOS Simulator runtime and [XcodeGen](https://github.com/yonaskolb/XcodeGen). From the repository root, run the following commands.
 
 ```sh
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
 xcodegen generate --spec ios/project.yml
 open ios/GhostShell.xcodeproj
 ```
+
+The app target builds the same Rust HostRuntime as Android and desktop. The first build fetches Cargo dependencies. Widget extensions only read snapshots.
 
 Choose the GhostShell scheme and an iPhone destination. Press ⌘R to run the app or ⌘U for the interaction tests. The app supports iOS 16 and later. For the command-line build and resource checks, run `bash ios/build-simulator.sh`.
 

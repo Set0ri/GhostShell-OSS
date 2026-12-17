@@ -15,7 +15,22 @@ use super::rpc_ai_budget::sanitize_speech_text;
 use super::{rpc_ok, rpc_typed_err, sanitize_base64_payload, HostRuntime, RpcErrorCode};
 
 impl HostRuntime {
-    pub fn advance_bubble_cadence(&mut self, now_secs: f64) {
+    /// Only the owner of the simulation clock may mutate cadence or drain events.
+    pub fn advance(&mut self, dt: f32, now_secs: f64) -> f64 {
+        let start = Instant::now();
+        self.engine.tick(dt);
+        let tick_ms = start.elapsed().as_secs_f64() * 1000.0;
+        self.engine.telemetry_lab.update_timing(
+            (1.0 / dt).round(),
+            tick_ms as f32,
+            (tick_ms * 100.0) as u64,
+        );
+        self.drain_ring_events_for_leaderboard();
+        self.advance_bubble_cadence(now_secs);
+        tick_ms
+    }
+
+    fn advance_bubble_cadence(&mut self, now_secs: f64) {
         if self.engine.settings_store.cascade.do_not_disturb {
             return;
         }
@@ -449,18 +464,8 @@ impl HostRuntime {
                     .and_then(|v| v.as_f64())
                     .unwrap_or(1.0 / 60.0)
                     .clamp(0.0005, 0.25) as f32;
-                let t0 = Instant::now();
-                rt.engine.tick(dt);
-                let tick_ms = t0.elapsed().as_secs_f64() * 1000.0;
-                rt.engine.telemetry_lab.update_timing(
-                    (1.0 / dt).round(),
-                    tick_ms as f32,
-                    (tick_ms * 100.0) as u64,
-                );
-                rt.drain_ring_events_for_leaderboard();
-
+                let tick_ms = rt.advance(dt, now_secs);
                 let hooks = rt.engine.drain_hook_events();
-                rt.advance_bubble_cadence(now_secs);
                 let bboxes_enabled = rt.engine.telemetry_lab.bounding_boxes.read().any_enabled();
                 let lighting_on = rt.is_global_lighting_enabled();
                 let casc = &rt.engine.settings_store.cascade;
@@ -491,7 +496,6 @@ impl HostRuntime {
             }
 
             "engine.get_world_state" => {
-                rt.advance_bubble_cadence(now_secs);
                 let lighting_on = rt.is_global_lighting_enabled();
                 let casc = &rt.engine.settings_store.cascade;
                 rpc_ok(
@@ -518,7 +522,6 @@ impl HostRuntime {
             }
 
             "engine.get_snapshots" => {
-                rt.advance_bubble_cadence(now_secs);
                 let raw_slice: &[u8] = unsafe {
                     let ptr = rt.engine.get_snapshot_buffer_ptr();
                     let len = rt.engine.get_snapshot_buffer_len();

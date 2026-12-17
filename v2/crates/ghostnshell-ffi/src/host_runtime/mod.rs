@@ -6,6 +6,7 @@
 
 mod action_motion;
 pub mod assets;
+mod body;
 pub mod persistence;
 pub mod rpc_ai_budget;
 pub mod rpc_onboarding_catalog;
@@ -515,23 +516,16 @@ impl HostRuntime {
     }
 }
 
-pub fn dispatch_rpc(raw: &str, runtime: &Arc<Mutex<HostRuntime>>) -> Option<String> {
-    let parsed: Value = match serde_json::from_str(raw) {
-        Ok(v) => v,
-        Err(_) => {
-            return Some(
-                rpc_typed_err(Value::Null, RpcErrorCode::ParseError, "Parse error").to_string(),
-            )
-        }
-    };
-    let Some(obj) = parsed.as_object() else {
+// Parse once. Pure decisions never acquire the simulation lock or initialize a
+// world, so an overlay can ask for a plan while the host is waiting on I/O.
+fn route(request: Value, stateful: impl FnOnce(Value, &str, &Value) -> Value) -> Option<String> {
+    let Some(obj) = request.as_object() else {
         return Some(
             rpc_typed_err(Value::Null, RpcErrorCode::InvalidRequest, "Invalid Request").to_string(),
         );
     };
-    let is_notification = !obj.contains_key("id");
-    let id = obj.get("id").cloned().unwrap_or(Value::Null);
-    let Some(method) = obj.get("method").and_then(|v| v.as_str()) else {
+    let id = request["id"].clone();
+    let Some(method) = request["method"].as_str() else {
         return Some(
             rpc_typed_err(
                 id,
@@ -541,79 +535,85 @@ pub fn dispatch_rpc(raw: &str, runtime: &Arc<Mutex<HostRuntime>>) -> Option<Stri
             .to_string(),
         );
     };
-    let params = obj.get("params").cloned().unwrap_or_else(|| json!({}));
-
-    if is_notification && method.starts_with("notifications/") {
+    if !obj.contains_key("id") && method.starts_with("notifications/") {
         return None;
     }
-
-    // Release the global HostRuntime lock across slow network, streaming, inference, and MCP I/O
-    // so 60-120 FPS physics (`engine.tick`, `engine.get_snapshots`, JNI `nativeTick`) never stalls!
+    let empty = json!({});
+    let params = obj.get("params").unwrap_or(&empty);
     let response = match method {
-        "talk_bar.send" | "ai.chat" | "ai.vision_ooda" => {
-            dispatch_chat_or_vision_unlocked(id, method, &params, runtime)
-        }
-        "ai.body_observation" => rpc_ai_budget::body_observation(id, &params, runtime),
-        "budget.execute_query" => dispatch_budget_query_unlocked(id, &params, runtime),
-        "budget.query_provider_usage" | "ai.sync_provider_usage" => {
-            dispatch_provider_usage_unlocked(id, &params, runtime)
-        }
-        "ai.get_hub_state" => dispatch_get_hub_state_unlocked(id, &params, runtime),
-        "ai.list_models" => dispatch_list_models_unlocked(id, &params, runtime),
-        "ai.set_key" | "ai.set_api_key" => dispatch_set_key_unlocked(id, &params, runtime),
-        "mcp.client_call" => dispatch_mcp_client_call_unlocked(id, &params, runtime),
-        "onboarding.update" => dispatch_onboarding_update_unlocked(id, &params, runtime),
-        _ => {
-            let mut guard = runtime.lock();
-            handle_method_mut(id, method, &params, &mut guard)
-        }
+        "runtime.info" => body::info(id),
+        "runtime.plan" => body::decide(id, params),
+        _ => stateful(id, method, params),
     };
     Some(response.to_string())
 }
 
-pub fn dispatch_rpc_mut(raw: &str, rt: &mut HostRuntime) -> Option<String> {
-    let parsed: Value = match serde_json::from_str(raw) {
-        Ok(v) => v,
-        Err(_) => {
-            return Some(
-                rpc_typed_err(Value::Null, RpcErrorCode::ParseError, "Parse error").to_string(),
-            )
-        }
-    };
+fn parse(raw: &str) -> Result<Value, String> {
+    serde_json::from_str(raw).map_err(|_| {
+        rpc_typed_err(Value::Null, RpcErrorCode::ParseError, "Parse error").to_string()
+    })
+}
 
-    let Some(obj) = parsed.as_object() else {
-        return Some(
-            rpc_typed_err(Value::Null, RpcErrorCode::InvalidRequest, "Invalid Request").to_string(),
-        );
-    };
-
-    let is_notification = !obj.contains_key("id");
-    let id = obj.get("id").cloned().unwrap_or(Value::Null);
-    let Some(method) = obj.get("method").and_then(|v| v.as_str()) else {
-        return Some(
-            rpc_typed_err(
-                id,
-                RpcErrorCode::InvalidRequest,
-                "Invalid Request: missing method",
-            )
-            .to_string(),
-        );
-    };
-    let params = obj.get("params").cloned().unwrap_or_else(|| json!({}));
-
-    if is_notification && method.starts_with("notifications/") {
-        return None;
+pub fn dispatch_rpc(raw: &str, runtime: &Arc<Mutex<HostRuntime>>) -> Option<String> {
+    match parse(raw) {
+        Ok(request) => dispatch_request(request, || runtime),
+        Err(reply) => Some(reply),
     }
+}
 
-    let response = handle_method_mut(id, method, &params, rt);
-    Some(response.to_string())
+pub fn dispatch_request<'a>(
+    request: Value,
+    world: impl FnOnce() -> &'a Arc<Mutex<HostRuntime>>,
+) -> Option<String> {
+    route(request, |id, method, params| {
+        let runtime = world();
+        // Release the global HostRuntime lock across slow network, streaming, inference, and MCP I/O
+        // so 60-120 FPS physics (`engine.tick`, `engine.get_snapshots`, JNI `nativeTick`) never stalls!
+        match method {
+            "talk_bar.send" | "ai.chat" | "ai.vision_ooda" => {
+                dispatch_chat_or_vision_unlocked(id, method, params, runtime)
+            }
+            "ai.body_observation" => rpc_ai_budget::body_observation(id, params, runtime),
+            "budget.execute_query" => dispatch_budget_query_unlocked(id, params, runtime),
+            "budget.query_provider_usage" | "ai.sync_provider_usage" => {
+                dispatch_provider_usage_unlocked(id, params, runtime)
+            }
+            "ai.get_hub_state" => dispatch_get_hub_state_unlocked(id, params, runtime),
+            "ai.list_models" => dispatch_list_models_unlocked(id, params, runtime),
+            "ai.set_key" | "ai.set_api_key" => dispatch_set_key_unlocked(id, params, runtime),
+            "mcp.client_call" => dispatch_mcp_client_call_unlocked(id, params, runtime),
+            "onboarding.update" => dispatch_onboarding_update_unlocked(id, params, runtime),
+            _ => {
+                let mut guard = runtime.lock();
+                handle_method_mut(id, method, params, &mut guard)
+            }
+        }
+    })
+}
+
+pub fn dispatch_rpc_mut(raw: &str, rt: &mut HostRuntime) -> Option<String> {
+    dispatch_serial(raw, || rt)
+}
+
+pub(crate) fn dispatch_serial<'a>(
+    raw: &str,
+    world: impl FnOnce() -> &'a mut HostRuntime,
+) -> Option<String> {
+    match parse(raw) {
+        Ok(request) => route(request, |id, method, params| {
+            handle_method_mut(id, method, params, world())
+        }),
+        Err(reply) => Some(reply),
+    }
 }
 
 pub fn handle_method_mut(id: Value, method: &str, params: &Value, rt: &mut HostRuntime) -> Value {
     let now_secs = HostRuntime::now_secs();
 
-    // Opportunistically flush debounced settings if due
-    let _ = rt.engine.settings_store.flush_if_due(Instant::now());
+    // Observation must never advance cadence or cause a disk write.
+    if !matches!(method, "engine.get_snapshots" | "engine.get_world_state") {
+        let _ = rt.engine.settings_store.flush_if_due(Instant::now());
+    }
 
     rt.handle_studio_rpc(&id, method, params, now_secs)
         .or_else(|| rt.handle_onboarding_catalog_rpc(&id, method, params, now_secs))
