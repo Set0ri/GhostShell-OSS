@@ -150,16 +150,7 @@ struct CardViewer: View {
                 Text(stage.selected.printInfo.story ?? stage.selected.role)
                     .font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 32)
                     .frame(minHeight: 42)
-                Button {
-                    stage.swarm = false
-                    if stage.deployed.contains(stage.selected) { stage.recall(stage.selected); stage.expanded = false }
-                    else { stage.deploy() }
-                } label: {
-                    Label(stage.deployed.contains(stage.selected) ? "Recall" : "Deploy",
-                          image: stage.deployed.contains(stage.selected) ? "Recall" : "Deploy")
-                        .font(.headline).padding(.horizontal, 25).frame(height: 50)
-                        .foregroundStyle(.black).background(.white, in: RoundedRectangle(cornerRadius: 16))
-                }.padding(.bottom, 14)
+                DeployButton(onCard: true).padding(.bottom, 14)
             }
         }
         .foregroundStyle(.white)

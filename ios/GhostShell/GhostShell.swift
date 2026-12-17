@@ -157,8 +157,11 @@ struct Message: Identifiable {
     let text: String
     let mine: Bool
 }
+enum DeploymentTarget { case inApp, liveActivity, scene }
+
 @MainActor
 final class Stage: ObservableObject {
+    private var deploymentTarget: DeploymentTarget = .inApp
     @Published var page: Page = .shells
     @Published var selected = Shell.find(UserDefaults.standard.string(forKey: "shell") ?? "ghostshell") {
         didSet {
@@ -185,10 +188,12 @@ final class Stage: ObservableObject {
             if crew.count > 1 { crew.remove(at: i) }
         } else if crew.count < 3 { crew.append(shell) }
     }
-    func deploy() {
+    func deploy(to target: DeploymentTarget) {
         openTray = nil
         expanded = false
-        replace(with: active ? [] : (swarm ? crew : [selected]))
+        deploymentTarget = target
+        replace(with: swarm ? crew : [selected])
+        if target == .scene && !swarm { sceneShell = selected }
     }
     func recall(_ shell: Shell) {
         openTray = nil
@@ -255,6 +260,7 @@ final class Stage: ObservableObject {
         }
         let members = item.attributes.ids.compactMap { id in Shell.catalog.first { $0.id == id } }
         guard let first = members.first else { return }
+        deploymentTarget = .liveActivity
         deployed = members
         selected = first
         swarm = members.count > 1
@@ -271,7 +277,13 @@ final class Stage: ObservableObject {
             await ShellSession.endAll()
             guard !Task.isCancelled else { return }
             liveStatus = ""
-            guard !shells.isEmpty, UserDefaults.standard.object(forKey: "live") == nil || UserDefaults.standard.bool(forKey: "live") else { return }
+            guard !shells.isEmpty else { return }
+            // An in-app choice lasts for this deployment, including a partial Swarm recall.
+            guard deploymentTarget != .inApp else {
+                liveStatus = "Deployed in GhostShell only"
+                return
+            }
+            guard UserDefaults.standard.object(forKey: "live") == nil || UserDefaults.standard.bool(forKey: "live") else { return }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
                 liveStatus = "Live Activities are off. Your shell is here in the app."
                 return

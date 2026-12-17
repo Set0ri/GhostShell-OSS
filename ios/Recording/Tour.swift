@@ -48,6 +48,25 @@ final class Tour: XCTestCase {
         XCTAssertFalse(item("floating.orbi_pink").exists)
         XCTAssertTrue(item("deploy").exists)
     }
+    func testDeploymentMenu() {
+        tap("deploy.options", 1.2)
+        let option = app.buttons["In app only"].firstMatch
+        if option.exists { option.tap() } else { tap("deploy.inApp") }
+        XCTAssertTrue(item("floating.ghostshell").waitForExistence(timeout: 5))
+        XCTAssertFalse(item("scene.close").exists)
+        tap("tab.Settings")
+        XCTAssertTrue(app.staticTexts["Deployed in GhostShell only"].waitForExistence(timeout: 5))
+        tap("tab.Shells")
+        tap("recall")
+        tap("card.ghostshell")
+        tap("deploy.options")
+        let cardOption = app.buttons["In app only"].firstMatch
+        if cardOption.exists { cardOption.tap() } else { tap("deploy.inApp") }
+        XCTAssertTrue(item("floating.ghostshell").waitForExistence(timeout: 5))
+        XCTAssertFalse(item("closeCard").exists)
+        tap("recall")
+    }
+
     func testGallery() {
         tap("card.ghostshell", 1.25)
         for _ in 0..<3 {

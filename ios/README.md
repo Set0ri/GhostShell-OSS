@@ -22,9 +22,18 @@ For a physical device, choose a signing team and a unique bundle identifier for 
 - In Chat, action cues play the character’s bundled drawings offline. On eligible devices, opt in to Apple Intelligence in Settings for free text. The preview has no cloud account requirement. Chat history lasts for the app session.
 - In Motion Lab, try the available actions, pause playback or switch scenes.
 
+## Deploy options
+
+Tap **Deploy** for the default shown below it. On the pedestal or a full-screen card, use the arrow to pick a destination just for this deployment. **Recall** stays one tap away.
+
+- **In app only** keeps a shell or swarm in GhostShell and skips the Live Activity.
+- **Live Activity** adds the Lock Screen and Dynamic Island where supported. This choice requires Live Activities in both GhostShell and iOS Settings.
+- In Solo, **Picture in Picture** opens the animated scene. Devices without floating playback offer **Play scene** inside GhostShell. Scenes keep your Live Activities preference.
+- **Home Screen widget** shows setup instructions. iOS lets you choose where to place the widget.
+
 ## Outside the app
 
-On supported iPhones, Solo → Deploy opens the animated scene. Go Home or switch apps while it plays. iOS decides whether to float the video automatically. If automatic start is off, use the Picture in Picture button. The shell moves within the video. iOS owns the window and handles taps on it. Use the system restore control to return to chat, or tap the scene inside GhostShell to chat. Turn off “Open scene on Solo Deploy” in Settings for in-app deployment. Drag the video to a corner or pinch to resize. Use the system controls to pause, return or close it. Closing the video leaves your shell deployed. Recall ends the session. If the device lacks Picture in Picture, the same scene plays inside GhostShell.
+By default on supported iPhones, Solo → Deploy opens the animated scene. Go Home or switch apps while it plays. iOS decides whether to float the video automatically. If automatic start is off, use the Picture in Picture button. The shell moves within the video. iOS owns the window and handles taps on it. Use the system restore control to return to chat, or tap the scene inside GhostShell to chat. Turn off “Default to Picture in Picture in Solo” in Settings for in-app deployment. Drag the video to a corner or pinch to resize. Use the system controls to pause, return or close it. Closing the video leaves your shell deployed. Recall ends the session. If the device lacks Picture in Picture, the same scene plays inside GhostShell.
 
 Each silent video uses the shell’s existing walk and jump drawings against its own artwork. Shells without a jump clip cheer at the turn. The build Mac prepares these videos from local assets. Motion stays within the [system video window](https://support.apple.com/guide/iphone/iphcc3587b5d/ios). iOS controls its position and chrome. The full draggable tray and screen-edge interactions stay inside GhostShell.
 

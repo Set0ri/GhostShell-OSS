@@ -72,7 +72,7 @@ struct Preferences: View {
                 VStack(alignment: .leading, spacing: 17) {
                     Toggle("Dark appearance", isOn: $dark)
                     if AVPictureInPictureController.isPictureInPictureSupported() {
-                        Toggle("Open scene on Solo Deploy", isOn: $floatOnDeploy)
+                        Toggle("Default to Picture in Picture in Solo", isOn: $floatOnDeploy)
                     }
                     if #available(iOS 16.2, *) {
                         Divider()
@@ -87,7 +87,7 @@ struct Preferences: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }.padding(20).background(Color.paper, in: RoundedRectangle(cornerRadius: 21))
-                tip("Deploy", "On your screen", "Tap a shell to chat. Hold for tools or drag to × to recall. For a floating video, deploy in Solo and choose Picture in Picture on supported devices.")
+                tip("Deploy", "On your screen", "Tap a shell to chat. Hold for tools or drag to × to recall. Use the arrow beside Deploy to choose where your shell appears.")
                 tip("ShellPilot", "Home Screen", "Touch and hold your Home Screen, then choose Edit → Add Widget and search for GhostShell. Tap the portrait to chat. On iOS 17 or later, Deploy starts a Live Activity and the power button recalls it.")
                 if !stage.deployed.isEmpty {
                     Button("Recall all") { stage.replace(with: []) }.padding(15)

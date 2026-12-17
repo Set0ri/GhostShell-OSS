@@ -130,7 +130,7 @@ struct ShellCollection: View {
                 } else {
                     Pedestal()
                 }
-                DeployButton().padding(.top, 12)
+                DeployButton().padding(.top, 12).accessibilityHidden(stage.expanded)
                 dexHeading.padding(.top, 18)
                 if searching {
                     TextField("Search companions", text: $search)
@@ -327,42 +327,132 @@ struct SwarmBanner: View {
 }
 
 struct DeployButton: View {
-    @EnvironmentObject var stage: Stage
+    @EnvironmentObject private var stage: Stage
+    @Environment(\.scenePhase) private var phase
     @AppStorage("floatOnDeploy") private var floatOnDeploy = true
-    private var canFloat: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
-    private var hint: String {
-        if stage.active { return "Tap to chat · Hold for tools" }
-        if stage.swarm || !canFloat || !floatOnDeploy { return "In the app · Live Activity when available" }
-        return "Go Home to float in Picture in Picture"
+    @AppStorage("live") private var live = true
+    @State private var showWidgetHelp = false
+    var onCard = false
+
+    private var active: Bool { onCard ? stage.deployed.contains(stage.selected) : stage.active }
+    private var solo: Bool { onCard || !stage.swarm }
+    private var hasScene: Bool {
+        solo && Bundle.main.url(forResource: stage.selected.id, withExtension: "mp4", subdirectory: "Scenes") != nil
     }
+    private var canFloat: Bool { hasScene && AVPictureInPictureController.isPictureInPictureSupported() }
+    private var canGoLive: Bool {
+        if #available(iOS 16.2, *), live, phase == .active {
+            return ActivityAuthorizationInfo().areActivitiesEnabled
+        }
+        return false
+    }
+    private var defaultTarget: DeploymentTarget {
+        if canFloat && floatOnDeploy { return .scene }
+        return canGoLive ? .liveActivity : .inApp
+    }
+    private var hint: String {
+        if active { return "Tap to chat · Hold for tools" }
+        switch defaultTarget {
+        case .scene: return "Picture in Picture"
+        case .liveActivity: return "In app + Live Activity"
+        case .inApp: return "In app only"
+        }
+    }
+
+    private func deploy(_ target: DeploymentTarget) {
+        if onCard { stage.swarm = false }
+        stage.deploy(to: target)
+    }
+
+    private func primaryAction() {
+        if !active {
+            deploy(defaultTarget)
+        } else if onCard {
+            stage.recall(stage.selected)
+            stage.expanded = false
+        } else {
+            stage.openTray = nil
+            stage.replace(with: [])
+        }
+    }
+
+    private var ink: Color { onCard ? .black : (active ? .primary : .white) }
+    private var fill: Color { onCard ? .white : (active ? Color.secondary.opacity(0.13) : .cobalt) }
+
+    private var destinations: some View {
+        Menu {
+            Button { deploy(.inApp) } label: {
+                Label("In app only", systemImage: "iphone")
+            }.accessibilityIdentifier("deploy.inApp")
+            if canGoLive {
+                Button { deploy(.liveActivity) } label: {
+                    Label("Live Activity", systemImage: "lock.rectangle")
+                    Text("Lock Screen and Dynamic Island")
+                }.accessibilityIdentifier("deploy.live")
+            }
+            if hasScene {
+                Button { deploy(.scene) } label: {
+                    Label(canFloat ? "Picture in Picture" : "Play scene",
+                          systemImage: canFloat ? "pip.enter" : "play.rectangle")
+                    Text(canFloat ? "Float over Home and other apps" : "Watch inside GhostShell")
+                }.accessibilityIdentifier("deploy.scene")
+            }
+            Divider()
+            Button { showWidgetHelp = true } label: {
+                Label("Home Screen widget…", systemImage: "square.grid.2x2")
+            }.accessibilityIdentifier("deploy.widget")
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .frame(width: 48, height: 50)
+                .contentShape(Rectangle())
+        }
+        .menuOrder(.fixed)
+        .accessibilityLabel("Deployment options")
+        .accessibilityIdentifier("deploy.options")
+    }
+
     var body: some View {
         VStack(spacing: 7) {
-            Button {
-                stage.deploy()
-                if canFloat && floatOnDeploy && !stage.swarm && stage.active {
-                    stage.sceneShell = stage.selected
+            HStack(spacing: 0) {
+                Button(action: primaryAction) {
+                    HStack(spacing: 8) {
+                        Glyph(active ? "Recall" : "Deploy")
+                        Text(active ? "Recall" : "Deploy").font(.headline)
+                    }
+                    .padding(.horizontal, 22).frame(minHeight: 50).contentShape(Rectangle())
                 }
-            } label: {
-                HStack(spacing: 7) {
-                    Glyph(stage.active ? "Recall" : "Deploy")
-                    Text(stage.active ? "Recall" : "Deploy").font(.headline)
+                .accessibilityLabel(active ? "Recall" : "Deploy")
+                .accessibilityHint(active ? "" : hint)
+                .accessibilityIdentifier(active ? "recall" : "deploy")
+                if !active {
+                    Rectangle().fill(ink.opacity(0.32)).frame(width: 1, height: 24)
+                        .accessibilityHidden(true)
+                    destinations
+                } else if !onCard && hasScene {
+                    Rectangle().fill(ink.opacity(0.2)).frame(width: 1, height: 24)
+                        .accessibilityHidden(true)
+                    Button {
+                        stage.openTray = nil
+                        stage.sceneShell = stage.selected
+                    } label: {
+                        Image(systemName: canFloat ? "pip.enter" : "play.rectangle")
+                            .font(.headline).frame(width: 48, height: 50).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(canFloat ? "Picture in Picture" : "View scene")
+                    .accessibilityIdentifier("openScene")
                 }
-                .foregroundStyle(stage.active ? Color.primary : Color.white)
-                .padding(.horizontal, 23).frame(height: 49)
-                .background(stage.active ? Color.secondary.opacity(0.12) : Color.cobalt, in: RoundedRectangle(cornerRadius: 15))
-            }.accessibilityIdentifier(stage.active ? "recall" : "deploy")
-            if stage.active && !stage.swarm {
-                Button {
-                    stage.openTray = nil
-                    stage.sceneShell = stage.selected
-                } label: {
-                    Label(canFloat ? "Picture in Picture" : "View scene", systemImage: canFloat ? "pip.enter" : "play.rectangle")
-                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-                }.accessibilityIdentifier("openScene")
-            } else {
-                Text(hint)
-                    .font(.footnote).foregroundStyle(.secondary)
             }
+            .foregroundStyle(ink).tint(ink)
+            .background(fill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            if !onCard {
+                Text(hint).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .alert("Home Screen widget", isPresented: $showWidgetHelp) {
+            Button("Done", role: .cancel) {}
+        } message: {
+            Text("Touch and hold the Home Screen, then choose Edit → Add Widget or tap +. Search for GhostShell and add the widget. Tap its portrait to chat.")
         }
     }
 }
