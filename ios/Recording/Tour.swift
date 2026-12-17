@@ -67,6 +67,64 @@ final class Tour: XCTestCase {
         tap("recall")
     }
 
+    func testHomeWidget() {
+        tap("deploy.options", 1.1)
+        let option = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Home Screen widget'")).firstMatch
+        if option.exists { option.tap() } else { tap("deploy.widget") }
+        XCTAssertTrue(item("home.save").waitForExistence(timeout: 6))
+        app.buttons["Large"].firstMatch.tap()
+        pause()
+        tap("home.preview.tools")
+        tap("home.preview.play", 1.3)
+        tap("home.preview.rest")
+        tap("home.preview.rest")
+        app.segmentedControls.buttons["Tools"].firstMatch.tap()
+        tap("home.save")
+        let done = app.alerts.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 4), "App Group or widget save failed")
+        done.tap()
+        pause()
+        tap("deploy.options")
+        if option.exists { option.tap() } else { tap("deploy.widget") }
+        XCTAssertTrue(item("home.save").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls.buttons["Tools"].firstMatch.isSelected)
+        app.segmentedControls.buttons["Chat"].firstMatch.tap()
+        tap("home.save")
+        XCTAssertTrue(done.waitForExistence(timeout: 4))
+        done.tap()
+    }
+
+    func testWallpaper() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Uses a disposable simulator screenshot.")
+        #endif
+        tap("deploy.options")
+        let option = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Home Screen widget'")).firstMatch
+        if option.exists { option.tap() } else { tap("deploy.widget") }
+        tap("home.photo", 1.8)
+        let photo = app.collectionViews.cells.firstMatch
+        guard photo.waitForExistence(timeout: 5), photo.isHittable else {
+            throw XCTSkip("No accessible Photos picker cell on this simulator.")
+        }
+        photo.tap()
+        let frame = item("wallpaper.frame")
+        XCTAssertTrue(frame.waitForExistence(timeout: 9))
+        let from = frame.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.32))
+        let to = frame.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.64))
+        from.press(forDuration: 0.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+        pause()
+        tap("wallpaper.use")
+        XCTAssertTrue(app.buttons["Clear wallpaper"].firstMatch.waitForExistence(timeout: 4))
+        tap("home.save")
+        let done = app.alerts.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 4))
+        done.tap()
+        pause()
+        tap("deploy.options")
+        if option.exists { option.tap() } else { tap("deploy.widget") }
+        XCTAssertTrue(app.buttons["Clear wallpaper"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testGallery() {
         tap("card.ghostshell", 1.25)
         for _ in 0..<3 {

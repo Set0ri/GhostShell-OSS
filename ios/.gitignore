@@ -2,4 +2,6 @@ GhostShell.xcodeproj/
 build/
 GhostShell-Info.plist
 Widgets-Info.plist
+GhostShell.entitlements
+Widgets.entitlements
 __pycache__/

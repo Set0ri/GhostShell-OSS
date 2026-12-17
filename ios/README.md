@@ -13,7 +13,7 @@ open ios/GhostShell.xcodeproj
 
 Choose the GhostShell scheme and an iPhone destination. Press ⌘R to run the app or ⌘U for the interaction tests. The app supports iOS 16 and later. For the command-line build and resource checks, run `bash ios/build-simulator.sh`.
 
-For a physical device, choose a signing team and a unique bundle identifier for both the app and its widget extension. Keep the extension identifier prefixed with the new app identifier. XcodeGen overwrites manual project settings on regeneration. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
+For a physical device, choose a signing team and a unique bundle identifier for both the app and its widget extension. Keep the extension identifier prefixed with the new app identifier. Register a unique App Group for both targets and set `SHELL_HOME_GROUP` in `ios/project.yml` to that identifier. This lets the app and widget share settings and cropped backgrounds. XcodeGen overwrites manual project settings on regeneration. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
 ## Explore
 
@@ -27,9 +27,19 @@ For a physical device, choose a signing team and a unique bundle identifier for 
 Tap **Deploy** for the default shown below it. On the pedestal or a full-screen card, use the arrow to pick a destination just for this deployment. **Recall** stays one tap away.
 
 - **In app only** keeps a shell or swarm in GhostShell and skips the Live Activity.
-- **Live Activity** adds the Lock Screen and Dynamic Island where supported. This choice requires Live Activities in both GhostShell and iOS Settings.
+- **Lock Screen** starts a Live Activity on the Lock Screen and Dynamic Island where supported. This choice requires Live Activities in both GhostShell and iOS Settings.
 - In Solo, **Picture in Picture** opens the animated scene. Devices without floating playback offer **Play scene** inside GhostShell. Scenes keep your Live Activities preference.
-- **Home Screen widget** shows setup instructions. iOS lets you choose where to place the widget.
+- **Home Screen widget** sets the companion for a position. Add the widget from the iOS gallery.
+
+## Match a Home Screen wallpaper
+
+1. Take a full-screen screenshot with the intended area empty. Keep the wallpaper, icon size, appearance and page layout fixed. Use the standard full-color style. In tinted or clear modes iOS controls the background.
+2. Add GhostShell at the desired size and position. Small, medium and large are supported. Take a second screenshot with the widget in place if you want a guide.
+3. Choose **Deploy → Home Screen widget** or open **Settings → Home Screen**. Choose the size and position. The editor uses the dimensions reported by an installed widget. Before its first refresh a size slider lets you adjust the estimate.
+4. Choose **Match wallpaper** and pick the empty screenshot. Optionally select **Add placement guide** and choose the second screenshot. Drag the frame onto the widget, use the arrows for one-pixel adjustments, then choose **Use crop → Save**. Only the crop is saved to the shared container. Clear it with × and Save.
+5. On iOS 17 or later, hold the widget and choose **Edit Widget** to match one of four saved positions. Each has a companion, tap preference and a separate crop per size. After moving a widget, pick the corresponding position or realign it in GhostShell. WidgetKit doesn't supply the cell or page. A static crop cannot follow dynamic wallpapers or system effects.
+
+Tap opens **Chat** by default. On iOS 17 or later choose **Tools** to open the tray first. Try Play or, in larger sizes, Snooze. Roaming requests a pose change every 15 minutes. iOS schedules the updates. Widget animations are brief, and the shell stays within its frame.
 
 ## Outside the app
 
@@ -37,7 +47,7 @@ By default on supported iPhones, Solo → Deploy opens the animated scene. Go Ho
 
 Each silent video uses the shell’s existing walk and jump drawings against its own artwork. Shells without a jump clip cheer at the turn. The build Mac prepares these videos from local assets. Motion stays within the [system video window](https://support.apple.com/guide/iphone/iphcc3587b5d/ios). iOS controls its position and chrome. The full draggable tray and screen-edge interactions stay inside GhostShell.
 
-With Live Activities enabled on iOS 16.2 or later, deploying requests a Lock Screen activity and a Dynamic Island session on supported iPhones. Long-press the Island for controls. On iOS 17 or later, Snooze, Wake and Recall use App Intents. Tap Chat to open the conversation. Add the small GhostShell widget from the Home Screen widget gallery. Tap its portrait or the Live Activity to open chat, or use Deploy and Recall on iOS 17 and later. The widget uses GhostShell’s logo and Deploy uses your selected shell.
+With Live Activities enabled on iOS 16.2 or later, deploying requests a Lock Screen activity and a Dynamic Island session on supported iPhones. Long-press the Island for controls. On iOS 17 or later, Snooze, Wake and Recall use App Intents. Tap Chat to open the conversation. To keep a shortcut after the session ends, customize your Lock Screen and add GhostShell as a circular or rectangular widget. Tap to open Chat for its companion.
 
 ## Recording
 

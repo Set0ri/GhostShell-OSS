@@ -386,8 +386,8 @@ struct DeployButton: View {
             }.accessibilityIdentifier("deploy.inApp")
             if canGoLive {
                 Button { deploy(.liveActivity) } label: {
-                    Label("Live Activity", systemImage: "lock.rectangle")
-                    Text("Lock Screen and Dynamic Island")
+                    Label("Lock Screen", systemImage: "lock.rectangle")
+                    Text("Live Activity and Dynamic Island")
                 }.accessibilityIdentifier("deploy.live")
             }
             if hasScene {
@@ -449,10 +449,6 @@ struct DeployButton: View {
                 Text(hint).font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .alert("Home Screen widget", isPresented: $showWidgetHelp) {
-            Button("Done", role: .cancel) {}
-        } message: {
-            Text("Touch and hold the Home Screen, then choose Edit → Add Widget or tap +. Search for GhostShell and add the widget. Tap its portrait to chat.")
-        }
+        .sheet(isPresented: $showWidgetHelp) { WidgetSetup(shell: stage.selected) }
     }
 }

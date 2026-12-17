@@ -60,6 +60,7 @@ struct MotionLab: View {
 }
 
 struct Preferences: View {
+    @State private var showHome = false
     @AppStorage("floatOnDeploy") private var floatOnDeploy = true
     @EnvironmentObject var stage: Stage
     @AppStorage("nightMode") private var dark = false
@@ -88,7 +89,14 @@ struct Preferences: View {
                     }
                 }.padding(20).background(Color.paper, in: RoundedRectangle(cornerRadius: 21))
                 tip("Deploy", "On your screen", "Tap a shell to chat. Hold for tools or drag to × to recall. Use the arrow beside Deploy to choose where your shell appears.")
-                tip("ShellPilot", "Home Screen", "Touch and hold your Home Screen, then choose Edit → Add Widget and search for GhostShell. Tap the portrait to chat. On iOS 17 or later, Deploy starts a Live Activity and the power button recalls it.")
+                Button { showHome = true } label: {
+                    HStack {
+                        tip("ShellPilot", "Home Screen", "Wallpaper, shell taps and widget positions")
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    }.multilineTextAlignment(.leading).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("home.settings")
+                    .sheet(isPresented: $showHome) { WidgetSetup(shell: nil) }
                 if !stage.deployed.isEmpty {
                     Button("Recall all") { stage.replace(with: []) }.padding(15)
                         .background(Color.paper, in: RoundedRectangle(cornerRadius: 14))

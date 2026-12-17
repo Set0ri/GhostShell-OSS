@@ -8,13 +8,77 @@ struct ShellWidgets: WidgetBundle {
     var body: some Widget { StageWidget(); StageActivity() }
 }
 
-struct Entry: TimelineEntry { let date: Date }
-struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> Entry { Entry(date: Date()) }
-    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(placeholder(in: context)) }
-    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        completion(Timeline(entries: [placeholder(in: context)], policy: .never))
+struct Entry: TimelineEntry {
+    let date: Date
+    let companion: HomeCompanion
+    var position: HomePosition = .one
+    var wallpaper: UIImage?
+}
+
+private extension WidgetFamily {
+    var homeSize: HomeSize? {
+        switch self {
+        case .systemSmall: return .small
+        case .systemMedium: return .medium
+        case .systemLarge: return .large
+        default: return nil
+        }
     }
+}
+
+struct Provider: TimelineProvider {
+    func placeholder(in context: Context) -> Entry { Entry(date: Date(), companion: HomeCompanion()) }
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
+        completion(Entry(date: Date(), companion: HomeStore(position: .one).companion))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+        completion(homeTimeline(context.family, context.displaySize, context.isPreview, .one))
+    }
+}
+
+@available(iOS 17, *)
+extension HomePosition: AppEnum {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Position"
+    static var caseDisplayRepresentations: [HomePosition: DisplayRepresentation] = [
+        .one: "Position 1", .two: "Position 2", .three: "Position 3", .four: "Position 4"
+    ]
+}
+
+@available(iOS 17, *)
+struct HomeConfiguration: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Wallpaper position"
+    static var description = IntentDescription("Choose the matching position saved in GhostShell.")
+    @Parameter(title: "Position", default: .one) var position: HomePosition
+}
+
+@available(iOS 17, *)
+struct PositionedProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> Entry { Entry(date: Date(), companion: HomeCompanion()) }
+    func snapshot(for configuration: HomeConfiguration, in context: Context) async -> Entry {
+        let store = HomeStore(position: configuration.position)
+        return Entry(date: Date(), companion: store.companion, position: configuration.position)
+    }
+    func timeline(for configuration: HomeConfiguration, in context: Context) async -> Timeline<Entry> {
+        homeTimeline(context.family, context.displaySize, context.isPreview, configuration.position)
+    }
+}
+
+private func homeTimeline(_ family: WidgetFamily, _ displaySize: CGSize, _ preview: Bool,
+                          _ position: HomePosition) -> Timeline<Entry> {
+    let now = Date()
+    let store = HomeStore(position: position)
+    let current = store.companion(at: now)
+    let size = family.homeSize
+    if let size, !preview { HomeStore.remember(displaySize, for: size) }
+    let image = size.flatMap { store.image($0) }
+    guard size != nil, current.roaming, !current.sleeping else {
+        return Timeline(entries: [Entry(date: now, companion: current, position: position, wallpaper: image)], policy: .never)
+    }
+    let entries = (0...12).map { tick in
+        Entry(date: now.addingTimeInterval(Double(tick) * 900),
+              companion: current.entry(after: tick), position: position, wallpaper: image)
+    }
+    return Timeline(entries: entries, policy: .atEnd)
 }
 
 struct Portrait: View {
@@ -33,44 +97,57 @@ struct Portrait: View {
     }
 }
 
-struct StageWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "GhostShellStage", provider: Provider()) { _ in
-            let tile = VStack(spacing: 5) {
-                Portrait(id: "ghostshell").accessibilityLabel("Open chat")
-                if #available(iOS 17, *) {
-                    HStack(spacing: 8) {
-                        Button(intent: DeployShell()) { Text("Deploy").font(.caption.bold()).frame(minHeight: 28) }
-                            .buttonStyle(.borderedProminent).tint(.indigo)
-                        Button(intent: RecallShells()) { Image(systemName: "power").frame(minHeight: 28) }
-                            .buttonStyle(.bordered).accessibilityLabel("Recall")
-                    }
-                } else { Text("GhostShell").font(.headline) }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity).widgetURL(URL(string: "ghostshell://chat"))
-            if #available(iOS 17, *) {
-                tile.containerBackground(for: .widget) { Color.indigo.opacity(0.16) }
-            } else { tile.padding(14).background(Color.indigo.opacity(0.16)) }
+private struct HomeTile: View {
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var rendering
+    let entry: Entry
+
+    @ViewBuilder private var content: some View {
+        let shell = entry.companion
+        if let size = family.homeSize {
+            HomeSurface(shell: shell, size: size, position: entry.position)
+        } else if family == .accessoryCircular {
+            Portrait(id: shell.id, resting: shell.sleeping)
+                .accessibilityLabel("Chat with " + shell.name)
+        } else {
+            HStack(spacing: 6) {
+                Portrait(id: shell.id, resting: shell.sleeping).frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(shell.name).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+                    HStack(spacing: 4) { Glyph("Talk", 14); Text("Chat").font(.caption.bold()) }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        .configurationDisplayName("GhostShell")
-        .description("Chat with your companion.")
-        .supportedFamilies([.systemSmall])
+    }
+    @ViewBuilder private var background: some View {
+        if family.homeSize != nil && rendering == .fullColor { HomeBackground(image: entry.wallpaper) }
+        else { Color.clear }
+    }
+    var body: some View {
+        Group {
+            if #available(iOS 17, *) {
+                content.containerBackground(for: .widget) { background }
+            } else { content.background(background) }
+        }
+        .widgetURL(entry.companion.chat)
     }
 }
 
-struct SessionButtons: View {
-    let id: String
-    let resting: Bool
-    var body: some View {
-        HStack(spacing: 8) {
-            if #available(iOS 17, *) {
-                Button(intent: RestShells(id, resting: !resting)) {
-                    Image(systemName: resting ? "sun.max.fill" : "moon.zzz.fill").frame(width: 28, height: 34)
-                }.accessibilityLabel(resting ? "Wake" : "Snooze").buttonStyle(.bordered).tint(.cyan)
-                Button(intent: RecallShells()) {
-                    Image(systemName: "power").frame(width: 28, height: 34)
-                }.accessibilityLabel("Recall").buttonStyle(.bordered).tint(.pink)
-            } else { Link("Recall", destination: URL(string: "ghostshell://recall")!) }
+struct StageWidget: Widget {
+    private func configuration() -> some WidgetConfiguration {
+        if #available(iOS 17, *) {
+            return AppIntentConfiguration(kind: HomeStore.kind, intent: HomeConfiguration.self, provider: PositionedProvider()) {
+                HomeTile(entry: $0)
+            }.contentMarginsDisabled()
+        } else {
+            return StaticConfiguration(kind: HomeStore.kind, provider: Provider()) { HomeTile(entry: $0) }
         }
+    }
+    var body: some WidgetConfiguration {
+        configuration()
+            .configurationDisplayName("GhostShell")
+            .description("A little room for your shell. Tap to chat or open its tools.")
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
     }
 }
 
@@ -131,15 +208,22 @@ private struct IslandTray: View {
 struct StageActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShellSession.self) { context in
-            HStack(spacing: 12) {
-                Portrait(id: context.attributes.id).frame(width: 60, height: 60)
-                VStack(alignment: .leading) {
-                    Text(context.state.names).font(.headline).lineLimit(2)
-                    Text(context.state.resting ? "Snoozing" : (context.state.count == 1 ? "Deployed" : "Swarm")).font(.caption)
-                }
-                Spacer()
-                SessionButtons(id: context.attributes.id, resting: context.state.resting)
-            }.padding(14).widgetURL(URL(string: "ghostshell://chat/" + context.attributes.id))
+            let state = context.state
+            VStack(spacing: 5) {
+                HStack(spacing: 10) {
+                    Portrait(id: context.attributes.id, resting: state.resting).frame(width: 52, height: 52)
+                    Text(state.count > 1 ? "Swarm · " + String(state.count) : state.names)
+                        .font(.system(.headline, design: .rounded, weight: .bold)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(state.resting ? "Snoozing" : "Deployed").font(.subheadline.weight(.medium))
+                        .foregroundStyle(state.resting ? IslandColor.lilac : IslandColor.mint)
+                }.padding(.horizontal, 12)
+                IslandTray(id: context.attributes.id, resting: state.resting)
+            }
+            .padding(9)
+            .foregroundStyle(.white)
+            .activityBackgroundTint(Color(white: 0.06))
+            .widgetURL(URL(string: "ghostshell://chat/" + context.attributes.id))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading, priority: 1) {
