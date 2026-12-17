@@ -30,6 +30,8 @@ private final class CompanionPlayback: NSObject, ObservableObject, AVPictureInPi
     private var pip: AVPictureInPictureController?
     private var observations = [NSKeyValueObservation]()
     private var starting = false
+    private var restoring = false
+    @Published private(set) var restoredToApp = false
     private var ownsSession = false
 
     func connect(_ layer: AVPlayerLayer) {
@@ -44,7 +46,9 @@ private final class CompanionPlayback: NSObject, ObservableObject, AVPictureInPi
         guard supported, let controller = AVPictureInPictureController(playerLayer: layer) else { return }
         pip = controller
         controller.delegate = self
-        controller.canStartPictureInPictureAutomaticallyFromInline = false
+        // This player is the primary content of the scene sheet. iOS decides
+        // whether to continue an active scene when the user leaves the app.
+        controller.canStartPictureInPictureAutomaticallyFromInline = true
         observations.append(controller.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
             Task { @MainActor in self?.possible = controller.isPictureInPicturePossible }
         })
@@ -79,6 +83,10 @@ private final class CompanionPlayback: NSObject, ObservableObject, AVPictureInPi
         pip.startPictureInPicture()
     }
 
+    func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) {
+        starting = true
+        restoring = false
+    }
     func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
         starting = false
         floating = true
@@ -86,24 +94,30 @@ private final class CompanionPlayback: NSObject, ObservableObject, AVPictureInPi
     func pictureInPictureController(_ controller: AVPictureInPictureController,
                                     failedToStartPictureInPictureWithError error: Error) {
         starting = false
+        pauseIfHidden()
         issue = "Couldn’t open the floating window. Try closing any other video first."
     }
     func pictureInPictureController(_ controller: AVPictureInPictureController,
                                     restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completion: @escaping (Bool) -> Void) {
-        // The inline scene stays mounted underneath the system window.
-        completion(looper != nil)
+        // Keep the inline destination mounted until AVKit finishes its transition.
+        restoring = looper != nil
+        completion(restoring)
     }
     func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
         floating = false
         pauseIfHidden()
+        if restoring {
+            restoring = false
+            restoredToApp = true
+        }
     }
     func pauseIfHidden() {
         if !starting && !floating && UIApplication.shared.applicationState != .active { player.pause() }
     }
     func close() {
         observations.removeAll()
-        pip?.stopPictureInPicture()
         pip?.delegate = nil
+        pip?.stopPictureInPicture()
         pip = nil
         player.pause()
         looper?.disableLooping()
@@ -144,9 +158,13 @@ struct CompanionPlayer: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .contentShape(Rectangle())
+                .onTapGesture { stage.talk(to: shell) }
                 .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { stage.talk(to: shell) }
                 .accessibilityIdentifier(playback.floating ? "scene.floating" : (playback.ready ? "scene.ready" : "scene.loading"))
-                .accessibilityLabel(Text(shell.name + " scene"))
+                .accessibilityLabel(Text("Chat with " + shell.name))
             HStack(spacing: 10) {
                 Button {
                     if playback.playing { playback.player.pause() } else { playback.player.play() }
@@ -171,7 +189,7 @@ struct CompanionPlayer: View {
                 }
             }
             Text(playback.issue ?? (playback.supported
-                ? "Drag the video to a corner of your Home Screen or over another app. Pinch to resize."
+                ? "Go Home or switch apps to float this scene. If it stays here, tap Picture in Picture. Tap the scene here or restore the floating video to chat."
                 : "Picture in Picture isn’t supported on this device. You can watch the scene here."))
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -180,7 +198,13 @@ struct CompanionPlayer: View {
         .presentationDetents([.height(550), .large])
         .presentationDragIndicator(.visible)
         .onAppear { playback.open(shell, resting: stage.actions[shell.id] == "sleep") }
-        .onChange(of: phase) { if $0 == .background { playback.pauseIfHidden() } }
+        .onChange(of: phase) { phase in
+            // Do not pause during the handoff to automatic Picture in Picture.
+            if phase == .background && !playback.supported { playback.pauseIfHidden() }
+        }
+        .onChange(of: playback.restoredToApp) { restored in
+            if restored && stage.sceneShell == shell { stage.talk(to: shell) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .shellRestRequested)) { note in
             guard let resting = note.object as? Bool else { return }
             if resting { playback.player.pause() } else { playback.player.play() }

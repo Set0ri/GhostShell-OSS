@@ -5,6 +5,9 @@ final class Tour: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app.launchArguments += ["-live", "YES", "-shell", "ghostshell", "-nightMode", "NO", "-singleCard", "NO"]
+        if !name.contains("testPictureInPicture") {
+            app.launchArguments += ["-floatOnDeploy", "NO"]
+        }
         app.launch()
         pause(1.4)
     }
@@ -29,7 +32,7 @@ final class Tour: XCTestCase {
     }
     func testCompanions() {
         deploy()
-        tap("floating.orbi_pink")
+        item("floating.orbi_pink").press(forDuration: 0.65)
         tap("tray.cheer", 1.5)
         tap("tray.size")
         tap("tray.pin")
@@ -40,7 +43,7 @@ final class Tour: XCTestCase {
         tap("chat.jump", 1.5)
         tap("chat.cheer", 1.4)
         tap("tab.Shells")
-        tap("floating.orbi_pink")
+        item("floating.orbi_pink").press(forDuration: 0.65)
         tap("tray.recall")
         XCTAssertFalse(item("floating.orbi_pink").exists)
         XCTAssertTrue(item("deploy").exists)
@@ -59,6 +62,9 @@ final class Tour: XCTestCase {
         tap("swarm", 1.2)
         tap("deploy", 2.2)
         for name in ["ghostshell", "orbi_pink", "ignis"] { XCTAssertTrue(item("floating." + name).exists) }
+        tap("floating.ignis")
+        XCTAssertEqual(item("chatShell").label, "Ignis")
+        tap("tab.Shells")
         tap("recall", 1.2)
         XCTAssertFalse(item("floating.ignis").exists)
         tap("tab.Lab")
@@ -82,14 +88,16 @@ final class Tour: XCTestCase {
     }
     func testPictureInPicture() throws {
         tap("deploy", 1.3)
-        tap("openScene", 1.2)
+        if !item("scene.close").exists { tap("openScene", 1.2) }
         XCTAssertTrue(item("scene.ready").waitForExistence(timeout: 20))
         tap("scene.pause")
         tap("scene.play", 1.4)
         let start = item("scene.start")
         if !start.exists {
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "isn’t supported")).firstMatch.exists)
-            tap("scene.close")
+            tap("scene.ready")
+            XCTAssertEqual(item("chatShell").label, "GhostShell")
+            tap("tab.Shells")
             tap("recall")
             throw XCTSkip("AVKit reports no Picture in Picture support on this destination. Inline playback passed.")
         }
@@ -105,8 +113,10 @@ final class Tour: XCTestCase {
         app.activate()
         pause(1.5)
         if item("scene.return").exists { tap("scene.return") }
-        XCTAssertTrue(item("scene.ready").waitForExistence(timeout: 10))
-        tap("scene.close")
+        if item("scene.ready").exists { tap("scene.ready") }
+        XCTAssertTrue(item("chatShell").waitForExistence(timeout: 10))
+        XCTAssertEqual(item("chatShell").label, "GhostShell")
+        tap("tab.Shells")
         tap("recall")
         XCTAssertFalse(item("floating.ghostshell").exists)
     }

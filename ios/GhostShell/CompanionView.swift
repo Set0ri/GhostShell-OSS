@@ -1,5 +1,6 @@
 import SwiftUI
 import ActivityKit
+import AVKit
 
 extension Color {
     static let violet = Color(red: 0.31, green: 0.27, blue: 0.94)
@@ -33,7 +34,7 @@ struct CompanionView: View {
                 switch stage.page {
                 case .shells: ShellCollection()
                 case .lab: MotionLab()
-                case .chat: Conversation()
+                case .chat: Conversation().id(stage.selected.id)
                 case .settings: Preferences()
                 }
             }
@@ -62,7 +63,8 @@ struct CompanionView: View {
             stage.sceneShell = nil
             stage.reconnect()
             if url.host == "chat" {
-                stage.talk(to: stage.deployed.first ?? stage.selected)
+                let target = Shell.catalog.first { $0.id == url.lastPathComponent }
+                stage.talk(to: target ?? stage.deployed.first ?? stage.selected)
             } else if url.host == "recall" {
                 stage.openTray = nil
                 stage.replace(with: [])
@@ -326,9 +328,21 @@ struct SwarmBanner: View {
 
 struct DeployButton: View {
     @EnvironmentObject var stage: Stage
+    @AppStorage("floatOnDeploy") private var floatOnDeploy = true
+    private var canFloat: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
+    private var hint: String {
+        if stage.active { return "Tap to chat · Hold for tools" }
+        if stage.swarm || !canFloat || !floatOnDeploy { return "In the app · Live Activity when available" }
+        return "Go Home to float in Picture in Picture"
+    }
     var body: some View {
         VStack(spacing: 7) {
-            Button { stage.deploy() } label: {
+            Button {
+                stage.deploy()
+                if canFloat && floatOnDeploy && !stage.swarm && stage.active {
+                    stage.sceneShell = stage.selected
+                }
+            } label: {
                 HStack(spacing: 7) {
                     Glyph(stage.active ? "Recall" : "Deploy")
                     Text(stage.active ? "Recall" : "Deploy").font(.headline)
@@ -342,11 +356,11 @@ struct DeployButton: View {
                     stage.openTray = nil
                     stage.sceneShell = stage.selected
                 } label: {
-                    Label("Picture in Picture", systemImage: "pip.enter")
+                    Label(canFloat ? "Picture in Picture" : "View scene", systemImage: canFloat ? "pip.enter" : "play.rectangle")
                         .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                 }.accessibilityIdentifier("openScene")
             } else {
-                Text(stage.active ? "Tap for tools · Drag to recall" : "In the app · Live Activity when available")
+                Text(hint)
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }

@@ -37,7 +37,7 @@ struct StageWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "GhostShellStage", provider: Provider()) { _ in
             let tile = VStack(spacing: 5) {
-                Portrait(id: "ghostshell")
+                Portrait(id: "ghostshell").accessibilityLabel("Open chat")
                 if #available(iOS 17, *) {
                     HStack(spacing: 8) {
                         Button(intent: DeployShell()) { Text("Deploy").font(.caption.bold()).frame(minHeight: 28) }
@@ -46,13 +46,13 @@ struct StageWidget: Widget {
                             .buttonStyle(.bordered).accessibilityLabel("Recall")
                     }
                 } else { Text("GhostShell").font(.headline) }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity).widgetURL(URL(string: "ghostshell://stage"))
+            }.frame(maxWidth: .infinity, maxHeight: .infinity).widgetURL(URL(string: "ghostshell://chat"))
             if #available(iOS 17, *) {
                 tile.containerBackground(for: .widget) { Color.indigo.opacity(0.16) }
             } else { tile.padding(14).background(Color.indigo.opacity(0.16)) }
         }
         .configurationDisplayName("GhostShell")
-        .description("Return to your companions.")
+        .description("Chat with your companion.")
         .supportedFamilies([.systemSmall])
     }
 }
@@ -102,7 +102,7 @@ private struct IslandTray: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Link(destination: URL(string: "ghostshell://chat")!) {
+            Link(destination: URL(string: "ghostshell://chat/" + id)!) {
                 tile("Talk", tint: IslandColor.mint, title: "Chat")
             }.accessibilityLabel("Chat")
             // The two secondary actions together take the same width as Chat.
@@ -139,7 +139,7 @@ struct StageActivity: Widget {
                 }
                 Spacer()
                 SessionButtons(id: context.attributes.id, resting: context.state.resting)
-            }.padding(14).widgetURL(URL(string: "ghostshell://stage/" + context.attributes.id))
+            }.padding(14).widgetURL(URL(string: "ghostshell://chat/" + context.attributes.id))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading, priority: 1) {
@@ -178,7 +178,7 @@ struct StageActivity: Widget {
                 else { Text("\(context.state.count)").bold() }
             } minimal: {
                 Portrait(id: context.attributes.id)
-            }.widgetURL(URL(string: "ghostshell://stage/" + context.attributes.id))
+            }.widgetURL(URL(string: "ghostshell://chat/" + context.attributes.id))
         }
     }
 }

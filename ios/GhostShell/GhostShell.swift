@@ -219,6 +219,7 @@ final class Stage: ObservableObject {
         }
     }
     func talk(to shell: Shell) {
+        sceneShell = nil
         openTray = nil
         expanded = false
         selected = shell

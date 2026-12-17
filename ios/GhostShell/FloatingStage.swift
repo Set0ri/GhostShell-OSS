@@ -43,11 +43,13 @@ struct FloatingStage: View {
                         .shadow(color: .black.opacity(0.22), radius: held ? 12 : 4, y: held ? 10 : 3)
                         .scaleEffect(held && !reduced ? 1.08 : 1)
                         .contentShape(Rectangle())
-                        .onTapGesture { toggle(shell) }
+                        .gesture(shellPress(shell))
                         .accessibilityAddTraits(.isButton)
                         .accessibilityIdentifier("floating." + shell.id)
-                        .accessibilityLabel(shell.name + " tools")
-                        .accessibilityAction { toggle(shell) }
+                        .accessibilityLabel("Chat with " + shell.name)
+                        .accessibilityHint("Hold for tools")
+                        .accessibilityAction { stage.talk(to: shell) }
+                        .accessibilityAction(named: "Tools") { toggle(shell) }
                         .accessibilityAction(named: "Recall") { stage.recall(shell) }
                         .simultaneousGesture(DragGesture(minimumDistance: 7, coordinateSpace: .named("flight"))
                             .onChanged { value in
@@ -89,6 +91,18 @@ struct FloatingStage: View {
         .onChange(of: stage.deployed) { shells in
             locations = locations.filter { key, _ in shells.contains { $0.id == key } }
         }
+    }
+
+    private func shellPress(_ shell: Shell) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.45, maximumDistance: 7)
+            .exclusively(before: TapGesture())
+            .onEnded { result in
+                guard drag == nil else { return }
+                switch result {
+                case .first: toggle(shell)
+                case .second: stage.talk(to: shell)
+                }
+            }
     }
 
     private func toggle(_ shell: Shell) {

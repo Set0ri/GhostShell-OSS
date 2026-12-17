@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -59,6 +60,7 @@ struct MotionLab: View {
 }
 
 struct Preferences: View {
+    @AppStorage("floatOnDeploy") private var floatOnDeploy = true
     @EnvironmentObject var stage: Stage
     @AppStorage("nightMode") private var dark = false
     @AppStorage("live") private var live = true
@@ -69,6 +71,9 @@ struct Preferences: View {
                 PageHeading(title: "Settings", detail: "GhostShell for iPhone and iPad")
                 VStack(alignment: .leading, spacing: 17) {
                     Toggle("Dark appearance", isOn: $dark)
+                    if AVPictureInPictureController.isPictureInPictureSupported() {
+                        Toggle("Open scene on Solo Deploy", isOn: $floatOnDeploy)
+                    }
                     if #available(iOS 16.2, *) {
                         Divider()
                         Toggle("Live Activities", isOn: $live).onChange(of: live) { _ in stage.syncActivity() }
@@ -82,8 +87,8 @@ struct Preferences: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }.padding(20).background(Color.paper, in: RoundedRectangle(cornerRadius: 21))
-                tip("Deploy", "On your screen", "Deploy a shell inside GhostShell. Tap it for tools, or drag it to the × to recall. iOS keeps floating controls inside the app.")
-                tip("ShellPilot", "Home Screen", "Touch and hold your Home Screen, then choose Edit → Add Widget and search for GhostShell. Tap the portrait for your stage. On iOS 17 or later, Deploy starts a Live Activity and the power button recalls it.")
+                tip("Deploy", "On your screen", "Tap a shell to chat. Hold for tools or drag to × to recall. For a floating video, deploy in Solo and choose Picture in Picture on supported devices.")
+                tip("ShellPilot", "Home Screen", "Touch and hold your Home Screen, then choose Edit → Add Widget and search for GhostShell. Tap the portrait to chat. On iOS 17 or later, Deploy starts a Live Activity and the power button recalls it.")
                 if !stage.deployed.isEmpty {
                     Button("Recall all") { stage.replace(with: []) }.padding(15)
                         .background(Color.paper, in: RoundedRectangle(cornerRadius: 14))
@@ -126,6 +131,7 @@ struct Conversation: View {
                     .background(Color.indigo.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shell.name).font(.system(.title2, design: .rounded, weight: .bold))
+                        .accessibilityIdentifier("chatShell")
                     Text(deviceChatAvailable && localAI ? "Apple Intelligence · On device" : "Offline · Action chat")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
