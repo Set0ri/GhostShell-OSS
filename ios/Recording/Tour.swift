@@ -186,19 +186,26 @@ final class Tour: XCTestCase {
         let original = icon.frame
         let first = XCUIScreen.main.screenshot()
         let done = home.buttons["Done"].firstMatch
-        func moveToBottom(_ coordinate: XCUICoordinate) {
-            let target = home.coordinate(withNormalizedOffset: CGVector(dx: 0.39, dy: 0.62))
-            coordinate.press(forDuration: 1.55, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.55)
-            pause(1)
+        let before = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("SpringBoard-before.png")
+        let reference = try? Data(contentsOf: before)
+        print("Wallpaper reference", reference?.count ?? 0)
+        // If this simulator cleared the runner documents during installation,
+        // move the icon in edit mode to expose the original wallpaper.
+        var moved = original
+        var other: XCUIScreenshot?
+        if reference == nil {
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.67)).press(forDuration: 1.6)
+            pause(1.4)
+            let from = icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.4, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.39, dy: 0.61)),
+                       withVelocity: .slow, thenHoldForDuration: 1.1)
+            pause()
             if done.exists && done.isHittable { done.tap() }
-            else { home.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.76)).tap() }
-            pause(2.5)
+            pause(2)
+            moved = icon.frame
+            other = XCUIScreen.main.screenshot()
         }
-        // Keep the intended wallpaper area free of the app icon. Take a
-        // second clean reference in case iOS moves the widget up the grid.
-        moveToBottom(icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
-        let moved = icon.frame
-        let other = XCUIScreen.main.screenshot()
         print("Home icon positions", original, moved)
         icon.press(forDuration: 1.1)
         pause(1.2)
@@ -210,24 +217,25 @@ final class Tour: XCTestCase {
         let tools = home.buttons["Show tools"].firstMatch
         XCTAssertTrue(tools.waitForExistence(timeout: 25))
         pause(2)
-        if abs(moved.midY - original.midY) < 70 && tools.frame.midY < home.frame.height * 0.56 {
-            moveToBottom(home.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.41)))
-        }
         let frame = tools.frame
         let top = frame.maxY - 154
-        XCTAssertTrue(top > original.maxY || frame.maxY < moved.minY, "The reference still contains an icon under the widget")
-        let clean = top > original.maxY ? first : other
+        let clean: Data
+        if let reference { clean = reference }
+        else if top > original.maxY { clean = first.pngRepresentation }
+        else if let other, frame.maxY < moved.minY { clean = other.pngRepresentation }
+        else { XCTFail("No clear wallpaper under the widget."); return }
         let guide = XCUIScreen.main.screenshot()
         print("Home widget tool bounds", frame)
         app.activate()
         pause()
-        UIPasteboard.general.setItems([["public.png": clean.pngRepresentation], ["public.png": guide.pngRepresentation]],
+        UIPasteboard.general.setItems([["public.png": clean], ["public.png": guide.pngRepresentation]],
                                       options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(250)])
         tap("deploy.options")
         let option = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Home Screen widget'")).firstMatch
         if option.exists { option.tap() } else { tap("deploy.widget") }
         let paste = item("home.paste")
         if paste.waitForExistence(timeout: 4) { paste.tap() } else { app.buttons["Paste"].firstMatch.tap() }
+        pause(1.2)
         let consent = home.alerts.buttons["Allow Paste"].firstMatch
         if consent.waitForExistence(timeout: 2) { consent.tap() }
         XCTAssertTrue(item("home.matched").waitForExistence(timeout: 18), "Automatic position detection was inconclusive")

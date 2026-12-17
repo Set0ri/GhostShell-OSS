@@ -1,6 +1,8 @@
 """Capture the native iPhone preview with the same XCUITests used to verify it."""
 import json
 import os
+import plistlib
+import shutil
 from pathlib import Path
 import signal
 import sys
@@ -41,10 +43,22 @@ assert (app / 'PlugIns/ShellWidgets.appex/portraits/ghostshell.png').exists()
 for shell_id, data in json.loads((app / 'prints/index.json').read_text()).items():
     assert (app / 'still-worlds' / (data['art'] + '.webp')).exists(), data['art']
     assert (app / 'Scenes' / (shell_id + '.mp4')).stat().st_size > 1000, shell_id
-# The disposable simulator supplies the wallpaper test fixture, never a personal photo.
+# Install the test runner first so the app icon has not yet covered its
+# future widget position. Use the actual SpringBoard screenshot unchanged.
 fixture = out / "springboard.png"
-sp.run(sim + ["io", device, "screenshot", str(fixture)], check=True, timeout=60)
-sp.run(sim + ["addmedia", device, str(fixture)], check=True, timeout=60)
+if "--wallpaper" in sys.argv:
+    runner = next((products / "Debug-iphonesimulator").glob("Tour-Runner.app"))
+    runner_id = plistlib.loads((runner / "Info.plist").read_bytes())["CFBundleIdentifier"]
+    sp.run(sim + ["install", device, str(runner)], check=True, timeout=100)
+    time.sleep(6)
+    sp.run(sim + ["io", device, "screenshot", str(fixture)], check=True, timeout=90)
+    runner_data = Path(sp.check_output(sim + ["get_app_container", device, runner_id, "data"], text=True, timeout=75).strip())
+    docs = runner_data / "Documents"
+    docs.mkdir(exist_ok=True)
+    shutil.copyfile(fixture, docs / "SpringBoard-before.png")
+else:
+    sp.run(sim + ["io", device, "screenshot", str(fixture)], check=True, timeout=60)
+    sp.run(sim + ["addmedia", device, str(fixture)], check=True, timeout=60)
 print('Recording the simulator', flush=True)
 job = sp.Popen(sim + ['io', device, 'recordVideo', '--codec=h264', '--force', str(out / 'tour.mp4')], stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, start_new_session=True)
 try:
@@ -71,7 +85,7 @@ try:
         result.check_returncode()
     finally:
         for line in (out / 'timestamps.txt').read_text().splitlines():
-            if 'Test Case ' in line or 'error:' in line or 'Executed ' in line or 'skipped:' in line or 'Home icon positions' in line or 'Home widget tool bounds' in line:
+            if 'Test Case ' in line or 'error:' in line or 'Executed ' in line or 'skipped:' in line or 'Home icon positions' in line or 'Home widget tool bounds' in line or 'Wallpaper reference' in line:
                 print(line[:300], flush=True)
 finally:
     if job.poll() is None:
