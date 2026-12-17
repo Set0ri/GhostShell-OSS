@@ -101,6 +101,16 @@ targets:
               sips -Z 144 "$sleepImage" --out "$out/resting/$name.png" >/dev/null
             fi
           done
+  RuntimeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tools/TestPhysicalBehavior.swift]
+    dependencies:
+      - target: GhostShell
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.runtime-tests
+        GENERATE_INFOPLIST_FILE: YES
   Tour:
     type: bundle.ui-testing
     platform: iOS
@@ -118,4 +128,4 @@ schemes:
       targets:
         GhostShell: all
     test:
-      targets: [Tour]
+      targets: [RuntimeTests, Tour]
