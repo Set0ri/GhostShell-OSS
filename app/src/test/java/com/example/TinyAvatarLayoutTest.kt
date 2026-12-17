@@ -30,16 +30,17 @@ class TinyAvatarLayoutTest {
     }
 
     @Test
-    fun testMascotWindowPermanentTightFootprintAndDefault36DpScale() {
+    fun testMascotWindowPermanentTightFootprintAndDefault87PxOnReferencePhone() {
         val service = Robolectric.buildService(TinyAvatar::class.java).get()
         service.initPipelineForTest()
         val density = service.resources.displayMetrics.density
 
         // The visible sprite shrinks independently of its hit target.
-        assertEquals(0.18f, CompanionTheme.DEFAULT_SIZE_SCALE, 0.001f)
-        assertEquals(0.18f, service.sizeScaleFlow.value, 0.001f)
+        val defaultScale = 87f / (120f * (420f / 160f))
+        assertEquals(defaultScale, CompanionTheme.DEFAULT_SIZE_SCALE, 0.001f)
+        assertEquals(defaultScale, service.sizeScaleFlow.value, 0.001f)
         val mascotVisualSizePx = service.getMascotVisualSizePx(density)
-        assertEquals((21.6f * density).toInt(), mascotVisualSizePx)
+        assertEquals((120f * defaultScale * density).toInt(), mascotVisualSizePx)
         assertEquals((48f * density).toInt(), service.getMascotHitSizePx(density))
         assertEquals("COMPACT_BADGE", service.bubbleStyleFlow.value)
 
@@ -82,13 +83,13 @@ class TinyAvatarLayoutTest {
         CompanionTheme.ensureShellUiRigV2Migrated(prefs)
 
         assertTrue(prefs.getBoolean(CompanionTheme.KEY_RIG_V2_MIGRATED, false))
-        assertEquals(0.18f, prefs.getFloat(CompanionTheme.KEY_SIZE_SCALE, 0f), 0.001f)
+        assertEquals(87f / (120f * (420f / 160f)), prefs.getFloat(CompanionTheme.KEY_SIZE_SCALE, 0f), 0.001f)
         assertEquals("COMPACT_BADGE", prefs.getString(CompanionTheme.KEY_BUBBLE_STYLE, ""))
         assertTrue(prefs.getBoolean(CompanionTheme.KEY_HOVER_MODAL_ENABLED, false))
 
         val presets = CompanionTheme.SHELL_SIZE_PRESETS
-        assertEquals(listOf("36%", "60%", "100%", "145%"), presets.map { it.label })
-        assertEquals(listOf(22, 36, 60, 87), presets.map { it.visualDp })
+        assertEquals(listOf("36%", "55%", "100%", "145%"), presets.map { it.label })
+        assertEquals(listOf(22, 33, 60, 87), presets.map { it.visualDp })
         presets.forEachIndexed { i, preset ->
             assertEquals(presets[(i + 1) % presets.size], CompanionTheme.nextCanonicalSizePreset(preset.scale))
         }

@@ -94,7 +94,7 @@ export async function renderSwarmStudioView(container) {
         <div style="display:flex;gap:8px;margin-bottom:10px;">
           <select id="luffy-partner-select" class="glass-select">
             ${['triple_blade_wanderer', 'weather_navigator', 'slingshot_marksman', 'flame_chef', 'blossom_medic', 'relic_scholar', 'cyborg_shipwright', 'soul_minstrel', 'tide_helmsman', 'aria', 'serpent_duelist'].map((pid) => `
-              <option value="${pid}" ${swarmUiState.luffyPartner === pid ? 'selected' : ''}>Captain + ${pid}</option>
+              <option value="${pid}" ${swarmUiState.luffyPartner === pid ? 'selected' : ''}>Captain + ${pid === 'aria' ? 'Toko' : pid}</option>
             `).join('')}
           </select>
           <button class="btn btn-primary" id="btn-spawn-luffy-pair">${icon('users', 14)} Spawn Luffy Pair</button>

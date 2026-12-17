@@ -168,6 +168,12 @@ const PairPlay = (() => {
     for (const c of manager.companions.values()) {
       const s = c._pairSession;
       if (!s || c !== s.members[0]) continue;
+      const body=manager.overlayApp?.physicalDirector;
+      if (s.automatic && (!body?.enabled || body.focused || body.typing || body.settings.social_encounters==='off' ||
+          body.settings.physical_behavior==='still' || !manager.proximityInteractionsEnabled)) {
+        finish(s);
+        continue;
+      }
       if (s.members.some((m,i) => m.physics.isDragging || m.physics.isSnoozed ||
           m.physics.isPinned || m.physics.state !== 'cheer' || m.physics.currentActionName !== s.keys[i])) {
         finish(s);

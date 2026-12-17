@@ -840,6 +840,25 @@
   transform: translateX(-50%) translateY(0) scale(1);
 }
 
+/* The level and progress line share one slot in the regular status pill. */
+.shimeji-hover-card .growth-hover {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  gap: calc(1.5px * var(--ui-scale-live, 1));
+  align-items: center;
+  color: var(--menu-highlight, var(--ink-primary));
+  font-size: calc(9.5px * var(--ui-scale-live, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+.shimeji-hover-card .growth-hover .growth-track {
+  width: calc(28px * var(--ui-scale-live, 1));
+  height: calc(2.5px * var(--ui-scale-live, 1));
+}
+
 .shimeji-hover-card.is-combined-notif {
   height: 26px;
   height: calc(26px * var(--ui-scale-live, 1));

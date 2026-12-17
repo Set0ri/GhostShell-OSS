@@ -21,6 +21,7 @@ export class StageComponent {
   constructor(options = {}) {
     this.container = options.container || null;
     this.shells = options.shells || [];
+    this.styleGroups = options.styleGroups;
     this.currentShellId = options.currentShellId || (this.shells[0]?.id || 'antigravity');
     this.currentState = 'resting';
     this.scale = options.scale !== undefined ? options.scale : 0.58;
@@ -93,9 +94,13 @@ export class StageComponent {
 
   cycleShell(delta) {
     if (this.shells.length === 0) return;
-    const curIdx = this.shells.findIndex((s) => s.id === this.currentShellId);
-    const nextIdx = (curIdx + delta + this.shells.length) % this.shells.length;
-    const nextShell = this.shells[nextIdx];
+    const groups = this.styleGroups;
+    const curIdx = groups
+      ? groups.findIndex(g => g.members.some(s => s.id === this.currentShellId))
+      : this.shells.findIndex(s => s.id === this.currentShellId);
+    const count = groups?.length ?? this.shells.length;
+    const nextIdx = (curIdx + delta + count) % count;
+    const nextShell = groups ? groups[nextIdx].current : this.shells[nextIdx];
     this.currentShellId = nextShell.id;
     this.currentState = 'resting';
     this.update();

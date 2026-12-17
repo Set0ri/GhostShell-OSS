@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.CharacterAssets
+
 import com.ghostnshell.mobile.trackDock
 import com.ghostnshell.mobile.rememberDockState
 import com.ghostnshell.mobile.PhoneControl
@@ -1334,15 +1335,20 @@ fun DashboardScreen(
                                             onSelectAndDeployShell = ::deployFromCollection, onRecall = toggleDeployRecall,
                                             onOpenCharacterCard = ::openInlineCharacterCard,
                                             onOpenBuildStudio = { stageControls = true; activePanel = "HOME" },
-                                            openCollection = panel == "SHELLDEX", homeTap = shellsHomeTap,
-                                            pedestal = { scrollPx, islands ->
+                                            homeTap = shellsHomeTap,
+                                            pedestal = { carousel, scrollPx, islands, browse ->
+                                                val shown = carousel.current?.let { id -> allShellsList.find { it.id == id } } ?: currentShellObj
+                                                val running = isTinyAvatarRunning && shown.id == profile.selectedShellId
                                                 ShellLanding(
-                                                    currentShellObj.id, currentShellObj.name.substringBefore(" ("),
-                                                    currentShellObj.name.substringAfter(" (", "Companion").removeSuffix(")"),
-                                                    isTinyAvatarRunning, phoneBg, activeTheme.panelTextPrimary, phoneAccent, activeTheme.chrome,
-                                                    toggleDeployRecall, ::rotateShellSelection, { stageControls = true },
-                                                    onIslands = islands,
-                                                    scrollPx = scrollPx, previousId = nearbyShell(-1), nextId = nearbyShell(1),
+                                                    shown.id, shown.name.substringBefore(" ("),
+                                                    shown.name.substringAfter(" (", "Companion").removeSuffix(")"),
+                                                    running, phoneBg, activeTheme.panelTextPrimary, phoneAccent, activeTheme.chrome,
+                                                    onToggle = {
+                                                        if (shown.id == profile.selectedShellId) toggleDeployRecall()
+                                                        else deployFromCollection(shown.id)
+                                                    },
+                                                    carousel = carousel, onBrowse = browse, onControls = { stageControls = true },
+                                                    onIslands = islands, scrollPx = scrollPx,
                                                     shellCount = if (isMultiShellEnabled && secondaryShellId != profile.selectedShellId) 2 else 1,
                                                 ) { id, modifier ->
                                                     val shell = com.example.ui.components.CompanionShellRegistry.find(id)
@@ -1751,7 +1757,7 @@ fun DashboardScreen(
                                             val q = shellSearchQuery.trim().lowercase()
                                             val filtered = allShellsList.filter { sh ->
                                                 val matchesCat = shellCategoryFilter == "All" || ShellFeedStatHelper.categoryForShell(sh.id) == shellCategoryFilter
-                                                val matchesSearch = q.isEmpty() || sh.name.lowercase().contains(q) || sh.id.lowercase().contains(q)
+                                                val matchesSearch = styleMatches(sh.id, sh.name, q)
                                                 matchesCat && matchesSearch
                                             }
                                             when (shellSortState) {
@@ -1764,6 +1770,7 @@ fun DashboardScreen(
                                             }
                                         }
 
+                                        val styles = rememberStyleShelf(filteredAndSortedShells.map { it.id }, profile.selectedShellId)
                                         Column(
                                             verticalArrangement = Arrangement.spacedBy(10.dp),
                                             modifier = Modifier
@@ -1787,7 +1794,7 @@ fun DashboardScreen(
                                                         fontWeight = FontWeight.Black
                                                     )
                                                     Text(
-                                                        text = "${filteredAndSortedShells.size}",
+                                                        text = "${styles.slots.size}",
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = activeTheme.panelTextSecondary.copy(alpha = 0.82f)
@@ -1969,12 +1976,13 @@ fun DashboardScreen(
 
                                             // Responsive 2-column grid of cohesive theme-harmonized shell cards
                                             Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                                                filteredAndSortedShells.chunked(2).forEach { rowShells ->
+                                                styles.slots.chunked(2).forEach { rowShells ->
                                                     Row(
                                                         modifier = Modifier.fillMaxWidth(),
                                                         horizontalArrangement = Arrangement.spacedBy(11.dp)
                                                     ) {
-                                                        rowShells.forEach { shell ->
+                                                        rowShells.forEach { slot ->
+                                                            val shell = filteredAndSortedShells.first { it.id == slot.id }
                                                             val isPrimary = profile.selectedShellId == shell.id
                                                             val isPartner = isMultiShellEnabled && secondaryShellId == shell.id
                                                             val isShellDeployedNow = isTinyAvatarRunning && (isPrimary || isPartner)
@@ -2062,216 +2070,218 @@ fun DashboardScreen(
                                                             )
                                                             var showShellLightingMenu by remember(shell.id) { mutableStateOf(false) }
 
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .weight(1f)
-                                                                    .shadow(
-                                                                        elevation = if (isHighlighted) 12.dp else 7.dp,
-                                                                        shape = RoundedCornerShape(22.dp),
-                                                                        ambientColor = if (isHighlighted) activeTheme.accentColor.copy(alpha = 0.26f) else Color.Black.copy(alpha = 0.18f),
-                                                                        spotColor = if (isHighlighted) activeTheme.accentColor.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.26f)
-                                                                    )
-                                                                    .clip(RoundedCornerShape(22.dp))
-                                                                    .background(cardSurfaceBrush)
-                                                                    .combinedClickable(
-                                                                        onClick = {
-                                                                            if (!isMultiShellEnabled) {
-                                                                                coroutineScope.launch {
-                                                                                    val p = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
-                                                                                    p.edit().putString("selected_shell_id", shell.id).apply()
-                                                                                    repository.updateProfile(profile.copy(selectedShellId = shell.id, name = shell.name))
-                                                                                }
-                                                                            } else {
-                                                                                secondaryShellId = shell.id
-                                                                                val p = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
-                                                                                p.edit().putString("companion_secondary_shell_id", shell.id).apply()
-                                                                                com.example.tinyavatar.TinyAvatar.instance?.multiShellCoordinator?.setSecondaryShellId(shell.id)
-                                                                            }
-                                                                        },
-                                                                        onLongClick = { showShellLightingMenu = true }
-                                                                    )
-                                                            ) {
-                                                                // Zone 2: #4 Satin Damascus Titanium + Top Specular Rim Catchlight
-                                                                SatinDamascusSurfaceOverlay(theme = activeTheme)
-
-                                                                Column(
-                                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                            StyleCard(slot, styles.choose, Modifier.weight(1f), chrome = activeTheme.chrome) {
+                                                                Box(
                                                                     modifier = Modifier
                                                                         .fillMaxWidth()
-                                                                        .padding(horizontal = 12.dp, vertical = 11.dp)
-                                                                ) {
-                                                                    // Top row inside card: Shell Name (top-left) + ● Deployed status pill (top-right)
-                                                                    Row(
-                                                                        modifier = Modifier.fillMaxWidth(),
-                                                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                                                        verticalAlignment = Alignment.CenterVertically
-                                                                    ) {
-                                                                        Row(
-                                                                            verticalAlignment = Alignment.CenterVertically,
-                                                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                                            modifier = Modifier.weight(1f)
-                                                                        ) {
-                                                                            if (isHighlighted) {
-                                                                                Box(
-                                                                                    modifier = Modifier
-                                                                                        .size(5.dp)
-                                                                                        .clip(CircleShape)
-                                                                                        .background(activeTheme.accentColor)
-                                                                                )
-                                                                            }
-                                                                            Text(
-                                                                                text = shortName,
-                                                                                color = activeTheme.panelTextPrimary,
-                                                                                fontSize = 11.5.sp,
-                                                                                fontWeight = FontWeight.ExtraBold,
-                                                                                maxLines = 1,
-                                                                                overflow = TextOverflow.Ellipsis
-                                                                            )
-                                                                        }
-
-                                                                        if (isShellDeployedNow) {
-                                                                            Spacer(modifier = Modifier.width(4.dp))
-                                                                            Box(
-                                                                                modifier = Modifier
-                                                                                    .clip(RoundedCornerShape(999.dp))
-                                                                                    .background(EnergyGreen.copy(alpha = 0.16f))
-                                                                                    .padding(horizontal = 7.dp, vertical = 2.dp)
-                                                                            ) {
-                                                                                Text(
-                                                                                    text = "● Deployed",
-                                                                                    color = EnergyGreen,
-                                                                                    fontSize = 8.5.sp,
-                                                                                    fontWeight = FontWeight.ExtraBold
-                                                                                )
-                                                                            }
-                                                                        }
-                                                                    }
-
-                                                                    // Theme-Adaptive Shell Store Casing:
-                                                                    // - Light Theme (GOOGLE_LIGHT) -> Option C: Machined Sanctuary Alcove
-                                                                    // - Dark Themes (GOOGLE_DARK, NEON_COSMOS) -> Option B: Refractive Liquid-Pearl Bubble
-                                                                    GhostShellAdaptiveShellCasing(
-                                                                        shellId = shell.id,
-                                                                        theme = activeTheme,
-                                                                        cardStagePadColor = cardStagePadColor,
-                                                                        isHighlighted = isHighlighted,
-                                                                        isLit = isThisShellLit,
-                                                                        pedestalTicks = pedestalTicks,
-                                                                        casingVariant = activeCasingVariant
-                                                                    )
-
-                                                                    // Centered non-blocking Deploy / Recall pill beneath feet
-                                                                    Box(
-                                                                        modifier = Modifier
-                                                                            .clip(RoundedCornerShape(999.dp))
-                                                                            .background(
-                                                                                if (isShellDeployedNow) Color(0xFFEF4444).copy(alpha = 0.14f)
-                                                                                else Color(0xFF4F46E5)
-                                                                            )
-                                                                            .clickable {
+                                                                        .shadow(
+                                                                            elevation = if (isHighlighted) 12.dp else 7.dp,
+                                                                            shape = RoundedCornerShape(22.dp),
+                                                                            ambientColor = if (isHighlighted) activeTheme.accentColor.copy(alpha = 0.26f) else Color.Black.copy(alpha = 0.18f),
+                                                                            spotColor = if (isHighlighted) activeTheme.accentColor.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.26f)
+                                                                        )
+                                                                        .clip(RoundedCornerShape(22.dp))
+                                                                        .background(cardSurfaceBrush)
+                                                                        .combinedClickable(
+                                                                            onClick = {
                                                                                 if (!isMultiShellEnabled) {
                                                                                     coroutineScope.launch {
                                                                                         val p = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
                                                                                         p.edit().putString("selected_shell_id", shell.id).apply()
                                                                                         repository.updateProfile(profile.copy(selectedShellId = shell.id, name = shell.name))
                                                                                     }
-                                                                                    if (!isShellDeployedNow || isTinyAvatarRunning) {
-                                                                                        toggleDeployRecall()
-                                                                                    }
                                                                                 } else {
                                                                                     secondaryShellId = shell.id
                                                                                     val p = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
                                                                                     p.edit().putString("companion_secondary_shell_id", shell.id).apply()
                                                                                     com.example.tinyavatar.TinyAvatar.instance?.multiShellCoordinator?.setSecondaryShellId(shell.id)
-                                                                                    if (!isTinyAvatarRunning) toggleDeployRecall()
+                                                                                }
+                                                                            },
+                                                                            onLongClick = { showShellLightingMenu = true }
+                                                                        )
+                                                                ) {
+                                                                    // Zone 2: #4 Satin Damascus Titanium + Top Specular Rim Catchlight
+                                                                    SatinDamascusSurfaceOverlay(theme = activeTheme)
+
+                                                                    Column(
+                                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                                        modifier = Modifier
+                                                                            .fillMaxWidth()
+                                                                            .padding(horizontal = 12.dp, vertical = 11.dp)
+                                                                    ) {
+                                                                        // Top row inside card: Shell Name (top-left) + ● Deployed status pill (top-right)
+                                                                        Row(
+                                                                            modifier = Modifier.fillMaxWidth(),
+                                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                                            verticalAlignment = Alignment.CenterVertically
+                                                                        ) {
+                                                                            Row(
+                                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                                                modifier = Modifier.weight(1f)
+                                                                            ) {
+                                                                                if (isHighlighted) {
+                                                                                    Box(
+                                                                                        modifier = Modifier
+                                                                                            .size(5.dp)
+                                                                                            .clip(CircleShape)
+                                                                                            .background(activeTheme.accentColor)
+                                                                                    )
+                                                                                }
+                                                                                Text(
+                                                                                    text = shortName,
+                                                                                    color = activeTheme.panelTextPrimary,
+                                                                                    fontSize = 11.5.sp,
+                                                                                    fontWeight = FontWeight.ExtraBold,
+                                                                                    maxLines = 1,
+                                                                                    overflow = TextOverflow.Ellipsis
+                                                                                )
+                                                                            }
+
+                                                                            if (isShellDeployedNow) {
+                                                                                Spacer(modifier = Modifier.width(4.dp))
+                                                                                Box(
+                                                                                    modifier = Modifier
+                                                                                        .clip(RoundedCornerShape(999.dp))
+                                                                                        .background(EnergyGreen.copy(alpha = 0.16f))
+                                                                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                                                                ) {
+                                                                                    Text(
+                                                                                        text = "● Deployed",
+                                                                                        color = EnergyGreen,
+                                                                                        fontSize = 8.5.sp,
+                                                                                        fontWeight = FontWeight.ExtraBold
+                                                                                    )
                                                                                 }
                                                                             }
-                                                                            .padding(horizontal = 13.dp, vertical = 4.dp)
-                                                                    ) {
-                                                                        Text(
-                                                                            text = if (isShellDeployedNow) "Recall" else "Deploy",
-                                                                            fontSize = 10.sp,
-                                                                            fontWeight = FontWeight.ExtraBold,
-                                                                            color = if (isShellDeployedNow) Color(0xFFEF4444) else Color.White
-                                                                        )
-                                                                    }
-
-                                                                    // Footer: [download] count · relDate (bottom-left) + chromeless edit Character Card (bottom-right)
-                                                                    Row(
-                                                                        modifier = Modifier.fillMaxWidth(),
-                                                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                                                        verticalAlignment = Alignment.CenterVertically
-                                                                    ) {
-                                                                        Row(
-                                                                            verticalAlignment = Alignment.CenterVertically,
-                                                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                                                            modifier = Modifier.weight(1f)
-                                                                        ) {
-                                                                            CompanionVectorIcon(
-                                                                                name = "download",
-                                                                                color = activeTheme.panelTextSecondary.copy(alpha = 0.80f),
-                                                                                size = 10.dp
-                                                                            )
-                                                                            Text(
-                                                                                text = "${ShellFeedStatHelper.compactDownloads(shell)} · ${ShellFeedStatHelper.relativeReleaseDate(shell.id)}",
-                                                                                color = activeTheme.panelTextSecondary.copy(alpha = 0.80f),
-                                                                                fontSize = 9.sp,
-                                                                                fontWeight = FontWeight.SemiBold,
-                                                                                maxLines = 1,
-                                                                                overflow = TextOverflow.Ellipsis
-                                                                            )
                                                                         }
 
+                                                                        // Theme-Adaptive Shell Store Casing:
+                                                                        // - Light Theme (GOOGLE_LIGHT) -> Option C: Machined Sanctuary Alcove
+                                                                        // - Dark Themes (GOOGLE_DARK, NEON_COSMOS) -> Option B: Refractive Liquid-Pearl Bubble
+                                                                        GhostShellAdaptiveShellCasing(
+                                                                            shellId = shell.id,
+                                                                            theme = activeTheme,
+                                                                            cardStagePadColor = cardStagePadColor,
+                                                                            isHighlighted = isHighlighted,
+                                                                            isLit = isThisShellLit,
+                                                                            pedestalTicks = pedestalTicks,
+                                                                            casingVariant = activeCasingVariant
+                                                                        )
+
+                                                                        // Centered non-blocking Deploy / Recall pill beneath feet
                                                                         Box(
                                                                             modifier = Modifier
-                                                                                .size(22.dp)
-                                                                                .clip(RoundedCornerShape(7.dp))
-                                                                                .background(Color.Transparent)
-                                                                                .clickable { openInlineCharacterCard(shell.id) },
-                                                                            contentAlignment = Alignment.Center
+                                                                                .clip(RoundedCornerShape(999.dp))
+                                                                                .background(
+                                                                                    if (isShellDeployedNow) Color(0xFFEF4444).copy(alpha = 0.14f)
+                                                                                    else Color(0xFF4F46E5)
+                                                                                )
+                                                                                .clickable {
+                                                                                    if (!isMultiShellEnabled) {
+                                                                                        coroutineScope.launch {
+                                                                                            val p = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
+                                                                                            p.edit().putString("selected_shell_id", shell.id).apply()
+                                                                                            repository.updateProfile(profile.copy(selectedShellId = shell.id, name = shell.name))
+                                                                                        }
+                                                                                        if (!isShellDeployedNow || isTinyAvatarRunning) {
+                                                                                            toggleDeployRecall()
+                                                                                        }
+                                                                                    } else {
+                                                                                        secondaryShellId = shell.id
+                                                                                        val p = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
+                                                                                        p.edit().putString("companion_secondary_shell_id", shell.id).apply()
+                                                                                        com.example.tinyavatar.TinyAvatar.instance?.multiShellCoordinator?.setSecondaryShellId(shell.id)
+                                                                                        if (!isTinyAvatarRunning) toggleDeployRecall()
+                                                                                    }
+                                                                                }
+                                                                                .padding(horizontal = 13.dp, vertical = 4.dp)
                                                                         ) {
-                                                                            CompanionVectorIcon(
-                                                                                name = "pencil",
-                                                                                color = activeTheme.panelTextSecondary,
-                                                                                size = 11.dp
+                                                                            Text(
+                                                                                text = if (isShellDeployedNow) "Recall" else "Deploy",
+                                                                                fontSize = 10.sp,
+                                                                                fontWeight = FontWeight.ExtraBold,
+                                                                                color = if (isShellDeployedNow) Color(0xFFEF4444) else Color.White
                                                                             )
+                                                                        }
+
+                                                                        // Footer: [download] count · relDate (bottom-left) + chromeless edit Character Card (bottom-right)
+                                                                        Row(
+                                                                            modifier = Modifier.fillMaxWidth(),
+                                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                                            verticalAlignment = Alignment.CenterVertically
+                                                                        ) {
+                                                                            Row(
+                                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                                                modifier = Modifier.weight(1f)
+                                                                            ) {
+                                                                                CompanionVectorIcon(
+                                                                                    name = "download",
+                                                                                    color = activeTheme.panelTextSecondary.copy(alpha = 0.80f),
+                                                                                    size = 10.dp
+                                                                                )
+                                                                                Text(
+                                                                                    text = "${ShellFeedStatHelper.compactDownloads(shell)} · ${ShellFeedStatHelper.relativeReleaseDate(shell.id)}",
+                                                                                    color = activeTheme.panelTextSecondary.copy(alpha = 0.80f),
+                                                                                    fontSize = 9.sp,
+                                                                                    fontWeight = FontWeight.SemiBold,
+                                                                                    maxLines = 1,
+                                                                                    overflow = TextOverflow.Ellipsis
+                                                                                )
+                                                                            }
+
+                                                                            Box(
+                                                                                modifier = Modifier
+                                                                                    .size(22.dp)
+                                                                                    .clip(RoundedCornerShape(7.dp))
+                                                                                    .background(Color.Transparent)
+                                                                                    .clickable { openInlineCharacterCard(shell.id) },
+                                                                                contentAlignment = Alignment.Center
+                                                                            ) {
+                                                                                CompanionVectorIcon(
+                                                                                    name = "pencil",
+                                                                                    color = activeTheme.panelTextSecondary,
+                                                                                    size = 11.dp
+                                                                                )
+                                                                            }
                                                                         }
                                                                     }
-                                                                }
 
-                                                                DropdownMenu(
-                                                                    expanded = showShellLightingMenu,
-                                                                    onDismissRequest = { showShellLightingMenu = false },
-                                                                    modifier = Modifier.background(activeTheme.panelBg.copy(alpha = 0.96f))
-                                                                ) {
-                                                                    DropdownMenuItem(
-                                                                        text = {
-                                                                            Text(
-                                                                                text = if (isThisShellLit) "Turn Off Shell Lighting" else "Turn On Shell Lighting",
-                                                                                color = activeTheme.panelTextPrimary,
-                                                                                fontSize = 12.sp,
-                                                                                fontWeight = FontWeight.SemiBold
-                                                                            )
-                                                                        },
-                                                                        onClick = {
-                                                                            val nextLit = !isThisShellLit
-                                                                            val updated = CompanionLighting.withShellOverride(
-                                                                                shellLightingOverrides,
-                                                                                shell.id,
-                                                                                nextLit
-                                                                            )
-                                                                            shellLightingOverrides = updated
-                                                                            context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
-                                                                                .edit()
-                                                                                .putString(
-                                                                                    CompanionLighting.PREF_KEY_SHELL_OVERRIDES,
-                                                                                    CompanionLighting.serializeOverrides(updated)
+                                                                    DropdownMenu(
+                                                                        expanded = showShellLightingMenu,
+                                                                        onDismissRequest = { showShellLightingMenu = false },
+                                                                        modifier = Modifier.background(activeTheme.panelBg.copy(alpha = 0.96f))
+                                                                    ) {
+                                                                        DropdownMenuItem(
+                                                                            text = {
+                                                                                Text(
+                                                                                    text = if (isThisShellLit) "Turn Off Shell Lighting" else "Turn On Shell Lighting",
+                                                                                    color = activeTheme.panelTextPrimary,
+                                                                                    fontSize = 12.sp,
+                                                                                    fontWeight = FontWeight.SemiBold
                                                                                 )
-                                                                                .apply()
-                                                                            showShellLightingMenu = false
-                                                                        }
-                                                                    )
+                                                                            },
+                                                                            onClick = {
+                                                                                val nextLit = !isThisShellLit
+                                                                                val updated = CompanionLighting.withShellOverride(
+                                                                                    shellLightingOverrides,
+                                                                                    shell.id,
+                                                                                    nextLit
+                                                                                )
+                                                                                shellLightingOverrides = updated
+                                                                                context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
+                                                                                    .edit()
+                                                                                    .putString(
+                                                                                        CompanionLighting.PREF_KEY_SHELL_OVERRIDES,
+                                                                                        CompanionLighting.serializeOverrides(updated)
+                                                                                    )
+                                                                                    .apply()
+                                                                                showShellLightingMenu = false
+                                                                            }
+                                                                        )
+                                                                    }
                                                                 }
                                                             }
                                                         }

@@ -32,7 +32,7 @@ globalThis.Growth = (() => {
 
   function earn(shell, kind) {
     const p = get(shell);
-    if (!p?.needed) return;
+    if (!p?.needed || p.ready) return;
     // Sample continuing typing locally. Only the host may grant XP.
     const key = shell.id + ':' + kind;
     const now = performance.now();
@@ -41,13 +41,27 @@ globalThis.Growth = (() => {
     window.ghostShellApi?.shellActivity?.({ id: shell.id, kind, savedForm: p.form });
   }
 
-  function bar(p) {
-    return '<span class="growth-track" aria-hidden="true"><i style="width:' + p.percent + '%"></i></span>';
+  // A faceted four-point star, shared by the crown, meter and lineage action.
+  const star = '<svg class="growth-star" viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
+    '<path d="M15 2Q16 0 17 2C19 11 21 13 29 15Q31 16 29 17C21 19 19 21 17 30Q16 32 15 30C13 21 11 19 3 17Q1 16 3 15C11 13 13 11 15 2Z" fill="currentColor" stroke="#fff4cc" stroke-width="1.5"/>' +
+    '<path d="M16 4V16H5Q14 14 16 4M16 28V16H27Q18 18 16 28" fill="#fff6bd"/>' +
+    '<path d="M16 9L19 16 16 23 13 16Z" fill="#fff"/><path d="M26 1L27.5 5 31 6.5 27.5 8 26 12 24.5 8 21 6.5 24.5 5Z" fill="#ffe6a1"/></svg>';
+  function request(id) {
+    if (enabled && entries.get(id)?.ready) window.ghostShellApi?.evolveShell?.(id);
   }
-  const amount = p => p.needed ? p.earned + ' / ' + p.needed + ' XP' : 'Max level';
+  function bar(p) {
+    return '<span class="growth-track' + (p.ready ? ' is-ready' : '') +
+      '" aria-hidden="true"><i style="width:' + p.percent + '%"></i></span>';
+  }
+  const amount = p => p.ready ? 'Ready to evolve' : p.needed ? p.earned + ' / ' + p.needed + ' XP' : 'Max level';
   const summary = p => 'Level ' + p.level + ' · ' + p.name + ' · ' + amount(p);
   function hover(shell) {
     const p = get(shell);
+    if (p?.ready) {
+      const label = 'Evolve ' + names.get(shell.id) + ' · Level ' + p.level;
+      return '<button type="button" class="growth-evolve" title="' + label + '" aria-label="' + label + '">' +
+        '<span class="growth-hover">Lv ' + p.level + bar(p) + '</span>' + star + '</button>';
+    }
     return p ? '<span class="growth-hover" aria-label="' + summary(p) + '">Lv ' + p.level + bar(p) + '</span>' : '';
   }
   function badge(shell) {
@@ -55,7 +69,7 @@ globalThis.Growth = (() => {
     if (!p) return '';
     const title = names.get(shell.id) + ' · ' + summary(p) + ' · View lineage';
     return '<button type="button" class="growth-badge" data-progress="' + shell.id +
-      '" title="' + title + '" aria-label="' + title + '"><b>Lv ' + p.level + '</b>' + bar(p) + '</button>';
+      '" title="' + title + '" aria-label="' + title + '"><b>Lv ' + p.level + '</b>' + bar(p) + (p.ready ? star : '') + '</button>';
   }
   function face(shell) {
     const p = get(shell);
@@ -67,6 +81,8 @@ globalThis.Growth = (() => {
   // Reuse a still so five independent WebP loops never play in the card.
   const portraits = new Map();
   function paintLineage(container, shell) {
+    const action = container.querySelector('button[data-evolve="' + shell.id + '"]');
+    if (action) action.onclick = () => request(shell.id);
     for (const canvas of container.querySelectorAll('canvas[data-age]')) {
       const age = canvas.dataset.age;
       const file = shell.capabilities.motion.forms[age]?.['idle.gif'] || shell.capabilities.clips.idle;
@@ -104,7 +120,8 @@ globalThis.Growth = (() => {
       '<strong>Lv ' + p.level + ' · ' + p.name + '</strong>' +
       '<div class="growth-amount" title="' + p.total + ' XP total">' + bar(p) + '<span>' + amount(p) + '</span></div>' +
       '<ol aria-label="Evolution lineage" style="--reached:' + (100 * p.index / (stages.length - 1)) + '%">' + path + '</ol>' +
-      '<div class="growth-next">' + next + '</div></section>';
+      (p.ready ? '<button class="growth-accept" type="button" data-evolve="' + shell.id + '">' + star +
+        'Evolve ' + names.get(shell.id) + '</button>' : '<div class="growth-next">' + next + '</div>') + '</section>';
   }
 
   function feedback(grant, actor) {
@@ -121,9 +138,9 @@ globalThis.Growth = (() => {
     const gained = '+' + grant.gain + ' XP';
     toast.innerHTML = HudIcons.renderHudIcon(grant.levelUp ? 'sparkles' : 'zap', grant.levelUp ? 18 : 13) +
       '<span>' + who + (grant.levelUp ? 'Level ' + p.level : gained + (grant.lucky ? ' · Lucky!' : '')) +
-      (grant.levelUp ? '<small>' + (grant.evolved ? gained + ' · ' + p.name + ' · ' + p.rarity : gained + ' · ' + p.name) + '</small>' : '') + '</span>';
+      (grant.levelUp ? '<small>' + gained + ' · ' + (p.ready ? 'Ready to evolve' : p.name) + '</small>' : '') + '</span>';
     host.append(toast);
-    GrowthEffects.reward(toast, grant, p, bar, actor);
+    GrowthEffects.reward(toast, grant, p, bar);
     if (actor) {
       // Lay out against the final position, including the wing opened by a tap.
       const place = () => {
@@ -187,18 +204,47 @@ globalThis.Growth = (() => {
     if (!accept(msg)) return;
     const actor = app.companionManager.companions.get(msg.grant.id);
     if (!actor || !get(actor.shell)) return;
+    if (msg.grant.evolved) {
+      // Keep the exact actor, action and coordinates. Only this shell leaves
+      // the desktop for the reveal, without a recall or a fresh deployment.
+      const physics = actor.physics;
+      const pause = physics.isRunning && !actor._scene && !actor._pairSession && !physics.isDragging;
+      actor.evolution = { token: msg.grant.token, pause };
+      actor.hideHoverCard();
+      actor.mascotEl.classList.add('is-evolving');
+      actor.mascotEl.inert = true;
+      if (pause) physics.stop();
+      return;
+    }
     refreshActor(actor);
     const fill = actor.hoverCard?.querySelector('.growth-track i');
     if (fill) GrowthEffects.meter(fill, msg.grant, get(actor.shell));
     if (msg.feedback && !(app.isMuteMode?.() ?? app.isMuted) && !actor.physics?.isSnoozed &&
         !app.companionManager.isZenMode) feedback(msg.grant, actor);
   }
+  function resume(app, { id, token }) {
+    const actor = app.companionManager.companions.get(id);
+    if (!actor?.evolution || actor.evolution.token !== token) return;
+    const { pause } = actor.evolution;
+    actor.evolution = null;
+    actor.mascotEl.inert = false;
+    actor.mascotEl.classList.remove('is-evolving');
+    if (pause) actor.physics.start();
+    refreshActor(actor);
+    if (!actor.physics.isSnoozed && !app.companionManager.isZenMode) GrowthEffects.arrive(actor);
+  }
+
   function dashboard(app, msg) {
-    if (!accept(msg)) return;
-    const { id, evolved } = msg.grant;
+    if (!msg.grant) return;
+    const { id, evolved, token } = msg.grant;
+    const finish = () => window.ghostShellApi?.finishEvolution?.(token);
+    if (!accept(msg)) return evolved && finish();
     const shell = app.companions.find(s => s.id === id);
-    if (!get(shell)) return;
+    if (!get(shell)) return evolved && finish();
     if (evolved) {
+      // Show over the existing tab, card or conversation. Closing the modal
+      // restores focus without changing the active shell or navigating.
+      if (!GrowthEffects.reveal(shell, get(shell), app, finish)) finish();
       app.wardrobe?.updateGrid();
       if (app.currentShellId === id) app.stage?.update();
       if (app.currentTab === 'tab-shelldex') app.shelldex?.refreshGrowth(shell);
@@ -215,14 +261,12 @@ globalThis.Growth = (() => {
         paintLineage(parent, shell);
       } else el.outerHTML = el.classList.contains('growth-badge') ? badge(shell) : face(shell);
     }
+    if (evolved) return;
     for (const fill of document.querySelectorAll('[data-progress="' + id + '"] .growth-track i')) {
       if (fill.getClientRects().length) GrowthEffects.meter(fill, msg.grant, get(shell));
     }
     if (!msg.feedback || app.doNotDisturb || app.settings?.settings?.zen_sanctuary_mode) return;
-    if (evolved && ['tab-stage', 'tab-shelldex', 'tab-charcard'].includes(app.currentTab) &&
-        !document.querySelector(':focus:is(input,textarea,[contenteditable])') &&
-        GrowthEffects.reveal(shell, get(shell), app, msg.grant)) return;
     feedback(msg.grant);
   }
-  return { configure, eligible, get, earn, toggle, hover, badge, face, lineage, paintLineage, dashboard, overlay };
+  return { configure, eligible, get, earn, toggle, hover, badge, face, lineage, paintLineage, dashboard, overlay, request, resume };
 })();

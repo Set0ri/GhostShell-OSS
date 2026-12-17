@@ -47,7 +47,7 @@ assert.equal(new ShellSizes(.5,JSON.parse(JSON.stringify(prefs.overrides))).get(
 
 for (const [slug, expected] of Object.entries({
   orbi_pink: 45, orbi_navy: 45, orbi_pink_3x: 30, orbi_navy_3x: 30,
-  nightlight_pastoral_hd: 30, milk_pastoral_hd: 30,
+  nightlight_pastoral_hd: 30, milk_pastoral_hd: 87,
   chopper: 39, chopper_lit_hd_v2: 39, candy_reindeer: 39, kaori_pastoral_3x: 60
 })) {
   const id = slug + '_shimeji';

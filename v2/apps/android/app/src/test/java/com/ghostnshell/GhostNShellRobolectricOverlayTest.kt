@@ -35,6 +35,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.Assert.assertNull
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -71,6 +72,127 @@ class GhostNShellRobolectricOverlayTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun conversationSwipesAreDirectionalAndNeverSendOrLoseDrafts() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dp = context.resources.displayMetrics.density
+        var dismissed = 0
+        var minimized = 0
+        var sent = 0
+        val bubble = com.ghostnshell.overlay.OverlaySpeechBubbleController(context, dp, onDismiss = { dismissed++ })
+        val tray = com.ghostnshell.overlay.OverlayTrayBuilder.buildExpandableTray(context, dp,
+            onToggleChat = { if (!it) minimized++ }, onSendChat = { _, _ -> sent++ })
+        val width = (296 * dp).toInt()
+        fun measure(v: View) {
+            v.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+        }
+        fun swipe(v: View, dx: Float, dy: Float, cancelled: Boolean = false) {
+            val start = android.os.SystemClock.uptimeMillis()
+            fun event(action: Int, ms: Long, fraction: Float) {
+                val e = MotionEvent.obtain(start, start + ms, action, v.width * .5f + dx * dp * fraction,
+                    v.height * .6f + dy * dp * fraction, 0)
+                v.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            event(MotionEvent.ACTION_DOWN, 0L, 0f)
+            event(MotionEvent.ACTION_MOVE, 40L, .5f)
+            event(if (cancelled) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, 100L, 1f)
+        }
+        bubble.showOrUpdateSpeech("GhostShell", "Hello.")
+        bubble.alignWithComposer(width)
+        measure(bubble.root)
+        assertEquals(width, bubble.root.measuredWidth)
+        assertTrue(bubble.root.height < 110 * dp)
+        assertTrue(bubble.replyButton.right <= bubble.closeButton.left)
+        assertTrue(bubble.replyButton.width >= 48 * dp && bubble.closeButton.width >= 48 * dp)
+        swipe(bubble.root, 140f, 2f, cancelled = true)
+        swipe(bubble.root, 16f, -118f)
+        swipe(bubble.root, 34f, 0f)
+        assertEquals(0, dismissed)
+        swipe(bubble.root, -134f, 5f)
+        assertEquals(1, dismissed)
+        tray.chatRow.visibility = View.VISIBLE
+        tray.chatInput.setText("Keep my draft")
+        measure(tray.chatRow)
+        swipe(tray.chatRow, 90f, 3f)
+        swipe(tray.chatRow, 2f, -110f)
+        swipe(tray.chatRow, 4f, 82f, cancelled = true)
+        assertEquals(0, minimized)
+        swipe(tray.chatRow, 4f, 82f)
+        assertEquals(1, minimized)
+        assertEquals(0, sent)
+        assertEquals("Keep my draft", tray.chatInput.text.toString())
+    }
+
+    @Test
+    fun holdingATrayIconPreviewsWithoutActivatingOrChangingItsBounds() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dp = context.resources.displayMetrics.density
+        var selected = false
+        val tray = com.ghostnshell.overlay.OverlayTrayBuilder.buildExpandableTray(context, dp,
+            onDockCommand = { selected = true })
+        tray.root.visibility = View.VISIBLE
+        tray.setExpandedModeUi("settings")
+        tray.root.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        tray.root.layout(0, 0, tray.root.measuredWidth, tray.root.measuredHeight)
+        val size = tray.root.width to tray.root.height
+        val row = tray.settingsGrid.getChildAt(0) as android.widget.LinearLayout
+        val pin = row.getChildAt(1)
+        val pos = IntArray(2)
+        pin.getLocationOnScreen(pos)
+        val clock = android.os.SystemClock.uptimeMillis()
+        fun press(action: Int) {
+            val event = MotionEvent.obtain(clock, clock, action, pos[0] + pin.width/2f, pos[1] + pin.height/2f, 0)
+            tray.root.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        press(MotionEvent.ACTION_DOWN)
+        assertTrue(pin.performLongClick())
+        assertEquals("Pin", tray.hintLabel.text.toString())
+        tray.root.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        assertEquals(size, tray.root.measuredWidth to tray.root.measuredHeight)
+        press(MotionEvent.ACTION_UP)
+        assertFalse(selected)
+        pin.performClick()
+        assertTrue(selected)
+    }
+
+    @Test
+    fun composerFiltersCrewAndGroupActionsWithoutReplacingText() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val tray = com.ghostnshell.overlay.OverlayTrayBuilder.buildExpandableTray(context,
+            context.resources.displayMetrics.density, mentionCandidatesProvider = { listOf("ghostshell", "vesper") })
+        fun find(view: View, name: String): View? {
+            if (view.visibility != View.VISIBLE) return null
+            if (view.contentDescription?.toString()?.startsWith(name) == true) return view
+            if (view is android.view.ViewGroup) for (i in 0 until view.childCount) {
+                find(view.getChildAt(i), name)?.let { return it }
+            }
+            return null
+        }
+        tray.chatRow.visibility = View.VISIBLE
+        tray.chatInput.setText("@ve")
+        assertNull(find(tray.chatRow, "GhostShell,"))
+        find(tray.chatRow, "Vesper,")!!.performClick()
+        assertEquals("@vesper ", tray.chatInput.text.toString())
+        tray.chatInput.setText("/all d")
+        find(tray.chatRow, "Dance together,")!!.performClick()
+        assertEquals("/all dance ", tray.chatInput.text.toString())
+        tray.chatInput.setText("An unsent note")
+        find(tray.chatRow, "Message tools")!!.performClick()
+        find(tray.chatRow, "Mention a shell")!!.performClick()
+        find(tray.chatRow, "GhostShell,")!!.performClick()
+        assertEquals("@ghostshell An unsent note", tray.chatInput.text.toString())
+        tray.updateMicState(true)
+        assertNotNull(find(tray.chatRow, "Stop listening"))
+        assertNull(find(tray.chatRow, "Send"))
+        tray.updateMicState(false)
+        assertNotNull(find(tray.chatRow, "Send"))
+    }
+
+    @Test
     fun messageComposerAndShellStaySeparateWithKeyboardOpen() {
         for (feet in 28..456 step 4) {
             val placement = com.ghostnshell.overlay.OverlaySatelliteMath.resolveShellChromeLayout(
@@ -82,6 +204,10 @@ class GhostNShellRobolectricOverlayTest {
             )
             val reply = placement.messageY
             val input = placement.talkY
+            assertEquals(12, placement.talkX)
+            assertEquals(placement.talkX, placement.messageX)
+            if (feet < 380) assertEquals(392, input)
+            assertTrue(reply + 108 <= input)
             assertTrue(reply >= 8 && reply + 108 <= 456)
             assertTrue(input >= 8 && input + 64 <= 456)
             assertTrue(reply + 108 <= input || input + 64 <= reply)
@@ -134,6 +260,49 @@ class GhostNShellRobolectricOverlayTest {
     }
 
     @Test
+    fun tapOpensTheSelectedShellTrayAndChatWithoutLaunchingAnActivity() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val controller = Robolectric.buildService(GhostOverlayService::class.java)
+        val service = controller.create().startCommand(0, 1).get()
+        try {
+            val engine = NativeEngine.getSharedHandleOrNull()
+            val stage = service.shellView!!
+            val id = NativeEngine.executeRpcMap(engine, "engine.spawn_companion",
+                mapOf("shell_id" to "vesper")).numInt("companion_id")
+            stage.syncFromEngine()
+            service.syncTouchHandlePosition(stage.currentSnapshots(), service.resources.displayMetrics.density)
+            val handle = service.companionTouchHandles.getValue(id).first
+            val tray = service.trayWidgets!!
+            val app = org.robolectric.Shadows.shadowOf(service.application)
+            fun tap() {
+                val start = android.os.SystemClock.uptimeMillis()
+                for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                    val time = if (action == MotionEvent.ACTION_DOWN) start else start + 85
+                    val event = MotionEvent.obtain(start, time, action, 80f, 256f, 0)
+                    try { assertTrue(handle.dispatchTouchEvent(event)) } finally { event.recycle() }
+                }
+            }
+
+            tap()
+            assertEquals(id, service.activeCompanionId)
+            assertEquals(View.VISIBLE, tray.root.visibility)
+            assertEquals(View.GONE, tray.chatRow.visibility)
+            assertNull(app.nextStartedActivity)
+            tap()
+            assertEquals(View.GONE, tray.root.visibility)
+            tap()
+            val chat = (0 until tray.spineColumn.childCount).map { tray.spineColumn.getChildAt(it) }
+                .single { it.contentDescription == "Chat" }
+            assertTrue(chat.performClick())
+            assertEquals(id, service.activeCompanionId)
+            assertEquals(View.VISIBLE, tray.chatRow.visibility)
+            assertNull(app.nextStartedActivity)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun dragCancellationPinningAndIndependentDiagnostics() {
         ShadowSettings.setCanDrawOverlays(true)
         val controller = Robolectric.buildService(GhostOverlayService::class.java)
@@ -152,7 +321,7 @@ class GhostNShellRobolectricOverlayTest {
             val snap = stage.currentSnapshots().first { it.companionId == id }
             val corner = snap.copy(x = 0f, y = 0f)
             val frame = stage.shellFrame(corner)
-            assertEquals("Default is 60% of 36 dp", 21.6f * density, frame.half * 2, .01f)
+            assertEquals("87 px at 420 dpi", 87f, frame.half * 2 * 2.625f / density, .01f)
             assertEquals("Touch area stays 48 dp", (48 * density).toInt(), service.companionTouchHandles.getValue(id).second.width)
             assertEquals(frame.half, frame.x, .001f)
             assertEquals(frame.half, frame.centerY, .001f)
@@ -279,7 +448,7 @@ class GhostNShellRobolectricOverlayTest {
             assertTrue((service.trayLayoutParams!!.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0)
             assertTrue((service.talkComposerLp!!.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0)
 
-            // Case C (Variant B): < 5dp tap on companion while standalone L2 speech modal is open -> opens 126dp Wing-Shell while keeping L2 speech modal VISIBLE
+            // Case C (Variant B): tap on companion while standalone L2 speech modal is open -> opens 126dp Wing-Shell while keeping L2 speech modal VISIBLE
             val downVarB = MotionEvent.obtain(900L, 900L, MotionEvent.ACTION_DOWN, 120f, 240f, 0)
             val upVarB = MotionEvent.obtain(900L, 916L, MotionEvent.ACTION_UP, 121f, 241f, 0)
             service.touchHandleView!!.dispatchTouchEvent(downVarB)
@@ -290,7 +459,7 @@ class GhostNShellRobolectricOverlayTest {
             assertEquals(View.VISIBLE, service.speechBubble!!.root.visibility)
             assertEquals(View.GONE, service.trayWidgets!!.chatRow.visibility)
 
-            // Click bottom-right `↩` Reply pill on L2 speech modal -> opens decoupled L5 Talk Composer (closing Wing-Shell) & drops FLAG_NOT_FOCUSABLE on talkComposerLp
+            // Click the header Reply action on L2 speech modal -> opens decoupled L5 Talk Composer (closing Wing-Shell) & drops FLAG_NOT_FOCUSABLE on talkComposerLp
             service.speechBubble!!.replyButton.performClick()
             assertEquals(View.GONE, service.trayWidgets!!.root.visibility)
             assertEquals(View.VISIBLE, service.speechBubble!!.root.visibility)
@@ -308,7 +477,7 @@ class GhostNShellRobolectricOverlayTest {
             // Type unsent draft into decoupled L5 Talk Composer
             service.trayWidgets!!.chatInput.setText("Unsent note")
 
-            // Case A (Flow 1): < 5dp tap on companion while L5 Talk Composer is open -> closes BOTH Talk Composer & L2 Speech Modal (preserving draft), opens 126dp Wing-Shell
+            // Case A (Flow 1): tap on companion while L5 Talk Composer is open -> closes BOTH Talk Composer & L2 Speech Modal (preserving draft), opens 126dp Wing-Shell
             val down1 = MotionEvent.obtain(1000L, 1000L, MotionEvent.ACTION_DOWN, 120f, 240f, 0)
             val up1 = MotionEvent.obtain(1000L, 1016L, MotionEvent.ACTION_UP, 121f, 241f, 0)
             service.touchHandleView!!.dispatchTouchEvent(down1)
@@ -322,7 +491,7 @@ class GhostNShellRobolectricOverlayTest {
             val compAfterFlow1 = NativeEngine.getManagedRuntime(h)!!.sim.companions.first { it.companionId == cid }
             assertEquals("Unsent note", compAfterFlow1.ui.bubble.draftText)
 
-            // Case B: < 5dp tap on companion while 126dp Wing-Shell is open -> closes entire UI to Pure Ambient Idle
+            // Case B: tap on companion while 126dp Wing-Shell is open -> closes entire UI to Pure Ambient Idle
             val down2 = MotionEvent.obtain(2000L, 2000L, MotionEvent.ACTION_DOWN, 120f, 240f, 0)
             val up2 = MotionEvent.obtain(2000L, 2016L, MotionEvent.ACTION_UP, 120f, 240f, 0)
             service.touchHandleView!!.dispatchTouchEvent(down2)
@@ -681,6 +850,41 @@ class GhostNShellRobolectricOverlayTest {
     }
 
     @Test
+    fun speechAndQuickActionsTargetOnlyTheAvailableCrew() {
+        val h = NativeEngine.create(810, 1800, newTempDir("crew_commands_"), spawnDefaults = true)
+        try {
+            val sim = NativeEngine.getManagedRuntime(h)!!.sim
+            val other = NativeEngine.executeRpcMap(h, "engine.spawn_companion", mapOf("shell_id" to "vesper")).numInt("companion_id")
+            val first = sim.companions.first()
+            val second = sim.companions.first { it.companionId == other }
+            val sensor = AndroidSensoryController(ApplicationProvider.getApplicationContext(), { h }, { other })
+            val count = sim.companions.size
+            sensor.handleSpokenCommand("Everyone, jump!")
+            assertTrue(sim.companions.all { it.currentActionName == "Jump" })
+            assertEquals(count, sim.companions.size)
+            sensor.handleSpokenCommand("Wave")
+            assertEquals("Wave", second.currentActionName)
+            assertEquals("Jump", first.currentActionName)
+            val actions = com.ghostnshell.overlay.ShellShortcuts
+            actions.control(h, first.companionId, "snooze", mapOf("snoozed" to true))
+            sensor.handleSpokenCommand("All shells dance")
+            assertTrue(first.isSnoozed)
+            assertEquals("Dance", second.currentActionName)
+            actions.control(h, first.companionId, "wake")
+            actions.control(h, first.companionId, "pin")
+            assertEquals(count - 1, actions.play(h, "wave", other, all = true))
+            assertTrue(sim.companions.filter { it != first }.all { it.currentActionName == "Wave" })
+            assertEquals("Sit", first.currentActionName)
+            assertTrue(first.isPinned)
+            assertNull(actions.groupVoice("Everyone jumps to conclusions"))
+            assertNull(actions.groupVoice("Don't make everyone jump"))
+            assertEquals(count, sim.companions.size)
+        } finally {
+            NativeEngine.destroy(h)
+        }
+    }
+
+    @Test
     fun testSensoryTurkishLocaleActiveCompanionAndH264MacroblockAlignment() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val h = NativeEngine.create(1080, 2200, newTempDir("gns_sensory_"), spawnDefaults = true)
@@ -807,7 +1011,7 @@ class GhostNShellRobolectricOverlayTest {
             service.refreshWorldHud()
             assertEquals("Snooze Zzz wave must auto-hide after 4.8s", View.GONE, service.snoozePill!!.visibility)
 
-            // 1-Click Wake via < 5dp tap on companion touch handle -> wakes companion while keeping Wing-Shell GONE!
+            // 1-Click Wake via tap on companion touch handle -> wakes companion while keeping Wing-Shell GONE!
             val wakeDown = MotionEvent.obtain(3000L, 3000L, MotionEvent.ACTION_DOWN, 120f, 240f, 0)
             val wakeUp = MotionEvent.obtain(3000L, 3016L, MotionEvent.ACTION_UP, 120f, 240f, 0)
             service.touchHandleView!!.dispatchTouchEvent(wakeDown)

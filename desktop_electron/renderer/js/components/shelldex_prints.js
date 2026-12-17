@@ -96,6 +96,16 @@ const SHELLDEX_PRINTS = (() => {
     catalog.set(art + '_shimeji', { art, title, rarity, motion, floor, glow });
   }
 
+  // Match Chopper's landing point and falling snow across editions.
+  const summit = catalog.get('candy_reindeer_shimeji');
+  catalog.set('chopper_lit_hd_v2_shimeji', { ...summit });
+  catalog.set('chopper_shimeji', { ...summit });
+  catalog.set('nezuko_snow_blossom_3x_shimeji', {
+    ...summit, name: 'Nezuko', title: 'Snow Blossoms', rarity: 'Epic',
+    affinity: 'Bloom', nature: 'Protective', peak: 'Midnight',
+    story: 'The first snowflake lands on her bow. A pink spark drifts up to meet the next one.',
+  });
+
   // This optional studio pack uses its own HD poses on the rose terrace.
   catalog.set('yor_plugsuit_hd_shimeji', {
     art: 'midnight_rose', name: 'Yor', title: 'Midnight Rose', rarity: 'Masterpiece',

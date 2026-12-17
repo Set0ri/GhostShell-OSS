@@ -263,7 +263,7 @@ async function runAllEmpiricalChecks() {
     { id: 'hogwarts', shells: ['harry_shimeji', 'draco_shimeji'] },
     { id: 'strawhat', shells: ['luffy_shimeji', 'zoro_shimeji', 'sanji_shimeji', 'nami_shimeji'] },
     { id: 'arcane', shells: ['jinx_shimeji', 'vi_shimeji', 'caitlyn_shimeji', 'ekko_shimeji'] },
-    { id: 'starlight_flame', shells: ['vesper_shimeji', 'ignis_shimeji'] }
+    { id: 'starlight_flame', shells: ['antigravity_witch_24fps_shimeji', 'ignis_shimeji'] }
   ];
 
   await check('Verify every shell in all presets exists in ALL_COMPANIONS with name and special_action_name', () => {
@@ -517,7 +517,7 @@ async function runAllEmpiricalChecks() {
       vi_shimeji: 'atlas shockwave',
       caitlyn_shimeji: 'hextech snipe',
       ekko_shimeji: 'chronobreak strike',
-      vesper_shimeji: 'astral nova',
+      antigravity_witch_24fps_shimeji: 'zero-g hover wand',
       ignis_shimeji: 'solar flare'
     };
 
@@ -539,7 +539,7 @@ async function runAllEmpiricalChecks() {
     assert.ok(mockApp.deployedShells.has('ekko_shimeji'));
 
     await settings.deployPreset('starlight_flame');
-    assert.ok(mockApp.deployedShells.has('vesper_shimeji'));
+    assert.ok(mockApp.deployedShells.has('antigravity_witch_24fps_shimeji'));
     assert.ok(mockApp.deployedShells.has('ignis_shimeji'));
     assert.strictEqual(mockApp.deployedShells.size, 6);
   });

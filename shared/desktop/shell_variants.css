@@ -1,0 +1,76 @@
+.shell-styles {
+  display:inline-flex; align-items:center; border-radius:20px; padding:2px;
+  color:var(--text-primary,#243046); background:color-mix(in srgb,currentColor 7%,transparent);
+  position:relative; z-index:4; max-width:100%; min-width:0;
+}
+.shell-styles button {
+  display:inline-flex; justify-content:center; align-items:center; gap:5px;
+  min-width:0; height:23px; padding:0; cursor:pointer; outline-offset:1px;
+  border:0; border-radius:16px; background:none; color:inherit;
+  font:550 11px/1.35 -apple-system,system-ui,sans-serif;
+  transition:background .16s ease,color .16s ease;
+}
+.shell-styles .style-cycle { padding:0 4px 0 7px; }
+.shell-styles .style-cycle span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.shell-styles .style-list { width:22px; flex:none; }
+.shell-styles button svg { width:14px; height:14px; flex:none; }
+.shell-styles button:hover { background:color-mix(in srgb,currentColor 12%,transparent); }
+.shell-styles button:focus-visible { outline:2px solid currentColor; }
+.shell-styles .style-list[aria-expanded=true] svg { transform:rotate(180deg); }
+.shell-styles .shell-style-menu {
+  position:fixed; inset:auto; margin:0; padding:5px; width:max-content;
+  min-width:158px; max-width:min(270px,90vw); overflow:auto; overscroll-behavior:contain;
+  border:none; border-radius:15px; background:var(--menu-paper,var(--bg-card,#fff));
+  color:var(--text-primary,#212940); box-shadow:0 4px 12px #080f2314,0 12px 40px #080f2330;
+  backdrop-filter:blur(20px);
+}
+.shell-styles .shell-style-menu button, #dexDetails .shell-style-menu button {
+  display:flex; justify-content:flex-start; padding:0 10px; height:32px; width:100%;
+  gap:9px; border-radius:10px; font-size:12px; font-weight:520;
+}
+.shell-style-menu button[aria-checked=true] {
+  background:var(--menu-selected,color-mix(in srgb,currentColor 8%,transparent));
+  color:var(--menu-highlight,inherit);
+}
+.shell-style-menu button svg:last-child { margin-left:auto; }
+.style-stack, .pastel-shell-card:has(.shell-styles) { touch-action:pan-y pinch-zoom; user-select:none; }
+.style-stack { position:relative; min-width:0; }
+.style-stack:has(> [hidden]) { display:none; }
+.style-stack > .shell-styles {
+  position:absolute; top:7px; right:7px; max-width:calc(100% - 52px);
+  color:#f8faff; background:#101728be; box-shadow:0 2px 9px #10162c24; backdrop-filter:blur(12px);
+}
+#wardrobeGrid .card-footer-meta:has(.shell-styles) { overflow:visible; z-index:5; }
+#wardrobeGrid .shell-styles { flex:0 1 auto; margin-right:auto; }
+#wardrobeGrid .shell-styles ~ .card-shell-stat { display:none; }
+#wardrobeGrid .shell-styles ~ .card-form-toggle { font-size:0; gap:0; padding:0; flex-shrink:0; }
+#wardrobeGrid .shell-styles ~ .card-form-toggle span { font-size:16px; }
+#wardrobeGrid .shell-styles ~ .card-edit-btn { margin-left:0; }
+.dex-style-picker:not([hidden]) {
+  display:flex; align-items:center; gap:12px; margin:0 0 12px 4px; color:white;
+  font-size:19px; letter-spacing:-.03em; text-shadow:0 1px 5px #090f2830;
+}
+#dexDetails .dex-style-picker .shell-styles { color:#fff; background:#141824c2; }
+#dexDetails .shell-styles > button { font:550 13px/1.35 -apple-system,system-ui,sans-serif; height:30px; }
+#dexDetails .shell-styles .style-cycle { padding-left:11px; }
+#dexDetails .shell-styles .style-list { width:29px; }
+#dexDetails #btnDexFlip {
+  display:grid; place-items:center; position:absolute; top:14px; right:14px; width:38px; height:38px;
+  color:white; background:#10152699; border-radius:50%; backdrop-filter:blur(14px);
+}
+#dexDetails #btnDexFlip:is(:hover,:focus-visible) { background:#101526de; }
+#dexDetails.is-flipped .dex-detail-header { padding-right:42px; }
+#dexDetails .dex-detail-actions { gap:6px; margin-top:12px; }
+#dexDetails .dex-detail-actions button { background:#141824a6; padding:0 18px; opacity:1; }
+#dexDetails .dex-detail-actions #btnDexDeployShell { color:#131629; background:#fafafa; font-weight:650; text-shadow:none; }
+#dexDetails .dex-detail-actions #btnDexDeployShell svg { filter:none; }
+#dexDetails .dex-detail-actions #btnDexDeployShell:hover { background:#e4e6f4; }
+#dexDetails:has(.dex-style-picker:not([hidden])) {
+  width:min(416px, 100vw - 146px, (100vh - 154px) / 1.5);
+  bottom:48px;
+}
+.shell-tile-body .shell-styles { align-self:flex-start; margin-top:3px; }
+@media (prefers-reduced-motion:no-preference) {
+  .shell-style-menu:popover-open { animation:style-appear .14s ease-out; }
+  @keyframes style-appear { from {opacity:0; scale:.97} }
+}

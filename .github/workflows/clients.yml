@@ -5,6 +5,8 @@ on:
     paths:
       - 'desktop_electron/**'
       - 'scripts/package-desktop.py'
+      - 'scripts/pull-shelldex.cjs'
+      - 'shared/shelldex/**'
       - '.github/workflows/clients.yml'
 permissions:
   contents: read
@@ -25,6 +27,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci --prefix desktop_electron --no-audit
       - run: node desktop_electron/tests/test_agent.js
+      - run: node --test desktop_electron/tests/test_shelldex_registry.js
       - run: node scripts/setup-agent.cjs
       - run: python scripts/package-desktop.py dist
       - uses: actions/upload-artifact@v4

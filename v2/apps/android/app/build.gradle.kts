@@ -12,8 +12,8 @@ android {
         applicationId = "com.ghostnshell"
         minSdk = 26
         targetSdk = 36
-        versionCode = 209
-        versionName = "2.0.9"
+        versionCode = 212
+        versionName = "2.0.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -45,6 +45,8 @@ android {
     val mergedAssetsDir = layout.buildDirectory.dir("intermediates/v2_merged_assets").get().asFile
     val prepareV2Assets = tasks.register<Sync>("prepareV2Assets") {
         into(mergedAssetsDir)
+        from(rootProject.file("../../../shared/shelldex")) { into("shelldex") }
+        from(rootProject.file("../../../shared/behavior")) { into("behavior") }
         from(rootProject.file("../../../assets")) {
             // Canonical repository assets: ../../../assets/characters, ../../../assets/recipes, textures, brand
             include("characters/**", "recipes/**", "textures/**", "brand/**", "PROVENANCE.json")

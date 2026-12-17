@@ -25,6 +25,7 @@ const dexEggs = typeof EggArt !== 'undefined' ? EggArt : require('./egg_art.js')
 
 const SHELLDEX_STORAGE_KEY = 'ghostshell_shelldex_v1';
 const SHELLDEX_DEFAULT_ZOOM = 0.86;
+const CARD_BACKS = ['Gilt', 'Orbit', 'Sakura'];
 const SHELLDEX_MIN_ZOOM = 0.45;
 const SHELLDEX_MAX_ZOOM = 2.40;
 
@@ -94,6 +95,9 @@ const SHELLDEX_ISLANDS = Object.freeze([
   },
 ]);
 
+const dexForms = typeof namedPackForm === 'function'
+  ? { namedPackForm, packForm } : require('../data.js');
+const dexStyles = globalThis.ShellVariants || require('../../../../shared/desktop/shell_variants.js');
 const dexRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('../shell_roster.js');
 // These local eggs have their own reveal cels and keep stable save IDs.
 const pastoralEggs = [
@@ -111,6 +115,11 @@ const hdEggs = [
   { id:'darling', name:'Zero Two', art:'aurora-fold', scene:'blossom', accent:'#FFAAC6',
     hatchShellId:dexRoster.starters.zero, greeting:'There you are, darling.' },
 ];
+const snowBlossom = {
+  id: 'snow_blossom', name: 'Nezuko', art: 'snowdrop', scene: 'blossom', accent: '#ff949b',
+  hatchShellId: 'nezuko_snow_blossom_3x_shimeji', greeting: 'Mm-hmm!',
+  islandArt: 'candy_reindeer', sceneName: 'Snow Blossoms',
+};
 const SHELLDEX_STARTER_EGGS = Object.freeze([
   {
     id: 'jade_kintsugi',
@@ -157,6 +166,7 @@ const SHELLDEX_STARTER_EGGS = Object.freeze([
   },
   ...hdEggs,
   ...pastoralEggs,
+  snowBlossom,
 ]);
 
 const dexPrints = typeof SHELLDEX_PRINTS !== 'undefined'
@@ -196,7 +206,7 @@ function getShellListFromRuntime(app) {
       fromData = mod.ALL_COMPANIONS || mod.COMPANIONS || [];
     } catch (_) {}
   }
-  const rawList = (fromApp || fromWin || fromData || []);
+  const rawList = (fromApp || fromWin || fromData || []).filter(s => s && !dexRoster.isArchived(s.id));
   const isAvail = (typeof window !== 'undefined' && typeof window.isCompanionAssetAvailable === 'function')
     ? window.isCompanionAssetAvailable
     : ((typeof require !== 'undefined')
@@ -249,7 +259,7 @@ class ShelldexComponent {
     this.islandSubMode = 'single'; // 'single' | 'gallery'
     this.searchQuery = '';
     this.activeCategory = 'All';
-    this.selectedShellId = (app && app.currentShellId) || 'ghostshell_shimeji';
+    this.selectedShellId = dexRoster.resolve(app?.currentShellId) || 'ghostshell_shimeji';
     this.activeIslandId = SHELLDEX_ISLANDS[0].id;
     this.eggPickerOpen = false;
     this.showAllEggs = false;
@@ -284,7 +294,9 @@ class ShelldexComponent {
           this._stopGreeting?.();
           dialog.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
         }
-        this._setPrintMotion(dialog.querySelector('.dex-print'), this._getShellById(this.selectedShellId));
+        const shell = this._getShellById(this.selectedShellId);
+        this._setPrintMotion(dialog.querySelector('.dex-print'), shell);
+        if (globalThis.Growth?.get(shell)) this._growthPortrait(dialog, shell, this._edition(shell));
       }
       this._stopRafLoop();
       if (this.viewMode === 'island' && this.islandSubMode === 'single') this._ensureRafLoop();
@@ -310,6 +322,7 @@ class ShelldexComponent {
       }
     }
     return {
+      cardBack: CARD_BACKS[0],
       firstEggHatched: false,
       nextHatch: 0,
       hatchedShellIds: [],
@@ -337,6 +350,7 @@ class ShelldexComponent {
         }
       }
       return {
+        cardBack: CARD_BACKS.includes(parsed.cardBack) ? parsed.cardBack : fallback.cardBack,
         firstEggHatched: Boolean(parsed.firstEggHatched),
         nextHatch: Number.isInteger(parsed.nextHatch) && dexHatch.scenes[parsed.nextHatch] ? parsed.nextHatch : 0,
         hatchedShellIds: Array.isArray(parsed.hatchedShellIds) ? dexRoster.activeIds(parsed.hatchedShellIds) : [],
@@ -375,6 +389,7 @@ class ShelldexComponent {
 
   _getShellById(shellId) {
     const list = this._getAllShells();
+    shellId = dexRoster.resolve(shellId);
     return list.find((s) => s.id === shellId) || list[0] || {
       id: 'ghostshell_shimeji',
       name: 'GhostShell Companion',
@@ -400,15 +415,24 @@ class ShelldexComponent {
     const index = catalog.findIndex(shell => shell.id === shellId);
     return {
       number: index < 0 ? null : String(index + 1).padStart(3, '0'),
-      island: this._findHomeIslandForShell(shellId, Math.max(0, index))
+      island: this._findHomeIslandForShell(shellId, Math.max(0, index), catalog)
     };
   }
 
-  _findHomeIslandForShell(shellId, indexInDex) {
+  _findHomeIslandForShell(shellId, indexInDex, catalog) {
     for (const isl of SHELLDEX_ISLANDS) {
       const occ = this.state.occupants[isl.id];
       if (occ && occ.kind === 'shell' && occ.shellId === shellId) {
         return isl;
+      }
+    }
+    // A placed shell keeps its chosen home. Otherwise share Chopper's island
+    // even when the two editions are far apart in the underlying catalog.
+    if (shellId === snowBlossom.hatchShellId) {
+      const shells = catalog || this._getAllShells();
+      for (const id of ['chopper_lit_hd_v2_shimeji', 'chopper_shimeji', 'candy_reindeer_shimeji']) {
+        const index = shells.findIndex(shell => shell.id === id);
+        if (index >= 0) return this._findHomeIslandForShell(id, index);
       }
     }
     return SHELLDEX_ISLANDS[indexInDex % SHELLDEX_ISLANDS.length];
@@ -606,6 +630,7 @@ class ShelldexComponent {
     if (!this.state.hatchedShellIds.includes(targetShell.id)) {
       this.state.hatchedShellIds.push(targetShell.id);
     }
+    dexStyles.remember(targetShell.id);
     this.selectedShellId = targetShell.id;
     // Commit once. The presentation can be replayed or skipped independently.
     const scene = egg.scene || dexHatch.scenes[this.state.nextHatch].id;
@@ -768,7 +793,9 @@ class ShelldexComponent {
       <header class="shelldex-header">
         <div class="shelldex-title-cluster">
           <h1 class="shelldex-title">Shelldex</h1>
-          <span class="shelldex-count-pill" id="shelldexTotalBadge" aria-live="polite">${allShells.length}</span>
+          <span class="shelldex-count-pill" id="shelldexTotalBadge" aria-live="polite">${dexStyles.group(allShells).length}</span>
+          ${typeof window !== 'undefined' && window.ghostShellApi?.browseShellDex
+            ? `<button type="button" class="hud-pill-button" id="browseShellDex">${dexIcons.renderHudIcon('download', 15)} Browse community shells</button>` : ''}
           ${eggBadge}
         </div>
 
@@ -840,6 +867,7 @@ class ShelldexComponent {
     ).filter(Boolean) : choices.slice(1, 4);
     const grove = pastoralEggs.filter(egg => available.has(egg.hatchShellId));
     const expanded = this.showAllEggs || (!installed.length && !grove.length && choices.length <= 3);
+    if (available.has(snowBlossom.hatchShellId)) choices.push(snowBlossom);
     const visible = expanded ? choices : starters.concat(grove);
     const more = installed.length || grove.length ? 'Other eggs' : choices.length === 5 ? 'Show all five' : 'Show all eggs';
     return `
@@ -919,7 +947,10 @@ class ShelldexComponent {
   }
 
   _renderPrint(shell, number, island, edition) {
-    const name = escapeHtml(edition?.name || shell.shortName || shell.name);
+    const form = dexForms.namedPackForm(shell);
+    const editionName = shell.id === 'yor_plugsuit_hd_shimeji' || shell.id === dexRoster.starters.yor
+      ? shell.shortName : edition?.name;
+    const name = escapeHtml(form ? form.labels[form.selected] : editionName || shell.shortName || shell.name);
     const rest = this._resolveRestSprite(shell);
     const scene = edition ? `assets/shelldex/still-worlds/${edition.art}.webp` : island.scapeUrl;
     // URLs in these custom properties resolve from css/shelldex.css.
@@ -980,9 +1011,9 @@ class ShelldexComponent {
       const edition = this._edition(shell);
       const isSelected = shell.id === selected.id;
       const deployed = this.app?.isShellDeployed?.(shell.id);
-      const keywords = [`#${number}`, shell.name, shell.shortName, shell.category, island.name,
-        edition?.growth && 'Evolving', edition && 'Still Worlds', edition?.rarity, edition?.title];
-      const label = [`#${number}`, shell.name, edition?.rarity, edition?.title, deployed && 'deployed'].filter(Boolean);
+      const keywords = [`#${number}`, shell.name, shell.shortName, shell.category, island.name, dexStyles.keywords(shell.id),
+        dexForms.namedPackForm(shell)?.keywords, edition?.growth && 'Evolving', edition && 'Still Worlds', edition?.rarity, edition?.title];
+      const label = [`#${number}`, shell.name, dexStyles.lookup(shell.id)?.style, edition?.rarity, edition?.title, deployed && 'deployed'].filter(Boolean);
       const card = `
         <button type="button" class="dex-specimen-card${isSelected ? ' is-selected' : ''}${deployed ? ' is-deployed' : ''}"
           data-dex-shell="${escapeHtml(shell.id)}" ${edition?.growth ? 'data-rarity="' + edition.rarity + '"' : ''} data-category="${escapeHtml(shell.category)}"
@@ -991,10 +1022,14 @@ class ShelldexComponent {
           ${this._renderPrint(shell, number, island, edition)}
           ${deployed ? '<span class="dex-live-dot" title="Deployed"></span>' : ''}
         </button>`;
-      return { shell, card };
+      return { id:shell.id, shell, card, search:keywords.join(' ').toLowerCase(), evolving:!!edition?.growth };
     });
     if (DexLibrary) cards.sort((a, b) =>
       dexRoster.featuredFirst(a.shell, b.shell) || DexLibrary.compare(a.shell, b.shell));
+
+    this._styleGroups = dexStyles.group(cards, selected.id, item => this.app?.isShellDeployed?.(item.id));
+    const slots = this._styleGroups.map((group, i) => group.members.length === 1 ? group.current.card :
+      `<div class="style-stack" data-style-slot="${i}">${group.current.card}${dexStyles.controls(group)}</div>`);
 
     return `
       <div class="shelldex-dex-main">
@@ -1027,7 +1062,7 @@ class ShelldexComponent {
 
         <div class="shelldex-dex-grid" id="shelldexDexGrid">
           ${eggCard}
-          ${cards.map(item => item.card).join('')}
+          ${slots.join('')}
           <div class="panel-empty" role="status" id="dexEmpty" hidden>
             No shells found. <button type="button" id="resetDexFilters">Clear filters</button>
           </div>
@@ -1035,6 +1070,7 @@ class ShelldexComponent {
       </div>
 
       <dialog id="dexDetails" aria-labelledby="dexDetailName" closedby="any">
+        <div class="dex-style-picker" hidden></div>
         <div class="dex-detail-stage">
           <button type="button" class="dex-round" id="btnDexClose" title="Close (Esc)" aria-label="Close shell details" autofocus>
             ${dexIcons.renderHudIcon('close', 18)}
@@ -1071,14 +1107,29 @@ class ShelldexComponent {
               </div>
             </div>
           </div>
+          <button type="button" id="btnDexBackStyle" hidden popovertarget="dexBackMenu" aria-label="Choose card back" title="Choose card back">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 6 3.8 7.3a2 2 0 0 0-1.1 2.6l4.7 11 2.2-1"/>
+              <rect x="10" y="3" width="11" height="17" rx="2.1"/>
+              <path d="m15.5 8-2 3.5 2 3.5 2-3.5z"/>
+            </svg>
+          </button>
+          <div id="dexBackMenu" popover="auto" role="group" aria-label="Card back">
+            ${CARD_BACKS.map(name => `<button type="button" data-choice="${name}" aria-pressed="false">
+              <span class="back-swatch" data-plate="${name}" aria-hidden="true"></span>${name}
+            </button>`).join('')}
+          </div>
+          <button type="button" id="btnDexFlip" title="Flip card" aria-label="Flip card" aria-controls="dexReverse" aria-pressed="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2v20M8 5H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h3M16 5h1m3 1v1m0 4v2m0 4v1m-3 1h-1"/>
+            </svg>
+          </button>
           <button type="button" class="dex-round" id="btnDexNext" title="Next (→)" aria-label="Next shell" aria-keyshortcuts="ArrowRight">
             ${dexIcons.renderHudIcon('chevronRight', 18)}
           </button>
         </div>
         <div class="dex-detail-actions" role="group" aria-label="Card actions">
-          <button type="button" id="btnDexFlip" title="Flip card" aria-controls="dexReverse" aria-pressed="false">
-            ${dexIcons.renderHudIcon('refresh', 15)} Flip
-          </button>
+          <button type="button" id="btnDexForm" hidden></button>
           <button type="button" id="btnDexDeployShell"></button>
           <button type="button" id="btnDexOpenCard" title="Edit card" aria-label="Edit card">
             ${dexIcons.renderHudIcon('pencil', 15)} Edit
@@ -1088,12 +1139,47 @@ class ShelldexComponent {
     `;
   }
 
+  _showStyle(slot, group, next, keyboard, direction) {
+    const old = slot.querySelector('[data-dex-shell]');
+    const selected = old.classList.contains('is-selected');
+    group.current = next;
+    const fresh = slot.cloneNode(false);
+    fresh.innerHTML = next.card + dexStyles.controls(group);
+    const card = fresh.firstElementChild;
+    const { number, island } = this.getHabitat(next.id);
+    card.querySelector('.dex-print').outerHTML = this._renderPrint(next.shell, number, island, this._edition(next.shell));
+    card.classList.toggle('is-selected', selected);
+    card.setAttribute('aria-current', String(selected));
+    if (selected) this.selectedShellId = next.id;
+    slot.replaceWith(fresh);
+    this._bindStyleSlot(fresh, group);
+    this._freezeGifCanvas(fresh);
+    this._registerStripSprites(fresh);
+    if (direction) dexStyles.reveal(fresh, keyboard, direction);
+    return card;
+  }
+
+  _bindStyleSlot(slot, group) {
+    dexStyles.bind(slot, group, (next, keyboard, direction) => {
+      this._showStyle(slot, group, next, keyboard, direction);
+    });
+  }
+
   // Keep the grid, caret and already decoded sprite frames in place during search.
   _filterDex() {
     const grid = this.container.querySelector?.('#shelldexDexGrid');
     if (!grid) return;
     const q = this.searchQuery.trim().toLowerCase();
     const terms = q.split(/[\s·]+/).filter(Boolean);
+    grid.querySelectorAll('[data-style-slot]').forEach(slot => {
+      const group = this._styleGroups[Number(slot.dataset.styleSlot)];
+      const matches = group.members.filter(item =>
+        (this.activeCategory === 'Evolving' ? item.evolving : matchesShelldexCategory(item.shell.category, this.activeCategory)) &&
+        terms.every(term => item.search.includes(term)));
+      if (matches.length && !matches.includes(group.current)) {
+        this._showStyle(slot, group, matches[0]);
+      }
+    });
     const cards = grid.querySelectorAll('[data-dex-shell]');
     let count = 0;
     let first = null;
@@ -1105,7 +1191,7 @@ class ShelldexComponent {
       card.hidden = !visible;
       if (!visible) continue;
       count++;
-      if (!first) first = card;
+      if (!first || (q === 'yor' && card.dataset.dexShell === dexRoster.starters.yor)) first = card;
       if (card.dataset.dexShell === this.selectedShellId) selected = card;
     }
     const egg = grid.querySelector('[data-dex-egg-island]');
@@ -1294,7 +1380,7 @@ class ShelldexComponent {
     };
     dialog.addEventListener('pointermove', event => {
       if (dialog.classList.contains('is-collecting')) return;
-      if (event.pointerType === 'touch' || this.motionPreference?.matches || dialog.classList.contains('is-flipped')) {
+      if (event.pointerType === 'touch' || this.motionPreference?.matches) {
         return center();
       }
       const r = stage.getBoundingClientRect();
@@ -1302,7 +1388,7 @@ class ShelldexComponent {
       const { clientX, clientY } = event;
       const exploring = clientX > r.left + 32 && clientX < r.right - 32 &&
         clientY > r.top + 24 && clientY < r.bottom - 50;
-      dialog.classList.toggle('is-inspecting', exploring);
+      dialog.classList.toggle('is-inspecting', exploring && !dialog.classList.contains('is-flipped'));
       const outside = Math.max(0, r.left - clientX, clientX - r.right, r.top - clientY, clientY - r.bottom);
       const weight = Math.max(0, 1 - outside / 56);
       const axis = n => weight * Math.max(-1, Math.min(1, 2 * n - 1));
@@ -1351,7 +1437,14 @@ class ShelldexComponent {
     find('dexDetailCategory').textContent = edition?.growth ? 'Evolving' : part != null
       ? `Still Worlds · 0${part + 1}` : shell.category || 'Companion';
     find('dexDetailRank').textContent = edition?.rarity || 'Classic';
-    find('dexDetailName').textContent = part != null ? shell.shortName || shell.name : shell.name;
+    const form = dexForms.namedPackForm(shell);
+    const switcher = find('btnDexForm');
+    switcher.hidden = !form;
+    if (form) {
+      switcher.textContent = '⇄ ' + form.labels[form.next];
+      switcher.setAttribute('aria-label', 'Switch to ' + form.labels[form.next]);
+    }
+    find('dexDetailName').textContent = form ? form.title : part != null ? shell.shortName || shell.name : shell.name;
     find('dexDetailTitle').textContent = edition?.title || shell.special_action_name || '';
     find('dexDetailQuote').textContent = edition?.story || shell.quote || '';
     find('dexTraits').innerHTML = edition?.affinity ? [
@@ -1394,6 +1487,25 @@ class ShelldexComponent {
     const habitat = find('dexDetailHabitat');
     const flip = find('btnDexFlip');
     const reverse = find('dexReverse');
+    const backStyle = find('btnDexBackStyle');
+    const backMenu = find('dexBackMenu');
+    const setPlate = () => {
+      // The evolving editions have a separate, interactive lineage on their reverse.
+      if (reverse.querySelector('.growth-lineage')) delete reverse.dataset.plate;
+      else reverse.dataset.plate = this.state.cardBack;
+      backMenu.querySelectorAll('button').forEach(button =>
+        button.setAttribute('aria-pressed', String(button.dataset.choice === this.state.cardBack)));
+    };
+    backMenu.addEventListener('keydown', event => event.stopPropagation());
+    backMenu.addEventListener('click', event => {
+      const choice = event.target.closest('button')?.dataset.choice;
+      if (!CARD_BACKS.includes(choice)) return;
+      this.state.cardBack = choice;
+      this._saveState();
+      setPlate();
+      backMenu.hidePopover();
+      backStyle.focus({preventScroll:true});
+    });
     const stage = dialog.querySelector('.dex-detail-stage');
     const zoom = dialog.querySelector('.dex-zoom');
     const center = this._bindPrintTilt(dialog, stage, zoom);
@@ -1411,7 +1523,11 @@ class ShelldexComponent {
       stopTransfer();
       center();
       dialog.classList.toggle('is-flipped', back);
+      if (backMenu.matches(':popover-open')) backMenu.hidePopover();
+      backStyle.hidden = !back || !reverse.dataset.plate;
       flip.setAttribute('aria-pressed', String(back));
+      flip.title = back ? 'Show front' : 'Flip card';
+      flip.setAttribute('aria-label', flip.title);
       habitat.inert = back;
       reverse.inert = !back;
     };
@@ -1424,7 +1540,24 @@ class ShelldexComponent {
       const { number, island } = this.getHabitat(shell.id, catalog);
       const edition = this._edition(shell);
       this._showPrintInfo(dialog, shell, number, island, edition);
+      setPlate();
       previous.hidden = next.hidden = cards.length < 2;
+      const picker = dialog.querySelector('.dex-style-picker');
+      const slot = card.closest('[data-style-slot]');
+      picker.hidden = !slot;
+      if (slot) {
+        const group = this._styleGroups[Number(slot.dataset.styleSlot)];
+        const label = document.createElement('strong');
+        label.textContent = dexStyles.lookup(group.current.id).name;
+        const holder = document.createElement('div');
+        holder.innerHTML = dexStyles.controls(group);
+        picker.replaceChildren(label, holder);
+        dexStyles.bind(holder, group, (item, keyboard, delta) => {
+          cards[index] = this._showStyle(slot, group, item);
+          show(index, delta, null, dialog.classList.contains('is-flipped'));
+          if (keyboard) picker.querySelector('.style-cycle')?.focus({preventScroll:true});
+        });
+      }
 
       // Clone the same art layers, swapping in a live sprite only for the open card.
       const print = card.querySelector('.dex-print').cloneNode(true);
@@ -1468,6 +1601,21 @@ class ShelldexComponent {
       flip.focus({ preventScroll: true });
     });
     flip.addEventListener('click', () => turn(!habitat.inert));
+    find('btnDexForm').addEventListener('click', () => {
+      const shell = this._getShellById(this.selectedShellId);
+      const form = dexForms.namedPackForm(shell);
+      if (!form) return;
+      dexForms.packForm(shell, form.next);
+      this.app.wardrobe?.updateGrid();
+      if (this.app.currentShellId === shell.id) {
+        this.app.stage?.update();
+        this.app.header?.update();
+      }
+      const { number, island } = this.getHabitat(shell.id, catalog);
+      cards[index].querySelector('.dex-print').outerHTML = this._renderPrint(shell, number, island, this._edition(shell));
+      this._freezeGifCanvas(cards[index]);
+      show(index);
+    });
     find('btnDexReplay').addEventListener('click', () => {
       const shell = this._getShellById(this.selectedShellId);
       const p = globalThis.Growth?.get(shell);
@@ -1539,6 +1687,7 @@ class ShelldexComponent {
   }
 
   _inspectIslandShell(shellId, transfer) {
+    dexStyles.remember(shellId);
     this.searchQuery = '';
     this.activeCategory = 'All';
     this.selectedShellId = shellId;
@@ -1707,27 +1856,18 @@ class ShelldexComponent {
           <img class="hatch-rest" src="${rest.url}" alt="">
         </span>
         <audio preload="none"></audio>
-        <button type="button" id="btnHatchSound" aria-label="Hatch sound">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none"
-            stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" data-shell-icon="speaker">
-            <path d="M3 9h4l5-4v14l-5-4H3Z"/>
-            <path class="hatch-on" d="M16 9a4.5 4.5 0 0 1 0 6M19 6a8.5 8.5 0 0 1 0 12"/>
-            <path class="hatch-off" d="m16 10 5 5m0-5-5 5"/>
-          </svg>
-        </button>
+        ${dexHatch.soundButton}
         <button type="button" id="btnRevealSkip" autofocus>Skip ${dexIcons.renderHudIcon('chevronRight', 15)}</button>
         <div class="hatch-result" inert>
           <button type="button" class="hatch-flip" aria-label="Flip ${name} card" aria-pressed="false">
             <span class="hatch-print" data-shell="${escapeHtml(shell.id)}">
               <span class="hatch-turn">
                 ${this._renderPrint(shell, number, island, edition)}
-                <span class="hatch-back" id="hatchBack">
-                  <span class="hatch-edition">#${number} · ${escapeHtml(edition?.rarity || 'Classic')}</span>
-                  <span class="hatch-emblem"></span>
+                <span class="hatch-back" id="hatchBack" data-plate="${this.state.cardBack}">
+                  <span class="hatch-edition">${escapeHtml(edition?.rarity || 'Classic')}</span>
                   <span class="hatch-back-name">${name}</span>
                   <span class="hatch-subtitle">${escapeHtml(edition?.title || island.name)}</span>
                   <span class="hatch-story">${escapeHtml(edition?.story || shell.quote || egg.greeting)}</span>
-                  <span class="hatch-turn-hint">${dexIcons.renderHudIcon('refresh', 14)} Flip back</span>
                 </span>
               </span>
             </span>
@@ -1774,7 +1914,11 @@ class ShelldexComponent {
       return this.app?.doNotDisturb || settings?.do_not_disturb || settings?.zen_sanctuary_mode ||
         /^(MUTE|MUTE_ALL)$|SILENT/i.test(settings?.mute_level);
     };
-    this.stopHatch = dexHatch.open(dialog, source, shell, scene, this.motionPreference, dismiss, quiet);
+    this.stopHatch = dexHatch.open(dialog, source, shell, scene, this.motionPreference, dismiss, quiet, egg);
+  }
+
+  _browsePacks() {
+    return openPackCollection(this.app);
   }
 
   _bindEvents(catalog) {
@@ -1787,6 +1931,7 @@ class ShelldexComponent {
       });
     });
 
+    this.container.querySelector('#browseShellDex')?.addEventListener('click', () => this._browsePacks());
     const newEggBtn = this.container.querySelector('#btnShelldexNewEgg');
     if (newEggBtn) {
       newEggBtn.addEventListener('click', (e) => {
@@ -1871,6 +2016,8 @@ class ShelldexComponent {
         });
       });
       const grid = this.container.querySelector('#shelldexDexGrid');
+      grid.querySelectorAll('[data-style-slot]').forEach(slot =>
+        this._bindStyleSlot(slot, this._styleGroups[Number(slot.dataset.styleSlot)]));
       this._openPrint = this._bindDexDetails(grid, catalog);
       grid.addEventListener('keydown', event => {
         const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };

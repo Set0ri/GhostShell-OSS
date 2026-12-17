@@ -1,0 +1,791 @@
+'use strict';
+
+// One policy per overlay, one clock per swarm. Physics owns contacts and clip timing.
+// Plans contain semantic choices, never filenames supplied by the model.
+const PhysicalBehavior = (() => {
+  const library = typeof ShellLibrary !== 'undefined' ? ShellLibrary : require('../shell_library.js');
+  const travel = typeof SurfaceMotion !== 'undefined' ? SurfaceMotion : require('./surface_motion.js');
+  const profiles = {
+    HYPERACTIVE: 'active',
+    DYNAMIC_RUSHER: 'active',
+    CHIBI_CELEBRATOR: 'active',
+    STOIC_WANDERER: 'chill',
+    TIMID_CURIOUS: 'chill',
+    COSMIC_FLOAT: 'chill'
+  };
+  const pick = (list, rng) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
+  const walk = new Set(['walk', 'run']);
+  const movement = new Set(['walk', 'run', 'jump', 'climb', 'pull_up', 'ledge_dangle']);
+  const floor = ['idle', 'walk', 'run', 'sit', 'cheer', 'sleep', 'land'];
+  const keyOf = (file) => file.replace(/\.gif$/i, '');
+  function repertoire(shell) {
+    const caps = shell?.capabilities,
+      motion = caps?.motion;
+    const form =
+      motion?.forms &&
+      motion.forms[(typeof packForm === 'function' ? packForm : require('../data').packForm)(shell)];
+    const files = caps?.clips || library.record(shell)?.files || {};
+    const roles = new Map(),
+      seen = new Map();
+    for (const [alias, file] of Object.entries(files)) {
+      if (typeof file !== 'string' || (form && !form[file])) continue;
+      const name = keyOf(file);
+      if (!seen.has(file) || alias === name) seen.set(file, alias);
+    }
+    for (const [file, key] of seen) {
+      const name = keyOf(file),
+        desc = library.describe(name);
+      // A fallback mapping such as jump -> walk.gif cannot advertise a jump.
+      if (desc.playback !== 'auto' && !movement.has(desc.family)) continue;
+      if (movement.has(key) && desc.family !== key) continue;
+      if (movement.has(desc.family) && !files[desc.family] && key !== name) continue;
+      const list = roles.get(desc.family) || [];
+      list.push(key);
+      roles.set(desc.family, list);
+    }
+    return { roles, files, form, motion, has: (id) => roles.has(id) };
+  }
+
+  function assess(spec, rep, ctx) {
+    const weights = spec.profiles[ctx.profile] || spec.profiles.balanced;
+    const rows = spec.families.map((f, i) => {
+      const variants = f.variants
+        .concat(rep.motion?.sequences?.[f.id] || [])
+        .filter((seq) => seq.every((role) => rep.has(role)));
+      const remaining = Math.max(0, (ctx.ready[f.id] || 0) - ctx.now);
+      const reason = !weights[i]
+        ? 'still'
+        : remaining
+          ? 'cooldown'
+          : !variants.length
+            ? 'missing artwork'
+            : ctx.blocked[f.id] || '';
+      const utility = f.weight * weights[i] * (ctx.bias[f.id] ?? 1);
+      const weight = reason ? 0 : Math.pow(utility, 1 / spec.temperature);
+      return { f, variants, weight, reason, remaining };
+    });
+    const total = rows.reduce((sum, row) => sum + row.weight, 0);
+    for (const r of rows) r.probability = total ? r.weight / total : 0;
+    return rows;
+  }
+  function sample(rows, rng) {
+    let draw = rng();
+    for (const row of rows) if ((draw -= row.probability) < 0) return row;
+    return rows.filter((row) => row.weight).pop();
+  }
+
+  class Director {
+    constructor(app, spec, rng = Math.random) {
+      this.app = app;
+      this.spec = spec;
+      this.rng = rng;
+      this.now = 0;
+      this.actors = new WeakMap();
+      this.settings = {};
+      this.nextVisit = 15;
+      this.nextGroup = 20;
+      this.majorAfter = 90;
+      this.parties = new Set();
+      this.panels = null;
+      this.inputAt = -Infinity;
+    }
+    get manager() {
+      return this.app.companionManager;
+    }
+    get enabled() {
+      return this.settings.physical_engine !== false;
+    }
+    configure(settings) {
+      for (const k of [
+        'physical_engine',
+        'physical_behavior',
+        'window_exploration',
+        'social_encounters',
+        'visual_comments',
+        'auto_quiet_typing',
+        'allow_window_nudges',
+        'auto_window_visits',
+        'window_sensing_enabled'
+      ]) {
+        if (settings[k] !== undefined) this.settings[k] = settings[k];
+      }
+      if (
+        !this.enabled ||
+        this.settings.social_encounters === 'off' ||
+        this.settings.physical_behavior === 'still'
+      ) {
+        for (const party of this.parties) this.release(party, 'settings');
+        if (this.manager.stories?.session?.automatic) this.manager.stories.finish(false);
+      }
+      for (const c of this.manager.companions.values()) {
+        this.attach(c);
+        if (!this.enabled || this.settings.physical_behavior === 'still') {
+          this.cancel(c, 'settings');
+          if (
+            c.physics.currentActionAutonomous &&
+            c.physics.customActionHoldRemainingMs > 0 &&
+            !c.physics.wardrobe?.off
+          )
+            c.physics._completeCustomActionHoldToIdle();
+          if (c.physics.surfaceRoute?.automatic) c.physics.stopSurfaceVisit();
+          if (c.physics.currentActionAutonomous && ['walk', 'run'].includes(c.physics.state))
+            c.physics.setState('idle');
+        }
+        if (
+          this.settings.window_exploration === 'edges' &&
+          c.physics.surfaceRoute?.automatic &&
+          c.physics.surfaceRoute.panel
+        )
+          c.physics.stopSurfaceVisit();
+      }
+    }
+    attach(c) {
+      const p = c.physics;
+      if (!p) return;
+      if (!this.actors.has(c)) this.actors.set(c, { ready: {}, recent: [], attention: 0, repeat: 0 });
+      if (!this.enabled) {
+        p.physicalDecision = null;
+        p.interruptPlan = null;
+        p.setCadence?.(this.app.currentCadence || 'Bal');
+        return;
+      }
+      p.physicalDecision = () => this.decide(c);
+      p.interruptPlan = (reason) => this.cancel(c, reason);
+      if (this.enabled && p.cadenceMode !== 'Bal') {
+        const pace = this.app.currentPaceFactor || 1;
+        p.cadenceMode = 'Bal';
+        p.setPace(pace);
+      }
+    }
+    cancel(c, reason) {
+      const a = this.actors.get(c);
+      if (!a) return;
+      if (a.party) this.release(a.party, reason);
+      if (a.plan) {
+        a.interrupted = reason;
+        a.plan = null;
+      }
+    }
+    release(party, reason) {
+      party.done = true;
+      this.parties.delete(party);
+      for (const c of party.members) {
+        const a = this.actors.get(c),
+          p = c.physics;
+        a.party = null;
+        p.behaviorReserved = false;
+        if (p.stackCarrier) p.detachFromStack(true);
+        if (c.mascotEl?.style && party.layers) c.mascotEl.style.zIndex = party.layers.get(c);
+        if (a.plan?.id === 'social') this.cancel(c, reason);
+        if (p.currentActionAutonomous && !p.isDragging && !p.isPinned && !p.isSnoozed && !p.surfaceRoute) {
+          p.customActionHoldRemainingMs = 0;
+          if (floor.includes(p.state)) p.setState('idle');
+          p.behaviorCountdown = 1800;
+        }
+      }
+    }
+    get focused() {
+      return (
+        this.app.doNotDisturb ||
+        this.manager.isZenMode ||
+        this.app.isTalkBarVisible ||
+        ['CALM_FOCUS', 'RESTFUL_SLUMBER'].includes(this.app.worldAiDirector?.phase)
+      );
+    }
+    get typing() {
+      return this.keyActive || this.now < (this.typeUntil || 0);
+    }
+    get canSpeak() {
+      return (
+        !this.focused &&
+        !this.app.isMuteMode?.() &&
+        !(this.typing && this.settings.auto_quiet_typing !== false)
+      );
+    }
+    forgetObservation() {
+      this.panels = null;
+      for (const c of this.manager.companions.values()) {
+        const a = this.actors.get(c);
+        if (a) a.hint = null;
+        if (c.physics.surfaceRoute?.automatic && c.physics.surfaceRoute.panel) c.physics.stopSurfaceVisit();
+      }
+    }
+    hint(c, decision) {
+      const a = this.actors.get(c);
+      if (!a || !Number.isFinite(decision.confidence) || decision.confidence < 0.6 || decision.confidence > 1)
+        return;
+      const id = {
+        quiet: 'rest',
+        observe: 'habit',
+        explore: 'explore',
+        friendly: 'social',
+        rest: 'rest',
+        read: 'rest',
+        sit: 'rest',
+        cheer: 'social',
+        walk: 'explore',
+        think: 'habit'
+      }[decision.intent || decision.companion_action];
+      if (typeof id === 'string') a.hint = { id, until: this.now + 60 };
+    }
+    tick(dt) {
+      this.now += dt;
+      if (!this.enabled) return;
+      for (const party of this.parties) {
+        const lost =
+          this.typing ||
+          this.focused ||
+          party.members.some(
+            (c) =>
+              this.manager.companions.get(c.id) !== c ||
+              c.physics.isDragging ||
+              c.physics.isPinned ||
+              c.physics.isSnoozed ||
+              c._typing ||
+              c._scene ||
+              c._pairSession
+          );
+        if (lost || this.now >= party.end) this.release(party, lost ? 'partner unavailable' : 'finished');
+        else if (party.follow) this.follow(party);
+      }
+      for (const c of this.manager.companions.values()) {
+        const a = this.actors.get(c),
+          p = c.physics;
+        if (!a) {
+          this.attach(c);
+          continue;
+        }
+        const plan = a.plan;
+        if (!plan) continue;
+        if (plan.shell && (plan.shell !== c.shell || plan.form !== this.form(c))) {
+          this.cancel(c, 'form changed');
+          if (p.surfaceRoute?.automatic) p.stopSurfaceVisit();
+          continue;
+        }
+        if (
+          p.isDragging ||
+          p.isSnoozed ||
+          p.isPinned ||
+          c._typing ||
+          c._scene ||
+          c._pairSession ||
+          p.isAttentiveHold ||
+          p.qaHoldMode
+        ) {
+          this.cancel(c, 'input');
+          continue;
+        }
+        if (plan.id === 'perch') {
+          if (!p.surfaceRoute) {
+            a.plan = null;
+            continue;
+          }
+          this.perch(c, plan);
+          continue;
+        }
+        if (plan.id === 'curious' && walk.has(plan.step)) {
+          const cursor = this.app._lastPointerPos;
+          if (
+            !cursor ||
+            Math.abs(cursor.x - plan.target) > p.width ||
+            this.typing ||
+            Math.abs(cursor.x - p.x - p.width / 2) < p.width * 1.45 ||
+            cursor.x > p.x + p.width / 2 !== p.isFacingRight
+          ) {
+            plan.step = 'stop';
+            p.setState('idle');
+            p.behaviorCountdown = 200;
+            if (this.typing || !cursor || Math.abs(cursor.x - plan.target) > p.width)
+              this.cancel(c, 'cursor moved');
+          }
+        }
+      }
+    }
+    form(c) {
+      const motion = c.shell?.capabilities?.motion;
+      return (
+        motion?.forms &&
+        motion.forms[(typeof packForm === 'function' ? packForm : require('../data').packForm)(c.shell)]
+      );
+    }
+    available(c) {
+      const p = c.physics;
+      return (
+        !c._typing &&
+        !c._scene &&
+        !c._pairSession &&
+        !c.evolution &&
+        !c._hiddenForCoupleVignette &&
+        !p.isPinned &&
+        !p.isSnoozed &&
+        !p.isAttentiveHold &&
+        !p.isDragging &&
+        !p.isDeploymentDrop &&
+        !p.frontFlight &&
+        !p.surfaceRoute &&
+        !p.stackCarrier &&
+        !p.neighborArc &&
+        !p.qaHoldMode &&
+        !p._raceSpeedOverride &&
+        !p.wardrobe?.pending &&
+        !p.behaviorReserved &&
+        !p.actionQueue?.length &&
+        !(p.customActionHoldRemainingMs > 0) &&
+        floor.includes(p.state) &&
+        Math.abs(p.y - p.floorY) < 4
+      );
+    }
+    peers(c) {
+      if (
+        this.manager.stories?.session ||
+        this.focused ||
+        this.typing ||
+        this.settings.social_encounters === 'off' ||
+        !this.manager.proximityInteractionsEnabled ||
+        this.now < this.nextGroup ||
+        this.app.resourceGovernor?.isChannelActive('swarm_choreography') === false
+      )
+        return [];
+      const p = c.physics;
+      return [...this.manager.companions.values()]
+        .filter((o) => {
+          const a = this.actors.get(o),
+            q = o.physics,
+            rep = repertoire(o.shell);
+          return (
+            o !== c &&
+            a &&
+            !q.wardrobe?.off &&
+            (q.currentActionAutonomous || q.state === 'idle') &&
+            !a.plan?.queue?.length &&
+            this.available(o) &&
+            (a.ready.social || 0) <= this.now &&
+            (rep.has('wave') || rep.has('cheer') || rep.has('sit')) &&
+            q.activeMonitorId === p.activeMonitorId &&
+            Math.abs(q.floorY + q.height - p.floorY - p.height) < 8 &&
+            Math.abs(q.x - p.x) < 3.5 * p.width &&
+            (o.consciousness?.drives?.energy ?? 1) > 0.25 &&
+            (o.consciousness?.drives?.socialDrive ?? 1) > 0.15
+          );
+        })
+        .sort((a, b) => Math.abs(a.physics.x - p.x) - Math.abs(b.physics.x - p.x));
+    }
+    follow(party) {
+      const { lead, tail, right } = party.follow;
+      const distance = (lead.x - tail.x) * (right ? 1 : -1);
+      if (
+        lead.isFacingRight !== right ||
+        !walk.has(lead.state) ||
+        distance > lead.width * 3.8 ||
+        (right ? lead.rightWallX - lead.x : lead.x - lead.leftWallX) < lead.width * 0.5
+      ) {
+        this.release(party, 'finished');
+        return;
+      }
+      const pace = distance > lead.width * 1.6 ? 'run' : distance < lead.width * 0.85 ? 'idle' : 'walk';
+      if (tail.state !== pace) {
+        tail.setState(pace);
+        tail.isFacingRight = right;
+      }
+    }
+    invite(c, peers) {
+      const members = [c, ...peers.slice(0, 2)];
+      const reps = members.map((x) => repertoire(x.shell));
+      const partner = members[1];
+      const duet =
+        this.manager
+          .pairOptions?.(c, partner)
+          ?.filter(
+            (option) =>
+              option.joint &&
+              option.id.startsWith('duo_') &&
+              reps
+                .slice(0, 2)
+                .every((rep) => rep.files[option.joint] && (!rep.form || rep.form[rep.files[option.joint]]))
+          ) || [];
+      if (
+        duet.length &&
+        Math.abs(c.physics.x - partner.physics.x) < c.physics.width &&
+        this.rng() < 0.5 &&
+        this.manager.playPair(c, partner, pick(duet, this.rng).id)
+      ) {
+        c._pairSession.automatic = true;
+        this.nextGroup = this.now + 55;
+        for (const m of [c, partner]) this.actors.get(m).ready.social = this.nextGroup;
+        return;
+      }
+      const major =
+        this.now > this.majorAfter &&
+        members.every(
+          (m) => Math.abs(m.physics.x - c.physics.x) < 1.5 * (c.physics.width + m.physics.width)
+        ) &&
+        this.rng() < 0.4 &&
+        reps.every((r) => r.has('walk') && r.has('sit') && r.has('jump') && r.has('cheer'));
+      const party = {
+        members,
+        end: this.now + (major ? 6.5 : 4),
+        layers: new Map(members.map((m) => [m, m.mascotEl?.style?.zIndex || '']))
+      };
+      const cooldown = this.settings.social_encounters === 'frequent' ? 25 : 55;
+      this.nextGroup = this.now + cooldown;
+      if (major) {
+        this.majorAfter = this.now + this.spec.majorEncounterSeconds;
+        if (members.length === 2 || this.rng() < 0.5)
+          this.manager._triggerStackInteraction(c, members[1], members, party);
+        else this.manager._triggerLeapfrogInteraction(c, members[1], members, party);
+      }
+      const together = this.rng() < 0.4 && reps.every((r) => r.has('sit'));
+      if (
+        !major &&
+        !together &&
+        members.length === 2 &&
+        reps.every((r) => r.has('walk') && r.has('run')) &&
+        this.rng() < 0.5
+      ) {
+        const [a, b] = members.map((m) => m.physics).sort((l, r) => l.x - r.x);
+        const right = b.rightWallX - b.x > a.x - a.leftWallX;
+        party.follow = { lead: right ? b : a, tail: right ? a : b, right };
+      }
+      members.forEach((m, i) => {
+        const p = m.physics,
+          a = this.actors.get(m);
+        if (party.follow) {
+          p.isFacingRight = party.follow.right;
+          p.setState('walk');
+          a.plan = { id: 'social', step: party.follow.lead === p ? 'lead' : 'follow', queue: [] };
+        } else if (!major) {
+          p.isFacingRight = p.x < (i ? c : members[1]).physics.x;
+          const gesture = together ? 'sit' : ['wave', 'cheer', 'sit', 'idle'].find((k) => reps[i].has(k));
+          const key = reps[i].roles.get(gesture)?.[0];
+          if (key) p.triggerAction('clip_' + key, { autonomous: true });
+          a.plan = { id: 'social', step: key, queue: [] };
+        }
+        if (major) a.plan = { id: 'social', step: p.stackCarrier ? 'stack' : p.currentActionName, queue: [] };
+        p.currentActionAutonomous = true;
+        p.behaviorCountdown = 7000;
+        p.behaviorReserved = true;
+        a.party = party;
+        a.ready.social = this.now + cooldown;
+      });
+      this.parties.add(party);
+    }
+    async observe() {
+      if (this.reading || this.nextRead > this.now) return;
+      this.nextRead = this.now + 0.5;
+      const api = globalThis.window?.ghostShellApi;
+      if (!api?.componentSurfaces) return;
+      this.reading = true;
+      try {
+        const active = () =>
+          this.enabled &&
+          this.app.autoWindowVisits &&
+          this.app.windowSensingEnabled &&
+          this.settings.window_exploration !== 'edges' &&
+          this.settings.physical_behavior !== 'still' &&
+          !this.app.permissionGate?.privacyShieldPaused &&
+          !this.typing &&
+          !this.focused;
+        const fresh = active() ? await api.componentSurfaces().catch(() => null) : null;
+        this.panels = active() && fresh?.items?.length ? { ...fresh, until: this.now + 1.2 } : null;
+        const wins = this.manager.latestDesktopWindows || [],
+          own = this.panels?.win;
+        if (own || wins.some((w) => w.hwnd === -100)) {
+          const external = wins.filter((w) => w.hwnd !== -100);
+          this.manager.setDesktopWindows(own ? [own, ...external] : external);
+        }
+      } finally {
+        this.reading = false;
+      }
+    }
+    routes(p, rep) {
+      if (
+        !this.app.autoWindowVisits ||
+        !this.app.windowSensingEnabled ||
+        this.app.permissionGate?.privacyShieldPaused ||
+        this.now < this.nextVisit ||
+        !p.desktopWindows?.length ||
+        !rep.has('jump') ||
+        !rep.has('walk') ||
+        this.app.actionDock?.isVisible ||
+        this.app.contextMenu?.isOpen ||
+        [...this.manager.companions.values()].some((c) => c.physics.surfaceRoute)
+      )
+        return [];
+      const interior =
+        this.now - this.inputAt > (this.settings.window_exploration === 'adventurous' ? 3 : 9) &&
+        this.settings.window_exploration !== 'edges' &&
+        !this.typing &&
+        !this.focused &&
+        this.panels?.until > this.now;
+      const cursor = this.app._lastPointerPos;
+      return travel
+        .choices(p, interior ? this.panels.items : [], interior ? this.panels.id : null)
+        .filter(
+          (r) =>
+            (r.win.hwnd !== -100 || (interior && r.panel)) &&
+            (r.goal.hang ? Boolean(rep.files.ceiling) : rep.has('ledge_dangle') || rep.has('sit')) &&
+            (!cursor ||
+              Math.abs(cursor.x - r.goal.x - p.width / 2) > p.width * 1.4 ||
+              Math.abs(cursor.y - r.goal.y) > p.height * 1.7)
+        );
+    }
+    perch(c, plan) {
+      const p = c.physics,
+        r = p.surfaceRoute;
+      if (
+        r.panel &&
+        (this.typing ||
+          this.focused ||
+          this.now - this.inputAt < 1 ||
+          !this.panels ||
+          this.panels.id !== r.id ||
+          this.panels.until < this.now ||
+          !this.panels.items.some((b) => Math.abs(b.x - r.panel.x) < 6 && Math.abs(b.y - r.panel.y) < 6))
+      )
+        return p.stopSurfaceVisit();
+      const contact = /^(push|pull)_window$/.test(plan.gesture);
+      if (contact) {
+        if (!r.useEdge || this.typing || this.focused || r.win.isForeground || r.panel || r.goal.hang) {
+          plan.gesture = null;
+          r.gesture = null;
+          return;
+        }
+        if (r.phase !== 'climb') return;
+        const duration = (c.shell.capabilities?.motion?.durations?.[plan.gesture + '.gif'] || 1500) / 1000;
+        r.contactSeconds = duration;
+        r.gesture = r.t < duration ? plan.gesture : null;
+        if (!plan.touched && r.gesture && r.t >= duration * 0.5) {
+          plan.touched = true;
+          const sign = (r.goal.faceRight ? 1 : -1) * (r.gesture === 'push_window' ? 1 : -1);
+          if (this.settings.allow_window_nudges)
+            globalThis.window?.ghostShellApi
+              ?.windowPlay?.({ action: 'nudge', id: r.id, sign })
+              .catch(() => {});
+        }
+        return;
+      }
+      if (r.phase !== 'perch' || r.goal.hang || c._typing) return;
+      if (r.panel && r.t > 1.5 && plan.hops > 0) {
+        const choices = travel
+          .choices(p, this.panels.items, this.panels.id)
+          .filter(
+            (x) =>
+              x.panel &&
+              x.goal.y < r.goal.y - 16 &&
+              r.goal.y - x.goal.y < p.height * 2.8 &&
+              Math.abs(x.goal.x - r.goal.x) < 4 * p.width
+          );
+        if (choices.length && travel.begin(p, pick(choices, this.rng), false)) {
+          p.surfaceRoute.automatic = true;
+          plan.hops--;
+          this.app._followWindow(c);
+          return;
+        }
+        plan.hops = 0;
+      }
+      if (!plan.gesture || r.t < 1 || this.focused || this.typing) {
+        r.gesture = null;
+        return;
+      }
+      const duration = (c.shell.capabilities?.motion?.durations?.[plan.gesture + '.gif'] || 1500) / 1000;
+      r.gesture = r.t < 1 + duration ? plan.gesture : null;
+    }
+    decide(c) {
+      const a = this.actors.get(c),
+        p = c.physics;
+      if (!this.available(c)) {
+        p.behaviorCountdown = 600;
+        return true;
+      }
+      const rep = repertoire(c.shell);
+      if (this.settings.physical_behavior === 'still') {
+        p.setState('idle');
+        p.behaviorCountdown = 2500;
+        return true;
+      }
+      if (!rep.has('idle')) return false;
+      if (p.wardrobe && (p.wardrobe.off || (!this.focused && !this.typing && !a.plan?.queue?.length))) {
+        const action = p.wardrobe.choose(p);
+        if (action) {
+          a.plan = { id: 'habit', step: action, queue: [], form: rep.form };
+          p.triggerAction(action, { autonomous: true });
+          return true;
+        }
+      }
+      if (a.plan?.queue?.length && a.plan.form === rep.form && !this.typing && !this.focused) {
+        return this.play(c, a.plan);
+      }
+      a.plan = null;
+      const d = c.consciousness?.drives || {},
+        id = p.archetype?.id;
+      const profile = p.isZenMode
+        ? 'chill'
+        : this.spec.profiles[this.settings.physical_behavior]
+          ? this.settings.physical_behavior
+          : profiles[id] || 'balanced';
+      const routes = this.routes(p, rep),
+        peers = this.peers(c),
+        pointer = this.app._lastPointerPos;
+      const quiet = this.typing || this.focused || p.isZenMode;
+      const age = this.now - this.inputAt;
+      const blocked = {
+        perch: !routes.length ? 'no safe ledge' : '',
+        social: !peers.length ? 'no free partner' : '',
+        curious:
+          quiet || !pointer || age < 0.6 || age > 4 || Math.abs(pointer.x - p.x) < p.width * 2
+            ? 'cursor unavailable'
+            : ''
+      };
+      const e = d.energy ?? 0.8,
+        cur = d.curiosity ?? 0.5;
+      const bias = {
+        idle: quiet ? 2.6 : 1,
+        rest: (quiet ? 2 : 1) * (2 - e * 1.5),
+        explore: quiet ? 0.18 : e + 0.3,
+        habit: 0.5 + cur,
+        perch: (quiet ? 0.55 : 1) * (0.65 + cur),
+        social: 0.5 + (d.socialDrive ?? 0.5),
+        curious: 0.5 + cur
+      };
+      if (a.hint?.until > this.now) bias[a.hint.id] *= 1.7;
+      const rows = assess(this.spec, rep, { profile, now: this.now, ready: a.ready, bias, blocked });
+      const choice = sample(rows, this.rng);
+      if (!choice) {
+        p.behaviorCountdown = 3000;
+        return true;
+      }
+      const f = choice.f,
+        duration = f.seconds[0] + this.rng() * (f.seconds[1] - f.seconds[0]);
+      const fresh = choice.variants.filter((seq) => !a.recent.includes(seq.join('/')));
+      const candidates = fresh.length ? fresh : choice.variants;
+      const appetite = d.appetite ?? 0.5,
+        play = d.playfulness ?? 0.5;
+      const favored = candidates.filter((steps) =>
+        steps.some(
+          (k) =>
+            (appetite > 0.65 && ['drink', 'theme_eat'].includes(k)) ||
+            (play > 0.7 && ['jump', 'giggle', 'run'].includes(k)) ||
+            (e < 0.3 && ['yawn', 'sleep', 'recline'].includes(k))
+        )
+      );
+      const seq = pick(favored.length && this.rng() < 0.66 ? favored : candidates, this.rng);
+      a.recent = [seq.join('/'), ...a.recent].slice(0, 3);
+      const plan = (a.plan = {
+        id: f.id,
+        shell: c.shell,
+        form: rep.form,
+        duration,
+        queue: seq.map((k) => pick(rep.roles.get(k), this.rng)),
+        target: pointer?.x
+      });
+      a.ready[f.id] = this.now + f.cooldown;
+      if (f.id === 'habit' && (seq.includes('drink') || seq.includes('theme_eat')))
+        c.consciousness?.feed?.({
+          origin: 'INTERNAL',
+          modality: 'body',
+          type: 'REST_BREAK',
+          drivesDelta: { appetite: -0.25 }
+        });
+      a.trace = rows.map((r) => ({
+        id: r.f.id,
+        chance: Math.round(r.probability * 100),
+        reason: r.reason,
+        wait: Math.ceil(r.remaining)
+      }));
+      if (f.id === 'social') {
+        this.invite(c, peers);
+        return true;
+      }
+      if (f.id === 'perch') {
+        const panel = this.rng() < (this.settings.window_exploration === 'adventurous' ? 0.48 : 0.17);
+        const subset = routes.filter((r) => Boolean(r.panel) === panel);
+        const active = subset.filter((r) => r.win.isForeground);
+        const options = active.length && this.rng() < 0.7 ? active : subset;
+        const r = pick(options.length ? options : routes, this.rng);
+        const climb = rep.has('climb') && r.goal.climb && p.wallClimbEnabled;
+        if (travel.begin(p, r, climb)) {
+          p.currentActionAutonomous = true;
+          p.surfaceRoute.automatic = true;
+          if (climb && rep.files.pull_up === 'pull_up.gif' && (!rep.form || rep.form['pull_up.gif']))
+            p.surfaceRoute.pullUpSeconds = (rep.motion?.durations?.['pull_up.gif'] || 700) / 1000;
+          plan.hops = this.spec.maxHops - 1;
+          plan.queue = [];
+          const gestures = this.spec.surfaceGestures.filter(
+            (k) =>
+              rep.files[k] === k + '.gif' &&
+              (!rep.form || rep.form[k + '.gif']) &&
+              (!k.endsWith('_window') || (!r.panel && !r.win.isForeground && climb))
+          );
+          if (!quiet && !r.panel && gestures.length && this.rng() < 0.6)
+            plan.gesture = pick(gestures, this.rng);
+          this.nextVisit = this.now + f.cooldown;
+          this.app._followWindow(c);
+          return true;
+        }
+        a.plan = null;
+        p.behaviorCountdown = 1000;
+        return true;
+      }
+      return this.play(c, plan);
+    }
+    play(c, plan) {
+      const p = c.physics,
+        key = (plan.step = plan.queue.shift());
+      p.currentActionAutonomous = true;
+      if (walk.has(key)) {
+        const right =
+          plan.id === 'curious'
+            ? plan.target > p.x + p.width / 2
+            : p.x - p.leftWallX < p.width
+              ? true
+              : p.rightWallX - p.x < p.width
+                ? false
+                : this.rng() < 0.72
+                  ? p.isFacingRight
+                  : !p.isFacingRight;
+        p.isFacingRight = right;
+        p.setState(key);
+        p.behaviorCountdown = (plan.duration * 1000) / Math.max(0.25, p.paceFactor);
+      } else if (key === 'idle') {
+        p.setState('idle');
+        p.behaviorCountdown = plan.duration * 1000;
+      } else if (key === 'jump') {
+        p.triggerAction('jump', { autonomous: true });
+        p.behaviorCountdown = 1800;
+      } else {
+        p.triggerAction('clip_' + key, { autonomous: true });
+        if (
+          plan.id === 'rest' &&
+          ['sit', 'read', 'sleep', 'meditate', 'daydream', 'recline', 'sit_crossed'].includes(key)
+        ) {
+          const period = Math.max(200, p.customActionHoldRemainingMs);
+          p.customActionHoldRemainingMs = period * Math.ceil((plan.duration * 1000) / period);
+        }
+      }
+      return true;
+    }
+    snapshot(c) {
+      const a = this.actors.get(c),
+        r = c?.physics.surfaceRoute;
+      if (!a) return null;
+      return {
+        intent: a.plan?.id || 'idle',
+        sequence: [r?.phase || a.plan?.step, ...(a.plan?.queue || [])].filter(Boolean),
+        recent: a.recent,
+        candidates: a.trace,
+        interrupted: a.interrupted,
+        surfaces: c.physics.desktopWindows?.length || 0,
+        target: r?.panel
+          ? 'component'
+          : r?.win?.isForeground
+            ? 'active window'
+            : r
+              ? 'background window'
+              : null,
+        hint: a.hint?.until > this.now ? a.hint.id : null
+      };
+    }
+  }
+  return { Director, repertoire, assess, sample };
+})();
+if (typeof module !== 'undefined') module.exports = PhysicalBehavior;

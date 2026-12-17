@@ -257,6 +257,13 @@ test('LabsComponent QA Bench renders all requested tests, forwards IPC with qaHo
   labs.container = container;
   labs.render();
 
+  assert.strictEqual(labs.activeQaBehavior, 'Stand');
+  assert.strictEqual(labs.activeQaGroup, 'poses');
+  assert.strictEqual(labs._findQaBehaviorDef().label, 'Idle');
+  assert.strictEqual(labs.qaEngine.state, ShimejiState.IDLE);
+  assert.strictEqual(labs.qaEngine.vx, 0);
+  assert.strictEqual(labs.qaEngine.x, (labs.qaEngine.leftWallX + labs.qaEngine.rightWallX) / 2);
+  assert.deepStrictEqual(dispatched, [], 'opening Labs leaves the deployed shell alone');
   assert.ok(container.innerHTML.includes('id="labsQaBenchCard"'), 'Labs must render QA Bench card');
   assert.ok(container.innerHTML.includes('id="labsQaArena"'), 'Labs must render bounded live physics arena');
   assert.ok(container.innerHTML.includes('id="labsQaBaseSpriteImg"'), 'Labs must render raw Base Animation comparison image');

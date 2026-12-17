@@ -270,8 +270,8 @@ img.is-performing { visibility: hidden; }
 .wardrobe-header, .wardrobe-header-actions { flex-wrap: wrap; gap: 8px; }
 .wardrobe-header-actions { display: flex; align-items: center; }
 #wardrobeSection .hud-pill-button { min-height: 32px; padding-inline: 13px; }
-#wardrobeSection .category-chip { min-height: 30px; font-size: 12px; }
-#wardrobeSection .category-chip.active {
+:is(#wardrobeSection, .dex-packs) .category-chip { min-height: 30px; font-size: 12px; }
+:is(#wardrobeSection, .dex-packs) .category-chip.active {
   background: color-mix(in srgb, var(--accent) 13%, transparent) !important;
 }
 
@@ -279,10 +279,67 @@ img.is-performing { visibility: hidden; }
 #wardrobeSection .wardrobe-controls { flex-wrap: wrap; }
 #wardrobeSection .wardrobe-search-wrap { width: clamp(170px, 21cqw, 280px); }
 #wardrobeSection .compact-search { box-shadow: none; font-size: 13px; }
-#wardrobeGrid .card-shell-stat { opacity: 1; font-size: 11px; flex: 0 1 auto; }
-#wardrobeGrid .card-footer-meta { gap: 3px; justify-content: flex-start; }
+:is(#collectionPreviewSize, #packPreviewSize) {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--bg-well-inset, var(--bg-pill));
+}
+:is(#collectionPreviewSize, #packPreviewSize) button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  border-radius: 9px;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+:is(#collectionPreviewSize, #packPreviewSize) button:hover { color: var(--text-primary); }
+:is(#collectionPreviewSize, #packPreviewSize) button[aria-pressed="true"] {
+  background: var(--bg-card);
+  box-shadow: var(--shadow-paper-1);
+  color: var(--accent);
+}
+
+/* Enlarge only the collection. Leave room below the artwork for Deploy and Recall. */
+:is(#wardrobeUnifiedSheet, #packSheet)[data-preview-size="large"] :is(#wardrobeGrid, #packGrid).wardrobe-grid {
+  --preview-side: clamp(152px, 20cqw, 216px);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(244px, var(--preview-side) + 60px)), 1fr));
+  gap: 10px;
+}
+:is(#wardrobeUnifiedSheet, #packSheet)[data-preview-size="large"] :is(#wardrobeGrid, #packGrid) .pastel-shell-card {
+  height: calc(var(--preview-side) + 116px);
+  padding: 12px;
+  border-radius: 16px;
+}
+:is(#wardrobeUnifiedSheet, #packSheet)[data-preview-size="large"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle {
+  height: calc(var(--preview-side) + 36px);
+  max-height: none;
+  padding-bottom: 18px;
+}
+:is(#wardrobeUnifiedSheet, #packSheet)[data-preview-size="large"] :is(#wardrobeGrid, #packGrid):is([data-casing="bubble"], [data-casing="monolith"], [data-casing="holo"], [data-casing="crystal"]) .card-avatar-circle {
+  width: calc(var(--preview-side) + 36px);
+}
+:is(#wardrobeUnifiedSheet, #packSheet)[data-preview-size="large"] :is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .card-avatar-circle {
+  border-radius: 50%;
+}
+:is(#wardrobeUnifiedSheet, #packSheet)[data-preview-size="large"] :is(#wardrobeGrid, #packGrid) :is(.card-avatar-img, .card-static-canvas) {
+  width: var(--preview-side);
+  height: var(--preview-side);
+}
+:is(#wardrobeUnifiedSheet, #packSheet)[data-preview-size="large"] :is(#wardrobeGrid, #packGrid) .card-floor-shadow {
+  bottom: 24px;
+  width: calc(var(--preview-side) * .55);
+  height: 12px;
+}
+:is(#wardrobeUnifiedSheet, #packSheet)[data-preview-size="large"] :is(#wardrobeGrid, #packGrid) .card-hover-cta-slot { bottom: 8px; }
+:is(#wardrobeGrid, #packGrid) .card-shell-stat { opacity: 1; font-size: 11px; flex: 0 1 auto; }
+:is(#wardrobeGrid, #packGrid) .card-footer-meta { gap: 3px; justify-content: flex-start; }
 #wardrobeGrid .card-edit-btn { margin-left: auto; flex-shrink: 0; }
-#wardrobeGrid .card-info-btn {
+:is(#wardrobeGrid, #packGrid) .card-info-btn {
   display: grid;
   place-items: center;
   width: 24px;
@@ -296,7 +353,7 @@ img.is-performing { visibility: hidden; }
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
-#wardrobeGrid .card-info-btn:is(:hover, :focus-visible, [aria-expanded="true"]) {
+:is(#wardrobeGrid, #packGrid) .card-info-btn:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: color-mix(in srgb, var(--accent) 13%, transparent);
   color: var(--text-primary);
 }
@@ -328,7 +385,7 @@ img.is-performing { visibility: hidden; }
 }
 #shellCredits dt { color: var(--text-secondary); }
 #shellCredits dd { margin: 0; font-weight: 550; text-align: right; }
-#wardrobeGrid .card-shell-name {
+:is(#wardrobeGrid, #packGrid) .card-shell-name {
   font-size: 13px;
   padding: 0;
   cursor: pointer;
@@ -352,9 +409,12 @@ img.is-performing { visibility: hidden; }
 
 .collection-empty button { margin-left: 10px; cursor: pointer; color: var(--accent); }
 
-@container workspace (max-width: 780px) {
+@container workspace (max-width: 900px) {
   #wardrobeSection .wardrobe-search-wrap { flex: 1; }
   #categoryChips { flex-basis: 100%; order: 1; }
+}
+
+@container workspace (max-width: 780px) {
   #wardrobeSection .wardrobe-title { font-size: 16px; }
   #wardrobeSection #wardrobeGrid.wardrobe-grid {
     grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
@@ -517,8 +577,8 @@ img.is-performing { visibility: hidden; }
   #windowFrame :is(.card-avatar-circle, .pedestal-disc)::after,
   #shelldexContainer *:not([class*="sprite-strip-"]) { animation: none !important; }
   #stageMascot:hover .mascot-avatar-img,
-  #wardrobeGrid .pastel-shell-card:hover,
-  #wardrobeGrid .pastel-shell-card:hover .card-avatar-circle { transform: none !important; }
+  :is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover,
+  :is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover .card-avatar-circle { transform: none !important; }
 }
 
 /* Porcelain and Dusk use tonal surfaces instead of the metal and fabric textures. */
@@ -529,15 +589,15 @@ img.is-performing { visibility: hidden; }
     background: var(--stage-pedestal-bg) !important;
   }
   #stageHeroBox.stage-hero-box:not(.swarm-mode-active)::before { opacity: .35; }
-  #wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card:hover {
+  :is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover {
     background: var(--bg-well-inset) !important;
   }
-  #wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card.active-card {
+  :is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card.active-card {
     background: var(--accent-soft) !important;
   }
 
   /* Retain the character's signature hue and leave explicit casing choices intact. */
-  #wardrobeGrid:is([data-casing="adaptive"], :not([data-casing])) .card-avatar-circle {
+  :is(#wardrobeGrid, #packGrid):is([data-casing="adaptive"], :not([data-casing])) .card-avatar-circle {
     --wash: color-mix(in srgb, var(--shell-aura-color, var(--accent)) 19%, var(--bg-card-stage-pad));
     background: radial-gradient(ellipse at 50% 75%, var(--wash), var(--bg-well-inset) 98%);
     box-shadow: none;
@@ -564,3 +624,20 @@ img.is-performing { visibility: hidden; }
   #chatPromptChipsRow [data-shell-icon="dashboard"] { color: var(--accent-emerald); }
   input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
+
+/* A reversible form stays with its parent in the collection and the Dex. */
+#wardrobeGrid .card-form-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--menu-highlight);
+  background: var(--menu-selected);
+  font: 600 11px/1.35 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#wardrobeGrid .card-form-toggle:hover { color: var(--text-primary); }
+#wardrobeGrid .card-form-toggle + .card-shell-stat, #dexDetails #btnDexForm[hidden] { display: none; }

@@ -227,18 +227,12 @@ class ChatComponent {
 
             <div class="toolbar-right-group">
               <button type="button" class="btn-voice-mic" id="chatMicBtn" title="Voice Dictation">
-                <svg class="hud-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" data-shell-icon="mic">
-                  <path d="M8.25 4.5a3.75 3.75 0 1 1 7.5 0v8.25a3.75 3.75 0 1 1-7.5 0V4.5Z"/><path d="M6 10.5a.75.75 0 0 1 .75.75v1.5a5.25 5.25 0 1 0 10.5 0v-1.5a.75.75 0 0 1 1.5 0v1.5a6.751 6.751 0 0 1-6 6.709v2.291h3a.75.75 0 0 1 0 1.5h-7.5a.75.75 0 0 1 0-1.5h3v-2.291a6.751 6.751 0 0 1-6-6.709v-1.5A.75.75 0 0 1 6 10.5Z"/>
-                </svg>
+                ${_chatIcon('mic', 16)}
               </button>
 
               <button type="button" class="btn-chat-action ${this.isGenerating ? 'state-stop' : 'state-send'}" id="btnChatAction" title="${this.isGenerating ? 'Stop generating' : 'Send message'}">
-                <svg class="action-icon-send hud-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" data-shell-icon="arrowUp">
-                  <path fill-rule="evenodd" d="M11.47 2.47a.75.75 0 0 1 1.06 0l7.5 7.5a.75.75 0 1 1-1.06 1.06l-6.22-6.22V21a.75.75 0 0 1-1.5 0V4.81l-6.22 6.22a.75.75 0 1 1-1.06-1.06l7.5-7.5Z" clip-rule="evenodd"/>
-                </svg>
-                <svg class="action-icon-stop hud-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" data-shell-icon="stop">
-                  <rect x="6" y="6" width="12" height="12" rx="3" fill="#EA4335" />
-                </svg>
+                ${_chatIcon('arrowUp', 16, 'action-icon-send')}
+                ${_chatIcon('stop', 16, 'action-icon-stop')}
               </button>
               <button type="button" id="btnChatSend" style="display: none;"></button>
             </div>

@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+// Build in a fresh folder. Neither the source workspace nor an installed
+// pack is ever used as an HD24 output directory.
+'use strict';
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const fs=require('node:fs');
+const loom=require('../tools/shellloom/build/loom.cjs');
+const {track,inspect,hash,digest}=require('../tools/shellloom/build/frames.cjs');
+const {proof}=require('../tools/shellloom/build/proof.cjs');
+const planner=require('../desktop_electron/renderer/js/shell_loom_studio.js');
+const gates=require('../desktop_electron/renderer/studio/production.js');
+const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
+const write=(file,value)=>fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n');
+
+async function stabilize(dir,a,sources,row,out){
+  const sharp=require('sharp');
+  const {finish,evaluate}=require('../tools/shellloom/build/finish.cjs');
+  const frames=[];
+  const items=loom.order(dir,a,sources);
+  for(const [i,{file}] of items.entries()){
+    const {source,registration:{width,height,left,top,right,bottom}}=row.art.frames[i];
+    const bytes=fs.readFileSync(file);
+    assert.equal(hash(bytes),source);
+    const image=sharp(bytes).resize(width,height,{fit:'fill'});
+    if(a.flip)image.flop();
+    frames.push(await image.extend({left,top,right,bottom,background:'#00000000'}).ensureAlpha().raw().toBuffer());
+  }
+  const result=await finish(a,frames,track(a),track(a,10));
+  const baseline=row.signature;
+  row.comparison={};
+  for(const ext of ['webp','gif']){
+    const file=a.key+'.'+ext;
+    const original=fs.readFileSync(path.join(dir,'pack',file));
+    const key=ext==='gif'?'gifSha256':'sha256';
+    assert.equal(hash(original),row[key]);
+    const delay=track(a,ext==='gif'?10:1);
+    let {stats,flags}=await evaluate(a,original,result,ext,delay);
+    // A shared palette can lower noise yet make the loop seam more visible.
+    // Try the original HD24 encoder on the finished master. Keep every gate.
+    if(ext==='gif'&&flags.length){
+      const gif=await sharp(result.webp,{animated:true}).resize(256).gif({
+        delay,loop:Number(a.once),colours:128,effort:1,keepDuplicateFrames:true,dither:.18
+      }).toBuffer();
+      const alternate={...result,gif,post:{...result.post,gifSource:'hd24'}};
+      const test=await evaluate(a,original,alternate,ext,delay);
+      if(!test.flags.length){
+        result.gif=alternate.gif;
+        result.post=alternate.post;
+        stats=test.stats;
+        flags=test.flags;
+      }
+    }
+    row.comparison[ext]={original:row[key],stats,flags};
+    const checked=await inspect(result[ext],a,ext);
+    row[key]=checked.sha256;
+    row[ext==='gif'?'gifMargin':'margin']=checked.margin;
+    if(ext==='webp')row.minArea=checked.minArea;
+    row.art.frames.forEach((f,i)=>{f[ext]=checked.hashes[i];});
+    fs.writeFileSync(path.join(out,file),result[ext]);
+  }
+  const {png,motion}=await proof(result.webp,a);
+  fs.writeFileSync(path.join(out,a.key+'.png'),png);
+  row.art.frames.forEach(({registration},i)=>{
+    registration.left+=result.post.shifts[i];
+    registration.right-=result.post.shifts[i];
+  });
+  Object.assign(row,{finish:'stabilized',post:result.post,motion,proofSha256:hash(png)});
+  row.signature=hash(JSON.stringify([baseline,row.post,row.sha256,row.gifSha256]));
+}
+
+async function build(work){
+  assert(work,'Usage: node scripts/atelier-build.cjs WORK_FOLDER');
+  const root=fs.realpathSync(work);
+  const plan=read(path.join(root,'plan.json'));
+  assert.equal(plan.format,'ghostshell/atelier-hd24-1','Save the build plan in ShellLoom first.');
+  assert(process.env.LHD,'Set LHD to the Yor HD extractor directory.');
+  const chart=planner.plan({profile:plan.profile}).actions;
+  assert(plan.actions.length>0&&plan.actions.length<=chart.length);
+  const files=['Sources/approved.png'];
+  for(const a of plan.actions){
+    const base=chart.find(b=>b.key===a.key);
+    assert(base&&['original','stabilized'].includes(a.finish));
+    assert([1,2,3,4,5].some(n=>gates.hdAction({...base,count:base.base*n}).count===a.count),'Invalid drawing budget.');
+    for(const k of ['n','ms','once','flip'])assert.equal(a[k],base[k],a.key+' '+k);
+    assert.deepEqual(a.sheets,planner.sheets(a.key,a.count));
+    for(const {sheet} of a.sheets)files.push('HD/Sources/'+sheet+'.png','HD/Sources/'+sheet+'.txt');
+  }
+  loom.validate(root,plan);
+  for(const file of files)assert(fs.statSync(path.join(root,file),{throwIfNoEntry:false})?.isFile(),'Missing '+file);
+  const dir=fs.mkdtempSync(path.join(root,'render-'));
+  console.log('Working in',dir);
+  write(path.join(dir,'plan.json'),plan);
+  for(const file of files){
+    const dest=path.join(dir,file);
+    fs.mkdirSync(path.dirname(dest),{recursive:true});
+    fs.copyFileSync(path.join(root,file),dest);
+  }
+  const checked=await loom.run(dir);
+  assert(checked.complete,'Missing sheets. See HD/QA/checked.json.');
+  const {sources}=read(path.join(dir,'HD/QA/source.json'));
+  const folder=(name)=>{const p=path.join(dir,name);fs.mkdirSync(p);return p;};
+  const ready=folder('takes'),review=folder('needs-review');
+  const ref={kind:'Turnaround',sha256:plan.approved};
+  let failures=0;
+  for(const a of plan.actions){
+    const row=read(path.join(dir,'check',a.key+'.json'));
+    try{
+      if(a.finish==='stabilized'){
+        await stabilize(dir,a,sources,row,review);
+      }else{
+        for(const ext of ['webp','gif']){
+          const file=a.key+'.'+ext;
+          const src=path.join(dir,'pack',file);
+          assert.equal(digest(src),ext==='gif'?row.gifSha256:row.sha256);
+          fs.copyFileSync(src,path.join(review,file));
+        }
+      }
+      write(path.join(review,a.key+'.json'),row);
+      gates.inspectRecord(a,ref,row,a.finish);
+      for(const ext of ['webp','gif','json']){
+        const file=a.key+'.'+ext;
+        fs.renameSync(path.join(review,file),path.join(ready,file));
+      }
+    }catch(err){
+      failures++;
+      console.error(a.key,err.message);
+    }
+  }
+  console.log('Import checked GIF, WebP and JSON files from',ready);
+  assert(!failures,failures+' action(s) need review. Original renders remain in pack/ and check/.');
+  return dir;
+}
+if(require.main===module)build(process.argv[2]).catch(err=>{console.error(err.message);process.exitCode=1;});
+module.exports={build};

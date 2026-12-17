@@ -8,8 +8,13 @@ import com.ghostnshell.motion.shellIconMotion
 
 @Composable
 internal fun Modifier.interactiveIcon(name: String, color: Color, source: InteractionSource? = null, live: Boolean = false): Modifier {
-    val path = if (name == "tray_talk" || name == "tray_vision") {
+    val motion = when (name) {
+        "chat" -> "tray_talk"
+        "vision" -> "tray_vision"
+        else -> name
+    }
+    val path = if (motion == "tray_talk" || motion == "tray_vision") {
         GhostShellFilledIcons.rawPaths(name).firstOrNull()
     } else null
-    return shellIconMotion(name, color, source, path, live)
+    return shellIconMotion(motion, color, source, path, live)
 }

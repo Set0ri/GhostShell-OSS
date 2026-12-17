@@ -80,15 +80,24 @@ const AppDataModule = (typeof ALL_COMPANIONS !== 'undefined' || typeof COMPANION
       getAvailableCompanions: typeof getAvailableCompanions === 'function' ? getAvailableCompanions : null,
       getShellAssetBasePath: typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : null,
       setAvailableAssetDirs: typeof setAvailableAssetDirs === 'function' ? setAvailableAssetDirs : null,
-      setInstalledPackDirs: typeof setInstalledPackDirs === 'function' ? setInstalledPackDirs : null,
-      setStrictInstalledPackDirs: typeof setStrictInstalledPackDirs === 'function' ? setStrictInstalledPackDirs : null,
-      setLocalImportedPackDirs: typeof setLocalImportedPackDirs === 'function' ? setLocalImportedPackDirs : null,
-      markPackInstalled: typeof markPackInstalled === 'function' ? markPackInstalled : null,
+      applyShellCatalog: typeof applyShellCatalog === 'function' ? applyShellCatalog : null,
       registerModularShellCatalog: typeof registerModularShellCatalog === 'function' ? registerModularShellCatalog : null
     }
   : (typeof require !== 'undefined' ? require('./data.js') : { ALL_COMPANIONS: [], COMPANIONS: [], findCompanion: null });
 
 const DashboardSizes = typeof ShellSizes !== 'undefined' ? ShellSizes : require('./shell_sizes.js').ShellSizes;
+const dashboardRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('./shell_roster.js');
+
+function selectableShellId(id) {
+  if (/^(yor|yor plugsuit|starlight witch)$/i.test(String(id).trim())) {
+    return AppDataModule.findCompanion?.(id)?.id;
+  }
+  if (!dashboardRoster.isArchived(id)) return id;
+  return dashboardRoster.activeId(id, target => {
+    const shell = AppDataModule.findCompanion?.(target);
+    return shell?.packSource === 'installed' && AppDataModule.isCompanionAssetAvailable?.(shell);
+  });
+}
 
 class GhostShellApp {
   constructor() {
@@ -266,23 +275,7 @@ class GhostShellApp {
           try {
             const modRes = await window.ghostShellApi.listShellModules();
             if (modRes) {
-              if (Array.isArray(modRes.availableDirs) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
-                AppDataModule.setAvailableAssetDirs(modRes.availableDirs);
-              }
-              if (Array.isArray(modRes.localImportedPackDirs) && typeof AppDataModule.setLocalImportedPackDirs === 'function') {
-                AppDataModule.setLocalImportedPackDirs(modRes.localImportedPackDirs);
-              }
-              if (Array.isArray(modRes.strictInstalledPackDirs) && typeof AppDataModule.setStrictInstalledPackDirs === 'function') {
-                AppDataModule.setStrictInstalledPackDirs(modRes.strictInstalledPackDirs);
-              }
-              const instDirs = modRes.installedPackDirs || modRes.installedDirs;
-              if (Array.isArray(instDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
-                AppDataModule.setInstalledPackDirs(instDirs);
-              }
-              const modsList = modRes.shells || modRes.modules;
-              if (Array.isArray(modsList) && typeof AppDataModule.registerModularShellCatalog === 'function') {
-                AppDataModule.registerModularShellCatalog(modsList);
-              }
+              AppDataModule.applyShellCatalog(modRes);
               if (AppDataModule.ALL_COMPANIONS && AppDataModule.ALL_COMPANIONS.length) {
                 this.companions = AppDataModule.ALL_COMPANIONS;
               }
@@ -317,6 +310,7 @@ class GhostShellApp {
 
     this._bindGlobalShortcuts();
     this._checkFirstLaunchIntro(cfg);
+    globalThis.window?.ghostShellApi?.growthReady?.();
 
     console.log('[GhostShell 2.0 Electron] Initialized cleanly with shell:', this.currentShellId);
   }
@@ -328,7 +322,10 @@ class GhostShellApp {
     // data.js invalidates the cached form before this window redraws the selection.
     window.addEventListener('storage', e => {
       if (!e.key?.startsWith('ghostshell.form.')) return;
-      if (e.key === 'ghostshell.form.' + this.getCurrentShell()?.assetDir) this.stage?.update();
+      if (e.key === 'ghostshell.form.' + this.getCurrentShell()?.assetDir) {
+        this.stage?.update();
+        this.header?.update();
+      }
       this.wardrobe?.updateGrid();
     });
     let lastTypingMessage = -Infinity;
@@ -446,6 +443,8 @@ class GhostShellApp {
   }
 
   selectShell(shellId, notifyOverlay = true) {
+    shellId = selectableShellId(shellId);
+    if (!shellId) return;
     this.currentShellId = shellId;
     this.scale = this.shellSizes?.get(shellId) ?? this.scale;
 
@@ -482,8 +481,12 @@ class GhostShellApp {
     const availList = (isLive && typeof AppDataModule.getAvailableCompanions === 'function')
       ? AppDataModule.getAvailableCompanions(rawList)
       : rawList;
-    const list = (availList && availList.length) ? availList : rawList;
-    const idx = list.findIndex(s => s.id === this.currentShellId);
+    const pool = (availList && availList.length) ? availList : rawList;
+    const groups = globalThis.ShellVariants?.group(pool, this.currentShellId);
+    const list = groups ? groups.map(group => group.current) : pool;
+    if (!list.length) return;
+    const idx = groups ? groups.findIndex(group => group.members.some(s => s.id === this.currentShellId))
+      : list.findIndex(s => s.id === this.currentShellId);
     if (idx === -1) {
       this.selectShell(list[0].id);
       return;
@@ -519,22 +522,7 @@ class GhostShellApp {
       }
       const res = await window.ghostShellApi.installShellModule(slug);
       if (res && (res.ok || res.success)) {
-        if (typeof AppDataModule.markPackInstalled === 'function') {
-          AppDataModule.markPackInstalled(slug);
-        }
-        if (Array.isArray(res.availableDirs) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
-          AppDataModule.setAvailableAssetDirs(res.availableDirs);
-        }
-        if (Array.isArray(res.localImportedPackDirs) && typeof AppDataModule.setLocalImportedPackDirs === 'function') {
-          AppDataModule.setLocalImportedPackDirs(res.localImportedPackDirs);
-        }
-        if (Array.isArray(res.strictInstalledPackDirs) && typeof AppDataModule.setStrictInstalledPackDirs === 'function') {
-          AppDataModule.setStrictInstalledPackDirs(res.strictInstalledPackDirs);
-        }
-        const instDirs = res.installedPackDirs || res.installedDirs;
-        if (Array.isArray(instDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
-          AppDataModule.setInstalledPackDirs(instDirs);
-        }
+        AppDataModule.applyShellCatalog({ ...res, slug });
       }
       return res || { ok: false };
     } catch (err) {
@@ -549,6 +537,8 @@ class GhostShellApp {
   }
 
   async toggleShellDeployment(shellId) {
+    shellId = selectableShellId(shellId);
+    if (!shellId) return;
     const isCurrentlyDeployed = this.deployedShells.has(shellId);
     if (!isCurrentlyDeployed) {
       const targetShell = this.companions.find((c) => c.id === shellId || c.assetDir === shellId) || null;
@@ -876,6 +866,10 @@ class GhostShellApp {
 
       const target = document.getElementById(tabId);
       if (target) target.classList.add('active');
+      if (tabId === 'tab-studio') {
+        const frame = document.getElementById('studioFrame');
+        if (frame && !frame.hasAttribute('src')) frame.src = 'studio.html';
+      }
 
       const stack = document.getElementById('viewportStack');
       if (stack) stack.scrollTop = 0;
@@ -960,22 +954,7 @@ class GhostShellApp {
         this.labs.render?.();
       }
     } else if (msg.type === 'shell-module-installed') {
-      if (msg.slug && typeof AppDataModule.markPackInstalled === 'function') {
-        AppDataModule.markPackInstalled(msg.slug);
-      }
-      if (Array.isArray(msg.availableDirs) && typeof AppDataModule.setAvailableAssetDirs === 'function') {
-        AppDataModule.setAvailableAssetDirs(msg.availableDirs);
-      }
-      if (Array.isArray(msg.localImportedPackDirs) && typeof AppDataModule.setLocalImportedPackDirs === 'function') {
-        AppDataModule.setLocalImportedPackDirs(msg.localImportedPackDirs);
-      }
-      if (Array.isArray(msg.strictInstalledPackDirs) && typeof AppDataModule.setStrictInstalledPackDirs === 'function') {
-        AppDataModule.setStrictInstalledPackDirs(msg.strictInstalledPackDirs);
-      }
-      const instDirs = msg.installedPackDirs || msg.installedDirs;
-      if (Array.isArray(instDirs) && typeof AppDataModule.setInstalledPackDirs === 'function') {
-        AppDataModule.setInstalledPackDirs(instDirs);
-      }
+      AppDataModule.applyShellCatalog(msg);
       if (msg.slug) {
         const affected = this.companions.find((c) => c.assetDir === msg.slug || c.id === msg.slug);
         if (affected) this.installingShells.delete(affected.id);

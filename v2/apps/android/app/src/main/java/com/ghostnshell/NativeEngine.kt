@@ -5,6 +5,7 @@ import android.os.Looper
 import com.ghostnshell.engine.AndroidHostRuntime
 import com.ghostnshell.engine.JsonCodec
 import com.ghostnshell.engine.WorldItemKt
+import com.ghostnshell.engine.arr
 import com.ghostnshell.engine.obj
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -121,7 +122,11 @@ object NativeEngine {
         if (sharedHandle != 0L && (managedRuntimes.containsKey(sharedHandle) || isJniLoaded)) {
             return sharedHandle
         }
-        val handle = create(width, height, dataDir, spawnDefaults)
+        // Both hosts restore the saved lineup first. A fresh phone starts in Solo.
+        val handle = create(width, height, dataDir, spawnDefaults = false)
+        if (spawnDefaults && executeRpcMap(handle, "engine.get_world_state").arr("companions")?.isEmpty() == true) {
+            executeRpcMap(handle, "engine.spawn_companion", mapOf("shell_id" to "ghostshell"))
+        }
         if (dataDir != null) {
             val vault = ProviderKeys(dataDir)
             for (provider in listOf("gemini", "openrouter", "chatgpt", "claude")) {

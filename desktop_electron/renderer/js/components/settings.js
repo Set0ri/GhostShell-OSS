@@ -5,6 +5,7 @@
 /* Zero Borders Policy: border: none !important; */
 
 const SettingsThemes = typeof ThemePicker !== 'undefined' ? ThemePicker : require('./theme_picker.js');
+const SettingsScenes = typeof PreviewScenes !== 'undefined' ? PreviewScenes : require('./panel_controls.js').PreviewScenes;
 
 let dataModule = null;
 if (typeof ALL_COMPANIONS !== 'undefined') {
@@ -77,11 +78,11 @@ const SWARM_PRESETS = [
   {
     id: 'starlight_flame',
     name: 'Starlight & Flame',
-    badge: 'Vesper & Ignis',
+    badge: 'Starlight Witch & Ignis',
     icon: '',
     hudIcon: 'sun',
     desc: 'Celestial twilight sorcery meets blazing solar flare spirit',
-    shells: ['vesper_shimeji', 'ignis_shimeji']
+    shells: ['antigravity_witch_24fps_shimeji', 'ignis_shimeji']
   }
 ];
 
@@ -616,6 +617,7 @@ class SettingsComponent {
 
   _renderMovementAndBodySection(curShell, isLightingOn, isDeployed) {
     const sizes = this.app?.shellSizes;
+    const scene = SettingsScenes.resolve(this.settings.size_preview_scene, this.app?.currentTheme);
     this.sizeTarget = curShell.id || this.app?.currentShellId;
     const scaleRatio = sizes?.get(this.sizeTarget) ?? this.app?.scale ?? this.settings.scale ?? 0.5;
     const targets = [...(this.app?.companions || [])].sort((a,b) =>
@@ -632,7 +634,7 @@ class SettingsComponent {
     const canonicalRelPct = Math.round((scaleRatio / 0.50) * 100);
     const spriteSrc = this._sizeSprite(curShell);
 
-    return `<div class="settings-section-card" data-settings-category="physics" data-search-text="general active shell deploy recall character card profile desktop size movement scale dimensions pinned roaming visibility always top hover">
+    return `<div class="settings-section-card" data-settings-category="physics" data-search-text="general active shell deploy recall character card profile desktop size movement scale dimensions pinned roaming visibility always top hover stage background scene preview">
         <div class="settings-shell-card" data-terms="active shell character card profile">
           <span class="section-step-badge">SECTION 01 · ACTIVE SHELL</span>
           <div class="settings-shell-avatar-box">
@@ -656,7 +658,7 @@ class SettingsComponent {
           </div>
         </div>
         <span class="section-step-badge">SECTION 02 · MOVEMENT &amp; BODY</span>
-        <div class="motion-layout" data-terms="resize scale dimensions movement pin roam">
+        <div class="motion-layout" data-terms="resize scale dimensions movement pin roam stage background scene preview">
           <div class="slider-group">
             <div class="slider-labels">
               <span class="settings-input-label">Desktop size · this shell only</span>
@@ -671,7 +673,13 @@ class SettingsComponent {
             </div>
           </div>
 
-          <div class="settings-scale-preview-stage ${!isLightingOn ? 'lighting-disabled' : ''}" id="settingsScalePreviewStage">
+          <div class="settings-scale-preview-stage ${!isLightingOn ? 'lighting-disabled' : ''}" id="settingsScalePreviewStage" data-scene="${scene}">
+            <div class="size-preview-scenes" role="group" aria-label="Stage background">
+              ${SettingsScenes.choices.map(([id, label]) => `
+                <button type="button" data-size-scene="${id}" aria-pressed="${scene === id}"
+                  aria-label="${label}" title="${label}"><span aria-hidden="true"></span></button>
+              `).join('')}
+            </div>
             <button type="button" class="settings-preview-lighting-chip" id="btnPreviewLightingToggle" aria-label="Lighting for this companion" title="Change lighting for this companion only">
               ${_settingsIcon(isLightingOn ? 'sparkles' : 'moonStar', 12)} <span>${isLightingOn ? 'Light on' : 'Light off'}</span>
             </button>
@@ -931,6 +939,30 @@ class SettingsComponent {
       </div>
       <div class="settings-section-card" data-settings-category="swarm" data-search-text="behavior speed pace movement frequency zen slow">
         <div class="section-head-row"><h2 class="section-head-title">Activity</h2></div>
+        ${[
+          ['physical_behavior','Movement','Character follows each shell’s personality. Still leaves manual actions available.',['character','still','chill','balanced','active']],
+          ['window_exploration','Window exploration','Balanced occasionally visits visible cards and dialogs when you pause.',['balanced','edges','adventurous']],
+          ['social_encounters','Encounters','Let nearby companions greet each other and play together.',['natural','off','frequent']],
+          ['visual_comments','Visual comments','During approved Live Share, allow an occasional observation when you’re free.',['passive','proactive']]
+        ].map(([key,label,hint,choices])=>`
+          <div class="slider-group">
+            <span class="settings-input-label">${label}</span><span class="settings-inline-hint">${hint}</span>
+            <div class="settings-preset-pills-row">${choices.map(v=>`
+              <button type="button" class="voice-pill ${(this.settings[key]||choices[0])===v?'active':''}"
+                data-body="${key}" value="${v}" aria-pressed="${(this.settings[key]||choices[0])===v}">${v==='edges'?'Edges only':v[0].toUpperCase()+v.slice(1)}</button>`).join('')}
+            </div>
+          </div>`).join('')}
+        <div class="slider-group">
+          <label class="settings-input-label"><input class="styled-checkbox" type="checkbox" id="chkWindowPlay" ${this.settings.allow_window_nudges?'checked':''}> Allow small background window movements</label>
+          <span class="settings-inline-hint">Visual play works with this off. Approve individual apps each session. Active windows stay put.</span>
+          <div class="settings-preset-pills-row">
+            <button type="button" class="voice-pill" id="playApps">Choose apps</button>
+            <button type="button" class="voice-pill" id="playUndo">Undo last</button>
+            <button type="button" class="voice-pill" id="playRestore">Restore all</button>
+          </div>
+          <div id="playStatus" role="status" class="settings-inline-hint"></div>
+          <div id="playList" class="settings-preset-pills-row"></div>
+        </div>
         <div class="slider-group">
           <div class="slider-labels">
             <div>
@@ -1608,6 +1640,15 @@ class SettingsComponent {
       });
     }
 
+    const sceneButtons = root.querySelectorAll('[data-size-scene]');
+    sceneButtons.forEach(button => button.addEventListener('click', () => {
+      const scene = button.dataset.sizeScene;
+      byId('settingsScalePreviewStage').dataset.scene = scene;
+      sceneButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      this.settings.size_preview_scene = scene;
+      this.app.saveSetting('size_preview_scene', scene);
+    }));
+
     // Quick Lighting Header Button & Preview Stage Lighting Button
     const btnQuickLight = byId('btnSettingsQuickLighting');
     if (btnQuickLight) {
@@ -1744,6 +1785,41 @@ class SettingsComponent {
       globalThis.Growth?.toggle(this.app, e.target.checked);
       this.saveSetting('evolution_enabled', e.target.checked);
     });
+    root.querySelectorAll('[data-body]').forEach(button=>button.addEventListener('click',()=>{
+      this.saveSetting(button.dataset.body,button.value);
+      for(const peer of button.parentElement.children){
+        peer.classList.toggle('active',peer===button);
+        peer.setAttribute('aria-pressed',String(peer===button));
+      }
+    }));
+    byId('chkWindowPlay')?.addEventListener('change', e=>{
+      this.saveSetting('allow_window_nudges',e.target.checked);
+      byId('playList').replaceChildren();
+      byId('playStatus').textContent=e.target.checked?'Choose apps to approve for this session.':'Visual play only.';
+    });
+    const playRequest=async (action,extra={})=>{
+      const result=await window.ghostShellApi?.windowPlay?.({action,...extra}).catch(()=>null);
+      byId('playStatus').textContent=result?.message || (result?.ok?'':'Window controls unavailable.');
+      if(!result?.apps)return;
+      const list=byId('playList');
+      list.replaceChildren();
+      const seen=new Set();
+      for(const item of result.apps){
+        if(seen.has(item.app))continue;
+        seen.add(item.app);
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='voice-pill'+(item.allowed?' active':'');
+        button.textContent=(item.allowed?'Revoke ':'Allow ')+item.name;
+        button.addEventListener('click',async ()=>{
+          await playRequest('approve',{id:item.id,approve:!item.allowed});
+          await playRequest('apps');
+        });
+        list.appendChild(button);
+      }
+      if(!seen.size)byId('playStatus').textContent='No eligible windows found.';
+    };
+    for(const action of ['Apps','Undo','Restore'])byId('play'+action)?.addEventListener('click',()=>playRequest(action.toLowerCase()));
     byId('chkTypeAlong')?.addEventListener('change', e => this.saveSetting('type_along', e.target.checked));
     const chkAutoQuiet = byId('chkAutoQuietTyping');
     if (chkAutoQuiet) {

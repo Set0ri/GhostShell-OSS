@@ -14,8 +14,15 @@ internal class ShellIconView(context: Context, followParent: Boolean = true) : I
     private var live = false
     private var hoverOnly = false
     private var visible = false
+    private var cachedGlyph: OverlayVectorIcons.Glyph? = null
+    private var cachedTint = 0
+    private var cachedSize = 0
 
     fun setGlyph(glyph: OverlayVectorIcons.Glyph, tint: Int, size: Int, capturing: Boolean) {
+        if (glyph == cachedGlyph && tint == cachedTint && size == cachedSize && capturing == live) return
+        cachedGlyph = glyph
+        cachedTint = tint
+        cachedSize = size
         val eye = glyph == OverlayVectorIcons.Glyph.EYE
         val changed = live != capturing || eye != hoverOnly
         hoverOnly = eye

@@ -1,10 +1,12 @@
 'use strict';
 
-// Local-only ShellLoom HD starter pipeline. Inputs are drawings, never scripts or manifests.
+// Local-only ShellLoom starter pipeline. Inputs are drawings, never scripts or manifests.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const {Worker, isMainThread, workerData, parentPort} = require('node:worker_threads');
 const plan = require('./renderer/js/shell_loom_plan');
+const {finishCels, encodeGif} = require('./shell_finish');
 const root = path.join(__dirname, '..', 'packs');
 const side = 768;
 const keys = Object.keys(plan.actions);
@@ -103,6 +105,16 @@ async function render(action, bytes) {
   if (signature !== '89504e470d0a1a0a' && !/^47494638(37|39)61/.test(signature)) {
     throw Error('Unsupported image. Choose a PNG sheet or an animated GIF.');
   }
+  // Run the per-pixel finish off Electron's event loop. Send the compressed
+  // sheet once, keeping the much larger RGBA stack inside the worker.
+  if (isMainThread && signature === '89504e470d0a1a0a') {
+    return new Promise((resolve, reject) => {
+      const worker = new Worker(__filename, {workerData:{action, bytes}});
+      worker.once('error', reject);
+      worker.once('message', result => resolve({...result, gif:Buffer.from(result.gif)}));
+      worker.once('exit', () => reject(Error('Sheet rendering stopped before the preview was ready.')));
+    });
+  }
   const sharp = require('sharp');
   const input = sharp(bytes, {limitInputPixels: 24_000_000, animated:true});
   const meta = await input.metadata();
@@ -132,9 +144,9 @@ async function render(action, bytes) {
     }
     frames.push(await registerCell(sharp, cell, w, h, action, i, green));
   }
-  const raw = {width:side, height:side*frames.length, pageHeight:side, channels:4};
-  const gif = await sharp(Buffer.concat(frames), {raw}).gif({loop:0, delay:delays(holds), keepDuplicateFrames:true}).toBuffer();
-  return {gif, frames:frames.length};
+  const result = finishCels({key:action, anchor:'feet', count:frames.length}, frames, side);
+  const gif = encodeGif(result.frames, side, delays(holds), false);
+  return {gif, frames:frames.length, post:result.post};
 }
 
 function install(value, clips, packs = root) {
@@ -145,7 +157,7 @@ function install(value, clips, packs = root) {
   }
   const manifest = {
     schema_version:1, pack:'shellloom', name, slug, license:'Custom / Local BYO',
-    category:'BYO Pack', generation:{animation_pipeline:'ShellLoom HD'}, sprites:{}, checksums:{}
+    category:'BYO Pack', generation:{animation_pipeline:'ShellLoom'}, sprites:{}, checksums:{}
   };
   const files = {};
   for (const key of keys) {
@@ -181,3 +193,7 @@ function installed(slug, packs = root) {
 }
 
 module.exports = {plan, keys, readSource, render, install, installed, identity, delays};
+
+if (!isMainThread && require.main === module) {
+  render(workerData.action, Buffer.from(workerData.bytes)).then(result => parentPort.postMessage(result));
+}

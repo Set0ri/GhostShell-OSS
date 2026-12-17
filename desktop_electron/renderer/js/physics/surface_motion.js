@@ -316,10 +316,12 @@ const SurfaceMotion = (() => {
     } else if (r.phase === 'climb') {
       p.x = t.handX;
       p.isFacingRight = t.faceRight;
+      // A push or pull maintains hand contact at the grab point for the clip.
+      if (r.gesture && r.contactSeconds && r.t < r.contactSeconds) return;
       const lip = t.y + (t.hang ? 0.15 : 0.54) * p.height;
       const step = p.height * 0.86 * clamp(p.paceFactor, 0.6, 1.6) * dt;
       p.y += clamp(lip - p.y, -step, step);
-      if (Math.abs(p.y - lip) < 0.5) phase(p, 'mantle', 'jump', 0.44);
+      if (Math.abs(p.y - lip) < 0.5) phase(p, 'mantle', 'jump', r.pullUpSeconds || 0.44);
     } else if (r.phase === 'mantle') {
       p.x = r.x0 + (t.x - r.x0) * eased;
       p.y = Math.max(Math.min(t.y, p.ceilingY), r.y0 + (t.y - r.y0) * eased - p.height * 0.16 * 4 * u * (1 - u));

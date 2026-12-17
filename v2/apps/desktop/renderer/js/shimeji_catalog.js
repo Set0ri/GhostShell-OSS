@@ -1,5 +1,5 @@
 /**
- * GhostNShell 2.0 — 8 Liquid-Glass Themes, 50-Shell Pastel Palettes, 24fps Strip Metadata,
+ * GhostNShell 2.0 — Liquid-Glass Themes, 50-Shell Pastel Palettes, 24fps Strip Metadata,
  * 35/37-Action Shimeji XML Bench & Procedural Vector Rig (`shimeji_catalog.js`)
  */
 
@@ -14,6 +14,8 @@ export const LIQUID_THEMES = [
   { id: 'cyber', label: 'Cyber', swatch: '#22d3ee' },
   { id: 'catppuccin', label: 'Catppuccin', swatch: '#cba6f7' },
   { id: 'dark_glass', label: 'Dark Glass', swatch: '#38bdf8' },
+  { id: 'porcelain', label: 'Porcelain', swatch: '#185abc' },
+  { id: 'catppuccin_dusk', label: 'Catppuccin Dusk', swatch: '#cbb6ff' },
 ];
 
 const THEME_ALIASES = Object.freeze({

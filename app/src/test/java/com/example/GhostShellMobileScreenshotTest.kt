@@ -312,6 +312,9 @@ class GhostShellMobileScreenshotTest {
                 composeTestRule.onNodeWithText("Profile").performClick()
                 capture("profile")
             }
+            if (name == "SHELLDEX") {
+                composeTestRule.onNodeWithContentDescription("Stage controls").assertExists()
+            }
             if (name == "HOME") {
                 composeTestRule.onNodeWithText("Shelldex").performClick()
                 composeTestRule.mainClock.advanceTimeBy(500)

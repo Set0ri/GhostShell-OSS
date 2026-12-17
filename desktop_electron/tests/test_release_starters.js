@@ -2,15 +2,15 @@
 const assert = require('node:assert/strict');
 const { firstRelease, releaseIds, releaseMember, starterSwarm, readSettings } = require('../renderer/js/shell_roster');
 const prints = require('../renderer/js/components/shelldex_prints');
-const hd = firstRelease.slice(18);
-assert.equal(new Set(releaseIds).size, 22);
-assert.deepEqual(hd.map(row => [row.id, row.name, row.profile, row.required]), [
-  ['korra_stormglass_4x_shimeji', 'Korra · Stormglass', 'stormglass', 124],
-  ['shadow_wolf_3x_shimeji', 'Shadow Wolf', 'general_hd', 114],
-  ['luffy_gear5_toon_6x_shimeji', 'Gear 5 Toon', 'gear5_toon', 115],
-  ['luffy_gear5_reed_6x_shimeji', 'Gear 5 Reed Pen', 'male_hd', 114],
-]);
-assert.deepEqual(hd.filter(row => row.requiredForm).map(row => row.requiredForm), ['legendary']);
+const editions = require('../renderer/js/shell_editions');
+const hd = firstRelease.filter(row => row.hd);
+assert.equal(releaseIds.length, 18 + editions.length);
+assert.equal(new Set(releaseIds).size, releaseIds.length);
+assert.deepEqual(hd.map(({ actions, hd, ...entry }) => entry), editions);
+const nikaId = 'black_nika_4x_shimeji';
+const toonId = 'luffy_gear5_toon_6x_shimeji';
+const together = { active_shell_id: nikaId, deployed_shells: [nikaId, toonId] };
+assert.deepEqual(readSettings(together), together);
 const hdIds = hd.map(row => row.id);
 assert.deepEqual(starterSwarm(new Set(hdIds), []), hdIds.slice(0, 3));
 const saved = { active_shell_id: hdIds[2], deployed_shells: ['luffy_gear5_24fps_shimeji', ...hdIds] };
@@ -20,11 +20,11 @@ function fixture(entry) {
   const clips = Object.fromEntries(entry.actions.map(key => [key, key + '.gif']));
   const webps = prefix => Object.fromEntries(entry.actions.map(key => [key + '.gif', prefix + key + '.webp']));
   const motion = { alternates: webps('') };
-  if (entry.profile === 'gear5_toon') motion.forms = { legendary: webps('legendary--') };
+  if (entry.requiredForm) motion.forms = { [entry.requiredForm]: webps(entry.requiredForm + '--') };
   return entry.hd ? { clips, motion } : { clips };
 }
 
-assert.equal(firstRelease.filter(s=>s.required===110).length,10);
+assert.equal(firstRelease.filter(s => !s.hd && s.required === 110).length, 10);
 assert.equal(firstRelease.filter(s=>s.required===67).length,2);
 assert.deepEqual(starterSwarm(new Set(releaseIds),[]), releaseIds.slice(0,3));
 assert.deepEqual(starterSwarm(new Set(releaseIds.slice(1)),[]),releaseIds.slice(1,4));
@@ -49,8 +49,9 @@ for (const entry of firstRelease) {
   assert(releaseMember(shell));
   assert(!releaseMember({ ...shell, id: 'unknown' }));
   if (entry.hd) {
+    assert(!releaseMember({ id: entry.id, capabilities: { clips } }), 'GIFs alone cannot supply an HD pack');
     // Each slot must fail independently when removed or pointed at a sibling.
-    for (const map of [clips, motion.alternates, ...(motion.forms ? [motion.forms.legendary] : [])]) {
+    for (const map of [clips, motion.alternates, ...(motion.forms ? [motion.forms[entry.requiredForm]] : [])]) {
       const [first, second] = Object.keys(map);
       for (const key of Object.keys(map)) {
         const value = map[key];
@@ -91,7 +92,7 @@ function search(query) {
 const legacy = data.findCompanion('luffy_shimeji');
 assert.equal(data.findCompanion('Luffy'), legacy);
 assert.equal(data.findCompanion('Hina').id, 'viper_shimeji');
-for (const slug of ['luffy_reed_hd_v2', 'viper_lantern_3x', 'orbi_pink_3x', 'orbi_navy_3x', 'rubber_pirate']) {
+for (const slug of ['aria_reef_3x', 'chopper_lit_hd_v2', 'luffy_reed_hd_v2', 'viper_lantern_3x', 'orbi_pink_3x', 'orbi_navy_3x', 'rubber_pirate']) {
   const row = firstRelease.find(s => s.id === slug + '_shimeji');
   const dir = path.join(__dirname, '..', '..', 'packs', 'installed', slug);
   // Source-only builds use fixture metadata. Installed editions must pass on their actual files.
@@ -104,6 +105,13 @@ for (const slug of ['luffy_reed_hd_v2', 'viper_lantern_3x', 'orbi_pink_3x', 'orb
   if (row.modular && fs.existsSync(dir)) assert.equal(data.getPackActionNames(data.findCompanion(row.id)).length,19);
 }
 assert.equal(data.findCompanion('  lUfFy ').id, 'luffy_reed_hd_v2_shimeji');
+assert.equal(data.findCompanion(' Toko ').id, 'aria_reef_3x_shimeji');
+assert.equal(data.findCompanion('Toko Classic').id, 'toko_shimeji');
+assert.equal(formatCleanShellTitle(data.findCompanion('toko_shimeji')), 'Toko Classic');
+assert.equal(data.findCompanion('Chopper').id, 'chopper_lit_hd_v2_shimeji');
+for (const assetDir of ['ruby_pastoral_hd', 'raven_paper_4x', 'raven_etching_4x']) {
+  assert.equal(data.packActionLabel('ruby_duet', {assetDir}), 'Eris duet');
+}
 assert.equal(data.findCompanion('luffy_shimeji'), legacy);
 const classic = data.findCompanion('Luffy Classic');
 assert.equal(classic.id, 'rubber_pirate_shimeji');
@@ -113,6 +121,9 @@ assert(!data.getPackActionNames(classic).includes('special'));
 for (const color of ['Navy', 'Pink']) {
   const slug = 'orbi_' + color.toLowerCase();
   const label = 'Orbi ' + color + ' Classic';
+  const current = data.findCompanion('Orbi ' + color);
+  assert.equal(current.id, slug + '_3x_shimeji');
+  assert(stage._getAvatarForState(current,'balloon').endsWith('/' + current.capabilities.clips.balloon));
   const shell = data.findCompanion(label);
   assert.equal(shell.id, slug + '_shimeji');
   assert.equal(data.findCompanion(slug + '_3x').id, slug + '_3x_shimeji');
@@ -127,35 +138,76 @@ for (const color of ['Navy', 'Pink']) {
   }
   assert(stage._getAvatarForState(shell,'orbi_binary_orbit').endsWith('/balloon.gif'));
 }
-// Source-only builds have no private artwork. An explicit directory requires all four packs.
+// Source-only builds have no private artwork. An explicit directory requires all HD packs.
 const hdRoot = process.env.GHOSTSHELL_HD_PACK_DIR || path.resolve(__dirname, '../../packs/installed');
 const legacyGear = data.findCompanion('luffy_gear5');
-let physical = 0;
+const installedHd = [];
+const paperId = 'raven_paper_4x_shimeji';
+const etchingId = 'raven_etching_4x_shimeji';
+// A complete local catalog can already expose the original Raven card.
+const hasPaper = releaseMember(data.findCompanion(paperId));
 for (const entry of hd) {
   const slug = entry.id.replace(/_shimeji$/, '');
   const dir = path.join(hdRoot, slug);
-  let capabilities, name;
-  if (process.env.GHOSTSHELL_HD_PACK_DIR || fs.existsSync(dir)) {
-    const manifest = readPackManifest(dir);
-    const clips = readPackClips(dir, manifest);
-    assert(clips, 'Missing or incomplete ' + slug);
-    capabilities = { clips, motion: readPackMotion(dir, manifest, clips) };
-    name = manifest.name;
-    physical++;
-  } else {
-    capabilities = fixture(entry);
-    name = 'Old edition name';
+  if (!fs.existsSync(dir) && !process.env.GHOSTSHELL_HD_PACK_DIR) {
+    assert(!search('').includes(entry.id), slug + ' absent from disk');
+    continue;
   }
-  data.registerModularShellCatalog([{ slug, name, packSource: 'installed', capabilities }]);
+  const manifest = readPackManifest(dir);
+  const clips = readPackClips(dir, manifest);
+  assert(clips, 'Missing or incomplete ' + slug);
+  assert.equal(manifest.slug, slug);
+  const motion = readPackMotion(dir, manifest, clips);
+  const capabilities = { clips, motion };
+  assert(releaseMember({ id: entry.id, capabilities }), slug + ' missing a required HD clip');
+  // Re-read a real catalog entry before and after repairing a missing WebP.
+  const partial = { ...motion, alternates: { ...motion.alternates } };
+  delete partial.alternates['walk.gif'];
+  const pack = { slug, name: manifest.name, packSource: 'installed' };
+  data.registerModularShellCatalog([{ ...pack, capabilities: { clips, motion: partial } }]);
+  assert(!search('').includes(entry.id), slug + ' partial install leaked into Starters');
+  data.registerModularShellCatalog([{ ...pack, capabilities }]);
+  installedHd.push(entry.id);
   const shell = data.findCompanion(entry.id);
   assert(releaseMember(shell), slug);
   assert.equal(formatCleanShellTitle(shell), entry.name);
-  assert.deepEqual(search(entry.name), [entry.id]);
-  assert.deepEqual(new Set(data.getPackActionNames(shell)), new Set(entry.actions));
+  // A search by form name finds both the costume and its independent starter.
+  const hits = entry.id === nikaId ? installedHd.filter(id => id === toonId || id === nikaId) : [entry.id];
+  if (entry.id === etchingId && hasPaper) hits.push(paperId);
+  assert.deepEqual(search(entry.name), hits);
+  const actions = data.getPackActionNames(shell);
+  assert.equal(new Set(actions).size, entry.physical || entry.required, slug);
+  if (slug === 'raven_etching_4x') {
+    assert.equal(entry.physical, 136);
+    // Five duet files use a short action name in the original manifest.
+    for (const key of Object.keys(manifest.motion.durations)) {
+      const action = key.replace(/^duo_(ruby_)/, '$1');
+      assert(actions.includes(action), action);
+      assert.equal(clips[action], key + '.gif');
+      assert.equal(stage._getAvatarForState(shell, action), '../../packs/installed/' + slug + '/' + key + '.webp');
+    }
+  } else if (slug === 'yoruichi_sunset_arc_3x') {
+    const extra = ['idle', 'walk', 'run', 'jump_front', 'fall_front', 'landing_front', 'dash', 'wake_stretch']
+      .map(action => 'pants_' + action);
+    assert.equal(entry.required, 114);
+    assert.equal(entry.physical, 122);
+    assert.equal(data.packActionLabel('wake_stretch', shell), 'Shorts · Cat stretch');
+    assert.equal(data.packActionLabel('pants_wake_stretch', shell), 'Pants · Cat stretch');
+    assert.equal(data.packActionLabel('pants_dash', shell), 'Pants · Dash');
+    assert.equal(data.packActionLabel('outfit_change', shell), 'Shorts to pants');
+    assert.equal(data.packActionLabel('dress_again', shell), 'Pants to shorts');
+    assert.equal(data.packActionLabel('theme_transform', shell), 'Flash step · Shorts to pants and back');
+    assert.deepEqual(new Set(actions), new Set([...entry.actions, ...extra]));
+    for (const action of extra) {
+      assert.equal(clips[action], action + '.gif');
+      assert.equal(stage._getAvatarForState(shell, action), '../../packs/installed/' + slug + '/' + action + '.webp');
+      assert(manifest.motion.durations[action] > 0);
+    }
+  } else assert.deepEqual(new Set(actions), new Set(entry.actions));
   for (const action of entry.actions) {
     assert.equal(stage._getAvatarForState(shell, action), '../../packs/installed/' + slug + '/' + action + '.webp');
   }
-  if (entry.profile === 'gear5_toon') {
+  if (entry.requiredForm === 'legendary') {
     data.packForm(shell, 'legendary');
     for (const action of entry.actions) {
       assert.equal(stage._getAvatarForState(shell, action), '../../packs/installed/' + slug + '/legendary--' + action + '.webp');
@@ -164,9 +216,42 @@ for (const entry of hd) {
     assert.equal(data.findCompanion(entry.id), shell);
   }
 }
-assert.deepEqual(search('').slice(-4), hdIds);
+// The picker groups the two Raven cards while the underlying release IDs stay fixed.
+const visibleHd = hasPaper && installedHd.includes(etchingId)
+  ? [etchingId, ...installedHd.filter(id => id !== etchingId)] : installedHd;
+assert.deepEqual(search('').filter(id => hdIds.includes(id)), visibleHd);
+// Older installed manifests keep their original artwork labels and saved IDs.
+const ravens = firstRelease.filter(row => row.id.startsWith('raven_'));
+const originalNames = ['Raven · Cut Paper', 'Raven · Gothic Etching'];
+data.registerModularShellCatalog(ravens.map((row, i) => ({
+  slug: row.id.replace(/_shimeji$/, ''), name: originalNames[i], packSource: 'installed', capabilities: fixture(row)
+})));
+assert.deepEqual(search('Raven'), ['raven_etching_4x_shimeji', 'raven_paper_4x_shimeji']);
+assert.deepEqual(search('Raven Paper Craft'), ['raven_paper_4x_shimeji']);
+assert.equal(data.findCompanion('Raven').id, 'raven_etching_4x_shimeji');
+assert.equal(data.findCompanion('Raven (Paper Craft)').id, 'raven_paper_4x_shimeji');
+assert.equal(data.findCompanion('raven_24fps').id, 'raven_24fps_shimeji');
+if (installedHd.includes(nikaId)) {
+  const nika = data.findCompanion(nikaId);
+  assert.equal(data.findCompanion('Black Nika'), nika);
+  assert.equal(data.namedPackForm(nika), null);
+  assert.equal(nika.capabilities.motion.forms, undefined);
+  if (installedHd.includes(toonId)) {
+    const toon = data.findCompanion(toonId);
+    assert.notEqual(nika, toon);
+    for (const form of ['legendary', 'adolescent']) {
+      assert.equal(data.packForm(toon, form), form);
+      assert.equal(data.packForm(nika), 'adolescent');
+      const prefix = form === 'legendary' ? 'legendary--' : '';
+      for (const key of ['idle', 'theme_transform', 'reality_break']) {
+        assert.equal(data.packArtwork(toon, key + '.gif'), prefix + key + '.webp');
+        assert.equal(stage._getAvatarForState(nika, key), '../../packs/installed/black_nika_4x/' + key + '.webp');
+      }
+    }
+  }
+}
 assert.equal(data.findCompanion('luffy_gear5'), legacyGear);
-console.log('HD starter picker and Black Nika passed with ' + physical + ' installed packs and ' + (4 - physical) + ' fixtures.');
+console.log('HD picker checked on', installedHd.length, 'installed packs.', hd.length - installedHd.length, 'absent.');
 picker.activeCategory = 'All';
 assert.deepEqual(search('Hina Classic'), ['viper_shimeji']);
 assert.equal(data.findCompanion('Hina').id, 'viper_lantern_3x_shimeji');

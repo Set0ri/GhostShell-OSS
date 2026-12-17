@@ -1473,6 +1473,11 @@ class TrueAiEngine {
 
   async executeOodaCycle() {
     if (!this.isRunning || this.isCycleBusy) return;
+    const body = this.overlayApp?.physicalDirector;
+    if (globalThis.window?.ghostShellApi?.perceptionSession && !this.overlayApp?._liveSession) {
+      this.status='Waiting for Live Share';
+      return;
+    }
 
     // Gate 1: Idle Dormancy Check (User is AFK)
     if (this.isUserDormant()) {
@@ -1510,13 +1515,16 @@ class TrueAiEngine {
       let screenshotBase64 = null;
       const live = this.overlayApp?._liveSession;
       if (live) {
+        if(body && (body.focused || body.typing || Date.now() < (live.nextFrame || 0)))return;
+        live.nextFrame=Date.now()+1000*Math.max(30,Math.min(180,this.minimumInterval||45));
         // Consent is scoped to the current Live Share session. If capture fails
         // do not silently switch to a different source or keep a lit button.
         try {
           const frame = await this.overlayApp.sensoryRegistry.capture('liveshare', {
-            userInitiated: true, forceEmit: true
+            userInitiated: true, forceEmit: !live.started
           });
           if (live !== this.overlayApp._liveSession) return;
+          if (frame?.skippedStatic) return;
           if (!frame?.dataUrl) throw new Error('Live Share could not capture the screen.');
           if (!live.started) {
             live.started = true;
@@ -1631,6 +1639,16 @@ class TrueAiEngine {
       }
 
       if (live && live !== this.overlayApp._liveSession) return;
+      if(live && queryResult?.revoked){ this.overlayApp.stopLiveShare(); return; }
+      if (body && live && (Date.now()-cycleStartTime > 20000 ||
+          activeComp !== this.overlayApp.companionManager?.getActiveCompanion())) {
+        // Count the completed request against the budget but drop its stale decision.
+        if (queryResult?.success) {
+          this.requestsThisHour++;
+          this.tokensUsedToday += queryResult.tokensUsed?.total || 0;
+        }
+        return;
+      }
       if (queryResult && queryResult.success && queryResult.decision) {
         this.consecutiveErrors = 0;
         this.requestsThisHour++;
@@ -1673,14 +1691,20 @@ class TrueAiEngine {
         this.status = `Active (${norm.label || decision.activity_detected || 'Nominal'})`;
 
         // Step 4: ACT - Distribute actions across primary companion and swarm wingmen
-        this._distributeSwarmActions(activeComp, decision);
+        if(body?.enabled){
+          if(!queryResult.isLocalFallback)body.hint(activeComp,decision);
+        }else if(!globalThis.window?.ghostShellApi?.perceptionSession)this._distributeSwarmActions(activeComp, decision);
 
         // Dispatch proactive personality speech (gated by World AI Speech Mutex)
-        if (decision.speech && this.overlayApp) {
+        const speak = body ? live && body.canSpeak && body.settings.visual_comments==='proactive' &&
+          !queryResult.isLocalFallback && decision.confidence>=.75 && live.lastLine!==decision.speech &&
+          Date.now()>=(live.nextLine||0) : !globalThis.window?.ghostShellApi?.perceptionSession;
+        if (decision.speech && this.overlayApp && speak) {
           const speechPermit = (this.overlayApp.worldAiDirector && typeof this.overlayApp.worldAiDirector.tryAcquireSpeechPermit === 'function')
             ? this.overlayApp.worldAiDirector.tryAcquireSpeechPermit(shellId, { userInitiated: false })
             : { permitted: true };
           if (speechPermit.permitted) {
+            if(live){live.lastLine=decision.speech;live.nextLine=Date.now()+180000}
             const author = activeComp && activeComp.shell ? (activeComp.shell.shortName || activeComp.shell.name) : 'GhostShell AI';
             this.overlayApp.dispatchDialogue(decision.speech, true, {
               author,

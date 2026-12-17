@@ -10,7 +10,7 @@
 
 [Install and compile](docs/install-companions.md) · [Give your agent a companion](docs/install-companions.md#give-your-coding-agent-its-own-shell) · [Download the apps](https://github.com/Set0ri/GhostShell-OSS/releases/latest)
 
-**🦀 Rust 2.0 Engine · ⚡ Electron 1.0 & 2.0 · 📱 Jetpack Compose 1.0 & 2.0 · 📜 MIT + CC-BY-4.0**
+[Product scope](docs/companion-clients.md) · [How companions move](docs/physical-behavior.md) · [Shared runtime plan](docs/shared-runtime-plan.md) · [Build the iOS preview](ios/README.md)
 
 **[Browse all 81 shells](docs/shells.md) · [Get 68 more shells in ShellDex](https://github.com/Set0ri/GhostShell-shell-packs#readme)**
 
@@ -103,6 +103,9 @@ python scripts/dev.py screenshots --update        # Re-capture Retina WebP & GIF
 ```
 
 ### Create a shell
+
+Open **Shell Atelier** from the desktop rail. [Design and review a shell](docs/shell-studio.md), prepare its drawings with [ShellLoom](docs/shellloom.md), then [submit the finished pack to ShellDex](docs/shelldex.md). The app includes the core artwork and a public catalog snapshot. Optional packs stay in your library across desktop upgrades.
+
 
 Open **Desktop 1.0 → Labs → Create shell**. Try the sample or add your own artwork. Review the idle, walk and run loops before deploying. Everything stays local.
 

@@ -1,4 +1,13 @@
 // Shared by the Settings, Labs and Swarm panes. Bind to fresh controls after each render.
+const PreviewScenes = {
+  choices: [['coast', 'Seaside promenade'], ['roofs', 'Moonlit rooftop'], ['grid', 'Studio grid']],
+  resolve(value, theme) {
+    if (this.choices.some(([id]) => id === value)) return value;
+    return theme === 'GOOGLE_LIGHT' || theme === 'PORCELAIN' ? 'coast' : 'roofs';
+  }
+};
+if (typeof module !== 'undefined') module.exports = { PreviewScenes };
+
 function paintPanelRange(input) {
   const min = Number(input.min || 0);
   const span = Number(input.max || 100) - min;

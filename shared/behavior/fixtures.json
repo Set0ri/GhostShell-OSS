@@ -1,0 +1,10 @@
+[
+  {"profile":"balanced","clips":["idle"],"draw":0.999,"expect":"idle"},
+  {"profile":"still","clips":["idle","walk","wave","jump","sit"],"draw":0.99,"expect":"idle"},
+  {"profile":"active","clips":["idle","walk","sit","jump"],"draw":0.55,"expect":"explore"},
+  {"profile":"chill","clips":["idle","walk","sit","jump"],"draw":0.55,"expect":"rest"},
+  {"profile":"balanced","clips":["idle","walk","jump","sit"],"surfaces":true,"draw":0.98,"expect":"perch"},
+  {"profile":"balanced","clips":["idle","wave","walk"],"peers":true,"draw":0.98,"expect":"social"},
+  {"profile":"balanced","clips":["idle","walk","sit","jump"],"cooldown":"explore","draw":0.96,"expect":"rest"},
+  {"profile":"active","clips":["idle","walk","wave","drink"],"draw":0.99,"expect":"habit"}
+]

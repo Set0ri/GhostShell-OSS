@@ -63,7 +63,7 @@ class ShellOverlayView(
 
     private data class LightProfile(val primaryArgb: Int, val secondaryArgb: Int, val intensityMul: Float = 1.0f)
 
-    private val spriteRenderer = SpriteAssetRenderer(context.applicationContext)
+    internal val spriteRenderer = SpriteAssetRenderer(context.applicationContext)
     private val density = resources.displayMetrics.density.coerceAtLeast(1f)
     private val dragThresholdPx = 5.0f * density
 
@@ -283,7 +283,7 @@ class ShellOverlayView(
             val perched = snap.locomotionState == 8 && meta?.str("surface_id").orEmpty().isNotBlank()
             val shadowY = if (perched) drawY - .34f * effectiveHalf else snap.contactShadowY * sy
             val shellId = meta?.str("shell_id") ?: "aria"
-            val actionName = locomotionPose(meta?.str("action").orEmpty(), snap.locomotionState)
+            val actionName = if (snap.isDragging) "dragged" else locomotionPose(meta?.str("action").orEmpty(), snap.locomotionState)
             val isSnoozed = meta?.bool("is_snoozed") == true
             val sizeScale = ((meta?.get("size_scale") as? Number)?.toFloat() ?: abs(snap.scaleY)).coerceIn(0.01f, 2.50f)
             val hook = spriteRenderer.resolveHook(shellId, actionName)

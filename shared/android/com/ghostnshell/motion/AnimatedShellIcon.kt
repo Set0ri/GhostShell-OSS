@@ -1,6 +1,10 @@
 package com.ghostnshell.motion
 
 import com.ghostnshell.mobile.TrayDrawing
+import com.ghostnshell.mobile.TrayGlyph
+import com.ghostnshell.mobile.TraySymbol
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -39,6 +43,36 @@ internal fun AnimatedShellIcon(
     enabled: Boolean = true,
 ) {
     val key = imageVector.name.substringAfterLast('.')
+    // Match action glyphs at the boundary shared by both Android apps. Leave
+    // directional navigation and unrelated Material icons to the platform.
+    val glyph = when (key) {
+        "Chat", "ChatBubble", "Message", "Forum" -> TrayGlyph.CHAT
+        "Settings" -> TrayGlyph.TOOLS
+        "Science" -> TrayGlyph.LAB
+        "Mic" -> TrayGlyph.MIC
+        "CameraAlt", "Screenshot" -> TrayGlyph.CAMERA
+        "PhotoLibrary" -> TrayGlyph.PHOTO
+        "ScreenShare" -> TrayGlyph.SHARE
+        "Videocam" -> TrayGlyph.RECORD
+        "PushPin" -> TrayGlyph.PIN
+        "Bedtime", "Snooze" -> TrayGlyph.MOON
+        "LightMode", "WbSunny" -> TrayGlyph.LIGHT
+        "Palette" -> TrayGlyph.PALETTE
+        "CenterFocusStrong" -> TrayGlyph.CENTER
+        "AutoAwesome" -> TrayGlyph.MAGIC
+        "PlayArrow" -> TrayGlyph.PLAY
+        "Stop", "StopCircle" -> TrayGlyph.STOP
+        "Send" -> TrayGlyph.SEND
+        "Add" -> TrayGlyph.PLUS
+        "Close" -> TrayGlyph.CLOSE
+        "Bolt" -> TrayGlyph.BOLT
+        "Speed" -> TrayGlyph.GAUGE
+        else -> null
+    }
+    if (glyph != null) {
+        TraySymbol(glyph, modifier.size(24.dp), tint, interactionSource, contentDescription, enabled = enabled)
+        return
+    }
     Icon(
         imageVector = imageVector,
         contentDescription = contentDescription,
@@ -57,7 +91,11 @@ internal fun Modifier.shellIconMotion(
     filledPath: String? = null,
     live: Boolean = false,
     tray: TrayDrawing? = null,
+    enabled: Boolean = true,
 ): Modifier {
+    if (!enabled) return if (tray == null) this else drawWithContent {
+        tray.draw(drawContext.canvas.nativeCanvas, size.minDimension, color.toArgb(), 0f)
+    }
     val motion = remember(name, filledPath) { ShellIconMotion(name, filledPath) }
     if (live) {
         val clock = rememberInfiniteTransition(label = "Capture")

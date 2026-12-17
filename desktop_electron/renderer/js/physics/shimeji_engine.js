@@ -173,7 +173,9 @@ const DEFAULT_CUSTOM_ACTION_HOLD_MS = 4500;
 const PACK_MOVEMENT = new Set([
   'walk_left', 'walk_right', 'run_left', 'run_right',
   'idle', 'stand', 'resting', 'sit', 'sleep', 'walk', 'run', 'dash', 'fall',
-  'jump', 'climb', 'ceiling', 'crawl', 'landing', 'land', 'balloon', 'cheer'
+  'jump', 'climb', 'ceiling', 'crawl', 'landing', 'land', 'balloon', 'cheer',
+  // Timed pack aliases for the held and falling drawings are still physics actions.
+  'pinched', 'thrown'
 ]);
 
 // Follow one direct bridge, or two linked through the shared standing pose.
@@ -448,6 +450,7 @@ class ShimejiPhysicsEngine {
   }
 
   constructor(options = {}) {
+    this.scale = options.scale ?? 0.5;
     this.width = options.width || 120;
     this.height = options.height || 120;
     this.floorOffset = options.floorOffset !== undefined ? options.floorOffset : 0;
@@ -651,6 +654,16 @@ class ShimejiPhysicsEngine {
 
   get floatOnFall() {
     return this.shell?.capabilities?.motion?.floatOnFall === true;
+  }
+
+  _descentScale() {
+    // The desktop's 100% size is 0.5. Keep small shells, upward throws and
+    // aimed ledge jumps on their original trajectories.
+    if (this.scale <= 0.5 || this.vy <= 0 || this.state === ShimejiState.JUMP || this._pendingLedgeTarget) return 1;
+    const size = this.scale / 0.5;
+    // Capped falls travel the same number of body lengths per second.
+    // Uncapped gravity already accelerates, so give it a gentler boost.
+    return this.floatOnFall || this.state === ShimejiState.BALLOON ? size : Math.sqrt(size);
   }
 
   get wardrobe() {
@@ -1222,6 +1235,7 @@ class ShimejiPhysicsEngine {
     this.behaviorCountdown = (this.cadenceMode === 'Mute') ? 60000 : (3000 / effPace);
     this._inStartActionDef = false;
     this.setState(ShimejiState.IDLE);
+    if (this.currentActionAutonomous && this.physicalDecision) this.behaviorCountdown = 80;
   }
 
   /**
@@ -1652,8 +1666,11 @@ class ShimejiPhysicsEngine {
             this._startActionDef(this.actionQueue.shift());
           } else if (this.qaHoldMode) {
             this.actionDurationTicks = 0;
+          } else if (this.currentActionAutonomous && this.physicalDecision &&
+              [ShimejiState.WALK,ShimejiState.RUN].includes(this.state)) {
+            this.actionDurationTicks = 0;
           } else if (this.currentActionDef.type !== 'Stay') {
-            this.triggerAction('Stand');
+            this.triggerAction('Stand', {autonomous:this.currentActionAutonomous});
           }
         }
       }
@@ -1670,7 +1687,7 @@ class ShimejiPhysicsEngine {
           : this.walkSpeed;
         this.x += (this.isFacingRight ? speed : -speed) * stepScale;
         // Mid-walk autonomous personality quirk (e.g. Zoro pauses and turns, Luffy dashes)
-        if (!this.qaHoldMode && this.archetype && Math.random() < ((this.archetype.midWalkTurnChance || 0) * 0.003)) {
+        if (!this.physicalDecision && !this.qaHoldMode && this.archetype && Math.random() < ((this.archetype.midWalkTurnChance || 0) * 0.003)) {
           if (this.archetype.quirk === 'lost_wanderer') {
             this.isFacingRight = !this.isFacingRight;
             this.setState(ShimejiState.IDLE);
@@ -1894,7 +1911,9 @@ class ShimejiPhysicsEngine {
           this.vy = Math.min(this.vy, 3.8);
         }
         this.x += this.vx * stepScale;
-        this.y += this.vy * stepScale;
+        // Scale screen travel after the speed cap so touchdown and bounce
+        // still use the original impact velocity.
+        this.y += this.vy * stepScale * this._descentScale();
         if (this.y < this.ceilingY) {
           this.y = this.ceilingY;
           if (this.vy < 0) this.vy = 0;
@@ -2104,6 +2123,7 @@ class ShimejiPhysicsEngine {
   }
 
   _decideAutonomousBehavior() {
+    if (this.physicalDecision?.()) return;
     if (this.cadenceMode === 'Mute') {
       this.behaviorCountdown = 60000;
       return;
@@ -2386,6 +2406,7 @@ class ShimejiPhysicsEngine {
     } else {
       this._dragStartMonitorId = null;
     }
+    this.interruptPlan?.('drag');
     this.isDragging = true;
     this.detachFromStack(false);
     this._raceSpeedOverride = 0;
@@ -2468,18 +2489,35 @@ class ShimejiPhysicsEngine {
 
     const { releaseVx, releaseVy, gentle, target } = this.dragLanding();
     if (target && Travel.begin(this, target, false, true)) return;
-    if (gentle && this.shell?.capabilities?.clips?.descend && this.floorY - this.y > this.height) {
+    const clips = this.shell?.capabilities?.clips;
+    // A held release on a buoyant HD shell should fall straight away, without
+    // replaying the upward pickup velocity or entering the long glide action.
+    const drop = gentle && this.floatOnFall && Boolean(clips?.thrown);
+    if (!drop && gentle && clips?.descend && this.floorY - this.y > this.height) {
       return this.beginDescent();
     }
-    if (this.floatOnFall && Math.abs(releaseVx) >= 0.45) this.isFacingRight = releaseVx > 0;
-    this.vx = releaseVx;
-    this.vy = releaseVy;
+    this.vx = drop ? 0 : releaseVx;
+    this.vy = drop ? 2.5 : releaseVy;
+    if (this.floatOnFall && Math.abs(this.vx) >= 0.45) this.isFacingRight = this.vx > 0;
     this.triggerAction('Thrown');
     if (this._usesBalloonDrop()) {
       this.currentFallbackGif = 'balloon.gif';
     } else {
       this.currentFallbackGif = 'fall.gif';
     }
+    this._emitTick();
+  }
+
+  resumeAfterUnpin() {
+    if (this.isPinned || this.isDragging || this.isSnoozed || this.surfaceRoute ||
+        this.stackCarrier || this.y >= this.floorY - 1) return;
+    this.vx = 0;
+    this.vy = 2.5;
+    this.customActionHoldRemainingMs = 0;
+    this.actionQueue = [];
+    this._floatToFloorMode = false;
+    this.setState(ShimejiState.FALL);
+    this._emitTick();
   }
 
   _playPackPose(action, gif, options) {
@@ -2506,6 +2544,7 @@ class ShimejiPhysicsEngine {
   }
 
   triggerAction(action, options = {}) {
+    if (!options?.autonomous && !this._choosingBehavior) this.interruptPlan?.('manual action');
     this.currentActionAutonomous = options?.autonomous === true || this._choosingBehavior === true;
     this.neighborArc = null;
     Travel.release(this);
@@ -3475,6 +3514,8 @@ class ShimejiPhysicsEngine {
           if (this.isPinned) {
             this.setState(ShimejiState.IDLE);
             this.currentFallbackGif = 'idle.gif';
+          } else {
+            this.resumeAfterUnpin();
           }
           break;
 

@@ -6408,7 +6408,7 @@ textarea,
   transform: translateY(-1px);
 }
 
-#wardrobeGrid.wardrobe-grid {
+:is(#wardrobeGrid, #packGrid).wardrobe-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(174px, 1fr));
   gap: 15px;
@@ -6416,7 +6416,7 @@ textarea,
   overflow: visible;
 }
 
-#wardrobeGrid .pastel-shell-card {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card {
   height: 188px;
   padding: 13px 14px 12px;
   border-radius: 22px;
@@ -6433,7 +6433,7 @@ textarea,
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background 0.22s ease;
 }
 
-#wardrobeGrid .pastel-shell-card:hover {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover {
   transform: translateY(-4px);
   background: var(--bg-paper-hover);
   box-shadow: var(--shadow-paper-3);
@@ -6590,7 +6590,7 @@ textarea,
   gap: 2px;
 }
 
-#wardrobeGrid .card-avatar-circle {
+:is(#wardrobeGrid, #packGrid) .card-avatar-circle {
   width: 82px;
   height: 82px;
   border-radius: 50%;
@@ -6604,7 +6604,7 @@ textarea,
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, box-shadow 0.22s ease;
 }
 
-#wardrobeGrid .pastel-shell-card:hover .card-avatar-circle {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover .card-avatar-circle {
   transform: scale(1.03);
 }
 
@@ -6620,7 +6620,7 @@ textarea,
   opacity: 0.72;
 }
 
-#wardrobeGrid .pastel-shell-card:hover .card-stage-glow,
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover .card-stage-glow,
 #wardrobeGrid .pastel-shell-card.active-card .card-stage-glow {
   opacity: 1;
   transform: scale(1.1);
@@ -6644,8 +6644,8 @@ textarea,
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.56) 0%, transparent 76%);
 }
 
-#wardrobeGrid .card-avatar-img,
-#wardrobeGrid .card-static-canvas {
+:is(#wardrobeGrid, #packGrid) .card-avatar-img,
+:is(#wardrobeGrid, #packGrid) .card-static-canvas {
   width: 68px;
   height: 68px;
   object-fit: contain;
@@ -6696,12 +6696,12 @@ textarea,
   animation: shimejiStrip8Fps 1s steps(8, end) infinite !important;
 }
 
-#wardrobeGrid .pastel-shell-card:hover .card-hover-idle-img {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover .card-hover-idle-img {
   display: block;
 }
 
-#wardrobeGrid .pastel-shell-card:hover .card-static-img,
-#wardrobeGrid .pastel-shell-card:hover .card-static-canvas {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover .card-static-img,
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover .card-static-canvas {
   display: none !important;
 }
 
@@ -6734,7 +6734,7 @@ textarea,
   background: #4338CA;
 }
 
-#wardrobeGrid .pastel-shell-card:hover .card-deploy-btn {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover .card-deploy-btn {
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
@@ -6761,7 +6761,7 @@ textarea,
   z-index: 3;
 }
 
-#wardrobeGrid .card-shell-name {
+:is(#wardrobeGrid, #packGrid) .card-shell-name {
   font-size: 12px;
   font-weight: 800;
   letter-spacing: -0.15px;
@@ -6788,7 +6788,7 @@ textarea,
   flex-shrink: 0;
 }
 
-#wardrobeGrid .card-shell-stat {
+:is(#wardrobeGrid, #packGrid) .card-shell-stat {
   display: inline-flex;
   align-items: center;
   gap: 3.5px;
@@ -7837,7 +7837,7 @@ textarea,
 
 #stageHeroBox.stage-hero-box::before,
 .wardrobe-controls.single-line-toolbar::before,
-#wardrobeGrid .pastel-shell-card::before,
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card::before,
 .single-col-card::before,
 .settings-section-card::before,
 .labs-section-card::before {
@@ -7985,14 +7985,14 @@ textarea,
    - Light Theme (:root / GOOGLE_LIGHT) -> Option C: Machined Sanctuary Alcove
    - Dark Themes (GOOGLE_DARK / NEON / CATPPUCCIN / DARK_GLASS) -> Option B: Refractive Liquid-Pearl Bubble
    ========================================================================== */
-#wardrobeGrid .pastel-shell-card {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card {
   height: 198px;
   padding: 13px 14px 12px;
   background: linear-gradient(165deg, rgba(255, 255, 255, 0.90) 0%, rgba(243, 247, 255, 0.82) 100%);
   box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), 0 12px 28px -6px rgba(15, 23, 42, 0.09);
 }
 
-#wardrobeGrid .pastel-shell-card:hover {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover {
   transform: translateY(-4px);
   background: linear-gradient(165deg, #FFFFFF 0%, rgba(245, 248, 255, 0.94) 100%);
   box-shadow: inset 0 1.5px 0 #FFFFFF, 0 20px 38px -8px rgba(15, 23, 42, 0.15), 0 6px 16px -3px rgba(79, 70, 229, 0.10);
@@ -8003,7 +8003,7 @@ textarea,
   box-shadow: inset 0 1.5px 0 #FFFFFF, var(--shadow-paper-active);
 }
 
-[data-theme="GOOGLE_DARK"] #wardrobeGrid .pastel-shell-card,
+[data-theme="GOOGLE_DARK"] :is(#wardrobeGrid, #packGrid) .pastel-shell-card,
 [data-theme="DARK_GLASS"] #wardrobeGrid .pastel-shell-card {
   background: linear-gradient(165deg, rgba(31, 43, 70, 0.80) 0%, rgba(17, 24, 42, 0.86) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 30px -6px rgba(0, 0, 0, 0.54);
@@ -8035,22 +8035,22 @@ textarea,
   box-shadow: inset 0 1px 0 rgba(203, 166, 247, 0.09), 0 22px 42px -6px rgba(9, 9, 16, 0.70), 0 6px 18px -2px rgba(203, 166, 247, 0.18);
 }
 
-#wardrobeGrid .pastel-shell-card.shell-lighting-off {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card.shell-lighting-off {
   --shell-aura-color: #64748B !important;
 }
 
-#wardrobeGrid .pastel-shell-card .card-stage-glow {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card .card-stage-glow {
   display: none;
 }
 
-#wardrobeGrid .card-sprite-stage {
+:is(#wardrobeGrid, #packGrid) .card-sprite-stage {
   width: 100%;
   position: relative;
   z-index: 2;
 }
 
 /* LIGHT THEME DEFAULT -> OPTION C: Machined Sanctuary Alcove */
-#wardrobeGrid .card-avatar-circle {
+:is(#wardrobeGrid, #packGrid) .card-avatar-circle {
   width: 100%;
   height: 98px;
   border-radius: 16px;
@@ -8074,7 +8074,7 @@ textarea,
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, background 0.24s ease;
 }
 
-#wardrobeGrid .card-avatar-circle::before {
+:is(#wardrobeGrid, #packGrid) .card-avatar-circle::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -8091,7 +8091,7 @@ textarea,
   z-index: 0;
 }
 
-#wardrobeGrid .card-avatar-circle::after {
+:is(#wardrobeGrid, #packGrid) .card-avatar-circle::after {
   content: "";
   position: absolute;
   left: 16%;
@@ -8110,13 +8110,13 @@ textarea,
   z-index: 1;
 }
 
-#wardrobeGrid .card-floor-shadow {
+:is(#wardrobeGrid, #packGrid) .card-floor-shadow {
   bottom: 9px;
   width: 44px;
   height: 8px;
 }
 
-#wardrobeGrid .card-hover-cta-slot {
+:is(#wardrobeGrid, #packGrid) .card-hover-cta-slot {
   position: absolute;
   bottom: 3px;
   left: 0;
@@ -8124,7 +8124,7 @@ textarea,
   z-index: 5;
 }
 
-#wardrobeGrid .pastel-shell-card:hover .card-avatar-circle {
+:is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover .card-avatar-circle {
   transform: scale(1.015);
   box-shadow:
     inset 0 3px 10px rgba(15, 23, 42, 0.12),
@@ -8132,10 +8132,10 @@ textarea,
 }
 
 /* ALL DARK THEMES -> OPTION B: Refractive Liquid-Pearl Bubble (True 3D Optical Sphere) */
-[data-theme="GOOGLE_DARK"] #wardrobeGrid .card-avatar-circle,
-[data-theme="NEON"] #wardrobeGrid .card-avatar-circle,
-[data-theme="CATPPUCCIN"] #wardrobeGrid .card-avatar-circle,
-[data-theme="DARK_GLASS"] #wardrobeGrid .card-avatar-circle {
+[data-theme="GOOGLE_DARK"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle,
+[data-theme="NEON"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle,
+[data-theme="CATPPUCCIN"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle,
+[data-theme="DARK_GLASS"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle {
   width: 94px;
   height: 94px;
   border-radius: 50%;
@@ -8157,10 +8157,10 @@ textarea,
     0 0 22px -3px color-mix(in srgb, var(--shell-aura-color, #818CF8) 32%, transparent);
 }
 
-[data-theme="GOOGLE_DARK"] #wardrobeGrid .card-avatar-circle::before,
-[data-theme="NEON"] #wardrobeGrid .card-avatar-circle::before,
-[data-theme="CATPPUCCIN"] #wardrobeGrid .card-avatar-circle::before,
-[data-theme="DARK_GLASS"] #wardrobeGrid .card-avatar-circle::before {
+[data-theme="GOOGLE_DARK"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle::before,
+[data-theme="NEON"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle::before,
+[data-theme="CATPPUCCIN"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle::before,
+[data-theme="DARK_GLASS"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle::before {
   inset: auto;
   top: 9px;
   left: 15px;
@@ -8177,10 +8177,10 @@ textarea,
   z-index: 4;
 }
 
-[data-theme="GOOGLE_DARK"] #wardrobeGrid .card-avatar-circle::after,
-[data-theme="NEON"] #wardrobeGrid .card-avatar-circle::after,
-[data-theme="CATPPUCCIN"] #wardrobeGrid .card-avatar-circle::after,
-[data-theme="DARK_GLASS"] #wardrobeGrid .card-avatar-circle::after {
+[data-theme="GOOGLE_DARK"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle::after,
+[data-theme="NEON"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle::after,
+[data-theme="CATPPUCCIN"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle::after,
+[data-theme="DARK_GLASS"] :is(#wardrobeGrid, #packGrid) .card-avatar-circle::after {
   left: auto;
   right: 15px;
   bottom: 9px;
@@ -8197,10 +8197,10 @@ textarea,
   z-index: 4;
 }
 
-[data-theme="GOOGLE_DARK"] #wardrobeGrid .card-floor-shadow,
-[data-theme="NEON"] #wardrobeGrid .card-floor-shadow,
-[data-theme="CATPPUCCIN"] #wardrobeGrid .card-floor-shadow,
-[data-theme="DARK_GLASS"] #wardrobeGrid .card-floor-shadow {
+[data-theme="GOOGLE_DARK"] :is(#wardrobeGrid, #packGrid) .card-floor-shadow,
+[data-theme="NEON"] :is(#wardrobeGrid, #packGrid) .card-floor-shadow,
+[data-theme="CATPPUCCIN"] :is(#wardrobeGrid, #packGrid) .card-floor-shadow,
+[data-theme="DARK_GLASS"] :is(#wardrobeGrid, #packGrid) .card-floor-shadow {
   bottom: 12px;
   width: 36px;
   height: 8px;
@@ -8227,15 +8227,15 @@ textarea,
 
 /* Universal Casing Invariants */
 #wardrobeGrid.casing-alcove .card-avatar-circle,
-#wardrobeGrid[data-casing="alcove"] .card-avatar-circle,
+:is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle,
 #wardrobeGrid.casing-bubble .card-avatar-circle,
-#wardrobeGrid[data-casing="bubble"] .card-avatar-circle,
+:is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .card-avatar-circle,
 #wardrobeGrid.casing-monolith .card-avatar-circle,
-#wardrobeGrid[data-casing="monolith"] .card-avatar-circle,
+:is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-avatar-circle,
 #wardrobeGrid.casing-holo .card-avatar-circle,
-#wardrobeGrid[data-casing="holo"] .card-avatar-circle,
+:is(#wardrobeGrid, #packGrid)[data-casing="holo"] .card-avatar-circle,
 #wardrobeGrid.casing-crystal .card-avatar-circle,
-#wardrobeGrid[data-casing="crystal"] .card-avatar-circle,
+:is(#wardrobeGrid, #packGrid)[data-casing="crystal"] .card-avatar-circle,
 .casing-selector-btn,
 #btnCasingSelector {
   border: none !important;
@@ -8246,9 +8246,9 @@ textarea,
    Variant 1: Machined Sanctuary Alcove (casing-alcove / data-casing="alcove")
    -------------------------------------------------------------------------- */
 #wardrobeGrid.casing-alcove .card-avatar-circle,
-#wardrobeGrid[data-casing="alcove"] .card-avatar-circle,
+:is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle,
 [data-theme] #wardrobeGrid.casing-alcove .card-avatar-circle,
-[data-theme] #wardrobeGrid[data-casing="alcove"] .card-avatar-circle {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle {
   width: 100%;
   height: 98px;
   border-radius: 16px;
@@ -8276,13 +8276,13 @@ textarea,
 }
 
 [data-theme="GOOGLE_DARK"] #wardrobeGrid.casing-alcove .card-avatar-circle,
-[data-theme="GOOGLE_DARK"] #wardrobeGrid[data-casing="alcove"] .card-avatar-circle,
+[data-theme="GOOGLE_DARK"] :is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle,
 [data-theme="NEON"] #wardrobeGrid.casing-alcove .card-avatar-circle,
-[data-theme="NEON"] #wardrobeGrid[data-casing="alcove"] .card-avatar-circle,
+[data-theme="NEON"] :is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle,
 [data-theme="CATPPUCCIN"] #wardrobeGrid.casing-alcove .card-avatar-circle,
-[data-theme="CATPPUCCIN"] #wardrobeGrid[data-casing="alcove"] .card-avatar-circle,
+[data-theme="CATPPUCCIN"] :is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle,
 [data-theme="DARK_GLASS"] #wardrobeGrid.casing-alcove .card-avatar-circle,
-[data-theme="DARK_GLASS"] #wardrobeGrid[data-casing="alcove"] .card-avatar-circle {
+[data-theme="DARK_GLASS"] :is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle {
   background:
     radial-gradient(
       circle at 50% 45%,
@@ -8303,9 +8303,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-alcove .card-avatar-circle::before,
-#wardrobeGrid[data-casing="alcove"] .card-avatar-circle::before,
+:is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle::before,
 [data-theme] #wardrobeGrid.casing-alcove .card-avatar-circle::before,
-[data-theme] #wardrobeGrid[data-casing="alcove"] .card-avatar-circle::before {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -8324,9 +8324,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-alcove .card-avatar-circle::after,
-#wardrobeGrid[data-casing="alcove"] .card-avatar-circle::after,
+:is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle::after,
 [data-theme] #wardrobeGrid.casing-alcove .card-avatar-circle::after,
-[data-theme] #wardrobeGrid[data-casing="alcove"] .card-avatar-circle::after {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-avatar-circle::after {
   content: "";
   position: absolute;
   left: 16%;
@@ -8348,16 +8348,16 @@ textarea,
 }
 
 #wardrobeGrid.casing-alcove .card-floor-shadow,
-#wardrobeGrid[data-casing="alcove"] .card-floor-shadow,
+:is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-floor-shadow,
 [data-theme] #wardrobeGrid.casing-alcove .card-floor-shadow,
-[data-theme] #wardrobeGrid[data-casing="alcove"] .card-floor-shadow {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .card-floor-shadow {
   bottom: 9px;
   width: 44px;
   height: 8px;
 }
 
 #wardrobeGrid.casing-alcove .pastel-shell-card:hover .card-avatar-circle,
-#wardrobeGrid[data-casing="alcove"] .pastel-shell-card:hover .card-avatar-circle {
+:is(#wardrobeGrid, #packGrid)[data-casing="alcove"] .pastel-shell-card:hover .card-avatar-circle {
   transform: scale(1.02);
   box-shadow:
     inset 0 3px 10px rgba(15, 23, 42, 0.14),
@@ -8369,9 +8369,9 @@ textarea,
    Variant 2: Refractive Liquid-Pearl Bubble (casing-bubble / data-casing="bubble")
    -------------------------------------------------------------------------- */
 #wardrobeGrid.casing-bubble .card-avatar-circle,
-#wardrobeGrid[data-casing="bubble"] .card-avatar-circle,
+:is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .card-avatar-circle,
 [data-theme] #wardrobeGrid.casing-bubble .card-avatar-circle,
-[data-theme] #wardrobeGrid[data-casing="bubble"] .card-avatar-circle {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .card-avatar-circle {
   width: 94px;
   height: 94px;
   border-radius: 50%;
@@ -8398,9 +8398,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-bubble .card-avatar-circle::before,
-#wardrobeGrid[data-casing="bubble"] .card-avatar-circle::before,
+:is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .card-avatar-circle::before,
 [data-theme] #wardrobeGrid.casing-bubble .card-avatar-circle::before,
-[data-theme] #wardrobeGrid[data-casing="bubble"] .card-avatar-circle::before {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .card-avatar-circle::before {
   content: "";
   position: absolute;
   inset: auto;
@@ -8419,9 +8419,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-bubble .card-avatar-circle::after,
-#wardrobeGrid[data-casing="bubble"] .card-avatar-circle::after,
+:is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .card-avatar-circle::after,
 [data-theme] #wardrobeGrid.casing-bubble .card-avatar-circle::after,
-[data-theme] #wardrobeGrid[data-casing="bubble"] .card-avatar-circle::after {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .card-avatar-circle::after {
   content: "";
   position: absolute;
   left: auto;
@@ -8443,9 +8443,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-bubble .card-floor-shadow,
-#wardrobeGrid[data-casing="bubble"] .card-floor-shadow,
+:is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .card-floor-shadow,
 [data-theme] #wardrobeGrid.casing-bubble .card-floor-shadow,
-[data-theme] #wardrobeGrid[data-casing="bubble"] .card-floor-shadow {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .card-floor-shadow {
   bottom: 12px;
   width: 36px;
   height: 8px;
@@ -8453,7 +8453,7 @@ textarea,
 }
 
 #wardrobeGrid.casing-bubble .pastel-shell-card:hover .card-avatar-circle,
-#wardrobeGrid[data-casing="bubble"] .pastel-shell-card:hover .card-avatar-circle {
+:is(#wardrobeGrid, #packGrid)[data-casing="bubble"] .pastel-shell-card:hover .card-avatar-circle {
   transform: translateY(-3px) scale(1.05);
   box-shadow:
     inset 0 2.5px 6px rgba(255, 255, 255, 0.44),
@@ -8467,9 +8467,9 @@ textarea,
    Variant 3: Quantum Levitation Monolith (casing-monolith / data-casing="monolith")
    -------------------------------------------------------------------------- */
 #wardrobeGrid.casing-monolith .card-avatar-circle,
-#wardrobeGrid[data-casing="monolith"] .card-avatar-circle,
+:is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-avatar-circle,
 [data-theme] #wardrobeGrid.casing-monolith .card-avatar-circle,
-[data-theme] #wardrobeGrid[data-casing="monolith"] .card-avatar-circle {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-avatar-circle {
   width: 96px;
   height: 96px;
   border-radius: 20px;
@@ -8496,9 +8496,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-monolith .card-avatar-circle::before,
-#wardrobeGrid[data-casing="monolith"] .card-avatar-circle::before,
+:is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-avatar-circle::before,
 [data-theme] #wardrobeGrid.casing-monolith .card-avatar-circle::before,
-[data-theme] #wardrobeGrid[data-casing="monolith"] .card-avatar-circle::before {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-avatar-circle::before {
   content: "";
   position: absolute;
   left: 14%;
@@ -8521,9 +8521,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-monolith .card-avatar-circle::after,
-#wardrobeGrid[data-casing="monolith"] .card-avatar-circle::after,
+:is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-avatar-circle::after,
 [data-theme] #wardrobeGrid.casing-monolith .card-avatar-circle::after,
-[data-theme] #wardrobeGrid[data-casing="monolith"] .card-avatar-circle::after {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-avatar-circle::after {
   content: "";
   position: absolute;
   top: 0;
@@ -8544,9 +8544,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-monolith .card-avatar-img,
-#wardrobeGrid[data-casing="monolith"] .card-avatar-img,
+:is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-avatar-img,
 [data-theme] #wardrobeGrid.casing-monolith .card-avatar-img,
-[data-theme] #wardrobeGrid[data-casing="monolith"] .card-avatar-img {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-avatar-img {
   animation: monolithBobbing 3.2s ease-in-out infinite;
 }
 
@@ -8574,9 +8574,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-monolith .card-floor-shadow,
-#wardrobeGrid[data-casing="monolith"] .card-floor-shadow,
+:is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-floor-shadow,
 [data-theme] #wardrobeGrid.casing-monolith .card-floor-shadow,
-[data-theme] #wardrobeGrid[data-casing="monolith"] .card-floor-shadow {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .card-floor-shadow {
   bottom: 8px;
   width: 48px;
   height: 10px;
@@ -8584,7 +8584,7 @@ textarea,
 }
 
 #wardrobeGrid.casing-monolith .pastel-shell-card:hover .card-avatar-circle,
-#wardrobeGrid[data-casing="monolith"] .pastel-shell-card:hover .card-avatar-circle {
+:is(#wardrobeGrid, #packGrid)[data-casing="monolith"] .pastel-shell-card:hover .card-avatar-circle {
   transform: translateY(-2px) scale(1.03);
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.35),
@@ -8596,9 +8596,9 @@ textarea,
    Variant 4: Cybernetic Holo-Chamber (casing-holo / data-casing="holo")
    -------------------------------------------------------------------------- */
 #wardrobeGrid.casing-holo .card-avatar-circle,
-#wardrobeGrid[data-casing="holo"] .card-avatar-circle,
+:is(#wardrobeGrid, #packGrid)[data-casing="holo"] .card-avatar-circle,
 [data-theme] #wardrobeGrid.casing-holo .card-avatar-circle,
-[data-theme] #wardrobeGrid[data-casing="holo"] .card-avatar-circle {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="holo"] .card-avatar-circle {
   width: 98px;
   height: 98px;
   border-radius: 22px;
@@ -8625,9 +8625,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-holo .card-avatar-circle::before,
-#wardrobeGrid[data-casing="holo"] .card-avatar-circle::before,
+:is(#wardrobeGrid, #packGrid)[data-casing="holo"] .card-avatar-circle::before,
 [data-theme] #wardrobeGrid.casing-holo .card-avatar-circle::before,
-[data-theme] #wardrobeGrid[data-casing="holo"] .card-avatar-circle::before {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="holo"] .card-avatar-circle::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -8648,9 +8648,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-holo .card-avatar-circle::after,
-#wardrobeGrid[data-casing="holo"] .card-avatar-circle::after,
+:is(#wardrobeGrid, #packGrid)[data-casing="holo"] .card-avatar-circle::after,
 [data-theme] #wardrobeGrid.casing-holo .card-avatar-circle::after,
-[data-theme] #wardrobeGrid[data-casing="holo"] .card-avatar-circle::after {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="holo"] .card-avatar-circle::after {
   content: "";
   position: absolute;
   left: 14%;
@@ -8689,9 +8689,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-holo .card-floor-shadow,
-#wardrobeGrid[data-casing="holo"] .card-floor-shadow,
+:is(#wardrobeGrid, #packGrid)[data-casing="holo"] .card-floor-shadow,
 [data-theme] #wardrobeGrid.casing-holo .card-floor-shadow,
-[data-theme] #wardrobeGrid[data-casing="holo"] .card-floor-shadow {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="holo"] .card-floor-shadow {
   bottom: 8px;
   width: 46px;
   height: 8px;
@@ -8699,7 +8699,7 @@ textarea,
 }
 
 #wardrobeGrid.casing-holo .pastel-shell-card:hover .card-avatar-circle,
-#wardrobeGrid[data-casing="holo"] .pastel-shell-card:hover .card-avatar-circle {
+:is(#wardrobeGrid, #packGrid)[data-casing="holo"] .pastel-shell-card:hover .card-avatar-circle {
   transform: translateY(-2px) scale(1.03);
   box-shadow:
     inset 0 1px 3px rgba(255, 255, 255, 0.35),
@@ -8712,9 +8712,9 @@ textarea,
    Variant 5: Biomorphic Crystal Prism (casing-crystal / data-casing="crystal")
    -------------------------------------------------------------------------- */
 #wardrobeGrid.casing-crystal .card-avatar-circle,
-#wardrobeGrid[data-casing="crystal"] .card-avatar-circle,
+:is(#wardrobeGrid, #packGrid)[data-casing="crystal"] .card-avatar-circle,
 [data-theme] #wardrobeGrid.casing-crystal .card-avatar-circle,
-[data-theme] #wardrobeGrid[data-casing="crystal"] .card-avatar-circle {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="crystal"] .card-avatar-circle {
   width: 96px;
   height: 96px;
   border-radius: 28px 12px 28px 12px;
@@ -8735,9 +8735,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-crystal .card-avatar-circle::before,
-#wardrobeGrid[data-casing="crystal"] .card-avatar-circle::before,
+:is(#wardrobeGrid, #packGrid)[data-casing="crystal"] .card-avatar-circle::before,
 [data-theme] #wardrobeGrid.casing-crystal .card-avatar-circle::before,
-[data-theme] #wardrobeGrid[data-casing="crystal"] .card-avatar-circle::before {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="crystal"] .card-avatar-circle::before {
   content: "";
   position: absolute;
   inset: -10%;
@@ -8758,9 +8758,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-crystal .card-avatar-circle::after,
-#wardrobeGrid[data-casing="crystal"] .card-avatar-circle::after,
+:is(#wardrobeGrid, #packGrid)[data-casing="crystal"] .card-avatar-circle::after,
 [data-theme] #wardrobeGrid.casing-crystal .card-avatar-circle::after,
-[data-theme] #wardrobeGrid[data-casing="crystal"] .card-avatar-circle::after {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="crystal"] .card-avatar-circle::after {
   content: "";
   position: absolute;
   top: 7px;
@@ -8796,9 +8796,9 @@ textarea,
 }
 
 #wardrobeGrid.casing-crystal .card-floor-shadow,
-#wardrobeGrid[data-casing="crystal"] .card-floor-shadow,
+:is(#wardrobeGrid, #packGrid)[data-casing="crystal"] .card-floor-shadow,
 [data-theme] #wardrobeGrid.casing-crystal .card-floor-shadow,
-[data-theme] #wardrobeGrid[data-casing="crystal"] .card-floor-shadow {
+[data-theme] :is(#wardrobeGrid, #packGrid)[data-casing="crystal"] .card-floor-shadow {
   bottom: 10px;
   width: 38px;
   height: 8px;
@@ -8806,7 +8806,7 @@ textarea,
 }
 
 #wardrobeGrid.casing-crystal .pastel-shell-card:hover .card-avatar-circle,
-#wardrobeGrid[data-casing="crystal"] .pastel-shell-card:hover .card-avatar-circle {
+:is(#wardrobeGrid, #packGrid)[data-casing="crystal"] .pastel-shell-card:hover .card-avatar-circle {
   transform: translateY(-2px) scale(1.04);
   box-shadow:
     inset 0 3px 8px rgba(255, 255, 255, 0.55),
@@ -9766,7 +9766,7 @@ body.platform-mac .window-resize-handle {
 }
 
 /* Single Unified Shell Store Surface ("Choose your shell(s)") */
-#wardrobeUnifiedSheet.wardrobe-unified-sheet {
+:is(#wardrobeUnifiedSheet, #packSheet).wardrobe-unified-sheet {
   border-radius: 16px;
   background: var(--bg-card);
   backdrop-filter: var(--glass-blur);
@@ -9778,7 +9778,7 @@ body.platform-mac .window-resize-handle {
 }
 
 /* Flush integrated toolbar strip inside the unified sheet */
-#wardrobeUnifiedSheet .wardrobe-controls.single-line-toolbar {
+:is(#wardrobeUnifiedSheet, #packSheet) .wardrobe-controls.single-line-toolbar {
   margin-bottom: 0 !important;
   border-radius: 0 !important;
   padding: 11px 14px !important;
@@ -9788,24 +9788,24 @@ body.platform-mac .window-resize-handle {
   box-shadow: none !important;
 }
 
-#wardrobeUnifiedSheet .wardrobe-controls.single-line-toolbar::before {
+:is(#wardrobeUnifiedSheet, #packSheet) .wardrobe-controls.single-line-toolbar::before {
   content: none !important;
   display: none !important;
 }
 
 /* Seamless unified Shell Store gallery grid */
-#wardrobeUnifiedSheet #wardrobeGrid.wardrobe-grid {
+:is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid).wardrobe-grid {
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 6px;
   padding: 12px 14px 16px;
 }
 
 /* Flat seamless shell slots inside the single unified surface */
-#wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card,
-[data-theme="GOOGLE_DARK"] #wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card,
-[data-theme="DARK_GLASS"] #wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card,
-[data-theme="NEON"] #wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card,
-[data-theme="CATPPUCCIN"] #wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card {
+:is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card,
+[data-theme="GOOGLE_DARK"] :is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card,
+[data-theme="DARK_GLASS"] :is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card,
+[data-theme="NEON"] :is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card,
+[data-theme="CATPPUCCIN"] :is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card {
   height: 192px;
   padding: 11px 11px 10px;
   border-radius: 12px;
@@ -9816,33 +9816,33 @@ body.platform-mac .window-resize-handle {
   transition: background 0.16s ease, box-shadow 0.16s ease;
 }
 
-#wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card::before {
+:is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card::before {
   content: none !important;
   display: none !important;
 }
 
-#wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card:hover {
+:is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover {
   transform: none !important;
   background: rgba(15, 23, 42, 0.042) !important;
   box-shadow: none !important;
 }
 
-[data-theme="GOOGLE_DARK"] #wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card:hover,
-[data-theme="DARK_GLASS"] #wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card:hover,
-[data-theme="NEON"] #wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card:hover,
-[data-theme="CATPPUCCIN"] #wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card:hover {
+[data-theme="GOOGLE_DARK"] :is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover,
+[data-theme="DARK_GLASS"] :is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover,
+[data-theme="NEON"] :is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover,
+[data-theme="CATPPUCCIN"] :is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .pastel-shell-card:hover {
   transform: none !important;
   background: rgba(255, 255, 255, 0.055) !important;
   box-shadow: none !important;
 }
 
-#wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card.active-card,
-#wardrobeUnifiedSheet #wardrobeGrid .pastel-shell-card.active-card:hover {
+:is(#wardrobeUnifiedSheet, #packSheet) #wardrobeGrid .pastel-shell-card.active-card,
+:is(#wardrobeUnifiedSheet, #packSheet) #wardrobeGrid .pastel-shell-card.active-card:hover {
   transform: none !important;
   background: var(--menu-selected) !important;
   box-shadow: var(--shadow-paper-1) !important;
 }
 
-#wardrobeUnifiedSheet #wardrobeGrid .card-avatar-circle {
+:is(#wardrobeUnifiedSheet, #packSheet) :is(#wardrobeGrid, #packGrid) .card-avatar-circle {
   border-radius: 12px;
 }

@@ -3,14 +3,15 @@ package com.ghostnshell.mobile
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** The visual default is 60% of the previous 36 dp. The touch target and scale for saved sizes stay fixed. */
+/** 87 px on the 420 dpi reference phone. Scale with display density and preserve saved sizes. */
 internal object ShellSizing {
     const val REFERENCE = .50f
-    const val DEFAULT = .18f
+    const val TINY = .18f
     const val TOUCH_DP = 48
     const val CELL_DP = 120
 
-    val presets = listOf(DEFAULT, .30f, REFERENCE, .725f)
+    const val DEFAULT = 87f / (CELL_DP * (420f / 160f))
+    val presets = listOf(TINY, DEFAULT, REFERENCE, .725f)
     fun percent(scale: Float) = "${(scale / REFERENCE * 100).roundToInt()}%"
     fun dp(scale: Float) = (scale * CELL_DP).roundToInt()
     fun nextIndex(scale: Float): Int {

@@ -15,7 +15,7 @@ class Encounters {
 
   static free(c, manual = false) {
     const p = c?.physics;
-    return p && !c._pairSession && !c._scene && !c._typing && !c._hiddenForCoupleVignette &&
+    return p && !p.behaviorReserved && !c.evolution && !c._pairSession && !c._scene && !c._typing && !c._hiddenForCoupleVignette &&
       !p.isDragging && !p.isSnoozed && !p.isDeploymentDrop && !p.stackCarrier &&
       !p.qaHoldMode && !p.surfaceRoute && !p.frontFlight && !p.neighborArc &&
       !p._raceSpeedOverride && (manual

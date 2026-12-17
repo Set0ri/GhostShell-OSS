@@ -6,7 +6,7 @@ const {parseArgs} = require('node:util');
 const {spawn} = require('node:child_process');
 const loom = require('./shell_loom');
 
-const help = `ShellLoom HD for GhostShell desktop
+const help = `ShellLoom for GhostShell desktop
 
   node desktop_electron/shell.js plan
   node desktop_electron/shell.js create "Shell name" --from <art-folder> [--deploy]

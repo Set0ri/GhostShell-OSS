@@ -91,7 +91,16 @@ function readPackMotion(dir, manifest, clips) {
   for (const age of Object.keys(forms)) {
     if (!forms[age]['idle.gif']) delete forms[age];
   }
-  return { poses, durations, cuts, bridges, ...(Object.keys(alternates).length ? { alternates } : {}),
+  const sequences = {};
+  // Packs can extend reviewed floor sequences using roles. Never evaluate pack code.
+  for (const family of ['habit','rest','explore']) {
+    const list = spec.sequences?.[family];
+    if (!Array.isArray(list)) continue;
+    const valid = list.slice(0,32).filter(seq => Array.isArray(seq) && seq.length && seq.length <= 6 &&
+      seq.every(role => pose(role) && !['climb','pull_up','ledge_dangle'].includes(role)));
+    if (valid.length) sequences[family] = valid;
+  }
+  return { poses, durations, cuts, bridges, ...(Object.keys(sequences).length ? { sequences } : {}), ...(Object.keys(alternates).length ? { alternates } : {}),
     ...(Object.keys(forms).length ? { forms } : {}), floatOnFall: spec.floatOnFall === true && !!clips.balloon };
 }
 

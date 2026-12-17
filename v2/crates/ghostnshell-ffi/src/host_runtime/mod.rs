@@ -553,6 +553,7 @@ pub fn dispatch_rpc(raw: &str, runtime: &Arc<Mutex<HostRuntime>>) -> Option<Stri
         "talk_bar.send" | "ai.chat" | "ai.vision_ooda" => {
             dispatch_chat_or_vision_unlocked(id, method, &params, runtime)
         }
+        "ai.body_observation" => rpc_ai_budget::body_observation(id, &params, runtime),
         "budget.execute_query" => dispatch_budget_query_unlocked(id, &params, runtime),
         "budget.query_provider_usage" | "ai.sync_provider_usage" => {
             dispatch_provider_usage_unlocked(id, &params, runtime)

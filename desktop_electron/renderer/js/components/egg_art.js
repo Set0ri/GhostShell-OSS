@@ -1,7 +1,7 @@
 // The card, island and tutorial share the same painted shells and reflected light.
 // Coordinates are relative to the hatch canvas pivot (128, 141).
 const EggArt = (() => {
-  const url = key => `assets/shelldex/hatch/${key}.png`;
+  const url = key => `assets/shelldex/hatch/${key}.webp`;
   // Each line follows a join in the shell. Paths use the same coordinates
   // as the shards, so the reflection stays aligned from card to canvas.
   const inlays = {

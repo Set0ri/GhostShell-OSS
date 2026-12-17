@@ -29,9 +29,6 @@ function findBrowserExe() {
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
     process.env.CHROME_EXE,
-    '/usr/bin/google-chrome',
-    '/usr/bin/google-chrome-stable',
-    '/usr/bin/chromium',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -212,9 +209,9 @@ async function main() {
     });
     assert.strictEqual(bootAudit.setoriDomCount, 0, `Found Setori DOM nodes: ${JSON.stringify(bootAudit)}`);
     assert.strictEqual(bootAudit.setoriScriptCount, 0, 'Found Setori scripts loaded');
-    assert.deepStrictEqual(bootAudit.railLabels, ['Deploy', 'Shelldex', 'Chat', 'Profile', 'Settings', 'Labs']);
+    assert.deepStrictEqual(bootAudit.railLabels, ['Deploy', 'Shelldex', 'Shell Atelier', 'Chat', 'Profile', 'Settings', 'Labs']);
     assert.ok(bootAudit.hasShelldexBtn && bootAudit.hasWardrobeBtn, 'Shelldex entry buttons missing');
-    console.log('[PASS] Zero Setori DOM/scripts & 6-item Left Rail verified:', JSON.stringify(bootAudit.railLabels));
+    console.log('[PASS] Zero Setori DOM/scripts & Shell Atelier rail entry verified:', JSON.stringify(bootAudit.railLabels));
 
     // A new selection or manual action should take over immediately.
     const selection = await evalJs(async () => {
@@ -248,7 +245,7 @@ async function main() {
       const open = document.getElementById('dexDetails').open;
       const coreNum = grid.querySelector('[data-dex-shell="ghostshell_shimeji"] .dex-card-num').textContent;
       const prints = Array.from(grid.querySelectorAll('[data-dex-shell] .dex-print'));
-      const art = ['antigravity', 'ignis', 'vesper', 'kaori', 'ghostshell_ghost'].map(id =>
+      const art = ['antigravity', 'ignis', 'antigravity_witch_24fps', 'ghostshell_ghost'].map(id =>
         grid.querySelector('[data-dex-shell="' + id + '_shimeji"] .dex-print').dataset.art);
       const leaders = prints.slice(0, 2).map(print => print.closest('[data-dex-shell]').dataset.dexShell);
       const urls = new Set(prints.map(print => getComputedStyle(print.querySelector('.dex-sky')).backgroundImage));
@@ -257,14 +254,18 @@ async function main() {
         image.src = src.slice(5, -2);
         await image.decode();
       }));
-      return { cardCount: cards.length, hasEggBanner: Boolean(eggCard), fullWidth, open, coreNum, art, leaders };
+      const groups = window.ghostShellApp.shelldex._styleGroups;
+      return { cardCount: cards.length, familyCount: groups.length,
+        editionCount: new Set(groups.flatMap(g => g.members.map(m => m.id))).size,
+        hasEggBanner: Boolean(eggCard), fullWidth, open, coreNum, art, leaders };
     });
-    assert.strictEqual(dexState.cardCount, 14, '13 active core shells plus the egg');
+    assert.strictEqual(dexState.editionCount, 11, '11 active core editions remain accessible');
+    assert.strictEqual(dexState.cardCount, dexState.familyCount + 1, 'one card per family plus the egg');
     assert.ok(dexState.hasEggBanner, 'Expected #000 Mystery Egg onboarding entry in Dex');
     assert.strictEqual(dexState.coreNum, '#001', 'Featured prints preserve catalog numbers');
     assert.deepStrictEqual(dexState.leaders, ['ghostshell_shimeji', 'ghostshell_ghost_shimeji'],
       'without Oden and Milk the two featured built-ins lead the collection');
-    assert.deepStrictEqual(dexState.art, ['tide', 'fire', 'lunar', 'ink', 'void']);
+    assert.deepStrictEqual(dexState.art, ['tide', 'fire', 'antigravity_witch_24fps', 'void']);
     assert.ok(dexState.fullWidth && !dexState.open, 'The grid gets the full width on entry');
     await snap('01_shelldex_dex.png');
 
@@ -385,7 +386,7 @@ async function main() {
       for (const choice of document.querySelectorAll('[data-place-egg]')) {
         const img = choice.querySelector('img');
         await img.decode();
-        if (!img.currentSrc.endsWith('/' + choice.dataset.stone + '.png')) throw Error('Mismatched egg art');
+        if (!img.currentSrc.endsWith('/' + choice.dataset.stone + '.webp')) throw Error('Mismatched egg art');
         // The broad reflection must use the same silhouette as the painted egg.
         const sheen = choice.querySelector('.egg-sheen');
         if (!sheen || !getComputedStyle(sheen).maskImage.includes(img.currentSrc)) {

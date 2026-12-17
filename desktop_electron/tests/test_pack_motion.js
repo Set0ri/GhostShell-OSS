@@ -7,6 +7,7 @@ const path = require('node:path');
 const { readPackClips, readPackMotion } = require('../pack_clips.js');
 const { resolvePackClip, getPackActionNames } = require('../renderer/js/data.js');
 const { ShimejiPhysicsEngine } = require('../renderer/js/physics/shimeji_engine.js');
+const { CompanionInstance } = require('../renderer/js/overlay_app.js');
 
 const sprites = {};
 for (const id of 'idle walk run jump jump_front balloon fall fall_front dragged landing landing_front snack cheer wave'.split(' ')) {
@@ -68,6 +69,77 @@ function engine(config = motion) {
   return p;
 }
 const active = p => resolvePackClip(p.shell, p.state, p);
+
+// A fresh deployment and a live size change must use the same per-shell scale.
+// Compare equal travel distances so a larger hit box cannot fake a faster fall.
+for (const hz of [24, 60, 120]) {
+  const shell = {
+    id: 'drop_test_shimeji', assetDir: 'drop_test', isModularPack: true,
+    capabilities: { clips: { ...clips, thrown: 'fall_front.gif' }, motion }
+  };
+  const actor = new CompanionInstance(shell, null, {
+    scale: 2.07, useExternalHeartbeat: true, isDeploymentDrop: true, initialState: 'fall', y: -80
+  });
+  const p = actor.physics;
+  const land = () => {
+    let ticks = 0;
+    while (p.y < p.floorY && ticks < 5 * hz) {
+      p.tick(1 / hz);
+      ticks++;
+    }
+    assert.equal(p.y, p.floorY);
+    assert.equal(p.isDeploymentDrop, false);
+    return ticks / hz;
+  };
+  p.start();
+  assert(land() < 1.5, 'large shell uses its saved size on entry');
+  for (const scale of [.25, .5, 1, 2.07, 2.5, .5]) {
+    actor.applyScale(scale);
+    const y = p.floorY - 600 + p.height / 2;
+    p.startDrag(450, y);
+    p.dragTo(450, y);
+    p.endDrag();
+    const seconds = land();
+    const expected = 600 / (180 * Math.max(1, scale / .5));
+    assert(Math.abs(seconds - expected) < 2 / hz, 'drop time at ' + scale + ' and ' + hz + ' Hz');
+    assert.equal(p.vy, 0, 'resizing must not turn a soft landing into a bounce');
+  }
+  p.stop();
+}
+
+// Stormglass maps user interaction aliases to timed clips. Those aliases must
+// never enter a stationary pose, even while the pointer is still over her.
+for (const hz of [24, 60, 120]) {
+  const p = engine({ ...motion, poses: {}, durations: {
+    'dragged.gif': 1500, 'fall_front.gif': 500, 'descend.gif': 3000
+  } });
+  p.shell.capabilities.clips = { ...clips, pinched: 'dragged.gif', thrown: 'fall_front.gif', descend: 'descend.gif' };
+  for (const held of [false, true]) {
+    p.startDrag(300, 300);
+    p.dragTo(300, 170);
+    assert.equal(active(p), 'dragged.gif');
+    const now = performance.now() - (held ? 200 : 0);
+    p.dragHistory = [{ x: 300, y: held ? 300 : 130, t: now - 45 }, { x: 300, y: 170, t: now }];
+    const y = p.y;
+    p.endDrag();
+    p.setAttentiveHold(true);
+    assert.equal(p.state, 'fall');
+    assert.equal(p.customActionHoldRemainingMs, 0);
+    assert.equal(active(p), 'fall_front.gif');
+    p.tick(1 / hz);
+    assert(p.y > y, 'gravity starts on the first tick at ' + hz + ' Hz');
+    p.setAttentiveHold(false);
+  }
+  p.triggerAction('pin');
+  const pinned = p.y;
+  p.tick(1 / hz);
+  assert.equal(p.y, pinned);
+  p.triggerAction('pin');
+  p.tick(1 / hz);
+  assert(p.y > pinned, 'unpin in midair resumes the fall');
+  p.triggerAction('float_down');
+  assert.equal(active(p), 'descend.gif');
+}
 const legacy = engine(null);
 assert.equal(legacy.floatOnFall, false);
 assert.equal(active(legacy), 'idle.gif');

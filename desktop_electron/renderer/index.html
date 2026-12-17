@@ -11,9 +11,11 @@
   <link rel="stylesheet" href="css/shelldex-depth.css">
   <link rel="stylesheet" href="css/shelldex-hatch.css">
   <link rel="stylesheet" href="css/workspace.css">
+  <link rel="stylesheet" href="../../shared/desktop/shell_variants.css">
   <link rel="stylesheet" href="css/swarm.css">
   <link rel="stylesheet" href="css/panels.css">
   <link rel="stylesheet" href="css/create-shell.css">
+  <link rel="stylesheet" href="css/loom-desk.css">
   <link rel="stylesheet" href="css/chat.css">
   <script defer src="../../v2/apps/shell_ui_rig/public/js/icon_motion.js"></script>
   <link rel="stylesheet" href="css/growth.css">
@@ -55,6 +57,10 @@
           <div class="shelldex-container" id="shelldexContainer"></div>
         </section>
 
+        <section class="tab-pane" id="tab-studio" style="height:100%!important">
+          <iframe title="Shell Atelier" id="studioFrame" style="width:100%;height:100%;border:0;border-radius:18px"></iframe>
+        </section>
+
         <!-- Chat Workspace -->
         <section class="tab-pane" id="tab-chat">
           <div class="chat-container" id="chatContainer"></div>
@@ -92,7 +98,9 @@
   <script src="js/shell_inventory.js"></script>
   <script src="js/shell_sizes.js"></script>
   <script src="js/shell_library.js"></script>
+  <script src="js/shell_editions.js"></script>
   <script src="js/shell_roster.js"></script>
+  <script src="../../shared/desktop/shell_variants.js"></script>
   <script src="js/shell_growth.js"></script>
   <script src="js/growth_effects.js"></script>
   <script src="js/growth_ui.js"></script>
@@ -127,6 +135,9 @@
   <script src="js/components/profile.js"></script>
   <script src="js/components/panel_controls.js"></script>
   <script src="js/shell_loom_plan.js"></script>
+  <script src="js/shell_loom_catalog.js"></script>
+  <script src="js/shell_loom_studio.js"></script>
+  <script src="js/components/loom_desk.js"></script>
   <script src="js/components/create_shell.js"></script>
   <script src="js/components/labs.js"></script>
   <script src="js/components/settings.js"></script>
@@ -137,6 +148,7 @@
   <script src="js/components/window_resizer.js"></script>
   <script src="js/components/shelldex_prints.js"></script>
   <script src="js/components/shelldex_hatch.js"></script>
+  <script src="js/components/pack_collection.js"></script>
   <script src="js/components/shelldex.js"></script>
   <script src="js/app.js"></script>
 </body>

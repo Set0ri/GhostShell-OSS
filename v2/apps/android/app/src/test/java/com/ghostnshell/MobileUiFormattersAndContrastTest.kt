@@ -15,6 +15,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MobileUiFormattersAndContrastTest {
+    @Test
+    fun testReleaseNamesAndTokoEditorRoundTrip() {
+        for ((id, name) in mapOf(
+            "aria" to "Toko", "toko" to "Toko", "aria_reef_3x" to "Toko",
+            "ghostshell" to "GhostShell", "ghostshell_ghost" to "Ghost",
+            "viper" to "Hina", "viper_lantern_3x" to "Hina",
+            "nightlight_pastoral_hd" to "Oden", "ruby_pastoral_hd" to "Eris",
+        )) {
+            val display = MobileUiFormatters.formatShellDisplay(id, "Legacy name", "Companion", 0L)
+            assertEquals(id, display.id)
+            assertEquals(name, display.cleanTitle)
+        }
+        assertEquals("toko", MobileUiFormatters.editableShellId("aria"))
+        assertEquals("aria", ShellCatalogData.canonicalizeShellId(MobileUiFormatters.editableShellId("aria")))
+        assertEquals("my_aria", MobileUiFormatters.editableShellId("my_aria"))
+    }
+
 
     @Test
     fun testAllCanonical50ShellsFormatCleanly() {

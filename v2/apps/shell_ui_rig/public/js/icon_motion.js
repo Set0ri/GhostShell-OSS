@@ -23,7 +23,7 @@
 
   // The three icon libraries use different names for the same actions.
   const aliases = {
-    trayTalk: 'chat', trayVision: 'eye', vision: 'eye', trayControls: 'settings',
+    shells: 'logo', trayTalk: 'chat', trayVision: 'eye', vision: 'eye', trayControls: 'settings',
     traySparkles: 'signature', trayTreat: 'treat', trayCenter: 'center', trayPlay: 'play',
     trayPin: 'pin', trayScale: 'size', scale: 'size', trayClimb: 'climb', trayMoon: 'snooze',
     trayGauge: 'gauge', trayBolt: 'zap', traySun: 'light', trayTheme: 'theme',
@@ -565,7 +565,12 @@
           trace('M19 2V8h3M5 22v-6H2', 165);
           break;
         case 'shelldex':
-          pose(art, [still, zoom(.6, 1), zoom(1.06, 1), still], 550);
+          if (parts.length === 2) {
+            pose(parts[0], [still, turn(-9), turn(1), still], 550, '12px 18px');
+            pose(parts[1], [still, turn(6), turn(-1), still], 550, '14px 14px');
+          } else {
+            pose(art, [still, zoom(.6, 1), zoom(1.06, 1), still], 550);
+          }
           glint(17, 6, 175);
           break;
         case 'globe':

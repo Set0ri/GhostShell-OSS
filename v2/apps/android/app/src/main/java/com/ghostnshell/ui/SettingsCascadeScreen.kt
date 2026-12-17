@@ -71,6 +71,7 @@ fun SettingsCascadeScreen(
     engineHandle: Long,
     activeThemeName: String = GhostThemeSpec.GoogleLight.name,
     onThemeChanged: (String) -> Unit = {},
+    onOpenVision: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val spriteRenderer = remember(context) { SpriteAssetRenderer(context) }
@@ -90,6 +91,10 @@ fun SettingsCascadeScreen(
     var perShellSize by remember { mutableFloatStateOf(ShellSizing.DEFAULT) }
     var hoverModalEnabled by remember { mutableStateOf(true) }
     var doNotDisturb by remember { mutableStateOf(false) }
+    val moments = remember(context) { com.ghostnshell.overlay.FirstWeek.preferences(context) }
+    var exploration by remember { mutableStateOf(moments.getString("exploration", "Balanced") ?: "Balanced") }
+    var encounters by remember { mutableStateOf(moments.getString("encounters", "Natural") ?: "Natural") }
+    var momentsOn by remember { mutableStateOf(moments.getBoolean("enabled", true)) }
     var hasPerShellSizeOverride by remember { mutableStateOf(false) }
     var perShellLightingOn by remember { mutableStateOf(true) }
     var paceMul by remember { mutableFloatStateOf(1.0f) }
@@ -403,6 +408,18 @@ fun SettingsCascadeScreen(
                             NativeEngine.executeRpcMap(engineHandle, "settings.update_cascade", mapOf("do_not_disturb" to next))
                         },
                     )
+                }
+
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text("First week together", color = theme.textPrimary, fontSize = 13.5.sp)
+                        Text("Short greetings and playful moments while deployed.",
+                            color = theme.textMuted, fontSize = 11.5.sp)
+                    }
+                    GlassToggleSwitch(checked = momentsOn, onCheckedChange = { enabled ->
+                        momentsOn = enabled
+                        moments.edit().putBoolean("enabled", enabled).apply()
+                    })
                 }
 
                 GlassSlider(
@@ -725,13 +742,13 @@ fun SettingsCascadeScreen(
                             "pip" to "Pip",
                         ),
                         selectedKey = normTarget,
-                        onSelect = { targetShellId = it },
+                        onSelect = { targetShellId = MobileUiFormatters.editableShellId(it) },
                         compact = true,
                     )
                     GlassTextField(
                         value = targetShellId,
                         onValueChange = { targetShellId = it },
-                        labelText = "Custom Companion ID (e.g. ghostshell, vesper, aria, kaori)",
+                        labelText = "Custom Companion ID (e.g. ghostshell, vesper, toko, kaori)",
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -835,6 +852,20 @@ fun SettingsCascadeScreen(
                     compact = true,
                 )
 
+                if (selectedTier == "system") {
+                    Text("Screen exploration", color = theme.textPrimary, fontSize = 13.sp)
+                    GlassFlowPillGroup(options = listOf("Edges", "Balanced", "Adventurous").map { it to it },
+                        selectedKey = exploration, compact = true, onSelect = {
+                            exploration = it
+                            moments.edit().putString("exploration", it).apply()
+                        })
+                    Text("Encounters", color = theme.textPrimary, fontSize = 13.sp)
+                    GlassFlowPillGroup(options = listOf("Off", "Natural", "Frequent").map { it to it },
+                        selectedKey = encounters, compact = true, onSelect = {
+                            encounters = it
+                            moments.edit().putString("encounters", it).apply()
+                        })
+                }
                 Text(text = "Movement · $activePhysMode", color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 GlassFlowPillGroup(
                     options = listOf("Default", "Idle", "Zen", "Chill", "Balanced", "Active", "Emotional", "Random").map { it to it },
@@ -1091,6 +1122,10 @@ fun SettingsCascadeScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
 
+                if (onOpenVision != null) GlassPillButton(
+                    text = if (com.ghostnshell.sensory.ScreenShare.owner != null) "Stop sharing" else "Vision",
+                    onClick = onOpenVision,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

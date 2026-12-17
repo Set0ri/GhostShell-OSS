@@ -4,6 +4,7 @@
   "description": "GhostShell Digitally Embodied AI Companion & Multi-Shell Swarm Desktop Interface",
   "main": "main.js",
   "scripts": {
+    "prepare": "node scripts/build_mascot_vectors.cjs",
     "start": "electron .",
     "shell": "node shell.js",
     "test": "node tests/run_all.js",
@@ -25,6 +26,7 @@
     "electron": "35.7.5"
   },
   "dependencies": {
+    "gifenc": "1.0.3",
     "sharp": "0.34.5"
   },
   "allowScripts": {

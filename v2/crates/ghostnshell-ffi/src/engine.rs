@@ -2326,7 +2326,11 @@ impl SharedGhostEngine {
         }
 
         // 6b. Cadence-governed solo character ambient thoughts (1.0 Shimeji personality parity)
-        if self.elapsed_seconds >= 12.0 && !self.companion_shell_ids.is_empty() {
+        // Android supplies its own opt-out, context-aware greetings in the overlay.
+        if !cfg!(target_os = "android")
+            && self.elapsed_seconds >= 12.0
+            && !self.companion_shell_ids.is_empty()
+        {
             let tick_bucket = (self.elapsed_seconds * 4.0) as u32;
             let main_cid = self.companions.first().map(|c| c.companion_id);
             let mut solo_lines_to_emit: Vec<(u32, String, f32)> = Vec::new();
@@ -3115,11 +3119,15 @@ impl SharedGhostEngine {
                         }
                     }
                 }
-                format!(
-                    "Companion Tower! {} stacked {} high on the taskbar!",
-                    names.join(", "),
-                    participant_ids.len()
-                )
+                if cfg!(target_os = "android") {
+                    format!("{} high! Nobody sneeze.", participant_ids.len())
+                } else {
+                    format!(
+                        "Companion Tower! {} stacked {} high on the taskbar!",
+                        names.join(", "),
+                        participant_ids.len()
+                    )
+                }
             }
             GenericGroupBehavior::SprintRace => {
                 // A race uses its own course. Foraging stops when there are no
@@ -3170,10 +3178,14 @@ impl SharedGhostEngine {
                     }
                 });
                 self.start_relay(ordered, mid_x, dir);
-                format!(
-                    "Leapfrog! {} are vaulting across the taskbar!",
-                    names.join(" & ")
-                )
+                if cfg!(target_os = "android") {
+                    "Leapfrog! My turn next.".to_string()
+                } else {
+                    format!(
+                        "Leapfrog! {} are vaulting across the taskbar!",
+                        names.join(" & ")
+                    )
+                }
             }
         };
 

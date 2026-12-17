@@ -14,7 +14,12 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -36,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
 import kotlin.math.abs
 
 /** A relative pose avoids a permanent tilt from the angle the phone is held at.
@@ -91,7 +97,7 @@ private fun deviceTilt(sensor: Sensor?, enabled: Boolean): State<Offset> {
     return offset
 }
 
-internal typealias PrintContent = @Composable (Int, Modifier, Boolean, State<Offset>) -> Unit
+internal typealias PrintContent = @Composable (Int, Modifier, Boolean, State<Offset>, Boolean) -> Unit
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -127,7 +133,9 @@ private fun PrintPager(
                 rotationY = 7f * drift + pose.value.x * 10f
                 rotationX = -pose.value.y * 8f
                 cameraDistance = 20f * density
-            }.clip(androidx.compose.foundation.shape.RoundedCornerShape(percent = 6))
+            }.then(if (expanded) Modifier.shadow(8.dp, RoundedCornerShape(percent = 6), clip = false,
+                ambientColor = Color(0x50101A2C), spotColor = Color(0x60101A2C)) else Modifier)
+                .clip(RoundedCornerShape(percent = 6))
                 .pointerInput(ids[index]) {
                     fun position(point: Offset) = Offset(
                         (2f * point.x / size.width - 1f).coerceIn(-1f, 1f),
@@ -141,26 +149,72 @@ private fun PrintPager(
                     flipped -> "Show front"
                     else -> "Flip card"
                 }) { onTap(index) }
-            print(index, card, focused && flipped, pose)
+            val back = focused && flipped
+            if (expanded) {
+                Box(card) {
+                    print(index, Modifier.fillMaxWidth(), back, pose, true)
+                    // The pager also composes adjacent cards. Only the visible
+                    // card owns the flip control and its accessibility action.
+                    if (focused) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(48.dp)
+                        .clip(CircleShape).clickable(role = Role.Button) { onTap(index) }
+                        .padding(6.dp).background(Color(0x99101526), CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Flip, if (back) "Show front" else "Flip card",
+                            Modifier.size(20.dp), tint = Color.White)
+                    }
+                }
+            } else print(index, card, back, pose, false)
         }
     }
+}
+
+/** The inline deck owns scrolling. Its pedestal reads the same fractional page at draw time.
+ * Keep this outside both lazy cells so either can be scrolled off screen independently. */
+@Stable
+internal class ShellCarousel(val ids: List<String>, initial: String) {
+    val pager = PagerState(ids.indexOf(initial).coerceAtLeast(0)) { ids.size }
+    var attached by mutableStateOf(false)
+    val current: String? get() = ids.getOrNull(pager.currentPage)
+
+    fun select(id: String) {
+        val page = ids.indexOf(id)
+        if (page >= 0 && (page != pager.currentPage || pager.currentPageOffsetFraction != 0f)) {
+            pager.requestScrollToPage(page)
+        }
+    }
+}
+
+@Composable
+internal fun rememberShellCarousel(
+    ids: List<String>, selected: String, onSettled: (String) -> Unit,
+): ShellCarousel {
+    // A search or a sort can change every index. Restore by identity, never by old page number.
+    val carousel = remember(ids) { ShellCarousel(ids, selected) }
+    val latestSettled by rememberUpdatedState(onSettled)
+    LaunchedEffect(carousel, selected) { carousel.select(selected) }
+    LaunchedEffect(carousel) {
+        // Initial layout (including a filtered result) is not a user selection.
+        snapshotFlow { carousel.pager.settledPage }.drop(1).collect { page ->
+            ids.getOrNull(page)?.let(latestSettled)
+        }
+    }
+    return carousel
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SingleCardDeck(
-    ids: List<String>, selected: String, ink: Color, onSelect: (String) -> Unit,
-    onOpen: (String) -> Unit, print: PrintContent,
+    carousel: ShellCarousel, ink: Color, onOpen: (String) -> Unit, print: PrintContent,
 ) {
+    val ids = carousel.ids
     if (ids.isEmpty()) return
-    val pager = rememberPagerState(initialPage = ids.indexOf(selected).coerceAtLeast(0)) { ids.size }
+    val pager = carousel.pager
+    DisposableEffect(carousel) {
+        carousel.attached = true
+        onDispose { carousel.attached = false }
+    }
     val zero = remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(selected, ids) {
-        val index = ids.indexOf(selected)
-        if (index >= 0 && !pager.isScrollInProgress && pager.currentPage != index) pager.scrollToPage(index)
-    }
-    LaunchedEffect(pager.settledPage, ids) { ids.getOrNull(pager.settledPage)?.let(onSelect) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val maxHeight = LocalConfiguration.current.screenHeightDp.dp * .63f
         PrintPager(pager, ids, false, Modifier.fillMaxWidth().heightIn(max = maxHeight), false, zero, {
@@ -182,21 +236,36 @@ internal fun SingleCardDeck(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ExpandedDeck(
-    ids: List<String>, selected: String, title: String, chrome: FloatingChrome,
+    shelf: StyleShelf, selected: String, title: String, chrome: FloatingChrome,
     onSelect: (String) -> Unit, onClose: () -> Unit, print: PrintContent,
     actions: @Composable ColumnScope.() -> Unit,
 ) {
+    val ids = shelf.ids
     if (ids.isEmpty()) return
-    // The platform dialog can report the full display height while its window
-    // is already inset by the system bars. Bound the deck to the activity's visible frame.
+    // Some devices measure a platform dialog at display height, then place its origin
+    // below the status bar. Bound the interactive area to the host's visible frame.
     val host = LocalView.current
     val config = LocalConfiguration.current
     val frame = remember(host, config) { android.graphics.Rect().also { host.getWindowVisibleDisplayFrame(it) } }
     val height = with(LocalDensity.current) { frame.height().toDp() }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-        LaunchedEffect(window) {
-            window?.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        LaunchedEffect(window, chrome.light) {
+            if (window == null) return@LaunchedEffect
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        }
+        // A focusable popup can switch the system icons to white. Keep the exposed
+        // area behind the system bars dark enough while the deck is not focused.
+        val focused = LocalWindowInfo.current.isWindowFocused
+        LaunchedEffect(window, focused, chrome.light) {
+            if (window == null) return@LaunchedEffect
+            window.setDimAmount(if (chrome.light && !focused) .5f else 0f)
+            val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            bars.isAppearanceLightStatusBars = chrome.light
+            bars.isAppearanceLightNavigationBars = chrome.light
         }
         val pager = rememberPagerState(initialPage = ids.indexOf(selected).coerceAtLeast(0)) { ids.size }
         val scope = rememberCoroutineScope()
@@ -209,40 +278,73 @@ internal fun ExpandedDeck(
         var enabled by rememberSaveable { mutableStateOf(true) }
         val tilt = deviceTilt(sensor, enabled)
         LaunchedEffect(pager.currentPage, ids) { ids.getOrNull(pager.currentPage)?.let(onSelect) }
-        Column(Modifier.fillMaxSize().background(chrome.spine)
+        val slot = shelf.slots[pager.currentPage]
+        val family = styleOf(slot.id)?.name?.takeIf { slot.ids.size > 1 }
+        val assets = LocalContext.current.assets
+        val glow = remember(assets, slot.id) {
+            ShellPrints.edition(assets, slot.id)?.optString("glow")?.takeIf { it.isNotBlank() }
+                ?.let { Color(android.graphics.Color.parseColor(it)) } ?: chrome.accent
+        }
+        val paper = lerp(chrome.elevated, chrome.spine, if (chrome.light) .23f else .8f)
+        val wash = lerp(paper, glow, if (chrome.light) .19f else .09f)
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(paper, wash, paper)))
             .wrapContentSize(Alignment.TopCenter)
             .heightIn(max = if (height.value > 0f) height else config.screenHeightDp.dp)
-            .fillMaxSize().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                    Text(title, fontSize = 21.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, color = chrome.ink)
-                    Text("Shelldex   ${pager.currentPage + 1} / ${ids.size}", fontSize = 14.sp, color = chrome.secondary)
+            .fillMaxSize().padding(top = 8.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.widthIn(max = 510.dp).fillMaxWidth().padding(start = 20.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(family ?: title, Modifier.weight(1f, fill = false), fontSize = 23.sp, letterSpacing = (-.6).sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, color = chrome.ink)
+                    if (family != null) StylePicker(slot, shelf.choose, chrome, Modifier.widthIn(max = 128.dp))
                 }
                 if (sensor != null) {
                     CircleAction(Icons.Rounded.ScreenRotation, if (enabled) "Disable motion tilt" else "Enable motion tilt",
                         if (enabled) chrome.selectedText else chrome.secondary,
-                        if (enabled) chrome.selection else chrome.pill) { enabled = !enabled }
-                    Spacer(Modifier.width(6.dp))
+                        Color.Transparent) { enabled = !enabled }
                 }
                 CircleAction(Icons.Rounded.Close, "Close details", chrome.ink, chrome.pill, onClose)
             }
-            PrintPager(pager, ids, true, Modifier.fillMaxWidth().weight(1f).padding(vertical = 6.dp),
+            PrintPager(pager, ids, true, Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp),
                 back, tilt, { back = !back }, print)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val page = pager.currentPage
                 if (page > 0) CircleAction(Icons.Rounded.ChevronLeft, "Previous card", chrome.ink, Color.Transparent) {
                     scope.launch { pager.animateScrollToPage(page - 1) }
                 } else Spacer(Modifier.size(48.dp))
-                Box(Modifier.heightIn(min = 48.dp).clip(PhoneControl.button).clickable(role = Role.Button) { back = !back }
-                    .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                    Text(if (back) "Show front" else "Flip card", color = chrome.selectedText, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.widthIn(min = 70.dp), horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("${page + 1}", color = chrome.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("  /  ${ids.size}", color = chrome.secondary, fontSize = 14.sp)
                 }
                 if (page < ids.lastIndex) CircleAction(Icons.Rounded.ChevronRight, "Next card", chrome.ink, Color.Transparent) {
                     scope.launch { pager.animateScrollToPage(page + 1) }
                 } else Spacer(Modifier.size(48.dp))
             }
-            Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 14.dp),
+            Column(Modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 14.dp)
+                .shadow(7.dp, RoundedCornerShape(32.dp), ambientColor = Color(0x64101A2C),
+                    spotColor = Color(0x70101A2C)).background(chrome.elevated).padding(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp), content = actions)
         }
+    }
+}
+
+@Composable
+internal fun DeckAction(
+    label: String, icon: ImageVector, chrome: FloatingChrome, modifier: Modifier = Modifier,
+    primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit,
+) {
+    val ink = if (primary) chrome.elevated else chrome.ink
+    val compact = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 335
+    Row(modifier.heightIn(min = 50.dp).clip(CircleShape)
+        .background(if (primary) chrome.ink.copy(alpha = if (enabled) 1f else .45f) else Color.Transparent)
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (!compact || primary) Icon(icon, null, Modifier.size(19.dp), tint = ink)
+        Text(label, color = ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

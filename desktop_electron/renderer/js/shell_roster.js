@@ -3,26 +3,52 @@ const ShellRoster = (() => {
   const retired = new Set(['cosmic_singularity', 'custom_holo_core', 'portrait_skater',
     'live_skater', 'key_wanderer', 'spotlight_dancer']);
   const merged = 'horned_darling_shimeji';
+  // Exact historical editions only. Vesper and Starlight Witch are different
+  // characters. Neither the short name Yor nor Thorn Princess is a Plugsuit ID.
+  const archived = new Map([
+    ['kaori', 'kaori_pastoral_3x_shimeji'],
+    ['vesper', null],
+    ['yor_plugsuit', 'yor_plugsuit_hd_shimeji'],
+  ]);
+  function edition(id) {
+    return typeof id === 'string' ? id.trim().toLowerCase()
+      .replace(/^(?:builtin|(?:packs\/)?(?:installed|local_imported))\//, '').replace(/_shimeji$/, '') : id;
+  }
+  function isArchived(id) {
+    return archived.has(edition(id));
+  }
   function resolve(id) {
     if (typeof id !== 'string') return id;
-    const slug = id.trim().toLowerCase().replace(/^(builtin|local_imported)\//, '').replace(/_shimeji$/, '');
+    const slug = edition(id);
+    if (archived.has(slug)) return archived.get(slug);
     if (slug === 'carmine_sweetheart') return merged;
     return retired.has(slug) ? null : id;
   }
 
-  function activeIds(ids) {
-    return [...new Set(ids.map(resolve).filter(Boolean))];
+  function activeId(id, available) {
+    const target = resolve(id);
+    return target && available && isArchived(id) && !available(target) ? null : target;
   }
 
-  function readSettings(raw) {
+  function activeIds(ids, available) {
+    return [...new Set(ids.map(id => activeId(id, available)).filter(Boolean))];
+  }
+
+  // Project the saved profile into a usable selection without rewriting the
+  // original ID or clobbering a newer edition's explicit settings.
+  function readSettings(raw, available) {
     const cfg = { ...raw };
-    if (cfg.active_shell_id) cfg.active_shell_id = resolve(cfg.active_shell_id) || 'ghostshell_shimeji';
-    if (Array.isArray(cfg.deployed_shells)) cfg.deployed_shells = activeIds(cfg.deployed_shells);
+    if (cfg.active_shell_id) cfg.active_shell_id = activeId(cfg.active_shell_id, available) || 'ghostshell_shimeji';
+    for (const key of ['deployed_shells', 'swarm_preview_ids']) {
+      if (Array.isArray(cfg[key])) cfg[key] = activeIds(cfg[key], available);
+    }
     for (const key of ['shell_scale_overrides', 'shell_lighting_overrides']) {
       const values = cfg[key];
-      if (!values || values[merged] != null) continue;
-      const source = Object.keys(values).find(id => resolve(id) === merged);
-      if (source) cfg[key] = { ...values, [merged]: values[source] };
+      if (!values) continue;
+      for (const id of Object.keys(values)) {
+        const target = resolve(id);
+        if (target && target !== id && cfg[key][target] == null) cfg[key] = { ...cfg[key], [target]: values[id] };
+      }
     }
     return cfg;
   }
@@ -80,6 +106,7 @@ const ShellRoster = (() => {
   // HD editions add four distinct actions to the original 110-slot profiles.
   const hdActions = ['typing', 'typing_3', 'typing_4', 'descend'];
   profiles.general_hd = profiles.general.concat(hdActions);
+  profiles.adult_stage_hd = profiles.adult_stage.concat(hdActions);
   profiles.male_hd = profiles.male.concat(hdActions);
   profiles.stormglass = profiles.general_hd.concat([
     'braid_tuck', 'moon_koi', 'ice_lotus', 'earth_rhythm', 'fire_fans',
@@ -89,6 +116,9 @@ const ShellRoster = (() => {
 
   // Ordered independently of quality score, collection number and saved egg IDs.
   // These six original editions are deliberately included with their native moves.
+  const editions = typeof ShellEditions !== 'undefined' ? ShellEditions : require('./shell_editions.js');
+  const byId = new Map();
+  const bySlug = new Map();
   const firstRelease = Object.freeze([
     { id: 'nightlight_pastoral_hd_shimeji', name: 'Oden', profile: 'oden', required: 67 },
     { id: 'milk_pastoral_hd_shimeji', name: 'Milk', profile: 'milk', required: 67 },
@@ -105,16 +135,32 @@ const ShellRoster = (() => {
     { id: 'toko_shimeji', name: 'Toko Classic', profile: 'classic', assetDir: 'aria' },
     { id: 'viper_lantern_3x_shimeji', name: 'Hina', profile: 'general', required: 110 },
     { id: 'kaori_pastoral_3x_shimeji', name: 'Kaori', profile: 'general', required: 110 },
-    { id: 'raven_paper_4x_shimeji', name: 'Raven', profile: 'adult_stage', required: 110 },
+    { id: 'raven_paper_4x_shimeji', name: 'Raven (Paper Craft)', profile: 'adult_stage', required: 110, displayNameOverride: true },
     { id: 'zero_two_mesh_hd_v2_shimeji', name: 'Zero Two', profile: 'adult_stage', required: 110 },
     { id: 'rubber_pirate_shimeji', name: 'Luffy Classic', profile: 'classic', assetDir: 'rubber_pirate', modular: true },
-    { id: 'korra_stormglass_4x_shimeji', name: 'Korra · Stormglass', profile: 'stormglass', required: 124, hd: true },
-    { id: 'shadow_wolf_3x_shimeji', name: 'Shadow Wolf', profile: 'general_hd', required: 114, hd: true },
-    { id: 'luffy_gear5_toon_6x_shimeji', name: 'Gear 5 Toon', profile: 'gear5_toon', required: 115, hd: true, requiredForm: 'legendary' },
-    { id: 'luffy_gear5_reed_6x_shimeji', name: 'Gear 5 Reed Pen', profile: 'male_hd', required: 114, hd: true },
-  ].map(row => Object.freeze(row.profile === 'classic' ? row :
-    { ...row, actions: Object.freeze(profiles[row.profile]) })));
+    ...editions.map(entry => ({ ...entry, hd: true }))
+  ].map(row => {
+    const slug = row.assetDir || row.id.replace(/_shimeji$/, '');
+    if (byId.has(row.id) || bySlug.has(slug) || resolve(row.id) !== row.id) {
+      throw new Error('Duplicate or retired shell edition ' + row.id);
+    }
+    if (row.profile !== 'classic') {
+      const actions = profiles[row.profile];
+      if (!Array.isArray(actions) || actions.length !== row.required || new Set(actions).size !== row.required) {
+        throw new Error('Invalid action profile or count for ' + row.id + ' (' + row.profile + ')');
+      }
+      row.actions = Object.freeze(actions);
+    }
+    byId.set(row.id, row);
+    bySlug.set(slug, row);
+    return Object.freeze(row);
+  }));
   const releaseIds = Object.freeze(firstRelease.map(row => row.id));
+  const packNames = Object.freeze(Object.fromEntries(firstRelease.filter(row => row.hd || row.displayNameOverride)
+    .map(row => [row.id.replace(/_shimeji$/, ''), row.name])));
+  function editionForPack(slug) {
+    return bySlug.get(slug);
+  }
   // Keep collection numbers, the card grid and the preview arrows in sync.
   // The remaining cards keep their surface's normal sort.
   const featuredIds = Object.freeze(releaseIds.slice(0, 4));
@@ -124,7 +170,7 @@ const ShellRoster = (() => {
     return (i < 0 ? featuredIds.length : i) - (j < 0 ? featuredIds.length : j);
   }
   function releaseMember(shell) {
-    const entry = firstRelease.find(row => row.id === shell?.id);
+    const entry = byId.get(shell?.id);
     if (!entry) return false;
     if (entry.profile === 'classic') {
       return shell.assetDir === entry.assetDir && (!entry.modular ||
@@ -153,9 +199,9 @@ const ShellRoster = (() => {
       entry.id !== starters.zero && available.has(entry.id));
     if (hasCollection && ready.length >= 3) return ready.slice(0, 3);
     const preferred = Object.values(starters).filter(id => available.has(id));
-    return [...new Set([...preferred, ...ranked.filter(id => available.has(id))])].slice(0, 3);
+    return [...new Set([...preferred, ...ranked.filter(id => available.has(id) && !isArchived(id))])].slice(0, 3);
   }
-  return { resolve, activeIds, readSettings, firstRelease, releaseIds, releaseMember, starters, starterSwarm,
+  return { resolve, isArchived, activeId, activeIds, readSettings, firstRelease, releaseIds, packNames, editionForPack, releaseMember, starters, starterSwarm,
     featuredIds, featuredFirst };
 })();
 

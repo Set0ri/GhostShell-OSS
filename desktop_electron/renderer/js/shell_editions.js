@@ -1,0 +1,26 @@
+// Generated from output/Shell-roster/hd-editions.json by edition-registry.cjs.
+const ShellEditions = Object.freeze([
+  {"id":"korra_stormglass_4x_shimeji","name":"Korra · Stormglass","profile":"stormglass","required":124},
+  {"id":"shadow_wolf_3x_shimeji","name":"Shadow Wolf","profile":"general_hd","required":114},
+  {"id":"luffy_gear5_toon_6x_shimeji","name":"Gear 5 Toon","profile":"gear5_toon","required":115,"requiredForm":"legendary"},
+  {"id":"luffy_gear5_reed_6x_shimeji","name":"Gear 5 Reed Pen","profile":"male_hd","required":114},
+  {"id":"ignis_papercraft_3x_shimeji","name":"Ignis · Papercraft","profile":"general_hd","required":114},
+  {"id":"raven_etching_4x_shimeji","name":"Raven","profile":"adult_stage","required":110,"physical":136},
+  {"id":"black_nika_4x_shimeji","name":"Black Nika","profile":"gear5_toon","required":115},
+  {"id":"mote_24fps_shimeji","name":"Mote","profile":"general_hd","required":114},
+  {"id":"brio_24fps_shimeji","name":"Brio","profile":"general_hd","required":114},
+  {"id":"olo_24fps_shimeji","name":"Olo","profile":"general_hd","required":114},
+  {"id":"cc_paper_lily_3x_shimeji","name":"C.C. · Lily & Pilot","profile":"adult_stage_hd","required":114,"requiredForm":"legendary"},
+  {"id":"makima_24fps_shimeji","name":"Makima","profile":"adult_stage_hd","required":114},
+  {"id":"reze_paper_violet_3x_shimeji","name":"Reze · Paper Eclipse","profile":"adult_stage_hd","required":114},
+  {"id":"starlight_witch_paper_3x_shimeji","name":"Starlight Witch · Paper Astrolabe","profile":"general_hd","required":114},
+  {"id":"cyber_ta_v12b_3x_shimeji","name":"Cyber TA · Clover","profile":"general_hd","required":114},
+  {"id":"gojo_infinity_3x_shimeji","name":"Gojo · Infinity","profile":"male_hd","required":114},
+  {"id":"yoruichi_sunset_arc_3x_shimeji","name":"Yoruichi · Sunset arc","profile":"adult_stage_hd","required":114,"physical":122},
+  {"id":"nami_east_blue_3x_shimeji","name":"Nami · East Blue","profile":"adult_stage_hd","required":114},
+  {"id":"nami_scarlet_3x_shimeji","name":"Nami · Scarlet","profile":"adult_stage_hd","required":114},
+  {"id":"nami_sunwash_3x_shimeji","name":"Nami · Sunwash","profile":"adult_stage_hd","required":114},
+  {"id":"ekko_firelight_3x_shimeji","name":"Ekko · Firelight","profile":"male_hd","required":114},
+  {"id":"nezuko_snow_blossom_3x_shimeji","name":"Nezuko · Chopper light","profile":"general_hd","required":114},
+].map(Object.freeze));
+if (typeof module !== 'undefined') module.exports = ShellEditions;

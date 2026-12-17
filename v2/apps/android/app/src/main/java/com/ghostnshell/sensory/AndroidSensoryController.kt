@@ -1,6 +1,7 @@
 package com.ghostnshell.sensory
 
 import com.ghostnshell.overlay.ScreenLedges
+import com.ghostnshell.overlay.ShellShortcuts
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -192,13 +193,13 @@ class AndroidSensoryController(
             val cid = companionIdProvider?.invoke()
             return if (cid != null && cid > 0) base + ("companion_id" to cid) else base
         }
+        val group = ShellShortcuts.groupVoice(low)
+        val action = VOICE_ACTION.matchEntire(low)?.groupValues?.get(1)?.substringAfterLast(' ')
         when {
-            VOICE_DANCE_RE.containsMatchIn(low) -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "set_action", "action" to "Dance")))
-            VOICE_POPCORN_RE.containsMatchIn(low) -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "set_action", "action" to "eat_popcorn")))
-            VOICE_JUMP_RE.containsMatchIn(low) -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "set_action", "action" to "Jump")))
-            VOICE_SIT_RE.containsMatchIn(low) -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "set_action", "action" to "Sit")))
-            VOICE_SLEEP_RE.containsMatchIn(low) -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "snooze", "snoozed" to true)))
-            VOICE_CENTER_RE.containsMatchIn(low) -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "center")))
+            group != null -> ShellShortcuts.play(handle, group, companionIdProvider?.invoke(), all = true)
+            action == "sleep" || action == "snooze" -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "snooze", "snoozed" to true)))
+            action == "center" -> NativeEngine.executeRpcMap(handle, "ui.companion_control", withTarget(mapOf("command" to "center")))
+            action != null -> ShellShortcuts.play(handle, action, companionIdProvider?.invoke())
             else -> NativeEngine.executeRpcBg(handle, "talk_bar.send", withTarget(chatParams(clean))) { res ->
                 onSpokenChatReply?.invoke(res)
             }
@@ -396,7 +397,7 @@ class AndroidSensoryController(
                     NativeEngine.executeRpcMap(
                         engineHandleProvider(),
                         "ui.multimodal",
-                        mapOf("action" to "screenshare_frame", "active" to true, "fps" to hz, "width" to bmp.width, "height" to bmp.height, "dhash_hex" to hash.toULong().toString(16), "base64_jpeg" to b64),
+                        mapOf("action" to "screenshare_frame", "active" to true, "fps" to hz, "width" to bmp.width, "height" to bmp.height, "dhash_hex" to hash.toULong().toString(16)),
                     )
                 }
                 bmp.recycle()
@@ -541,12 +542,9 @@ class AndroidSensoryController(
     }
 
     companion object {
-        private val VOICE_DANCE_RE = Regex("\\bdance\\b")
-        private val VOICE_POPCORN_RE = Regex("\\bpopcorn\\b")
-        private val VOICE_JUMP_RE = Regex("\\bjump\\b")
-        private val VOICE_SIT_RE = Regex("\\bsit\\b")
-        private val VOICE_SLEEP_RE = Regex("\\b(?:sleep|snooze)\\b")
-        private val VOICE_CENTER_RE = Regex("\\bcenter\\b")
+        private val VOICE_ACTION = Regex(
+            """(?:(?:please|let['’]s|can you|could you) )?((?:go to )?sleep|(?:eat )?popcorn|dance|jump|sit|wave|cheer|center|snooze)(?: here| right now| now| please)?[!?.]*""",
+        )
 
         fun alignVideoDimension(rawPx: Int, minPx: Int = 240): Int {
             val safeMin = ((minPx.coerceAtLeast(16) + 15) / 16) * 16

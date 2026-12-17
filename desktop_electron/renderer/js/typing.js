@@ -45,7 +45,7 @@ class ShellTyping {
   }
 
   start(comp, manual = true) {
-    if (!comp?.physics) return false;
+    if (!comp?.physics || comp.evolution) return false;
     if (this.work.has(comp)) {
       if (manual) this.stop(comp);
       return true;
@@ -109,6 +109,7 @@ class ShellTyping {
     const auto = this.enabled && (this.desktopActive || this.localUntil > performance.now());
     if (!auto && !this.work.size) return;
     for (const [c,t] of this.work) {
+      if (c.evolution) continue;
       const p = c.physics;
       if ((!t.manual && !auto) || !p || p.isDragging || p.isSnoozed || p.state !== t.state ||
           (t.perch && (p.surfaceRoute !== t.perch || t.perch.goal?.hang)) ||
@@ -119,6 +120,7 @@ class ShellTyping {
       }
     }
     if (auto) for (const c of this.manager.companions.values()) {
+      if (c.evolution) continue;
       if (!c.physics?.isSnoozed) globalThis.Growth?.earn(c.shell, 'typing');
       if (!this.work.has(c)) this.start(c, false);
     }

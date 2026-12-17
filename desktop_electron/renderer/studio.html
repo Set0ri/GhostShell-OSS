@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: file:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<title>Shell Atelier · GhostShell</title>
+<link rel="stylesheet" href="studio/studio.css">
+</head>
+<body>
+<main id="stage" aria-label="Shell creation canvas" tabindex="0">
+  <div id="world">
+    <svg id="edges" aria-hidden="true"></svg>
+    <div id="cards"></div>
+  </div>
+</main>
+<header id="chrome">
+  <div class="paper brand">
+    <button data-do="home" title="Fit canvas" aria-label="Shell Atelier, fit canvas">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="10" fill="#234b40"/>
+        <path d="M6 22V15a10 10 0 0 1 20 0v8l-5-2.8-5 3-5-3-5 3z" fill="#e5f2d9"/>
+        <g fill="#234b40"><ellipse cx="13" cy="14" rx="1.3" ry="2.3"/><ellipse cx="19" cy="14" rx="1.3" ry="2.3"/></g>
+      </svg><strong>Shell Atelier</strong>
+    </button>
+    <i></i><button id="project" data-do="projects" title="Switch shell"></button>
+    <button data-do="new" data-icon="plus" title="New shell"></button>
+  </div>
+  <div class="topActions">
+    <button class="paper" data-do="book" title="Look Book"><span data-icon="book"></span><span>Look Book</span></button>
+    <button class="solid" data-do="export" title="Export drawing plan"><span data-icon="export"></span><span>Export</span></button>
+  </div>
+</header>
+<nav id="tools" class="paper" aria-label="Canvas controls">
+  <button data-do="pan" title="Pan tool (H)" aria-pressed="false" data-icon="hand"></button>
+  <button data-do="home" title="Fit canvas (0)" data-icon="fit"></button><i></i>
+  <button data-do="minus" title="Zoom out (−)" data-icon="minus"></button>
+  <button data-do="actual" id="ratio" title="Zoom to 100%">100%</button>
+  <button data-do="plus" title="Zoom in (+)" data-icon="plus"></button><i></i>
+  <button data-do="help" title="Canvas settings and shortcuts (?)" data-icon="help"></button>
+</nav>
+<button class="paper" id="minimal" data-do="minimal" title="Toggle controls (F)" data-icon="hide"></button>
+<aside hidden class="paper" id="panel" aria-label="Atelier details">
+  <header><h2 id="title"></h2><button data-do="close" data-icon="close" title="Close panel (Esc)"></button></header>
+  <div id="contents"></div>
+</aside>
+<dialog id="viewer" aria-label="Reference viewer">
+  <header><h2></h2><button data-do="close-view" title="Close image" data-icon="close"></button></header>
+  <div></div>
+</dialog>
+<output id="toast" role="status" hidden></output>
+<script src="js/shell_loom_catalog.js"></script>
+<script src="js/shell_loom_studio.js"></script>
+<script src="studio/library.js"></script>
+<script src="studio/projects.js"></script>
+<script src="studio/production.js"></script>
+<script src="studio/canvas.js"></script>
+<script src="studio/studio.js"></script>
+</body>
+</html>

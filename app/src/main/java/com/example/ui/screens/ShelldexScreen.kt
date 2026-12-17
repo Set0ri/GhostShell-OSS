@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
 import com.example.ui.components.CharacterAssets
+
+import com.ghostnshell.mobile.StyleCard
+import com.ghostnshell.mobile.styleMatches
+import com.ghostnshell.mobile.rememberStyleShelf
 import com.ghostnshell.mobile.PhoneControl
 import com.ghostnshell.mobile.CircleAction
 import androidx.compose.material.icons.Icons
@@ -23,7 +27,14 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import kotlinx.coroutines.launch
 import com.ghostnshell.mobile.CollectionBar
 import com.ghostnshell.mobile.SingleCardDeck
+import com.ghostnshell.mobile.ShellCarousel
+import com.ghostnshell.mobile.rememberShellCarousel
 import com.ghostnshell.mobile.ExpandedDeck
+import com.ghostnshell.mobile.DeckAction
+import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Undo
 import com.ghostnshell.mobile.PrintContent
 import com.ghostnshell.mobile.rememberCardView
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -232,7 +243,7 @@ private fun saveOccupants(context: Context, occupants: Map<String, ShelldexOccup
  * floating island onboarding view (single rotatable island & zero-text gallery grid).
  */
 @Composable
-fun ShelldexScreen(
+internal fun ShelldexScreen(
     theme: CompanionTheme,
     allShells: List<CompanionShell>,
     selectedShellId: String,
@@ -242,9 +253,8 @@ fun ShelldexScreen(
     onOpenBuildStudio: () -> Unit,
     onRecall: () -> Unit = {},
     modifier: Modifier = Modifier,
-    openCollection: Boolean = false,
     homeTap: Int = 0,
-    pedestal: (@Composable (scrollPx: () -> Int, islands: () -> Unit) -> Unit)? = null,
+    pedestal: (@Composable (ShellCarousel, scrollPx: () -> Int, islands: () -> Unit, browse: (String) -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val surfaceBg = if (theme == CompanionTheme.GOOGLE_LIGHT) {
@@ -271,7 +281,7 @@ fun ShelldexScreen(
     var cards by rememberCardView()
     var searching by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = if (openCollection) 1 else 0)
+    val gridState = rememberLazyGridState()
     val searchState = rememberLazyGridState()
     val searchFocus = remember { FocusRequester() }
     var focusSearch by remember { mutableStateOf(false) }
@@ -301,7 +311,7 @@ fun ShelldexScreen(
     val filteredShells = remember(allShells, searchQuery) {
         val q = searchQuery.trim().lowercase()
         if (q.isEmpty()) allShells
-        else allShells.filter { it.name.lowercase().contains(q) || it.id.lowercase().contains(q) }
+        else allShells.filter { styleMatches(it.id, it.name, q) }
     }
 
     val inspectedShell = remember(allShells, activeDexShellId) {
@@ -314,62 +324,38 @@ fun ShelldexScreen(
         SHELLDEX_ISLANDS.find { it.id == activeIslandId } ?: SHELLDEX_ISLANDS.first()
     }
 
-    val deckIds = remember(filteredShells) { filteredShells.map { it.id } }
-    val print: PrintContent = { index, modifier, back, pose ->
-        val shell = filteredShells[index]
+    val shelf = rememberStyleShelf(filteredShells.map { it.id }, activeDexShellId) { activeDexShellId = it }
+    val deckIds = shelf.ids
+    val byId = remember(filteredShells) { filteredShells.associateBy { it.id } }
+    val carousel = rememberShellCarousel(deckIds, activeDexShellId) { activeDexShellId = it }
+    val print: PrintContent = { index, modifier, back, pose, expanded ->
+        val shell = byId.getValue(deckIds[index])
         val image = rememberShelldexBitmap(resolveShellAssetPreviewPath(shell))
-        com.ghostnshell.mobile.ShellPrint(shell.id, shell.name.substringBefore(" ("), image,
-            modifier, back, shell.description, pose)
+        StyleCard(shelf.slots[index], shelf.choose, modifier, inPager = true, expanded = expanded, chrome = theme.chrome) {
+            com.ghostnshell.mobile.ShellPrint(shell.id, shell.name.substringBefore(" ("), image,
+                Modifier.fillMaxWidth(), back, shell.description, pose)
+        }
     }
     if (inspecting && activeDexShellId in deckIds) {
-        ExpandedDeck(deckIds, activeDexShellId, inspectedShell.name.substringBefore(" ("), theme.chrome,
+        ExpandedDeck(shelf, activeDexShellId, inspectedShell.name.substringBefore(" ("), theme.chrome,
             onSelect = { activeDexShellId = it }, onClose = { inspecting = false }, print = print) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(PhoneControl.button)
-                        .background(theme.chrome.ink)
-                        .clickable {
-                            inspecting = false
-                            if (isDeployed && selectedShellId == inspectedShell.id) onRecall()
-                            else onSelectAndDeployShell(inspectedShell.id)
-                        }
-                        .heightIn(min = 48.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (isDeployed && selectedShellId == inspectedShell.id) "Recall" else "Deploy",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = theme.chrome.elevated
-                    )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                val recall = isDeployed && selectedShellId == inspectedShell.id
+                DeckAction(if (recall) "Recall" else "Deploy",
+                    if (recall) Icons.Rounded.Undo else Icons.Rounded.RocketLaunch, theme.chrome,
+                    Modifier.weight(1.3f), primary = true) {
+                    inspecting = false
+                    if (recall) onRecall() else onSelectAndDeployShell(inspectedShell.id)
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(PhoneControl.button)
-                        .background(subSurfaceBg)
-                        .clickable {
-                            val isl = SHELLDEX_ISLANDS[inspectedIndex % SHELLDEX_ISLANDS.size]
-                            activeIslandId = isl.id
-                            inspecting = false
-                            viewMode = "island"
-                            islandSubMode = "single"
-                        }
-                        .heightIn(min = 48.dp).padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Island", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = theme.panelTextPrimary)
+                DeckAction("Island", Icons.Rounded.Landscape, theme.chrome, Modifier.weight(1f)) {
+                    activeIslandId = SHELLDEX_ISLANDS[inspectedIndex % SHELLDEX_ISLANDS.size].id
+                    inspecting = false
+                    viewMode = "island"
+                    islandSubMode = "single"
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(PhoneControl.button)
-                        .background(subSurfaceBg)
-                        .clickable { inspecting = false; onOpenCharacterCard(inspectedShell.id) }
-                        .heightIn(min = 48.dp).padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Card", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = theme.panelTextPrimary)
+                DeckAction("Card", Icons.Rounded.Style, theme.chrome, Modifier.weight(1f)) {
+                    inspecting = false
+                    onOpenCharacterCard(inspectedShell.id)
                 }
             }
         }
@@ -496,7 +482,7 @@ fun ShelldexScreen(
                     modifier = Modifier.weight(1f),
                 ) {
                     if (pedestal != null && !searching) item(key = "pedestal", span = { GridItemSpan(maxLineSpan) }) {
-                        pedestal({ gridState.firstVisibleItemScrollOffset }) { viewMode = "island" }
+                        pedestal(carousel, { gridState.firstVisibleItemScrollOffset }, { viewMode = "island" }) { activeDexShellId = it }
                     }
                     item(key = "collection", span = { GridItemSpan(maxLineSpan) }) {
                         CollectionBar(theme.panelTextPrimary, theme.chrome, cards, searching,
@@ -549,20 +535,22 @@ fun ShelldexScreen(
                         Text("No shells found", color = theme.panelTextSecondary, modifier = Modifier.padding(16.dp))
                     }
                     if (!cards) item(key = "deck", span = { GridItemSpan(maxLineSpan) }) {
-                        SingleCardDeck(deckIds, activeDexShellId, theme.panelTextPrimary,
-                            onSelect = { activeDexShellId = it },
+                        SingleCardDeck(carousel, theme.panelTextPrimary,
                             onOpen = { activeDexShellId = it; inspecting = true }, print = print)
                     }
-                    if (cards) items(filteredShells, key = { it.id }) { shell ->
+                    if (cards) items(shelf.slots, key = { it.key }) { slot ->
+                        val shell = byId.getValue(slot.id)
                         val bmp = rememberShelldexBitmap(resolveShellAssetPreviewPath(shell))
                         val title = shell.name.substringBefore(" (")
                         val inspect: () -> Unit = {
                             inspecting = true
                             activeDexShellId = shell.id
                         }
-                        com.ghostnshell.mobile.ShellPrint(shell.id, title, bmp,
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(percent = 6))
-                                .clickable(onClickLabel = "Expand ${shell.name}", onClick = inspect))
+                        StyleCard(slot, shelf.choose, chrome = theme.chrome) {
+                            com.ghostnshell.mobile.ShellPrint(shell.id, title, bmp,
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(percent = 6))
+                                    .clickable(onClickLabel = "Expand ${shell.name}", onClick = inspect))
+                        }
                     }
                 }
             } else if (islandSubMode == "gallery") {

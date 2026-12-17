@@ -21,7 +21,7 @@ for (let refresh = 0; refresh < 2; refresh++) {
   assert.equal(ALL_COMPANIONS.length, total);
   for (const id of ['toko_shimeji', 'aria', 'aria_shimeji']) assert.equal(findCompanion(id), original);
   assert.equal(original.id, 'toko_shimeji');
-  assert.equal(original.name, 'Aria');
+  assert.equal(original.name, 'Toko Classic');
   assert.equal(original.special_action_name, 'Harmonics');
   assert.equal(getShellAssetBasePath(original), '../../packs/installed/aria');
   assert.equal(resolvePackClip(original, 'walk_right'), 'walk.webp');

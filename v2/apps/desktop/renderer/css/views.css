@@ -359,7 +359,7 @@ code {
   border: none !important;
 }
 
-[data-theme]:not([data-theme="google_light"]) .shell-sprite-stage {
+[data-theme]:not([data-theme="google_light"], [data-theme="porcelain"]) .shell-sprite-stage {
   background:
     radial-gradient(62% 58% at 50% 76%, var(--shell-orb-tint, var(--shell-accent-soft, var(--accent-soft))) 0%, transparent 72%),
     radial-gradient(76% 62% at 50% 24%, color-mix(in srgb, var(--shell-accent, var(--accent-primary)) 20%, transparent) 0%, transparent 72%),
@@ -390,7 +390,7 @@ code {
   border: none !important;
 }
 
-[data-theme]:not([data-theme="google_light"]) .shell-sprite-stage::before {
+[data-theme]:not([data-theme="google_light"], [data-theme="porcelain"]) .shell-sprite-stage::before {
   background:
     radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 28%, transparent 54%),
     radial-gradient(circle at 70% 76%, color-mix(in srgb, var(--shell-accent, var(--accent-primary)) 44%, transparent) 0%, transparent 64%),
@@ -711,7 +711,7 @@ code {
   border: none !important;
 }
 
-[data-theme]:not([data-theme="google_light"]) .dossier-hero-banner {
+[data-theme]:not([data-theme="google_light"], [data-theme="porcelain"]) .dossier-hero-banner {
   background: linear-gradient(160deg, var(--dossier-accent-soft, var(--accent-soft)) 0%, transparent 100%);
 }
 
@@ -1085,8 +1085,8 @@ code {
 }
 .provider-check svg { stroke-width: 3; }
 .ai-provider[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent-primary) 9%, transparent);
-  box-shadow: inset 0 0 0 1.5px var(--accent-primary);
+  background: var(--accent-soft);
+  box-shadow: var(--shadow-sm);
 }
 .ai-provider[aria-pressed="true"] .provider-check { opacity: 1; }
 .ai-provider:enabled:hover { background: var(--accent-soft); transform: translateY(-1px); }

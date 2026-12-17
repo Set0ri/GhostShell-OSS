@@ -212,6 +212,9 @@ impl HostRuntime {
                     "name": display_name,
                     "is_main": idx == 0,
                     "archetype": archetype_id,
+                    "movement": self.engine.settings_store.cascade
+                        .resolve_effective_settings(&shell_id, idx == 0).physical_behavior,
+                    "quiet": dnd,
                     "x": snap.x,
                     "y": snap.y,
                     "vx": snap.vx,
@@ -980,6 +983,177 @@ impl HostRuntime {
                     .unwrap_or("set_action");
                 let mut transformed_to: Option<String> = None;
 
+                // Only pre-existing, non-transforming actions may be used for an ambient
+                // moment. Re-check at the point of dispatch, after the last UI snapshot.
+                if command == "visual_comment" {
+                    use ghostnshell_lab::settings_cascade::SpeechCadence;
+                    let shell = rt
+                        .engine
+                        .companion_shell_ids
+                        .get(&cid)
+                        .map(String::as_str)
+                        .unwrap_or("");
+                    let primary = rt
+                        .engine
+                        .companions
+                        .first()
+                        .is_some_and(|s| s.companion_id == cid);
+                    let cadence = rt
+                        .engine
+                        .settings_store
+                        .cascade
+                        .resolve_effective_settings(shell, primary)
+                        .speech_cadence;
+                    let line = params["line"].as_str().unwrap_or_default().trim();
+                    let ok = !line.is_empty()
+                        && !matches!(
+                            cadence,
+                            SpeechCadence::None | SpeechCadence::Zen | SpeechCadence::Idle
+                        )
+                        && rt
+                            .engine
+                            .multimodal_hub
+                            .screenshare
+                            .as_ref()
+                            .is_some_and(|s| s.is_active)
+                        && !rt.engine.settings_store.cascade.do_not_disturb
+                        && !rt.engine.snoozed_companions.contains(&cid)
+                        && rt.engine.active_speeches.is_empty()
+                        && rt.companion_speeches.is_empty();
+                    if ok {
+                        rt.engine
+                            .active_speeches
+                            .insert(cid, (line.chars().take(112).collect(), 6.0));
+                    }
+                    return Some(rpc_ok(id, json!({"ok":ok})));
+                }
+                if command == "body_step" {
+                    let action = params["action"].as_str().unwrap_or_default();
+                    let allowed = matches!(
+                        action,
+                        "idle"
+                            | "sit"
+                            | "walk"
+                            | "run"
+                            | "think"
+                            | "jump"
+                            | "yawn"
+                            | "sleep"
+                            | "wake_stretch"
+                            | "read"
+                            | "daydream"
+                            | "meditate"
+                            | "sprawl"
+                            | "recline"
+                            | "lie_back"
+                            | "sit_crossed"
+                            | "drink"
+                            | "posture"
+                            | "theme_eat"
+                            | "giggle"
+                            | "blush"
+                            | "hands_on_hips"
+                            | "check_phone"
+                            | "theme_habit"
+                            | "theme_interact"
+                            | "wave"
+                            | "cheer"
+                    ) && !rt.engine.settings_store.cascade.do_not_disturb
+                        && rt.engine.can_explore(cid)
+                        && rt.engine.get_control_lease_priority(cid, now_secs) == 0
+                        && rt
+                            .companion_actions
+                            .get(&cid)
+                            .is_none_or(|(_, until)| *until <= now_secs);
+                    if allowed {
+                        let duration = params["duration_secs"]
+                            .as_f64()
+                            .unwrap_or(4.0)
+                            .clamp(1.0, 32.0);
+                        rt.engine
+                            .active_actions
+                            .insert(cid, (action.into(), duration as f32));
+                        let motion = match action {
+                            "walk" | "run" | "sit" | "jump" | "cheer" | "sleep" => action,
+                            _ => "idle",
+                        };
+                        rt.start_action_motion(cid, motion, duration as f32);
+                        if let Some(ig) = rt.engine.integrators.get_mut(&cid) {
+                            // Let the host finish the next beat before free movement resumes.
+                            ig.desync
+                                .reset_with_range((duration as f32 + 0.8, duration as f32 + 1.0));
+                        }
+                        rt.engine.sync_snapshot_buffer();
+                    }
+                    return Some(rpc_ok(id, json!({"ok": allowed})));
+                }
+                if command == "phone_moment" {
+                    use ghostnshell_lab::settings_cascade::SpeechCadence;
+                    let action = params["action"].as_str().unwrap_or_default();
+                    let line = params["line"].as_str().unwrap_or_default().trim();
+                    let allowed = matches!(
+                        action,
+                        "Wave"
+                            | "Jump"
+                            | "Bounce"
+                            | "SitLookUp"
+                            | "Sit"
+                            | "Cheer"
+                            | "Dance"
+                            | "Read"
+                            | "DrinkTea"
+                            | "PoseVictory"
+                    ) && !rt.engine.settings_store.cascade.do_not_disturb
+                        && rt.engine.can_explore(cid)
+                        && rt.engine.get_control_lease_priority(cid, now_secs) == 0
+                        && !rt.companion_speeches.contains_key(&cid)
+                        && !rt.engine.active_speeches.contains_key(&cid)
+                        && rt
+                            .companion_actions
+                            .get(&cid)
+                            .is_none_or(|(_, until)| *until <= now_secs);
+                    if !allowed {
+                        return Some(rpc_ok(id, json!({"ok": false})));
+                    }
+                    let duration = params["duration_secs"]
+                        .as_f64()
+                        .unwrap_or(1.2)
+                        .clamp(0.55, 3.0);
+                    rt.companion_actions
+                        .insert(cid, (action.into(), now_secs + duration));
+                    rt.engine.apply_action_visual_hook(cid, action);
+                    rt.start_action_motion(cid, &action.to_ascii_lowercase(), duration as f32);
+                    if !line.is_empty() {
+                        let shell = rt
+                            .engine
+                            .companion_shell_ids
+                            .get(&cid)
+                            .map(String::as_str)
+                            .unwrap_or("");
+                        let primary = rt
+                            .engine
+                            .companions
+                            .first()
+                            .is_some_and(|c| c.companion_id == cid);
+                        let cadence = rt
+                            .engine
+                            .settings_store
+                            .cascade
+                            .resolve_effective_settings(shell, primary)
+                            .speech_cadence;
+                        if !matches!(
+                            cadence,
+                            SpeechCadence::None | SpeechCadence::Zen | SpeechCadence::Idle
+                        ) {
+                            // A passing greeting never touches the user's draft, unread count or model.
+                            rt.engine
+                                .active_speeches
+                                .insert(cid, (line.chars().take(112).collect(), 5.6));
+                        }
+                    }
+                    rt.engine.sync_snapshot_buffer();
+                    return Some(rpc_ok(id, json!({"ok": true})));
+                }
                 if matches!(command, "navigate_surface" | "refresh_surface") {
                     let refresh = command == "refresh_surface";
                     let automatic = params["automatic"].as_bool().unwrap_or(false);
@@ -2098,4 +2272,40 @@ impl HostRuntime {
         };
         Some(resp)
     }
+}
+
+#[cfg(test)]
+#[test]
+fn phone_moments_respect_quiet_state_and_do_not_overwrite_chat() {
+    let mut rt = HostRuntime::new(810, 1800, false);
+    rt.engine
+        .spawn_companion_with_shell(1, "ghostshell", 300.0, 1800.0);
+    let play = |rt: &mut HostRuntime, action: &str| {
+        let params =
+            json!({"command":"phone_moment","companion_id":1,"action":action,"line":"Hello!"});
+        let result = rt
+            .handle_overlay_ui_rpc(&json!(1), "ui.companion_control", &params, 1.0)
+            .unwrap();
+        result["result"]["ok"] == true
+    };
+    assert!(!play(&mut rt, "deploy"));
+    rt.engine.pinned_companions.insert(1);
+    assert!(!play(&mut rt, "Jump"));
+    rt.engine.pinned_companions.remove(&1);
+    rt.engine.snoozed_companions.insert(1);
+    assert!(!play(&mut rt, "Dance"));
+    rt.engine.snoozed_companions.remove(&1);
+    rt.engine.settings_store.cascade.do_not_disturb = true;
+    assert!(!play(&mut rt, "Wave"));
+    rt.engine.settings_store.cascade.do_not_disturb = false;
+    rt.companion_speeches.insert(1, "My reply".into());
+    assert!(!play(&mut rt, "Cheer"));
+    assert_eq!(
+        rt.companion_speeches.remove(&1).as_deref(),
+        Some("My reply")
+    );
+    assert!(play(&mut rt, "Wave"));
+    assert_eq!(rt.engine.active_actions[&1].0, "Wave");
+    assert_eq!(rt.engine.active_speeches[&1].0, "Hello!");
+    assert!(!play(&mut rt, "Bounce"));
 }

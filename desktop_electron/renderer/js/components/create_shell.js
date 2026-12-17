@@ -1,4 +1,4 @@
-/* global ShellLoomPlan, _labsIcon */
+/* global ShellLoomPlan, ShellLoomDesk, _labsIcon */
 'use strict';
 
 // Keep the dialog outside the Labs tree. Telemetry and category changes can
@@ -22,6 +22,7 @@ class ShellCreator {
     this.clips = {};
     this.done = false;
     this.reference = '';
+    this.design = {};
   }
 
   open() {
@@ -32,7 +33,30 @@ class ShellCreator {
 
   find(selector) { return this.dialog.querySelector(selector); }
 
+  plan(mode) {
+    this.dialog.classList.add('loom-wide');
+    this.dialog.innerHTML = `<form>
+      <div class="loom-top"><button type="button" id="loomBack">← Create shell</button>
+        <button type="button" aria-label="Close" id="loomClose">${_labsIcon('close',20)}</button></div>
+      <h2 id="loomTitle" tabindex="-1">ShellLoom</h2>
+      <div class="loom-desk"></div>
+    </form>`;
+    const state = this.design[mode] ||= {};
+    if (mode==='structure') state.name = this.name || state.name;
+    ShellLoomDesk.mount(this.find('.loom-desk'), {app:this.app,name:this.name,mode,state});
+    this.find('form').onsubmit = event => event.preventDefault();
+    const leave = () => {
+      if (mode==='structure' && state.name) this.name = state.name;
+      this.paint();
+    };
+    this.find('#loomBack').onclick = leave;
+    this.find('#loomClose').onclick = () => { leave(); this.dialog.close(); };
+    this.dialog.scrollTop = 0;
+    this.find('#loomTitle').focus({preventScroll:true});
+  }
+
   paint() {
+    this.dialog.classList.remove('loom-wide');
     const {step, done} = this;
     const action = this.actions[step - 1];
     const spec = ShellLoomPlan.actions[action];
@@ -48,6 +72,8 @@ class ShellCreator {
       content = `<p>Use your own drawings for idle, walk and run.</p>
         <label for="loomName">Shell name</label>
         <input type="text" id="loomName" maxlength="48" autocomplete="off" placeholder="e.g. Clover" required>
+        <div class="loom-entry"><button type="button" id="loomBook">Look Book &amp; plan</button>
+          <button type="button" id="loomAnimate">New animation</button></div>
         <details ${this.reference ? 'open' : ''}><summary>Character reference · optional</summary>
           <p>${ShellLoomPlan.turnaround}</p>
           ${this.reference ? '<img class="loom-reference" alt="Character reference">' : ''}
@@ -71,7 +97,7 @@ class ShellCreator {
     }
 
     this.dialog.innerHTML = `<form>
-      <div class="loom-top"><span>ShellLoom HD</span><button type="button" aria-label="Close" id="loomClose">${_labsIcon('close', 20)}</button></div>
+      <div class="loom-top"><span>ShellLoom</span><button type="button" aria-label="Close" id="loomClose">${_labsIcon('close', 20)}</button></div>
       <div class="loom-progress" role="progressbar" aria-label="Create shell" aria-valuenow="${step+1}" aria-valuemin="1" aria-valuemax="5">
         ${Array.from({length:5}, (_,i) => `<span class="${i <= step ? 'filled' : ''}"></span>`).join('')}
       </div>
@@ -89,6 +115,8 @@ class ShellCreator {
       name.value = this.name;
       name.oninput = () => { this.name = name.value; };
       this.find('#loomDemo').onclick = () => this.example();
+      this.find('#loomBook').onclick = () => this.plan('structure');
+      this.find('#loomAnimate').onclick = () => this.plan('motion');
     }
     if (this.reference && this.find('.loom-reference')) this.find('.loom-reference').src = this.reference;
     if (clip) this.find('.loom-motion').src = clip.src;

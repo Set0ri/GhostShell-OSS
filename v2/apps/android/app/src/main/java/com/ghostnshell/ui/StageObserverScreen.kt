@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import com.ghostnshell.mobile.PhoneControl
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.rounded.AutoAwesome
 import com.ghostnshell.motion.AnimatedShellIcon
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -43,6 +42,7 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,9 +58,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.ghostnshell.mobile.ShellLanding
-import com.ghostnshell.overlay.SpriteAssetRenderer
-import androidx.compose.ui.graphics.asImageBitmap
 import com.ghostnshell.NativeEngine
 import com.ghostnshell.engine.ShellCatalogData
 import com.ghostnshell.engine.arr
@@ -108,7 +105,6 @@ fun StageObserverScreen(
     onVisionCaptureTrigger: (suspend () -> String?)? = null,
     onClipTrigger: () -> Unit,
     onLiveShareTrigger: () -> Unit,
-    onOpenVision: () -> Unit = {},
     homeTap: Int,
 ) {
     val context = LocalContext.current
@@ -153,7 +149,8 @@ fun StageObserverScreen(
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(engineHandle, active) {
+    val lineupRevision by GhostOverlayService.lineupRevision.collectAsState()
+    LaunchedEffect(engineHandle, active, lineupRevision) {
         refreshStageMeta()
     }
 
@@ -170,8 +167,7 @@ fun StageObserverScreen(
         return allShellsList[nextIdx]
     }
 
-    fun rotateShellSelection(direction: Int) {
-        val targetShell = nearbyShell(direction) ?: return
+    fun stageShell(shellId: String, name: String) {
         val ws = NativeEngine.executeRpcMap(engineHandle, "engine.get_world_state")
         @Suppress("UNCHECKED_CAST")
         val comps = (ws.arr("companions") as? List<Map<String, Any?>>).orEmpty()
@@ -179,21 +175,26 @@ fun StageObserverScreen(
         // even with a second shell running. Never evict a partner to preview an existing shell.
         val current = comps.firstOrNull { it.numInt("companion_id") == focusId }
         val existing = comps.firstOrNull {
-            ShellCatalogData.normalizeShellId(it.str("shell_id")) == ShellCatalogData.normalizeShellId(targetShell.id)
+            ShellCatalogData.normalizeShellId(it.str("shell_id")) == ShellCatalogData.normalizeShellId(shellId)
         }
         if (existing != null) {
             focusId = existing.numInt("companion_id")
         } else {
             val result = NativeEngine.executeRpcMap(engineHandle, "engine.spawn_companion",
-                mapOf("shell_id" to targetShell.id))
+                mapOf("shell_id" to shellId))
             val newId = result.numInt("companion_id", -1)
             if (newId < 0) return
             if (current != null) NativeEngine.executeRpcMap(engineHandle, "engine.despawn_companion",
                 mapOf("companion_id" to current.numInt("companion_id")))
             focusId = newId
         }
-        lastReply = "Switched to ${targetShell.name}"
+        lastReply = "Switched to $name"
         refreshStageMeta()
+    }
+
+    fun rotateShellSelection(direction: Int) {
+        val target = nearbyShell(direction) ?: return
+        stageShell(target.id, target.name)
     }
 
     var controls by remember { mutableStateOf(false) }
@@ -205,38 +206,16 @@ fun StageObserverScreen(
         }
     }
     if (!controls) {
-        val renderer = remember(context) { SpriteAssetRenderer(context.applicationContext) }
-        val record = allShellsList.firstOrNull { ShellCatalogData.normalizeShellId(it.id) == ShellCatalogData.normalizeShellId(activeShellId) }
-        val display = MobileUiFormatters.formatShellDisplay(activeShellId, record?.name.orEmpty(), "Companion", 0L)
         WardrobeStoreScreen(
-            engineHandle = engineHandle, focusedId = focusId, stageCount = count, homeTap = homeTap,
+            engineHandle = engineHandle, focusedId = focusId, focusedShellId = activeShellId,
+            stageCount = count, homeTap = homeTap,
             deployed = active, busy = busy, toggleDeployment = onToggle,
+            onControls = { controls = true },
             onStageChange = { id ->
                 if (id != null) focusId = id
                 refreshStageMeta()
             },
-        ) { scrollPx, manage, store ->
-            ShellLanding(
-                activeShellId, display.cleanTitle, display.personaSubtitle, active,
-                theme.bgDeep, theme.textPrimary, theme.accentPrimary, theme.chrome,
-                onToggle = {
-                    if (!active && count == 0) {
-                        NativeEngine.executeRpcMap(engineHandle, "engine.spawn_companion", mapOf("shell_id" to activeShellId))
-                        refreshStageMeta()
-                    }
-                    onToggle()
-                },
-                onBrowse = ::rotateShellSelection, onControls = { controls = true }, busy = busy,
-                sharing = com.ghostnshell.sensory.ScreenShare.owner != null,
-                onVision = onOpenVision,
-                onManage = manage, onStore = store, shellCount = count,
-                scrollPx = scrollPx, previousId = nearbyShell(-1)?.id, nextId = nearbyShell(1)?.id,
-            ) { id, modifier ->
-                val image = remember(id) { renderer.loadPreviewBitmap(id)?.asImageBitmap() }
-                if (image != null) androidx.compose.foundation.Image(image, null, modifier)
-                else AnimatedShellIcon(Icons.Rounded.AutoAwesome, null, modifier, theme.accentSecondary, enabled = false)
-            }
-        }
+        )
         return
     }
     androidx.activity.compose.BackHandler { controls = false }

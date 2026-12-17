@@ -28,7 +28,7 @@ for (const [slug, egg] of [['nightlight_pastoral_hd', 'nightbud'], ['milk_pastor
   const dir = path.resolve(__dirname, '../../packs/local_imported', slug);
   const id = slug + '_shimeji';
   assert.equal(SHELLDEX_STARTER_EGGS.find(e => e.id === egg).hatchShellId, id);
-  assert(fs.existsSync(path.resolve(__dirname, '../renderer/assets/shelldex/hatch/', egg + '.png')));
+  assert(fs.existsSync(path.resolve(__dirname, '../renderer/assets/shelldex/hatch/', egg + '.webp')));
   const dex = Object.create(ShelldexComponent.prototype);
   dex.activeIslandId = 'yggdrasil_nocturne';
   dex.state = dex._defaultState();

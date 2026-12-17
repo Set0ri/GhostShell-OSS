@@ -1,3 +1,4 @@
+const WardrobeVariants = globalThis.ShellVariants || require('../../../../shared/desktop/shell_variants.js');
 const WardrobeLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
   : (typeof require === 'function' ? require('../shell_library.js') : null);
 
@@ -7,7 +8,7 @@ const WardrobeLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
  * Implements:
  *  - Header: `"Choose your shell(s)"` + shell count badge on left; ONLY the `Swarm` switch on right
  *    (strictly zero `Straw Hats` / `All-Stars` preset buttons).
- *  - Single-line compact toolbar: `[ Search... ] + [ Auto-fitting Category Pills ] + [ Single-Icon Sort ]`
+ *  - Collection toolbar with search, categories, casing, sort and preview size
  *    where `#btnShellSort` is ONE single vector icon button switching states & directions on click:
  *      `quality_desc` -> `popular_desc` -> `popular_asc` -> `newest_desc` -> `newest_asc` -> `az_asc` -> `az_desc`
  *  - Shell cards (`.pastel-shell-card`):
@@ -19,6 +20,9 @@ const WardrobeLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
  *      - Minimal stats footer: `shortName` on left + `[⬇ SVG] 28.9K · 2w ago` on right
  */
 
+const WardrobeIcons = typeof window !== 'undefined' && window.HudIcons
+  ? window.HudIcons : require('./hud_icons.js');
+
 const _WardrobeDossierClass = (typeof DossierModalComponent !== 'undefined')
   ? DossierModalComponent
   : (typeof require !== 'undefined' ? require('./dossier_modal.js').DossierModalComponent : null);
@@ -26,6 +30,8 @@ const _WardrobeDossierClass = (typeof DossierModalComponent !== 'undefined')
 const WardrobeDataModule = (typeof ALL_COMPANIONS !== 'undefined' && typeof PASTEL_CARD_THEMES !== 'undefined')
   ? {
       ALL_COMPANIONS,
+      namedPackForm: typeof namedPackForm === 'function' ? namedPackForm : null,
+      packForm: typeof packForm === 'function' ? packForm : null,
       PASTEL_CARD_THEMES,
       isCompanionAssetAvailable: typeof isCompanionAssetAvailable === 'function' ? isCompanionAssetAvailable : null,
       getAvailableCompanions: typeof getAvailableCompanions === 'function' ? getAvailableCompanions : null,
@@ -88,6 +94,62 @@ const CATEGORY_FILTERS = [
   { id: 'Procedural Vector', label: 'Vector' }
 ];
 
+const PREVIEW_SIZE_KEY = 'ghostshell.collection.previewSize';
+const PREVIEW_SIZES = [
+  { id: 'compact', label: 'Compact previews', columns: 3 },
+  { id: 'large', label: 'Large previews', columns: 2 }
+];
+
+function previewGridIcon(columns) {
+  const step = 18 / columns;
+  const cells = Array.from({ length: columns * columns }, (_, i) =>
+    `<rect x="${1 + (i % columns) * step}" y="${1 + Math.floor(i / columns) * step}" width="${step - 2}" height="${step - 2}" rx="1.2"/>`);
+  return `<svg class="hud-svg-icon" width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">${cells.join('')}</svg>`;
+}
+
+// Shared by the Deploy collection and the optional ShellDex catalog.
+// Slots contain renderer-owned markup. Remote labels must be escaped by the caller.
+const COLLECTION_INFO_ICON = `<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true" data-shell-icon="info">
+                <path fill-rule="evenodd" d="M10 1a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 1.7a7.3 7.3 0 1 1 0 14.6 7.3 7.3 0 0 1 0-14.6ZM9 9a1 1 0 0 1 2 0v5a1 1 0 0 1-2 0Zm1-4.5a1.18 1.18 0 1 1 0 2.36 1.18 1.18 0 0 1 0-2.36Z"/>
+              </svg>`;
+
+function collectionSizeButtons(current, id, grid) {
+  return `<div id="${id}" role="group" aria-label="Shell preview size">
+    ${PREVIEW_SIZES.map(size => `
+      <button type="button" data-size="${size.id}" aria-controls="${grid}"
+        aria-pressed="${current === size.id}" title="${size.label}" aria-label="${size.label}">
+        ${previewGridIcon(size.columns)}
+      </button>
+    `).join('')}
+  </div>`;
+}
+
+function drawCollectionFrame(img, canvas) {
+  if (!img.naturalWidth || !img.naturalHeight || !canvas?.getContext) return false;
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+  ctx.drawImage(img, 0, 0);
+  return true;
+}
+
+function collectionCard({id, aura, classes = '', title, badge = '', art, action, footer}) {
+  return `
+    <div class="pastel-shell-card ${classes}" data-shell-id="${id}" style="--shell-aura-color: ${aura};">
+      <div class="card-top-bar card-top-badges">${title}${badge}</div>
+      <div class="card-sprite-stage">
+        <div class="card-avatar-circle">
+          <span class="card-stage-glow" aria-hidden="true"></span>
+          <span class="card-floor-shadow" aria-hidden="true"></span>
+          ${art}
+        </div>
+        <div class="card-hover-cta-slot">${action}</div>
+      </div>
+      <div class="card-footer-meta">${footer}</div>
+    </div>`;
+}
+
 const SORT_STATES = [
   {
     id: 'quality_desc',
@@ -127,7 +189,7 @@ const SORT_STATES = [
 ];
 
 const DOWNLOAD_ICON_SVG = `<svg class="stat-dl-icon hud-svg-icon" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="download"><path fill-rule="evenodd" d="M12 2.25a.75.75 0 0 1 .75.75v11.69l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3a.75.75 0 0 1 .75-.75Zm-9 13.5a.75.75 0 0 1 .75.75v2.25a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5V16.5a.75.75 0 0 1 1.5 0v2.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V16.5a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd"/></svg>`;
-const DEPLOY_ROCKET_ICON_SVG = `<svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="rocket"><path fill-rule="evenodd" d="M9.315 7.584C12.195 3.883 16.695 1.5 21.75 1.5a.75.75 0 0 1 .75.75c0 5.056-2.383 9.555-6.084 12.436A6.75 6.75 0 0 1 9.75 22.5a.75.75 0 0 1-.75-.75v-4.131A15.838 15.838 0 0 1 6.382 15H2.25a.75.75 0 0 1-.75-.75 6.75 6.75 0 0 1 7.815-6.666ZM15 6.75a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5Z" clip-rule="evenodd"/><path d="M5.26 17.242a.75.75 0 1 0-.897-1.203 5.243 5.243 0 0 0-2.05 5.022.75.75 0 0 0 .625.627 5.243 5.243 0 0 0 5.022-2.051.75.75 0 1 0-1.202-.897 3.744 3.744 0 0 1-3.008 1.51c0-1.23.592-2.323 1.51-3.008Z"/></svg>`;
+const DEPLOY_ICON_SVG = WardrobeIcons.renderHudIcon('deploy', 14);
 
 const SHELL_SIGNATURE_AURAS = {
   ghostshell_shimeji: '#2DD4BF',
@@ -287,6 +349,7 @@ function formatCleanShellTitle(shell, allShells = WARDROBE_COMPANIONS) {
   }
   if (shell.id === 'lucy_lounge_12fps_shimeji') return 'Lucy Lounge';
   if (shell.id === 'lucy_24fps_shimeji') return 'Lucy';
+  if (shell.id === 'antigravity_witch_24fps_shimeji') return 'Starlight Witch';
   const rawShort = String(shell.shortName || shell.name || 'GhostShell').trim();
   const fpsMatch = rawShort.match(/^(.+?)\s+(\d+f(?:ps)?)$/i);
   if (!fpsMatch) return rawShort;
@@ -347,6 +410,10 @@ class WardrobeComponent {
     this.activeCategory = 'All';
     this.searchQuery = '';
     this.sortIndex = 0; // default: quality_desc
+    this.previewSize = 'compact';
+    try {
+      if (globalThis.localStorage?.getItem(PREVIEW_SIZE_KEY) === 'large') this.previewSize = 'large';
+    } catch { /* Storage is optional for the collection. */ }
     this.activeCasingId = (this.app && this.app.activeCasingId) || 'alcove';
     this.categories = CATEGORY_FILTERS.map(c => c.id);
     this.dossierModal = (app && app.dossierModal)
@@ -474,7 +541,7 @@ class WardrobeComponent {
       <div class="wardrobe-header">
         <div class="wardrobe-title-row">
           <span class="wardrobe-title">Shell collection</span>
-          <span class="wardrobe-count-badge" id="shellTotalBadge" aria-live="polite">${this.getFilteredCompanions().length}</span>
+          <span class="wardrobe-count-badge" id="shellTotalBadge" aria-live="polite">${WardrobeVariants.group(this.getFilteredCompanions()).length}</span>
         </div>
 
         <div class="wardrobe-header-actions">
@@ -485,9 +552,7 @@ class WardrobeComponent {
             title="Open Shelldex · Pokédex &amp; Onboarding Island"
             aria-label="Open Shelldex"
           >
-            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="shelldex">
-              <path d="M11.25 4.533A9.707 9.707 0 0 0 6 3a9.735 9.735 0 0 0-3.25.555.75.75 0 0 0-.5.707v14.25a.75.75 0 0 0 1 .707A8.237 8.237 0 0 1 6 18.75c1.995 0 3.823.707 5.25 1.886V4.533ZM12.75 20.636A8.214 8.214 0 0 1 18 18.75c.966 0 1.89.166 2.75.47a.75.75 0 0 0 1-.708V4.262a.75.75 0 0 0-.5-.707A9.735 9.735 0 0 0 18 3a9.707 9.707 0 0 0-5.25 1.533v16.103Z"/>
-            </svg>
+            ${WardrobeIcons.renderHudIcon('shelldex', 16)}
             <span>Shelldex</span>
           </button>
 
@@ -519,7 +584,7 @@ class WardrobeComponent {
         </div>
       </div>
 
-      <div class="wardrobe-unified-sheet" id="wardrobeUnifiedSheet">
+      <div class="wardrobe-unified-sheet" id="wardrobeUnifiedSheet" data-preview-size="${this.previewSize}">
         <div class="wardrobe-controls single-line-toolbar">
           <div data-shell-control class="wardrobe-search-wrap">
             <svg class="wardrobe-search-icon hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="search">
@@ -566,6 +631,8 @@ class WardrobeComponent {
           >
             ${sortMeta.svg}
           </button>
+
+          ${collectionSizeButtons(this.previewSize, 'collectionPreviewSize', 'wardrobeGrid')}
         </div>
 
         <div class="wardrobe-grid${(this.activeCasingId && this.activeCasingId !== 'adaptive' && !(this.app && this.app.activeCasingId === 'adaptive')) ? ` ${casingMeta.className}` : ''}" id="wardrobeGrid"${this.activeCasingId ? ` data-casing="${(this.app && this.app.activeCasingId === 'adaptive') ? 'adaptive' : casingMeta.id}"` : ''}></div>
@@ -659,6 +726,23 @@ class WardrobeComponent {
       });
     }
 
+    const sizes = document.getElementById('collectionPreviewSize')?.querySelectorAll?.('button');
+    sizes?.forEach(button => {
+      button.addEventListener('click', () => {
+        if (button.dataset.size === this.previewSize) return;
+        this._closeInfo?.();
+        // Resize the existing cards in place, including frozen frames and hover animations.
+        this.previewSize = button.dataset.size;
+        const sheet = document.getElementById('wardrobeUnifiedSheet');
+        sheet.dataset.previewSize = this.previewSize;
+        sheet.querySelectorAll('img[data-large-src]').forEach(img => {
+          img.src = this.previewSize === 'large' ? img.dataset.largeSrc : img.dataset.compactSrc;
+        });
+        sizes.forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+        try { globalThis.localStorage?.setItem(PREVIEW_SIZE_KEY, this.previewSize); } catch { /* Session only. */ }
+      });
+    });
+
     if (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.getAvailableCharacters === 'function') {
       Promise.resolve(window.electronAPI.getAvailableCharacters()).then((dirs) => {
         if (WardrobeDataModule.setAvailableAssetDirs && WardrobeDataModule.setAvailableAssetDirs(dirs)) {
@@ -708,15 +792,8 @@ class WardrobeComponent {
     gridEl.querySelectorAll('img.card-static-img[data-needs-freeze="true"]').forEach(img => {
       const freezeOnce = () => {
         try {
-          if (!img.naturalWidth || !img.naturalHeight) return;
           const canvas = img.parentElement ? img.parentElement.querySelector('canvas.card-static-canvas') : null;
-          if (!canvas || typeof canvas.getContext !== 'function') return;
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0);
+          if (drawCollectionFrame(img, canvas)) {
             canvas.classList.add('ready');
             img.classList.add('frozen-hidden');
           }
@@ -736,8 +813,9 @@ class WardrobeComponent {
       : ((typeof window !== 'undefined' && Array.isArray(window.ALL_COMPANIONS) && window.ALL_COMPANIONS.length)
           ? window.ALL_COMPANIONS
           : (WardrobeDataModule.ALL_COMPANIONS || WardrobeDataModule.COMPANIONS || WARDROBE_COMPANIONS));
-    const pinnedItems = raw.filter(s => s && PINNED_IDS.includes(s.id)).sort(WardrobeRoster?.featuredFirst);
-    const unpinnedItems = raw.filter(s => s && !PINNED_IDS.includes(s.id));
+    const visible = raw.filter(s => s && !WardrobeRoster?.isArchived(s.id));
+    const pinnedItems = visible.filter(s => PINNED_IDS.includes(s.id)).sort(WardrobeRoster?.featuredFirst);
+    const unpinnedItems = visible.filter(s => !PINNED_IDS.includes(s.id));
     return [...pinnedItems, ...unpinnedItems];
   }
 
@@ -775,18 +853,31 @@ class WardrobeComponent {
         if (!WardrobeRoster?.releaseMember?.(shell) || (isAvailFn && !isAvailFn(shell))) return false;
       } else if (!this._matchesCategoryFilter(shell.category, this.activeCategory)) return false;
       if (!terms.length) return true;
-      const text = [shell.name, shell.shortName, formatCleanShellTitle(shell, baseAll), shell.category, globalThis.Growth?.get(shell) ? 'Evolving' : ''].join(' ').toLowerCase();
+      const text = [shell.name, shell.shortName, WardrobeVariants.keywords(shell.id), formatCleanShellTitle(shell, baseAll), shell.category, WardrobeDataModule.namedPackForm?.(shell)?.keywords, globalThis.Growth?.get(shell) ? 'Evolving' : ''].join(' ').toLowerCase();
       return terms.every(term => text.includes(term));
     });
 
     if (this.activeCategory === 'Starters' && this.currentSort.id === 'quality_desc') {
-      return filtered.sort((a,b) => WardrobeRoster.releaseIds.indexOf(a.id) - WardrobeRoster.releaseIds.indexOf(b.id));
+      // Group the two Raven cards without changing saved IDs or release slots.
+      filtered.sort((a,b) => WardrobeRoster.releaseIds.indexOf(a.id) - WardrobeRoster.releaseIds.indexOf(b.id));
+      const paper = filtered.findIndex(s => s.id === 'raven_paper_4x_shimeji');
+      const raven = filtered.findIndex(s => s.id === 'raven_etching_4x_shimeji');
+      if (paper >= 0 && raven > paper) filtered.splice(paper, 0, ...filtered.splice(raven, 1));
+      return filtered;
     }
-    return this._sortCompanions(filtered);
+    const sorted = this._sortCompanions(filtered);
+    if (terms.length === 1 && terms[0] === 'yor') {
+      const thorn = sorted.findIndex(s => s.id === WardrobeRoster?.starters.yor && s.packSource === 'installed');
+      if (thorn > 0) sorted.unshift(sorted.splice(thorn, 1)[0]);
+    }
+    return sorted;
   }
 
   updateSelection() {
-    // A selection does not change the results. Preserve decoded sprites, hover and focus.
+    // Selections from outside the collection should reveal the exact edition.
+    const activeId = this.app.currentShellId;
+    WardrobeVariants.remember(activeId);
+    this._revealStyle?.(activeId);
     const cards = this.container?.querySelectorAll('.pastel-shell-card');
     if (!cards) return;
     cards.forEach(card => {
@@ -909,7 +1000,10 @@ class WardrobeComponent {
       swarmToggle.checked = Boolean(this.app.swarmMode);
     }
 
-    const sorted = this.getFilteredCompanions();
+    const groups = WardrobeVariants.group(this.getFilteredCompanions(), this.app?.currentShellId,
+      s => this.app?.isShellDeployed?.(s.id), s => WardrobeDataModule.isCompanionAssetAvailable?.(s));
+    const sorted = groups.map(group => group.current);
+    this._revealStyle = null;
     const totalBadge = document.getElementById('shellTotalBadge');
     if (totalBadge) totalBadge.textContent = String(sorted.length);
 
@@ -957,7 +1051,8 @@ class WardrobeComponent {
         : null);
 
     const allLiveShells = this._getAllCompanions();
-    grid.innerHTML = sorted.map(shell => {
+    const renderCard = group => {
+      const shell = group.current;
       const isActive = Boolean(this.app && shell.id === this.app.currentShellId);
       const isCardDeployed = Boolean(
         this.app && typeof this.app.isShellDeployed === 'function' && this.app.isShellDeployed(shell.id)
@@ -971,6 +1066,10 @@ class WardrobeComponent {
       const meta = getMeta(shell);
       const localOnly = ['installed', 'local_imported'].includes(shell.packSource) && !shell.downloadUrl;
       const restSprite = getRest(shell);
+      // Some older shells have a small shime1 frame and a sharper idle portrait
+      // alongside it. Only use a preview explicitly listed for this same folder.
+      const largePortrait = restSprite.url?.endsWith('/shime1.png') &&
+        shell.avatar === restSprite.url.replace(/shime1\.png$/, 'preview.png');
       const idleSprite = getIdle(shell);
       const stripCls = idleSprite.is24FpsStrip
         ? 'sprite-strip-24fps'
@@ -980,7 +1079,10 @@ class WardrobeComponent {
                 ? 'sprite-strip-10fps'
                 : (idleSprite.is8FpsStrip ? 'sprite-strip-8fps' : '')));
 
-      const cleanDefaultTitle = formatCleanShellTitle(shell, allLiveShells);
+      const form = WardrobeDataModule.namedPackForm?.(shell);
+      const variant = WardrobeVariants.lookup(shell.id);
+      const cleanDefaultTitle = form ? form.labels[form.selected] :
+        group.members.length > 1 ? variant.name : formatCleanShellTitle(shell, allLiveShells);
       const cardTitleName = (this.app && this.app.cardStore && typeof this.app.cardStore.getCard === 'function')
         ? (this.app.cardStore.getCard(shell).isCustomized ? this.app.cardStore.getCard(shell).displayName : cleanDefaultTitle)
         : cleanDefaultTitle;
@@ -992,31 +1094,22 @@ class WardrobeComponent {
           ? `../../assets/store_previews/${shell.storeSlug || shell.assetDir}/idle.gif`
           : `../../assets/characters/${shell.assetDir || 'ghostshell'}/idle.gif`);
 
-      return `
-        <div
-          class="pastel-shell-card ${isActive ? 'active-card' : ''} ${isCardDeployed ? 'is-deployed-card' : ''}${isInstalled ? '' : ' is-uninstalled-pack'}${isShellLit ? '' : ' shell-lighting-off'}"
-          data-shell-id="${shell.id}"
-          style="--shell-aura-color: ${signatureAura};"
-        >
-          <div class="card-top-bar card-top-badges">
-            <button type="button" class="card-shell-name" title="${shell.name}" aria-pressed="${isActive}">
+      return collectionCard({
+        id: shell.id, aura: signatureAura,
+        classes: `${isActive ? 'active-card' : ''} ${isCardDeployed ? 'is-deployed-card' : ''}${isInstalled ? '' : ' is-uninstalled-pack'}${isShellLit ? '' : ' shell-lighting-off'}`,
+        title: `<button type="button" class="card-shell-name" title="${variant ? WardrobeVariants.keywords(shell.id) : shell.name}" aria-pressed="${isActive}">
               <span>${cardTitleName.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>
-            </button>
-            ${isCardDeployed
+            </button>`,
+        badge: isCardDeployed
               ? `<span class="card-deployed-pill" title="Deployed"><span class="card-deployed-dot"></span>Deployed</span>`
               : (!isInstalled
                 ? `<span class="card-pack-pill" title="Downloadable modular pack">${isDownloading ? 'Installing' : 'Pack'}</span>`
-                : `<span class="card-deployed-spacer"></span>`)}
-          </div>
-
-          <div class="card-sprite-stage">
-            <div class="card-avatar-circle">
-              <span class="card-stage-glow" aria-hidden="true"></span>
-              <span class="card-floor-shadow" aria-hidden="true"></span>
-              ${restSprite.needsCanvasFreeze ? `<canvas class="card-static-canvas" aria-hidden="true"></canvas>` : ''}
+                : `<span class="card-deployed-spacer"></span>`),
+        art: `${restSprite.needsCanvasFreeze ? `<canvas class="card-static-canvas" aria-hidden="true"></canvas>` : ''}
               <img
                 class="card-avatar-img card-static-img"
-                src="${restSprite.url}"
+                src="${largePortrait && this.previewSize === 'large' ? shell.avatar : restSprite.url}"
+                ${largePortrait ? `data-large-src="${shell.avatar}" data-compact-src="${restSprite.url}"` : ''}
                 data-needs-freeze="${restSprite.needsCanvasFreeze ? 'true' : 'false'}"
                 data-fallback-src="${fallbackPreviewUrl}"
                 alt="${shell.shortName}"
@@ -1027,11 +1120,8 @@ class WardrobeComponent {
                 data-fallback-src="${fallbackPreviewUrl}"
                 alt=""
                 aria-hidden="true"
-              />
-            </div>
-
-            <div class="card-hover-cta-slot">
-              <button
+              />`,
+        action: `<button
                 class="card-deploy-btn ${isCardDeployed ? 'deployed' : ''}${!isInstalled ? ' download-pack-btn' : ''}"
                 data-action-shell-id="${shell.id}"
                 aria-label="${isCardDeployed ? 'Recall' : isInstalled ? 'Deploy' : 'Download'} ${shell.shortName}"
@@ -1042,13 +1132,12 @@ class WardrobeComponent {
                   ? 'Recall'
                   : (!isInstalled
                     ? `<span style="display:inline-flex;align-items:center;gap:5px;">${DOWNLOAD_ICON_SVG}<span>${isDownloading ? 'Downloading...' : 'Download'}</span></span>`
-                    : `<span style="display:inline-flex;align-items:center;gap:5px;">${DEPLOY_ROCKET_ICON_SVG}<span>Deploy</span></span>`)}
-              </button>
-            </div>
-          </div>
-
-          <div class="card-footer-meta">
+                    : `<span style="display:inline-flex;align-items:center;gap:5px;">${DEPLOY_ICON_SVG}<span>Deploy</span></span>`)}
+              </button>`,
+        footer: `${WardrobeVariants.controls(group)}
             ${globalThis.Growth?.badge(shell) || ''}
+            ${form ? `<button type="button" class="card-form-toggle" title="Switch to ${form.labels[form.next]}"
+              aria-label="Switch to ${form.labels[form.next]}"><span aria-hidden="true">⇄</span>${form.labels[form.next]}</button>` : ''}
             <span
               class="card-shell-stat"
               title="${localOnly ? 'Installed locally' : meta.downloadsExact + ' downloads'}"
@@ -1056,9 +1145,7 @@ class WardrobeComponent {
               ${DOWNLOAD_ICON_SVG}<span>${localOnly ? 'Local' : meta.downloadsCompact}</span>
             </span>
             <button class="card-info-btn" type="button" aria-label="Shell information" aria-expanded="false">
-              <svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true" data-shell-icon="info">
-                <path fill-rule="evenodd" d="M10 1a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 1.7a7.3 7.3 0 1 1 0 14.6 7.3 7.3 0 0 1 0-14.6ZM9 9a1 1 0 0 1 2 0v5a1 1 0 0 1-2 0Zm1-4.5a1.18 1.18 0 1 1 0 2.36 1.18 1.18 0 0 1 0-2.36Z"/>
-              </svg>
+              ${COLLECTION_INFO_ICON}
             </button>
             <button
               class="card-edit-btn"
@@ -1070,111 +1157,142 @@ class WardrobeComponent {
               <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="pencil">
                 <path d="M12.085 6.5l5.415 5.415l-8.793 8.792a1 1 0 0 1 -.707 .293h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 .293 -.707zm5.406 -2.698a3.828 3.828 0 0 1 1.716 6.405l-.292 .293l-5.415 -5.415l.293 -.292a3.83 3.83 0 0 1 3.698 -.991"/>
               </svg>
-            </button>
-          </div>
-        </div>
-      `;
-    }).join('');
+            </button>`
+      });
+    };
+    const visible = new Map();
+    const bindCards = (grid, entries) => {
+      this._freezeGifCanvasIfNeeded(grid);
 
-    this._freezeGifCanvasIfNeeded(grid);
+      if (typeof window !== 'undefined' && typeof window.getSharedSpriteStripTicker === 'function') {
+        const ticker = window.getSharedSpriteStripTicker();
+        if (ticker && typeof grid.querySelectorAll === 'function') {
+          grid.querySelectorAll('img.card-hover-idle-img').forEach(imgEl => {
+            if (imgEl.classList && (
+              imgEl.classList.contains('sprite-strip-24fps') ||
+              imgEl.classList.contains('sprite-strip-12fps') ||
+              imgEl.classList.contains('sprite-strip-10fps') ||
+              imgEl.classList.contains('sprite-strip-8fps')
+            )) {
+              ticker.registerElement(imgEl);
+            }
+          });
+        }
+      }
 
-    if (typeof window !== 'undefined' && typeof window.getSharedSpriteStripTicker === 'function') {
-      const ticker = window.getSharedSpriteStripTicker();
-      if (ticker && typeof grid.querySelectorAll === 'function') {
-        grid.querySelectorAll('img.card-hover-idle-img').forEach(imgEl => {
-          if (imgEl.classList && (
-            imgEl.classList.contains('sprite-strip-24fps') ||
-            imgEl.classList.contains('sprite-strip-12fps') ||
-            imgEl.classList.contains('sprite-strip-10fps') ||
-            imgEl.classList.contains('sprite-strip-8fps')
-          )) {
-            ticker.registerElement(imgEl);
+      // Card click selects shell on pedestal
+      grid.querySelectorAll('.pastel-shell-card').forEach((card, index) => {
+        const info = card.querySelector?.('.card-info-btn');
+        const group = entries[index];
+        const shell = group.current;
+        if (group.members.length > 1) {
+          const change = (next, keyboard, direction) => {
+            if (group.current === next) return;
+            this._closeInfo?.();
+            group.current = next;
+            const template = document.createElement('template');
+            template.innerHTML = renderCard(group);
+            const fresh = template.content.firstElementChild;
+            bindCards(template.content, [group]);
+            card.replaceWith(fresh);
+            WardrobeVariants.reveal(fresh, keyboard, direction);
+          };
+          visible.set(WardrobeVariants.key(shell.id), { group, change });
+          WardrobeVariants.bind(card, group, change);
+        }
+        if (info && shell) {
+          info.setAttribute('aria-label', 'About ' + shell.name);
+          info.addEventListener('pointerenter', e => {
+            if (e.pointerType !== 'touch') this._showInfo(info, shell);
+          });
+          info.addEventListener('focus', () => this._showInfo(info, shell));
+          info.addEventListener('click', e => {
+            e.stopPropagation();
+            if (this._infoButton === info && this._infoPinned) return this._closeInfo();
+            this._showInfo(info, shell);
+            this._infoPinned = true;
+          });
+          info.addEventListener('dblclick', e => e.stopPropagation());
+        }
+        if (focusId && card.dataset.shellId === focusId) {
+          card.querySelector(focusClass)?.focus({ preventScroll: true });
+        }
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.card-form-toggle')) {
+            const form = WardrobeDataModule.namedPackForm(shell);
+            WardrobeDataModule.packForm(shell, form.next);
+            this.app.selectShell(shell.id);
+            this.updateGrid();
+            document.getElementById('wardrobeGrid')?.querySelector('[data-shell-id="' + shell.id + '"] .card-form-toggle')?.focus({ preventScroll: true });
+            return;
+          }
+          if (e.target.closest('.growth-badge')) return this.app.shelldex.openLineage(shell.id);
+          if (e.target.closest('.card-deploy-btn') || e.target.closest('.card-edit-btn')) return;
+          const shellId = card.getAttribute('data-shell-id');
+          if (this.app && typeof this.app.selectShell === 'function') {
+            this.app.selectShell(shellId);
           }
         });
-      }
-    }
 
-    // Card click selects shell on pedestal
-    grid.querySelectorAll('.pastel-shell-card').forEach((card, index) => {
-      const info = card.querySelector?.('.card-info-btn');
-      const shell = sorted[index];
-      if (info && shell) {
-        info.setAttribute('aria-label', 'About ' + shell.name);
-        info.addEventListener('pointerenter', e => {
-          if (e.pointerType !== 'touch') this._showInfo(info, shell);
+        card.addEventListener('dblclick', (e) => {
+          if (e.target.closest('.card-form-toggle, .growth-badge, .card-deploy-btn, .card-edit-btn')) return;
+          const shellId = card.getAttribute('data-shell-id');
+          if (this.app && typeof this.app.openCharacterCard === 'function') {
+            this.app.openCharacterCard(shellId);
+          } else {
+            const shell = this._getAllCompanions().find(s => s.id === shellId);
+            if (shell && this.dossierModal) this.dossierModal.show(shell);
+          }
         });
-        info.addEventListener('focus', () => this._showInfo(info, shell));
-        info.addEventListener('click', e => {
+
+        card.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
           e.stopPropagation();
-          if (this._infoButton === info && this._infoPinned) return this._closeInfo();
-          this._showInfo(info, shell);
-          this._infoPinned = true;
+          const shellId = card.getAttribute('data-shell-id');
+          const shell = this._getAllCompanions().find(s => s.id === shellId);
+          if (shell && this.app && this.app.contextMenu) {
+            this.app.contextMenu.show(e.clientX, e.clientY, shell);
+          }
         });
-        info.addEventListener('dblclick', e => e.stopPropagation());
-      }
-      if (focusId && card.dataset.shellId === focusId) {
-        card.querySelector(focusClass)?.focus({ preventScroll: true });
-      }
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('.growth-badge')) return this.app.shelldex.openLineage(shell.id);
-        if (e.target.closest('.card-deploy-btn') || e.target.closest('.card-edit-btn')) return;
-        const shellId = card.getAttribute('data-shell-id');
-        if (this.app && typeof this.app.selectShell === 'function') {
-          this.app.selectShell(shellId);
-        }
       });
 
-      card.addEventListener('dblclick', (e) => {
-        if (e.target.closest('.growth-badge, .card-deploy-btn, .card-edit-btn')) return;
-        const shellId = card.getAttribute('data-shell-id');
-        if (this.app && typeof this.app.openCharacterCard === 'function') {
-          this.app.openCharacterCard(shellId);
-        } else {
+      // Centered non-blocking Deploy / Recall / Download button
+      grid.querySelectorAll('.card-deploy-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const shellId = btn.getAttribute('data-action-shell-id');
           const shell = this._getAllCompanions().find(s => s.id === shellId);
-          if (shell && this.dossierModal) this.dossierModal.show(shell);
-        }
+          if (btn.classList.contains('download-pack-btn') && this.app && typeof this.app.downloadAndInstallShell === 'function') {
+            this.app.downloadAndInstallShell(shell || shellId);
+            return;
+          }
+          if (this.app && typeof this.app.toggleShellDeployment === 'function') {
+            this.app.toggleShellDeployment(shellId);
+          }
+        });
       });
 
-      card.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const shellId = card.getAttribute('data-shell-id');
-        const shell = this._getAllCompanions().find(s => s.id === shellId);
-        if (shell && this.app && this.app.contextMenu) {
-          this.app.contextMenu.show(e.clientX, e.clientY, shell);
-        }
+      // Hover-reveal Character Card edit button
+      grid.querySelectorAll('.card-edit-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const shellId = btn.getAttribute('data-edit-shell-id');
+          if (this.app && typeof this.app.openCharacterCard === 'function') {
+            this.app.openCharacterCard(shellId);
+          } else {
+            const shell = this._getAllCompanions().find(s => s.id === shellId);
+            if (shell && this.dossierModal) this.dossierModal.show(shell);
+          }
+        });
       });
-    });
-
-    // Centered non-blocking Deploy / Recall / Download button
-    grid.querySelectorAll('.card-deploy-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const shellId = btn.getAttribute('data-action-shell-id');
-        const shell = this._getAllCompanions().find(s => s.id === shellId);
-        if (btn.classList.contains('download-pack-btn') && this.app && typeof this.app.downloadAndInstallShell === 'function') {
-          this.app.downloadAndInstallShell(shell || shellId);
-          return;
-        }
-        if (this.app && typeof this.app.toggleShellDeployment === 'function') {
-          this.app.toggleShellDeployment(shellId);
-        }
-      });
-    });
-
-    // Hover-reveal Character Card edit button
-    grid.querySelectorAll('.card-edit-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const shellId = btn.getAttribute('data-edit-shell-id');
-        if (this.app && typeof this.app.openCharacterCard === 'function') {
-          this.app.openCharacterCard(shellId);
-        } else {
-          const shell = this._getAllCompanions().find(s => s.id === shellId);
-          if (shell && this.dossierModal) this.dossierModal.show(shell);
-        }
-      });
-    });
+    };
+    grid.innerHTML = groups.map(renderCard).join('');
+    bindCards(grid, groups);
+    this._revealStyle = id => {
+      const slot = visible.get(WardrobeVariants.key(id));
+      const match = slot?.group.members.find(item => item.id === id);
+      if (match) slot.change(match, false, 1);
+    };
   }
 }
 

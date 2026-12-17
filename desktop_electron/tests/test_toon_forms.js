@@ -12,6 +12,7 @@ const { StageComponent } = require('../renderer/js/components/stage');
 const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu');
 const { CompanionInstance } = require('../renderer/js/overlay_app');
 const { GhostShellApp } = require('../renderer/js/app');
+const { WardrobeComponent } = require('../renderer/js/components/wardrobe');
 
 // Exercise both surfaces without requiring optional personal artwork on disk.
 const slug = 'luffy_gear5_toon_6x';
@@ -27,6 +28,29 @@ const shell = {
   }
 };
 data.markPackInstalled(slug);
+data.registerModularShellCatalog([{ ...shell, slug, packSource: 'installed' }]);
+const collection = new WardrobeComponent({});
+collection._getAllCompanions = () => [shell, { ...shell, assetDir: 'luffy_gear5_reed_6x', id: 'reed' }];
+collection.searchQuery = 'Black Nika';
+assert.deepEqual(collection.getFilteredCompanions(), [shell]);
+// The studio catalog can include a fully installed standalone starter.
+const nika = data.findCompanion('black_nika_4x_shimeji');
+const direct = nika?.packSource === 'installed' && require('../renderer/js/shell_roster').releaseMember(nika);
+for (const name of ['Black Nika', 'nika']) {
+  assert.equal(data.findCompanion(name)?.id, direct ? nika.id : shell.id);
+}
+// A partial standalone install must leave the playable Toon form discoverable.
+if (direct) {
+  const complete = nika.capabilities;
+  try {
+    nika.capabilities = { clips: { idle: 'idle.gif' } };
+    assert.equal(data.findCompanion('Black Nika')?.id, shell.id);
+    assert.equal(data.findCompanion('nika')?.id, shell.id);
+  } finally {
+    nika.capabilities = complete;
+  }
+}
+assert(!saved.has(key), 'search must leave the saved form alone');
 const app = { getCurrentShell: () => shell };
 const stage = app.stage = new StageComponent(app);
 stage.currentState = 'walk';
@@ -43,6 +67,9 @@ assert.doesNotMatch(picker(), /Evolution|Adolescent|Legendary/);
 assert.equal(shortcut(shell).label, 'Switch to Black Nika');
 assert.equal(menu.dispatchAction(shortcut(shell).id, actor), true);
 assert.equal(saved.get(key), 'legendary');
+collection.searchQuery = 'Gear 5 Toon';
+assert(collection.getFilteredCompanions().includes(shell));
+assert.equal(data.namedPackForm(shell).title, 'Luffy · Black Nika');
 assert.equal(shortcut(shell).label, 'Switch to Gear 5 Toon');
 assert.match(picker(), /aria-pressed="true">Black Nika ✓/);
 assert.match(stage._getAvatarForState(shell, 'walk'), /\/legendary--walk\.webp$/);
@@ -57,6 +84,7 @@ assert.equal(actor.id, slug + '_shimeji');
 // A change from the other window should refresh an already visible dashboard.
 let visible;
 stage.update = () => { visible = data.namedPackForm(shell).title; };
+global.document = new EventTarget();
 GhostShellApp.prototype._bindGlobalShortcuts.call(app);
 saved.set(key, 'legendary');
 for (const listener of storageListeners) listener({ key });

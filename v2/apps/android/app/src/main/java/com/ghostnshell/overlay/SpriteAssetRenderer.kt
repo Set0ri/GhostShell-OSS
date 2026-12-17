@@ -175,7 +175,7 @@ class SpriteAssetRenderer(private val context: Context) {
 
         // 4. Animated GIF (`AnimatedImageDrawable` on API 28+, `Movie` on API 26-27)
         for (dir in dirs) {
-            val gifCandidates = listOf("$spriteKey.gif", "${actionName.lowercase()}.gif", "idle.gif")
+            val gifCandidates = listOf("${actionName.lowercase()}.gif", "$spriteKey.gif", "idle.gif")
             for (gif in gifCandidates) {
                 if (drawAnimatedGifAsset(canvas, "characters/$dir/$gif", dstRect, nowMs)) {
                     if (norm == "knight") drawKnightCrestOverlay(canvas, half.toFloat(), nowMs)
@@ -451,6 +451,16 @@ class SpriteAssetRenderer(private val context: Context) {
 
     private fun readAssetBytes(assetPath: String): ByteArray? =
         runCatching { context.assets.open(assetPath).use { it.readBytes() } }.getOrNull()
+
+    private val repertoires = mutableMapOf<String, Set<String>>()
+
+    internal fun repertoire(shell: String): Set<String> = repertoires.getOrPut(shell) {
+        candidateDirs(ShellCatalogData.normalizeShellId(shell)).firstNotNullOfOrNull { dir ->
+            val clips = context.assets.list("characters/$dir").orEmpty()
+                .filter { it.endsWith(".gif") }.map { it.removeSuffix(".gif") }.toSet()
+            clips.takeIf { "idle" in it }
+        }.orEmpty()
+    }
 
     private fun candidateDirs(norm: String): List<String> {
         val clean = norm.trim().lowercase().removeSuffix("_shimeji")

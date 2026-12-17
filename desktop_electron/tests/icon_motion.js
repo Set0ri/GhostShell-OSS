@@ -10,6 +10,14 @@ async function checkIconMotion({ check }) {
   ];
   for (const file of ['desktop/renderer/js/icons.js', 'shell_ui_rig/public/js/icons.js']) {
     const lib = await import(new URL('../../v2/apps/' + file, document.baseURI).href);
+    // Navigation, composer and tray have different control names but share artwork.
+    for (const [control, artwork] of Object.entries({
+      shells: 'shells', shelldex: 'shelldex', settings: 'settings', chat: 'chat', labs: 'labs',
+      mic: 'mic', camera: 'camera', monitor: 'monitor', send: 'arrowUp', stop: 'stop',
+      rocket: 'deploy', power: 'recall'
+    })) {
+      check(lib.icon(control).includes(HUD_ICON_PATHS[artwork]), file + ' mismatched ' + control);
+    }
     icons.push(...Object.keys(lib.LUCIDE_PATHS).map(name => lib.icon(name)),
       ...Object.keys(lib.FILLED_TRAY_PATHS).map(name => lib.filledIcon(name)));
   }

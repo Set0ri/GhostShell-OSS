@@ -1,0 +1,58 @@
+# Physical behavior
+
+A shell can notice a pause, walk toward a window, catch its edge, climb, pull itself up and sit. When the window moves it stays seated on the same edge. When the ledge disappears it drops. A second shell can wave back, follow, sit with it or join a group activity. Stillness is a valid choice.
+
+**Physical behavior** describes what the body chooses to do. **Kinematics** covers how it travels and maintains contact. A **clip** plays a set of drawings. An **action** can combine a clip with motion, and a **sequence** commits the shell to several related actions. Speech has its own settings.
+
+## Controls
+
+- On desktop, open Settings and find Activity. Character uses the shell's movement personality. Still stops automatic plans. Chill, Balanced and Active change how often different actions are selected. Movement speed controls travel separately. Turn off window sensing to discard window geometry. Turn off automatic visits to keep manual visits.
+- Edges only excludes interior components. Balanced occasionally explores them during a pause. Adventurous tries them more often. Each candidate must have room for the shell, match the current window and stay clear of the pointer. GhostShell can measure its own visible cards and dialogs. The optional browser bridge in `v2/apps/desktop/spatial` supplies rectangles for a matching foreground page. Without either source, interior detection relies on recent frames from an explicitly approved Live Share. A manual visual scan remains a separate request.
+- Natural encounters allow nearby companions to play. Frequent shortens the wait between ordinary encounters. Off prevents new automatic encounters. Manual actions and the existing story and paired animation tools remain available.
+- In Labs, expand Physical behavior for the active sequence, recent choices, current target, weights after filtering, cooldowns and interruptions.
+- Android uses the existing Movement settings cascade. Idle is the stationary preset. Screen exploration and Encounters are system settings. Screen edges and in-app ledges work locally. Shared screen ledges require an active Android projection. During a share, Chat offers a separate opt-in for proactive observations with a configured provider.
+- On iOS the settings apply inside GhostShell. The floating stage uses visible shell cards, nearby actors and available animated GIFs. Reduce Motion, a drag, pinning, opening tools and leaving the active scene suspend automatic motion. There is no cross-app analysis or window control on iOS. The widget, Live Activity and Picture in Picture keep their own lifecycles.
+
+## Decisions and playback
+
+The three clients read `shared/behavior/policy.json`. Each profile row follows the order of `families`. A zero removes a family. Each eligible family receives a score of `(weight × profile × context) ^ (1 / temperature)`. A weighted draw chooses a family, then the engine prefers a sequence it has not played recently. Adding more clips to one family does not multiply its probability. A small set of shared inputs in `fixtures.json` tests the same decisions on all three platforms.
+
+Desktop reads ShellLoom roles from the actual files in the selected form. Aliases that share a file count once. A walk used as a fallback for a jump cannot qualify for a jump. The physics engine owns wall contacts, landings and timing. Context-specific poses such as an edge peek or a window push require an appropriate surface. A visual push can play with window movement disabled. The social coordinator reserves eligible neighbors and releases a group when one participant is grabbed, pinned, recalled or otherwise unavailable.
+
+A desktop pack may add a short sequence under `motion.sequences` in its manifest. The example uses existing roles.
+
+```json
+{
+  "motion": {
+    "sequences": {
+      "explore": [["walk", "think", "sit"]],
+      "habit": [["theme_habit", "drink"]],
+      "rest": [["yawn", "recline"]]
+    }
+  }
+}
+```
+
+The reader accepts up to 32 sequences per family and six steps per sequence. Missing roles remove the entire sequence. Use the [ShellLoom workflow](shellloom.md) to add any missing artwork. No motion or voice model needs training.
+
+The desktop heartbeat advances physics at render cadence, checks nearby surfaces on the spatial clock, updates drives once per second and uses the existing five-second world cycle. The engine only chooses at action boundaries. Android samples at the existing explorer interval and schedules native motion. The iOS stage uses a slower decision timer between trips. To compare with the previous behavior, set `physical_engine` to false in desktop settings, Android's shell_moments preferences or the iOS app defaults, then restart.
+
+## Window movement and privacy
+
+Real movement starts disabled. Enable it in Activity and choose an app for this session. macOS also requires Accessibility. Windows uses the Python runtime used by the window tracker. The host allows at most one horizontal 12-pixel move per ten minutes across all overlays. It excludes foreground and recently active windows, sensitive titles and unsupported work areas. The native helpers recheck the foreground process, window identity, position and work area before moving. An unexpected frame change prevents undo from overwriting a user adjustment. Use the notification or choose Undo last or Restore all in Activity while the target is in the background. Approvals and undo records are in memory only.
+
+Live Share asks for consent each session and identifies the destination. Passive keeps desktop observations silent. Proactive allows short useful comments, subject to confidence, quiet, speech and budget checks. The desktop requests a new observation no more often than every 30 seconds and skips static frames. Android uses a three-minute minimum and a five-minute comment cooldown. The model can briefly favor rest, a habit, exploration or a social encounter. It has no interface for choosing a window to move, a path or an executable command. Stopping a share discards late replies. Existing manual chat and screenshot requests stay separate.
+
+## Verification
+
+Run these commands from the repository root.
+
+```sh
+node desktop_electron/tests/test_physical_behavior.js
+(cd desktop_electron && node_modules/.bin/electron tests/workspace_smoke.js --body-only)
+(cd v2/apps/android && gradle :app:testDebugUnitTest :app:assembleDebug)
+swiftc ios/GhostShell/PhysicalBehavior.swift ios/Tools/TestPhysicalBehavior.swift -o /tmp/ghost-behavior-test
+/tmp/ghost-behavior-test
+```
+
+For playback review, use a sparse pack and a full pack at desktop scale. Watch a walking sequence, a ledge transfer, a push and a group interruption in both directions. Move or close the target during approach and while seated. Try a manual override, switch forms, then end a Live Share during an observation. Confirm that no stale action, comment or window adjustment follows. Check the mobile stage with Reduce Motion and a keyboard visible.

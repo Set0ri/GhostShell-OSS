@@ -1,7 +1,7 @@
 'use strict';
 
 // The overlay stays click-through. The full scene plays in the hub only,
-// automatically on a new age or on demand from that age's card.
+// on explicit evolution or replay from the card.
 globalThis.GrowthEffects = (() => {
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const motif = id => id === 'milk_pastoral_hd_shimeji' ? 'blossom' : 'grove';
@@ -19,25 +19,18 @@ globalThis.GrowthEffects = (() => {
   function meter(fill, grant, p) {
     if (reduced()) return;
     const before = ShellGrowth.progress({ xp: p.total - grant.gain });
-    const widths = grant.levelUp ? [before.percent, 100, 100, 0, p.percent] : [before.percent, p.percent];
+    const widths = grant.levelUp && p.needed && !p.ready ? [before.percent, 100, 100, 0, p.percent] : [before.percent, p.percent];
     shine(fill, grant.levelUp);
     fill.animate(widths.map(width => ({width: width + '%'})), {
       duration: grant.levelUp ? 1050 : 570, easing: 'cubic-bezier(.22,.68,.3,1)'
     });
   }
 
-  function reward(toast, grant, p, bar, actor) {
+  function reward(toast, grant, p, bar) {
     const text = toast.querySelector(':scope > span');
     toast.dataset.motif = motif(grant.id);
     text.insertAdjacentHTML('beforeend', bar(p));
     const fill = text.querySelector('.growth-track i');
-    if (grant.evolved && actor) {
-      const icon = new Image();
-      icon.alt = '';
-      icon.src = getHoverIdleSpriteInfo(actor.shell).url;
-      icon.className = 'growth-unlocked';
-      toast.prepend(icon);
-    }
     if (reduced()) return;
     meter(fill, grant, p);
 
@@ -72,13 +65,28 @@ globalThis.GrowthEffects = (() => {
     requestAnimationFrame(draw);
   }
 
-  function reveal(shell, p, app, grant) {
-    if (!p?.index || reduced() || document.hidden || typeof SHELLDEX_HATCH === 'undefined') return false;
+  // Echo the release color around the returning actor without changing its
+  // transform, which belongs to the current action and surface.
+  function arrive(actor) {
+    if (reduced()) return;
+    const ring = document.createElement('span');
+    ring.className = 'growth-arrival';
+    ring.style.color = motif(actor.id) === 'grove' ? '#8affd5' : '#ffabce';
+    actor.mascotEl.append(ring);
+    const light = ring.animate([
+      { scale: .45, opacity: 0 }, { scale: .86, opacity: 1, offset: .23 }, { scale: 1.4, opacity: 0 }
+    ], { duration: 820, easing: 'ease-out' });
+    light.onfinish = light.oncancel = () => ring.remove();
+  }
+
+  function reveal(shell, p, app, onFinish) {
+    if (!p?.index || typeof SHELLDEX_HATCH === 'undefined') return false;
     const parent = document.querySelector('#dexDetails[open]') || document.getElementById('windowFrame');
     if (!parent) return false;
     stop();
     const scene = SHELLDEX_HATCH.scenes.find(s => s.id === motif(shell.id));
-    const host = document.createElement('div');
+    const host = document.createElement('dialog');
+    host.setAttribute('aria-label', ShellGrowth.names.get(shell.id) + ' evolution');
     host.className = 'growth-reveal';
     host.dataset.motif = scene.id;
     host.style.setProperty('--scene', "url('../assets/shelldex/still-worlds/" + scene.art + ".webp')");
@@ -89,7 +97,10 @@ globalThis.GrowthEffects = (() => {
       '<img alt=""><img alt=""></div><canvas aria-hidden="true"></canvas>' +
       '<div role="status" class="growth-result"><span>' + p.rarity + '</span>' +
       '<strong>' + name + '</strong>' + caption + '</div>' +
-      '<button type="button" class="growth-skip">Skip</button>';
+      '<div class="growth-charge">' + ShellGrowth.stages[p.index - 1].name + ' · Level ' + p.level +
+      '<span class="growth-track is-ready"><i style="width:100%"></i></span></div>' +
+      '<audio preload="none"></audio>' + SHELLDEX_HATCH.soundButton +
+      '<button type="button" class="growth-skip" autofocus>Skip</button>';
     const base = getShellAssetBasePath(shell);
     const motion = shell.capabilities.motion;
     const images = host.querySelectorAll('img');
@@ -97,58 +108,61 @@ globalThis.GrowthEffects = (() => {
       const form = ShellGrowth.stages[p.index - 1 + i].form;
       img.src = base + '/' + (motion.forms[form]?.['idle.gif'] || motion.alternates?.['idle.gif'] || shell.capabilities.clips.idle);
     }
-    if (grant) {
-      const charge = document.createElement('div');
-      charge.className = 'growth-charge';
-      charge.innerHTML = '+' + grant.gain + ' XP<span class="growth-track"><i></i></span>';
-      host.append(charge);
-      const before = ShellGrowth.progress({ xp: p.total - grant.gain });
-      const line = charge.querySelector('i');
-      line.animate([{width: before.percent + '%'}, {width: '100%'}], { duration: 850, fill: 'both' });
-      shine(line, true);
-    }
-    parent.append(host);
+    // A native modal keeps keyboard and pointer focus out of the underlying
+    // workspace, including when another dialog is already open.
+    document.body.append(host);
+    host.showModal();
     const canvas = host.querySelector('canvas');
     const ctx = canvas.getContext('2d');
-    const button = host.querySelector('button');
+    const button = host.querySelector('.growth-skip');
     const pref = matchMedia('(prefers-reduced-motion: reduce)');
-    const escape = e => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stop(); }
-    };
-    let frame, audio;
-    closeScene = () => {
-      cancelAnimationFrame(frame);
-      audio?.pause();
-      document.removeEventListener('keydown', escape, true);
-      document.removeEventListener('visibilitychange', stop);
-      pref.removeEventListener('change', stop);
-      parent.removeEventListener('close', stop);
-      host.remove();
-      closeScene = null;
-    };
-    button.addEventListener('click', stop);
-    document.addEventListener('keydown', escape, true);
-    document.addEventListener('visibilitychange', stop);
-    pref.addEventListener('change', stop);
-    parent.addEventListener('close', stop);
-    let muted = true;
-    try { muted = localStorage.getItem('ghostshell_hatch_muted') === '1'; } catch (_) {}
-    const quiet = () => muted || app.doNotDisturb || app.settings?.settings?.zen_sanctuary_mode ||
+    const quiet = () => app.doNotDisturb || app.settings?.settings?.zen_sanctuary_mode ||
       /MUTE|SILENT/i.test(app.settings?.settings?.mute_level || '');
-    // Sound is reserved for explicit replay. Use the same score and mute setting as hatching.
-    if (!grant && !quiet()) {
-      audio = new Audio('assets/shelldex/hatch/' + scene.id + '.ogg');
-      audio.volume = .38;
-      audio.currentTime = scene.beat - 2.5;
-      audio.play().catch(() => {});
+    const music = SHELLDEX_HATCH.soundtrack(host, quiet);
+    const audio = host.querySelector('audio');
+    let frame, timer;
+    const end = () => {
+      if (closeScene !== end) return;
+      closeScene = null;
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      music.stop();
+      document.removeEventListener('keydown', escape, true);
+      document.removeEventListener('visibilitychange', visibility);
+      pref.removeEventListener('change', end);
+      parent.removeEventListener('close', end);
+      host.close();
+      host.remove();
+      onFinish?.();
+    };
+    const escape = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); }
+    };
+    const visibility = () => { if (document.hidden) end(); };
+    closeScene = end;
+    button.addEventListener('click', end);
+    host.addEventListener('cancel', end);
+    document.addEventListener('keydown', escape, true);
+    document.addEventListener('visibilitychange', visibility);
+    pref.addEventListener('change', end);
+    parent.addEventListener('close', end);
+    if (pref.matches || !ctx) {
+      host.classList.add('is-revealed', 'is-quiet');
+      host.style.opacity = 1;
+      host.querySelector('#btnHatchSound').hidden = true;
+      button.textContent = 'Done';
+      timer = setTimeout(end, 2400);
+      return true;
     }
+    audio.volume = 0;
+    music.play(scene);
     const start = performance.now();
-    const beat = grant ? 1.55 : 2.5;
+    const beat = scene.beat;
     const { smooth } = ShellLight;
     const draw = now => {
-      const elapsed = (now - start) / 1000;
+      const elapsed = music.time((now - start) / 1000);
       const t = elapsed - beat;
-      if (!host.isConnected || t > 3.15) return stop();
+      if (!host.isConnected || t > 3.15) return end();
       const w = host.clientWidth, h = host.clientHeight;
       const scale = Math.min(2, devicePixelRatio);
       if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
@@ -156,8 +170,9 @@ globalThis.GrowthEffects = (() => {
         canvas.height = Math.round(h * scale);
       }
       const fade = smooth(0, .28, elapsed) * (1 - smooth(2.66, 3.15, t));
-      if (audio) audio.volume = quiet() ? 0 : .38 * fade;
-      host.style.opacity = fade;
+      music.sync();
+      audio.volume = .38 * fade;
+      host.style.opacity = onFinish ? 1 - smooth(2.66, 3.15, t) : fade;
       host.classList.toggle('is-revealed', t >= 0);
       if (t >= 0 && button.textContent !== 'Done') button.textContent = 'Done';
       const unit = Math.min(w, h) / 634;
@@ -165,11 +180,11 @@ globalThis.GrowthEffects = (() => {
       ctx.clearRect(0, 0, w, h);
       ctx.translate(w / 2, h * .415);
       ctx.scale(unit, unit);
-      SHELLDEX_HATCH.paintEvolution(ctx, scene, t < 0 ? t * 2.5 / beat : t);
+      SHELLDEX_HATCH.paintEvolution(ctx, scene, t);
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return true;
   }
-  return { meter, reward, reveal, stop };
+  return { meter, reward, reveal, arrive, stop };
 })();

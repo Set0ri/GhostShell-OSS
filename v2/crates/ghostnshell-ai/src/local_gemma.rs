@@ -901,6 +901,56 @@ impl LocalGemmaManager {
             );
         }
 
+        // This local fallback has no image inference. Be explicit about that
+        // when a phone user asks about a capture, even if a frame is attached.
+        if cfg!(target_os = "android") {
+            if lower.contains("screen") || lower.contains("what you see") || lower.contains("[ooda")
+            {
+                return "I can’t read images in offline mode. Choose a vision model in Settings → Models.".into();
+            }
+            let greeting = lower
+                .split(|c: char| !c.is_alphabetic())
+                .next()
+                .unwrap_or("");
+            if matches!(greeting, "hi" | "hello" | "hey" | "yo")
+                || lower.starts_with("good morning")
+                || lower.starts_with("good evening")
+            {
+                let hi = if user_label == "Explorer" {
+                    "Hi!".to_string()
+                } else {
+                    format!("Hi, {user_label}!")
+                };
+                return format!("{hi} I’m glad you’re here. What shall we do first?");
+            }
+            if lower.contains("how are you")
+                || lower.contains("feeling")
+                || lower.contains("status")
+            {
+                return "Pretty good. I’ve been practicing my landings. How’s your day going?"
+                    .into();
+            }
+            if lower.contains("who are you") || lower.contains("introduce yourself") {
+                let name = character_name
+                    .split('(')
+                    .next()
+                    .unwrap_or(character_name)
+                    .trim();
+                return format!("I’m {name}. Tap me for tools, or drag me to a new spot.");
+            }
+            if lower.contains("joke") || lower.contains("funny") {
+                return "Why did I climb your screen? I heard the view was better in portrait."
+                    .into();
+            }
+            if lower.contains("break") || lower.contains("tired") {
+                return "Let’s take a little break. I’ll save your spot.".into();
+            }
+            if lower.contains('?') {
+                return "I only have a few built-in replies right now. Connect a model in Settings → Models to ask me questions.".into();
+            }
+            return character_canned_phrase.to_string();
+        }
+
         // Workspace / visual screen observation prompts (never echo raw bracketed tags!)
         if lower.contains("ooda")
             || lower.contains("[desktop screenshot]")

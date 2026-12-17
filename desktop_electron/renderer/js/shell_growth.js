@@ -1,7 +1,7 @@
 'use strict';
 
-// The desktop host owns the ledger. Both windows derive the same form, level
-// and card finish from total XP, never from a timer or a sprite filename.
+// The desktop host owns the ledger. XP unlocks the next form, and the
+// companion keeps its current form until the player accepts the evolution.
 const ShellGrowth = (() => {
   const names = new Map([
     ['nightlight_pastoral_hd_shimeji', 'Oden'],
@@ -33,11 +33,15 @@ const ShellGrowth = (() => {
     const total = Number.isSafeInteger(entry?.xp)
       ? Math.max(0, Math.min(entry.xp, levels.at(-1))) : levels[initial.level - 1];
     const level = levels.filter(n => n <= total).length;
-    const index = stages.filter(s => level >= s.level).length - 1;
+    const unlocked = stages.filter(s => level >= s.level).length - 1;
+    // XP-only saves already saw their transformation in earlier releases.
+    const saved = stages.findIndex(s => s.form === entry?.form);
+    const index = saved < 0 ? unlocked : Math.min(saved, unlocked);
+    const ready = index < unlocked;
     const earned = total - levels[level - 1];
     const needed = (levels[level] ?? total) - levels[level - 1];
-    return { ...stages[index], index, level, total, earned, needed,
-      percent: needed ? Math.round(earned * 100 / needed) : 100, next: stages[index + 1] };
+    return { ...stages[index], index, level, total, earned, needed, ready,
+      percent: ready || !needed ? 100 : Math.min(99, Math.round(earned * 100 / needed)), next: stages[index + 1] };
   }
 
   // A tap in the hub and a tap on the desktop share the same cooldown.
@@ -49,14 +53,22 @@ const ShellGrowth = (() => {
     const current = settings.shell_growth?.[id];
     const before = progress(current, savedForm);
     const recent = stamp => Number.isFinite(stamp) && stamp <= now ? now - stamp : Infinity;
-    if (!before.needed || recent(current?.last) < 3000 || recent(current?.times?.[kind]) < reward.seconds * 1000) return null;
+    if (before.ready || !before.needed || recent(current?.last) < 3000 || recent(current?.times?.[kind]) < reward.seconds * 1000) return null;
     const bonus = random() < .125 ? 2 : 0;
     const xp = Math.min(levels.at(-1), before.total + reward.xp + bonus);
-    const entry = { xp, last: now, times: { ...current?.times, [kind]: now } };
+    const entry = { xp, form: before.form, last: now, times: { ...current?.times, [kind]: now } };
     const after = progress(entry);
     return { id, entry, gain: xp - before.total, lucky: bonus > 0 && xp - before.total > reward.xp,
-      levelUp: before.level !== after.level, evolved: before.index !== after.index };
+      levelUp: before.level !== after.level, ready: after.ready };
   }
-  return { names, stages, rewards, eligible, progress, grant };
+
+  function evolve(settings, id) {
+    if (settings.evolution_enabled === false || !names.has(id)) return null;
+    const current = settings.shell_growth?.[id];
+    const p = progress(current);
+    if (!p.ready) return null;
+    return { id, entry: { ...current, form: p.next.form }, evolved: true, gain: 0 };
+  }
+  return { names, stages, rewards, eligible, progress, grant, evolve };
 })();
 if (typeof module !== 'undefined') module.exports = ShellGrowth;

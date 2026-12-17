@@ -14,7 +14,7 @@
  * - Pure filled-icon cells at rest + hover-on-appear floating glass micro-tooltip (`wing-floating-tip`)
  */
 
-import { filledIcon } from '../icons.js';
+import { filledIcon, icon } from '../icons.js';
 import { syncMediaIcon } from '../media_icon.js';
 import { COLLECTIBLE_DEFS, TREAT_CYCLE_ORDER } from '../collectibles.js';
 import { SHELL_SIZE_3_PRESETS, formatCompactBadgeCount } from '../types.js';
@@ -106,8 +106,8 @@ export class RailAndTrayView {
             <button type="button" class="tray-mini-btn" data-cmd="center" data-tip="Center" aria-label="Center stage" style="--col-idx:2">
               ${filledIcon('trayCenter', 15)}
             </button>
-            <button type="button" class="tray-mini-btn is-danger" data-cmd="dismiss" data-tip="Dismiss" aria-label="Dismiss companion" style="--col-idx:2">
-              ${filledIcon('trayDismiss', 15)}
+            <button type="button" class="tray-mini-btn is-danger" data-cmd="dismiss" data-tip="Recall" aria-label="Recall companion" style="--col-idx:2">
+              ${icon('recall', 15)}
             </button>
           </div>
 

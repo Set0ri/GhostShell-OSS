@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { progress, stages, eligible, grant } = require('../renderer/js/shell_growth');
+const { progress, stages, eligible, grant, evolve } = require('../renderer/js/shell_growth');
 const oden = 'nightlight_pastoral_hd_shimeji';
 const milk = 'milk_pastoral_hd_shimeji';
 const forms = Object.fromEntries(stages.filter(s => s.form !== 'adolescent')
@@ -21,17 +21,31 @@ assert(!eligible({ id: milk, capabilities: { motion: { forms: { baby: forms.baby
 for (const [i, xp] of [0, 44, 360, 1320, 3850].entries()) {
   const p = progress({ xp });
   assert.equal(p.index, i);
+  assert(!p.ready, 'existing XP-only saves keep their unlocked form');
   assert.equal(p.earned, 0);
   assert.equal(p.level, [1, 4, 9, 14, 20][i]);
   assert.deepEqual(progress(null, stages[i].form), p);
   if (!xp) continue;
   const saved = { shell_growth: { [oden]: { xp: xp - 1 } } };
   const award = grant(saved, { id: oden, kind: 'tap', savedForm: 'baby' }, 0, () => 1);
-  assert(award.levelUp && award.evolved);
-  assert.equal(progress(award.entry).rarity, stages[i].rarity);
+  assert(award.levelUp && award.ready && !award.evolved);
+  const waiting = { shell_growth: { [oden]: JSON.parse(JSON.stringify(award.entry)) } };
+  const before = progress(waiting.shell_growth[oden]);
+  assert.equal(before.percent, 100);
+  assert.equal(before.index, i - 1);
+  assert.equal(grant(waiting, { id: oden, kind: 'typing' }, 70000), null);
+  assert.equal(evolve({ ...waiting, evolution_enabled: false }, oden), null);
+  assert.equal(evolve(waiting, milk), null);
+  const result = evolve(waiting, oden);
+  assert(result.evolved);
+  assert.equal(result.entry.xp, award.entry.xp);
+  assert.equal(progress(result.entry).rarity, stages[i].rarity);
+  assert.equal(evolve({ shell_growth: { [oden]: result.entry } }, oden), null);
   assert.equal(award.gain, i === 4 ? 1 : 5);
 }
 assert.equal(progress({ xp: -7 }).total, 0);
+assert.equal(progress({ xp: 3849 }).percent, 99);
+assert.equal(progress({ xp: 3850 }).percent, 100);
 assert.equal(progress({ xp: 9000 }).percent, 100);
 assert.equal(grant({}, { id: milk, kind: 'tap', savedForm: 'legendary' }), null);
 assert.equal(grant({}, { id: oden, kind: 'constructor' }), null);
@@ -123,6 +137,17 @@ async function run() {
   Growth.toggle({}, true);
   assert.equal(Growth.get(pet).total, xp);
   assert.equal(Growth.get(shell('other')), null);
+  Growth.configure({shell_growth:{[milk]:{xp:44,form:'baby'}}});
+  const milkShell = shell(milk);
+  assert.match(Growth.hover(milkShell), /growth-evolve.*100%.*growth-star/);
+  assert.match(Growth.lineage(milkShell), /Evolve Milk/);
+  assert.equal(packArtwork(milkShell, 'idle.gif'), 'baby--idle.webp');
+  let requested;
+  window.ghostShellApi = {evolveShell: id => { requested = id; }};
+  Growth.request(oden);
+  assert.equal(requested, undefined);
+  Growth.request(milk);
+  assert.equal(requested, milk);
 }
 run().finally(() => {
   fs.unlinkSync(file);

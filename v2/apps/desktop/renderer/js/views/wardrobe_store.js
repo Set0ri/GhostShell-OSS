@@ -11,6 +11,7 @@
  *   "Create companion" minting via `catalog.create_shell`.
  */
 
+import '../../../../../../shared/desktop/shell_variants.js';
 import { icon } from '../icons.js';
 import {
   callRpc,
@@ -380,7 +381,8 @@ function renderSpotlight(mount, shell, deployedComp) {
 export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
   const [catalogData, storeData, snapData, cascadeData] = await Promise.all([
     callRpc('catalog.list_shells', {
-      query: viewState.query,
+      // Include display aliases that are not part of a shell's manifest.
+      query: '',
       sort_field: viewState.sortField === 'Quality' ? 'Name' : viewState.sortField,
       sort_order: viewState.sortOrder,
     }),
@@ -407,9 +409,15 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
   const isShellLightOn = (sid) =>
     lightingOverridesMap.has(sid) ? Boolean(lightingOverridesMap.get(sid)) : globalLightingOn;
 
+  const styles = globalThis.ShellVariants;
+  const terms = viewState.query.trim().toLowerCase().split(/\s+/);
+  const matches = (catalogData.shells || []).filter(s => {
+    const text = [s.name, s.id, themeNameOf(s), s.category, s.special_action_name, s.quote, s.bio,
+      s.personality_prompt, styles.keywords(s.id)].join(' ').toLowerCase();
+    return terms.every(term => text.includes(term));
+  });
   const allCatalogShells = viewState.sortField === 'Quality'
-    ? byQuality(catalogData.shells || [], viewState.sortOrder === 'Descending')
-    : catalogData.shells || [];
+    ? byQuality(matches, viewState.sortOrder === 'Descending') : matches;
   await ensureShellAssets(allCatalogShells.map((s) => s.id));
   const shells = ctx.includeUnavailable
     ? allCatalogShells
@@ -475,6 +483,41 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
   const activePrimaryId =
     viewState.spotlightShellId || cascadeData?.cascade?.main_shell_id || viewState.selectedShellForRecipe || 'antigravity';
 
+  const groups = styles.group(shells, activePrimaryId, s => deployedIds.has(s.id), s => isShellAssetInstalled(s.id));
+  function renderTile(group, idx) {
+    const shell = group.current;
+    const palette = resolveShellPastelPalette(shell);
+    const installed = Array.isArray(shell.installed_recipes) ? shell.installed_recipes : [];
+    const fallbackUri = getShellFallbackSvgDataUri(shell.name, palette.accentHex);
+    const isDeployed = deployedIds.has(shell.id);
+    const tileAssetInstalled = isShellAssetInstalled(shell.id);
+    return `
+      <article class="shell-tile pastel-shell-card ${isDeployed ? 'is-deployed' : ''}" data-shell-id="${escapeHtml(shell.id)}" tabindex="0"
+        style="--shell-pastel-bg:${escapeHtml(palette.pastelBgHex)};--shell-accent:${escapeHtml(palette.accentHex)};--shell-accent-soft:${escapeHtml(palette.softAccentRgba)};">
+        <div class="shell-sprite-stage">
+          ${isDeployed ? '<span class="tile-live-badge" title="On your desktop"><span></span>Live</span>' : ''}
+          ${isProceduralRigShell(shell.id)
+            ? `<canvas class="wardrobe-rig-preview" data-rig-shell="${escapeHtml(shell.id)}" width="96" height="96"></canvas>`
+            : buildSpritePreviewHtml(shell.id, shell.name, fallbackUri, '', idx < 18)}
+          <div class="tile-actions">
+            <button class="btn btn-primary btn-spawn-shell" data-shell="${escapeHtml(shell.id)}" title="${tileAssetInstalled ? 'Deploy to desktop' : 'Download modular companion pack'}">${tileAssetInstalled ? `${icon('rocket', 13)} Deploy` : `${icon('download', 13)} Download`}</button>
+            <button class="icon-btn btn-dossier-shell" data-shell="${escapeHtml(shell.id)}" title="Profile">${icon('bookOpen', 15)}</button>
+            <button class="icon-btn btn-popcorn-shell" data-shell="${escapeHtml(shell.id)}" title="Add popcorn snack">${icon('popcorn', 15)}</button>
+          </div>
+        </div>
+        <div class="shell-tile-body">
+          <div class="shell-tile-name">${escapeHtml(group.members.length > 1 ? styles.lookup(shell.id).name : shell.name)}</div>
+          ${styles.controls(group)}
+          <div class="shell-tile-meta">
+            <span>${escapeHtml(themeNameOf(shell))}</span>
+            <span class="dot-sep"></span>
+            <span>${compactNumber(shell.download_count)}</span>
+            ${releaseYear(shell) ? `<span class="dot-sep"></span><span>${releaseYear(shell)}</span>` : ''}
+          </div>
+          ${installed.length > 0 ? `<div class="tile-addons">${installed.map((act) => `<span class="tile-addon" title="${escapeHtml(act)}">${icon(act === 'eat_popcorn' ? 'popcorn' : 'wand', 11)} ${escapeHtml(humanizeId(act))}</span>`).join('')}</div>` : ''}
+        </div>
+      </article>`;
+  }
   container.innerHTML = `
     <section class="home-hero glass-card">
       <div class="stage-hero-box" id="stageHeroBox"></div>
@@ -484,7 +527,7 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
     <section class="home-section">
       <div class="section-header">
         <div>
-          <h3 class="section-title">Companions <span class="section-count">${catalogData.matched_count}</span></h3>
+          <h3 class="section-title">Companions <span class="section-count">${groups.length}</span></h3>
           <p class="section-desc">Hover a card for quick actions · double-click for a profile · right-click for more.</p>
         </div>
         <div class="gallery-controls">
@@ -505,38 +548,7 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
 
       <div class="shells-grid">
         ${shells.length === 0 ? `<div class="empty-state">${icon('search', 22)}<div>No companions match “${escapeHtml(viewState.query)}”.</div></div>` : ''}
-        ${shells.map((shell, idx) => {
-          const palette = resolveShellPastelPalette(shell);
-          const installed = Array.isArray(shell.installed_recipes) ? shell.installed_recipes : [];
-          const fallbackUri = getShellFallbackSvgDataUri(shell.name, palette.accentHex);
-          const isDeployed = deployedIds.has(shell.id);
-          const tileAssetInstalled = isShellAssetInstalled(shell.id);
-          return `
-            <article class="shell-tile pastel-shell-card ${isDeployed ? 'is-deployed' : ''}" data-shell-id="${escapeHtml(shell.id)}" tabindex="0"
-              style="--shell-pastel-bg:${escapeHtml(palette.pastelBgHex)};--shell-accent:${escapeHtml(palette.accentHex)};--shell-accent-soft:${escapeHtml(palette.softAccentRgba)};">
-              <div class="shell-sprite-stage">
-                ${isDeployed ? '<span class="tile-live-badge" title="On your desktop"><span></span>Live</span>' : ''}
-                ${isProceduralRigShell(shell.id)
-                  ? `<canvas class="wardrobe-rig-preview" data-rig-shell="${escapeHtml(shell.id)}" width="96" height="96"></canvas>`
-                  : buildSpritePreviewHtml(shell.id, shell.name, fallbackUri, '', idx < 18)}
-                <div class="tile-actions">
-                  <button class="btn btn-primary btn-spawn-shell" data-shell="${escapeHtml(shell.id)}" title="${tileAssetInstalled ? 'Deploy to desktop' : 'Download modular companion pack'}">${tileAssetInstalled ? `${icon('rocket', 13)} Deploy` : `${icon('download', 13)} Download`}</button>
-                  <button class="icon-btn btn-dossier-shell" data-shell="${escapeHtml(shell.id)}" title="Profile">${icon('bookOpen', 15)}</button>
-                  <button class="icon-btn btn-popcorn-shell" data-shell="${escapeHtml(shell.id)}" title="Add popcorn snack">${icon('popcorn', 15)}</button>
-                </div>
-              </div>
-              <div class="shell-tile-body">
-                <div class="shell-tile-name">${escapeHtml(shell.name)}</div>
-                <div class="shell-tile-meta">
-                  <span>${escapeHtml(themeNameOf(shell))}</span>
-                  <span class="dot-sep"></span>
-                  <span>${compactNumber(shell.download_count)}</span>
-                  ${releaseYear(shell) ? `<span class="dot-sep"></span><span>${releaseYear(shell)}</span>` : ''}
-                </div>
-                ${installed.length > 0 ? `<div class="tile-addons">${installed.map((act) => `<span class="tile-addon" title="${escapeHtml(act)}">${icon(act === 'eat_popcorn' ? 'popcorn' : 'wand', 11)} ${escapeHtml(humanizeId(act))}</span>`).join('')}</div>` : ''}
-              </div>
-            </article>`;
-        }).join('')}
+        ${groups.map(renderTile).join('')}
       </div>
     </section>
 
@@ -620,6 +632,7 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
     stageComp = new StageComponent({
       container: stageHeroBox,
       shells,
+      styleGroups: groups,
       currentShellId: activePrimaryId,
       scale: cascadeData?.cascade?.primary_size_scale || 0.58,
       isDeployedSolo: activeCompanions.length === 1 && activeCompanions[0]?.shell_id === activePrimaryId,
@@ -644,10 +657,6 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
     paintSpotlight(stageComp.currentShellId);
   }
 
-  container.querySelectorAll('.wardrobe-rig-preview').forEach((canvas) => {
-    const id = canvas.getAttribute('data-rig-shell');
-    renderProceduralVectorRig(canvas, id, 'idle', 0.35, false, getShellBundle(id)?.rig_manifest);
-  });
   bindSpriteFallbacks(container);
 
   /* ---- Gallery controls ---- */
@@ -753,47 +762,44 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
     await rerender();
   });
 
-  /* ---- Tiles ---- */
-  container.querySelectorAll('.btn-spawn-shell').forEach((btn) => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const sid = btn.getAttribute('data-shell');
-      const shell = shellById.get(sid);
-      if (!isShellAssetInstalled(sid)) {
-        await downloadModularPack(sid, shell?.name || sid, btn);
-        await rerender();
-        return;
-      }
-      await callRpc('engine.spawn_companion', { shell_id: sid });
-      showToast(`${shell?.name || sid} is on your desktop`);
-      await rerender();
-    });
-  });
-
-  container.querySelectorAll('.btn-dossier-shell').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const shell = shellById.get(btn.getAttribute('data-shell'));
-      if (shell) openDossierModal(shell, activeCompanions, rerender);
-    });
-  });
-
-  container.querySelectorAll('.btn-popcorn-shell').forEach((btn) => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const sid = btn.getAttribute('data-shell');
-      await callRpc('catalog.apply_generic_action', { shell_id: sid, action_id: 'eat_popcorn' });
-      showToast(`Popcorn added to ${shellById.get(sid)?.name || sid}`);
-      await rerender();
-    });
-  });
-
-  container.querySelectorAll('.shell-tile').forEach((tile) => {
+  function bindTile(tile, index) {
     const sid = tile.getAttribute('data-shell-id');
     const shell = shellById.get(sid);
     if (!shell) return;
-    tile.addEventListener('click', (e) => {
-      if (typeof e.target?.closest === 'function' && e.target.closest('.tile-actions')) return;
+    tile.querySelectorAll('.wardrobe-rig-preview').forEach((canvas) => {
+      const id = canvas.getAttribute('data-rig-shell');
+      renderProceduralVectorRig(canvas, id, 'idle', 0.35, false, getShellBundle(id)?.rig_manifest);
+    });
+    const group = groups[index];
+    styles.bind(tile, group, (next, keyboard, direction) => {
+      group.current = next;
+      const template = document.createElement('template');
+      template.innerHTML = renderTile(group, index);
+      const replacement = template.content.firstElementChild;
+      tile.querySelectorAll('img.sprite-strip-24fps').forEach(releaseStripImage);
+      tile.replaceWith(replacement);
+      bindTile(replacement, index);
+      bindSpriteFallbacks(replacement);
+      styles.reveal(replacement, keyboard, direction);
+    });
+    tile.addEventListener('click', async (e) => {
+      const action = e.target.closest('.tile-actions button');
+      if (action) {
+        e.stopPropagation();
+        if (action.matches('.btn-dossier-shell')) return openDossierModal(shell, activeCompanions, rerender);
+        if (action.matches('.btn-popcorn-shell')) {
+          await callRpc('catalog.apply_generic_action', { shell_id: sid, action_id: 'eat_popcorn' });
+          showToast(`Popcorn added to ${shell.name}`);
+        } else if (!isShellAssetInstalled(sid)) {
+          await downloadModularPack(sid, shell.name, action);
+        } else {
+          await callRpc('engine.spawn_companion', { shell_id: sid });
+          showToast(`${shell.name} is on your desktop`);
+        }
+        await rerender();
+        return;
+      }
+      if (e.target.closest('.tile-actions, .shell-styles')) return;
       viewState.selectedShellForRecipe = shell.id;
       viewState.spotlightShellId = shell.id;
       const targetSelect = container.querySelector('#recipe-target-shell');
@@ -801,13 +807,16 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
       if (stageComp) stageComp.setShell(shell);
       paintSpotlight(shell.id);
     });
-    tile.addEventListener('dblclick', () => openDossierModal(shell, activeCompanions, rerender));
+    tile.addEventListener('dblclick', (e) => {
+      if (!e.target.closest('button')) openDossierModal(shell, activeCompanions, rerender);
+    });
     tile.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') openDossierModal(shell, activeCompanions, rerender);
+      if (e.key === 'Enter' && e.target === tile) openDossierModal(shell, activeCompanions, rerender);
     });
     tile.addEventListener('contextmenu', (e) => {
       if (typeof e.preventDefault === 'function') e.preventDefault();
       dashMenuController.open(shell, e.clientX, e.clientY, deployedIds.has(sid), !isShellLightOn(sid));
     });
-  });
+  }
+  container.querySelectorAll('.shell-tile').forEach(bindTile);
 }

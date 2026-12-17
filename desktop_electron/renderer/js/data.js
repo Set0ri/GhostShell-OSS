@@ -99,7 +99,7 @@ const COMPANIONS = [
   {
     id: 'toko_shimeji',
     name: 'Toko (Classic Pixel)',
-    shortName: 'Toko',
+    shortName: 'Toko Classic',
     category: 'Chibi & Idol',
     deploy_count: '14.2k',
     special_action_name: 'Cheer',
@@ -631,7 +631,7 @@ const EXTENDED_COMPANIONS = [
   },
   {
     id: 'antigravity_witch_24fps_shimeji',
-    name: 'Antigravity (Android Witch 24fps)',
+    name: 'Starlight Witch (Antigravity Android Witch 24fps)',
     shortName: 'AG Witch 24f',
     category: 'Mascots & Cyber',
     deploy_count: '480.0k',
@@ -759,33 +759,61 @@ const EXTENDED_COMPANIONS = [
   }
 ];
 
-const ALL_COMPANIONS = [...COMPANIONS, ...EXTENDED_COMPANIONS];
-
 const catalogRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('./shell_roster.js');
+// The original built-in records remain available for historical playback.
+// Only this active catalog is shared with the pickers and modular store.
+const ALL_COMPANIONS = [...COMPANIONS, ...EXTENDED_COMPANIONS]
+  .filter(shell => !catalogRoster.isArchived(shell.id));
 function findCompanion(shellId) {
   shellId = catalogRoster.resolve(shellId);
   if (!shellId) return null;
   const normalized = String(shellId).toLowerCase().trim();
   if (!normalized) return null;
+  // A saved ID always wins over another pack's display name or search alias.
+  const exact = ALL_COMPANIONS.find(shell => shell.id === normalized);
+  if (exact) return exact;
+  // Plain release names select a complete current edition. Keep classic
+  // names, asset aliases and saved IDs usable when both editions exist.
+  const preferredRow = catalogRoster.firstRelease.find(row =>
+    !row.hd && row.profile !== 'classic' && row.name.toLowerCase() === normalized);
+  if (preferredRow) {
+    const current = ALL_COMPANIONS.find(s => s.id === preferredRow.id &&
+      (s.packSource === 'installed' || s.packSource === 'local_imported'));
+    if (current && catalogRoster.releaseMember(current)) return current;
+  }
   let aliasId = normalized;
   // A display name may follow the installed edition. Saved IDs never change.
-  if (normalized === 'luffy' || normalized === 'hina') {
-    const preferred = normalized === 'luffy' ? 'luffy_reed_hd_v2_shimeji' : 'viper_lantern_3x_shimeji';
+  if (normalized === 'yor' || normalized === 'yor plugsuit') {
+    const preferred = normalized === 'yor' ? catalogRoster.starters.yor : 'yor_plugsuit_hd_shimeji';
+    const installed = ALL_COMPANIONS.find(s => s.id === preferred && s.packSource === 'installed');
+    if (installed) return installed;
+    if (normalized === 'yor plugsuit') return null;
+  }
+  if (normalized === 'luffy' || normalized === 'hina' || normalized === 'raven') {
+    const preferred = { luffy: 'luffy_reed_hd_v2_shimeji', hina: 'viper_lantern_3x_shimeji', raven: 'raven_etching_4x_shimeji' }[normalized];
     const installed = ALL_COMPANIONS.find(s => s.id === preferred && s.packSource === 'installed');
     if (installed && catalogRoster.releaseMember(installed)) return installed;
     if (normalized === 'hina') aliasId = 'viper_shimeji';
+    if (normalized === 'raven') aliasId = 'raven_24fps_shimeji';
   } else if (normalized.endsWith(' classic')) {
     const classic = catalogRoster.firstRelease.find(row =>
       row.profile === 'classic' && row.name.toLowerCase() === normalized);
     if (classic) aliasId = classic.id;
     if (normalized === 'hina classic') aliasId = 'viper_shimeji';
+  } else if (normalized === 'black nika' || normalized === 'nika') {
+    // Prefer the standalone starter. Older installations keep their Toon form.
+    const nika = ALL_COMPANIONS.find(s => s.id === 'black_nika_4x_shimeji' && s.packSource === 'installed');
+    if (nika && catalogRoster.releaseMember(nika)) return nika;
+    const toon = ALL_COMPANIONS.find(s => s.id === 'luffy_gear5_toon_6x_shimeji');
+    return namedPackForm(toon) ? toon : null;
   } else if (normalized === 'retro_knight') {
     aliasId = 'knight_shimeji';
   } else if (normalized === 'gear5_luffy_24fps' || normalized === 'luffy_gear5') {
     aliasId = 'luffy_gear5_24fps_shimeji';
   } else if (normalized === 'rei_ayanami' || normalized === 'rei') {
     aliasId = 'rei_ayanami_24fps_shimeji';
-  } else if (normalized === 'antigravity_witch' || normalized === 'android_witch' || normalized === 'ag_witch') {
+  } else if (normalized === 'antigravity_witch' || normalized === 'android_witch' || normalized === 'ag_witch' ||
+    normalized === 'starlight_witch' || normalized === 'starlight witch') {
     aliasId = 'antigravity_witch_24fps_shimeji';
   } else if (
     normalized === 'yor_forger_24fps' ||
@@ -796,7 +824,6 @@ function findCompanion(shellId) {
     aliasId = 'yor_forger_24fps_shimeji';
   } else if (
     normalized === 'raven_24fps' ||
-    normalized === 'raven' ||
     normalized === 'dc_raven' ||
     normalized === 'rachel_roth'
   ) {
@@ -830,6 +857,10 @@ function findCompanion(shellId) {
     normalized === 'cc' ||
     normalized === 'c.c.'
   ) {
+    if (normalized !== 'cc_24fps') {
+      const lily = ALL_COMPANIONS.find(s => s.id === 'cc_paper_lily_3x_shimeji' && s.packSource === 'installed');
+      if (lily && catalogRoster.releaseMember(lily)) return lily;
+    }
     aliasId = 'cc_24fps_shimeji';
   } else if (
     normalized === 'zero_lelouch_24fps' ||
@@ -1047,7 +1078,6 @@ const INSTALLED_PACK_DIRS = new Set();
 const STRICT_INSTALLED_PACK_DIRS = new Set();
 const LOCAL_IMPORTED_PACK_DIRS = new Set();
 const PACK_CAPABILITIES = new Map();
-const PACK_BASES = new Map();
 
 function _readPngDimsNode(fs, filePath) {
   try {
@@ -1182,6 +1212,8 @@ function markPackInstalled(slug) {
   AVAILABLE_ASSET_DIRS.add(d);
 }
 
+const packBases = new Map();
+const installedAssetPaths = new Map();
 function getShellAssetBasePath(shellOrDir) {
   const isObj = shellOrDir && typeof shellOrDir === 'object';
   const rawDir = isObj ? (shellOrDir.storeSlug || shellOrDir.assetDir || '') : String(shellOrDir || '');
@@ -1191,12 +1223,17 @@ function getShellAssetBasePath(shellOrDir) {
     ? normDir
     : (rawLower && INSTALLED_PACK_DIRS.has(rawLower) ? rawLower : '');
   if (cand) {
-    const base = PACK_BASES.get(cand) || '../../packs';
-    const folder = !STRICT_INSTALLED_PACK_DIRS.has(cand) && LOCAL_IMPORTED_PACK_DIRS.has(cand)
-      ? 'local_imported' : 'installed';
-    return `${base}/${folder}/${cand}`;
+    const base = packBases.get(cand) || '../../packs';
+    if (STRICT_INSTALLED_PACK_DIRS.has(cand)) {
+      if (installedAssetPaths.has(cand)) return installedAssetPaths.get(cand);
+      return `${base}/installed/${cand}`;
+    }
+    if (LOCAL_IMPORTED_PACK_DIRS.has(cand)) {
+      return installedAssetPaths.get('local_imported/' + cand) || `${base}/local_imported/${cand}`;
+    }
+    return `${base}/installed/${cand}`;
   }
-  if (isObj && shellOrDir.isModularPack && !isCompanionAssetAvailable(shellOrDir)) {
+  if (isObj && shellOrDir.isModularPack && !catalogRoster.isArchived(rawLower) && !isCompanionAssetAvailable(shellOrDir)) {
     const slug = String(shellOrDir.storeSlug || normDir || 'ghostshell').toLowerCase();
     return `../../assets/store_previews/${slug}`;
   }
@@ -1207,35 +1244,63 @@ const FEED_ANCHOR_EPOCH_MS = Date.UTC(2026, 10, 3, 12, 0, 0);
 
 // The store and older personal manifests may still carry the former display names.
 const releaseDisplayNames = Object.freeze({
+  aria: 'Toko Classic',
   aria_reef_3x: 'Toko', viper_lantern_3x: 'Hina', ruby_pastoral_hd: 'Eris',
   nightlight_pastoral_hd: 'Oden', rubber_pirate: 'Luffy (Classic)',
-  ...Object.fromEntries(catalogRoster.firstRelease.filter(row => row.hd)
-    .map(row => [row.id.replace(/_shimeji$/, ''), row.name])),
+  yor_plugsuit_hd: 'Yor · Plugsuit HD', yor_thorn_dress_hd: 'Yor · Thorn Princess HD',
+  ...catalogRoster.packNames,
 });
+
+// Initial IPC snapshots, install notifications and overlay refreshes all use
+// the same source precedence. Partial updates leave omitted directories alone.
+function applyShellCatalog(snapshot) {
+  if (!snapshot) return 0;
+  if (snapshot.slug) markPackInstalled(snapshot.slug);
+  if (Array.isArray(snapshot.availableDirs)) setAvailableAssetDirs(snapshot.availableDirs);
+  if (Array.isArray(snapshot.localImportedPackDirs)) setLocalImportedPackDirs(snapshot.localImportedPackDirs);
+  if (Array.isArray(snapshot.strictInstalledPackDirs)) setStrictInstalledPackDirs(snapshot.strictInstalledPackDirs);
+  const installed = snapshot.installedPackDirs || snapshot.installedDirs;
+  if (Array.isArray(installed)) setInstalledPackDirs(installed);
+  return registerModularShellCatalog(snapshot.shells || snapshot.modules);
+}
 
 function registerModularShellCatalog(shells) {
   if (!Array.isArray(shells) || shells.length === 0) return 0;
+  const byId = new Map(ALL_COMPANIONS.map(shell => [shell.id, shell]));
+  const bySlug = new Map(ALL_COMPANIONS.filter(shell => shell.storeSlug).map(shell => [shell.storeSlug, shell]));
   let added = 0;
   for (const mod of shells) {
     if (!mod || !mod.slug) continue;
     const slug = String(mod.slug).trim().toLowerCase();
     if (catalogRoster.resolve(slug) !== slug || (mod.id && catalogRoster.resolve(mod.id) !== mod.id)) continue;
-    // The host supplies a file URL for packaged apps, even before download.
-    if (typeof mod.packBase === 'string' && mod.packBase.startsWith('file:///')) {
-      PACK_BASES.set(slug, mod.packBase);
-    }
     const isLocalSource = mod.packSource === 'local_imported' || (typeof mod.assetBasePath === 'string' && mod.assetBasePath.startsWith('../../packs/local_imported/'));
     const isStrictSource = mod.packSource === 'installed' || (typeof mod.assetBasePath === 'string' && mod.assetBasePath.startsWith('../../packs/installed/'));
     // A bundled shell can have a historical ID (Toko retains its original save ID).
     // Keep deployments and favorites attached to the same catalog object.
     const bundled = isStrictSource && mod.capabilities?.clips &&
       (COMPANIONS.find(c => c.assetDir === slug) || EXTENDED_COMPANIONS.find(c => c.assetDir === slug));
-    const id = bundled?.id || mod.id || slug + '_shimeji';
+    // A shared character ID in an import must not collapse the two Yor forms.
+    const yorEdition = slug === 'yor_plugsuit_hd' || slug === 'yor_thorn_dress_hd';
+    const edition = catalogRoster.editionForPack(slug);
+    const id = edition?.id || bundled?.id || (yorEdition ? null : mod.id) || slug + '_shimeji';
+    const existing = byId.get(id) || bySlug.get(slug);
+    // Refuse conflicting identities before changing any artwork, capabilities
+    // or theme. Re-reading the same installation updates its object in place.
+    const reserved = !edition && catalogRoster.releaseIds.includes(id);
+    if (reserved || (existing && (existing.id !== id || (existing.storeSlug || existing.assetDir) !== slug))) {
+      console.warn('[GhostShell] Conflicting shell registration', slug, id);
+      continue;
+    }
+    if (typeof mod.packBase === 'string' && mod.packBase.startsWith('file:///')) {
+      packBases.set(slug, mod.packBase);
+    }
     if (isLocalSource) {
+      if (mod.assetBasePath?.startsWith('file:///')) installedAssetPaths.set('local_imported/' + slug, mod.assetBasePath);
       LOCAL_IMPORTED_PACK_DIRS.add(slug);
       INSTALLED_PACK_DIRS.add(slug);
       AVAILABLE_ASSET_DIRS.add(slug);
     } else if (isStrictSource) {
+      if (mod.assetBasePath?.startsWith('file:///')) installedAssetPaths.set(slug, mod.assetBasePath);
       markPackInstalled(slug);
     } else if (mod.installed && !LOCAL_IMPORTED_PACK_DIRS.has(slug)) {
       markPackInstalled(slug);
@@ -1256,7 +1321,6 @@ function registerModularShellCatalog(shells) {
       };
     }
     const displayName = Object.hasOwn(releaseDisplayNames, slug) ? releaseDisplayNames[slug] : null;
-    const existing = ALL_COMPANIONS.find(c => c.id === id || (c.storeSlug && c.storeSlug === slug));
     if (existing) {
       if (bundled) {
         existing.name = mod.name || existing.name;
@@ -1305,6 +1369,8 @@ function registerModularShellCatalog(shells) {
       bio: mod.bio || 'Downloadable GhostShell modular companion pack.'
     };
     ALL_COMPANIONS.push(entry);
+    byId.set(id, entry);
+    bySlug.set(slug, entry);
     added++;
   }
   return added;
@@ -1344,6 +1410,7 @@ if (typeof require === 'function' && typeof __dirname === 'string') {
 }
 
 function isCompanionAssetAvailable(shellOrId) {
+  if (catalogRoster.isArchived(shellOrId?.id || shellOrId)) return false;
   const shell = (shellOrId && typeof shellOrId === 'object') ? shellOrId : findCompanion(shellOrId);
   if (!shell) return false;
   if (shell.id === 'toko_shimeji') return true;
@@ -1440,6 +1507,20 @@ const YOR_PLUGSUIT_LABELS = Object.freeze({
 });
 
 function packActionLabel(id, shell) {
+  if (shell?.assetDir === 'yoruichi_sunset_arc_3x') {
+    const names = {
+      wake_stretch: 'Shorts · Cat stretch',
+      pants_wake_stretch: 'Pants · Cat stretch',
+      outfit_change: 'Shorts to pants',
+      dress_again: 'Pants to shorts',
+      theme_transform: 'Flash step · Shorts to pants and back',
+      sprint: 'Pants · Sprint',
+      theme_attack: 'Pants · Attack',
+      theme_combo: 'Pants · Combo'
+    };
+    if (Object.hasOwn(names, id)) return names[id];
+    if (id.startsWith('pants_')) return 'Pants · ' + packActionLabel(id.slice(6));
+  }
   if (/^typing(?:_[34])?$/.test(id)) {
     const names = {
       lucy_netrunner_hd: ['Glass keys', 'Moon terminal'],
@@ -1449,6 +1530,9 @@ function packActionLabel(id, shell) {
     }[shell?.assetDir];
     const layout = names?.[id === 'typing' ? 0 : id === 'typing_3' ? 1 : 2];
     if (layout) return 'Typing · ' + layout;
+  }
+  if (['ruby_pastoral_hd', 'raven_paper_4x', 'raven_etching_4x'].includes(shell?.assetDir) && id.startsWith('ruby_')) {
+    return 'Eris ' + id.slice(5).replace(/_/g, ' ');
   }
   if (shell?.assetDir === 'ruby_pastoral_hd') {
     if (id.startsWith('leotard_')) return 'Leotard · ' + packActionLabel(id.slice(8), shell);
@@ -1498,15 +1582,19 @@ function packArtwork(shell, gif) {
   return motion?.forms?.[packForm(shell)]?.[gif] || motion?.alternates?.[gif] || gif;
 }
 
-// This pack uses the same timed artwork slots as evolution packs, but its
-// forms are reversible costumes. Keep the stored slot and shell ID stable.
+// Reversible forms share the existing per-pack slots and saved shell ID.
+const costumeNames = new Map([
+  ['luffy_gear5_toon_6x', ['Luffy', 'Gear 5 Toon', 'Black Nika']],
+  ['cc_paper_lily_3x', ['C.C.', 'Lily gown', 'White pilot suit']],
+]);
 function namedPackForm(shell) {
-  if (shell?.assetDir !== 'luffy_gear5_toon_6x' ||
-      !shell.capabilities?.motion?.forms?.legendary?.['idle.gif']) return null;
-  const labels = { adolescent: 'Gear 5 Toon', legendary: 'Black Nika' };
+  const names = costumeNames.get(shell?.assetDir);
+  if (!names || !shell.capabilities?.motion?.forms?.legendary?.['idle.gif']) return null;
+  const [name, adolescent, legendary] = names;
+  const labels = { adolescent, legendary };
   const selected = packForm(shell);
   const next = selected === 'legendary' ? 'adolescent' : 'legendary';
-  return { labels, selected, next, title: 'Luffy · ' + labels[selected] };
+  return { labels, selected, next, title: name + ' · ' + labels[selected], keywords: names.join(' ') };
 }
 
 // A GIF pack can supply exact actions or explicit fallbacks without a fixed-rate strip.
@@ -1525,6 +1613,9 @@ function packTargetClip(shell, state, physics) {
   };
   if (physics && physics.isDragging) return named('dragged') || clips.idle;
   const key = String(state || '').toLowerCase();
+  const route = physics?.surfaceRoute;
+  if (key === 'climb' && route?.gesture && named(route.gesture)) return named(route.gesture);
+  if (key === 'jump' && route?.phase === 'mantle' && route.pullUpSeconds && named('pull_up')) return named('pull_up');
   // A controlled descent has its own drawing. Normal jumps and falls keep
   // their existing trajectory and pose, even on packs with a glide.
   if (key === 'balloon' && named('descend')) return named('descend');
@@ -1554,6 +1645,7 @@ function packTargetClip(shell, state, physics) {
   if (key === 'ledge_dangle') {
     if (physics.surfaceRoute?.goal.hang) return named('ceiling') || named('sit') || clips.idle;
     if (physics.perchTypingClip && physics.surfaceRoute?.phase === 'perch') return physics.perchTypingClip;
+    if (physics.surfaceRoute?.gesture) return named(physics.surfaceRoute.gesture) || named('sit') || clips.idle;
     return named('ledge_dangle') || named('sit') || clips.idle;
   }
   if (key === 'land') return named('landing') || clips.idle;
@@ -2196,6 +2288,7 @@ if (typeof module !== 'undefined') {
     setLocalImportedPackDirs,
     markPackInstalled,
     getShellAssetBasePath,
+    applyShellCatalog,
     registerModularShellCatalog,
     findCompanion,
     findShell,
@@ -2260,6 +2353,7 @@ if (typeof window !== 'undefined') {
   window.setLocalImportedPackDirs = setLocalImportedPackDirs;
   window.markPackInstalled = markPackInstalled;
   window.getShellAssetBasePath = getShellAssetBasePath;
+  window.applyShellCatalog = applyShellCatalog;
   window.registerModularShellCatalog = registerModularShellCatalog;
   window.findCompanion = findCompanion;
   window.resolveGear5TransformTarget = resolveGear5TransformTarget;

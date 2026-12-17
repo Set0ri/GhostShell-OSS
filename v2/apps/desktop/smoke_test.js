@@ -1112,8 +1112,11 @@ async function runSmoke() {
       `serpent_duelist duel action must resolve dedicated duel sprite, got ${serpentDuelFrame.url}`
     );
 
-    // Verify 8 Liquid-Glass Themes, 35/37 Shimeji Actions, 24fps Strip Detection, Window Resizer & Wing Geometry
-    assert.strictEqual(LIQUID_THEMES.length, 8, 'Must define all 8 Liquid-Glass Themes');
+    // Verify Liquid-Glass Themes, 35/37 Shimeji Actions, 24fps Strip Detection, Window Resizer & Wing Geometry
+    assert.strictEqual(LIQUID_THEMES.length, 10, 'Must define all Liquid-Glass themes');
+    assert.strictEqual(cycleLiquidTheme('dark_glass').id, 'porcelain');
+    assert.strictEqual(cycleLiquidTheme('PORCELAIN').id, 'catppuccin_dusk');
+    assert.strictEqual(cycleLiquidTheme('CATPPUCCIN_DUSK').id, 'google_light');
     assert.strictEqual(SHIMEJI_35_ACTIONS.length, 35, 'Must define all 35 Shimeji Bench actions');
     assert.strictEqual(SHIMEJI_37_BENCH_ACTIONS.length, 37, 'Must define all 37 Lab XML + Signature Bench actions');
     assert.strictEqual(isStrip24FpsUrl('file:///packs/local_imported/elastic_captain/sheets/idle_strip.png', 'elastic_captain'), true);
@@ -1188,17 +1191,23 @@ async function runSmoke() {
     const c2 = new MiniElement('div');
     await renderWardrobeStoreView(c2);
     assert(!c2.innerHTML.includes('[object Object]'), 'View 2 Wardrobe must NOT contain [object Object]');
-    const expectedAvailableCount = cat.shells.filter((s) => s.assets_available !== false).length;
+    const familyCount = items => new Set(items.map(item => globalThis.ShellVariants.key(item.id))).size;
+    const expectedAvailableCount = familyCount(cat.shells.filter((s) => s.assets_available !== false));
+    const totalFamilies = familyCount(cat.shells);
     const tileCount = c2.querySelectorAll('.shell-tile').length;
     assert(
-      tileCount >= expectedAvailableCount && tileCount <= expectedCount,
-      `View 2 must render available + store-preview .shell-tile cards (expected ${expectedAvailableCount}..${expectedCount}, got ${tileCount})`
+      tileCount >= expectedAvailableCount && tileCount <= totalFamilies,
+      `View 2 must render available + store-preview .shell-tile cards (expected ${expectedAvailableCount}..${totalFamilies}, got ${tileCount})`
     );
     assert.strictEqual(c2.querySelectorAll('.store-tab-btn').length, 4, 'View 2 must render all 4 Composable Store tabs');
     assert(c2.innerHTML.includes('eat_popcorn'), 'View 2 must display installed eat_popcorn badge');
     const c2All = new MiniElement('div');
     await renderWardrobeStoreView(c2All, null, { includeUnavailable: true });
-    assert.strictEqual(c2All.querySelectorAll('.shell-tile').length, expectedCount, `View 2 with includeUnavailable must render all ${expectedCount} .shell-tile cards`);
+    assert.strictEqual(c2All.querySelectorAll('.shell-tile').length, totalFamilies, 'One card per family');
+    assert.strictEqual(c2All.querySelectorAll('#recipe-target-shell').length, 1);
+    for (const shell of cat.shells) {
+      assert(c2All.innerHTML.includes(`<option value="${shell.id}"`), `Missing recipe target ${shell.id}`);
+    }
 
     // View 3 DOM check: Conversational Terminal (`chat_terminal.js`)
     const cChat = new MiniElement('div');
@@ -1900,6 +1909,8 @@ async function runSmoke() {
       shell_lighting_id: 'cyber_ta',
       shell_lighting_enabled: false,
     });
+    // Exercise the lighting override on this exact edition, even if a sibling is live.
+    globalThis.ShellVariants.remember('cyber_ta');
     const wardCheckEl = new MiniElement('section');
     await renderWardrobeStoreView(wardCheckEl, { current: null }, { navigateTo: async () => {} });
     const taTile = wardCheckEl.querySelector('[data-shell-id="cyber_ta"]');
@@ -2200,7 +2211,7 @@ async function runSmoke() {
     const trayTalkSvg2 = filledIcon('trayTalk', 16);
     assert(
       trayTalkSvg2.includes('M8.3 10a1.15 1.15') &&
-        (trayTalkSvg2.match(/3\.7 0a1\.15 1\.15/g) || []).length === 2,
+        trayTalkSvg2.includes('M12 10a1.15 1.15') && trayTalkSvg2.includes('M15.7 10a1.15 1.15'),
       'Desktop 2.0 filledIcon("trayTalk") must include 3 horizontal cutout dots'
     );
     const overlayCss2 = fs.readFileSync(path.join(__dirname, 'renderer', 'css', 'overlay.css'), 'utf8');

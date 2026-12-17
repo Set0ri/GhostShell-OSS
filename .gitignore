@@ -73,3 +73,11 @@ tools/demo_video/output/
 # Generated from the pinned visual gallery manifest.
 /docs/media/screenshots/*
 !/docs/media/screenshots/manifest.json
+
+# Rebuilt from checked-in classic artwork during npm ci in desktop_electron.
+/desktop_electron/renderer/assets/mascots/
+/desktop_electron/renderer/studio/media/
+# Local production references, archives and rendered drafts
+/.codex-attachments/
+/archive/
+/output/

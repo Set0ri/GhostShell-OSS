@@ -308,10 +308,6 @@ fun GhostMobileShellScaffold(
                                 onMicTrigger = onMicTrigger,
                                 onAttachTrigger = onAttachTrigger,
                                 onScreenshotTrigger = onScreenshotTrigger,
-                                onOpenVision = {
-                                    val owner = ScreenShare.owner
-                                    if (owner != null) owner.stopLiveScreenShare() else showVision = true
-                                },
                                 onVisionCaptureTrigger = onVisionCaptureTrigger,
                                 onClipTrigger = onClipTrigger,
                                 onLiveShareTrigger = onLiveShareTrigger,
@@ -344,6 +340,10 @@ fun GhostMobileShellScaffold(
                                 onThemeChanged = onThemeChanged,
                                 subSection = hubSubSection,
                                 onSelectSubSection = onSelectHubSubSection,
+                                onOpenVision = {
+                                    val owner = ScreenShare.owner
+                                    if (owner != null) owner.stopLiveScreenShare() else showVision = true
+                                },
                                 onNavigateToStage = { onSelectTab(GhostMobileTab.STAGE) },
                             )
                         }
@@ -398,7 +398,7 @@ fun GhostMobileShellScaffold(
                         Text(if (blocked) "Allow floating shells" else "Couldn’t show shells", color = theme.textPrimary,
                             fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Text(notice, color = theme.textSecondary, fontSize = 15.sp, lineHeight = 22.sp)
-                        if (blocked) Text("Screen access is separate. Use Vision when you want to share.",
+                        if (blocked) Text("Screen sharing is optional. Start it in Chat or a shell’s Vision tray.",
                             color = theme.chrome.selectedText, fontSize = 14.sp, lineHeight = 19.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             GlassPillButton("Dismiss", dismiss, Modifier.weight(1f))
@@ -449,6 +449,7 @@ fun HubSectionContent(
     subSection: HubSubSection,
     onSelectSubSection: (HubSubSection) -> Unit,
     onNavigateToStage: () -> Unit,
+    onOpenVision: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -475,6 +476,7 @@ fun HubSectionContent(
         ) {
             when (subSection) {
                 HubSubSection.CASCADE -> SettingsCascadeScreen(
+                    onOpenVision = onOpenVision,
                     engineHandle = engineHandle,
                     activeThemeName = activeThemeName,
                     onThemeChanged = onThemeChanged,

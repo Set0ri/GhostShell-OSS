@@ -68,7 +68,7 @@ fun SwarmScreen(
     var statusBanner by remember { mutableStateOf("") }
 
     // Personality & identity configuration with Tier-A clean slugs
-    var aiIdInput by remember { mutableStateOf("aria") }
+    var aiIdInput by remember { mutableStateOf("toko") }
     var userIdInput by remember { mutableStateOf("default_user") }
     var nicknameInput by remember { mutableStateOf("Toko") }
     var personalityInput by remember { mutableStateOf("Gentle starlight companion who loves gazing at aurora skies and guiding travelers.") }
@@ -79,7 +79,7 @@ fun SwarmScreen(
 
     // Foveated rule creator
     var ruleScope by remember { mutableStateOf("all") }
-    var subsetIdsInput by remember { mutableStateOf("aria, cyber_ta") }
+    var subsetIdsInput by remember { mutableStateOf("toko, cyber_ta") }
     var ruleTier by remember { mutableStateOf("Near") }
     var ruleAction by remember { mutableStateOf("Cheer") }
     var ruleSpeak by remember { mutableStateOf("{{char}} spots {{target}}!") }
@@ -331,7 +331,7 @@ fun SwarmScreen(
                     GlassTextField(
                         value = aiIdInput,
                         onValueChange = { aiIdInput = it },
-                        labelText = "Shell Slug (e.g. aria, cyber_ta)",
+                        labelText = "Shell Slug (e.g. toko, cyber_ta)",
                         modifier = Modifier.weight(1f),
                     )
                     GlassTextField(
@@ -362,7 +362,7 @@ fun SwarmScreen(
                                 "personality" to personalityInput.trim(),
                             ),
                         )
-                        statusBanner = "Saved persona for ${aiIdInput.trim()}!"
+                        statusBanner = "Saved persona for ${MobileUiFormatters.editableShellId(aiIdInput.trim())}!"
                     },
                 )
             }

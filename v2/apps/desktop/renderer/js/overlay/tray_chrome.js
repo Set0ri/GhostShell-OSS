@@ -8,7 +8,7 @@
  * - Expanded `Settings` (`172 x 126px`): `3x3` controls matrix (`Signature`, `Pin`, `Snooze`, `Size`, `Living Light`, `Theme`, `Drop Treat`, `Center`, `Dismiss`)
  */
 
-import { filledIcon } from '../icons.js';
+import { filledIcon, icon } from '../icons.js';
 import {
   callRpc,
   escapeHtml,
@@ -119,8 +119,8 @@ export function buildFloatingTrayDom(comp, displayName, callbacks) {
           <button type="button" class="tray-mini-btn" data-dock="center" data-cmd="center" data-tip="Center" aria-label="Center stage" style="--col-idx:2">
             ${filledIcon('trayCenter', 15)}
           </button>
-          <button type="button" class="tray-mini-btn danger is-danger" data-dock="dismiss" data-cmd="dismiss" data-tip="Dismiss" aria-label="Dismiss companion" style="--col-idx:2">
-            ${filledIcon('trayDismiss', 15)}
+          <button type="button" class="tray-mini-btn danger is-danger" data-dock="dismiss" data-cmd="dismiss" data-tip="Recall" aria-label="Recall companion" style="--col-idx:2">
+            ${icon('recall', 15)}
           </button>
         </div>
 

@@ -575,6 +575,15 @@ const SHELLDEX_HATCH = (() => {
 
   // The score keeps its place while muted. An explicit greeting has its
   // own short answer so it never seeks or restarts the full score.
+  const soundButton = `<button type="button" id="btnHatchSound" aria-label="Hatch sound">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+            stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" data-shell-icon="speaker">
+            <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+            <path class="hatch-on" d="M16 9a4.5 4.5 0 0 1 0 6M19 6a8.5 8.5 0 0 1 0 12"/>
+            <path class="hatch-off" d="m16 10 5 5m0-5-5 5"/>
+          </svg>
+        </button>`;
+
   function soundtrack(dialog, quiet) {
     const audio = dialog.querySelector('audio');
     const reply = document.createElement('audio');
@@ -636,9 +645,12 @@ const SHELLDEX_HATCH = (() => {
     };
   }
 
-  function open(dialog, egg, shell, opening, motion, dismiss, quiet) {
+  function open(dialog, egg, shell, opening, motion, dismiss, quiet, recipe) {
     const yor = shell.id === 'yor_plugsuit_hd_shimeji' || shell.id === 'yor_thorn_dress_hd_shimeji';
-    const program = yor ? [...scenes, roseScene] : scenes;
+    const program = yor ? [...scenes, roseScene] : scenes.map(scene =>
+      scene.id === recipe?.scene && recipe.islandArt
+        ? { ...scene, art: recipe.islandArt, name: recipe.sceneName || scene.name }
+        : scene);
     const find = selector => dialog.querySelector(selector);
     const canvas = find('canvas');
     const ctx = canvas.getContext('2d');
@@ -653,8 +665,7 @@ const SHELLDEX_HATCH = (() => {
     const growing = globalThis.Growth?.get(shell);
     const nursery = ['nightbud', 'snowdrop'].includes(dialog.dataset.egg) &&
       shell.capabilities?.clips?.hatch && shell.capabilities?.clips?.evolve;
-    // These two hatchlings emerge in their own shell, then grow into their
-    // desktop pose. Use the local pack's millisecond track when available.
+    // A growing shell settles at its saved age. Manual forms retain their original hatch.
     let currentClip, take = 0, settleTimer;
     function performClip(key) {
       if (currentClip === key) return;
@@ -1023,9 +1034,10 @@ const SHELLDEX_HATCH = (() => {
         scene.accent, (.53 + .35 * sin(12 * i + time * 5)) * (1 - smooth(.43, 2.1, time)));
     }
     breakLight(ctx, scene, time);
+    ctx.translate(0, 27);
     landing(ctx, scene, time + scene.land - .23);
     ctx.restore();
   }
-  return { scenes, open, returnToIsland, collect, collectDuration, paintEvolution };
+  return { scenes, open, returnToIsland, collect, collectDuration, paintEvolution, soundtrack, soundButton };
 })();
 if (typeof module !== 'undefined') module.exports = SHELLDEX_HATCH;

@@ -4,7 +4,7 @@
 const SHELL_SIZE_FACTORS = new Map([
   ['orbi_navy', .75], ['orbi_pink', .75],
   ['orbi_navy_3x', .5], ['orbi_pink_3x', .5],
-  ['nightlight_pastoral_hd', .5], ['milk_pastoral_hd', .5],
+  ['nightlight_pastoral_hd', .5], ['milk_pastoral_hd', 1.45],
   ['chopper', .65], ['chopper_lit_hd_v2', .65], ['candy_reindeer', .65]
 ]);
 

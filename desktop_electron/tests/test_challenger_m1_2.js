@@ -236,7 +236,7 @@ runTest('2.4 Deploy preset "arcane" deploys Jinx, Vi, Caitlyn, Ekko', async () =
   assert.deepStrictEqual(toggleCalls, ['jinx_shimeji', 'vi_shimeji', 'caitlyn_shimeji', 'ekko_shimeji']);
 });
 
-runTest('2.5 Deploy preset "starlight_flame" deploys Vesper & Ignis', async () => {
+runTest('2.5 Deploy preset "starlight_flame" deploys Starlight Witch & Ignis', async () => {
   const deployed = new Set();
   const toggleCalls = [];
   const mockApp = {
@@ -247,7 +247,7 @@ runTest('2.5 Deploy preset "starlight_flame" deploys Vesper & Ignis', async () =
   s.container = { innerHTML: '' };
 
   await s.deployPreset('starlight_flame');
-  assert.deepStrictEqual(toggleCalls, ['vesper_shimeji', 'ignis_shimeji']);
+  assert.deepStrictEqual(toggleCalls, ['antigravity_witch_24fps_shimeji', 'ignis_shimeji']);
 });
 
 runTest('2.6 Deploy preset fallback to window.ghostShellApi.deployShell when app.toggleShellDeployment is absent', async () => {

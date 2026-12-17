@@ -1,4 +1,4 @@
-// The desktop and command line use the same ShellLoom HD starter sheets.
+// The desktop and command line use the same ShellLoom starter sheets.
 const ShellLoomPlan = (() => {
   const actions = {
     idle: {
@@ -24,7 +24,7 @@ const ShellLoomPlan = (() => {
       'Center one complete drawing per cell with clear margins. Keep the proportions and costume consistent. ' +
       'Use transparency or a flat #00FF00 background. Leave out guides, shadows and labels.';
   }
-  const turnaround = 'Show your character from the front, three-quarter view, side and back. Match the proportions, colors and foot line in every view.';
+  const turnaround = 'Start with a front and back turnaround to review the outfit and proportions. Apply the chosen style to four views, front, three-quarter, right profile and back. Get the exact sheet approved before drawing actions. For a new animation, reuse the approved form.';
   const validName = name => /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]{0,47}$/u.test(name);
   return { actions, brief, turnaround, validName, limit: 24 * 1024 * 1024 };
 })();

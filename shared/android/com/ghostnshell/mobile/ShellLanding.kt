@@ -1,6 +1,12 @@
 package com.ghostnshell.mobile
 
 import androidx.compose.animation.core.*
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -141,30 +147,53 @@ private class PedestalSwipe(private val scope: CoroutineScope, private val brows
 internal fun ShellLanding(
     id: String, title: String, subtitle: String, active: Boolean,
     background: Color, ink: Color, accent: Color, chrome: FloatingChrome,
-    onToggle: () -> Unit, onBrowse: (Int) -> Unit, onControls: () -> Unit,
-    onManage: (() -> Unit)? = null, onStore: (() -> Unit)? = null, onIslands: (() -> Unit)? = null,
+    onToggle: () -> Unit, carousel: ShellCarousel, onBrowse: (String) -> Unit, onControls: (() -> Unit)? = null,
+    onIslands: (() -> Unit)? = null,
     busy: Boolean = false, shellCount: Int = 1,
-    onVision: (() -> Unit)? = null, sharing: Boolean = false,
-    scrollPx: () -> Int, previousId: String?, nextId: String?,
+    recallOther: (() -> Unit)? = null,
+    scrollPx: () -> Int,
     sprite: @Composable (String, Modifier) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val hop = remember { Animatable(0f) }
-    val canBrowse = previousId != null && nextId != null && (previousId != id || nextId != id)
-    val latestBrowse by rememberUpdatedState(onBrowse)
-    val swipe = key(id, previousId, nextId) {
-        val pageScope = rememberCoroutineScope()
-        remember { PedestalSwipe(pageScope) { latestBrowse(it) } }
+    val pager = carousel.pager.takeIf { carousel.attached }
+    val canBrowse = carousel.ids.size > 1
+    val index = carousel.ids.indexOf(id).coerceAtLeast(0)
+    fun neighbor(step: Int): String? {
+        if (!canBrowse) return null
+        val n = index + step
+        return if (pager == null) carousel.ids[(n + carousel.ids.size) % carousel.ids.size]
+            else carousel.ids.getOrNull(n)
     }
+    val previousId = neighbor(-1)
+    val nextId = neighbor(1)
+    val latestBrowse by rememberUpdatedState(onBrowse)
+    val swipe = key(id, previousId, nextId, pager) {
+        val pageScope = rememberCoroutineScope()
+        remember { PedestalSwipe(pageScope) { step ->
+            (if (step < 0) previousId else nextId)?.let(latestBrowse)
+        } }
+    }
+    fun stepBy(step: Int) {
+        if (pager == null) swipe.settle(step)
+        else scope.launch { pager.animateScrollToPage((pager.currentPage + step).coerceIn(carousel.ids.indices),
+            animationSpec = spring(dampingRatio = .96f, stiffness = 340f)) }
+    }
+    fun position() = if (pager == null) swipe.position
+        else (pager.currentPage - index + pager.currentPageOffsetFraction).coerceIn(-1f, 1f)
     val menu = remember { MutableInteractionSource() }
     val glass = chrome.elevated.copy(alpha = .96f)
     val current = rememberBackdrop(id)
     val previous = previousId?.let { rememberBackdrop(it) }
     val next = nextId?.let { rememberBackdrop(it) }
-    val action = remember { MutableInteractionSource() }
     val compact = LocalConfiguration.current.screenWidthDp < 340
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 580.dp).fillMaxWidth().pointerInput(swipe, canBrowse) {
+        // The exact same pager and snap behavior drive either gesture, including interruptions.
+        val gesture = if (pager != null) Modifier.scrollable(
+            state = pager, orientation = Orientation.Horizontal, enabled = canBrowse,
+            reverseDirection = LocalLayoutDirection.current == LayoutDirection.Ltr,
+            flingBehavior = PagerDefaults.flingBehavior(pager),
+        ) else Modifier.pointerInput(swipe, canBrowse) {
             if (!canBrowse) return@pointerInput
             val travel = size.width * .66f
             detectHorizontalDragGestures(
@@ -182,41 +211,33 @@ internal fun ShellLanding(
                 change.consume()
                 swipe.position = (swipe.position - dx / travel).coerceIn(-1f, 1f)
             }
-        }, horizontalAlignment = Alignment.CenterHorizontally) {
+        }
+        Column(Modifier.widthIn(max = 580.dp).fillMaxWidth().then(gesture),
+            horizontalAlignment = Alignment.CenterHorizontally) {
             // Measure the scene directly so a settled swipe updates the title, gesture handlers and
             // layers together, even when the grid cell's constraints have not changed.
-            Box(Modifier.fillMaxWidth().layout { measurable, bounds ->
-                val height = (bounds.maxWidth * .64f).roundToInt()
-                    .coerceIn(166.dp.roundToPx(), (if (compact) 170 else 246).dp.roundToPx())
-                val child = measurable.measure(bounds.copy(minHeight = height, maxHeight = height))
-                layout(child.width, child.height) { child.place(0, 0) }
-            }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().stageHeight(compact), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(25.dp))
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-                    val position = swipe.position
-                    val incoming = if (position > 0f) next else previous
+                    val p = position()
                     val scroll = scrollPx().coerceAtMost(size.height.toInt())
-                    drawBackdrop(current, -position, scroll, 1f, background)
-                    if (position != 0f && incoming != null) {
-                        val shift = if (position > 0f) 1f - position else -1f - position
-                        drawBackdrop(incoming, shift, scroll, abs(position), background)
+                    // Blend in a stable left-to-right order, even when currentPage changes at 50%.
+                    if (p < 0f && previous != null) {
+                        drawBackdrop(previous, -1f - p, scroll, 1f, background)
+                        drawBackdrop(current, -p, scroll, 1f + p, background)
+                    } else {
+                        drawBackdrop(current, -p, scroll, 1f, background)
+                        if (p > 0f && next != null) drawBackdrop(next, 1f - p, scroll, p, background)
                     }
                     // Only the artwork drifts. Leave the controls and pedestal grounded.
                     drawRect(Brush.verticalGradient(.61f to Color.Black, .8f to Color.Black.copy(.7f),
                         1f to Color.Transparent), blendMode = BlendMode.DstIn)
                 }
                 Canvas(Modifier.fillMaxSize()) { drawPlinth(background) }
-                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onManage != null) {
-                        Row(Modifier.heightIn(min = 48.dp).clip(PhoneControl.button)
-                            .clickable(menu, null, role = Role.Button, onClickLabel = "Manage $shellCount " + if (shellCount == 1) "shell" else "shells", onClick = onManage)
-                            .padding(3.dp).background(glass, PhoneControl.button).padding(horizontal = if (compact) 12.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ShellMark(Modifier.size(23.dp).shellIconMotion("logo", chrome.secondary, menu))
-                            Text(shellCount.toString(), Modifier.padding(horizontal = 7.dp), color = ink,
-                                fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            AnimatedShellIcon(Icons.Rounded.ExpandMore, "Manage", Modifier.size(18.dp), chrome.secondary, menu)
-                        }
-                    }
+                if (onIslands != null || onControls != null) Row(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (onIslands != null) {
                         Row(Modifier.heightIn(min = 48.dp).clip(PhoneControl.button)
                             .clickable(menu, null, role = Role.Button, onClick = onIslands)
@@ -226,15 +247,16 @@ internal fun ShellLanding(
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    if (onStore != null) CircleAction(Icons.Rounded.ShoppingBag, "Store", chrome.ink, glass, onStore)
-                    CircleAction(Icons.Rounded.Tune, "Stage controls", chrome.ink, glass, onControls)
+                    if (onControls != null) CircleAction(Icons.Rounded.Tune, "Stage controls", chrome.ink, glass, onControls)
                 }
-                if (canBrowse) {
+                if (previousId != null) {
                     Box(Modifier.align(Alignment.CenterStart).padding(start = 6.dp)) {
-                        CircleAction(Icons.Rounded.ChevronLeft, "Previous shell", ink, glass) { swipe.settle(-1) }
+                        CircleAction(Icons.Rounded.ChevronLeft, "Previous shell", ink, glass) { stepBy(-1) }
                     }
+                }
+                if (nextId != null) {
                     Box(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)) {
-                        CircleAction(Icons.Rounded.ChevronRight, "Next shell", ink, glass) { swipe.settle(1) }
+                        CircleAction(Icons.Rounded.ChevronRight, "Next shell", ink, glass) { stepBy(1) }
                     }
                 }
                 Box(Modifier.fillMaxHeight(.62f).aspectRatio(1f, matchHeightConstraintsFirst = true).graphicsLayer {
@@ -249,9 +271,9 @@ internal fun ShellLanding(
                     // Incoming and outgoing sprites travel farther than their backgrounds.
                     for (page in -1..1) {
                         val shell = when (page) { -1 -> previousId; 1 -> nextId; else -> id } ?: continue
-                        key(page, shell) {
+                        key(shell, if (previousId == nextId) page else 0) {
                             Box(Modifier.fillMaxSize().clearAndSetSemantics {}.graphicsLayer {
-                                val offset = (page - swipe.position).coerceIn(-1f, 1f)
+                                val offset = (page - position()).coerceIn(-1f, 1f)
                                 alpha = 1f - abs(offset)
                                 translationX = offset * size.width * .56f
                                 // Keep the Mech Pilot's feet planted as the smaller sprite slides in.
@@ -264,49 +286,16 @@ internal fun ShellLanding(
                     }
                 }
             }
-            Text(title, Modifier.padding(horizontal = 18.dp), color = ink, fontWeight = FontWeight.Bold, fontSize = 25.sp, lineHeight = 29.sp,
-                letterSpacing = (-.65).sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, Modifier.padding(horizontal = 18.dp), color = ink.copy(alpha = .82f), fontSize = 14.sp, lineHeight = 20.sp,
-                textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Crossfade(title to subtitle, animationSpec = tween(155), label = "Shell name") { (name, detail) ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(name, color = ink, fontWeight = FontWeight.Bold, fontSize = 25.sp, lineHeight = 29.sp,
+                        letterSpacing = (-.65).sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(detail, color = ink.copy(alpha = .82f), fontSize = 14.sp, lineHeight = 20.sp,
+                        textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
-            val swarm = shellCount > 1
-            val buttonLabel = when {
-                busy && active -> "Recalling…"
-                busy -> "Deploying…"
-                active -> "Recall"
-                else -> "Deploy"
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap)) {
-                Row(Modifier.weight(1f, fill = false).clip(PhoneControl.button).background(if (active) chrome.pill else accent)
-                    .clickable(action, null, enabled = !busy, role = Role.Button, onClick = onToggle)
-                    .heightIn(min = 48.dp).padding(horizontal = if (compact) 14.dp else PhoneControl.inset, vertical = 9.dp),
-                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    val onButton = if (active) ink else if (accent.luminance() > .32f) Color(0xFF071B21) else Color.White
-                    TraySymbol(when { active -> TrayGlyph.RECALL; swarm -> TrayGlyph.SWARM; else -> TrayGlyph.SOLO },
-                        Modifier.size(23.dp), onButton, action)
-                    Text(buttonLabel, Modifier.padding(start = 8.dp), fontSize = 15.sp, lineHeight = 18.sp,
-                        textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, color = onButton)
-                }
-                if (onVision != null) {
-                    val vision = remember { MutableInteractionSource() }
-                    val tint = if (sharing) chrome.selectedText else chrome.ink
-                    Row(Modifier.clip(PhoneControl.button).background(if (sharing) chrome.selection else chrome.pill)
-                        .clickable(vision, null, role = Role.Button, onClick = onVision)
-                        .heightIn(min = 48.dp).padding(horizontal = if (compact) 14.dp else 18.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        TraySymbol(if (sharing) TrayGlyph.SHARE else TrayGlyph.VISION,
-                            Modifier.size(22.dp), tint, vision, live = sharing)
-                        Text(if (sharing) "Stop" else "Vision", Modifier.padding(start = 6.dp), color = tint,
-                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-            Text(when {
-                sharing -> "Sharing your screen with chat"
-                active -> "Tap for tools · Drag to × to recall"
-                else -> "Home screen and other apps"
-            }, Modifier.padding(top = 7.dp, start = 8.dp, end = 8.dp),
-                color = if (sharing) chrome.selectedText else ink.copy(.82f), fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
+            DeployControl(active, busy, shellCount > 1, ink, accent, chrome, onToggle, recallOther)
             if (!compact) Spacer(Modifier.height(8.dp))
         }
     }
@@ -364,4 +353,48 @@ private fun DrawScope.drawPlinth(base: Color) {
     drawOval(Brush.verticalGradient(listOf(rim, top), cy - ry, cy + ry),
         Offset(cx - rx * .985f, cy - ry * .95f), Size(rx * 1.97f, ry * 1.77f))
     drawOval(side.copy(.58f), Offset(cx - rx * .44f, cy - ry * .44f), Size(rx * .88f, ry * .84f))
+}
+
+@Composable
+internal fun DeployControl(
+    active: Boolean, busy: Boolean, swarm: Boolean, ink: Color, accent: Color, chrome: FloatingChrome,
+    onToggle: () -> Unit, recallOther: (() -> Unit)?,
+) {
+    @Composable
+    fun action(recall: Boolean, onClick: () -> Unit) {
+        val source = remember { MutableInteractionSource() }
+        val color = if (recall) ink else if (accent.luminance() > .32f) Color(0xFF071B21) else Color.White
+        Row(Modifier.clip(PhoneControl.button).background(if (recall) chrome.pill else accent)
+            .clickable(source, null, enabled = !busy, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = PhoneControl.inset, vertical = 9.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            TraySymbol(when { recall -> TrayGlyph.RECALL; swarm -> TrayGlyph.SWARM; else -> TrayGlyph.SOLO },
+                Modifier.size(23.dp), color, source)
+            val label = when {
+                recall -> if (busy) "Recalling…" else "Recall"
+                busy && recallOther == null -> "Deploying…"
+                else -> "Deploy"
+            }
+            Text(label, Modifier.padding(start = 8.dp), fontSize = 15.sp, lineHeight = 18.sp,
+                textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, color = color)
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap)) {
+        action(active, onToggle)
+        if (recallOther != null) action(true, recallOther)
+    }
+    Text(when {
+        active -> "Tap for tools · Drag to × to recall"
+        recallOther != null -> "Deploy replaces the current lineup"
+        else -> "Home screen and other apps"
+    }, Modifier.padding(top = 7.dp, start = 8.dp, end = 8.dp),
+        color = ink.copy(.82f), fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
+}
+
+/** Keep the horizon and controls fixed while the scene changes between Solo and Swarm. */
+internal fun Modifier.stageHeight(compact: Boolean) = layout { measurable, bounds ->
+    val height = (bounds.maxWidth * .64f).roundToInt()
+        .coerceIn(166.dp.roundToPx(), (if (compact) 170 else 246).dp.roundToPx())
+    val child = measurable.measure(bounds.copy(minHeight = height, maxHeight = height))
+    layout(child.width, child.height) { child.place(0, 0) }
 }

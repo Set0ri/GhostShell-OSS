@@ -1,5 +1,7 @@
 const LabsLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
   : (typeof require === 'function' ? require('../shell_library.js') : null);
+const LabsScenes = typeof PreviewScenes !== 'undefined' ? PreviewScenes : require('./panel_controls.js').PreviewScenes;
+const LABS_IDLE = 'Stand';
 
 /**
  * The Labs preview runs only while visible. Other sections share the active
@@ -58,9 +60,9 @@ class LabsComponent {
     this.showDevHud = false;
     this.isDocked = false;
     this.lightingEnabled = true;
-    this.activeBehavior = 'Stand';
-    this.activeQaBehavior = 'walk_left';
-    this.activeQaGroup = 'floor';
+    this.activeBehavior = LABS_IDLE;
+    this.activeQaBehavior = LABS_IDLE;
+    this.activeQaGroup = 'poses';
     this.qaSearch = '';
     this.qaView = 'live';
     this.qaScene = null;
@@ -533,6 +535,7 @@ class LabsComponent {
 
     return `
       <div class="telemetry-engine-row single-col-stack" id="telemEngineRow">
+        <details><summary>Physical behavior</summary><div id="physicalTrace" style="white-space:pre-line;overflow-wrap:anywhere">Deploy a shell to see its next decision.</div></details>
         <div class="telemetry-stat-row engine-pulse-card">
           <span class="stat-card-title">${_labsIcon('cpu', 12)} Heartbeat Clock (${dormantTag})</span>
           <span class="stat-card-value" id="telemHeartbeatStrata">${kinHz}Hz • 4Hz • 1Hz • 0.2Hz</span>
@@ -1179,6 +1182,15 @@ class LabsComponent {
       if (phaseEl && telemetry.worldAi && telemetry.worldAi.phase) {
         phaseEl.textContent = telemetry.worldAi.phase;
       }
+      const trace = document.getElementById('physicalTrace'), b = telemetry.behavior;
+      if (trace && b) trace.textContent = [
+        b.intent + ' · ' + b.sequence.join(' → '), b.surfaces + ' windows',
+        b.target && 'Target · ' + b.target,
+        b.hint && 'Visual preference · ' + b.hint,
+        b.recent?.length && 'Recent · ' + b.recent.join(', '),
+        ...(b.candidates || []).map(r => r.id + ' · ' + (r.wait ? r.wait + 's cooldown' : r.reason || r.chance + '%')),
+        b.interrupted && 'Last interruption · ' + b.interrupted
+      ].filter(Boolean).join('\n');
       const metricsEl = document.getElementById('telemWorldMetrics');
       if (metricsEl && telemetry.worldAi) {
         metricsEl.textContent = `Flow ${Math.round((telemetry.worldAi.flowStateScore || 0) * 100)}% • Excitement ${Math.round((telemetry.worldAi.excitement || 0) * 100)}%`;
@@ -1465,7 +1477,7 @@ class LabsComponent {
         id: 'poses',
         label: 'Poses',
         actions: [
-          { id: 'Stand', label: 'Idle / Stand', surface: 'Floor', hint: 'Baseline idle resting loop' },
+          { id: LABS_IDLE, label: 'Idle', surface: 'Floor', hint: 'Resting loop' },
           { id: 'Sit', label: 'Sit', surface: 'Floor', hint: 'Seated rest posture' },
           { id: 'SitAndDangleLegs', label: 'Dangle Legs', surface: 'Floor', hint: 'Edge sit / dangle animation' },
           { id: 'SitAndLookUp', label: 'Look Up', surface: 'Floor', hint: 'Upward gaze seated pose' },
@@ -1513,7 +1525,7 @@ class LabsComponent {
   }
 
   _findQaBehaviorDef(behaviorId, shell) {
-    const target = String(behaviorId || 'walk_left');
+    const target = String(behaviorId || LABS_IDLE);
     const norm = target.toLowerCase();
     const groups = this._getQaBehaviorGroups(shell);
     for (const grp of groups) {
@@ -1566,7 +1578,7 @@ class LabsComponent {
       });
       this._qaEngineShellId = shellId;
       this.qaEngine.setQaHoldMode(this.qaHoldMode);
-      this.qaEngine.triggerAction(this.activeQaBehavior || 'walk_left', { qaHold: this.qaHoldMode, resetArena: true });
+      this.qaEngine.triggerAction(this.activeQaBehavior || LABS_IDLE, { qaHold: this.qaHoldMode, resetArena: true });
     } else {
       this.qaEngine.characterDir = physDir;
       this.qaEngine.setQaHoldMode(this.qaHoldMode);
@@ -1608,7 +1620,7 @@ class LabsComponent {
       ? dataMod.getShellAssetBasePath(shell || physDir)
       : `../../assets/characters/${physDir}`;
     const stageProto = this._getQaStageProto();
-    const actId = (qaDef && qaDef.id) ? qaDef.id : (this.activeQaBehavior || 'walk_left');
+    const actId = (qaDef && qaDef.id) ? qaDef.id : (this.activeQaBehavior || LABS_IDLE);
 
     // Explicit previews address the drawing itself. During live travel
     // the engine can substitute a controlled descent for the balloon.
@@ -1788,7 +1800,7 @@ class LabsComponent {
     const curShell = this._getQaCurrentShell();
     const groups = this._getQaBehaviorGroups(curShell);
     if (this._qaEngineShellId !== curShell.id && this._findQaBehaviorDef(this.activeQaBehavior, curShell).groupId === 'custom') {
-      this.activeQaBehavior = 'Stand';
+      this.activeQaBehavior = LABS_IDLE;
       this.activeQaGroup = 'poses';
     }
     const engine = this._ensureQaEngine();
@@ -1796,7 +1808,7 @@ class LabsComponent {
     const baseSrc = this._resolveQaBaseSprite(curShell, curDef, engine);
     const liveSrc = this._resolveQaLiveSprite(curShell, engine);
     if (this.activeQaGroup !== 'all' && !groups.some(group => group.id === this.activeQaGroup)) {
-      this.activeQaGroup = 'floor';
+      this.activeQaGroup = curDef.groupId;
     }
 
     const groupTabsHtml = [
@@ -1826,15 +1838,14 @@ class LabsComponent {
 
     const initX = engine ? Math.round(engine.x) : 180;
     const initY = engine ? Math.round(engine.y) : 144;
-    const initState = engine ? engine.state : 'walk';
+    const initState = engine ? engine.state : 'idle';
     const scaleFn = (typeof window !== 'undefined' && typeof window.getSpriteFacingScaleX === 'function')
       ? window.getSpriteFacingScaleX
       : ((_d, _s, fr) => (fr ? -1 : 1));
     const initFacing = engine ? scaleFn(curShell.assetDir, initState, engine.isFacingRight, false) : 1;
 
     const deployed = this.app?.isShellDeployed?.(curShell.id);
-    const scene = this.qaScene || (this.app?.currentTheme === 'GOOGLE_LIGHT' ? 'coast' : 'roofs');
-    const scenes = [['coast', 'Seaside promenade'], ['roofs', 'Moonlit rooftop'], ['grid', 'Studio grid']];
+    const scene = LabsScenes.resolve(this.qaScene, this.app?.currentTheme);
     const views = [
       ['live', 'Live', 'Follow the companion’s movement'],
       ['source', 'Source', 'Watch the original clip in place'],
@@ -1851,7 +1862,7 @@ class LabsComponent {
             `).join('')}
           </div>
           <div class="qa-scenes" role="group" aria-label="Stage background">
-            ${scenes.map(([id, label]) => `
+            ${LabsScenes.choices.map(([id, label]) => `
               <button type="button" data-qa-scene="${id}" aria-pressed="${scene === id}"
                 aria-label="${label}" title="${label}"><span aria-hidden="true"></span></button>
             `).join('')}
@@ -2012,10 +2023,10 @@ class LabsComponent {
           engine.y = engine.floorY;
           engine.vx = 0;
           engine.vy = 0;
-          engine.triggerAction('Stand', { qaHold: this.qaHoldMode });
+          engine.triggerAction(LABS_IDLE, { qaHold: this.qaHoldMode });
         }
-        this.activeQaBehavior = 'Stand';
-        this._syncQaSelection(this._findQaBehaviorDef('Stand'));
+        this.activeQaBehavior = LABS_IDLE;
+        this._syncQaSelection(this._findQaBehaviorDef(LABS_IDLE));
         this._syncQaArenaFrame();
         if (this.qaSyncOverlay) {
           this._heldPackShellId = null;

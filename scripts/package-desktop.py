@@ -35,10 +35,13 @@ if mac:
 else:
     (bundle / 'electron.exe').rename(bundle / 'GhostShell.exe')
     app = bundle / 'resources/app'
-paths = ['assets', 'desktop_electron', 'shared', 'packs/registry.json', 'tools/taskbar_tracker.py',
+paths = ['assets', 'desktop_electron', 'shared', 'tools/taskbar_tracker.py',
          'v2/apps/shell_ui_rig/public', 'LICENSE', 'LICENSE-ASSETS.md', 'TRADEMARKS.md']
 tracked = subprocess.check_output(['git','ls-files','-z','--',*paths],cwd=root).decode().split('\0')
 for name in tracked:
+    # Optional portraits load only when the user opens the pack browser.
+    if name.startswith('assets/store_previews/'):
+        continue
     if not name or name.startswith(('desktop_electron/tests/', 'desktop_electron/renderer/assets/encounters/')):
         continue
     if (root/name).is_symlink():
@@ -46,9 +49,17 @@ for name in tracked:
     target = app/name
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root/name, target)
+# Ship the public snapshot only. The studio's two local registries can
+# include unpublished packs and are never copied into portable builds.
+snapshot = app/'shared/shelldex/registry.json'
+if not snapshot.is_file() or any(row.get('localOnly') for row in json.loads(snapshot.read_text(encoding='utf-8'))['shells']):
+    sys.exit('Missing or private ShellDex catalog. Run node scripts/pull-shelldex.cjs and track the snapshot.')
 (app/'package.json').write_text(json.dumps(dict(name='ghostshell',version='1.0.0',main='desktop_electron/main.js')))
 subprocess.run(['npm' if mac else 'npm.cmd','ci','--omit=dev','--no-audit','--no-fund'],
                cwd=app/'desktop_electron',check=True)
+if mac:
+    subprocess.run(['swiftc', '-O', app/'desktop_electron/window_play.swift',
+                    '-o', app/'desktop_electron/window-play'], check=True)
 arch = platform.machine().lower().replace('amd64','x64')
 if mac:
     subprocess.run(['codesign','--force','--deep','--sign','-',bundle],check=True)

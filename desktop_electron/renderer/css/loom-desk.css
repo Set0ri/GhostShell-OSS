@@ -1,0 +1,26 @@
+.loom-desk { color:var(--text-primary,#24261f); font:14px/1.46 system-ui,sans-serif; text-align:left; }
+.loom-desk [hidden] { display:none !important; }
+.loom-desk label { display:block; flex:1; min-width:min(140px,100%); font-size:13px; font-weight:600; margin:12px 0 0; }
+.loom-desk .loom-options,.loom-desk .loom-export,.loom-desk .loom-swatch,.loom .loom-entry { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.loom .loom-entry {margin-top:14px}
+.loom .loom-entry button { background:var(--bg-pill); color:var(--panel-highlight); }
+.loom-desk .loom-swatch { margin-top:10px; align-items:center; }
+.loom-desk .loom-swatch p {flex:1; margin:0; font-size:13px; color:var(--text-secondary,#50584d)}
+.loom-desk .loom-swatch img {height:74px; width:74px; object-fit:contain}
+.loom-desk :is(input[type=text],input[type=search],select,textarea) { display:block; width:100%; min-width:0; margin-top:5px; padding:10px; box-shadow:inset 0 0 0 1px var(--border-subtle,#aaa6); box-sizing:border-box; border-radius:10px; font:400 14px/1.4 system-ui,sans-serif; color:inherit; background:var(--bg-pill,#fff); user-select:text; }
+.loom-desk select option {color:CanvasText; background:Canvas}
+.loom-desk .loom-cost,.loom-desk [data-message] {font-size:13px; margin:10px 0; color:var(--text-secondary,#50584d)}
+.loom-desk textarea {resize:vertical;}
+.loom-desk .loom-export {margin-top:14px;justify-content:flex-end}
+.loom-desk .loom-export button {padding:10px 16px; font-size:13px;font-weight:600; border-radius:99px; border:0; cursor:pointer; background:var(--bg-pill,#e4e7de);color:inherit}
+.loom-desk .loom-export [data-export] {background:var(--accent,#28513c);color:var(--text-on-accent,white)}
+.loom-desk button:disabled {opacity:.55;cursor:default}
+.loom.loom-wide {width:min(685px,94vw)}
+.loom.loom-wide h2 {margin-block:14px}
+.loom-page {margin:0 auto; padding:40px max(16px,5vw); max-width:850px; background:#f8f7f2; color:#22241f; font:15px/1.5 system-ui,sans-serif}
+.loom-page h1 {font:clamp(38px,6vw,63px)/1.1 Georgia,serif;letter-spacing:-.05em;margin:20px 0 12px}
+.loom-page h1 i,.loom-page a {color:#28513c}
+.loom-page header {display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;font-size:13px;font-weight:600;padding-bottom:18px;box-shadow:inset 0 -1px #d4d7cf}
+.loom-page .loom-desk {margin:24px 0;border-block:1px solid #d4d7cf;padding:14px 0}
+.loom-page .loom-options label:last-child {flex:1.3}
+@media(max-width:520px){.loom-desk .loom-options{display:block}.loom .loom-entry button{padding:8px 9px}}

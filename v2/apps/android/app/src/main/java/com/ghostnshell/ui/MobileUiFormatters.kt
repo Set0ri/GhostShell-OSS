@@ -29,9 +29,12 @@ private data class CuratedShellCopy(
  */
 object MobileUiFormatters {
 
+    // Keep the saved asset key unchanged and show its public alias in editable fields.
+    fun editableShellId(id: String): String = if (id == "aria") "toko" else id
+
     private val CURATED_TITLES: Map<String, CuratedShellCopy> = mapOf(
         "ghostshell" to CuratedShellCopy("GhostShell", "Mech Pilot"),
-        "ghostshell_ghost" to CuratedShellCopy("Phantom Core", "Unbound Spirit"),
+        "ghostshell_ghost" to CuratedShellCopy("Ghost", "Unbound Spirit"),
         "vesper" to CuratedShellCopy("Vesper", "Astral Sorceress"),
         "antigravity" to CuratedShellCopy("Antigravity Orb", "Zero-G Core"),
         "antigravity_ta_24fps" to CuratedShellCopy("Cyber TA", "Tsundere Sensei"),
@@ -43,6 +46,12 @@ object MobileUiFormatters {
         "orbi_pink" to CuratedShellCopy("Orbi Pink", "Pastel Mascot"),
         "pip" to CuratedShellCopy("Pip", "Woodland Slime"),
         "aria" to CuratedShellCopy("Toko", "Classic Guide"),
+        "toko" to CuratedShellCopy("Toko", "Classic Guide"),
+        "aria_reef_3x" to CuratedShellCopy("Toko", "Reef"),
+        "viper" to CuratedShellCopy("Hina", "Mech Pilot"),
+        "viper_lantern_3x" to CuratedShellCopy("Hina", "Lantern Mech"),
+        "nightlight_pastoral_hd" to CuratedShellCopy("Oden", "Pastoral"),
+        "ruby_pastoral_hd" to CuratedShellCopy("Eris", "Pastoral"),
         "ignis" to CuratedShellCopy("Ignis", "Solar Ember"),
         "cyra" to CuratedShellCopy("Cyra", "Cyber Sentinel"),
         "draco" to CuratedShellCopy("Draco Malfoy", "Slytherin Heiress"),

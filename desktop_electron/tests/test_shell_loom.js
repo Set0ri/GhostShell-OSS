@@ -42,6 +42,7 @@ async function test(folder) {
   assert.deepEqual(launches, []);
   const {target} = loom.installed('loom_test_shell', packs);
   const manifest = JSON.parse(fs.readFileSync(path.join(target, 'manifest.json')));
+  assert.equal(manifest.generation.animation_pipeline,'ShellLoom');
   assert.deepEqual(readPackClips(target), {idle:'idle.gif',walk:'walk.gif',run:'run.gif'});
   for (const key of loom.keys) {
     const gif = fs.readFileSync(path.join(target, key + '.gif'));
@@ -66,7 +67,7 @@ async function test(folder) {
   assert.deepEqual(fs.readFileSync(path.join(target, 'walk.gif')),
     fs.readFileSync(path.join(packs, 'local_imported', 'loom_another', 'walk.gif')));
   await assert.rejects(execute(['deploy','loom_missing']), /complete/);
-  console.log('ShellLoom HD registration, timing, GIF imports, pack creation and deployment passed');
+  console.log('ShellLoom registration, timing, GIF imports, pack creation and deployment passed');
 }
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'loom-test-'));

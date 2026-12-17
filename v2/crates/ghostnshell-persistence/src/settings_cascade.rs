@@ -319,11 +319,11 @@ fn default_unit_f32() -> f32 {
     1.0
 }
 
-// Android's compact 21.6 dp shell uses the same 120 dp cell as the managed host.
+// Match Android ShellSizing.DEFAULT on the 420 dpi reference phone.
 // Serde applies this only to missing values, preserving explicit sizes.
 fn default_primary_size_scale() -> f32 {
     if cfg!(target_os = "android") {
-        0.18
+        87.0 / (120.0 * (420.0 / 160.0))
     } else {
         0.50
     }

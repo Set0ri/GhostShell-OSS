@@ -705,6 +705,7 @@ class StageComponent {
           if (StageForms.namedPackForm(shell)) {
             // A form switch keeps the current action, including a live desktop action.
             this.update();
+            this.app.header?.update();
           } else {
             dropdown.innerHTML = this._buildCustomDropdownHtml(shell);
             this._bindDropdownOptionItems(dropdown);
@@ -1243,8 +1244,8 @@ class StageComponent {
       const resolve = typeof resolvePackClip === 'function' ? resolvePackClip : require('../data.js').resolvePackClip;
       // The picker previews the literal drawing. Physics may substitute a
       // glide for a balloon when the companion is on the desktop.
-      const hdBalloon = state === 'balloon' && StageRoster.firstRelease.some(row => row.hd && row.id === shell.id);
-      if ((hdBalloon || shell.capabilities.motion?.forms) && shell.capabilities.clips[state]) {
+      const starterBalloon = state === 'balloon' && StageRoster.releaseIds.includes(shell.id);
+      if ((starterBalloon || shell.capabilities.motion?.forms) && shell.capabilities.clips[state]) {
         const art = typeof packArtwork === 'function' ? packArtwork : require('../data.js').packArtwork;
         return dir + '/' + art(shell, shell.capabilities.clips[state]);
       }

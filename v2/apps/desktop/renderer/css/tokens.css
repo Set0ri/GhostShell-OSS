@@ -1,6 +1,8 @@
+@import url("../../../../../shared/desktop/palettes.css");
+
 /* =============================================================================
    GhostShell 2.0 — Design tokens
-   One shared scale (type, space, radius, elevation, motion) + 8 colour themes.
+   One shared scale (type, space, radius, elevation, motion) + colour themes.
    Policy: zero borders — depth comes from tone and soft shadow, never strokes.
    ============================================================================= */
 

@@ -33,13 +33,13 @@ const tutorialModal = new TutorialIntroSvgModal();
  * `label`/`subtitle` are the human-facing copy; `group` drives sidebar sections.
  */
 export const VIEWS = [
-  { id: 'wardrobe', label: 'Home', subtitle: 'Meet your companions and deploy them to your desktop.', group: null, iconName: 'grid', render: renderWardrobeStoreView },
-  { id: 'chat', label: 'Chat', subtitle: 'Talk with any companion — attach images or just use your voice.', group: null, iconName: 'messageCircle', render: renderChatTerminalView },
+  { id: 'wardrobe', label: 'Home', subtitle: 'Meet your companions and deploy them to your desktop.', group: null, iconName: 'shells', render: renderWardrobeStoreView },
+  { id: 'chat', label: 'Chat', subtitle: 'Talk with any companion — attach images or just use your voice.', group: null, iconName: 'chat', render: renderChatTerminalView },
   { id: 'swarm', label: 'Behaviors', subtitle: 'Shape how companions act, interact with each other, and remember you.', group: 'Companions', iconName: 'users', render: renderSwarmStudioView },
   { id: 'overlay', label: 'Desktop stage', subtitle: 'A live window onto the companions running on your desktop.', group: 'Companions', iconName: 'layers', render: renderOverlayControlView },
-  { id: 'lab', label: 'Studio', subtitle: 'Create new characters, test animations, and inspect performance.', group: 'Create', iconName: 'wand', render: renderLabStudioView },
+  { id: 'lab', label: 'Studio', subtitle: 'Create new characters, test animations, and inspect performance.', group: 'Create', iconName: 'labs', render: renderLabStudioView },
   { id: 'ai_budget', label: 'AI & models', subtitle: 'Pick models, connect API keys, and set a hard spending cap.', group: 'System', iconName: 'cpu', render: renderAiBudgetView },
-  { id: 'settings', label: 'Settings', subtitle: 'Behavior, speech, physics and performance — saved automatically.', group: 'System', iconName: 'sliders', render: renderSettingsCascadeView },
+  { id: 'settings', label: 'Settings', subtitle: 'Behavior, speech, physics and performance — saved automatically.', group: 'System', iconName: 'settings', render: renderSettingsCascadeView },
   { id: 'onboarding', label: 'Setup guide', subtitle: 'Get set up in under a minute. You can come back any time.', group: 'hidden', iconName: 'sparkles', render: renderOnboardingView },
 ];
 

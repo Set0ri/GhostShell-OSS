@@ -387,18 +387,101 @@
 #settingsContainer .motion-layout .settings-scale-preview-stage {
   grid-column: 2;
   grid-row: 1 / 3;
-  background:
-    radial-gradient(circle, color-mix(in srgb, var(--text-secondary) 15%, transparent) .9px, transparent 1px) center / 16px 16px,
-    radial-gradient(ellipse at 50% 70%, var(--panel-soft), transparent 72%) var(--bg-card-stage-pad);
+  container-type: inline-size;
   height: 100%;
-  min-height: 158px;
+  min-height: 188px;
   border-radius: 14px;
   box-shadow: none;
   margin: 0;
 }
-#settingsContainer .settings-scale-dimension-badge,
-#settingsContainer .settings-preview-lighting-chip { background: transparent; box-shadow: none; color: var(--panel-ink); }
-#settingsContainer .settings-scale-dimension-badge { top: auto; bottom: 4px; right: 6px; font-variant-numeric: tabular-nums; }
+#settingsScalePreviewStage[data-scene=grid] {
+  background:
+    var(--qa-grid) center / 16px 16px,
+    radial-gradient(ellipse at 50% 70%, var(--panel-soft), transparent 72%) var(--bg-card-stage-pad);
+}
+#settingsScalePreviewStage[data-scene=roofs] {
+  --preview-ground: 8%;
+  background: var(--qa-roofs) 96% bottom / cover;
+}
+#settingsScalePreviewStage[data-scene=coast] {
+  --preview-ground: 4%;
+  background: var(--qa-coast) 7% bottom / cover;
+}
+#settingsScalePreviewStage .settings-scale-preview-img {
+  position: absolute;
+  bottom: var(--preview-ground, 16%);
+  filter: drop-shadow(0 2px 2px #0d132560);
+}
+#settingsScalePreviewStage .settings-scale-shadow,
+#settingsScalePreviewStage .settings-scale-pedestal {
+  bottom: calc(var(--preview-ground, 16%) - 5px);
+  width: 58px;
+  height: 10px;
+}
+#settingsScalePreviewStage .settings-scale-pedestal {
+  background: radial-gradient(ellipse, #fff4bf60, transparent 70%);
+  box-shadow: none;
+}
+#settingsScalePreviewStage :is(.settings-preview-lighting-chip, .settings-scale-dimension-badge, .size-preview-scenes) {
+  color: white;
+  background: rgb(15 20 39 / 74%);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 8px #0c142525;
+  border-radius: 10px;
+  font-weight: 600;
+  z-index: 3;
+}
+#settingsScalePreviewStage .settings-preview-lighting-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  left: 8px;
+  padding-inline: 8px;
+}
+#settingsScalePreviewStage .settings-scale-dimension-badge {
+  top: auto;
+  bottom: 7px;
+  right: 8px;
+  font-variant-numeric: tabular-nums;
+}
+@container (width < 440px) {
+  #settingsScalePreviewStage .settings-scale-dimension-badge {
+    top: 42px;
+    bottom: auto;
+  }
+}
+#settingsScalePreviewStage .size-preview-scenes {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  padding: 2px;
+  gap: 1px;
+}
+#settingsScalePreviewStage .size-preview-scenes button {
+  background: transparent;
+  width: 30px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#settingsScalePreviewStage .size-preview-scenes button[aria-pressed=true] { background: white; }
+#settingsScalePreviewStage .size-preview-scenes button:hover { filter: brightness(1.18); }
+#settingsScalePreviewStage .size-preview-scenes span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--qa-grid) center / 5px 5px var(--bg-card-stage-pad);
+}
+#settingsScalePreviewStage [data-size-scene=roofs] span { background: var(--qa-roofs) 90% center / cover; }
+#settingsScalePreviewStage [data-size-scene=coast] span { background: var(--qa-coast) 4% center / cover; }
+#settingsScalePreviewStage button:focus-visible {
+  outline: 2px solid white !important;
+  outline-offset: 2px;
+}
 #settingsContainer .settings-input-group, #settingsContainer .slider-group { margin: 0; gap: 9px; }
 #settingsContainer .settings-chip-btn { flex: 1 0 auto; min-height: 34px; }
 #settingsContainer .settings-scale-preview-img { max-height: 96px; }
@@ -676,7 +759,7 @@
 }
 /* One panorama. The live pane moves with physics and the source retains
    its native orientation. Both use the same scale and baseline. */
-#labsQaBenchCard {
+#labsQaBenchCard, #settingsScalePreviewStage {
   --qa-grid: radial-gradient(circle, color-mix(in srgb, var(--text-secondary) 28%, transparent) 1px, transparent 1.2px);
   --qa-coast: url("../assets/labs/coast.webp");
   --qa-roofs: url("../assets/labs/roofs.webp");

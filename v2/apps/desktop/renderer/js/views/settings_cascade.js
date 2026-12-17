@@ -345,6 +345,7 @@ export async function renderSettingsCascadeView(container) {
   };
   const previewPx = computeCompanionPixelSize(uiState.primaryScaleRatio || (uiState.primaryScalePct / 100));
   const partnerPreviewPx = computeCompanionPixelSize(uiState.partnerScaleRatio || (uiState.partnerScalePct / 100));
+  const companionLabel = uiState.companionId === 'aria' ? 'Toko' : uiState.companionId;
   const previewUrl = getShellSpriteUrl(uiState.companionId);
   const previewStrip = isStrip24FpsUrl(previewUrl, uiState.companionId);
   const leaderboard = Array.isArray(swarmStatus?.leaderboard) && swarmStatus.leaderboard.length > 0
@@ -381,7 +382,7 @@ export async function renderSettingsCascadeView(container) {
           <div>
             <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:4px;">Target Shell ID</label>
             <select id="cascade-shell-id" class="glass-select">
-              ${allShells.map((s) => `<option value="${escapeHtml(s.id)}" ${s.id === uiState.companionId ? 'selected' : ''}>${escapeHtml(s.name)} (${escapeHtml(s.id)})</option>`).join('')}
+              ${allShells.map((s) => `<option value="${escapeHtml(s.id)}" ${s.id === uiState.companionId ? 'selected' : ''}>${s.id === 'aria' ? 'Toko' : escapeHtml(s.name) + ' (' + escapeHtml(s.id) + ')'}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -456,8 +457,8 @@ export async function renderSettingsCascadeView(container) {
             <div class="resolution-title">Your main companion</div>
             <div class="chip-row">${renderResolutionChips(data.resolved_preview?.main_shell)}</div>
           </div>
-          <div class="resolution-card" aria-label="Effective Other Shell Resolution" title="Effective Other Shell Resolution (${escapeHtml(uiState.companionId)})">
-            <div class="resolution-title">${escapeHtml(uiState.companionId)}</div>
+          <div class="resolution-card" aria-label="Effective Other Shell Resolution" title="Effective Other Shell Resolution (${escapeHtml(companionLabel)})">
+            <div class="resolution-title">${escapeHtml(companionLabel)}</div>
             <div class="chip-row">${renderResolutionChips(data.resolved_preview?.other_shell)}</div>
           </div>
         </div>
@@ -578,9 +579,9 @@ export async function renderSettingsCascadeView(container) {
             src="${escapeHtml(previewUrl)}"
             style="width:${previewPx}px;height:${previewPx}px;object-fit:contain;background-image:none;"
             data-fallback-src="${escapeHtml(getShellFallbackSvgDataUri(uiState.companionId))}"
-            alt="${escapeHtml(uiState.companionId)}"
+            alt="${escapeHtml(companionLabel)}"
           />
-          <span class="pill-badge" id="settingsPreviewBadge" style="margin-top:8px;">${escapeHtml(uiState.companionId)} &middot; ${previewPx}px</span>
+          <span class="pill-badge" id="settingsPreviewBadge" style="margin-top:8px;">${escapeHtml(companionLabel)} &middot; ${previewPx}px</span>
         </div>
 
         <div class="slider-block" style="margin-top:10px;">

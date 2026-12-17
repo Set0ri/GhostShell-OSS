@@ -1,12 +1,12 @@
 # GhostShell OSS Architecture Map
 
-> Open-source release architecture for **GhostShell 2.0** (`v2/`) and legacy compatibility layer (`desktop_electron/`), focused on the deterministic physics, animation, and cross-platform companion runtime.
+> [The shared runtime plan](shared-runtime-plan.md) maps the current clients and the proposed migration. The Mac and Windows releases use `desktop_electron/`. Android prefers the Rust runtime. The Rust-backed Electron app described below is a separate development client.
 
 ## 1. Repository Topology
 
 ```
-GhostShell-oss-release/
-|-- v2/                                # Primary GhostShell 2.0 Rust + Electron + Android monorepo
+GhostShell-OSS/
+|-- v2/                                # Rust workspace and Android client
 |   |-- Cargo.toml                     # Workspace root (10 crates, warnings = "deny")
 |   |-- crates/
 |   |   |-- ghostnshell-ai/            # Live HTTPS provider hub, BYOK routing, budget tracking, slash commands
@@ -20,12 +20,15 @@ GhostShell-oss-release/
 |   |   |-- ghostnshell-swarm/         # Multi-agent coordination, 4-tier foveated perception (48/160/320/640px), social/duel/scuffle behavior rules
 |   |   `-- ghostnshell-ui/            # <5.0px click-vs-drag FSM, exponential bubble snooze (min(300s, 5s * 2^k)), tray chrome & sensory ports
 |   |-- apps/
-|   |   |-- desktop/                   # Electron 2.0 host (platform_hal.js) + modular renderer (js/, css/, views/)
-|   |   `-- android/                   # Jetpack Compose + Kotlin engine (SwarmSimEngine, ShellOverlayView, SpriteAssetRenderer)
+|   |   |-- desktop/                   # Alternate Electron client with a Rust child process
+|   |   `-- android/                   # Android release, Compose + Rust via JNI with Kotlin fallback
 |   `-- tests/                         # Python integration & UI parity tests (run_all_tests.py)
 |-- scripts/oss/                       # OSS release verification & hygiene gates (verify_hygiene.py, test_oss_release.py)
 |-- tools/uap/                         # Unified Asset Pipeline (UAP) character validation & packing
-|-- desktop_electron/                  # Legacy v1 Electron desktop reference shell
+|-- desktop_electron/                  # Windows and macOS release, Electron + JavaScript, Shell Atelier
+|-- ios/                               # SwiftUI preview and local Swift stage
+|-- shared/shelldex/                   # Generated public registry snapshot for all clients
+|-- assets/characters/                 # Bundled offline artwork
 |-- app/                               # Legacy v1 Android module reference
 `-- dataflow.md                        # Live engineering ledger & protocol reference
 ```

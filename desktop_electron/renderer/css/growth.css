@@ -34,6 +34,115 @@
   #categoryChips:has([data-cat="Evolving"]) .category-chip { padding-inline: clamp(5px, 1.25cqw, 10px); }
 }
 
+/* One button travels from the crown into the level meter. It stays in the
+   existing hover card so ceiling flips and monitor-edge clamping still apply. */
+.growth-star {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: #ed982f;
+  filter: drop-shadow(0 1px 1px #83411885) drop-shadow(0 0 4px #ffc0487d);
+  pointer-events: none;
+}
+.growth-track.is-ready {
+  --growth-ink: linear-gradient(90deg, #ef9d30, #ffdc72 75%, #fff2bc);
+  box-shadow: 0 0 7px #ffbd4c9c;
+}
+button.growth-accept, #dexDetails button.growth-accept {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border: 0;
+  border-radius: 12px;
+  font: 610 12px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  color: #573610;
+  background: linear-gradient(110deg, #ffefbf, #ffdc8f);
+  box-shadow: inset 0 1px #fff8dd, 0 3px 12px #bb79362b;
+}
+button.growth-accept:hover, #dexDetails button.growth-accept:hover { background: #fff1c7; }
+.shimeji-hover-card .growth-evolve {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4px * var(--ui-scale-live, 1));
+  height: 100%;
+  margin: 0 -3px;
+  padding: 0 3px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.shimeji-hover-card .growth-evolve:hover { background: #ffb33824; }
+.shimeji-hover-card .growth-evolve:focus-visible { outline: 2px solid #ffbc56; }
+.shimeji-hover-card .growth-evolve .growth-star {
+  width: calc(17px * var(--ui-scale-live, 1));
+  height: auto;
+}
+.shimeji-hover-card:has(.growth-evolve):not(.visible) {
+  opacity: 1;
+  pointer-events: auto;
+  width: calc(28px * var(--ui-scale-live, 1));
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+  backdrop-filter: none;
+  transform: translateX(-50%);
+}
+.shimeji-hover-card:not(.visible):has(.growth-evolve) > :not(.growth-evolve, .hover-notif-group),
+.shimeji-hover-card:not(.visible):has(.growth-evolve) .hover-notif-group,
+.shimeji-hover-card:not(.visible) .growth-evolve .growth-hover { display: none; }
+.shimeji-hover-card:not(.visible) .growth-evolve {
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+.shimeji-hover-card:not(.visible) .growth-evolve .growth-star {
+  width: calc(23px * var(--ui-scale-live, 1));
+  filter: drop-shadow(0 1px 1px #7e3900c9) drop-shadow(0 0 5px #ffbd409e);
+}
+.shimeji-mascot-container.is-evolving, .shimeji-mascot-container.is-evolving * { visibility: hidden !important; }
+.shimeji-mascot-container.is-evolving * { pointer-events: none !important; }
+.growth-arrival {
+  position: absolute;
+  inset: 5%;
+  pointer-events: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px #fff9df, 0 0 8px currentColor, inset 0 0 10px currentColor;
+}
+/* Respect the message's normal visibility timer. When both are present the
+   two targets share one clamped row, with the chat count on the right. */
+body:not(.hover-modal-disabled, .zen-growth) .shimeji-mascot-container:has(.is-combined-notif .growth-evolve) .shimeji-head-badge.visible {
+  visibility: hidden;
+}
+.shimeji-mascot-container:has(.shimeji-head-badge.visible) .shimeji-hover-card.is-combined-notif:has(.growth-evolve):not(.visible) {
+  width: max-content;
+  gap: 4px;
+  padding-inline: 5px 4px;
+  background: var(--hover-pill-bg, var(--paper-elevated));
+  box-shadow: var(--shadow-pill);
+}
+.shimeji-mascot-container:has(.shimeji-head-badge.visible) .shimeji-hover-card:not(.visible):has(.growth-evolve) .hover-notif-group {
+  display: inline-flex;
+}
+.shimeji-mascot-container:has(.shimeji-snooze-pill.visible) .shimeji-hover-card:not(.visible),
+body.zen-growth .shimeji-hover-card:not(.visible) {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shimeji-hover-card:not(.visible) .growth-star { animation: growth-hover-star 3.6s ease-in-out infinite; }
+  .growth-evolve:hover .growth-star, .growth-accept:hover .growth-star { animation: growth-twinkle .52s ease-out; }
+}
+@keyframes growth-hover-star { 50% { translate: 0 -2px; scale: 1.07; } }
+@keyframes growth-twinkle { 45% { rotate: 14deg; scale: 1.15; } }
+
 /* The finish warms and gains light as each age is reached. */
 .dex-print[data-growth] { --foil: #b1e6d2; --bloom: .08; }
 .dex-print[data-growth="1"] { --foil: #afdfff; --bloom: .15; }
@@ -324,8 +433,6 @@
   height: calc(100% + 104px);
   pointer-events: none;
 }
-.growth-unlocked { width: 54px; height: 54px; object-fit: contain; }
-.growth-toast:has(.growth-unlocked) svg { display: none; }
 .growth-track.has-glint {
   position: relative;
   box-shadow: 0 0 9px color-mix(in srgb, var(--growth-ink, var(--accent)) 46%, transparent);
@@ -341,7 +448,14 @@
 @keyframes growth-glint { from { translate: -100% 0; } to { translate: 100% 0; } }
 
 /* Full-window transformation, with the same grove and blossom scenes as hatch. */
-.growth-reveal {
+dialog.growth-reveal {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
   position: fixed;
   inset: 0;
   z-index: 12000;
@@ -353,6 +467,8 @@
   -webkit-app-region: no-drag;
   user-select: none;
 }
+.growth-reveal::backdrop { background: transparent; }
+.growth-reveal.is-quiet * { transition: none; animation: none; }
 .growth-reveal[data-motif="blossom"] { background: #1d0c25; }
 .growth-sky, .growth-reveal canvas {
   position: absolute;
@@ -416,10 +532,14 @@
 .growth-reveal.is-revealed .growth-result { opacity: 1; translate: none; }
 .growth-result strong { font: 400 9.8vmin/1.05 Baskerville, Georgia, serif; }
 .growth-result span { text-transform: uppercase; font-weight: 600; color: var(--shine); font-size: max(11px, 1.65vmin); }
-.growth-reveal button.growth-skip, #dexDetails .growth-reveal button.growth-skip {
+.growth-reveal button.growth-skip, .growth-reveal #btnHatchSound {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  top: clamp(12px, 3.4vh, 32px);
+  height: 39px;
   position: absolute;
   right: 26px;
-  bottom: 24px;
   color: #fff;
   border: none;
   border-radius: 28px;
@@ -428,7 +548,11 @@
   font: 530 13px system-ui, sans-serif;
   background: #ffffff15;
 }
-.growth-reveal button.growth-skip:hover { background: #ffffff30; }
+.growth-reveal #btnHatchSound { right: 114px; width: 39px; padding: 0; }
+.growth-reveal #btnHatchSound[hidden] { display: none; }
+.growth-reveal #btnHatchSound:disabled { opacity: .52; cursor: default; }
+.growth-reveal button:enabled:hover { background: #ffffff30; }
+.growth-reveal button:focus-visible { outline: 2px solid var(--shine); outline-offset: 3px; }
 .growth-charge {
   --growth-ink: var(--shine);
   position: absolute;

@@ -36,6 +36,13 @@ const CompanionsData = (typeof ALL_COMPANIONS !== 'undefined')
   ? ALL_COMPANIONS
   : ((typeof require !== 'undefined' && require('./data.js').ALL_COMPANIONS) || (typeof COMPANIONS !== 'undefined' ? COMPANIONS : (typeof require !== 'undefined' ? require('./data.js').COMPANIONS : [])));
 
+const overlayRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('./shell_roster.js');
+// Historical capture/playback can still request an exact built-in ID. Never
+// append these records to the shared catalog or alias one character to another.
+const archivedBuiltins = (typeof EXTENDED_COMPANIONS !== 'undefined'
+  ? EXTENDED_COMPANIONS : require('./data.js').EXTENDED_COMPANIONS)
+  .filter(shell => overlayRoster.isArchived(shell.id));
+
 const ThemesData = (typeof THEMES !== 'undefined')
   ? THEMES
   : (typeof require !== 'undefined' ? require('./data.js').THEMES : {});
@@ -69,17 +76,9 @@ const registerModularShellCatalogFunc = (typeof registerModularShellCatalog !== 
   ? registerModularShellCatalog
   : (typeof require !== 'undefined' ? (require('./data.js').registerModularShellCatalog || (() => 0)) : (() => 0));
 
-const setInstalledPackDirsFunc = (typeof setInstalledPackDirs !== 'undefined')
-  ? setInstalledPackDirs
-  : (typeof require !== 'undefined' ? (require('./data.js').setInstalledPackDirs || (() => {})) : (() => {}));
-
-const setStrictInstalledPackDirsFunc = (typeof setStrictInstalledPackDirs !== 'undefined')
-  ? setStrictInstalledPackDirs
-  : (typeof require !== 'undefined' ? (require('./data.js').setStrictInstalledPackDirs || (() => {})) : (() => {}));
-
-const setLocalImportedPackDirsFunc = (typeof setLocalImportedPackDirs !== 'undefined')
-  ? setLocalImportedPackDirs
-  : (typeof require !== 'undefined' ? (require('./data.js').setLocalImportedPackDirs || (() => {})) : (() => {}));
+const applyShellCatalogFunc = (typeof applyShellCatalog !== 'undefined')
+  ? applyShellCatalog
+  : (typeof require !== 'undefined' ? require('./data.js').applyShellCatalog : null);
 
 const PackCapabilitiesMap = (typeof PACK_CAPABILITIES !== 'undefined')
   ? PACK_CAPABILITIES
@@ -88,10 +87,6 @@ const PackCapabilitiesMap = (typeof PACK_CAPABILITIES !== 'undefined')
 const setAvailableAssetDirsFunc = (typeof setAvailableAssetDirs !== 'undefined')
   ? setAvailableAssetDirs
   : (typeof require !== 'undefined' ? (require('./data.js').setAvailableAssetDirs || (() => false)) : (() => false));
-
-const markPackInstalledFunc = (typeof markPackInstalled !== 'undefined')
-  ? markPackInstalled
-  : (typeof require !== 'undefined' ? (require('./data.js').markPackInstalled || (() => {})) : (() => {}));
 
 const uses12FpsSpriteStripsFunc = (typeof uses12FpsSpriteStrips !== 'undefined')
   ? uses12FpsSpriteStrips
@@ -358,6 +353,7 @@ class CompanionInstance {
     this.physics = new PhysicsEngine({
       characterId: this.shell ? this.shell.id : options.characterId,
       shell: this.shell,
+      scale: this.scale,
       width: this.scaledW,
       height: this.scaledH,
       fps: options.fps || (appCfg && appCfg.currentFps ? appCfg.currentFps : 24),
@@ -563,6 +559,7 @@ class CompanionInstance {
         p.x = Math.min(p.x, area.x + area.width - this.scaledW - 10);
         p.y = Math.min(p.y, p.floorY + p.height - this.scaledH);
       }
+      p.scale = this.scale;
       p.width = this.scaledW;
       p.height = this.scaledH;
       p.setBoundaries({
@@ -777,12 +774,17 @@ class CompanionInstance {
     }
 
     const meter = globalThis.Growth?.hover(this.shell) || '';
+    // Keep the ready button mounted through status ticks and pointer presses.
+    const status = [shortName, hasUnread, this.unreadCount, meter, this.physics?.isPinned,
+      this.physics?.state, this.physics?.isZenMode].join('|');
+    if (this._hoverStatus === status && this.hoverCard.innerHTML) return;
+    this._hoverStatus = status;
     if (hasUnread) {
       const countLabel = this.unreadCount > 9 ? '9+' : String(this.unreadCount);
       const talkSvg = (HudIconsLib && typeof HudIconsLib.renderFilledTrayIcon === 'function')
-        ? HudIconsLib.renderFilledTrayIcon('hoverChatBubble', 12, 'hover-notif-svg hover-notif-icon')
-        : _appHudIcon('hoverChatBubble', 12, 'hover-notif-svg hover-notif-icon', 0);
-      this.hoverCard.innerHTML = `<span class="hover-name hover-card-name">${shortName}</span><span class="hover-notif-group">${talkSvg}<span class="hover-notif-badge hover-notif-count">${countLabel}</span></span>${meter}`;
+        ? HudIconsLib.renderFilledTrayIcon('trayTalk', 12, 'hover-notif-svg hover-notif-icon')
+        : _appHudIcon('trayTalk', 12, 'hover-notif-svg hover-notif-icon', 0);
+      this.hoverCard.innerHTML = `<span class="hover-name hover-card-name">${shortName}</span>${meter}<span class="hover-notif-group">${talkSvg}<span class="hover-notif-badge hover-notif-count">${countLabel}</span></span>`;
       return;
     }
 
@@ -1590,6 +1592,7 @@ class CompanionInstance {
       }
     });
 
+    this.manager?.overlayApp?.physicalDirector?.attach(this);
     this.physics.onAutonomousSoloAction = (actionName) => {
       if (this.physics && this.physics.isSnoozed) return;
       if (this.manager && typeof this.manager.handleCompanionAction === 'function') {
@@ -2352,6 +2355,11 @@ class CompanionInstance {
 
       this.hoverCard.addEventListener('click', (e) => {
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (e?.target?.closest?.('.growth-evolve')) {
+          this._clearHoverTimers();
+          globalThis.Growth?.request(this.id);
+          return;
+        }
         this._clearHoverTimers();
         this.isHoverCardHovered = false;
         this.hideHoverCard();
@@ -2401,52 +2409,39 @@ class CompanionInstance {
       this.syncAttentiveHold();
     });
 
-    // 140ms dwell before showing minimal 24px hover pill (or morphing L1a into 26px Combined Pill)
-    this.mascotEl.addEventListener('mouseenter', () => {
-      this.isMascotHovered = true;
-      this.syncAttentiveHold();
-      if (this._hoverBridgeTimer) {
-        clearTimeout(this._hoverBridgeTimer);
-        this._hoverBridgeTimer = null;
-      }
-      if (!this.canShowHoverCard()) {
-        this.hideHoverCard();
-        return;
-      }
-      if (this._hoverDwellTimer) {
-        clearTimeout(this._hoverDwellTimer);
-      }
-      this._hoverDwellTimer = setTimeout(() => {
-        this._hoverDwellTimer = null;
-        if (this.canShowHoverCard()) {
-          this.showHoverCard();
-        }
-      }, HOVER_DWELL_MS);
-      if (this._hoverDwellTimer && typeof this._hoverDwellTimer.unref === 'function') {
-        this._hoverDwellTimer.unref();
-      }
-    });
+    this.mascotEl.addEventListener('mouseenter', () => this.setMascotHovered(true));
+    this.mascotEl.addEventListener('mousemove', () => this.setMascotHovered(true));
+    this.mascotEl.addEventListener('mouseleave', () => this.setMascotHovered(false));
+  }
 
-    this.mascotEl.addEventListener('mousemove', () => {
-      if (!this.isMascotHovered) {
-        this.isMascotHovered = true;
-        this.syncAttentiveHold();
-      }
-      if (!this.canShowHoverCard()) {
-        this._clearHoverTimers();
-        this.hideHoverCard();
-      }
-    });
-
-    this.mascotEl.addEventListener('mouseleave', () => {
-      this.isMascotHovered = false;
+  // Native enter/move and the panel's hit test share a single dwell timer.
+  // Recheck eligibility when a greeting closes with the pointer still here.
+  setMascotHovered(inside) {
+    if (this.isMascotHovered !== inside) {
+      this.isMascotHovered = inside;
       this.syncAttentiveHold();
-      if (this._hoverDwellTimer) {
-        clearTimeout(this._hoverDwellTimer);
-        this._hoverDwellTimer = null;
-      }
+    }
+    if (!inside) {
       this._scheduleHoverBridgeHide();
-    });
+      return;
+    }
+    if (this._hoverBridgeTimer) {
+      clearTimeout(this._hoverBridgeTimer);
+      this._hoverBridgeTimer = null;
+    }
+    if (this._isPointerDown || !this.canShowHoverCard()) {
+      this._clearHoverTimers();
+      this.hideHoverCard();
+      return;
+    }
+    if (this._hoverDwellTimer || this.isHoverCardVisible()) return;
+    this._hoverDwellTimer = setTimeout(() => {
+      this._hoverDwellTimer = null;
+      // If the pointer landed directly on the star, keep its hit target still.
+      if (this.isHoverCardHovered && this.hoverCard?.querySelector?.('.growth-evolve')) return;
+      if (this.isMascotHovered && !this._isPointerDown) this.showHoverCard();
+    }, HOVER_DWELL_MS);
+    this._hoverDwellTimer?.unref?.();
   }
 
   isHoverCardVisible() {
@@ -2942,11 +2937,14 @@ class CompanionInstance {
 
   setPinned(pinned) {
     if (this.physics) {
+      const wasPinned = this.physics.isPinned;
       this.physics.isPinned = Boolean(pinned);
       if (this.physics.isPinned) {
         this.physics.vx = 0;
         this.physics.vy = 0;
         this.physics.setState(PhysicsState.IDLE);
+      } else if (wasPinned) {
+        this.physics.resumeAfterUnpin?.();
       }
     }
     if (this.consciousness && typeof this.consciousness.feed === 'function') {
@@ -3251,6 +3249,8 @@ class MultiCompanionManager {
   constructor(overlayApp) {
     this.overlayApp = overlayApp;
     this.companions = new Map(); // shellId -> CompanionInstance
+    this.pendingDeployments = new Map();
+    this.catalogRefresh = null;
     this.activeCompanionId = null;
     this.proximityInterval = null;
     this.typing = new TypingController(this);
@@ -3395,7 +3395,9 @@ class MultiCompanionManager {
 
   setDesktopWindows(windows) {
     const enabled = this.overlayApp?.windowSensingEnabled !== false && !this.overlayApp?.permissionGate?.privacyShieldPaused;
-    this.latestDesktopWindows = enabled && Array.isArray(windows) ? windows : [];
+    const own = this.overlayApp?.physicalDirector?.panels?.win;
+    this.latestDesktopWindows = enabled && Array.isArray(windows) ?
+      (own && !windows.some(w=>w.hwnd===own.hwnd) ? [own,...windows] : windows) : [];
     this.companions.forEach(comp => {
       if (typeof comp.setDesktopWindows === 'function') {
         comp.setDesktopWindows(this.latestDesktopWindows);
@@ -3406,6 +3408,7 @@ class MultiCompanionManager {
 
   setZenMode(enabled) {
     this.isZenMode = Boolean(enabled);
+    globalThis.document?.body?.classList?.toggle?.('zen-growth', this.isZenMode);
     if (this.overlayApp) {
       this.overlayApp.currentPaceFactor = this.isZenMode ? 0.20 : 1.0;
       if (this.overlayApp.actionDock) {
@@ -3488,8 +3491,18 @@ class MultiCompanionManager {
 
   _resolveCanonicalShellId(shellId) {
     if (!shellId) return shellId;
+    if (overlayRoster.isArchived(shellId)) {
+      return overlayRoster.activeId(shellId, id => CompanionsData.some(s => s.id === id && s.packSource === 'installed'))
+        || archivedBuiltins.find(s => s.id === shellId)?.id || null;
+    }
     const normalizedId = String(shellId).toLowerCase().trim();
+    if (CompanionsData.some(shell => shell.id === normalizedId)) return normalizedId;
+    if (['yor', 'yor plugsuit', 'starlight witch'].includes(normalizedId)) {
+      const find = typeof findCompanion === 'function' ? findCompanion : require('./data.js').findCompanion;
+      return find(normalizedId)?.id || null;
+    }
     const aliasMap = {
+      aria_shimeji: 'toko_shimeji', // Historical ID for Toko Classic's aria pack.
       menhera: 'menhera_chan',
       retro_knight: 'knight_shimeji',
       knight: 'knight_shimeji',
@@ -3563,6 +3576,7 @@ class MultiCompanionManager {
     if (!shellId) return null;
     if (this.companions.has(shellId)) return shellId;
     const canonicalId = this._resolveCanonicalShellId(shellId);
+    if (!canonicalId) return null;
     if (this.companions.has(canonicalId)) return canonicalId;
     const lookupLower = String(canonicalId).toLowerCase();
     for (const [k, c] of this.companions.entries()) {
@@ -3578,6 +3592,45 @@ class MultiCompanionManager {
     return null;
   }
 
+  async refreshShellCatalog() {
+    if (typeof globalThis.window?.ghostShellApi?.listShellModules !== 'function') return;
+    try {
+      applyShellCatalogFunc(await window.ghostShellApi.listShellModules());
+    } catch (error) {
+      console.warn('[GhostShell Overlay] Could not refresh shell catalog', error);
+    }
+  }
+
+  _deploymentShell(shellId) {
+    const canonicalLookupId = this._resolveCanonicalShellId(shellId);
+    if (!canonicalLookupId) return null;
+    return CompanionsData.find(s => s.id === canonicalLookupId)
+      || archivedBuiltins.find(s => s.id === canonicalLookupId);
+  }
+
+  // Packs can be installed while the overlay stays open. Share one registry read
+  // across a swarm and retry only requests that are still active when it returns.
+  _queueMissingShell(shellId, initialCoords) {
+    if (typeof globalThis.window?.ghostShellApi?.listShellModules !== 'function') return;
+    if (this.pendingDeployments.has(shellId) && !initialCoords) return;
+    this.pendingDeployments.set(shellId, initialCoords);
+    if (this.catalogRefresh) return;
+    this.catalogRefresh = this.refreshShellCatalog().then(() => {
+      this.catalogRefresh = null;
+      for (const [id, coords] of this.pendingDeployments) {
+        this.pendingDeployments.delete(id);
+        if (this._deploymentShell(id)) {
+          this.deployCompanion(id, coords);
+        } else {
+          console.warn('[GhostShell Overlay] Cannot deploy missing shell', id);
+          window.ghostShellApi.recallShell?.(id)?.catch(error => {
+            console.warn('[GhostShell Overlay] Could not clear deployment', id, error);
+          });
+        }
+      }
+    });
+  }
+
   deployCompanion(shellId, initialCoords = null) {
     if (!shellId) return null;
     const existingKey = this._resolveDeployedKey(shellId);
@@ -3586,10 +3639,13 @@ class MultiCompanionManager {
       return this.companions.get(existingKey);
     }
 
-    const canonicalLookupId = this._resolveCanonicalShellId(shellId);
-    const matchedShell = CompanionsData.find(s => s.id === canonicalLookupId);
-    const shell = matchedShell || CompanionsData[0];
-    const canonicalId = matchedShell ? matchedShell.id : shellId;
+    const shell = this._deploymentShell(shellId);
+    if (!shell) {
+      this._queueMissingShell(shellId, initialCoords);
+      return null;
+    }
+    this.pendingDeployments.delete(shellId);
+    const canonicalId = shell.id;
     const count = this.companions.size;
 
     // Stagger spawn coordinates across primary monitor floor so companions don't collide or spawn across monitor seams
@@ -3746,6 +3802,7 @@ class MultiCompanionManager {
   }
 
   recallCompanion(shellId) {
+    this.pendingDeployments.delete(shellId);
     const targetKey = this._resolveDeployedKey(shellId);
     if (!targetKey) return;
     const comp = this.companions.get(targetKey);
@@ -3809,6 +3866,9 @@ class MultiCompanionManager {
   syncDeployedShells(shellIds) {
     const normalizedTargets = (shellIds || []).map(id => this._resolveCanonicalShellId(id));
     const targetSet = new Set(normalizedTargets);
+    for (const id of this.pendingDeployments.keys()) {
+      if (!targetSet.has(id)) this.pendingDeployments.delete(id);
+    }
     // Remove ones not in targetSet
     for (const id of Array.from(this.companions.keys())) {
       if (!targetSet.has(id)) {
@@ -4482,7 +4542,10 @@ class MultiCompanionManager {
 
   checkProximityInteraction() {
     if (!this.proximityInteractionsEnabled || this.companions.size < 2 || this.stories.session) return;
+    const body = this.overlayApp?.physicalDirector;
+    if(body?.enabled && (body.parties.size || body.typing || body.focused))return;
     if (this.stories.check()) return;
+    if(body?.enabled)return;
 
     const list = Array.from(this.companions.values());
     const now = performance.now();
@@ -5261,7 +5324,7 @@ class MultiCompanionManager {
     }
   }
 
-  _triggerStackInteraction(c1, c2, explicitParticipants = null) {
+  _triggerStackInteraction(c1, c2, explicitParticipants = null, party = null) {
     const participants = (Array.isArray(explicitParticipants) && explicitParticipants.length >= 2)
       ? explicitParticipants.filter(c => c && c.physics).slice(0, 4)
       : this._collectGroupParticipants(c1, c2, 4, 280);
@@ -5303,11 +5366,11 @@ class MultiCompanionManager {
 
     const names = participants.map(c => (c.shell && (c.shell.shortName || c.shell.name)) || c.id).join(', ');
     const line = `Companion Tower! ${names} stacked ${participants.length} high on the taskbar!`;
-    this._emitGroupDialogue(line, participants[participants.length - 1], base.physics.x + 60, Math.min(...participants.map(c => c.physics.y)));
+    if(!party)this._emitGroupDialogue(line, participants[participants.length - 1], base.physics.x + 60, Math.min(...participants.map(c => c.physics.y)));
     return participants;
   }
 
-  _triggerLeapfrogInteraction(c1, c2, explicitParticipants = null) {
+  _triggerLeapfrogInteraction(c1, c2, explicitParticipants = null, party = null) {
     const participants = (Array.isArray(explicitParticipants) && explicitParticipants.length >= 2)
       ? explicitParticipants.filter(c => c && c.physics).slice(0, 4)
       : this._collectGroupParticipants(c1, c2, 4, 280);
@@ -5327,7 +5390,7 @@ class MultiCompanionManager {
     participants.forEach((c, idx) => {
       if (typeof c.physics.detachFromStack === 'function') c.physics.detachFromStack(false);
       c.lastBanterTime = now;
-      c.physics.x = Math.max(c.physics.leftWallX || 10, Math.min(c.physics.rightWallX || 1800, Math.round(startX + dir * idx * spacing)));
+      if(!party)c.physics.x = Math.max(c.physics.leftWallX || 10, Math.min(c.physics.rightWallX || 1800, Math.round(startX + dir * idx * spacing)));
       if (c.physics.floorY !== undefined) {
         c.physics.y = c.physics.floorY;
       }
@@ -5338,6 +5401,7 @@ class MultiCompanionManager {
     });
 
     const runHop = (hopIdx) => {
+      if(party?.done)return;
       const alive = participants.every(c =>
         this.companions &&
         Array.from(this.companions.values()).includes(c) &&
@@ -5358,7 +5422,7 @@ class MultiCompanionManager {
       for (const c of orderByDir) {
         c.physics.isFacingRight = (dir > 0);
         if (c === leaper) {
-          c.physics.triggerAction('jump');
+          c.physics.triggerAction('jump',{autonomous:!!party});
           c.physics.vx = dir * 6.8;
           c.physics.vy = -12.5;
           c.physics.currentActionName = 'LeapfrogVault';
@@ -5368,12 +5432,12 @@ class MultiCompanionManager {
           if (c.physics.floorY !== undefined) c.physics.y = c.physics.floorY;
           c.physics.vx = 0;
           c.physics.vy = 0;
-          c.physics.triggerAction('Sit');
+          c.physics.triggerAction('Sit',{autonomous:!!party});
           c.physics.behaviorCountdown = 2600;
         }
       }
 
-      if (hopIdx === 0) {
+      if (!party && hopIdx === 0) {
         const names = participants.map(c => (c.shell && (c.shell.shortName || c.shell.name)) || c.id).join(' & ');
         this._emitGroupDialogue(`Leapfrog! ${names} are vaulting across the taskbar!`, leaper, midX + 60, leaper.physics.y);
       }
@@ -5385,8 +5449,9 @@ class MultiCompanionManager {
     this._trackGroupTimer(() => {
       const alive = participants.every(c => this.companions && Array.from(this.companions.values()).includes(c) && c.physics && !c.physics.isSnoozed && !c.physics.isDragging);
       if (!alive) return;
-      participants.forEach(c => c.physics.triggerAction('cheer'));
-      this._emitGroupDialogue('Leapfrog relay complete! High five, team!', participants[0], participants[0].physics.x + 60, participants[0].physics.y);
+      if(party?.done)return;
+      participants.forEach(c => c.physics.triggerAction('cheer',{autonomous:!!party}));
+      if(!party)this._emitGroupDialogue('Leapfrog relay complete! High five, team!', participants[0], participants[0].physics.x + 60, participants[0].physics.y);
     }, 3150);
 
     return participants;
@@ -5635,7 +5700,9 @@ class MultiCompanionManager {
         p.wallJumpAcrobaticsEnabled = Boolean(settings.wall_jump_acrobatics_enabled);
       }
       if (settings.is_docked !== undefined) {
+        const wasPinned = p.isPinned;
         p.isPinned = Boolean(settings.is_docked);
+        if (wasPinned && !p.isPinned) p.resumeAfterUnpin?.();
         if (p.isPinned && p.surfaceRoute) p.setState(PhysicsState.IDLE);
       }
       p.setTravelSettings?.(settings);
@@ -5657,13 +5724,13 @@ class MultiCompanionManager {
   }
 
   checkItemForaging(itemsList = null) {
-    if (!this.overlayApp) return;
+    if (!this.overlayApp || this.overlayApp.physicalDirector?.settings.physical_behavior==='still') return;
     const items = itemsList || (this.overlayApp.itemSpawner ? this.overlayApp.itemSpawner.getActiveItems() : []);
     if (!items || items.length === 0) return;
 
     const companions = Array.from(this.companions.values()).filter(c =>
       c.physics && !c._scene && !c._pairSession && !c._typing &&
-      !c.physics.surfaceRoute &&
+      !c.physics.surfaceRoute && !c.physics.behaviorReserved &&
       !c.physics.isPinned &&
       !c.physics.isSnoozed &&
       !c.physics.isAttentiveHold &&
@@ -5862,6 +5929,7 @@ class MultiCompanionManager {
       }
     }
     this.companions.forEach(comp => comp.destroy());
+    this.pendingDeployments.clear();
     this.companions.clear();
   }
 }
@@ -5952,6 +6020,7 @@ class OverlayApp {
     if (typeof window !== 'undefined') window.addEventListener?.('input', e => {
       if (e.isTrusted && e.inputType && e.target?.type !== 'password') {
         if (e.inputType === 'insertText') globalThis.Growth?.earn(this.companionManager.getActiveCompanion()?.shell, 'typing');
+        if (this.physicalDirector) this.physicalDirector.typeUntil=this.physicalDirector.now+1.6;
         this.companionManager.typing.activity({local:true});
       }
     });
@@ -6206,10 +6275,13 @@ class OverlayApp {
     this.heartbeatClock.subscribe(Stratum.KINEMATICS, 'companions_kinematics', (tick) => {
       if (!this.companionManager || !this.companionManager.companions) return;
       const dtSec = (tick && typeof tick === 'object') ? tick.dtSec : tick;
+      this.physicalDirector?.tick(dtSec);
       this.companionManager.stories?.tick(dtSec);
       this.companionManager.typing?.tick();
       if (!this.resourceGovernor || this.resourceGovernor.isChannelActive('swarm_choreography')) {
-        this.companionManager.encounters?.tick(dtSec);
+        const director = this.physicalDirector;
+        if (!director?.enabled || (!director.focused && !director.typing && director.settings.social_encounters !== 'off'
+            && director.settings.physical_behavior !== 'still')) this.companionManager.encounters?.tick(dtSec);
       }
       if (OverlayPairs && this.companionManager.companions.values) OverlayPairs.tick(this.companionManager, dtSec);
       this.companionManager.companions.forEach((comp) => {
@@ -6230,7 +6302,8 @@ class OverlayApp {
       const nowMs = (tick && typeof tick === 'object' && tick.nowMs !== undefined)
         ? tick.nowMs
         : (fallbackNowMs !== undefined ? fallbackNowMs : performance.now());
-      this._maybeVisitWindow(nowMs);
+      if (this.physicalDirector?.enabled) this.physicalDirector.observe?.();
+      else this._maybeVisitWindow(nowMs);
       if (this.worldBlackboard && typeof this.worldBlackboard.updateSpatial === 'function') {
         const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1920;
         const winH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 1080;
@@ -6256,11 +6329,12 @@ class OverlayApp {
 
       if (this.companionManager) {
         const allowSwarm = !this.resourceGovernor || this.resourceGovernor.isChannelActive('swarm_choreography');
-        if (allowSwarm && (!this._lastProximityCheckAtMs || (nowMs - this._lastProximityCheckAtMs >= 500))) {
+        if (allowSwarm && this.physicalDirector?.settings.social_encounters !== 'off' &&
+            this.physicalDirector?.settings.physical_behavior !== 'still' && (!this._lastProximityCheckAtMs || (nowMs - this._lastProximityCheckAtMs >= 500))) {
           this._lastProximityCheckAtMs = nowMs;
           this.companionManager.checkProximityInteraction();
         }
-        this.companionManager.checkItemForaging();
+        if(this.physicalDirector?.settings.physical_behavior!=='still')this.companionManager.checkItemForaging();
       }
     }, { priority: 90 });
 
@@ -6341,6 +6415,7 @@ class OverlayApp {
       worldAi: (this.worldAiDirector && typeof this.worldAiDirector.getSnapshot === 'function')
         ? this.worldAiDirector.getSnapshot()
         : null,
+      behavior: this.physicalDirector?.snapshot(activeComp) ?? null,
       consciousness: (activeComp && activeComp.consciousness && typeof activeComp.consciousness.getSnapshot === 'function')
         ? activeComp.consciousness.getSnapshot()
         : null
@@ -7009,6 +7084,10 @@ class OverlayApp {
 
   applyPhysicsSettings(settings = {}) {
     if (!settings) return;
+    this.physicalDirector?.configure(settings);
+    if (this.trueAiEngine && settings.hourly_api_cap) this.trueAiEngine.maxRequestsPerHour = Math.min(120,Math.max(1,Number(settings.hourly_api_cap)||20));
+    if (this.trueAiEngine && settings.heartbeat_cooldown_sec) this.trueAiEngine.minimumInterval = Math.max(30,Number(settings.heartbeat_cooldown_sec)||45);
+
     if (settings.window_sensing_enabled !== undefined) {
       this.windowSensingEnabled = Boolean(settings.window_sensing_enabled);
       if (!this.windowSensingEnabled) this._clearWindowMotion();
@@ -7067,21 +7146,12 @@ class OverlayApp {
           }
         } catch (_) {}
       }
-      if (typeof window.ghostShellApi.listShellModules === 'function') {
-        try {
-          const modRes = await window.ghostShellApi.listShellModules();
-          if (modRes) {
-            if (Array.isArray(modRes.availableDirs)) setAvailableAssetDirsFunc(modRes.availableDirs);
-            if (Array.isArray(modRes.localImportedPackDirs)) setLocalImportedPackDirsFunc(modRes.localImportedPackDirs);
-            if (Array.isArray(modRes.strictInstalledPackDirs)) setStrictInstalledPackDirsFunc(modRes.strictInstalledPackDirs);
-            const instDirs = modRes.installedPackDirs || modRes.installedDirs;
-            if (Array.isArray(instDirs)) setInstalledPackDirsFunc(instDirs);
-            const modsList = modRes.shells || modRes.modules;
-            if (Array.isArray(modsList)) registerModularShellCatalogFunc(modsList);
-          }
-        } catch (_) {}
-      }
+      await this.companionManager.refreshShellCatalog();
       try {
+        if (typeof PhysicalBehavior !== 'undefined' && window.ghostShellApi.physicalPolicy) {
+          const spec = await window.ghostShellApi.physicalPolicy().catch(() => null);
+          if (spec?.version === 1) this.physicalDirector = new PhysicalBehavior.Director(this, spec);
+        }
         const cfg = await window.ghostShellApi.getSettings();
         if (cfg) {
           globalThis.Growth?.configure(cfg);
@@ -7234,6 +7304,8 @@ class OverlayApp {
       window.ghostShellApi.onOverlayMessage((msg) => {
         this.handleDashboardMessage(msg);
       });
+      // Close the gap between reading the initial list and installing the listener.
+      window.ghostShellApi.overlayReady?.();
     }
 
     console.log('[GhostShell Overlay] Shimeji Multi-Companion Overlay initialized successfully.');
@@ -7277,6 +7349,7 @@ class OverlayApp {
             this.worldBlackboard.recordUserActivity('pointer');
           }
         }
+        if (this.physicalDirector) this.physicalDirector.inputAt=this.physicalDirector.now;
         this._lastPointerPos = { x: e.clientX, y: e.clientY };
       }
       let isAnyDragging = false;
@@ -7337,6 +7410,10 @@ class OverlayApp {
           hadActiveDrag = true;
           comp._isPointerDown = false;
           comp.physics.endDrag();
+          if (!shouldDismissOverTarget && comp._wasDragged && window.ghostShellApi?.platform === 'darwin' &&
+              (e.clientX < 0 || e.clientY < 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight)) {
+            window.ghostShellApi.dropOnDisplay?.(comp.id);
+          }
           if (comp.physics.surfaceRoute) this._followWindow(comp);
           if (typeof comp.syncAttentiveHold === 'function') {
             comp.syncAttentiveHold();
@@ -7519,6 +7596,28 @@ class OverlayApp {
     this.setPassThrough(true, true);
   }
 
+  ownsPointer() {
+    if (this.contextMenu?.isOpen) return true;
+    // On a small shell, mouseout can precede the move that starts a drag.
+    // Keep receiving input from the initial press through its release.
+    for (const actor of this.companionManager.companions.values()) {
+      if (actor._isPointerDown || actor.physics?.isDragging) return true;
+    }
+    return false;
+  }
+
+  reconcileOverlayPointer(x, y) {
+    if (this.ownsPointer()) return;
+    const hit = document.elementFromPoint(x, y);
+    const target = hit?.closest(this._getCombinedInteractiveSelector());
+    this.setPassThrough(!target || target.classList.contains('hidden'));
+    const mascot = hit?.closest('.shimeji-mascot-container');
+    for (const actor of this.companionManager.companions.values()) {
+      const inside = mascot === actor.mascotEl;
+      if (inside || actor.isMascotHovered) actor.setMascotHovered(inside);
+    }
+  }
+
   _bindMousePassThrough() {
     if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
 
@@ -7526,6 +7625,7 @@ class OverlayApp {
 
     document.addEventListener('mouseover', (e) => {
       if (e && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+        if (this.physicalDirector) this.physicalDirector.inputAt=this.physicalDirector.now;
         this._lastPointerPos = { x: e.clientX, y: e.clientY };
       }
       if (e.target && typeof e.target.closest === 'function') {
@@ -7540,15 +7640,7 @@ class OverlayApp {
       const isLeavingInteractive = e.target && typeof e.target.closest === 'function' && e.target.closest(combinedInteractiveSelector);
       if (isLeavingInteractive) {
         const enteringInteractive = e.relatedTarget && typeof e.relatedTarget.closest === 'function' && e.relatedTarget.closest(combinedInteractiveSelector);
-        if (!enteringInteractive) {
-          if (this.contextMenu && this.contextMenu.isOpen) {
-            return;
-          }
-          if (this.isAnyDragging()) {
-            return;
-          }
-          this.setPassThrough(true);
-        }
+        if (!enteringInteractive && !this.ownsPointer()) this.setPassThrough(true);
       }
     });
 
@@ -7570,14 +7662,10 @@ class OverlayApp {
             this.worldBlackboard.recordUserActivity('pointer');
           }
         }
+        if (this.physicalDirector) this.physicalDirector.inputAt=this.physicalDirector.now;
         this._lastPointerPos = { x: e.clientX, y: e.clientY };
       }
-      if (this.contextMenu && this.contextMenu.isOpen) {
-        this.setPassThrough(false);
-        return;
-      }
-
-      if (this.isAnyDragging()) {
+      if (this.ownsPointer()) {
         this.setPassThrough(false);
         return;
       }
@@ -7723,7 +7811,7 @@ class OverlayApp {
     if (this.talkBar && typeof this.talkBar.setCadence === 'function') {
       this.talkBar.setCadence(this.currentCadence);
     }
-    if (this.companionManager && typeof this.companionManager.setCadence === 'function') {
+    if (!this.physicalDirector?.enabled && this.companionManager && typeof this.companionManager.setCadence === 'function') {
       this.companionManager.setCadence(this.currentCadence);
     }
   }
@@ -7736,7 +7824,7 @@ class OverlayApp {
     if (this.talkBar && typeof this.talkBar.setCadence === 'function') {
       this.talkBar.setCadence(cadence);
     }
-    if (this.companionManager && typeof this.companionManager.setCadence === 'function') {
+    if (!this.physicalDirector?.enabled && this.companionManager && typeof this.companionManager.setCadence === 'function') {
       this.companionManager.setCadence(cadence);
     }
     const isMute = typeof cadence === 'string' && (
@@ -8378,8 +8466,14 @@ class OverlayApp {
 
   stopLiveShare() {
     const session = this._liveSession;
+    if (this._startingShare) {
+      this._startingShare = null;
+      window.ghostShellApi?.perceptionSession?.({start:false});
+    }
     if (!session) return;
     this._liveSession = null;
+    this.physicalDirector?.forgetObservation();
+    window.ghostShellApi?.perceptionSession?.({start:false});
     if (!session.wasEnabled) this.sensoryRegistry.setModalityEnabled('liveshare', false);
     this._syncVisionTiles();
     if (session.startedEngine && this.trueAiEngine.isRunning) this.trueAiEngine.stop('Live Share stopped');
@@ -8409,7 +8503,7 @@ class OverlayApp {
     };
 
     if (act === 'live') {
-      if (this._liveSession) return this.stopLiveShare();
+      if (this._liveSession || this._startingShare) return this.stopLiveShare();
       const access = this.permissionGate?.evaluateAccess('liveshare', { userInitiated: true });
       if (!access?.allowed || !this.trueAiEngine || !this.sensoryRegistry) {
         this.actionDock?.hide();
@@ -8418,7 +8512,17 @@ class OverlayApp {
       }
       // Keep consent local to this session. Never change saved permissions or start
       // a second capture loop alongside the AI engine's existing observation loop.
-      if (!window.confirm('Share screen snapshots with your companion’s AI until you turn off Live Share or switch companions?')) return;
+      if(window.ghostShellApi?.perceptionSession){
+        const request = this._startingShare = {};
+        const granted = await window.ghostShellApi.perceptionSession({start:true}).catch(() => false);
+        if (this._startingShare !== request) return;
+        this._startingShare = null;
+        if (!granted) return;
+        if (active !== this.companionManager?.getActiveCompanion() || this.permissionGate.privacyShieldPaused) {
+          window.ghostShellApi.perceptionSession({start:false});
+          return;
+        }
+      } else if (!window.confirm('Share screen snapshots with your companion’s AI until you turn off Live Share or switch companions?')) return;
       this.trueAiEngine.recordUserActivity();
       this._liveSession = {
         startedEngine: !this.trueAiEngine.isRunning,
@@ -8658,7 +8762,7 @@ class OverlayApp {
   _followWindow(companion) {
     const api = globalThis.window?.ghostShellApi;
     // The Windows taskbar tracker already streams updates every 400 ms.
-    if (api?.platform === 'darwin') this._trackScannedWindow(companion, api);
+    if (api?.platform === 'darwin' && companion.physics?.surfaceRoute?.id!==-100) this._trackScannedWindow(companion, api);
   }
 
   async triggerVisionScan() {
@@ -8911,8 +9015,17 @@ class OverlayApp {
 
   handleDashboardMessage(msg) {
     if (!msg) return;
+    if (msg.type === 'overlay-pointer') {
+      this.reconcileOverlayPointer(msg.x, msg.y);
+      return;
+    }
+    if (msg.type === 'shell-evolution-ended') {
+      globalThis.Growth?.resume(this, msg);
+      return;
+    }
     if (msg.type === 'shell-growth') {
-      globalThis.Growth?.overlay(this, msg);
+      // The hover pill owns desktop progress. Keep the separate reward toast in the hub.
+      globalThis.Growth?.overlay(this, { grant: msg.grant, feedback: false });
       return;
     }
     if (msg.type === 'deploy-shell') {
@@ -8923,6 +9036,16 @@ class OverlayApp {
     } else if (msg.type === 'sync-deployed-shells') {
       if (Array.isArray(msg.deployedShells)) {
         this.companionManager.syncDeployedShells(msg.deployedShells);
+        for (const [id, point] of Object.entries(msg.drops || {})) {
+          const p = this.companionManager.companions.get(id)?.physics;
+          if (!p) continue;
+          p.x = Math.max(p.leftWallX, Math.min(p.rightWallX, point.x - p.width / 2));
+          p.y = Math.max(p.ceilingY, Math.min(p.floorY, point.y - p.height / 2));
+          p.isDeploymentDrop = false;
+          p.vx = p.vy = 0;
+          p.setState(PhysicsState.FALL);
+          p._emitTick();
+        }
       }
     } else if (msg.type === 'switch-shell') {
       this.currentShellId = msg.shellId;
@@ -8973,6 +9096,7 @@ class OverlayApp {
         }
       }
     } else if (msg.type === 'typing-activity') {
+      if (this.physicalDirector) this.physicalDirector.keyActive = msg.active === true;
       this.companionManager.typing?.activity(msg);
     } else if (msg.type === 'shell-sizes') {
       this.applyShellSizes(msg.patch);
@@ -9056,12 +9180,7 @@ class OverlayApp {
         this._checkVisionPermissions();
       }
     } else if (msg.type === 'shell-module-installed') {
-      if (msg.slug) markPackInstalledFunc(msg.slug);
-      if (Array.isArray(msg.availableDirs)) setAvailableAssetDirsFunc(msg.availableDirs);
-      if (Array.isArray(msg.localImportedPackDirs)) setLocalImportedPackDirsFunc(msg.localImportedPackDirs);
-      if (Array.isArray(msg.strictInstalledPackDirs)) setStrictInstalledPackDirsFunc(msg.strictInstalledPackDirs);
-      const instDirs = msg.installedPackDirs || msg.installedDirs;
-      if (Array.isArray(instDirs)) setInstalledPackDirsFunc(instDirs);
+      applyShellCatalogFunc(msg);
     } else if (msg.type === 'user-chat-event') {
       if (this.worldBlackboard) {
         if (typeof this.worldBlackboard.recordUserActivity === 'function') {

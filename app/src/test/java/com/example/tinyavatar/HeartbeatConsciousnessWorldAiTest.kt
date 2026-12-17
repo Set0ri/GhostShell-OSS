@@ -400,10 +400,10 @@ class HeartbeatConsciousnessWorldAiTest {
         val talkPaths = com.example.ui.components.icons.GhostShellFilledIcons.rawPaths("tray_talk")
         assertEquals(1, talkPaths.size)
         val d = talkPaths.first()
-        assertTrue(
-            "tray_talk SVG path must contain 3 horizontal dot cutouts (M8.3 10 + 2x 3.7 0)",
-            d.contains("M8.3 10a1.15 1.15") && Regex("3\\.7 0a1\\.15 1\\.15").findAll(d).count() == 2
-        )
+        assertEquals(talkPaths, com.example.ui.components.icons.GhostShellFilledIcons.rawPaths("chat"))
+        // Each dot starts at an absolute position so it can move without shifting its neighbors.
+        val dots = Regex("""M([0-9.]+) 10a1\.15 1\.15""").findAll(d).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("8.3", "12", "15.7"), dots)
 
         // 2. Verify WorldAiDirector.arbitrateItemForaging excludes isAttentiveHold = true companions
         val director = WorldAiDirector(

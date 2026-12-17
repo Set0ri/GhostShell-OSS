@@ -849,7 +849,7 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                         stackLinks[comp.companionId] = StackLink(participants[tier - 1].companionId, 58f, 5.2f)
                     }
                 }
-                "Companion Tower! $names stacked ${participants.size} high on the navigation bar!"
+                "${participants.size} high! Nobody sneeze."
             }
             1 -> {
                 val ids = mutableListOf<Int>()
@@ -892,7 +892,7 @@ class SwarmSimEngine(var screenWidth: Int = 1080, var screenHeight: Int = 2200) 
                     }
                 }
                 activeLeapfrog = ActiveLeapfrog(ordered.map { it.companionId }.toMutableList(), dir, 2, 1.05f)
-                "Leapfrog! $names are vaulting across the taskbar!"
+                "Leapfrog! My turn next."
             }
         }
         if (maySpeakAutomatically(cascade, leader)) {

@@ -257,7 +257,7 @@ class OverlayTalkBarComponent {
 
         <div class="ag-attachment-row ${hasAttachment ? 'is-visible' : ''}" id="talkAttachmentRow">
           <div class="ag-attachment-chip" id="talkVisionChip">
-            ${_talkIcon('fileText', 12, '', 2.0)}
+            ${_talkIcon('paperclip', 12, '', 2.0)}
             <span class="ag-attachment-name" id="talkAttachmentName">${_escapeAttr(attachmentLabel)}</span>
             <button class="ag-attachment-remove" id="talkAttachmentRemove" type="button" title="Remove attachment" aria-label="Remove attachment">
               ${_talkIcon('close', 10, '', 2.3)}
@@ -290,7 +290,7 @@ class OverlayTalkBarComponent {
             </button>
 
             <button class="talk-send-btn ag-send-circle-btn ${isSendReady ? 'is-ready active' : ''} ${this.isBusy ? 'is-busy' : ''}" id="talkSendBtn" ${this.attachment.loading && !this.isBusy ? 'disabled' : ''} type="button" title="${this.isBusy ? 'Stop response' : 'Send message (Enter)'}" aria-label="${this.isBusy ? 'Stop response' : 'Send message'}">
-              ${this.isBusy ? _talkIcon('stopSquare', 12, '', 2.0) : _talkIcon('arrowUp', 14, '', 2.4)}
+              ${this.isBusy ? _talkIcon('stop', 12, '', 2.0) : _talkIcon('arrowUp', 14, '', 2.4)}
             </button>
           </div>
         </div>

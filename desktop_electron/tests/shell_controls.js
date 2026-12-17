@@ -11,6 +11,7 @@ function mockBridge(ipcMain) {
   const pending = new Map();
   const windows = [{ hwnd: 12, x: 120, y: 220, width: 500, height: 250, isForeground: true, zIndex: 0 }];
   let dictation = 0, cancelled = 0, settings = 0, frame = 0, queries = 0;
+  ipcMain.handle('perception-session', (event,{start}) => start ? event.sender.executeJavaScript('window.confirm()') : true);
   ipcMain.handle('start-dictation', () => { dictation++; return true; });
   ipcMain.handle('get-desktop-windows', () => ({ windows }));
   ipcMain.handle('capture-screen-thumbnail', (_, opts) => opts.surfaceScan
@@ -312,11 +313,12 @@ async function checkVisionControls({ check, byId, settle }) {
   shutter(false);
   window.confirm = () => false;
   tile('Live');
+  await settle(()=>!app._startingShare);
   check(!app.isLiveShareActive && !app.trueAiEngine.isRunning, 'decline live share');
   window.confirm = () => true;
   tile('Live');
   check(!byId('visionTileLive').dataset.shellLive, 'share waits for the first frame');
-  await settle(() => !app.trueAiEngine.isCycleBusy);
+  await settle(() => app.isLiveShareActive && !app.trueAiEngine.isCycleBusy);
   check(byId('visionTileLive').dataset.shellLive === 'sharing', 'share capture active');
   check(app.trueAiEngine.isRunning && byId('visionTileLive').ariaPressed === 'true', 'live share active');
   shutter(true);
@@ -407,12 +409,12 @@ async function checkContextActions({ check, byId, settle, fits }) {
   p.x = 90;
   p.y = p.floorY;
   choose('window_climb');
-  await settle(() => p.surfaceRoute);
+  await settle(function climbing() { return p.surfaceRoute; });
   check(p.surfaceRoute.useEdge, 'window climb catches a visible side');
   choose('window_release');
   check(!p.surfaceRoute, 'hop down interrupts the visit');
   choose('window_perch');
-  await settle(() => p.surfaceRoute);
+  await settle(function perching() { return p.surfaceRoute; });
   check(!p.surfaceRoute.useEdge, 'dangle goes directly to the ledge');
   p.startDrag(330, 220);
   p.dragTo(330, 220);
@@ -429,7 +431,7 @@ async function checkContextActions({ check, byId, settle, fits }) {
   check(!p.surfaceRoute && !p.desktopWindows.length, 'shutter releases the ledge and clears geometry');
   app.handleOverlayMessage({ type: 'privacy-shield-updated', paused: false });
   choose('vision');
-  await settle(() => p.surfaceRoute);
+  await settle(function scanning() { return p.surfaceRoute; });
   p.stopSurfaceVisit();
   const peer = manager.deployCompanion('lucy_24fps_shimeji', {x: 520, y: 200, dropFromTop: false, skipGreeting: true});
   peer.physics.stop();

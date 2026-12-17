@@ -16,6 +16,23 @@ internal class ScreenExplorer(private val engine: Long) {
     private val turns = mutableMapOf<Int, Int>()
     private var nextPoll = 0L
     private var nextLaunch = 0L
+    var performing = false
+    private var policy: BodyPolicy? = null
+    private var initialized = false
+    var hint: Triple<Int, String, Long>? = null
+    private var socialAfter = 0L
+
+    private fun step(id: Int, action: String, duration: Double) =
+        NativeEngine.executeRpcMap(engine, "ui.companion_control", mapOf(
+            "companion_id" to id, "command" to "body_step", "action" to action, "duration_secs" to duration
+        )).bool("ok")
+
+    private var climbId: Int? = null
+
+    fun inviteClimb(id: Int, now: Long) {
+        climbId = id
+        nextVisit[id] = now + 1850
+    }
     private val origin = IntArray(2)
 
     private fun route(id: Int, refresh: Boolean, points: List<Map<String, Any>>) =
@@ -27,6 +44,7 @@ internal class ScreenExplorer(private val engine: Long) {
     fun stop() {
         for (id in trips.keys) route(id, true, emptyList())
         trips.clear()
+        climbId = null
     }
 
     fun update(view: ShellOverlayView, now: Long, reduced: Boolean) {
@@ -39,21 +57,44 @@ internal class ScreenExplorer(private val engine: Long) {
             return
         }
         val current = view.currentSnapshots()
+        val typing = android.os.Build.VERSION.SDK_INT >= 30 &&
+            view.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
         nextVisit.keys.removeAll { id -> current.none { it.companionId == id } }
         turns.keys.retainAll(nextVisit.keys)
         trips.keys.retainAll(nextVisit.keys)
+        if (climbId !in nextVisit.keys) climbId = null
         view.getLocationOnScreen(origin)
-        val visible = ScreenLedges.visible().map { it.offset(-origin[0], -origin[1]) }
+        val prefs = FirstWeek.preferences(view.context)
+        if (!initialized) {
+            initialized = true
+            if (prefs.getBoolean("physical_engine", true)) policy = BodyPolicy.load(view.context)
+        }
+        val body = policy
+        body?.prune(current.map { it.companionId }.toSet())
+        val explore = prefs.getString("exploration", "Balanced")
+        val social = prefs.getString("encounters", "Natural")
+        val visible = ScreenLedges.visible().filter { explore != "Edges" }.map { it.offset(-origin[0], -origin[1]) }
         for ((index, snap) in current.withIndex()) {
             val id = snap.companionId
             val meta = view.companionMetaFor(id) ?: continue
             val visit = nextVisit.getOrPut(id) { now + 3500L + index * 3700L }
             val half = view.shellFrame(snap).half
+            val shell = meta.str("shell_id")
+            val actor = body?.actor(id, shell)
+            val quiet = typing || meta.bool("quiet") || meta.str("movement") in listOf("Idle", "Zen")
             val trip = trips[id]
+            if (trip != null && meta.bool("chat_open") && trip.w == w && trip.h > h) continue
+            if (performing || quiet || FirstWeek.busy(meta) || snap.isDragging || meta.bool("is_pinned") || meta.bool("is_snoozed")) {
+                actor?.pending = emptyList()
+                if (trip != null && (quiet || snap.isDragging || meta.bool("is_pinned") || meta.bool("is_snoozed"))) {
+                    route(id, true, emptyList())
+                    trips.remove(id)
+                }
+                continue
+            }
             if (trip != null) {
                 // The keyboard temporarily shortens the overlay. The engine pauses the
                 // route while the tray owns input, so keep the original coordinates.
-                if (meta.bool("chat_open") && trip.w == w && trip.h > h) continue
                 val refreshed = if (trip.w != w || trip.h != h || abs(trip.half - half) > 1f) emptyList()
                     else trip.edges.mapNotNull { target ->
                         if (target.id.startsWith("border:")) target
@@ -66,16 +107,65 @@ internal class ScreenExplorer(private val engine: Long) {
                 }
                 continue
             }
-            if (now < maxOf(visit, nextLaunch) || !snap.isGrounded || snap.isDragging || snap.isClimbing ||
+            if (performing || now < maxOf(visit, nextLaunch) || !snap.isGrounded || snap.isDragging || snap.isClimbing ||
                 meta.bool("is_snoozed") || meta.bool("is_pinned") || meta.bool("button_tray_open") ||
                 meta.bool("message_modal_open") || meta.bool("chat_open") || meta.str("surface_id").isNotEmpty() ||
                 minOf(w,h) < half * 5) continue
+            if (body != null && actor != null && id != climbId) {
+                if (now < actor.next) continue
+                val clips = view.spriteRenderer.repertoire(shell)
+                if (clips.isNotEmpty()) {
+                    val profile = when (meta.str("movement")) {
+                        "Active", "Emotional" -> "active"
+                        "Chill" -> "chill"
+                        else -> "balanced"
+                    }
+                    val peer = current.firstOrNull { other ->
+                        other.companionId != id && now >= socialAfter && social != "Off" &&
+                            other.isGrounded && !other.isDragging && abs(other.x - snap.x) < half * 6 && abs(other.y - snap.y) < half &&
+                            view.companionMetaFor(other.companionId)?.let { FirstWeek.available(it) &&
+                                it.str("movement") !in listOf("Idle", "Zen") } == true
+                    }
+                    val choice = if (actor.pending.isEmpty()) body.choose(actor, clips, profile, now,
+                        trips.isEmpty(), peer != null, hint?.takeIf { it.first == id && it.third > now }?.second
+                            ?: if (explore == "Adventurous") "perch" else null) else null
+                    if (choice != null) {
+                        actor.ready[choice.family] = now + choice.cooldown
+                        actor.recent = (listOf(choice.sequence) + actor.recent).take(3)
+                        if (choice.family == "social" && peer != null) {
+                            val other = peer.companionId
+                            val partnerShell = view.companionMetaFor(other)?.str("shell_id").orEmpty()
+                            val partner = body.actor(other, partnerShell)
+                            val response = listOf("wave", "cheer", "sit").firstOrNull {
+                                it in view.spriteRenderer.repertoire(partnerShell)
+                            }
+                            if (response == null || partner.next > now || !step(other, response, 3.0)) continue
+                            partner.next = now + 3200
+                            partner.pending = emptyList()
+                            socialAfter = now + if (social == "Frequent") 25000 else 55000
+                        }
+                        if (choice.family != "perch") actor.pending = choice.sequence
+                    }
+                    val action = actor.pending.firstOrNull()
+                    if (action != null) {
+                        val duration = when (action) {
+                            "jump", "yawn", "wake_stretch", "wave", "cheer" -> 2.0
+                            else -> choice?.duration ?: 4.0
+                        }
+                        actor.pending = if (step(id, action, duration)) actor.pending.drop(1) else emptyList()
+                        actor.next = now + (duration * 1000).toLong() + 100
+                        continue
+                    }
+                    if (choice == null) continue
+                }
+            }
             val turn = turns[id] ?: index
             val frame = view.shellFrame(snap)
             val ledges = visible.filter { usable(it, w, h, half) }.sortedByDescending { it.top }
-            val targets = plan(ledges, frame.x, w, h, half, turn)
+            val targets = plan(if (id == climbId) emptyList() else ledges, frame.x, w, h, half, turn)
             nextVisit[id] = now + 1500L
             if (route(id, false, points(snap, targets, w, h, half))) {
+                if (climbId == id) climbId = null
                 trips[id] = Trip(w, h, half, targets)
                 turns[id] = turn + 1
                 nextLaunch = now + 4600L

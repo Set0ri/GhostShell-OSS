@@ -97,6 +97,8 @@ class Milestone4AdversarialOverlayStressTest {
             NativeEngine.executeRpcMap(h, "engine.spawn_companion", mapOf("shell_id" to "cyber_ta", "x" to 300, "y" to 400))
             NativeEngine.executeRpcMap(h, "engine.spawn_companion", mapOf("shell_id" to "aria", "x" to 500, "y" to 400))
             stage!!.syncFromEngine()
+            // Touch windows are reconciled on frame ticks. Drive the tick in this paused looper.
+            service.syncTouchHandlePosition(stage.currentSnapshots(), service.resources.displayMetrics.density)
             service.refreshWorldHud()
 
             val handles = service.companionTouchHandles

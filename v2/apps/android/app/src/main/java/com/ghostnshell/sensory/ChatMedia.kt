@@ -66,19 +66,35 @@ internal fun encodeChatJpeg(bitmap: Bitmap): String {
 internal object ScreenShare {
     var owner by mutableStateOf<AndroidSensoryController?>(null)
         private set
+    class Approval(val provider: String) {
+        var next = 0L
+        var nextLine = 0L
+        var lastLine = ""
+        var busy = false
+        var frameNumber = -1L
+    }
+    var approval by mutableStateOf<Approval?>(null)
+        private set
+    var number = 0L
+        private set
+    fun approve(provider: String?) {
+        approval = if (owner == null || provider.isNullOrBlank()) null else Approval(provider)
+    }
     @Volatile var frame: String? = null
         private set
     fun start(controller: AndroidSensoryController) {
         if (controller !== owner) owner?.stopLiveScreenShare()
+        approval = null
         frame = null
         ScreenLedges.clearShare()
         owner = controller
     }
     fun update(controller: AndroidSensoryController, jpeg: String) {
-        if (controller === owner) frame = jpeg
+        if (controller === owner) { frame = jpeg; number++ }
     }
     fun stop(controller: AndroidSensoryController) {
         if (controller === owner) {
+            approval = null
             frame = null
             ScreenLedges.clearShare()
             owner = null

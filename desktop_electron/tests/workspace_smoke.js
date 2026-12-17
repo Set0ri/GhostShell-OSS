@@ -9,8 +9,7 @@ const fs = require('node:fs');
 const { checkIconMotion, checkIconEntrances, checkIconBehaviors, checkDockMotion, checkDockMotionStopped } = require('./icon_motion');
 const desktop = path.resolve(__dirname, '..');
 const assets = fs.readdirSync(path.join(desktop, '../assets/characters'));
-const imported = path.join(desktop, '../packs/local_imported');
-const packs = fs.existsSync(imported) ? fs.readdirSync(imported) : [];
+const packs = fs.readdirSync(path.join(desktop, '../packs/local_imported'));
 const { readPackClips, readPackMotion, readPackManifest } = require('../pack_clips.js');
 const installedRoot = path.join(desktop, '../packs/installed');
 const installed = fs.existsSync(installedRoot)
@@ -32,6 +31,10 @@ for (const slug of ['nightlight_pastoral_hd', 'milk_pastoral_hd']) {
 }
 const id = 'ghostshell_shimeji';
 const replies = {
+  'browse-shelldex': {offline:true, packs:[
+    {name:'Daybreak', slug:'automata_blade', installed:false, localPreview:true, author:'Local example', sizeBytes:1500000},
+    {name:'Nightfall', slug:'rubber_pirate', localPreview:true, installed:true, sizeBytes:1200000}
+  ]},
   'get-available-characters': [...assets, ...packs, ...installed],
   'list-shell-modules': {
     availableDirs: [...assets, ...packs, ...installed], localImportedPackDirs: packs,
@@ -42,6 +45,8 @@ const replies = {
   'deploy-shell': { ok: true },
   'recall-shell': { ok: true },
   'get-settings': { tutorial_intro_seen: true, active_shell_id: id, auto_item_spawns_enabled: false },
+  'physical-policy': require('../../shared/behavior/policy.json'),
+  'component-surfaces': null,
   'window-is-maximized': false,
   'window-get-bounds': { x: 0, y: 0, width: 1180, height: 780 },
   'get-display-topology': {},
@@ -49,6 +54,10 @@ const replies = {
   'save-settings': { ok: true }
 };
 const swarmRequests = [];
+const evolutionRequests = [];
+ipcMain.on('shell-evolution', (_, request) => {
+  if (request.action === 'start') evolutionRequests.push(request.id);
+});
 const appearanceWrites = [];
 for (const channel of Object.keys(replies)) ipcMain.handle(channel, (_, arg) => {
   if (channel === 'deploy-shell' || channel === 'recall-shell') swarmRequests.push([channel, arg]);
@@ -69,12 +78,39 @@ ipcMain.on('broadcast-to-overlay', (_, request) => {
   if (request.type === 'spawn-item') dropRequests++;
 });
 
+function checkCollectionSizes({ check, byId, checkWidth, checkStage }) {
+  const hub = window.ghostShellApp;
+  const original = hub.currentShellId;
+  const group = byId('collectionPreviewSize');
+  const small = group.querySelector('[data-size="compact"]');
+  const large = group.querySelector('[data-size="large"]');
+  const grid = byId('wardrobeGrid');
+  const card = grid.querySelector('.pastel-shell-card');
+  const columns = () => getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+  const size = el => parseFloat(getComputedStyle(el).width);
+  const sprite = card.querySelector('.card-static-img');
+  const compact = size(sprite), count = columns();
+  check(small.getAttribute('aria-pressed') === 'true' && compact === 68, 'original collection is the default');
+  large.click();
+  check(large.getAttribute('aria-pressed') === 'true' && small.getAttribute('aria-pressed') === 'false',
+    'large preview button shows selection');
+  check(columns() < count && size(sprite) > compact * 2, 'large view enlarges the artwork and reduces columns');
+  check(size(card.querySelector('.card-hover-idle-img')) === size(sprite), 'hover and rest previews match');
+  const canvas = grid.querySelector('.card-static-canvas');
+  if (canvas) check(size(canvas) === size(sprite), 'frozen GIFs enlarge with the rest of the collection');
+  check(grid.querySelector('.pastel-shell-card') === card && hub.currentShellId === original, 'resize in place');
+  checkWidth('wardrobeGrid', 'large collection');
+  checkStage();
+  small.click();
+  check(columns() === count && size(sprite) === compact, 'compact previews restored');
+}
+
 async function checkHub({ check, byId, settle, checkStage }) {
   const hub = window.ghostShellApp;
   await settle(() => byId('stageIsland') && byId('workspaceShell')?.textContent);
   await byId('stageIsland').decode();
   checkStage();
-  const pinned = ShellRoster.featuredIds.filter(id => hub.companions.some(s => s.id === id && window.isCompanionAssetAvailable(s)));
+  const pinned = ShellRoster.featuredIds.filter(id => hub.companions.some(s => s.id === id));
   const number = id => '#' + String(pinned.indexOf(id) + 1).padStart(3, '0');
   check(byId('stageDexNumber').textContent === number('ghostshell_shimeji'), 'initial catalog number');
   check(byId('stageMascot').dataset.casing === 'adaptive', 'initial casing');
@@ -83,22 +119,28 @@ async function checkHub({ check, byId, settle, checkStage }) {
     check(!byId(id).firstElementChild, id + ' waits for first use');
   }
 
-  document.querySelector('#categoryChips [data-cat=Starters]').click();
   const starters = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')].map(el => el.dataset.shellId);
   check(starters.slice(0, pinned.length).join() === pinned.join(), 'installed featured shells lead Starters');
   document.querySelector('#categoryChips [data-cat=All]').click();
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
   const files = gallery.map(el => hub.companions.find(c => c.id === el.dataset.shellId));
-  const featured = ShellRoster.featuredIds.filter(id => files.some(s => s.id === id));
-  check(files.slice(0, featured.length).map(s => s.id).join() === featured.join(), 'featured shells lead All');
-  check(files.every((s, i) => !i || (ShellRoster.featuredFirst(files[i - 1], s) ||
-    ShellLibrary.compare(files[i - 1], s)) <= 0), 'full gallery in featured then review order');
+  check(files.slice(0, pinned.length).map(s => s.id).join() === pinned.join(), 'featured shells lead All');
+  // A family's active style can have a lower review rank than its first edition.
+  const editions = hub.wardrobe.getFilteredCompanions();
+  const familyOrder = [...new Set(editions.map(s => ShellVariants.key(s.id)))];
+  check(editions.every((s, i) => !i || (ShellRoster.featuredFirst(editions[i - 1], s) ||
+    ShellLibrary.compare(editions[i - 1], s)) <= 0), 'editions in featured then review order');
+  check(files.map(s => ShellVariants.key(s.id)).join() === familyOrder.join(),
+    'gallery follows the first ranked edition in every family');
   files.sort(ShellLibrary.compare);
-  check(files[0].id === (files.some(f => f.id === 'crimson_ace_shimeji') ? 'crimson_ace_shimeji' : 'antigravity_witch_24fps_shimeji'), 'the first available shell matches the quality ranking');
-  if (['yor_plugsuit_hd', 'yor_plugsuit', 'lucy_netrunner_hd'].every(id => files.some(s => s.id === id + '_shimeji'))) {
-    check(files[7].id === 'yor_plugsuit_hd_shimeji' && files[10].id === 'yor_plugsuit_shimeji' &&
-      files[11].id === 'lucy_netrunner_hd_shimeji', 'both Yor variants and Lucy keep their review positions');
+  check(files[0].id === 'crimson_ace_shimeji', 'the first available shell matches the quality ranking');
+  check(!files.some(shell => ShellRoster.isArchived(shell.id)), 'archived editions stay out of the wardrobe');
+  if (['yor_plugsuit_hd', 'yor_thorn_dress_hd', 'lucy_netrunner_hd'].every(id => files.some(s => s.id === id + '_shimeji'))) {
+    check(files[7].id === 'yor_plugsuit_hd_shimeji' && files[10].id === 'lucy_netrunner_hd_shimeji',
+      'the HD Plugsuit and Lucy keep their relative review order');
+    check(findCompanion('Yor')?.id === 'yor_thorn_dress_hd_shimeji' &&
+      findCompanion('Yor Plugsuit')?.id === 'yor_plugsuit_hd_shimeji', 'Yor searches identify both HD outfits');
   }
   const info = card.closest('.pastel-shell-card').querySelector('.card-info-btn');
   const original = hub.currentShellId;
@@ -341,6 +383,19 @@ async function checkSettings({ check, byId, input, checkWidth }) {
   check([...document.querySelectorAll('.panel-disclosure summary')].every(summary =>
     summary.querySelector('[data-shell-icon="chevronRight"]')), 'settings disclosures use animated chevrons');
   check(slider.offsetWidth && !byId('temperatureSlider').offsetWidth, 'starts on General');
+  const preview = byId('settingsScalePreviewStage');
+  const sprite = byId('settingsScalePreviewImg');
+  const initialScene = preview.dataset.scene;
+  check(['coast','roofs'].includes(initialScene), 'size preview starts with scenery');
+  for (const scene of ['grid', 'coast', 'roofs', initialScene]) {
+    const button = preview.querySelector('[data-size-scene="' + scene + '"]');
+    button.click();
+    check(preview.dataset.scene === scene && button.getAttribute('aria-pressed') === 'true' &&
+      hub.settings.settings.size_preview_scene === scene, 'stage background selection follows the preview');
+    const bg = getComputedStyle(preview).backgroundImage;
+    check(bg.includes(scene === 'grid' ? 'radial-gradient' : scene + '.webp'), 'preview paints ' + scene);
+    check(byId('settingsScalePreviewImg') === sprite, 'changing scenery keeps the shell animation running');
+  }
   const sensing = byId('chkWindowSensing');
   const automatic = byId('chkAutoWindowVisits');
   check(sensing.checked && automatic.checked, 'spatial motion defaults are on');
@@ -493,6 +548,9 @@ async function checkLabs({ check, byId, input, checkWidth, settle }) {
   const actor = byId('labsQaActor');
   const original = byId('labsQaBaseSpriteImg');
   const simulation = labs.qaEngine;
+  const idle = document.querySelector('[data-qa-behavior-id="Stand"]');
+  check(idle.offsetWidth && idle.getAttribute('aria-pressed') === 'true' &&
+    simulation.state === 'idle' && byId('labsQaSelectedLabel').textContent === 'Idle', 'Labs opens on Idle');
   const view = name => document.querySelector('[data-qa-view="' + name + '"]').click();
   const scene = name => document.querySelector('[data-qa-scene="' + name + '"]').click();
   check(!original.offsetWidth && arena.clientWidth === stage.clientWidth, 'Live uses the entire stage');
@@ -653,6 +711,9 @@ async function checkLabAccess({ check, byId, settle }) {
 async function checkStillWorlds({ check }) {
   // The starter and Evolving editions intentionally revisit their hatch environments.
   const shared = {
+    chopper_shimeji: 'candy_reindeer',
+    chopper_lit_hd_v2_shimeji: 'candy_reindeer',
+    nezuko_snow_blossom_3x_shimeji: 'candy_reindeer',
     yor_thorn_dress_hd_shimeji: 'midnight_rose',
     lucy_netrunner_hd_shimeji: 'lunar',
     zero_two_mesh_hd_v2_shimeji: 'orbi_pink',
@@ -696,6 +757,20 @@ async function checkStillWorlds({ check }) {
   }
 }
 
+async function checkCommunityPacks({ check, byId, input, settle }) {
+  await settle(() => window.ghostShellApp?.shelldex);
+  window.ghostShellApp.switchTab('tab-shelldex');
+  byId('browseShellDex').click();
+  const browser = document.querySelector('.dex-packs');
+  await settle(() => browser.querySelectorAll('li').length === 2 && !browser.querySelector('[data-refresh]').disabled);
+  check(browser.open && browser.textContent.includes('saved catalog') &&
+    browser.querySelector('li:last-child button').disabled, 'saved catalog protects installed editions');
+  input(browser.querySelector('input'), 'example');
+  check(browser.querySelectorAll('li').length === 1 && browser.querySelector('li').textContent.includes('1.5 MB'),
+    'community search finds the creator and shows the download size');
+  browser.close();
+}
+
 async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   const hub = window.ghostShellApp;
   hub.switchTab('tab-shelldex');
@@ -709,9 +784,9 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   check(prints.slice(0, pinned.length).map(card => card.dataset.dexShell).join() === pinned.join(),
     'the featured shells lead the Dex');
   const ranked = prints.filter(card => !pinned.includes(card.dataset.dexShell));
-  const qualityOrder = hub.companions.filter(s => window.isCompanionAssetAvailable(s) && !pinned.includes(s.id)).sort(ShellLibrary.compare);
-  check(ranked.slice(0, 2).every((card, i) => card.dataset.dexShell === qualityOrder[i].id),
-    'the two highest rated shells follow the featured shells');
+  check(['crimson_ace_shimeji','emerald_empress_shimeji'].every((id, i) =>
+    ShellVariants.key(ranked[i].dataset.dexShell) === ShellVariants.key(id)),
+    'the two highest rated families follow the featured shells');
   const evolving = prints.filter(card => card.querySelector('.growth-front'));
   if (evolving.length) {
     document.querySelector('[data-dex-cat=Evolving]').click();
@@ -720,6 +795,25 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     byId('btnDexFlip').click();
     check(byId('dexLineage').querySelectorAll('canvas').length === 5 &&
       byId('dexLineage').textContent.includes('Next evolution at Lv 4'), 'new shells show the five ages and next evolution');
+    const locked = () => [...byId('dexLineage').querySelectorAll('[data-age-state="future"] canvas')];
+    check(locked().length === 4 && locked().every(el => getComputedStyle(el).filter.includes('blur')),
+      'future forms are obscured');
+    const id = evolving[0].dataset.dexShell;
+    hub.handleOverlayMessage({ type: 'shell-growth', feedback: true,
+      grant: { id, entry: { xp: 44, form: 'baby' }, gain: 5, levelUp: true, ready: true } });
+    const accept = byId('dexLineage').querySelector('[data-evolve]');
+    check(accept?.dataset.evolve === id && locked().length === 4 && !document.querySelector('.growth-reveal'),
+      'reaching a milestone waits for the player');
+    accept.click();
+    hub.handleOverlayMessage({ type: 'shell-growth', feedback: true,
+      grant: { id, entry: { xp: 44, form: 'adolescent' }, gain: 0, evolved: true, token: 1 } });
+    const reveal = document.querySelector('dialog.growth-reveal[open]');
+    check(reveal?.querySelector('canvas') && reveal.querySelector('#btnHatchSound') &&
+      reveal.querySelector('.growth-charge').textContent.includes('Level 4'), 'evolution uses the hatch scene');
+    reveal.querySelector('.growth-skip').click();
+    check(!reveal.isConnected && !byId('dexReverse').inert && byId('dexDetailRank').textContent === 'Rare' &&
+      locked().length === 3 && byId('dexLineage').textContent.includes('Next evolution at Lv 9'),
+      'skipping preserves the open card and reveals exactly one new form');
     byId('btnDexClose').click();
     await settle(() => !byId('dexDetailHabitat').childElementCount);
     document.querySelector('[data-dex-cat=All]').click();
@@ -794,30 +888,34 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   first.focus();
   first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   check(document.activeElement === second && second.dataset.dexShell === dex.selectedShellId, 'keyboard selection');
-  // Move rapidly across three cards, ending on Moon Garden regardless of score order.
+  // Lucy uses the lunar scene. With no optional packs, test Whale Crossing.
   const ordered = Array.from(grid.querySelectorAll('[data-dex-shell]'));
-  const moon = ordered.findIndex(card => card.dataset.dexShell === 'vesper_shimeji');
-  check(moon >= 0, 'Moon Garden is in the collection');
-  ordered[(moon + ordered.length - 2) % ordered.length].click();
+  check(!ordered.some(card => ShellRoster.isArchived(card.dataset.dexShell)), 'archived editions stay out of the collection');
+  const lunar = ordered.some(card => card.dataset.dexShell === 'lucy_netrunner_hd_shimeji');
+  const target = ordered.findIndex(card => card.dataset.dexShell === (lunar ? 'lucy_netrunner_hd_shimeji' : 'antigravity_shimeji'));
+  check(target >= 0, 'a layered scene is available');
+  ordered[(target + ordered.length - 2) % ordered.length].click();
   byId('btnDexNext').click();
   byId('btnDexNext').click();
-  await settle(() => habitat.querySelector('[data-plane="wisteria"]'));
+  await settle(() => habitat.querySelector(lunar ? '[data-plane="wisteria"]' : '[data-plane="mist"]'));
   // Check the projected motion itself. The background recedes to the left,
   // while the foreground follows the pointer without changing paint order.
   point(.86, .5);
   await settle(() => tilt() > .6);
   const shift = selector => new DOMMatrix(getComputedStyle(habitat.querySelector(selector)).transform).m41;
-  const positions = ['[data-plane="sky"]', '[data-plane="moon"]', '.dex-land', '[data-plane="colonnade"]',
-    '.dex-card-sprite-box', '[data-plane="wisteria"]'].map(shift);
+  const positions = (lunar ? ['[data-plane="sky"]', '[data-plane="moon"]', '.dex-land', '[data-plane="colonnade"]',
+    '.dex-card-sprite-box', '[data-plane="wisteria"]'] :
+    ['[data-plane="sky"]', '[data-plane="whale"]', '.dex-land', '.dex-card-sprite-box', '[data-plane="mist"]']).map(shift);
   check(positions[1] < 0 && positions[2] > 0 &&
     positions.every((value, i) => !i || value > positions[i - 1]) &&
-    getComputedStyle(habitat.querySelector('.dex-land')).backgroundImage.includes('lunar-plinth.webp') &&
-    !habitat.querySelector('[data-plane="whale"]'), 'Moon Garden preserves six levels of parallax without stale artwork');
+    getComputedStyle(habitat.querySelector('.dex-land')).backgroundImage.includes(lunar ? 'lunar-plinth.webp' : 'islands/tide.webp') &&
+    !habitat.querySelector(lunar ? '[data-plane="whale"]' : '[data-plane="wisteria"]'), 'parallax levels preserve order without stale artwork');
   check(getComputedStyle(habitat.querySelector('.dex-sky')).display === 'none',
     'diorama removes the duplicate painting');
   byId('btnDexClose').click();
   await settle(() => !habitat.childElementCount);
-  input(search, 'Orbi');
+  // Orbi's colors now share a single card. Search across distinct families.
+  input(search, 'Ghost');
   const results = grid.querySelectorAll('[data-dex-shell]:not([hidden])');
   results[0].click();
   check(dialog.open && !byId('btnDexNext').hidden, 'multiple results enable navigation');
@@ -831,7 +929,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   byId('btnDexNext').click();
   byId('btnDexClose').click();
   await settle(() => document.activeElement === results[1]);
-  check(first.isConnected && search.value === 'Orbi', 'return to the last viewed shell without rebuilding the shelf');
+  check(first.isConnected && search.value === 'Ghost', 'return to the last viewed shell without rebuilding the shelf');
   input(search, '');
   byId('btnShelldexNewEgg').click();
   check(byId('shelldexEggPopover'), 'egg picker opens');
@@ -973,6 +1071,41 @@ async function checkReducedMotion({ check, byId }) {
   hub.shelldex.setViewMode('island');
   hub.shelldex.setZoom(1.4);
   check(hub.shelldex.cam.zoom === 1.4 && hub.shelldex._rafId === null, 'direct zoom without ambient loop');
+}
+
+async function checkEvolutionOverlay({ check, settle }) {
+  const app = window.ghostShellOverlay;
+  await settle(() => app.companionManager.companions.size);
+  const actor = [...app.companionManager.companions.values()][0];
+  const id = actor.id;
+  const p = actor.physics;
+  app.closeAllChromeToIdle();
+  actor.acknowledgeUnread();
+  actor.hideHoverCard();
+  p.x = 220;
+  p.y = p.floorY;
+  p.setState('idle');
+  const grant = { id, entry: { xp: 44, form: 'baby' }, gain: 5, levelUp: true, ready: true };
+  app.handleDashboardMessage({type:'shell-growth', grant});
+  const button = () => actor.hoverCard.querySelector('.growth-evolve');
+  const clickable = () => {
+    const rect = button().getBoundingClientRect();
+    return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('.growth-evolve');
+  };
+  await settle(() => clickable() === button());
+  check(!actor.isHoverCardVisible(), 'the ready star is clickable without opening the hover pill');
+  actor.showHoverCard();
+  await settle(() => button().querySelector('.growth-track').offsetWidth > 0);
+  check(button().querySelector('i').style.width === '100%', 'a ready meter stays full');
+  button().click();
+  const start = [p.x, p.y, p.state];
+  app.handleDashboardMessage({type:'shell-growth', grant:{id, token:9, evolved:true, entry:{xp:44,form:'adolescent'}}});
+  check(!p.isRunning && actor.mascotEl.inert, 'only the evolving shell pauses');
+  app.handleDashboardMessage({type:'shell-evolution-ended',id,token:8});
+  check(!p.isRunning, 'a stale dismissal cannot end a different reveal');
+  app.handleDashboardMessage({type:'shell-evolution-ended',id,token:9});
+  check(p.isRunning && !actor.mascotEl.inert && !button() && start.join() === [p.x,p.y,p.state].join(),
+    'same actor, coordinates and action return with no ready star');
 }
 
 async function checkOverlay({ check, byId, settle }) {
@@ -1222,10 +1355,55 @@ async function main() {
 
   await load('index.html');
   await motion('no-preference');
+  if (process.argv.includes('--packs-only')) return run(checkCommunityPacks);
+  if(process.argv.includes('--body-only')){
+    await run(async function movementSettings({check,settle}){
+      await settle(()=>window.ghostShellApp?.settings);
+      const hub=window.ghostShellApp;
+      hub.switchTab('tab-settings');
+      await settle(()=>document.querySelector('[data-body]'));
+      for(const [key,val] of [['physical_behavior','active'],['social_encounters','off'],
+          ['window_exploration','edges'],['visual_comments','proactive']]){
+        const control=document.querySelector('[data-body="'+key+'"][value="'+val+'"]');
+        control.click();
+        check(control.getAttribute('aria-pressed')==='true' && hub.settings.settings[key]===val,key);
+      }
+      check(!document.getElementById('chkWindowPlay').checked,'Window movement must start disabled');
+    });
+    await load('overlay.html');
+    await run(async function bodyHeartbeat({check,settle}){
+      await settle(()=>window.ghostShellOverlay?.physicalDirector && window.ghostShellOverlay?.actionDock);
+      const overlay=window.ghostShellOverlay;
+      const body=overlay.physicalDirector;
+      const actor=overlay.companionManager.deployCompanion('ghostshell_shimeji',
+        {x:370,y:405,dropFromTop:false,skipGreeting:true});
+      const p=actor.physics;
+      overlay.heartbeatClock.stop();
+      p.stop(); p.isDeploymentDrop=false;p.triggerAction('Stand');p.y=p.floorY;
+      check(typeof p.physicalDecision==='function','deployed shell has planner');
+      overlay.applyPhysicsSettings({physical_behavior:'active'});
+      overlay.handleCadenceChange('Mute');
+      check(p.cadenceMode!=='Mute','speech and movement are independent');
+      body.rng=()=>.99;
+      body.now=30;
+      overlay.companionManager.setDesktopWindows([{hwnd:71,x:100,y:220,width:750,height:420,isForeground:true}]);
+      p.behaviorCountdown=0;
+      const phases=new Set();
+      for(let tick=0;tick<360;tick++){
+        body.tick(1/24);p.tick(1/24);
+        phases.add(p.surfaceRoute?.phase);
+      }
+      check(phases.has('perch'),'window visit '+JSON.stringify(body.snapshot(actor)));
+      overlay.applyPhysicsSettings({physical_behavior:'still'});
+      check(!p.surfaceRoute,'still stops automatic route');
+    });
+    return;
+  }
   await run(checkIconMotion);
   await run(checkIconEntrances);
   await run(checkIconBehaviors);
   await run(checkHub);
+  await run(checkCollectionSizes);
   win.setContentSize(800, 520);
   appearanceWrites.length = 0;
   await run(checkThemePicker);
@@ -1239,6 +1417,7 @@ async function main() {
   }
   await run(checkQuickTour);
   await run(checkCompact);
+  await run(checkCollectionSizes);
   swarmRequests.length = 0;
   await run(checkSwarmStage);
   const [first, second, recallFirst, recallSecond] = swarmRequests;
@@ -1267,13 +1446,23 @@ async function main() {
   if (permissionRequests.join() !== 'DENIED,SESSION_ONLY') throw new Error('Unexpected permission requests');
   if (dropRequests !== 1) throw new Error('Each click should drop exactly one item');
   await run(checkStillWorlds);
+  await run(checkCommunityPacks);
   await run(checkShelldex);
+  const evolvingShell = extra.find(s => s.slug === 'milk_pastoral_hd' || s.slug === 'nightlight_pastoral_hd');
+  if (evolvingShell && evolutionRequests.length !== 1) throw Error('Lineage did not request one evolution');
   await motion('reduce');
   await run(checkReducedMotion);
   await run(checkQuickTour);
   await run(checkIconMotion);
   await run(checkIconEntrances);
   await run(checkDashboardChat);
+  if (evolvingShell) {
+    replies['get-deployed-shells'] = [evolvingShell.id];
+    await load('overlay.html');
+    await motion('no-preference');
+    await run(checkEvolutionOverlay);
+    if (evolutionRequests.length !== 2 || evolutionRequests[1] !== evolvingShell.id) throw Error('Wrong overlay evolution');
+  }
   replies['get-deployed-shells'] = [id];
   await load('overlay.html');
   await motion('no-preference');
@@ -1286,11 +1475,7 @@ async function main() {
   await motion('reduce');
   await run(checkReply);
   await load('overlay.html');
-  const pairPacks = ['crimson_ace', 'masked_tactician', 'emerald_empress', 'plugsuit_pilot_zero',
-    'scarlet_duelist', 'serpent_heiress'];
-  const missing = pairPacks.filter(slug => !packs.includes(slug) && !installed.includes(slug));
-  if (missing.length) console.log('SKIP checkPairMenu - optional packs missing:', missing.join(', '));
-  else await run(checkPairMenu);
+  await run(checkPairMenu);
   replies['get-deployed-shells'] = [];
   await load('overlay.html');
   await run(checkShellControls);

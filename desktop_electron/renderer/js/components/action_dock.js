@@ -334,9 +334,9 @@ class ActionDockWingComponent {
               ${_filledTrayIcon('center', 17)}
               <span class="sr-only">Center</span>
             </button>
-            <button class="dock-quick-card wing-matrix-btn dock-dismiss-btn is-danger" id="dockBtnDismiss" type="button" data-ctrl-act="dismiss" data-action="dismiss" data-tip="Dismiss" aria-label="Dismiss Shell">
-              ${_filledTrayIcon('dismiss', 17)}
-              <span class="sr-only">Dismiss</span>
+            <button class="dock-quick-card wing-matrix-btn dock-dismiss-btn is-danger" id="dockBtnDismiss" type="button" data-ctrl-act="dismiss" data-action="dismiss" data-tip="Recall" aria-label="Recall Shell">
+              ${_filledTrayIcon('recall', 17)}
+              <span class="sr-only">Recall</span>
             </button>
           </div>
         </div>

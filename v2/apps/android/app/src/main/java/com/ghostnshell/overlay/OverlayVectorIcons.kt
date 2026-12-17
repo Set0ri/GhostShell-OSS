@@ -29,6 +29,20 @@ object OverlayVectorIcons {
     val EMERALD_BADGE: Int = Color.rgb(16, 185, 129)
     val DANGER_RED: Int = Color.rgb(239, 68, 68)
 
+    private val replyPath = Path().apply {
+        moveTo(-1f, -8f)
+        quadTo(-1f, -9.5f, -2.4f, -8.4f)
+        lineTo(-10f, -2f)
+        quadTo(-11f, -1f, -10f, 0f)
+        lineTo(-2.4f, 6.4f)
+        quadTo(-1f, 7.5f, -1f, 6f)
+        lineTo(-1f, 2.1f)
+        cubicTo(4f, 2.1f, 7f, 4f, 9f, 7.5f)
+        quadTo(10.3f, 9f, 10f, 6.5f)
+        cubicTo(9.8f, -.4f, 6f, -4.3f, -1f, -4.3f)
+        close()
+    }
+
     enum class Glyph {
         LOGO,
         SPARK,
@@ -213,7 +227,7 @@ object OverlayVectorIcons {
             override fun getIntrinsicHeight(): Int = sizePx
 
             private val art = when (glyph) {
-                Glyph.CHAT -> TrayGlyph.CHAT
+                Glyph.CHAT, Glyph.NOTIF_BUBBLE -> TrayGlyph.CHAT
                 Glyph.EYE -> TrayGlyph.VISION
                 Glyph.SETTINGS -> TrayGlyph.TOOLS
                 Glyph.MIC -> TrayGlyph.MIC
@@ -230,13 +244,20 @@ object OverlayVectorIcons {
                 Glyph.PALETTE -> TrayGlyph.PALETTE
                 Glyph.TREAT -> TrayGlyph.TREAT
                 Glyph.CENTER -> TrayGlyph.CENTER
-                Glyph.POWER -> TrayGlyph.HIDE
+                Glyph.POWER -> TrayGlyph.RECALL
+                Glyph.SEND -> TrayGlyph.SEND
+                Glyph.STOP -> TrayGlyph.STOP
+                Glyph.PLAY -> TrayGlyph.PLAY
+                Glyph.GAUGE -> TrayGlyph.GAUGE
+                Glyph.PLUS -> TrayGlyph.PLUS
+                Glyph.CLOSE -> TrayGlyph.CLOSE
+                Glyph.BOLT -> TrayGlyph.BOLT
                 Glyph.AT_SIGN -> TrayGlyph.SWARM
                 else -> null
             }?.let(::TrayDrawing)
 
             private val motion by lazy(LazyThreadSafetyMode.NONE) {
-                ShellIconMotion(art?.glyph?.motionKey ?: if (glyph == Glyph.SEND) "send_right" else glyph.name.lowercase())
+                ShellIconMotion(art?.glyph?.motionKey ?: glyph.name.lowercase(), art?.glyph?.body)
             }
 
             override fun onLevelChange(level: Int): Boolean {
@@ -275,50 +296,16 @@ object OverlayVectorIcons {
                         canvas.drawLine(cx - r * 0.9f, cy + r * 0.45f, cx + r * 0.9f, cy + r * 0.45f, stroke)
                         canvas.drawCircle(cx, cy + r * 0.78f, r * 0.18f, fill)
                     }
-                    Glyph.NOTIF_BUBBLE -> {
-                        val rect = RectF(cx - r * 0.92f, cy - r * 0.82f, cx + r * 0.92f, cy + r * 0.52f)
-                        val dotY = cy - r * 0.15f
-                        val dotR = r * 0.145f
-                        val p = Path().apply {
-                            fillType = Path.FillType.EVEN_ODD
-                            addRoundRect(rect, r * 0.58f, r * 0.58f, Path.Direction.CW)
-                            moveTo(cx - r * 0.42f, cy + r * 0.44f)
-                            lineTo(cx - r * 0.76f, cy + r * 0.90f)
-                            lineTo(cx - r * 0.05f, cy + r * 0.48f)
-                            close()
-                            addCircle(cx - r * 0.44f, dotY, dotR, Path.Direction.CCW)
-                            addCircle(cx, dotY, dotR, Path.Direction.CCW)
-                            addCircle(cx + r * 0.44f, dotY, dotR, Path.Direction.CCW)
-                        }
-                        canvas.drawPath(p, fill)
-                    }
                     Glyph.REPLY_LEFT -> {
-                        // Crisp curved leftward reply arrow (↩)
-                        canvas.drawLine(cx - r * 0.72f, cy - r * 0.16f, cx + r * 0.32f, cy - r * 0.16f, stroke)
-                        canvas.drawArc(RectF(cx - r * 0.08f, cy - r * 0.16f, cx + r * 0.82f, cy + r * 0.74f), 270f, 180f, false, stroke)
-                        canvas.drawLine(cx - r * 0.32f, cy - r * 0.56f, cx - r * 0.76f, cy - r * 0.16f, stroke)
-                        canvas.drawLine(cx - r * 0.76f, cy - r * 0.16f, cx - r * 0.32f, cy + r * 0.24f, stroke)
+                        canvas.save()
+                        canvas.translate(cx, cy)
+                        canvas.scale(r / 8.4f, r / 8.4f)
+                        canvas.drawPath(replyPath, fill)
+                        canvas.restore()
                     }
                     Glyph.LOTUS -> {
                         canvas.drawOval(RectF(cx - r * 0.32f, cy - r * 0.75f, cx + r * 0.32f, cy + r * 0.55f), stroke)
                         canvas.drawLine(cx - r * 0.78f, cy + r * 0.65f, cx + r * 0.78f, cy + r * 0.65f, stroke)
-                    }
-                    Glyph.PLAY -> {
-                        val p = Path().apply {
-                            moveTo(cx - r * 0.4f, cy - r * 0.65f)
-                            lineTo(cx + r * 0.65f, cy)
-                            lineTo(cx - r * 0.4f, cy + r * 0.65f)
-                            close()
-                        }
-                        canvas.drawPath(p, fill)
-                    }
-                    Glyph.CLOSE -> {
-                        canvas.drawLine(cx - r * 0.6f, cy - r * 0.6f, cx + r * 0.6f, cy + r * 0.6f, stroke)
-                        canvas.drawLine(cx + r * 0.6f, cy - r * 0.6f, cx - r * 0.6f, cy + r * 0.6f, stroke)
-                    }
-                    Glyph.GAUGE -> {
-                        canvas.drawArc(RectF(cx - r * 0.85f, cy - r * 0.7f, cx + r * 0.85f, cy + r * 0.8f), 165f, 210f, false, stroke)
-                        canvas.drawLine(cx, cy + r * 0.15f, cx + r * 0.48f, cy - r * 0.32f, stroke)
                     }
                     Glyph.WAVE -> {
                         canvas.drawLine(cx - r * 0.7f, cy - r * 0.25f, cx - r * 0.7f, cy + r * 0.25f, stroke)
@@ -337,33 +324,9 @@ object OverlayVectorIcons {
                         }
                         canvas.drawPath(p, stroke)
                     }
-                    Glyph.SEND -> {
-                        canvas.drawLine(cx, cy + r * .93f, cx, cy - r * .92f, stroke)
-                        canvas.drawLine(cx - .8f * r, cy - .12f * r, cx, cy - r * .92f, stroke)
-                        canvas.drawLine(cx + .8f * r, cy - .12f * r, cx, cy - r * .92f, stroke)
-                    }
-                    Glyph.STOP -> {
-                        canvas.drawRoundRect(RectF(cx - r * 0.56f, cy - r * 0.56f, cx + r * 0.56f, cy + r * 0.56f), r * 0.18f, r * 0.18f, fill)
-                    }
-                    Glyph.BOLT -> {
-                        val p = Path().apply {
-                            moveTo(cx + r * 0.12f, cy - r * 0.9f)
-                            lineTo(cx - r * 0.55f, cy + r * 0.08f)
-                            lineTo(cx + r * 0.05f, cy + r * 0.08f)
-                            lineTo(cx - r * 0.15f, cy + r * 0.9f)
-                            lineTo(cx + r * 0.55f, cy - r * 0.08f)
-                            lineTo(cx - r * 0.05f, cy - r * 0.08f)
-                            close()
-                        }
-                        canvas.drawPath(p, fill)
-                    }
                     Glyph.CHEVRON_DOWN -> {
                         canvas.drawLine(cx - r * 0.62f, cy - r * 0.24f, cx, cy + r * 0.38f, stroke)
                         canvas.drawLine(cx, cy + r * 0.38f, cx + r * 0.62f, cy - r * 0.24f, stroke)
-                    }
-                    Glyph.PLUS -> {
-                        canvas.drawLine(cx, cy - r * 0.68f, cx, cy + r * 0.68f, stroke)
-                        canvas.drawLine(cx - r * 0.68f, cy, cx + r * 0.68f, cy, stroke)
                     }
                     Glyph.SLASH -> {
                         canvas.drawLine(cx + r * 0.42f, cy - r * 0.78f, cx - r * 0.42f, cy + r * 0.78f, stroke)

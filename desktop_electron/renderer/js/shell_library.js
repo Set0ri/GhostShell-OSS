@@ -66,6 +66,8 @@ const ShellLibrary = (() => {
     if (!record(shell)) return null;
     const fallback = String(physics?.currentFallbackGif || '').replace(/\.gif$/, '');
     if (physics?.isDragging) state = 'dragged';
+    else if (state === 'jump' && physics?.surfaceRoute?.phase === 'mantle' && physics.surfaceRoute.pullUpSeconds) return file(shell,'pull_up',strip);
+    else if (['climb','ledge_dangle'].includes(state) && physics?.surfaceRoute?.gesture) return file(shell, physics.surfaceRoute.gesture, strip);
     else if (state === 'ledge_dangle' && physics?.surfaceRoute?.goal?.hang) state = 'crawl';
     else if (state === 'run' && fallback === 'dash') state = 'dash';
     else if (state === 'cheer' || state === 'meat_feast') {

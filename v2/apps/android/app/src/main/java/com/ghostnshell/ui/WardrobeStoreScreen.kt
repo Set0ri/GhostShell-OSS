@@ -5,26 +5,30 @@ import androidx.compose.material.icons.rounded.Info
 import com.ghostnshell.overlay.shellLedge
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalConfiguration
 import com.ghostnshell.mobile.CircleAction
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.Dp
 import com.ghostnshell.mobile.ShellMark
 import com.ghostnshell.mobile.ShellPrint
 import com.ghostnshell.mobile.SingleCardDeck
+import com.ghostnshell.mobile.StyleCard
+import com.ghostnshell.mobile.styleMatches
+import com.ghostnshell.mobile.rememberStyleShelf
+import com.ghostnshell.mobile.ShellLanding
+import com.ghostnshell.mobile.rememberShellCarousel
 import com.ghostnshell.mobile.ExpandedDeck
+import com.ghostnshell.mobile.DeckAction
 import com.ghostnshell.mobile.PrintContent
 import com.ghostnshell.mobile.CollectionBar
 import com.ghostnshell.mobile.rememberCardView
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -40,19 +44,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items as lazyRowItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -77,11 +77,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import com.ghostnshell.NativeEngine
+import com.ghostnshell.engine.MobileLineup
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.rounded.Remove
 import com.ghostnshell.engine.ShellCatalogData
 import com.ghostnshell.engine.arr
 import com.ghostnshell.engine.bool
@@ -92,22 +98,28 @@ import com.ghostnshell.engine.str
 import com.ghostnshell.overlay.SpriteAssetRenderer
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun WardrobeStoreScreen(
     engineHandle: Long, focusedId: Int?, stageCount: Int, homeTap: Int,
     deployed: Boolean, busy: Boolean, toggleDeployment: () -> Unit,
     onStageChange: (Int?) -> Unit,
-    pedestal: @Composable (scrollPx: () -> Int, manage: () -> Unit, store: () -> Unit) -> Unit,
+    focusedShellId: String,
+    onControls: () -> Unit,
 ) {
     val context = LocalContext.current
     val theme = LocalGhostTheme.current
+    val narrow = LocalConfiguration.current.screenWidthDp < 380
     val scope = rememberCoroutineScope()
     val spriteLoader = remember(context) { SpriteAssetRenderer(context.applicationContext) }
 
     val packagedShellIds = remember(context) { ShellCatalogData.availableShellIds(context) }
     var wardrobeMode by remember { mutableStateOf("companions") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val uriHandler = LocalUriHandler.current
+    val registry = remember(context) { ShellDexCatalog.load(context) }
+    val community = remember(searchQuery, registry) { registry.search(searchQuery) }
     var sortField by rememberSaveable { mutableStateOf("DownloadCount") }
     var ascending by rememberSaveable { mutableStateOf(false) }
     var activeStoreTab by remember { mutableStateOf("0") }
@@ -124,6 +136,7 @@ fun WardrobeStoreScreen(
     var newShellRecipe by remember { mutableStateOf("eat_popcorn") }
 
     var shells by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var catalogIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var activeCompanions by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var storeData by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     var scuffleBoard by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
@@ -140,7 +153,7 @@ fun WardrobeStoreScreen(
             engineHandle,
             "catalog.list_shells",
             mapOf(
-                "query" to searchQuery,
+                "query" to "", // Match family names and styles locally as well as native titles.
                 "sort_field" to sortField,
                 "sort_order" to if (ascending) "Ascending" else "Descending",
             ),
@@ -148,6 +161,8 @@ fun WardrobeStoreScreen(
         @Suppress("UNCHECKED_CAST")
         shells = (res.arr("shells") as? List<Map<String, Any?>>).orEmpty()
             .filter { ShellCatalogData.isRenderable(it, packagedShellIds) }
+        catalogIds = shells.map { it.str("id") }
+        shells = shells.filter { styleMatches(it.str("id"), it.str("name") + " " + it.str("category"), searchQuery) }
         val world = NativeEngine.executeRpcMap(engineHandle, "engine.get_world_state")
         @Suppress("UNCHECKED_CAST")
         activeCompanions = (world.arr("companions") as? List<Map<String, Any?>>).orEmpty()
@@ -193,42 +208,33 @@ fun WardrobeStoreScreen(
         }
     }
 
-    fun spawnCompanionById(sid: String, label: String): Boolean {
-        targetShellId = sid
-        val outcome = runCatching {
-            NativeEngine.executeRpcMap(engineHandle, "engine.spawn_companion", mapOf("shell_id" to sid))
-        }
-        val res = outcome.getOrNull()
-        val rpcErr = res?.obj("error")?.str("message").orEmpty()
-        if (outcome.isFailure || res == null || rpcErr.isNotEmpty()) {
-            setStatus("Could not add $label. ${rpcErr.ifEmpty { outcome.exceptionOrNull()?.message ?: "Try again." }}", isError = true)
-            return false
-        } else {
-            onStageChange(res.numInt("companion_id", -1).takeIf { it >= 0 })
-            setStatus("$label joined the stage.")
-            refreshCatalog()
+    val prefs = remember(context) { context.getSharedPreferences("shelldex", android.content.Context.MODE_PRIVATE) }
+    var swarm by remember { mutableStateOf(prefs.getBoolean("swarm", false)) }
+    var savedCrew by remember { mutableStateOf(prefs.getString("crew", null)?.split(',').orEmpty()) }
+    var editingCrew by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    fun saveCrew(ids: List<String>) {
+        savedCrew = ids
+        prefs.edit { putString("crew", ids.joinToString(",")) }
+    }
+
+    fun deploy(ids: List<String>): Boolean {
+        if (busy || ids.isEmpty()) return false
+        if (deployed && MobileLineup.matches(activeCompanions, ids)) {
+            toggleDeployment()
             return true
         }
+        val first = runCatching { MobileLineup.deploy(engineHandle, ids) }.getOrNull()
+        refreshCatalog()
+        if (first == null) {
+            setStatus("Couldn’t deploy this lineup. Try another shell.", isError = true)
+            return false
+        }
+        banner = ""
+        onStageChange(first)
+        if (!deployed) toggleDeployment()
+        return true
     }
 
-    fun despawnCompanionById(cid: Int, label: String) {
-        val outcome = runCatching {
-            NativeEngine.executeRpcMap(engineHandle, "engine.despawn_companion", mapOf("companion_id" to cid))
-        }
-        val res = outcome.getOrNull()
-        val rpcErr = res?.obj("error")?.str("message").orEmpty()
-        if (outcome.isFailure || res == null || rpcErr.isNotEmpty()) {
-            setStatus("Failed to recall $label: ${rpcErr.ifEmpty { outcome.exceptionOrNull()?.message ?: "unknown error" }}", isError = true)
-        } else {
-            onStageChange(null)
-            setStatus("$label is back in Shelldex.")
-            refreshCatalog()
-        }
-    }
-
-    val activeShellIds = remember(activeCompanions) {
-        activeCompanions.map { ShellCatalogData.normalizeShellId(it.str("shell_id")) }.toSet()
-    }
     val selectedDossierShell = remember(expandedDossierShellId, shells) {
         shells.firstOrNull { it.str("id") == expandedDossierShellId }
     }
@@ -243,7 +249,6 @@ fun WardrobeStoreScreen(
         )
     }
 
-    var showSquad by remember { mutableStateOf(false) }
     var showFilters by remember { mutableStateOf(false) }
     var showTargets by remember { mutableStateOf(false) }
     var cards by rememberCardView()
@@ -258,38 +263,63 @@ fun WardrobeStoreScreen(
         showFilters = false
         searchQuery = ""
     }
-    fun manageStage() {
-        clearSearch()
-        showSquad = true
-        scope.launch { gridState.animateScrollToItem(0) }
-    }
     var seenHomeTap by remember { mutableStateOf(homeTap) }
     LaunchedEffect(homeTap) {
         if (seenHomeTap != homeTap) {
             seenHomeTap = homeTap
             expandedDossierShellId = null
             wardrobeMode = "companions"
-            showSquad = false
+            editingCrew = null
             clearSearch()
             gridState.animateScrollToItem(0)
         }
     }
-    androidx.activity.compose.BackHandler(enabled = wardrobeMode == "store" || showSquad || searching) {
+    androidx.activity.compose.BackHandler(enabled = wardrobeMode == "store" || searching) {
         when {
             wardrobeMode == "store" -> wardrobeMode = "companions"
             searching -> clearSearch()
-            else -> showSquad = false
         }
     }
-    val deckIds = remember(shells) { shells.map { it.str("id") } }
-    var deckId by rememberSaveable { mutableStateOf("") }
-    val print: PrintContent = { index, modifier, back, pose ->
-        val shell = shells[index]
+    // Browsing the deck is a preview. Never replace a deployed companion while paging.
+    var previewId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedId = previewId ?: focusedShellId
+    val shelf = rememberStyleShelf(shells.map { it.str("id") }, selectedId) { id ->
+        previewId = id
+        if (expandedDossierShellId != null) expandedDossierShellId = id
+    }
+    val deckIds = shelf.ids
+    val byId = remember(shells) { shells.associateBy { it.str("id") } }
+    val selected = remember(deckIds, selectedId) {
+        deckIds.firstOrNull { it == selectedId }
+            ?: deckIds.firstOrNull { ShellCatalogData.normalizeShellId(it) == ShellCatalogData.normalizeShellId(selectedId) }
+            ?: selectedId
+    }
+    val carousel = rememberShellCarousel(deckIds, selected) { previewId = it }
+    val crew = remember(catalogIds, savedCrew, activeCompanions, selected) {
+        MobileLineup.preview(catalogIds, savedCrew, activeCompanions.map { it.str("shell_id") }, selected)
+    }
+    fun toggleMember(sid: String) {
+        if (sid in crew && crew.size <= 2) {
+            editingCrew = crew - sid
+        } else {
+            saveCrew(if (sid in crew) crew - sid else crew + sid)
+        }
+    }
+    editingCrew?.let { initial ->
+        CrewPicker(catalogIds, initial, spriteLoader, onDismiss = { editingCrew = null }) {
+            saveCrew(it)
+            editingCrew = null
+        }
+    }
+    val print: PrintContent = { index, modifier, back, pose, expanded ->
+        val shell = byId.getValue(deckIds[index])
         val sid = shell.str("id")
         val display = MobileUiFormatters.formatShellDisplay(sid, shell.str("name"), shell.str("category"), shell.numLong("download_count"))
         val image = remember(sid, spriteReloadTick) { spriteLoader.loadPreviewBitmap(sid) }
-        ShellPrint(sid, display.cleanTitle, image?.takeUnless { it.isRecycled }?.asImageBitmap(),
-            modifier.shellLedge(), back, shell.str("quote").ifBlank { shell.str("bio") }, pose)
+        StyleCard(shelf.slots[index], shelf.choose, modifier.shellLedge(), inPager = true, expanded = expanded, chrome = theme.chrome) {
+            ShellPrint(sid, display.cleanTitle, image?.takeUnless { it.isRecycled }?.asImageBitmap(),
+                Modifier.fillMaxWidth(), back, shell.str("quote").ifBlank { shell.str("bio") }, pose)
+        }
     }
     if (selectedDossierShell != null) {
         val sid = selectedDossierShell.str("id")
@@ -309,38 +339,50 @@ fun WardrobeStoreScreen(
         val bespoke = ShellCatalogData.getBespokeActionsForShell(sid)
 
         var more by remember(sid) { mutableStateOf(false) }
-        ExpandedDeck(deckIds, sid, display.cleanTitle, theme.chrome,
-            onSelect = { expandedDossierShellId = it; deckId = it },
+        ExpandedDeck(shelf, sid, display.cleanTitle, theme.chrome,
+            onSelect = { expandedDossierShellId = it; previewId = it },
             onClose = { expandedDossierShellId = null }, print = print) {
             if (banner.isNotEmpty()) Text(banner, color = if (bannerIsError) GhostGlassPalette.AccentRose
                 else theme.accentSecondary, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val current = activeCompanions.firstOrNull { ShellCatalogData.normalizeShellId(it.str("shell_id")) == normSid }
-                val recall = deployed && current != null
-                GlassPillButton(if (recall) "Recall" else "Deploy", {
-                    if (recall) {
-                        despawnCompanionById(current!!.numInt("companion_id"), display.cleanTitle)
-                    } else if (current != null || spawnCompanionById(sid, display.cleanTitle)) {
-                        if (!deployed) {
-                            expandedDossierShellId = null
-                            toggleDeployment()
-                        }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (swarm) {
+                    val member = sid in crew
+                    DeckAction(if (member) "Remove" else if (narrow) "Add" else "Add to swarm",
+                        if (member) Icons.Rounded.Remove else Icons.Rounded.Add,
+                        theme.chrome, Modifier.weight(1f), primary = true) { toggleMember(sid) }
+                } else {
+                    val recall = deployed && MobileLineup.matches(activeCompanions, listOf(sid))
+                    DeckAction(if (recall) "Recall" else "Deploy",
+                        if (recall) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.RocketLaunch,
+                        theme.chrome, Modifier.weight(1f), primary = true, enabled = !busy) {
+                        previewId = sid
+                        if (deploy(listOf(sid))) expandedDossierShellId = null
                     }
-                }, Modifier.weight(1f), if (recall) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.RocketLaunch,
-                    primary = !recall, enabled = !busy, compact = true)
-                GlassPillButton("Customize", {
+                }
+                DeckAction("Customize", Icons.Rounded.Tune, theme.chrome, Modifier.weight(1f)) {
                     expandedDossierShellId = null
                     targetShellId = sid
                     wardrobeMode = "store"
                     scope.launch { storeState.scrollToItem(0) }
-                }, Modifier.weight(1f), Icons.Rounded.AutoAwesome, compact = true)
-                CircleAction(Icons.Rounded.Info, "About", theme.textPrimary) { more = !more }
+                }
+                CircleAction(Icons.Rounded.Info, "About", theme.chrome.secondary, theme.chrome.pill) { more = true }
             }
-            if (more) {
-                Column(Modifier.fillMaxWidth().heightIn(max = 156.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassPillButton(if (shellLightOn) "Light on" else "Light off",
-                        { toggleShellLighting(sid, display.cleanTitle) }, icon = Icons.Rounded.LightMode, compact = true)
+            if (more) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { more = false },
+                containerColor = theme.chrome.elevated, contentColor = theme.chrome.ink,
+                sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(display.cleanTitle, color = theme.chrome.ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassPillButton(if (shellLightOn) "Light on" else "Light off",
+                            { toggleShellLighting(sid, display.cleanTitle) }, icon = Icons.Rounded.LightMode, compact = true)
+                        GlassPillButton("Stage controls", {
+                            expandedDossierShellId = null
+                            onControls()
+                        }, icon = Icons.Rounded.Tune, compact = true)
+                    }
                     if (quote.isNotBlank()) Text("“$quote”", color = theme.textPrimary, fontSize = 16.sp, lineHeight = 23.sp)
                     if (bio.isNotBlank()) Text(bio, color = theme.textPrimary, fontSize = 14.sp, lineHeight = 21.sp)
                     Text("${display.categoryBadge} · ${display.downloadsCompact} downloads",
@@ -366,18 +408,36 @@ fun WardrobeStoreScreen(
     ) {
         if (wardrobeMode == "companions") {
             if (!searching) item(key = "pedestal", span = { GridItemSpan(maxLineSpan) }) {
-                if (showSquad) {
-                    Column {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            com.ghostnshell.mobile.ShellMark(Modifier.size(25.dp))
-                            Text(activeCompanions.size.toString(), Modifier.weight(1f).padding(start = 8.dp), color = theme.textPrimary,
-                                fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            CircleAction(Icons.Rounded.Close, "Close manager", theme.textPrimary) { showSquad = false }
+                val sid = carousel.current ?: focusedShellId
+                val entry = byId[sid]
+                val display = MobileUiFormatters.formatShellDisplay(sid, entry?.str("name").orEmpty(), "Companion", 0L)
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Crossfade(swarm, animationSpec = tween(240), label = "Solo or Swarm") { group ->
+                        val lineup = if (group) crew else listOf(sid)
+                        val live = deployed && MobileLineup.matches(activeCompanions, lineup)
+                        val other = if (deployed && !live) toggleDeployment else null
+                        if (group) {
+                            SwarmStage(crew, spriteLoader, live, busy, onEdit = { editingCrew = crew },
+                                onToggle = { deploy(lineup) }, recallOther = other)
+                        } else {
+                            ShellLanding(
+                                sid, display.cleanTitle, display.personaSubtitle, live,
+                                theme.bgDeep, theme.textPrimary, theme.accentPrimary, theme.chrome,
+                                carousel = carousel, busy = busy, onToggle = { deploy(lineup) }, recallOther = other,
+                                onBrowse = { previewId = it }, scrollPx = { gridState.firstVisibleItemScrollOffset },
+                            ) { id, modifier ->
+                                val image = remember(id, spriteReloadTick) { spriteLoader.loadPreviewBitmap(id)?.asImageBitmap() }
+                                if (image != null) Image(image, null, modifier)
+                                else AnimatedShellIcon(Icons.Rounded.AutoAwesome, null, modifier, theme.accentSecondary, enabled = false)
+                            }
                         }
-                        ActiveSquadRibbon(activeCompanions, spriteLoader, spriteReloadTick,
-                            { sid, title -> spawnCompanionById(sid, title) }, ::despawnCompanionById)
                     }
-                } else pedestal({ gridState.firstVisibleItemScrollOffset }, ::manageStage) { wardrobeMode = "store" }
+                    StageModeSwitch(swarm, theme.chrome) { group ->
+                        if (group && savedCrew.isEmpty()) saveCrew(crew)
+                        swarm = group
+                        prefs.edit { putBoolean("swarm", group) }
+                    }
+                }
             }
             item(key = "shelldex", span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -411,16 +471,17 @@ fun WardrobeStoreScreen(
                     }
                     if (banner.isNotEmpty()) Text(banner, color = if (bannerIsError) GhostGlassPalette.AccentRose
                         else theme.accentSecondary, fontSize = 13.sp)
-                    if (shells.isEmpty() && searchQuery.isNotBlank()) Text("No matching shells",
+                    if (shells.isEmpty() && community.isEmpty() && searchQuery.isNotBlank()) Text("No matching shells",
                         color = theme.textSecondary, fontSize = 14.sp)
                 }
             }
 
             if (!cards && deckIds.isNotEmpty()) item(key = "deck", span = { GridItemSpan(maxLineSpan) }) {
-                SingleCardDeck(deckIds, deckId, theme.textPrimary, onSelect = { deckId = it },
+                SingleCardDeck(carousel, theme.textPrimary,
                     onOpen = { expandedDossierShellId = it }, print = print)
             }
-            if (cards) items(items = shells, key = { it.str("id") }) { shell ->
+            if (cards) items(items = shelf.slots, key = { it.key }) { slot ->
+                val shell = byId.getValue(slot.id)
                 val sid = shell.str("id")
                 val rawName = shell.str("name")
                 val category = shell.str("category")
@@ -429,29 +490,46 @@ fun WardrobeStoreScreen(
                     MobileUiFormatters.formatShellDisplay(sid, rawName, category, downloads)
                 }
                 val previewBmp = remember(sid, spriteReloadTick) { spriteLoader.loadPreviewBitmap(sid) }
-                val isSpawned = ShellCatalogData.normalizeShellId(sid) in activeShellIds
+                val member = sid in crew
                 val preview = previewBmp?.takeUnless { it.isRecycled }?.asImageBitmap()
                 val inspect: () -> Unit = { targetShellId = sid; expandedDossierShellId = sid }
-                val action = if (isSpawned) "Manage ${display.cleanTitle} on stage" else "Add ${display.cleanTitle} to stage"
-                val changeStage: () -> Unit = {
-                    if (isSpawned) manageStage() else spawnCompanionById(sid, display.cleanTitle)
+                StyleCard(slot, shelf.choose, Modifier.fillMaxWidth(), chrome = theme.chrome) {
+                    Box(Modifier.fillMaxWidth()) {
+                        ShellPrint(sid, display.cleanTitle, preview,
+                            Modifier.fillMaxWidth().shellLedge().clip(RoundedCornerShape(percent = 6))
+                                .combinedClickable(role = Role.Button,
+                                    onClickLabel = "Inspect ${display.cleanTitle}",
+                                    onClick = inspect,
+                                    onLongClickLabel = "Toggle lighting",
+                                    onLongClick = { toggleShellLighting(sid, display.cleanTitle) }))
+                        if (swarm) {
+                            val add = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                            Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape)
+                                .clickable(add, null, role = Role.Button) { toggleMember(sid) }, contentAlignment = Alignment.Center) {
+                                AnimatedShellIcon(if (member) Icons.Rounded.Check else Icons.Rounded.Add,
+                                    if (member) "Remove ${display.cleanTitle} from swarm" else "Add ${display.cleanTitle} to swarm",
+                                    Modifier.size(30.dp).background(
+                                        if (member) theme.chrome.selection.compositeOver(theme.chrome.elevated)
+                                        else theme.chrome.elevated.copy(alpha = .94f), CircleShape).padding(5.dp),
+                                    if (member) theme.chrome.selectedText else theme.chrome.secondary, add)
+                            }
+                        }
                 }
-                Box(Modifier.fillMaxWidth()) {
-                    ShellPrint(sid, display.cleanTitle, preview,
-                        Modifier.fillMaxWidth().shellLedge().clip(RoundedCornerShape(percent = 6))
-                            .combinedClickable(role = Role.Button,
-                                onClickLabel = "Inspect ${display.cleanTitle}",
-                                onClick = inspect,
-                                onLongClickLabel = "Toggle lighting",
-                                onLongClick = { toggleShellLighting(sid, display.cleanTitle) }))
-                    val add = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape)
-                        .clickable(add, null, role = Role.Button, onClick = changeStage), contentAlignment = Alignment.Center) {
-                        AnimatedShellIcon(if (isSpawned) Icons.Rounded.Check else Icons.Rounded.Add,
-                            action, Modifier.size(30.dp).background(
-                                if (isSpawned) theme.chrome.selection.compositeOver(theme.chrome.elevated)
-                                else theme.chrome.elevated.copy(alpha = .94f), CircleShape).padding(5.dp),
-                            if (isSpawned) theme.chrome.selectedText else theme.chrome.secondary, add)
+                }
+            }
+            if (searching) {
+                item(key = "community", span = { GridItemSpan(maxLineSpan) }) {
+                    Text("Browse ShellDex on GitHub ↗", color = theme.accentPrimary,
+                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                            uriHandler.openUri(ShellDexCatalog.REPOSITORY)
+                        }.padding(vertical = 14.dp))
+                }
+                items(items = community, key = { "pack/" + it.slug }, span = { GridItemSpan(maxLineSpan) }) { pack ->
+                    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                        uriHandler.openUri(ShellDexCatalog.REPOSITORY + "#shell-" + pack.slug)
+                    }.padding(vertical = 8.dp)) {
+                        Text(pack.name, color = theme.textPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("Community pack · " + pack.category + " ↗", color = theme.textSecondary, fontSize = 13.sp)
                     }
                 }
             }
@@ -540,7 +618,7 @@ fun WardrobeStoreScreen(
                                     compact = true,
                                 )
                                 GlassPillButton(
-                                    text = "Create and add to stage",
+                                    text = "Create shell",
                                     icon = Icons.Rounded.AddCircle,
                                     primary = true,
                                     onClick = {
@@ -555,7 +633,7 @@ fun WardrobeStoreScreen(
                                                         "bio" to newShellBio,
                                                         "hex_color" to newShellHex,
                                                         "recipe_ids" to listOf(newShellRecipe),
-                                                        "spawn" to true,
+                                                        "spawn" to false,
                                                     ),
                                                 )
                                             }
@@ -569,10 +647,10 @@ fun WardrobeStoreScreen(
                                                     ?: (res.obj("shell")?.get("compiled_sprites") as? Map<*, *>)
                                                 if (createdId.isNotEmpty()) {
                                                     SpriteAssetRenderer.materializeCompiledSprites(context.applicationContext, createdId, compiled)
-                                                    onStageChange(res.numInt("spawned_companion_id", -1).takeIf { it >= 0 })
+                                                    previewId = createdId
                                                     targetShellId = createdId
                                                     spriteReloadTick += 1
-                                                    setStatus("Minted & spawned '$newShellName' ($createdId)")
+                                                    setStatus("Added $newShellName to Shelldex")
                                                 }
                                                 refreshCatalog()
                                             }
@@ -658,43 +736,5 @@ internal fun ShellAvatar(sid: String, loader: SpriteAssetRenderer, size: Dp, ref
         .background(theme.accentPrimary.copy(.13f), CircleShape).padding(3.dp), contentAlignment = Alignment.Center) {
         if (image != null && !image.isRecycled) Image(image.asImageBitmap(), null, Modifier.fillMaxSize())
         else ShellMark(Modifier.fillMaxSize())
-    }
-}
-
-@Composable
-private fun ActiveSquadRibbon(
-    activeCompanions: List<Map<String, Any?>>,
-    spriteLoader: SpriteAssetRenderer,
-    spriteReloadTick: Int,
-    onQuickSpawn: (String, String) -> Unit,
-    onRecall: (Int, String) -> Unit,
-) {
-    val theme = LocalGhostTheme.current
-    LiquidGlassCard(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (activeCompanions.isEmpty()) {
-                Text("Tap + on a card to put it on stage.", Modifier.padding(8.dp), color = theme.textSecondary, fontSize = 14.sp)
-            }
-            activeCompanions.forEach { companion ->
-                val sid = companion.str("shell_id")
-                val display = MobileUiFormatters.formatShellDisplay(sid, companion.str("name"), "Companion", 0L)
-                val title = display.cleanTitle
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp).clip(CircleShape)
-                        .clickable(role = Role.Button, onClickLabel = "Add another $title") { onQuickSpawn(sid, title) }) {
-                        ShellAvatar(sid, spriteLoader, 46.dp, spriteReloadTick)
-                        AnimatedShellIcon(Icons.Rounded.Add, "Add another $title",
-                            Modifier.align(Alignment.BottomEnd).size(18.dp).background(theme.cardElevated, CircleShape),
-                            theme.accentPrimary)
-                    }
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(title, color = theme.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(display.personaSubtitle, color = theme.textSecondary, fontSize = 12.sp)
-                    }
-                    GlassPillButton("Recall", { onRecall(companion.numInt("companion_id"), title) },
-                        icon = Icons.AutoMirrored.Rounded.Undo, compact = true)
-                }
-            }
-        }
     }
 }

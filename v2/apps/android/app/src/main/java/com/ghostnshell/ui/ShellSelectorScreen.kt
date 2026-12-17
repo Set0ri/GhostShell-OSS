@@ -1,5 +1,9 @@
 package com.ghostnshell.ui
 
+import com.ghostnshell.mobile.StyleCard
+import com.ghostnshell.mobile.styleMatches
+import com.ghostnshell.mobile.rememberStyleShelf
+
 import com.ghostnshell.motion.AnimatedShellIcon
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -175,7 +179,7 @@ fun ShellSelectorScreen(
     // Filter & Sort
     val filteredShells = remember(allShells, searchQuery, sortField, ascending, selectedCategory) {
         allShells.filter { rec ->
-            val matchesQuery = searchQuery.isBlank() ||
+            val matchesQuery = styleMatches(rec.id, rec.name, searchQuery) ||
                 rec.name.contains(searchQuery, ignoreCase = true) ||
                 rec.id.contains(searchQuery, ignoreCase = true) ||
                 rec.behaviorArchetype.contains(searchQuery, ignoreCase = true)
@@ -192,6 +196,7 @@ fun ShellSelectorScreen(
         }
     }
 
+    val shelf = rememberStyleShelf(filteredShells.map { it.id }, targetShellId)
     val selectedRecord = remember(targetShellId, allShells) {
         allShells.find { it.id == targetShellId } ?: allShells.firstOrNull()
     }
@@ -234,7 +239,7 @@ fun ShellSelectorScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "${filteredShells.size} CC-BY-4.0 Companions Available",
+                        text = "${shelf.slots.size} CC-BY-4.0 Companions Available",
                         color = theme.textSecondary,
                         fontSize = 11.5.sp,
                     )
@@ -322,13 +327,15 @@ fun ShellSelectorScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(filteredShells, key = { it.id }) { rec ->
-                val isSelected = rec.id == targetShellId
-                ShellCard(
-                    record = rec,
-                    isSelected = isSelected,
-                    onClick = { targetShellId = rec.id },
-                )
+            items(shelf.slots, key = { it.key }) { slot ->
+                val rec = filteredShells.first { it.id == slot.id }
+                StyleCard(slot, shelf.choose, chrome = theme.chrome) {
+                    ShellCard(
+                        record = rec,
+                        isSelected = rec.id == targetShellId,
+                        onClick = { targetShellId = rec.id },
+                    )
+                }
             }
         }
 

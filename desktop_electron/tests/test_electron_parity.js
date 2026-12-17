@@ -229,9 +229,8 @@ runTest('Verify ALL_COMPANIONS and findCompanion resolves Law, Nezuko, Mel, Cait
   assert.strictEqual(findCompanion('orbi_navy')?.id, 'orbi_navy_shimeji');
   assert.strictEqual(findCompanion('Orbi Navy')?.id, 'orbi_navy_shimeji');
 
-  assert.strictEqual(findCompanion('vesper_shimeji')?.id, 'vesper_shimeji');
-  assert.strictEqual(findCompanion('vesper')?.id, 'vesper_shimeji');
-  assert.strictEqual(findCompanion('Vesper')?.id, 'vesper_shimeji');
+  for (const old of ['vesper_shimeji', 'vesper', 'Vesper']) assert.strictEqual(findCompanion(old), null);
+  assert.strictEqual(findCompanion('Starlight Witch')?.id, 'antigravity_witch_24fps_shimeji');
 
   assert.strictEqual(findCompanion('ignis_shimeji')?.id, 'ignis_shimeji');
   assert.strictEqual(findCompanion('ignis')?.id, 'ignis_shimeji');
@@ -8857,7 +8856,8 @@ runTest('Verify Swarm Fleet Manager renders all 32+ registered companions from A
   assert.ok(ALL_COMPANIONS.length >= 32, `ALL_COMPANIONS must contain 32+ companions, found ${ALL_COMPANIONS.length}`);
 
   // Verify key companions from all eras and franchises are rendered in fleet grid
-  const keyCompanions = ['harry_shimeji', 'draco_shimeji', 'luffy_shimeji', 'zoro_shimeji', 'jinx_shimeji', 'vi_shimeji', 'vesper_shimeji', 'ignis_shimeji', 'antigravity_shimeji'];
+  const keyCompanions = ['harry_shimeji', 'draco_shimeji', 'luffy_shimeji', 'zoro_shimeji', 'jinx_shimeji', 'vi_shimeji', 'antigravity_witch_24fps_shimeji', 'ignis_shimeji', 'antigravity_shimeji'];
+  assert.ok(!html.includes('data-fleet-toggle="vesper_shimeji"'));
   for (const id of keyCompanions) {
     assert.ok(html.includes(`data-fleet-toggle="${id}"`), `Fleet roster must have toggle button for ${id}`);
     assert.ok(html.includes(`data-select-fleet-shell="${id}"`), `Fleet roster must have select card for ${id}`);
@@ -9467,8 +9467,8 @@ runTest('Verify Kaori (Ember Koi Mystic) 1:1 asset parity across Desktop & Andro
   }
 
   // Verify registry & helpers in data.js
-  const kaoriShell = ALL_COMPANIONS.find((c) => c.id === 'kaori_shimeji');
-  assert.ok(kaoriShell, 'ALL_COMPANIONS must include kaori_shimeji');
+  const kaoriShell = EXTENDED_COMPANIONS.find((c) => c.id === 'kaori_shimeji');
+  assert.ok(kaoriShell && !ALL_COMPANIONS.includes(kaoriShell), 'Classic Kaori has retained playback metadata only');
   assert.strictEqual(kaoriShell.assetDir, 'kaori');
   assert.strictEqual(hasShimeFrames('kaori'), true, 'hasShimeFrames("kaori") must be true');
   assert.strictEqual(usesLocomotionGif('kaori', 'walk.gif'), true, 'usesLocomotionGif("kaori", "walk.gif") must be true');
@@ -11263,7 +11263,14 @@ runTest('System 70: Wardrobe categories & grid rendering include all 24fps compa
     };
     wardrobe.activeCategory = 'Straw Hat Pirates';
     wardrobe.updateGrid();
-    assert.ok(gridEl.innerHTML.includes('luffy_24fps_shimeji') && gridEl.innerHTML.includes('luffy_gear5_24fps_shimeji'));
+    // A style family displays one edition at a time. Both save IDs must
+    // survive filtering and selecting either must render that exact card.
+    for (const id of ['luffy_24fps_shimeji', 'luffy_gear5_24fps_shimeji']) {
+      assert.ok(wardrobe.getFilteredCompanions().some(shell => shell.id === id));
+      wardrobe.app.currentShellId = id;
+      wardrobe.updateGrid();
+      assert.ok(gridEl.innerHTML.includes('data-shell-id="' + id + '"'));
+    }
 
     wardrobe.activeCategory = 'Anime Legends';
     wardrobe.updateGrid();
@@ -12822,7 +12829,11 @@ runTest('Verify DC Raven 24fps (raven_24fps_shimeji) 31-action parity, aliases, 
   assert.strictEqual(raven.category, 'Anime Legends');
   assert.strictEqual(raven.special_action_name, 'Azarath Soul Levitate');
 
-  for (const alias of ['raven_24fps', 'raven', 'dc_raven', 'rachel_roth', '  DC_RAVEN  ']) {
+  // The plain name follows the installed starter. Explicit legacy aliases stay stable.
+  const etching = findCompanion('raven_etching_4x_shimeji');
+  const hasStarter = etching?.packSource === 'installed' && require('../renderer/js/shell_roster').releaseMember(etching);
+  assert.strictEqual(findCompanion('raven'), hasStarter ? etching : raven);
+  for (const alias of ['raven_24fps', 'dc_raven', 'rachel_roth', '  DC_RAVEN  ']) {
     const resolved = findCompanion(alias);
     assert.ok(resolved && resolved.id === 'raven_24fps_shimeji', `Alias ${alias} must resolve to raven_24fps_shimeji`);
   }
@@ -13624,7 +13635,12 @@ runTest('Verify Code Geass 24fps Trio (Kallen Kozuki, C.C., Zero / Lelouch) 29-a
     assert.strictEqual(shell.fps, 24);
     for (const alias of spec.aliases) {
       const resolved = dataMod.findCompanion(alias);
-      assert.ok(resolved && resolved.id === spec.shellId, `Alias ${alias} failed resolution to ${spec.shellId}`);
+      // The roster prefers a complete installed Lily edition for C.C.'s
+      // general aliases. Explicit classic IDs remain pinned to the old pack.
+      const lily = spec.assetDir === 'cc_24fps' && alias !== 'cc_24fps' &&
+        dataMod.ALL_COMPANIONS.find(s => s.id === 'cc_paper_lily_3x_shimeji' && s.packSource === 'installed');
+      const expected = lily && require('../renderer/js/shell_roster').releaseMember(lily) ? lily.id : spec.shellId;
+      assert.strictEqual(resolved?.id, expected, `Alias ${alias} failed resolution to ${expected}`);
     }
 
     assert.ok(dataMod.PASTEL_CARD_THEMES[spec.shellId] && dataMod.PASTEL_CARD_THEMES[spec.assetDir]);
@@ -14328,11 +14344,11 @@ runTest('System 78: Default-closed 60px Left Rail, Combined Top-Right Capsule, P
     indexHtml.includes('class="bottom-nav-bar left-rail collapsed" id="bottomNavBar"'),
     'index.html must default #bottomNavBar to closed/collapsed (.collapsed)'
   );
-  assert.strictEqual(RAIL_NAV_ITEMS.length, 6, 'Left Rail must have 6 1-word items');
+  assert.strictEqual(RAIL_NAV_ITEMS.length, 7);
   assert.deepStrictEqual(
     RAIL_NAV_ITEMS.map(i => i.label),
-    ['Deploy', 'Shelldex', 'Chat', 'Profile', 'Settings', 'Labs'],
-    'Left Rail must include Shelldex between Deploy and Chat'
+    ['Deploy', 'Shelldex', 'Shell Atelier', 'Chat', 'Profile', 'Settings', 'Labs'],
+    'The collection and creation workspaces sit together'
   );
 
   const mockNavClasses = new Set();

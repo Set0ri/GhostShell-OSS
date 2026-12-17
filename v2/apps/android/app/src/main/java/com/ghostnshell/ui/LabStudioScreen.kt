@@ -403,7 +403,7 @@ fun LabStudioScreen(
                             compact = true,
                         )
                         GlassPillButton(
-                            text = if (building) "Building…" else "Build and add to stage",
+                            text = if (building) "Building…" else "Build shell",
                             enabled = !building && studioName.isNotBlank(),
                             icon = Icons.Rounded.AutoAwesome,
                             primary = true,
@@ -429,7 +429,7 @@ fun LabStudioScreen(
                                                 "pipeline" to studioPipeline,
                                                 "recipe_ids" to listOf(selectedRecipe),
                                                 "reference_images" to refList,
-                                                "spawn" to true,
+                                                "spawn" to false,
                                             ),
                                         )
                                         val compiledShellId = res.str("shell_id")
@@ -441,8 +441,8 @@ fun LabStudioScreen(
                                             }
                                         }
                                         reloadLab()
-                                        studioStatus = if (compiledShellId.isNotBlank() && res.numInt("spawned_companion_id", -1) >= 0) {
-                                            "$studioName is on stage · ${res.numInt("frames_sliced")} frames"
+                                        studioStatus = if (compiledShellId.isNotBlank()) {
+                                            "$studioName is in Shelldex · ${res.numInt("frames_sliced")} frames"
                                         } else "Couldn’t add this shell. Check the image and try again."
                                     } catch (cancel: kotlinx.coroutines.CancellationException) {
                                         throw cancel

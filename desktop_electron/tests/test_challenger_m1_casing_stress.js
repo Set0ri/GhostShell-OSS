@@ -14,6 +14,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const HudIcons = require('../renderer/js/components/hud_icons.js');
 
 console.log('===============================================================');
 console.log('   CHALLENGER M1: EMPIRICAL STRESS & ADVERSARIAL HARNESS       ');
@@ -250,7 +251,7 @@ runEmpiricalTest('Rapid Click Cycling: 10,000 cycles maintain exact modular 5-se
   // Evaluate wardrobe definition in sandbox
   const vm = require('vm');
   const modObj = { exports: {} };
-  const winObj = { ghostShellApi: { saveSettings: (s) => { savedSettings = s; } } };
+  const winObj = { HudIcons, ghostShellApi: { saveSettings: (s) => { savedSettings = s; } } };
   const sandbox = {
     document: doc,
     window: winObj,
@@ -402,7 +403,7 @@ runEmpiricalTest('Fuzz Testing: wardrobe.setCasing and stage.setCasing withstand
   const vm = require('vm');
   const wardrobeSource = fs.readFileSync(wardrobePath, 'utf8');
   const wModObj = { exports: {} };
-  const wWinObj = { ghostShellApi: { saveSettings: () => {} } };
+  const wWinObj = { HudIcons, ghostShellApi: { saveSettings: () => {} } };
   const sandbox = {
     document: doc,
     window: wWinObj,
@@ -727,7 +728,7 @@ runEmpiricalTest('Headless Execution: Missing DOM elements (#btnCasingSelector, 
   const wModObj = { exports: {} };
   const sandbox = {
     document: emptyDoc,
-    window: { ghostShellApi: { saveSettings: () => {} } },
+    window: { HudIcons, ghostShellApi: { saveSettings: () => {} } },
     module: wModObj,
     exports: wModObj.exports,
     console,
@@ -787,7 +788,7 @@ runEmpiricalTest('Concurrency Stress: 500 interleaved rapid clicks maintain stat
   const wModObj = { exports: {} };
   const sandbox = {
     document: doc,
-    window: { ghostShellApi: { saveSettings: () => {} } },
+    window: { HudIcons, ghostShellApi: { saveSettings: () => {} } },
     module: wModObj,
     exports: wModObj.exports,
     console,

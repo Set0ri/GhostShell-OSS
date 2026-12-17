@@ -80,7 +80,8 @@ withinStage();
 
 const trio = ['nightlight_pastoral_hd_shimeji', kaori.id, 'milk_pastoral_hd_shimeji'];
 sandbox.syncShells(trio);
-assert.deepEqual(trio.map(id => sandbox.actors.get(id).size), [.5, 1, .5].map(f => Math.round(sandbox.size * f)));
+assert.deepEqual(trio.map(id => sandbox.actors.get(id).size),
+  [Math.round(sandbox.size * .5), sandbox.size, sandbox.size], 'Milk fits the maximum preview slot');
 withinStage();
 
 Object.assign(bounds, { width: 530, height: 158 });

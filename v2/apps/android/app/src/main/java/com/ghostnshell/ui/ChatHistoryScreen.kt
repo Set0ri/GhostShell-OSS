@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.ScreenShare
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -149,6 +150,7 @@ fun ChatHistoryScreen(
     BackHandler(shortcuts.isNotEmpty()) { shortcuts = "" }
 
     var note by remember { mutableStateOf("") }
+    var confirmAnalysis by remember { mutableStateOf<Any?>(null) }
     var confirmShare by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     val sharing = ScreenShare.owner != null
@@ -224,6 +226,16 @@ fun ChatHistoryScreen(
         }
     }
 
+    if (confirmAnalysis != null && sharing && configured) AlertDialog(
+        onDismissRequest = { confirmAnalysis = null },
+        title = { Text("Allow proactive observations?") },
+        text = { Text("Send changing screen snapshots, including visible text, to $provider every few minutes during this share. Your shell may react and occasionally comment. Provider charges may apply.") },
+        dismissButton = { TextButton({ confirmAnalysis = null }) { Text("Keep passive") } },
+        confirmButton = { TextButton({
+            if (confirmAnalysis === ScreenShare.owner) ScreenShare.approve(provider)
+            confirmAnalysis = null
+        }) { Text("Allow this session") } },
+    )
     if (confirmShare) AlertDialog(
         onDismissRequest = { confirmShare = false },
         title = { Text("Share your screen?") },
@@ -333,6 +345,12 @@ fun ChatHistoryScreen(
             }
         }
         if (note.isNotEmpty()) Text(note, fontSize = 14.sp, color = theme.textSecondary)
+        if (sharing && configured) {
+            TextButton(onClick = {
+                if (ScreenShare.approval == null) confirmAnalysis = ScreenShare.owner
+                else ScreenShare.approve(null)
+            }) { Text(if (ScreenShare.approval == null) "Visual comments · Passive" else "Proactive · Stop analysis") }
+        }
         if (sharing) ActivityRow("Sharing screen", Icons.AutoMirrored.Rounded.ScreenShare) {
             ScreenShare.owner?.stopLiveScreenShare()
         }
@@ -462,7 +480,7 @@ fun ChatHistoryScreen(
                                 if (pending == null) ThinkingLights(theme.chrome.accent)
                                 else AnimatedShellIcon(Icons.Rounded.MoreHoriz, null, Modifier.size(24.dp), theme.chrome.secondary)
                             }
-                            ComposerMode.Send -> ChatIcon(Icons.Rounded.ArrowUpward, "Send",
+                            ComposerMode.Send -> ChatIcon(Icons.AutoMirrored.Rounded.Send, "Send",
                                 primary = true, enabled = mode == action) { sendMessage(draftText) }
                             ComposerMode.Stop -> ChatIcon(Icons.Rounded.Stop, "Stop listening",
                                 primary = true, enabled = mode == action, onClick = dictate)
@@ -526,7 +544,7 @@ private fun RowScope.ChatTool(label: String, icon: ImageVector, description: Str
                 Icons.Rounded.PhotoLibrary -> TrayGlyph.PHOTO
                 Icons.Rounded.Screenshot -> TrayGlyph.CAMERA
                 Icons.AutoMirrored.Rounded.ScreenShare -> TrayGlyph.SHARE
-                Icons.Rounded.Bolt -> TrayGlyph.MAGIC
+                Icons.Rounded.Bolt -> TrayGlyph.BOLT
                 Icons.Rounded.AlternateEmail -> TrayGlyph.SWARM
                 Icons.Rounded.Bedtime -> TrayGlyph.MOON
                 Icons.Rounded.Spa -> TrayGlyph.CENTER
