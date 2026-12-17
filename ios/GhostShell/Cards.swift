@@ -18,14 +18,7 @@ struct ShellCard: View {
                 LinearGradient(colors: [.clear, .black.opacity(0.09), .black.opacity(0.92)],
                                startPoint: .center, endPoint: .bottom)
                 if reversed {
-                    Color.black.opacity(0.69)
-                    VStack(spacing: 14) {
-                        Glyph("ShellPilot", 36)
-                        Text(shell.printInfo.rarity.uppercased()).font(.caption.bold()).tracking(2)
-                        Text(shell.printInfo.title).font(.system(.title, design: .serif))
-                        Text(shell.printInfo.story ?? shell.role).font(.body)
-                    }
-                    .multilineTextAlignment(.center).padding(26).foregroundStyle(.white)
+                    CardBack(shell: shell, tilt: tilt).frame(width: width, height: height)
                 } else if large {
                     ShellActor(shell: shell).frame(width: width * 0.51, height: height * 0.33)
                         .offset(x: tilt.width * 7, y: -height * 0.03 + tilt.height * 8)
@@ -53,10 +46,11 @@ struct ShellCard: View {
                 .opacity(reversed ? 0 : 1)
                 LinearGradient(colors: [.white.opacity(0.15), .clear, .clear],
                                startPoint: UnitPoint(x: 0.4 + tilt.width, y: 0), endPoint: .bottomTrailing)
+                    .opacity(reversed ? 0 : 1)
             }
             .frame(width: width, height: height)
             .clipShape(RoundedRectangle(cornerRadius: large ? 24 : 15))
-            .overlay(RoundedRectangle(cornerRadius: large ? 24 : 15).strokeBorder(.white.opacity(0.2)))
+            .overlay(RoundedRectangle(cornerRadius: large ? 24 : 15).strokeBorder(.white.opacity(reversed ? 0 : 0.2)))
         }
     }
 }
@@ -137,6 +131,22 @@ struct CardViewer: View {
     @State private var panning: Bool?
     @State private var offset: CGFloat = 0
     @State private var reversed = false
+    @State private var showingDetails = false
+    @AppStorage("cardBack") private var backDesign: CardBackDesign = .eclipse
+
+    private func cardControl(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.body.weight(.medium)).frame(width: 38, height: 38)
+            .background(.black.opacity(0.52), in: Circle())
+            .frame(width: 48, height: 48).contentShape(Circle())
+    }
+
+    private var reverseDescription: String {
+        let print = stage.selected.printInfo
+        let number = print.number.map { "Number \($0)" }
+        return [number, print.story ?? stage.selected.role]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
+    }
 
     private func turnCard() {
         withAnimation(reduced ? nil : .easeInOut(duration: 0.2)) { reversed.toggle() }
@@ -231,21 +241,43 @@ struct CardViewer: View {
                     .gesture(swipe(width))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(stage.selected.name)
-                    .accessibilityValue(reversed ? (stage.selected.printInfo.story ?? stage.selected.role) : stage.selected.printInfo.title)
+                    .accessibilityValue(reversed ? reverseDescription : stage.selected.printInfo.title)
                     .accessibilityAction { turnCard() }
                     .accessibilityIdentifier("cards")
                     .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }
                 }
                 .overlay {
                     Color.clear.aspectRatio(0.67, contentMode: .fit).allowsHitTesting(false)
-                        .overlay(alignment: .topLeading) {
-                            Button(action: turnCard) {
-                                Image(systemName: "arrow.triangle.2.circlepath")
-                                    .font(.body.weight(.medium)).frame(width: 38, height: 38)
-                                    .background(.black.opacity(0.52), in: Circle())
-                                    .frame(width: 48, height: 48).contentShape(Circle())
-                            }.accessibilityLabel(reversed ? "Show front" : "Flip card")
+                        .overlay(alignment: .bottomTrailing) {
+                            if reversed {
+                                Button { showingDetails = true } label: {
+                                    Image(systemName: "info.circle").font(.title3).foregroundStyle(backDesign.ink.opacity(0.78))
+                                        .frame(width: 48, height: 48).contentShape(Circle())
+                                }
+                                .accessibilityLabel("About this card")
                                 .padding(10).opacity(offset == 0 ? 1 : 0)
+                            }
+                        }
+                        .overlay(alignment: reversed ? .topTrailing : .topLeading) {
+                            HStack(spacing: 0) {
+                                if reversed {
+                                    Menu {
+                                        Picker("Card back", selection: $backDesign) {
+                                            ForEach(CardBackDesign.allCases, id: \.self) { design in
+                                                Label(design.rawValue, systemImage: design.symbol).tag(design)
+                                            }
+                                        }
+                                    } label: {
+                                        cardControl("rectangle.stack")
+                                    }
+                                    .accessibilityLabel("Choose card back")
+                                    .accessibilityValue(backDesign.rawValue)
+                                }
+                                Button(action: turnCard) {
+                                    cardControl("arrow.triangle.2.circlepath")
+                                }.accessibilityLabel(reversed ? "Show front" : "Flip card")
+                            }
+                            .padding(10).opacity(offset == 0 ? 1 : 0)
                         }
                         .padding(.horizontal, 25)
                 }
@@ -262,6 +294,19 @@ struct CardViewer: View {
             }
         }
         .foregroundStyle(.white)
+        .sheet(isPresented: $showingDetails) {
+            let info = stage.selected.printInfo
+            VStack(spacing: 16) {
+                Text(info.title).font(.system(.title, design: .serif))
+                Text(info.story ?? stage.selected.role).multilineTextAlignment(.center)
+                let traits = [info.affinity, info.nature, info.peak].compactMap { $0 }
+                if !traits.isEmpty {
+                    Text(traits.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            .foregroundStyle(.primary).padding(28)
+            .presentationDetents([.medium, .large])
+        }
         .onChange(of: stage.selected.id) { _ in reversed = false }
         .accessibilityAction(.escape) { stage.expanded = false }
     }

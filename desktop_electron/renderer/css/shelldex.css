@@ -773,7 +773,7 @@
   mask-image: linear-gradient(black, transparent 62%);
   z-index: -1;
 }
-.dex-detail-header, #dexDetailRank {
+.dex-detail-header {
   font-size: max(11px, 3.1cqw);
   letter-spacing: .14em;
   text-transform: uppercase;

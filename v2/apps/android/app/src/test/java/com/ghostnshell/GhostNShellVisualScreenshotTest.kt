@@ -534,7 +534,16 @@ class GhostNShellVisualScreenshotTest {
         capture("details")
         press("Flip card")
         capture("cardback")
-        composeTestRule.onNodeWithText("The Moon Garden").assertExists()
+        composeTestRule.onNodeWithText("#010").assertExists()
+        composeTestRule.onNodeWithText("LEGENDARY").assertDoesNotExist()
+        for (back in listOf("Riemann", "Pearl", "Eclipse")) {
+            press("Choose card back")
+            composeTestRule.mainClock.advanceTimeBy(350)
+            composeTestRule.onNodeWithText(back).performClick()
+            composeTestRule.mainClock.advanceTimeBy(500)
+            composeTestRule.onNodeWithText("#010").assertExists()
+            composeTestRule.onNodeWithText("LEGENDARY").assertDoesNotExist()
+        }
         press("Show front")
         composeTestRule.mainClock.advanceTimeBy(500)
         composeTestRule.onNode(androidx.compose.ui.test.isDialog()).performTouchInput {

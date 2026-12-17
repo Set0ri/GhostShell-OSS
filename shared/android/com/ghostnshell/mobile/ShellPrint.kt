@@ -20,7 +20,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.*
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +48,13 @@ internal object ShellPrints {
             else -> name
         }
         return catalog.optJSONObject(key)
+    }
+
+    /** Keep numbered prints fixed. Extra shells follow them in ID order, independent of filters. */
+    fun number(assets: AssetManager, id: String, catalog: List<String>): Int {
+        edition(assets, id)?.optInt("number")?.takeIf { it > 0 }?.let { return it }
+        val before = catalog.count { it < id && edition(assets, it) == null }
+        return (index?.length() ?: 0) + before + 1
     }
 
     fun cached(art: String) = scenes.get(art)
@@ -81,6 +87,7 @@ internal fun rememberPrintImage(art: String): ImageBitmap? = key(art) {
 internal fun ShellPrint(
     id: String, title: String, sprite: ImageBitmap?, modifier: Modifier = Modifier,
     reversed: Boolean = false, description: String = "", tilt: State<Offset>? = null,
+    catalog: List<String> = emptyList(),
 ) {
     val assets = LocalContext.current.assets
     val edition = remember(assets, id) { ShellPrints.edition(assets, id) }
@@ -106,7 +113,7 @@ internal fun ShellPrint(
     }.background(Color(0xff101527)).border(.75.dp, Color.White.copy(.15f), shape)) {
         val width = maxWidth
         val height = maxHeight
-        scene?.let {
+        if (!back) scene?.let {
             Image(it, null, Modifier.fillMaxSize().graphicsLayer {
                 val pose = tilt?.value ?: Offset.Zero
                 scaleX = 1f + .05f * pose.getDistance()
@@ -116,22 +123,8 @@ internal fun ShellPrint(
             }, contentScale = ContentScale.Crop)
         }
         if (back) {
-            val story = edition?.optString("story").orEmpty().ifBlank { description }
-            val traits = listOf("affinity", "nature", "peak").mapNotNull { edition?.optString(it)?.ifBlank { null } }
-            Column(Modifier.fillMaxSize().background(Color(0xde080c19)).padding(10.dp)
-                .border(1.dp, glow.copy(.48f), RoundedCornerShape(9.dp)).padding(14.dp)
-                .verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-                ShellMark(Modifier.size(34.dp), glow)
-                Text(edition?.getString("rarity")?.uppercase() ?: "SHELLDEX",
-                    color = glow, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                Text(edition?.getString("title") ?: title, color = Color.White, fontFamily = FontFamily.Serif,
-                    fontSize = 22.sp, lineHeight = 26.sp, textAlign = TextAlign.Center)
-                if (story.isNotBlank()) Text(story, color = Color(0xffebebf6), fontSize = 14.sp,
-                    lineHeight = 20.sp, textAlign = TextAlign.Center)
-                if (traits.isNotEmpty()) Text(traits.joinToString(" · "), color = glow,
-                    fontSize = 12.sp, textAlign = TextAlign.Center)
-            }
+            val number = remember(assets, id, catalog) { ShellPrints.number(assets, id, catalog) }
+            ShellBack(title, description, edition, number, tilt)
             return@BoxWithConstraints
         }
         if (art != "ink" && art != "void") {

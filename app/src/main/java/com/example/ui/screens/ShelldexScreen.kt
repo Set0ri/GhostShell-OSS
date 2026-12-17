@@ -326,6 +326,7 @@ internal fun ShelldexScreen(
 
     val shelf = rememberStyleShelf(filteredShells.map { it.id }, activeDexShellId) { activeDexShellId = it }
     val deckIds = shelf.ids
+    val catalogIds = remember(allShells) { allShells.map { it.id } }
     val byId = remember(filteredShells) { filteredShells.associateBy { it.id } }
     val carousel = rememberShellCarousel(deckIds, activeDexShellId) { activeDexShellId = it }
     val print: PrintContent = { index, modifier, back, pose, expanded ->
@@ -333,7 +334,7 @@ internal fun ShelldexScreen(
         val image = rememberShelldexBitmap(resolveShellAssetPreviewPath(shell))
         StyleCard(shelf.slots[index], shelf.choose, modifier, inPager = true, expanded = expanded, chrome = theme.chrome) {
             com.ghostnshell.mobile.ShellPrint(shell.id, shell.name.substringBefore(" ("), image,
-                Modifier.fillMaxWidth(), back, shell.description, pose)
+                Modifier.fillMaxWidth(), back, shell.description, pose, catalogIds)
         }
     }
     if (inspecting && activeDexShellId in deckIds) {

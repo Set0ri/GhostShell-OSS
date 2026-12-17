@@ -380,31 +380,10 @@
 .hatch-flip[aria-pressed="true"] .hatch-turn { transform: rotateY(180deg); }
 .hatch-back {
   transform: rotateY(180deg) translateZ(.5px);
-  display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3cqw;
-  padding: 9cqw 7cqw;
-  background: linear-gradient(#090a2399,#070919f5 70%), var(--hatch-art) center / cover;
-  color: #fffaf1;
-  box-shadow: inset 0 0 0 1px #fff6, inset 0 0 0 5px #fff1;
-  text-wrap: balance;
   font-weight: 400;
+  text-align: center;
 }
-.hatch-edition, .hatch-subtitle { font-size: max(10px, 3.3cqw); text-transform: uppercase; letter-spacing: .16em; }
-.hatch-emblem {
-  margin: auto 0 3cqw;
-  width: 38cqw;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--scene) center 27% / cover;
-  box-shadow: 0 0 0 1px #fff9, 0 0 0 5px #fff1, 0 8px 18px #0004;
-}
-.hatch-back-name { font: 400 10cqw/1 Baskerville, Georgia, serif; }
-.hatch-subtitle { color: var(--hatch-light); }
-.hatch-story { margin-top: 3cqw; font: italic max(12px, 4.8cqw)/1.4 Georgia, serif; }
-.hatch-turn-hint { display: flex; align-items: center; gap: 6px; margin-top: auto; color: #fffc; font-size: max(11px, 3.6cqw); }
 .hatch-print .dex-print::after {
   box-shadow: inset 0 0 0 1px #fff7, inset 0 0 0 5px #fff1;
 }
