@@ -259,14 +259,22 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
 
         if ANDROID_DEBUG_APK.is_file():
             with zipfile.ZipFile(ANDROID_DEBUG_APK, "r") as zf:
-                for abi_entry in ("lib/arm64-v8a/libghostnshell_ffi.so", "lib/x86_64/libghostnshell_ffi.so"):
+                # Verify both Android architectures and the native entry points.
+                # Catalog aliases in the UI can differ from canonical Rust IDs.
+                for abi, machine in (("arm64-v8a", 183), ("x86_64", 62)):
+                    abi_entry = f"lib/{abi}/libghostnshell_ffi.so"
                     elf = zf.read(abi_entry)
-                    self.assertIn(b"luffy_gear5_24fps", elf, f"{abi_entry} stale: missing luffy_gear5_24fps")
-                    self.assertIn(b"rei_ayanami_24fps", elf, f"{abi_entry} stale: missing rei_ayanami_24fps")
-                    self.assertIn(b"gear_5_transform", elf, f"{abi_entry} stale: missing gear_5_transform")
-                    self.assertIn(b"Drums of Liberation", elf, f"{abi_entry} stale: missing Gear 5 metamorphosis speech")
-                    self.assertIn(b"bounding_boxes_enabled", elf, f"{abi_entry} stale: missing bounding_boxes_enabled")
-                    self.assertIn(b"reset_shell_lighting", elf, f"{abi_entry} stale: missing reset_shell_lighting")
+                    self.assertEqual(elf[:6], b"\x7fELF\x02\x01", abi_entry)
+                    self.assertEqual(int.from_bytes(elf[18:20], "little"), machine, abi_entry)
+                    for marker in (
+                        b"Java_com_ghostnshell_NativeEngine_nativeCreateWithDir",
+                        b"Java_com_ghostnshell_NativeEngine_nativeExecuteRpc",
+                        b"Java_com_ghostnshell_NativeEngine_nativeTick",
+                        b"elastic_captain", b"plugsuit_pilot_zero", b"gear_5_transform",
+                        b"Drums of Liberation", b"bounding_boxes_enabled",
+                        b"reset_shell_lighting", b"physical_behavior",
+                    ):
+                        self.assertTrue(marker in elf, f"{abi_entry} missing {marker!r}")
 
     def test_audit_blockers_1_through_8_cross_host_rpc_contracts(self) -> None:
         with LiveHostBridge(no_default_spawn=True) as bridge:

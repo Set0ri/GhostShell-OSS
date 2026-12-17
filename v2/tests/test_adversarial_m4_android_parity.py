@@ -151,8 +151,13 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         shared = REPO_ROOT.parent / "shared/android/com/ghostnshell/mobile"
         glyphs = (shared / "TrayGlyph.kt").read_text()
         self.assertIn("TrayDrawing", icons_kt)
-        self.assertIn("repeat(8)", glyphs)
-        self.assertIn("c.rotate(45f", glyphs)
+        self.assertIn("Glyph.SETTINGS -> TrayGlyph.TOOLS", icons_kt)
+        self.assertIn('TOOLS("settings", ShellPaths.TOOLS)', glyphs)
+        paths = (shared / "ShellPaths.kt").read_text()
+        # The eight teeth now come from the shared SVG's outer and inner arcs.
+        gear = paths.split('const val TOOLS = "', 1)[1].split('"', 1)[0]
+        self.assertEqual(gear.count("A9.65 9.65"), 8)
+        self.assertEqual(gear.count("A7.25 7.25"), 8)
         for glyph in ["SIGNATURE", "MOON", "TREAT", "SCAN", "CLIP", "REPLY_LEFT", "NOTIF_BUBBLE"]:
             self.assertIn(glyph, icons_kt)
 
@@ -162,7 +167,7 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
                              ("VISION", "2 * TARGET + 18"), ("SETTINGS", "3 * TARGET + 20")]:
             self.assertIn(f"{symbol} = {expr}", metrics)
             self.assertIn(f"TrayMetrics.{symbol} * dp", tray_kt)
-        for spine_tip in ['"Chat"', '"Vision & Capture"', '"Settings"']:
+        for spine_tip in ['"Chat"', '"Vision & Capture"', '"Shell tools"']:
             self.assertIn(spine_tip, tray_kt)
         for vis_item in ['"Voice input"', '"Snap Screenshot"', '"Attach File"', '"Live Share"', '"Record Clip"', '"Scan Screen"']:
             self.assertIn(vis_item, tray_kt)
@@ -198,8 +203,9 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         self.assertIn("talkComposerLp", service_kt)
 
         sizing = (REPO_ROOT.parent / "shared/android/com/ghostnshell/mobile/ShellSizing.kt").read_text()
-        self.assertIn("const val DEFAULT = .18f", sizing)
-        self.assertIn("listOf(DEFAULT, .30f, REFERENCE, .725f)", sizing)
+        self.assertIn("const val TINY = .18f", sizing)
+        self.assertIn("const val DEFAULT = 87f / (CELL_DP * (420f / 160f))", sizing)
+        self.assertIn("listOf(TINY, DEFAULT, REFERENCE, .725f)", sizing)
         self.assertIn("var primarySizeScale: Float = ShellSizing.DEFAULT", models_kt)
         self.assertIn("var secondarySizeScale: Float = ShellSizing.DEFAULT", models_kt)
         self.assertIn("var hoverModalEnabled: Boolean = true", models_kt)
