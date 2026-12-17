@@ -3,6 +3,7 @@
 // are baked in. Rebuild with node scripts/engrave-card-backs.cjs.
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const sharp = require(require.resolve('sharp', {paths:[path.join(root, 'desktop_electron')]}));
 const output = path.join(root,'assets/textures/card-backs');
@@ -306,6 +307,27 @@ async function stamp() {
     await sharp(Buffer.from(mark)).resize(144).png({palette:true}).toFile(path.join(output,full?'logo.png':'stamp.png'));
   }
 }
+// Register only the artwork shipped by this generator, never preview studies.
+async function updateInventory() {
+  const file = path.join(root, 'assets/PROVENANCE.json');
+  const inventory = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const plates = metallic.flatMap(([tier]) => [
+    tier + '.webp', tier + '-foil.png', 'pearl-' + tier + '.webp',
+    'riemann-' + tier + '.webp', 'riemann-' + tier + '-foil.png'
+  ]);
+  for (const name of [...plates, 'logo.png', 'stamp.png'].sort()) {
+    const bytes = fs.readFileSync(path.join(output, name));
+    const {width, height, format} = await sharp(bytes).metadata();
+    inventory.assets['textures/card-backs/' + name] = {
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      size_bytes: bytes.length, width, height, mime_type: 'image/' + format,
+      author: inventory.default_author, license: inventory.license
+    };
+  }
+  inventory.total_assets = Object.keys(inventory.assets).length;
+  fs.writeFileSync(file, JSON.stringify(inventory, null, 2) + '\n');
+}
+
 async function build(){
   // Preview-only studies stay outside the application bundle.
   if(process.argv.includes('--studies')) {
@@ -316,12 +338,14 @@ async function build(){
     }
     return;
   }
+  if (process.argv.includes('--inventory-only')) return updateInventory();
   await stamp();
   for(const palette of metallic) {
     await save(eclipse(palette),output);
     await save(eclipse(palette,true),output);
     await save(riemann(palette),output);
   }
+  await updateInventory();
 }
 if(require.main===module)build().catch(err=>{console.error(err);process.exitCode=1;});
 module.exports={zeta,riemann,metallic,save};

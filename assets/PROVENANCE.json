@@ -6,7 +6,7 @@
   "default_author": "Set0ri",
   "copyright": "Copyright (c) 2024-2026 Set0ri & GhostShell Contributors",
   "generated_at": "2026-11-30T02:15:49.239842+00:00",
-  "total_assets": 1501,
+  "total_assets": 1533,
   "assets": {
     "brand/final_exo_hood/ghostnshell_exo_hood.ico": {
       "sha256": "0d0e97fc9da509a2a6d6cb87246889b8a20033300b07d2e9bc3971a80f7d7bb0",
@@ -13516,6 +13516,294 @@
       "mime_type": "image/png",
       "author": "OpenAI Codex",
       "license": "Custom / Local BYO"
+    },
+    "textures/card-backs/classic-foil.png": {
+      "sha256": "dfdc90ecdb0ba99289328ad95540255c3498ad8edc7ec5e2e98c0f6eb5d213cf",
+      "size_bytes": 84755,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/classic.webp": {
+      "sha256": "bad08972fcb11682926db89fb3380a4a92edae69d00b67def84f9997dc714689",
+      "size_bytes": 323184,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/epic-foil.png": {
+      "sha256": "0b921833a20af08ea8aefb4e76944da449a4da7a00aead46cc7a56ff622c96cf",
+      "size_bytes": 95132,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/epic.webp": {
+      "sha256": "1e64c27fe3f74833b463df63c0c98440b9a8939218a7a94700ecadbd938e152d",
+      "size_bytes": 387040,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/legendary-foil.png": {
+      "sha256": "b55d106cf1a8ed06f7512e425163117dbad7682631e258761ed04738b18e5d07",
+      "size_bytes": 98046,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/legendary.webp": {
+      "sha256": "e0f7f618dc8c8621b9db47cd9685e8249ca11bae449a9acb6a6a058c2b5a914c",
+      "size_bytes": 391366,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/logo.png": {
+      "sha256": "dee28207297fff18bba739198d992794bfed28d3d3a06b7aec79f5ddc5169b84",
+      "size_bytes": 4167,
+      "width": 144,
+      "height": 144,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/masterpiece-foil.png": {
+      "sha256": "350eb2810fcaca6183f9519a12a73ac8c0f75602310958cf58d29770e57a4430",
+      "size_bytes": 110184,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/masterpiece.webp": {
+      "sha256": "82735184c7edcbef23de10e3268bcfde99832c33c4f063625d572e1737bc3e4e",
+      "size_bytes": 395356,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/mythic-foil.png": {
+      "sha256": "dc5843dd6f83ef6aa52dd1380931b7d7044b8c5d14a406efe5ca4d2b3fea90e6",
+      "size_bytes": 107662,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/mythic.webp": {
+      "sha256": "22795ff339807f537b7eb7f6e1b8819cab8a29ed95f1969f14b8271c8baa711f",
+      "size_bytes": 389418,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/pearl-classic.webp": {
+      "sha256": "7c2b979f54ba61ea654d474c7993cf1c6c909197c1895d5c49b1968f0d57b5ae",
+      "size_bytes": 197832,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/pearl-epic.webp": {
+      "sha256": "a27f20c5170fa4e70092c7fff945c215dc88e0e8e3375f06970617f5128d69d9",
+      "size_bytes": 223746,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/pearl-legendary.webp": {
+      "sha256": "dca2f1177f59ae594223082801e194c36fb0b19905bbf2c893649dd7ed168214",
+      "size_bytes": 222830,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/pearl-masterpiece.webp": {
+      "sha256": "ff42490b4bd4b898d32692bb0d5dba5e497d5178910dfb904de7deebc8c4484f",
+      "size_bytes": 231588,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/pearl-mythic.webp": {
+      "sha256": "be9f8d73cd510a5f89409ee2199bcc78a7a6a4cb5eac507158856952e1052879",
+      "size_bytes": 233880,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/pearl-rare.webp": {
+      "sha256": "da075c0f4d3d02adfc384fa892b0fcfd70bcf5142ae42adbb5cb8cc841c5d24b",
+      "size_bytes": 216570,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/rare-foil.png": {
+      "sha256": "173afce522fc8f4bec90c649a5fd0097051e06a9d883b50bfdac72797ab74904",
+      "size_bytes": 90057,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/rare.webp": {
+      "sha256": "3a44e96a8e137cee5e45bbe571198ba7a475ccbb01a0a19e3cf2055bf84afc3b",
+      "size_bytes": 377348,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-classic-foil.png": {
+      "sha256": "eb799460808a4e9f07c0727235f36b77654bba289232349c7d54bccb9128d53a",
+      "size_bytes": 93411,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-classic.webp": {
+      "sha256": "4898ae121560337e17c748cca8423152587cf8c0ce70be9715b66775be74922b",
+      "size_bytes": 268246,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-epic-foil.png": {
+      "sha256": "5429d2a29a2dbe3d8fce4c1e848fb7452b1c4f14813b0b00adc4eb20fe12dbef",
+      "size_bytes": 97498,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-epic.webp": {
+      "sha256": "2f1a3a2c0f625a9afdffdbfbfafd1d0c6e343fc1eb7407c1af838025cde75cfb",
+      "size_bytes": 295144,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-legendary-foil.png": {
+      "sha256": "01490f94b62d63f3424153559ca93e3f811afd4a6aa48430294dab11cd401ee6",
+      "size_bytes": 97552,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-legendary.webp": {
+      "sha256": "84984aafb63224b6c447052b2f68b894e503d42cd96d86954a83ea1f46a4c144",
+      "size_bytes": 294934,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-masterpiece-foil.png": {
+      "sha256": "b3d4b9550fca0238c1d541f36dcb9dd539ba776cd6f699aabf39fee4c81065bc",
+      "size_bytes": 94986,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-masterpiece.webp": {
+      "sha256": "392cfce981d1bc32124dbbb69676e415bbef36740495e2ea6e51a39ae0c44a0e",
+      "size_bytes": 306274,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-mythic-foil.png": {
+      "sha256": "c066bb2ea3f4882591ab7ca37e6409f18f126c562e7de8251327ec9d199842ab",
+      "size_bytes": 97504,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-mythic.webp": {
+      "sha256": "f56bd3e7e81099a652a9fcf7f17ef1fde61650a436e8b0fd29ea9bb1fb12ab88",
+      "size_bytes": 286180,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-rare-foil.png": {
+      "sha256": "2fbff5ec7aba279dcc9cc0e8cfbef73b9c22b4de26816d9d70811a4927dbdf70",
+      "size_bytes": 95700,
+      "width": 720,
+      "height": 1080,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/riemann-rare.webp": {
+      "sha256": "42de5e3625ac048e91fae4d1277aa8e464026de1b90465ac8ab908390acb3a46",
+      "size_bytes": 295398,
+      "width": 960,
+      "height": 1440,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "textures/card-backs/stamp.png": {
+      "sha256": "b23b42b1adac08cff254796d1ede02a0c2708b2f98ff49293cf1901f5b001fad",
+      "size_bytes": 3686,
+      "width": 144,
+      "height": 144,
+      "mime_type": "image/png",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
     }
   }
 }
