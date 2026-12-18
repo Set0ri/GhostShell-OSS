@@ -1085,7 +1085,11 @@ async function checkLabAccess({ check, byId, settle }) {
 
 // Include optional editions even if the corresponding pack isn't installed.
 async function checkStillWorlds({ check }) {
-  // The starter and Evolving editions intentionally revisit their hatch environments.
+  // These two HD upgrades use existing islands with deliberate landing heights.
+  const upgrades = {
+    mother_shimeji: { art: 'toko', motion: 'falls', floor: 53 },
+    kaajal_shimeji: { art: 'ink', motion: 'wind', floor: 53 },
+  };
   const shared = {
     chopper_shimeji: 'candy_reindeer',
     chopper_lit_hd_v2_shimeji: 'candy_reindeer',
@@ -1102,9 +1106,13 @@ async function checkStillWorlds({ check }) {
   canvas.height = 96;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   for (const [id, { art, motion, floor, planes }] of SHELLDEX_PRINTS) {
-    if (shared[id]) check(art === shared[id] && motion, `${id} must keep its hatch scene and motion`);
+    const upgrade = upgrades[id];
+    if (upgrade) {
+      check(art === upgrade.art && motion === upgrade.motion && floor === upgrade.floor,
+        `${id} must keep its shared island, motion and landing`);
+    } else if (shared[id]) check(art === shared[id] && motion, `${id} must keep its hatch scene and motion`);
     else check(!scenes.has(art) && motion, `${id} needs a distinct scene and motion`);
-    scenes.add(art);
+    if (!shared[id] && !upgrade) scenes.add(art);
     const image = new Image();
     image.src = `../../../shared/scenes/still-worlds/islands/${art}.webp`;
     await image.decode();
@@ -1130,6 +1138,9 @@ async function checkStillWorlds({ check }) {
       check(name === 'sky' ? solid === area : solid > 5 && solid < area / 2,
         `${art} ${name} needs an opaque sky or an isolated cutout`);
     }
+  }
+  for (const [id, { art }] of Object.entries(upgrades)) {
+    check(SHELLDEX_PRINTS.has(id) && scenes.has(art), `${id} needs its original island and upgrade`);
   }
 }
 
