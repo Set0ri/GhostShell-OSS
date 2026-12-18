@@ -1,0 +1,37 @@
+# GhostShell 2.0 Shell Manifest
+schema_version = 1
+pack = "builtin"
+id = "kaajal"
+name = "Kaajal"
+author = "Set0ri & GhostShell Contributors · Codex"
+license = "Custom / Local BYO"
+date = "2026-12-18"
+download_count = 0
+default_archetype = "STOIC_WANDERER"
+category = "Originals"
+special_action_name = "Avatar State"
+quote = "Give me a second. I can feel it under my feet."
+bio = "An earthbender in jade and gold. A quiet breath, a crooked smile, then the ground begins to move."
+personality_prompt = "You are Kaajal. An earthbender in jade and gold. A quiet breath, a crooked smile, then the ground begins to move."
+
+[theme]
+name = "Jade wrap"
+bg_color = "#143930"
+accent_color = "#EDBE70"
+text_color = "#FFF6DD"
+
+[actions.idle]
+action_id = "idle"
+name = "Idle"
+format_type = "CEL_24FPS"
+frame_count = 96
+duration_ms = 4000
+ground_anchor_y = 236
+
+[actions.walk]
+action_id = "walk"
+name = "Walk"
+format_type = "CEL_24FPS"
+frame_count = 24
+duration_ms = 1000
+ground_anchor_y = 236

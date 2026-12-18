@@ -4,7 +4,7 @@ GhostNShell 2.0 — Live E2E Suite 14: GhostShell v1 100% Feature Parity (`test_
 
 Exercises the real compiled Rust `host_bridge` binary (`LiveHostBridge`), Pipeline SDK, Desktop ES/HTML
 host, and Android Kotlin/APK host across every v1 parity requirement:
-  1. 46 canonical shells (`luffy_24fps`, `luffy_gear5_24fps`, `rei_ayanami_24fps`), 24fps `sheets/` strips,
+  1. 48 canonical shells (`luffy_24fps`, `luffy_gear5_24fps`, `rei_ayanami_24fps`), 24fps `sheets/` strips,
      and `_shimeji` / shorthand alias resolution.
   2. Primary & Partner Size Sliders (`0.01x..2.50x`), per-shell scale overrides, continuous Pace / Gravity /
      Bounce / Friction sliders, autonomous Sky-Drop Item Spawner (`5s..60s`), `user_focus_priorities`,
@@ -34,10 +34,10 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
     """Non-mocked end-to-end verification of 100% GhostShell v1 parity in GhostNShell 2.0."""
 
     def test_50_canonical_shells_24fps_sheets_and_alias_normalization(self) -> None:
-        self.assertEqual(len(CANONICAL_50_SHELL_IDS), 46)
+        self.assertEqual(len(CANONICAL_50_SHELL_IDS), 48)
         resolver = CatalogAssetResolver()
         verify = resolver.verify_all_50_present()
-        self.assertEqual(verify["total"], 46)
+        self.assertEqual(verify["total"], 48)
         self.assertTrue(verify["all_present"], f"Missing canonical shells: {verify['missing']}")
 
         for cel_id in ("ghostshell", "ghostshell_ghost", "cyber_ta", "starlight_witch"):
@@ -49,7 +49,7 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
 
         with LiveHostBridge(no_default_spawn=True) as bridge:
             listed = bridge.call("catalog.list_shells", {"sort_field": "DownloadCount", "sort_order": "Descending"})
-            self.assertEqual(listed["total_catalog_count"], 46)
+            self.assertEqual(listed["total_catalog_count"], 48)
             self.assertEqual(listed["shells"][0]["id"], "ghostshell")
             self.assertEqual(listed["shells"][0]["download_count"], 500_000)
 
@@ -239,7 +239,7 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
                          "js/components/action_dock.js", "js/components/chat.js", "css/style.css"):
             self.assertTrue((DESKTOP_DIR / "renderer" / filename).is_file(), filename)
 
-        # Android 46-shell catalog, floating satellite wings / helpers / governor / HD2D / chat, & fresh ELF JNI symbols
+        # Android 50-shell catalog, floating satellite wings / helpers / governor / HD2D / chat, & fresh ELF JNI symbols
         android_java = WORKSPACE_ROOT / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell"
         kt_cat = (android_java / "engine" / "ShellCatalogData.kt").read_text(encoding="utf-8")
         for sid in ("luffy_24fps", "luffy_gear5_24fps", "rei_ayanami_24fps"):
@@ -338,7 +338,7 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
 
             # Blocker 6 + Challenge 1: Eco (30/30/false), Turbo (90/90 + explicit overrides), Ultra (120/240), and hardware_boost
             st_check = bridge.call("engine.status", {})
-            self.assertEqual(int(st_check["catalog_shells"]), 46)
+            self.assertEqual(int(st_check["catalog_shells"]), 48)
             eco = bridge.call("engine.set_performance_mode", {"mode": "Eco"})
             self.assertEqual(eco["performance_mode"]["mode"], "Eco")
             self.assertEqual(int(eco["performance_mode"]["target_fps"]), 30)

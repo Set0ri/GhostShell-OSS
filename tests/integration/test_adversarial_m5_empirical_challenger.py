@@ -141,9 +141,9 @@ class TestHygieneAndPathLeakage(unittest.TestCase):
             toml_content = manifest.read_text(encoding="utf-8")
             self.assertIn("ground_anchor_y = 236", toml_content)
 
-        # Check all 13 physical character folders have shell.toml
+        # Check all 15 physical character folders have shell.toml
         subdirs = [d for d in CHARACTERS_DIR.iterdir() if d.is_dir()]
-        self.assertEqual(len(subdirs), 13, f"Expected exactly 13 character subdirectories, found {len(subdirs)}")
+        self.assertEqual(len(subdirs), 15, f"Expected exactly 15 character subdirectories, found {len(subdirs)}")
         for d in subdirs:
             self.assertTrue((d / "shell.toml").is_file(), f"Missing shell.toml in {d.name}")
 
@@ -413,7 +413,8 @@ class TestMigratedRuntimePacks(unittest.TestCase):
         """Every download must have a unique ID, pinned archive, and both kinds of preview."""
         registry = json.loads((PACKS_DIR.parent / "registry.json").read_text(encoding="utf-8"))
         slugs = {s["slug"] for s in registry["shells"]}
-        self.assertEqual(len(slugs), 68)
+        self.assertEqual(len(slugs), 70)
+        self.assertTrue({"mother", "kaajal"} <= slugs)
         self.assertEqual(len(slugs), len(registry["shells"]))
         self.assertEqual(len(slugs), registry["count"])
         tracked = subprocess.check_output(

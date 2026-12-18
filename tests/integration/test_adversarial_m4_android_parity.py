@@ -37,32 +37,33 @@ ANDROID_SRC = REPO_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main"
 class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
     """Empirical adversarial test suite for Milestone M4 Android UI Parity & Canonical Shell UI Rig."""
 
-    def test_canonical_48_shells_carousel_rotation_math_and_boundaries(self) -> None:
-        """Verify carousel rotation (< and >) cycles cleanly through all 48 shells with no out-of-bounds or zero-division."""
+    def test_canonical_50_shells_carousel_rotation_math_and_boundaries(self) -> None:
+        """Verify carousel rotation (< and >) cycles cleanly through all 50 shells with no out-of-bounds or zero-division."""
         catalog_kt = (ANDROID_SRC / "engine" / "ShellCatalogData.kt").read_text(encoding="utf-8")
         stage_kt = (ANDROID_SRC / "ui" / "StageObserverScreen.kt").read_text(encoding="utf-8")
 
         shell_ids = re.findall(r'ShellRecord\("([^"]+)"', catalog_kt)
-        self.assertEqual(len(shell_ids), 48, f"Expected exactly 48 canonical shells in ShellCatalogData.kt, got {len(shell_ids)}")
-        self.assertEqual(len(set(shell_ids)), 48, "All 48 canonical shell IDs must be unique")
+        self.assertEqual(len(shell_ids), 50, f"Expected exactly 50 canonical shells in ShellCatalogData.kt, got {len(shell_ids)}")
+        self.assertEqual(len(set(shell_ids)), 50, "All 50 canonical shell IDs must be unique")
 
+        self.assertTrue({"mother", "kaajal"} <= set(shell_ids))
         self.assertIn("rotateShellSelection", stage_kt)
         self.assertIn("(currentIdx + direction + allShellsList.size) % allShellsList.size", stage_kt)
         self.assertIn(".coerceAtLeast(0)", stage_kt)
 
         current_idx = 0
         visited_forward = [shell_ids[current_idx]]
-        for _ in range(1, 48):
+        for _ in range(1, len(shell_ids)):
             current_idx = (current_idx + 1 + len(shell_ids)) % len(shell_ids)
             visited_forward.append(shell_ids[current_idx])
 
-        self.assertEqual(len(set(visited_forward)), 48, "Forward rotation must visit all 48 distinct shells")
+        self.assertEqual(len(set(visited_forward)), 50, "Forward rotation must visit all 50 distinct shells")
         current_idx = (current_idx + 1 + len(shell_ids)) % len(shell_ids)
-        self.assertEqual(current_idx, 0, "48 forward steps must wrap back to index 0")
+        self.assertEqual(current_idx, 0, "50 forward steps must wrap back to index 0")
 
         current_idx = 0
         next_idx = (current_idx - 1 + len(shell_ids)) % len(shell_ids)
-        self.assertEqual(next_idx, 47, "Backward rotation from 0 must wrap around to index 47 (zoro)")
+        self.assertEqual(next_idx, 49, "Backward rotation from 0 must wrap around to index 49 (zoro)")
         self.assertEqual(shell_ids[next_idx], "zoro")
 
         for edge_id in ["", "unknown_shell_xyz", "null", "MISSING_SHELL", "   "]:
@@ -74,15 +75,15 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
             self.assertEqual(coerced_idx, 0, f"Unknown shell '{edge_id}' must safely coerce to index 0")
             next_fwd = (coerced_idx + 1 + len(shell_ids)) % len(shell_ids)
             next_bwd = (coerced_idx - 1 + len(shell_ids)) % len(shell_ids)
-            self.assertTrue(0 <= next_fwd < 48)
-            self.assertTrue(0 <= next_bwd < 48)
+            self.assertTrue(0 <= next_fwd < len(shell_ids))
+            self.assertTrue(0 <= next_bwd < len(shell_ids))
 
         random.seed(42)
         idx = 0
         for _ in range(2000):
             step = random.choice([-1, 1])
             idx = (idx + step + len(shell_ids)) % len(shell_ids)
-            self.assertTrue(0 <= idx < 48)
+            self.assertTrue(0 <= idx < len(shell_ids))
             self.assertIsNotNone(shell_ids[idx])
 
     def test_pedestal_disc_bobbing_coordinates_and_zero_division_resilience(self) -> None:

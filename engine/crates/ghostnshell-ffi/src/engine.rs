@@ -241,7 +241,7 @@ impl SharedGhostEngine {
         engine
     }
 
-    /// Registers distinct, lore-accurate `CharacterDefaultProfile`s for all 47 canonical shells
+    /// Registers distinct, lore-accurate `CharacterDefaultProfile`s for all canonical shells
     /// in `self.catalog` (preserving any already-registered profile via `or_insert_with`).
     pub fn populate_builtin_character_defaults(&mut self) {
         let shells: Vec<(String, String, String)> = self
@@ -3925,7 +3925,7 @@ mod tests {
         let engine = SharedGhostEngine::new(1920, 1080);
         let catalog_len = engine.catalog.len();
         assert_eq!(
-            catalog_len, 46,
+            catalog_len, 48,
             "Catalog must contain all active canonical shells"
         );
         assert_eq!(
@@ -4109,7 +4109,7 @@ mod tests {
             reply
         );
 
-        // Reload persisted HostRuntime and verify 47 builtin character defaults + user_display_name survive
+        // Reload persisted HostRuntime and verify builtin character defaults + user_display_name survive
         let rt2 = HostRuntime::with_data_dir(1920, 1080, false, Some(tmp_dir.clone()), None);
         assert_eq!(
             rt2.engine.settings_store.cascade.user_display_name,

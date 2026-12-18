@@ -6,7 +6,7 @@
   "default_author": "Set0ri",
   "copyright": "Copyright (c) 2024-2026 Set0ri & GhostShell Contributors",
   "generated_at": "2026-11-30T02:15:49.239842+00:00",
-  "total_assets": 1541,
+  "total_assets": 1543,
   "assets": {
     "brand/final_exo_hood/ghostnshell_exo_hood.ico": {
       "sha256": "0d0e97fc9da509a2a6d6cb87246889b8a20033300b07d2e9bc3971a80f7d7bb0",
@@ -13874,6 +13874,24 @@
       "width": 256,
       "height": 256,
       "mime_type": "image/png",
+      "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "characters/kaajal/shell.toml": {
+      "sha256": "14badaa894aede6895bb6c8fe852cb37a061bdf9374ecc87378445183db8b252",
+      "size_bytes": 981,
+      "width": null,
+      "height": null,
+      "mime_type": "text/plain",
+      "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "characters/mother/shell.toml": {
+      "sha256": "536824e95a4bb178f9841190e939e7fd760e1e798d71492e0bb6e73cf55b4755",
+      "size_bytes": 914,
+      "width": null,
+      "height": null,
+      "mime_type": "text/plain",
       "author": "Set0ri & GhostShell Contributors · Codex",
       "license": "Custom / Local BYO"
     }

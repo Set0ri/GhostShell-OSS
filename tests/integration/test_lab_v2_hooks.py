@@ -78,7 +78,7 @@ class TestLiveLabStudioGenUiAndHooks(unittest.TestCase):
             s4 = bridge.call("studio.step4", {"recipe_ids": ["eat_popcorn", "wand_duel"]})
             lyra_id = s4["manifest"].get("id") or s4["manifest"].get("shell_id")
             self.assertTrue(lyra_id)
-            self.assertEqual(len(bridge.call("catalog.list_shells", {})["shells"]), 47)
+            self.assertEqual(len(bridge.call("catalog.list_shells", {})["shells"]), 49)
 
             # One-shot `lab.studio.compile` with REAL 4-frame 256x64 PNG strip
             png_strip_b64 = base64.b64encode(make_test_png_bytes(width=256, height=64, frames=4)).decode("ascii")
@@ -112,7 +112,7 @@ class TestLiveLabStudioGenUiAndHooks(unittest.TestCase):
                 },
             )
             self.assertTrue(comp_gif["success"])
-            self.assertEqual(comp_gif["catalog_count"], 49)
+            self.assertEqual(comp_gif["catalog_count"], 51)
 
             # Corrupt base64 rejected cleanly
             bad_b64 = bridge.call_raw(

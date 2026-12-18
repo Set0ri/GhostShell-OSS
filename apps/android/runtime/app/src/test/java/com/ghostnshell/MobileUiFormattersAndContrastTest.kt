@@ -36,7 +36,7 @@ class MobileUiFormattersAndContrastTest {
     @Test
     fun testAllCanonical50ShellsFormatCleanly() {
         val shells = ShellCatalogData.createCanonical52()
-        assertEquals("Expected 48 active shells", 48, shells.size)
+        assertEquals("Expected 50 active shells", 50, shells.size)
         for (shell in shells) {
             val model = MobileUiFormatters.formatShellDisplay(
                 id = shell.id,

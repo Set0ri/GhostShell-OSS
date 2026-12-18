@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GhostNShell 2.0 — Live E2E Suite 2: 47-Companion Catalog, Search, 4-Way Sort & Composable Store.
+GhostNShell 2.0 — Live E2E Suite 2: 48-Companion Catalog, Search, 4-Way Sort & Composable Store.
 
 Exercises the real compiled Rust `host_bridge` binary and `CatalogAssetResolver` (zero mock classes).
 """
@@ -19,7 +19,7 @@ HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
 class TestLiveCatalogAndStore(unittest.TestCase):
-    """Live integration tests for the 47-shell catalog, dual-dir assets, search/sort, and 4-tab Store."""
+    """Live integration tests for the 48-shell catalog, dual-dir assets, search/sort, and 4-tab Store."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -31,10 +31,10 @@ class TestLiveCatalogAndStore(unittest.TestCase):
 
     def test_all_47_canonical_shells_metadata_and_female_draco_lore(self) -> None:
         res = self.bridge.call("catalog.list_shells", {"sort_field": "Name", "sort_order": "Ascending"})
-        self.assertEqual(res["total_catalog_count"], 46)
-        self.assertEqual(res["matched_count"], 46)
+        self.assertEqual(res["total_catalog_count"], 48)
+        self.assertEqual(res["matched_count"], 48)
         shells: List[Dict[str, object]] = res["shells"]
-        self.assertEqual(len(shells), 46)
+        self.assertEqual(len(shells), 48)
 
         live_ids = sorted(str(s["id"]) for s in shells)
         self.assertEqual(tuple(live_ids), CANONICAL_47_SHELL_IDS)
@@ -42,6 +42,8 @@ class TestLiveCatalogAndStore(unittest.TestCase):
         by_id = {str(s["id"]): s for s in shells}
         for must_have in (
             "antigravity",
+            "kaajal",
+            "mother",
             "cyber_ta",
             "starlight_witch",
             "serpent_duelist",
@@ -78,12 +80,12 @@ class TestLiveCatalogAndStore(unittest.TestCase):
     def test_dual_directory_asset_resolution_for_all_47_shells(self) -> None:
         resolver = CatalogAssetResolver()
         verify = resolver.verify_all_47_present()
-        self.assertEqual(verify["total"], 46)
-        self.assertEqual(verify["resolved_count"], 46)
+        self.assertEqual(verify["total"], 48)
+        self.assertEqual(verify["resolved_count"], 48)
         self.assertTrue(verify["all_present"], f"Missing shell assets: {verify['missing']}")
 
         resolved = resolver.resolve_all_47()
-        self.assertEqual(len(resolved), 46)
+        self.assertEqual(len(resolved), 48)
         self.assertEqual(resolved["starlight_witch"].presentation_mode, "cel_24fps")
         self.assertNotIn("cosmic_singularity", resolved)
         self.assertNotIn("custom_holo_core", resolved)
@@ -137,7 +139,7 @@ class TestLiveCatalogAndStore(unittest.TestCase):
             "catalog.list_shells",
             {"query": "  ANTIGRAVITY  ", "sort_field": "Name", "sort_order": "Ascending"},
         )
-        self.assertEqual(ag_res["total_catalog_count"], 46)
+        self.assertEqual(ag_res["total_catalog_count"], 48)
         matched_ids = {s["id"] for s in ag_res["shells"]}
         self.assertIn("antigravity", matched_ids)
 
@@ -148,7 +150,7 @@ class TestLiveCatalogAndStore(unittest.TestCase):
         empty_match = self.bridge.call("catalog.list_shells", {"query": "__nonexistent_quantum_shell_xyz__"})
         self.assertEqual(empty_match["matched_count"], 0)
         self.assertEqual(empty_match["shells"], [])
-        self.assertEqual(empty_match["total_catalog_count"], 46)
+        self.assertEqual(empty_match["total_catalog_count"], 48)
 
         punct_match = self.bridge.call("catalog.list_shells", {"query": ".*+?^${}()|[]\\"})
         self.assertEqual(punct_match["matched_count"], 0)

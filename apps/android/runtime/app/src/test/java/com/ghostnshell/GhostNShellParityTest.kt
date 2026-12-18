@@ -35,11 +35,11 @@ class GhostNShellParityTest : EngineFixtureTest() {
         val h = NativeEngine.create(1080, 2200, dir, spawnDefaults = false)
         try {
             val all = NativeEngine.executeRpcMap(h, "catalog.list_shells")
-            assertEquals(48, all.numInt("total_catalog_count"))
+            assertEquals(50, all.numInt("total_catalog_count"))
             @Suppress("UNCHECKED_CAST")
             val shells = all.arr("shells") as List<Map<String, Any?>>
-            assertEquals(48, shells.size)
-            assertTrue(shells.map { it.str("id") }.containsAll(listOf("nightlight_pastoral_hd", "milk_pastoral_hd")))
+            assertEquals(50, shells.size)
+            assertTrue(shells.map { it.str("id") }.containsAll(listOf("nightlight_pastoral_hd", "milk_pastoral_hd", "mother", "kaajal")))
             assertNotNull(shells.firstOrNull { it.str("id") == "luffy_24fps" })
             assertNotNull(shells.firstOrNull { it.str("id") == "luffy_gear5_24fps" })
             assertNotNull(shells.firstOrNull { it.str("id") == "rei_ayanami_24fps" })
@@ -259,7 +259,7 @@ class GhostNShellParityTest : EngineFixtureTest() {
         val h = NativeEngine.create(1080, 2200, dir, spawnDefaults = false)
         try {
             val rt = NativeEngine.getManagedRuntime(h)!!
-            assertEquals(48, rt.cascade.characterDefaults.size)
+            assertEquals(50, rt.cascade.characterDefaults.size)
             val taEff = rt.cascade.resolveEffective("antigravity_ta_24fps", true)
             assertEquals("Antigravity", taEff.chatAiMode); assertEquals("Active", taEff.speechCadence); assertEquals("Balanced", taEff.physicalBehavior)
             val dracoEff = rt.cascade.resolveEffective("draco_24fps", false)
@@ -478,7 +478,7 @@ class GhostNShellParityTest : EngineFixtureTest() {
 
             // engine.status & engine.resize
             val status = NativeEngine.executeRpcMap(h, "engine.status")
-            assertEquals(48, status.numInt("catalog_shells"))
+            assertEquals(50, status.numInt("catalog_shells"))
             val resized = NativeEngine.executeRpcMap(h, "engine.resize", mapOf("width" to 2200, "height" to 1080))
             assertEquals(2200, resized.numInt("screen_width"))
 

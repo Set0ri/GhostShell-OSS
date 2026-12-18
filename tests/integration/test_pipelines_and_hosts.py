@@ -168,7 +168,7 @@ class TestAnimationCreationPipelines(unittest.TestCase):
 
         resolver = CatalogAssetResolver()
         resolved = resolver.resolve_all_47()
-        self.assertEqual(len(resolved), 46)
+        self.assertEqual(len(resolved), 48)
         self.assertEqual(set(resolved.keys()), set(CANONICAL_47_SHELL_IDS))
         verify = resolver.verify_all_47_present()
         self.assertTrue(verify["all_present"], f"Missing shell assets: {verify['missing']}")
@@ -186,13 +186,13 @@ class TestAnimationCreationPipelines(unittest.TestCase):
         self.assertIn("ghostshell", bundled)
         self.assertEqual([slug for slug, present in bundled.items() if not present], [])
 
-        # Verify Android `engine/ShellCatalogData.kt` defines 48 unique ShellRecord entries with the active core
+        # Verify Android `engine/ShellCatalogData.kt` defines 50 unique ShellRecord entries with the active core
         kt_cat = (
             WORKSPACE_ROOT / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "engine" / "ShellCatalogData.kt"
         ).read_text(encoding="utf-8")
         android_shell_ids = re.findall(r'ShellRecord\("([^"]+)"', kt_cat)
-        self.assertEqual(len(android_shell_ids), 48, f"Expected 48 ShellRecord entries in ShellCatalogData.kt, got {len(android_shell_ids)}")
-        self.assertEqual(len(set(android_shell_ids)), 48, "Android ShellCatalogData.kt shell IDs must be unique")
+        self.assertEqual(len(android_shell_ids), 50, f"Expected 50 ShellRecord entries in ShellCatalogData.kt, got {len(android_shell_ids)}")
+        self.assertEqual(len(set(android_shell_ids)), 50, "Android ShellCatalogData.kt shell IDs must be unique")
         for core_sid in (
             "nightlight_pastoral_hd", "milk_pastoral_hd",
             "antigravity", "aria", "cyra",
@@ -208,7 +208,7 @@ class TestNativeHostBridgeCrossPlatformHostsAndApk(unittest.TestCase):
     def test_live_host_bridge_47_catalog_jni_c_abi_and_built_debug_apk(self) -> None:
         with LiveHostBridge(width=1920, height=1080, no_default_spawn=True) as bridge:
             st = bridge.call("engine.status", {})
-            self.assertEqual(st["catalog_count"], 46)
+            self.assertEqual(st["catalog_count"], 48)
             self.assertEqual(st["snapshot_struct_bytes"], 64)
 
             # Malformed JSON -> -32700 Parse error

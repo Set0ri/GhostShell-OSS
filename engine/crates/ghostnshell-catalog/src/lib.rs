@@ -95,7 +95,7 @@ mod tests {
         let registry = ShellRegistry::new();
         assert_eq!(
             registry.len(),
-            46,
+            48,
             "Canonical roster excludes archived shells"
         );
 
@@ -115,8 +115,12 @@ mod tests {
             assert!(!shell.name.is_empty(), "Shell name cannot be empty");
             assert_eq!(shell.date.len(), 10, "Date format must be YYYY-MM-DD");
             assert!(
-                shell.download_count >= 5100 && shell.download_count <= 500000,
-                "Download count {} for {} out of expected 5.1k-500k range",
+                if matches!(shell.id.as_str(), "mother" | "kaajal") {
+                    shell.download_count == 0
+                } else {
+                    (5100..=500000).contains(&shell.download_count)
+                },
+                "Download count {} for {} does not match the launch catalog",
                 shell.download_count,
                 shell.id
             );
@@ -157,10 +161,17 @@ mod tests {
 
         let by_downloads_desc = registry.sort_by(SortField::DownloadCount, SortOrder::Descending);
         assert_eq!(by_downloads_desc[0].id, "ghostshell");
-        assert_eq!(by_downloads_desc.last().unwrap().id, "viper");
+        assert_eq!(by_downloads_desc.last().unwrap().download_count, 0);
+        assert_eq!(by_downloads_desc[by_downloads_desc.len() - 3].id, "viper");
 
         let by_downloads_asc = registry.sort_by(SortField::DownloadCount, SortOrder::Ascending);
-        assert_eq!(by_downloads_asc[0].id, "viper");
+        let mut new_starters = [
+            by_downloads_asc[0].id.as_str(),
+            by_downloads_asc[1].id.as_str(),
+        ];
+        new_starters.sort();
+        assert_eq!(new_starters, ["kaajal", "mother"]);
+        assert_eq!(by_downloads_asc[2].id, "viper");
         assert_eq!(by_downloads_asc.last().unwrap().id, "ghostshell");
 
         let by_date_asc = registry.sort_by(SortField::Date, SortOrder::Ascending);
