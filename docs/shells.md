@@ -2,9 +2,9 @@
 
 [Get more shells in ShellDex](https://github.com/Set0ri/Shelldex#readme) · [Install and build](install-companions.md) · [Back to the app](../README.md)
 
-Find an edition by name with **Ctrl+F** or **⌘F**. Select its portrait to see the matching ShellDex entry and download size. In the desktop store, choose the same edition to install it.
+Find an edition by name with **Ctrl+F** or **⌘F**. Select its portrait to see the matching ShellDex entry and download size. On desktop, open **Shelldex → Browse packs**, choose a shell and select **Install**.
 
-[Built in](#built-in) · [HD packs](#hd-packs) · [Classic packs](#classic-packs)
+[Built in](#built-in) · [Community](#community)
 
 ## Built in
 
@@ -32,117 +32,137 @@ Find an edition by name with **Ctrl+F** or **⌘F**. Select its portrait to see 
 </tr>
 </table>
 
-## HD packs
+## Community
 
 <table>
 <tr>
 <td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-antigravity_3x"><img src="../assets/store_previews/antigravity_3x/preview.png" alt="Antigravity · Starfall" width="80"><br><strong>Antigravity · Starfall</strong></a><br><sub>14 · 119.6 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-chopper_lit_hd_v2"><img src="../assets/store_previews/chopper_lit_hd_v2/preview.png" alt="Chopper · ShellLoom HD v2" width="80"><br><strong>Chopper · ShellLoom HD v2</strong></a><br><sub>15 · 44.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-ruby_pastoral_hd"><img src="../assets/store_previews/ruby_pastoral_hd/preview.png" alt="Eris" width="80"><br><strong>Eris</strong></a><br><sub>16 · 805.3 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-viper_lantern_3x"><img src="../assets/store_previews/viper_lantern_3x/preview.png" alt="Hina" width="80"><br><strong>Hina</strong></a><br><sub>17 · 68.7 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-automata_blade"><img src="../assets/store_previews/automata_blade/preview.png" alt="Automata Blade" width="80"><br><strong>Automata Blade</strong></a><br><sub>15 · 43.6 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-bamboo_guardian"><img src="../assets/store_previews/bamboo_guardian/preview.png" alt="Bamboo Guardian" width="80"><br><strong>Bamboo Guardian</strong></a><br><sub>16 · 8.2 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-black_nika_4x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/black_nika_4x.png" alt="Black Nika" width="80"><br><strong>Black Nika</strong></a><br><sub>17 · 302.2 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-kaori_pastoral_3x"><img src="../assets/store_previews/kaori_pastoral_3x/preview.png" alt="Kaori · Ember Koi" width="80"><br><strong>Kaori · Ember Koi</strong></a><br><sub>18 · 59.3 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-korra_stormglass_4x"><img src="../assets/store_previews/korra_stormglass_4x/preview.png" alt="Korra · Stormglass" width="80"><br><strong>Korra · Stormglass</strong></a><br><sub>19 · 128.2 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-lucy_netrunner_hd"><img src="../assets/store_previews/lucy_netrunner_hd/preview.png" alt="Lucy · ShellLoom HD" width="80"><br><strong>Lucy · ShellLoom HD</strong></a><br><sub>20 · 57.0 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-luffy_gear5_reed_6x"><img src="../assets/store_previews/luffy_gear5_reed_6x/preview.png" alt="Luffy · Gear 5 Reed Pen" width="80"><br><strong>Luffy · Gear 5 Reed Pen</strong></a><br><sub>21 · 192.7 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-brio_24fps"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/brio_24fps.png" alt="Brio" width="80"><br><strong>Brio</strong></a><br><sub>18 · 294.0 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-cc_paper_lily_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/cc_paper_lily_3x.png" alt="C.C. · Lily &amp; Pilot" width="80"><br><strong>C.C. · Lily &amp; Pilot</strong></a><br><sub>19 · 197.6 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-candy_reindeer"><img src="../assets/store_previews/candy_reindeer/preview.png" alt="Candy Reindeer" width="80"><br><strong>Candy Reindeer</strong></a><br><sub>20 · 2.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-carmine_pilot"><img src="../assets/store_previews/carmine_pilot/preview.png" alt="Carmine Pilot" width="80"><br><strong>Carmine Pilot</strong></a><br><sub>21 · 16.3 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-luffy_gear5_toon_6x"><img src="../assets/store_previews/luffy_gear5_toon_6x/preview.png" alt="Luffy · Gear 5 Toon" width="80"><br><strong>Luffy · Gear 5 Toon</strong></a><br><sub>22 · 375.4 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-luffy_reed_hd_v2"><img src="../assets/store_previews/luffy_reed_hd_v2/preview.png" alt="Luffy · ShellLoom HD v2" width="80"><br><strong>Luffy · ShellLoom HD v2</strong></a><br><sub>23 · 43.0 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-milk_pastoral_hd"><img src="../assets/store_previews/milk_pastoral_hd/preview.png" alt="Milk" width="80"><br><strong>Milk</strong></a><br><sub>24 · 943.1 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-nightlight_pastoral_hd"><img src="../assets/store_previews/nightlight_pastoral_hd/preview.png" alt="Oden" width="80"><br><strong>Oden</strong></a><br><sub>25 · 975.0 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-chopper_lit_hd_v2"><img src="../assets/store_previews/chopper_lit_hd_v2/preview.png" alt="Chopper · ShellLoom HD v2" width="80"><br><strong>Chopper · ShellLoom HD v2</strong></a><br><sub>22 · 44.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-chronobreak_scout"><img src="../assets/store_previews/chronobreak_scout/preview.png" alt="Chronobreak Scout" width="80"><br><strong>Chronobreak Scout</strong></a><br><sub>23 · 1.1 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-cola_cyborg"><img src="../assets/store_previews/cola_cyborg/preview.png" alt="Cola Cyborg" width="80"><br><strong>Cola Cyborg</strong></a><br><sub>24 · 1.8 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-cozy_hoodie_chibi"><img src="../assets/store_previews/cozy_hoodie_chibi/preview.png" alt="Cozy Hoodie Chibi" width="80"><br><strong>Cozy Hoodie Chibi</strong></a><br><sub>25 · 4.5 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-orbi_navy_3x"><img src="../assets/store_previews/orbi_navy_3x/preview.png" alt="Orbi Navy · Blue Hour" width="80"><br><strong>Orbi Navy · Blue Hour</strong></a><br><sub>26 · 53.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-orbi_pink_3x"><img src="../assets/store_previews/orbi_pink_3x/preview.png" alt="Orbi Pink · Sugar Orbit" width="80"><br><strong>Orbi Pink · Sugar Orbit</strong></a><br><sub>27 · 53.8 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-raven_paper_4x"><img src="../assets/store_previews/raven_paper_4x/preview.png" alt="Raven · Cut Paper" width="80"><br><strong>Raven · Cut Paper</strong></a><br><sub>28 · 180.1 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-raven_etching_4x"><img src="../assets/store_previews/raven_etching_4x/preview.png" alt="Raven · Gothic Etching" width="80"><br><strong>Raven · Gothic Etching</strong></a><br><sub>29 · 183.0 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-crimson_ace"><img src="../assets/store_previews/crimson_ace/preview.png" alt="Crimson Ace" width="80"><br><strong>Crimson Ace</strong></a><br><sub>26 · 37.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-cyber_ta_v12b_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/cyber_ta_v12b_3x.png" alt="Cyber TA · Clover" width="80"><br><strong>Cyber TA · Clover</strong></a><br><sub>27 · 75.1 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-ekko_firelight_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/ekko_firelight_3x.png" alt="Ekko · Firelight" width="80"><br><strong>Ekko · Firelight</strong></a><br><sub>28 · 83.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-elastic_captain"><img src="../assets/store_previews/elastic_captain/preview.png" alt="Elastic Captain" width="80"><br><strong>Elastic Captain</strong></a><br><sub>29 · 31.4 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-shadow_wolf_3x"><img src="../assets/store_previews/shadow_wolf_3x/preview.png" alt="Shadow Wolf · Kuro Okami" width="80"><br><strong>Shadow Wolf · Kuro Okami</strong></a><br><sub>30 · 90.1 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-aria_reef_3x"><img src="../assets/store_previews/aria_reef_3x/preview.png" alt="Toko" width="80"><br><strong>Toko</strong></a><br><sub>31 · 79.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yor_plugsuit_hd"><img src="../assets/store_previews/yor_plugsuit_hd/preview.png" alt="Yor · ShellLoom HD" width="80"><br><strong>Yor · ShellLoom HD</strong></a><br><sub>32 · 59.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yor_plugsuit"><img src="../assets/store_previews/yor_plugsuit/preview.png" alt="Yor · ShellLoom-latest" width="80"><br><strong>Yor · ShellLoom-latest</strong></a><br><sub>33 · 58.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-elemental_champion"><img src="../assets/store_previews/elemental_champion/preview.png" alt="Elemental Champion" width="80"><br><strong>Elemental Champion</strong></a><br><sub>30 · 24.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-emerald_empress"><img src="../assets/store_previews/emerald_empress/preview.png" alt="Emerald Empress" width="80"><br><strong>Emerald Empress</strong></a><br><sub>31 · 42.1 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-ruby_pastoral_hd"><img src="../assets/store_previews/ruby_pastoral_hd/preview.png" alt="Eris" width="80"><br><strong>Eris</strong></a><br><sub>32 · 805.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-flame_chef"><img src="../assets/store_previews/flame_chef/preview.png" alt="Flame Chef" width="80"><br><strong>Flame Chef</strong></a><br><sub>33 · 1.6 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yor_thorn_dress_hd"><img src="../assets/store_previews/yor_thorn_dress_hd/preview.png" alt="Yor · Thorn Princess HD" width="80"><br><strong>Yor · Thorn Princess HD</strong></a><br><sub>34 · 14.4 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-zero_two_mesh_hd_v2"><img src="../assets/store_previews/zero_two_mesh_hd_v2/preview.png" alt="Zero Two · ShellLoom HD v2" width="80"><br><strong>Zero Two · ShellLoom HD v2</strong></a><br><sub>35 · 41.7 MB</sub></td>
-</tr>
-</table>
-
-## Classic packs
-
-<table>
-<tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-automata_blade"><img src="../assets/store_previews/automata_blade/preview.png" alt="Automata Blade" width="80"><br><strong>Automata Blade</strong></a><br><sub>36 · 43.6 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-bamboo_guardian"><img src="../assets/store_previews/bamboo_guardian/preview.png" alt="Bamboo Guardian" width="80"><br><strong>Bamboo Guardian</strong></a><br><sub>37 · 8.2 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-candy_reindeer"><img src="../assets/store_previews/candy_reindeer/preview.png" alt="Candy Reindeer" width="80"><br><strong>Candy Reindeer</strong></a><br><sub>38 · 2.3 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-carmine_pilot"><img src="../assets/store_previews/carmine_pilot/preview.png" alt="Carmine Pilot" width="80"><br><strong>Carmine Pilot</strong></a><br><sub>39 · 16.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-flash_goddess"><img src="../assets/store_previews/flash_goddess/preview.png" alt="Flash Goddess" width="80"><br><strong>Flash Goddess</strong></a><br><sub>34 · 27.1 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-flora_archaeologist"><img src="../assets/store_previews/flora_archaeologist/preview.png" alt="Flora Archaeologist" width="80"><br><strong>Flora Archaeologist</strong></a><br><sub>35 · 1.6 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-forest_automaton"><img src="../assets/store_previews/forest_automaton/preview.png" alt="Forest Automaton" width="80"><br><strong>Forest Automaton</strong></a><br><sub>36 · 1.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-gilded_stateswoman"><img src="../assets/store_previews/gilded_stateswoman/preview.png" alt="Gilded Stateswoman" width="80"><br><strong>Gilded Stateswoman</strong></a><br><sub>37 · 7.6 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-chronobreak_scout"><img src="../assets/store_previews/chronobreak_scout/preview.png" alt="Chronobreak Scout" width="80"><br><strong>Chronobreak Scout</strong></a><br><sub>40 · 1.1 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-cola_cyborg"><img src="../assets/store_previews/cola_cyborg/preview.png" alt="Cola Cyborg" width="80"><br><strong>Cola Cyborg</strong></a><br><sub>41 · 1.8 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-cozy_hoodie_chibi"><img src="../assets/store_previews/cozy_hoodie_chibi/preview.png" alt="Cozy Hoodie Chibi" width="80"><br><strong>Cozy Hoodie Chibi</strong></a><br><sub>42 · 4.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-crimson_ace"><img src="../assets/store_previews/crimson_ace/preview.png" alt="Crimson Ace" width="80"><br><strong>Crimson Ace</strong></a><br><sub>43 · 37.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-gojo_infinity_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/gojo_infinity_3x.png" alt="Gojo · Infinity" width="80"><br><strong>Gojo · Infinity</strong></a><br><sub>38 · 72.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-hex_sheriff"><img src="../assets/store_previews/hex_sheriff/preview.png" alt="Hex Sheriff" width="80"><br><strong>Hex Sheriff</strong></a><br><sub>39 · 6.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-viper_lantern_3x"><img src="../assets/store_previews/viper_lantern_3x/preview.png" alt="Hina" width="80"><br><strong>Hina</strong></a><br><sub>40 · 68.7 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-horned_darling"><img src="../assets/store_previews/horned_darling/preview.png" alt="Horned Darling" width="80"><br><strong>Horned Darling</strong></a><br><sub>41 · 1.4 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-elastic_captain"><img src="../assets/store_previews/elastic_captain/preview.png" alt="Elastic Captain" width="80"><br><strong>Elastic Captain</strong></a><br><sub>44 · 31.4 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-elemental_champion"><img src="../assets/store_previews/elemental_champion/preview.png" alt="Elemental Champion" width="80"><br><strong>Elemental Champion</strong></a><br><sub>45 · 24.3 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-emerald_empress"><img src="../assets/store_previews/emerald_empress/preview.png" alt="Emerald Empress" width="80"><br><strong>Emerald Empress</strong></a><br><sub>46 · 42.1 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-flame_chef"><img src="../assets/store_previews/flame_chef/preview.png" alt="Flame Chef" width="80"><br><strong>Flame Chef</strong></a><br><sub>47 · 1.6 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-ignis_papercraft_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/ignis_papercraft_3x.png" alt="Ignis · Papercraft" width="80"><br><strong>Ignis · Papercraft</strong></a><br><sub>42 · 295.8 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-impact_brawler"><img src="../assets/store_previews/impact_brawler/preview.png" alt="Impact Brawler" width="80"><br><strong>Impact Brawler</strong></a><br><sub>43 · 4.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-kaori_pastoral_3x"><img src="../assets/store_previews/kaori_pastoral_3x/preview.png" alt="Kaori · Ember Koi" width="80"><br><strong>Kaori · Ember Koi</strong></a><br><sub>44 · 59.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-korra_stormglass_4x"><img src="../assets/store_previews/korra_stormglass_4x/preview.png" alt="Korra · Stormglass" width="80"><br><strong>Korra · Stormglass</strong></a><br><sub>45 · 128.2 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-flash_goddess"><img src="../assets/store_previews/flash_goddess/preview.png" alt="Flash Goddess" width="80"><br><strong>Flash Goddess</strong></a><br><sub>48 · 27.1 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-flora_archaeologist"><img src="../assets/store_previews/flora_archaeologist/preview.png" alt="Flora Archaeologist" width="80"><br><strong>Flora Archaeologist</strong></a><br><sub>49 · 1.6 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-forest_automaton"><img src="../assets/store_previews/forest_automaton/preview.png" alt="Forest Automaton" width="80"><br><strong>Forest Automaton</strong></a><br><sub>50 · 1.3 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-gilded_stateswoman"><img src="../assets/store_previews/gilded_stateswoman/preview.png" alt="Gilded Stateswoman" width="80"><br><strong>Gilded Stateswoman</strong></a><br><sub>51 · 7.6 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-lavender_fist"><img src="../assets/store_previews/lavender_fist/preview.png" alt="Lavender Fist" width="80"><br><strong>Lavender Fist</strong></a><br><sub>46 · 2.0 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-limitless_sorcerer"><img src="../assets/store_previews/limitless_sorcerer/preview.png" alt="Limitless Sorcerer" width="80"><br><strong>Limitless Sorcerer</strong></a><br><sub>47 · 1.1 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-loose_cannon"><img src="../assets/store_previews/loose_cannon/preview.png" alt="Loose Cannon" width="80"><br><strong>Loose Cannon</strong></a><br><sub>48 · 7.4 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-lucy_netrunner_hd"><img src="../assets/store_previews/lucy_netrunner_hd/preview.png" alt="Lucy · ShellLoom HD" width="80"><br><strong>Lucy · ShellLoom HD</strong></a><br><sub>49 · 57.0 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-hex_sheriff"><img src="../assets/store_previews/hex_sheriff/preview.png" alt="Hex Sheriff" width="80"><br><strong>Hex Sheriff</strong></a><br><sub>52 · 6.3 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-horned_darling"><img src="../assets/store_previews/horned_darling/preview.png" alt="Horned Darling" width="80"><br><strong>Horned Darling</strong></a><br><sub>53 · 1.4 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-impact_brawler"><img src="../assets/store_previews/impact_brawler/preview.png" alt="Impact Brawler" width="80"><br><strong>Impact Brawler</strong></a><br><sub>54 · 4.3 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-lavender_fist"><img src="../assets/store_previews/lavender_fist/preview.png" alt="Lavender Fist" width="80"><br><strong>Lavender Fist</strong></a><br><sub>55 · 2.0 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-luffy_gear5_reed_6x"><img src="../assets/store_previews/luffy_gear5_reed_6x/preview.png" alt="Luffy · Gear 5 Reed Pen" width="80"><br><strong>Luffy · Gear 5 Reed Pen</strong></a><br><sub>50 · 192.7 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-luffy_gear5_toon_6x"><img src="../assets/store_previews/luffy_gear5_toon_6x/preview.png" alt="Luffy · Gear 5 Toon" width="80"><br><strong>Luffy · Gear 5 Toon</strong></a><br><sub>51 · 375.4 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-luffy_reed_hd_v2"><img src="../assets/store_previews/luffy_reed_hd_v2/preview.png" alt="Luffy · ShellLoom HD v2" width="80"><br><strong>Luffy · ShellLoom HD v2</strong></a><br><sub>52 · 43.0 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-lunar_lounger"><img src="../assets/store_previews/lunar_lounger/preview.png" alt="Lunar Lounger" width="80"><br><strong>Lunar Lounger</strong></a><br><sub>53 · 65.7 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-limitless_sorcerer"><img src="../assets/store_previews/limitless_sorcerer/preview.png" alt="Limitless Sorcerer" width="80"><br><strong>Limitless Sorcerer</strong></a><br><sub>56 · 1.1 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-loose_cannon"><img src="../assets/store_previews/loose_cannon/preview.png" alt="Loose Cannon" width="80"><br><strong>Loose Cannon</strong></a><br><sub>57 · 7.4 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-lunar_lounger"><img src="../assets/store_previews/lunar_lounger/preview.png" alt="Lunar Lounger" width="80"><br><strong>Lunar Lounger</strong></a><br><sub>58 · 65.7 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-masked_tactician"><img src="../assets/store_previews/masked_tactician/preview.png" alt="Masked Tactician" width="80"><br><strong>Masked Tactician</strong></a><br><sub>59 · 44.4 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-makima_24fps"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/makima_24fps.png" alt="Makima" width="80"><br><strong>Makima</strong></a><br><sub>54 · 155.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-masked_tactician"><img src="../assets/store_previews/masked_tactician/preview.png" alt="Masked Tactician" width="80"><br><strong>Masked Tactician</strong></a><br><sub>55 · 44.4 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-milk_pastoral_hd"><img src="../assets/store_previews/milk_pastoral_hd/preview.png" alt="Milk" width="80"><br><strong>Milk</strong></a><br><sub>56 · 943.1 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-moon_guardian"><img src="../assets/store_previews/moon_guardian/preview.png" alt="Moon Guardian" width="80"><br><strong>Moon Guardian</strong></a><br><sub>57 · 2.7 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-moon_guardian"><img src="../assets/store_previews/moon_guardian/preview.png" alt="Moon Guardian" width="80"><br><strong>Moon Guardian</strong></a><br><sub>60 · 2.7 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-ocean_paladin"><img src="../assets/store_previews/ocean_paladin/preview.png" alt="Ocean Paladin" width="80"><br><strong>Ocean Paladin</strong></a><br><sub>61 · 2.2 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-plugsuit_pilot_zero"><img src="../assets/store_previews/plugsuit_pilot_zero/preview.png" alt="Plugsuit Pilot Zero" width="80"><br><strong>Plugsuit Pilot Zero</strong></a><br><sub>62 · 28.9 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-prism_netrunner"><img src="../assets/store_previews/prism_netrunner/preview.png" alt="Prism Netrunner" width="80"><br><strong>Prism Netrunner</strong></a><br><sub>63 · 27.8 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-mote_24fps"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/mote_24fps.png" alt="Mote" width="80"><br><strong>Mote</strong></a><br><sub>58 · 266.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-nami_east_blue_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/nami_east_blue_3x.png" alt="Nami · East Blue" width="80"><br><strong>Nami · East Blue</strong></a><br><sub>59 · 102.8 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-nami_scarlet_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/nami_scarlet_3x.png" alt="Nami · Scarlet" width="80"><br><strong>Nami · Scarlet</strong></a><br><sub>60 · 91.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-nami_sunwash_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/nami_sunwash_3x.png" alt="Nami · Sunwash" width="80"><br><strong>Nami · Sunwash</strong></a><br><sub>61 · 95.8 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-rubber_pirate"><img src="../assets/store_previews/rubber_pirate/preview.png" alt="Rubber Pirate" width="80"><br><strong>Rubber Pirate</strong></a><br><sub>64 · 6.3 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-ruby_idol"><img src="../assets/store_previews/ruby_idol/preview.png" alt="Ruby Idol" width="80"><br><strong>Ruby Idol</strong></a><br><sub>65 · 1.2 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-scarlet_duelist"><img src="../assets/store_previews/scarlet_duelist/preview.png" alt="Scarlet Duelist" width="80"><br><strong>Scarlet Duelist</strong></a><br><sub>66 · 14.6 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-serpent_duelist"><img src="../assets/store_previews/serpent_duelist/preview.png" alt="Serpent Duelist" width="80"><br><strong>Serpent Duelist</strong></a><br><sub>67 · 42.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-nezuko_snow_blossom_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/nezuko_snow_blossom_3x.png" alt="Nezuko · Chopper light" width="80"><br><strong>Nezuko · Chopper light</strong></a><br><sub>62 · 104.2 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-ocean_paladin"><img src="../assets/store_previews/ocean_paladin/preview.png" alt="Ocean Paladin" width="80"><br><strong>Ocean Paladin</strong></a><br><sub>63 · 2.2 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-nightlight_pastoral_hd"><img src="../assets/store_previews/nightlight_pastoral_hd/preview.png" alt="Oden" width="80"><br><strong>Oden</strong></a><br><sub>64 · 975.0 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-olo_24fps"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/olo_24fps.png" alt="Olo" width="80"><br><strong>Olo</strong></a><br><sub>65 · 284.6 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-serpent_heiress"><img src="../assets/store_previews/serpent_heiress/preview.png" alt="Serpent Heiress" width="80"><br><strong>Serpent Heiress</strong></a><br><sub>68 · 15.8 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-shadow_mystic"><img src="../assets/store_previews/shadow_mystic/preview.png" alt="Shadow Mystic" width="80"><br><strong>Shadow Mystic</strong></a><br><sub>69 · 30.8 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-shadow_wolf"><img src="../assets/store_previews/shadow_wolf/preview.png" alt="Shadow Wolf" width="80"><br><strong>Shadow Wolf</strong></a><br><sub>70 · 17.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-skate_cadet"><img src="../assets/store_previews/skate_cadet/preview.png" alt="Skate Cadet" width="80"><br><strong>Skate Cadet</strong></a><br><sub>71 · 1.2 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-orbi_navy_3x"><img src="../assets/store_previews/orbi_navy_3x/preview.png" alt="Orbi Navy · Blue Hour" width="80"><br><strong>Orbi Navy · Blue Hour</strong></a><br><sub>66 · 53.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-orbi_pink_3x"><img src="../assets/store_previews/orbi_pink_3x/preview.png" alt="Orbi Pink · Sugar Orbit" width="80"><br><strong>Orbi Pink · Sugar Orbit</strong></a><br><sub>67 · 53.8 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-plugsuit_pilot_zero"><img src="../assets/store_previews/plugsuit_pilot_zero/preview.png" alt="Plugsuit Pilot Zero" width="80"><br><strong>Plugsuit Pilot Zero</strong></a><br><sub>68 · 28.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-prism_netrunner"><img src="../assets/store_previews/prism_netrunner/preview.png" alt="Prism Netrunner" width="80"><br><strong>Prism Netrunner</strong></a><br><sub>69 · 27.8 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-slingshot_inventor"><img src="../assets/store_previews/slingshot_inventor/preview.png" alt="Slingshot Inventor" width="80"><br><strong>Slingshot Inventor</strong></a><br><sub>72 · 2.0 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-soul_bard"><img src="../assets/store_previews/soul_bard/preview.png" alt="Soul Bard" width="80"><br><strong>Soul Bard</strong></a><br><sub>73 · 1.3 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-spatial_surgeon"><img src="../assets/store_previews/spatial_surgeon/preview.png" alt="Spatial Surgeon" width="80"><br><strong>Spatial Surgeon</strong></a><br><sub>74 · 6.1 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-steam_brawler"><img src="../assets/store_previews/steam_brawler/preview.png" alt="Steam Brawler" width="80"><br><strong>Steam Brawler</strong></a><br><sub>75 · 16.4 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-raven_paper_4x"><img src="../assets/store_previews/raven_paper_4x/preview.png" alt="Raven · Cut Paper" width="80"><br><strong>Raven · Cut Paper</strong></a><br><sub>70 · 180.1 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-raven_etching_4x"><img src="../assets/store_previews/raven_etching_4x/preview.png" alt="Raven · Gothic Etching" width="80"><br><strong>Raven · Gothic Etching</strong></a><br><sub>71 · 183.0 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-reze_paper_violet_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/reze_paper_violet_3x.png" alt="Reze · Paper Eclipse" width="80"><br><strong>Reze · Paper Eclipse</strong></a><br><sub>72 · 85.4 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-rubber_pirate"><img src="../assets/store_previews/rubber_pirate/preview.png" alt="Rubber Pirate" width="80"><br><strong>Rubber Pirate</strong></a><br><sub>73 · 6.3 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-steam_bruiser"><img src="../assets/store_previews/steam_bruiser/preview.png" alt="Steam Bruiser" width="80"><br><strong>Steam Bruiser</strong></a><br><sub>76 · 16.4 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-sun_liberator"><img src="../assets/store_previews/sun_liberator/preview.png" alt="Sun Liberator" width="80"><br><strong>Sun Liberator</strong></a><br><sub>77 · 39.9 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-thorn_assassin"><img src="../assets/store_previews/thorn_assassin/preview.png" alt="Thorn Assassin" width="80"><br><strong>Thorn Assassin</strong></a><br><sub>78 · 28.6 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-triple_blade_wanderer"><img src="../assets/store_previews/triple_blade_wanderer/preview.png" alt="Triple Blade Wanderer" width="80"><br><strong>Triple Blade Wanderer</strong></a><br><sub>79 · 1.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-ruby_idol"><img src="../assets/store_previews/ruby_idol/preview.png" alt="Ruby Idol" width="80"><br><strong>Ruby Idol</strong></a><br><sub>74 · 1.2 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-scarlet_duelist"><img src="../assets/store_previews/scarlet_duelist/preview.png" alt="Scarlet Duelist" width="80"><br><strong>Scarlet Duelist</strong></a><br><sub>75 · 14.6 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-serpent_duelist"><img src="../assets/store_previews/serpent_duelist/preview.png" alt="Serpent Duelist" width="80"><br><strong>Serpent Duelist</strong></a><br><sub>76 · 42.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-serpent_heiress"><img src="../assets/store_previews/serpent_heiress/preview.png" alt="Serpent Heiress" width="80"><br><strong>Serpent Heiress</strong></a><br><sub>77 · 15.8 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-vocal_cyber_idol"><img src="../assets/store_previews/vocal_cyber_idol/preview.png" alt="Vocal Cyber Idol" width="80"><br><strong>Vocal Cyber Idol</strong></a><br><sub>80 · 15.9 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-weather_navigator"><img src="../assets/store_previews/weather_navigator/preview.png" alt="Weather Navigator" width="80"><br><strong>Weather Navigator</strong></a><br><sub>81 · 1.6 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-shadow_mystic"><img src="../assets/store_previews/shadow_mystic/preview.png" alt="Shadow Mystic" width="80"><br><strong>Shadow Mystic</strong></a><br><sub>78 · 30.8 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-shadow_wolf"><img src="../assets/store_previews/shadow_wolf/preview.png" alt="Shadow Wolf" width="80"><br><strong>Shadow Wolf</strong></a><br><sub>79 · 17.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-shadow_wolf_3x"><img src="../assets/store_previews/shadow_wolf_3x/preview.png" alt="Shadow Wolf · Kuro Okami" width="80"><br><strong>Shadow Wolf · Kuro Okami</strong></a><br><sub>80 · 90.1 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-skate_cadet"><img src="../assets/store_previews/skate_cadet/preview.png" alt="Skate Cadet" width="80"><br><strong>Skate Cadet</strong></a><br><sub>81 · 1.2 MB</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-slingshot_inventor"><img src="../assets/store_previews/slingshot_inventor/preview.png" alt="Slingshot Inventor" width="80"><br><strong>Slingshot Inventor</strong></a><br><sub>82 · 2.0 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-soul_bard"><img src="../assets/store_previews/soul_bard/preview.png" alt="Soul Bard" width="80"><br><strong>Soul Bard</strong></a><br><sub>83 · 1.3 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-spatial_surgeon"><img src="../assets/store_previews/spatial_surgeon/preview.png" alt="Spatial Surgeon" width="80"><br><strong>Spatial Surgeon</strong></a><br><sub>84 · 6.1 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-starlight_witch_paper_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/starlight_witch_paper_3x.png" alt="Starlight Witch · Paper Astrolabe" width="80"><br><strong>Starlight Witch · Paper Astrolabe</strong></a><br><sub>85 · 95.1 MB</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-steam_brawler"><img src="../assets/store_previews/steam_brawler/preview.png" alt="Steam Brawler" width="80"><br><strong>Steam Brawler</strong></a><br><sub>86 · 16.4 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-steam_bruiser"><img src="../assets/store_previews/steam_bruiser/preview.png" alt="Steam Bruiser" width="80"><br><strong>Steam Bruiser</strong></a><br><sub>87 · 16.4 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-sun_liberator"><img src="../assets/store_previews/sun_liberator/preview.png" alt="Sun Liberator" width="80"><br><strong>Sun Liberator</strong></a><br><sub>88 · 39.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-thorn_assassin"><img src="../assets/store_previews/thorn_assassin/preview.png" alt="Thorn Assassin" width="80"><br><strong>Thorn Assassin</strong></a><br><sub>89 · 28.6 MB</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-aria_reef_3x"><img src="../assets/store_previews/aria_reef_3x/preview.png" alt="Toko" width="80"><br><strong>Toko</strong></a><br><sub>90 · 79.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-triple_blade_wanderer"><img src="../assets/store_previews/triple_blade_wanderer/preview.png" alt="Triple Blade Wanderer" width="80"><br><strong>Triple Blade Wanderer</strong></a><br><sub>91 · 1.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-vocal_cyber_idol"><img src="../assets/store_previews/vocal_cyber_idol/preview.png" alt="Vocal Cyber Idol" width="80"><br><strong>Vocal Cyber Idol</strong></a><br><sub>92 · 15.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-weather_navigator"><img src="../assets/store_previews/weather_navigator/preview.png" alt="Weather Navigator" width="80"><br><strong>Weather Navigator</strong></a><br><sub>93 · 1.6 MB</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yor_plugsuit_hd"><img src="../assets/store_previews/yor_plugsuit_hd/preview.png" alt="Yor · ShellLoom HD" width="80"><br><strong>Yor · ShellLoom HD</strong></a><br><sub>94 · 59.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yor_plugsuit"><img src="../assets/store_previews/yor_plugsuit/preview.png" alt="Yor · ShellLoom-latest" width="80"><br><strong>Yor · ShellLoom-latest</strong></a><br><sub>95 · 58.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yor_thorn_dress_hd"><img src="../assets/store_previews/yor_thorn_dress_hd/preview.png" alt="Yor · Thorn Princess HD" width="80"><br><strong>Yor · Thorn Princess HD</strong></a><br><sub>96 · 14.4 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yoruichi_sunset_arc_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/yoruichi_sunset_arc_3x.png" alt="Yoruichi · Sunset arc" width="80"><br><strong>Yoruichi · Sunset arc</strong></a><br><sub>97 · 92.5 MB</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-zero_two_mesh_hd_v2"><img src="../assets/store_previews/zero_two_mesh_hd_v2/preview.png" alt="Zero Two · ShellLoom HD v2" width="80"><br><strong>Zero Two · ShellLoom HD v2</strong></a><br><sub>98 · 41.7 MB</sub></td>
 </tr>
 </table>
 

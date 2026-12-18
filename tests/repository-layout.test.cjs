@@ -55,6 +55,28 @@ test('all bundled shells have a mobile print and a playable idle', () => {
   for (const {slug} of catalog.included) assert.ok(installed.get(slug)?.clips.includes('idle'), slug);
 });
 
+test('the illustrated index links each published edition to its own portrait and gallery entry', () => {
+  const {shells, included} = registry.read(registry.snapshot);
+  const docs = path.join(__dirname, '../docs');
+  const index = fs.readFileSync(path.join(docs, 'shells.md'), 'utf8');
+  const cards = [...index.matchAll(/<a href="([^"]+)"><img src="([^"]+)"/g)];
+  const editions = [...included, ...shells];
+  assert.equal(cards.length, editions.length);
+  const portraits = new Map(cards.map(([, link, src]) => [link, src]));
+  for (const {slug, previewRef} of editions) {
+    const src = portraits.get(registry.repository + '#shell-' + slug);
+    assert.ok(src, 'Missing gallery entry for ' + slug);
+    if (previewRef) {
+      assert.equal(src, 'https://raw.githubusercontent.com/Set0ri/Shelldex/' + previewRef + '/previews/' + slug + '.png');
+    } else {
+      const asset = included.some(row => row.slug === slug)
+        ? 'characters/' + slug + '/idle.png' : 'store_previews/' + slug + '/preview.png';
+      assert.equal(src, '../assets/' + asset);
+      assert.ok(fs.existsSync(path.resolve(docs, src)), src);
+    }
+  }
+});
+
 test('only matching release bytes can supply an offline download count', () => {
   const [entry] = registry.read(registry.snapshot).shells;
   const asset = {name: entry.slug + '.zip', size: entry.sizeBytes, digest: 'sha256:' + entry.sha256, download_count: 0};

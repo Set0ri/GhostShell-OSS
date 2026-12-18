@@ -12,11 +12,11 @@
 
 [Product scope](docs/companion-clients.md) · [How companions move](docs/physical-behavior.md) · [Architecture](docs/ARCHITECTURE.md) · [Build the iOS preview](apps/ios/README.md)
 
-**[Browse all 81 shells](docs/shells.md) · [Get 68 more shells in ShellDex](https://github.com/Set0ri/Shelldex#readme)**
+**[Browse all 98 shells](docs/shells.md) · [Get 85 community shells in ShellDex](https://github.com/Set0ri/Shelldex#readme)**
 
-<a href="docs/shells.md"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/e95fd9ca577a4be1be1949afe827f73fda393967/shelldex.png" width="880" alt="Illustrated ShellDex with 13 included shells, 22 HD editions and 46 classic packs"></a>
+<a href="docs/shells.md"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/9fba7856e36c54e6058983a1bd3ac7c71a2b1aae/shelldex.png" width="880" alt="Illustrated ShellDex with 13 built-in and 85 community shells"></a>
 
-[Built in](docs/shells.md#built-in) · [HD packs](docs/shells.md#hd-packs) · [Classic packs](docs/shells.md#classic-packs)
+[Built in](docs/shells.md#built-in) · [Community](docs/shells.md#community) · [Installation and review](docs/shelldex.md)
 
 <details>
 <summary>Original poster and live swarm</summary>
@@ -191,7 +191,7 @@ See the [architecture map](docs/ARCHITECTURE.md) for ownership and the [migratio
 
 ## Shells and optional downloads
 
-GhostShell includes 13 original shells. The desktop store reads a [catalog](packs/registry.json) of 68 optional downloads. The larger animations live in [Shelldex](https://github.com/Set0ri/Shelldex). Select a pack in the store to install it. The desktop app checks its size, SHA-256 digest and shell ID before installation. Python 3 is required to unpack it. An existing installation is preserved.
+GhostShell includes 13 original shells. The [shared catalog](shared/shelldex/registry.json) lists 85 optional downloads from [ShellDex](https://github.com/Set0ri/Shelldex). In the desktop app, open **Shelldex → Browse packs**, choose a shell and select **Install**. Installed starters appear in **Starters** once their required actions are available. The desktop app checks its size, SHA-256 digest and shell ID before installation. Python 3 is required to unpack it. An existing installation is preserved.
 
 For an offline install, put the matching ZIP in a sibling folder named `Shelldex/zips/`. Personal imports stay in `packs/local_imported/` and store downloads go to `packs/installed/`. Git ignores both directories. See the [pack guide](packs/README.md) for details.
 

@@ -1,19 +1,19 @@
 # Shelldex packs
 
-The desktop apps ship previews and the catalog. Download a pack through the store, or place the verified ZIP next to the app repository under `Shelldex/zips/<slug>.zip` and use the same install control. Older checkouts named `GhostShell-shell-packs` remain supported. Set `GHOSTSHELL_PACK_BASE_URL` to use a mirror containing a `zips/` directory. Mirrors must serve identical bytes.
+The desktop app ships previews and the [shared ShellDex catalog](../shared/shelldex/registry.json). Download a pack through the store, or place the verified ZIP next to the app repository under `Shelldex/zips/<slug>.zip` and use the same install control. Older checkouts named `GhostShell-shell-packs` remain supported. Set `GHOSTSHELL_PACK_BASE_URL` to use a mirror containing a `zips/` directory. Mirrors must serve identical bytes.
 
-The [catalog](registry.json) and [preview registry](../assets/store_previews/registry.json) must match. The app verifies every ZIP before unpacking it. It keeps the installed version when a duplicate or an invalid download is encountered.
+The [legacy catalog](registry.json) and [preview registry](../assets/store_previews/registry.json) stay paired for older clients. The app verifies every ZIP before unpacking it. It keeps the installed version when a duplicate or an invalid download is encountered.
 
 Use a unique slug for private characters. See the [manifest schema](schema/ghostshell-pack.schema.json). Personal imports and installed packs are local data. Only contribute artwork and audio you have permission to share, and include their authors and terms.
 
 ## Verify the catalog
 
+Follow [the ShellDex guide](../docs/shelldex.md) to refresh the shared snapshot. Run `node scripts/pull-shelldex.cjs /path/to/Shelldex/registry.json --check` to compare it with a candidate registry offline.
+
 Run `python scripts/oss/check_shelldex.py` from the app root to verify all asset hashes and registry copies. Add `../Shelldex /path/to/downloaded-release-assets` to check every ZIP, including HD releases.
 
 ## First-run collection
 
-The **Starters** tab in Electron presents up to 18 editions in [release order](../apps/desktop/renderer/js/shell_roster.js). The first seven are Oden, Milk, GhostShell, Ghost, Luffy, Chopper and Eris. A new profile opens with the first available starter. With just the source tree that is GhostShell. Existing saves retain their selected shell.
+The desktop **Starters** tab shows installed editions in [preset order](../apps/desktop/renderer/js/shell_editions.js). ShellDex marks the 40 public starter entries with a star, including the [17 new arrivals](https://github.com/Set0ri/Shelldex#playback-pending-17). The 13 built-in companions ship with the app. Downloadable starters become available after installation. Opening the catalog leaves the local library and saved selection unchanged.
 
-Ten studio editions each require 110 distinct actions. Oden and Milk each have 67 creature actions, including hatch and evolution sequences. GhostShell, Ghost, both classic Orbi colors, classic Toko and classic Luffy retain their original moves. Five of those six are built in. Install the original Rubber Pirate pack to add classic Luffy.
-
-**All** keeps the rest of the collection accessible. Display name changes preserve the old asset paths and save IDs. Local packs stay outside the source archive.
+The [roster](../apps/desktop/renderer/js/shell_roster.js) checks the required actions, timed WebPs and any alternate forms for each edition. **All** keeps other installed editions accessible. Starter status and human playback approval are tracked separately. An entry marked **Playback pending** still needs human review.
