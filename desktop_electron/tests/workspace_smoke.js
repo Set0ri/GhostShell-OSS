@@ -840,7 +840,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(reveal?.querySelector('canvas') && reveal.querySelector('#btnHatchSound') &&
       reveal.querySelector('.growth-charge').textContent.includes('Level 4'), 'evolution uses the hatch scene');
     reveal.querySelector('.growth-skip').click();
-    check(!reveal.isConnected && !byId('dexReverse').inert && byId('dexDetailRank').textContent === 'Rare' &&
+    check(!reveal.isConnected && !byId('dexReverse').inert && byId('dexDetailHabitat').querySelector('.dex-rank')?.textContent.trim() === 'Rare' &&
       locked().length === 3 && byId('dexLineage').textContent.includes('Next evolution at Lv 9'),
       'skipping preserves the open card and reveals exactly one new form');
     byId('btnDexClose').click();

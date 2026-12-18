@@ -30,6 +30,9 @@ targets:
       - path: ../desktop_electron/renderer/assets/shelldex/still-worlds
         type: folder
         buildPhase: resources
+      - path: ../assets/textures/card-backs
+        type: folder
+        buildPhase: resources
       - path: ../shared/android/prints
         type: folder
         buildPhase: resources

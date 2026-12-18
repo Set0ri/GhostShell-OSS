@@ -10,6 +10,10 @@ struct GhostShellApp: App {
 struct PrintInfo: Decodable {
     let art, title, rarity: String
     let story: String?
+    var number: Int? = nil
+    var affinity: String? = nil
+    var nature: String? = nil
+    var peak: String? = nil
 }
 
 struct Shell: Identifiable, Hashable {

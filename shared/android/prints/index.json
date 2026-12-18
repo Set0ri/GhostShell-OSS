@@ -1,5 +1,6 @@
 {
   "antigravity": {
+    "number": 8,
     "art": "tide",
     "title": "Whale Crossing",
     "floor": 53,
@@ -11,6 +12,7 @@
     "peak": "Sunrise"
   },
   "aria": {
+    "number": 5,
     "art": "toko",
     "title": "Mosslight",
     "floor": 53,
@@ -18,6 +20,7 @@
     "glow": "#98ffe3"
   },
   "cyber_ta": {
+    "number": 11,
     "art": "antigravity_ta_24fps",
     "title": "Sky Station",
     "floor": 53,
@@ -25,6 +28,7 @@
     "glow": "#ddfaff"
   },
   "cyra": {
+    "number": 9,
     "art": "cyra",
     "title": "Polar Signal",
     "floor": 54,
@@ -32,6 +36,7 @@
     "glow": "#84fff4"
   },
   "ghostshell": {
+    "number": 1,
     "art": "ghostshell",
     "title": "First Light",
     "floor": 55,
@@ -39,6 +44,7 @@
     "glow": "#b7ffe0"
   },
   "ghostshell_ghost": {
+    "number": 2,
     "art": "void",
     "title": "The Golden Seam",
     "floor": 55.4,
@@ -50,6 +56,7 @@
     "peak": "Midnight"
   },
   "ignis": {
+    "number": 12,
     "art": "fire",
     "title": "The First Flame",
     "floor": 54,
@@ -61,6 +68,7 @@
     "peak": "Noon"
   },
   "kaori": {
+    "number": 7,
     "art": "ink",
     "title": "Wind in the Pines",
     "floor": 54.4,
@@ -72,6 +80,7 @@
     "peak": "Dawn"
   },
   "orbi_navy": {
+    "number": 3,
     "art": "orbi_navy",
     "title": "Blue Hour",
     "floor": 54,
@@ -79,6 +88,7 @@
     "glow": "#bae6ff"
   },
   "orbi_pink": {
+    "number": 4,
     "art": "orbi_pink",
     "title": "Rose Snow",
     "floor": 50,
@@ -86,6 +96,7 @@
     "glow": "#ffd5da"
   },
   "starlight_witch": {
+    "number": 13,
     "art": "antigravity_witch_24fps",
     "title": "The Wandering Star",
     "floor": 49,
@@ -93,6 +104,7 @@
     "glow": "#ffd299"
   },
   "vesper": {
+    "number": 10,
     "art": "lunar",
     "title": "The Moon Garden",
     "floor": 53.4,
@@ -104,6 +116,7 @@
     "peak": "Dusk"
   },
   "viper": {
+    "number": 6,
     "art": "viper",
     "title": "Crimson Passage",
     "floor": 53,

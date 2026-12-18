@@ -186,16 +186,15 @@ async function main() {
       fs.writeFileSync(path.join(OUT_DIR, filename), Buffer.from(cap.data, 'base64'));
     };
 
+    // Prevent the first-run tour from intercepting native card clicks on slow starts.
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__SUPPRESS_INTRO__ = true;' });
     await send('Page.navigate', { url: baseUrl });
-    await delay(1100);
-    await evalJs(() => {
-      if (window.ghostShellApp && window.ghostShellApp.tutorialModal && typeof window.ghostShellApp.tutorialModal.hide === 'function') {
-        window.ghostShellApp.tutorialModal.hide();
-      }
-      const tutClose = document.querySelector('#tutorialIntroModal [data-action="close"], #tutorialIntroModal button[aria-label="Close"], .tutorial-intro-close');
-      if (tutClose) tutClose.click();
-    });
-    await delay(200);
+    const bootDeadline = Date.now() + 30000;
+    while (!await evalJs(() => !!window.ghostShellApp?.shelldex &&
+        !!document.querySelector('[data-tab="tab-shelldex"]'))) {
+      if (Date.now() > bootDeadline) throw Error('Shelldex did not initialize');
+      await delay(100);
+    }
 
     // 1. Verify Setori is completely removed & Shelldex exists in nav rail
     const bootAudit = await evalJs(() => {
@@ -327,6 +326,37 @@ async function main() {
     await clickAt('#dexDetails .dex-zoom');
     await delay(600);
     assert.ok(await evalJs(() => document.querySelector('#dexDetails').classList.contains('is-flipped')));
+    assert.ok(await evalJs(() => {
+      const reverse = document.getElementById('dexReverse');
+      const rank = document.querySelector('#dexDetailHabitat .dex-rank').textContent.trim();
+      const number = document.getElementById('dexDetailNumber').textContent;
+      return !reverse.querySelector('#dexDetailRank') && !reverse.innerText.includes(rank.toUpperCase()) &&
+        reverse.dataset.back === 'Eclipse' && reverse.dataset.plate === rank && /^#\d{3,}$/.test(number) &&
+        getComputedStyle(reverse).backgroundImage.includes('/card-backs/' + rank.toLowerCase() + '.webp') &&
+        getComputedStyle(document.getElementById('btnDexReplay')).backgroundImage.includes('/card-backs/logo.png') &&
+        !document.getElementById('dexDetailName').getClientRects().length;
+    }), 'The reverse shows the correct finish, number and corner mark');
+    for (const design of ['Riemann', 'Pearl', 'Eclipse', 'Riemann']) {
+      await clickAt('#btnDexBackStyle');
+      await clickAt('#dexBackMenu [data-back="' + design + '"]');
+      const selection = await evalJs(() => {
+        const card = document.getElementById('dexReverse');
+        const style = card.dataset.back;
+        const rank = card.dataset.plate.toLowerCase();
+        const art = style === 'Eclipse' ? rank : style.toLowerCase() + '-' + rank;
+        const foil = style === 'Riemann' ? art : rank;
+        return [style, window.ghostShellApp.shelldex._loadState().cardBack,
+          document.querySelector('#dexBackMenu [aria-pressed=true]').dataset.back,
+          getComputedStyle(card).backgroundImage.includes('/' + art + '.webp'),
+          getComputedStyle(card).getPropertyValue('--foil').includes('/' + foil + '-foil.png'),
+          !document.querySelector('#dexBackMenu:popover-open') && !card.inert];
+      });
+      assert.deepStrictEqual(selection, [design, design, design, true, true, true]);
+    }
+    await clickAt('#btnDexAbout');
+    assert.ok(await evalJs(() => document.getElementById('dexDetailName').getClientRects().length &&
+      !document.getElementById('dexDetailBio').hidden), 'About reveals the print details');
+    await clickAt('#btnDexAbout');
     await clickAt('#dexDetails .dex-zoom', .18, .12);
     assert.ok(await evalJs(() => !document.querySelector('#dexDetails').classList.contains('is-flipped')),
       'Clicking the reverse returns to the artwork');
@@ -543,6 +573,10 @@ async function main() {
     await clickAt('.hatch-flip', .5, .4);
     assert.ok(await flipped(), 'Clicking the character turns the card');
     await delay(530);
+    assert.ok(await evalJs(() => {
+      const back = document.getElementById('hatchBack');
+      return back.dataset.back === 'Riemann' && /^#\d+$/.test(back.textContent.trim());
+    }), 'The hatch uses the selected back with only its shell number');
     await snap('03b_shelldex_hatch_back.png');
     for (const [u, v, back] of [[.06,.08,false], [.94,.92,true], [.5,.5,false]]) {
       await clickAt('.hatch-flip', u, v);

@@ -405,6 +405,15 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         assertTrue("Expected width > 100 for $fileName, got ${bmp.width}", bmp.width > 100)
         assertTrue("Expected height > 100 for $fileName, got ${bmp.height}", bmp.height > 100)
 
+        if (fileName == "phone_v2_cardback.png") {
+            // Sample the engraving itself, excluding the number, logo, and controls.
+            val center = HashSet<Int>()
+            for (y in bmp.height / 3 until bmp.height * 2 / 3 step 8) {
+                for (x in bmp.width / 5 until bmp.width * 4 / 5 step 8) center.add(bmp.getPixel(x, y))
+            }
+            assertTrue("The Eclipse artwork must be visible", center.size > 32)
+        }
+
         val sampleStepX = (bmp.width / 32).coerceAtLeast(1)
         val sampleStepY = (bmp.height / 32).coerceAtLeast(1)
         val uniqueColors = HashSet<Int>()
@@ -532,9 +541,25 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         composeTestRule.mainClock.advanceTimeBy(300)
         tap("Vesper")
         capture("details")
+        fun awaitBack(name: String) {
+            composeTestRule.waitUntil(timeoutMillis = 5000) {
+                composeTestRule.mainClock.advanceTimeBy(64)
+                composeTestRule.onAllNodesWithContentDescription("$name card back", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithText("#010").assertExists()
+            composeTestRule.onNodeWithText("LEGENDARY").assertDoesNotExist()
+        }
         press("Flip card")
+        awaitBack("Eclipse")
         capture("cardback")
-        composeTestRule.onNodeWithText("The Moon Garden").assertExists()
+        for (back in listOf("Riemann", "Pearl", "Eclipse")) {
+            press("Choose card back")
+            composeTestRule.mainClock.advanceTimeBy(350)
+            composeTestRule.onNodeWithText(back).performClick()
+            awaitBack(back)
+            composeTestRule.mainClock.advanceTimeBy(350)
+        }
         press("Show front")
         composeTestRule.mainClock.advanceTimeBy(500)
         composeTestRule.onNode(androidx.compose.ui.test.isDialog()).performTouchInput {

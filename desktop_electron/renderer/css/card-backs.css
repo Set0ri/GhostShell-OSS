@@ -1,0 +1,191 @@
+/* Keep the selected artwork independent of the shell’s rarity. Pearl uses Eclipse’s foil. */
+[data-plate] {
+  --metal:var(--grade);
+  --plate:url("../../../assets/textures/card-backs/classic.webp");
+  --riemann:url("../../../assets/textures/card-backs/riemann-classic.webp");
+  --riemann-foil:url("../../../assets/textures/card-backs/riemann-classic-foil.png");
+  --pearl:url("../../../assets/textures/card-backs/pearl-classic.webp");
+  --foil:url("../../../assets/textures/card-backs/classic-foil.png");
+  --grade:#d5e0eb;
+}
+[data-plate="Rare" i] {
+  --plate:url("../../../assets/textures/card-backs/rare.webp");
+  --riemann:url("../../../assets/textures/card-backs/riemann-rare.webp");
+  --riemann-foil:url("../../../assets/textures/card-backs/riemann-rare-foil.png");
+  --pearl:url("../../../assets/textures/card-backs/pearl-rare.webp");
+  --foil:url("../../../assets/textures/card-backs/rare-foil.png");
+  --grade:#f8dca6;
+}
+[data-plate="Epic" i] {
+  --plate:url("../../../assets/textures/card-backs/epic.webp");
+  --riemann:url("../../../assets/textures/card-backs/riemann-epic.webp");
+  --riemann-foil:url("../../../assets/textures/card-backs/riemann-epic-foil.png");
+  --pearl:url("../../../assets/textures/card-backs/pearl-epic.webp");
+  --foil:url("../../../assets/textures/card-backs/epic-foil.png");
+  --grade:#a4deff;
+}
+[data-plate="Legendary" i] {
+  --plate:url("../../../assets/textures/card-backs/legendary.webp");
+  --riemann:url("../../../assets/textures/card-backs/riemann-legendary.webp");
+  --riemann-foil:url("../../../assets/textures/card-backs/riemann-legendary-foil.png");
+  --pearl:url("../../../assets/textures/card-backs/pearl-legendary.webp");
+  --foil:url("../../../assets/textures/card-backs/legendary-foil.png");
+  --grade:#94f4d0;
+}
+[data-plate="Mythic" i] {
+  --plate:url("../../../assets/textures/card-backs/mythic.webp");
+  --riemann:url("../../../assets/textures/card-backs/riemann-mythic.webp");
+  --riemann-foil:url("../../../assets/textures/card-backs/riemann-mythic-foil.png");
+  --pearl:url("../../../assets/textures/card-backs/pearl-mythic.webp");
+  --foil:url("../../../assets/textures/card-backs/mythic-foil.png");
+  --grade:#ecbaff;
+}
+[data-plate="Masterpiece" i] {
+  --plate:url("../../../assets/textures/card-backs/masterpiece.webp");
+  --riemann:url("../../../assets/textures/card-backs/riemann-masterpiece.webp");
+  --riemann-foil:url("../../../assets/textures/card-backs/riemann-masterpiece-foil.png");
+  --pearl:url("../../../assets/textures/card-backs/pearl-masterpiece.webp");
+  --foil:url("../../../assets/textures/card-backs/masterpiece-foil.png");
+  --grade:#dae2ff;
+}
+
+[data-plate][data-back="Riemann"] {
+  --plate:var(--riemann);
+  --foil:var(--riemann-foil);
+}
+[data-plate][data-back="Pearl"] {
+  --plate:var(--pearl);
+  --stock:#f3ece3;
+  --metal:color-mix(in srgb,var(--grade) 41%,#20140e);
+  --stamp-ink:#493327;
+  --info-ink:#644933;
+  --logo-filter:brightness(.38) sepia(1) hue-rotate(-14deg) saturate(1.8);
+}
+
+/* Expanding About uses the full print layout, including the island link. */
+#dexReverse[data-plate]:has(#btnDexAbout[aria-expanded="false"]), .hatch-back[data-plate] {
+  background:var(--stock,#080d15) var(--plate) center / 100% 100% no-repeat;
+  color:#edf0fa;
+  padding:0;
+  overflow:hidden;
+  box-shadow:none;
+}
+#dexReverse[data-plate]:has([aria-expanded="false"])::before,
+#dexReverse[data-plate]:has([aria-expanded="false"]) :is(#dexDetailCategory,#dexDetailName,#dexDetailTitle,#dexDetailQuote,#dexTraits,#btnDexViewIsland) {
+  display:none;
+}
+#dexReverse[data-plate]:has([aria-expanded="false"]) .dex-detail-header { display:contents; }
+#dexReverse[data-plate]:has([aria-expanded="false"]) #btnDexReplay,
+.hatch-back[data-plate]::before {
+  content:"";
+  position:absolute;
+  top:4cqw;
+  left:4cqw;
+  width:14cqw;
+  height:14cqw;
+  margin:0;
+  background:transparent url("../../../assets/textures/card-backs/logo.png") center / 8.6cqw auto no-repeat;
+  filter:var(--logo-filter,none);
+  box-shadow:none;
+}
+#dexReverse[data-plate]:has([aria-expanded="false"]) #btnDexReplay:not(:hover,:focus-visible) svg { display:none; }
+#dexReverse[data-plate]:has([aria-expanded="false"]) #btnDexReplay svg {
+  background:var(--metal);
+  color:#090e18;
+  box-shadow:none;
+  width:5cqw;
+  height:5cqw;
+  padding:1cqw;
+}
+#dexReverse[data-plate]:has([aria-expanded="false"]) #dexDetailNumber, .hatch-number {
+  position:absolute;
+  bottom:6.67cqw;
+  left:7.22cqw;
+  font:500 3.9cqw/5cqw ui-monospace,monospace;
+  letter-spacing:.075em;
+  color:var(--stamp-ink,#edf0fa);
+}
+#dexReverse[data-plate] .dex-detail-footer:has([aria-expanded="false"]) {
+  width:auto;
+  position:absolute;
+  bottom:calc(9.17cqw - 20px);
+  right:calc(10cqw - 20px);
+}
+#dexReverse[data-plate] #btnDexAbout[aria-expanded="false"] {
+  font-size:0;
+  padding:0;
+  gap:0;
+  text-decoration:none;
+  height:40px;
+  width:40px;
+  color:var(--info-ink,#d5deedbd);
+  border-radius:50%;
+}
+#dexReverse[data-plate] #btnDexAbout[aria-expanded="false"]:hover { color:var(--stamp-ink,white); background:color-mix(in srgb,currentColor 10%,transparent); }
+#btnDexAbout .dex-info-icon,
+#dexReverse[data-plate] #btnDexAbout[aria-expanded="false"] svg:not(.dex-info-icon) { display:none; }
+#dexReverse[data-plate] #btnDexAbout[aria-expanded="false"] .dex-info-icon { display:block; }
+@media (prefers-reduced-motion:no-preference) {
+  #dexDetails.is-flipped #dexReverse[data-plate]:has([aria-expanded="false"])::after, .hatch-back[data-plate]::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    mask:var(--foil) center / 100% 100% no-repeat;
+    background:linear-gradient(112deg,transparent 37%,#89efff9c 44%,#fff 49%,#ffb3f69e 55%,transparent 62%)
+      calc(65% - var(--dx) * 98% - var(--dy) * 45%) 46% / 235% 130%;
+    opacity:clamp(0,calc((abs(var(--dx)) + abs(var(--dy))) * 3),.86);
+  }
+}
+
+#dexDetails #btnDexBackStyle {
+  position:absolute;
+  top:14px;
+  right:58px;
+  width:38px;
+  height:38px;
+  color:white;
+  background:#10152699;
+  backdrop-filter:blur(14px);
+  border-radius:50%;
+  anchor-name:--dex-back-style;
+}
+#dexDetails #btnDexBackStyle[hidden],
+#dexDetails:has(#btnDexAbout[aria-expanded="true"]) #btnDexBackStyle { display:none; }
+#dexDetails #btnDexBackStyle:is(:hover,:focus-visible,:has(+ :popover-open)) { background:#101526de; }
+#dexBackMenu {
+  position:fixed;
+  position-anchor:--dex-back-style;
+  inset:auto;
+  top:calc(anchor(bottom) + 8px);
+  right:anchor(right);
+  width:184px;
+  max-height:calc(100vh - 106px);
+  margin:0;
+  padding:7px;
+  border:0;
+  border-radius:20px;
+  color:#fafafa;
+  background:#181b24f7;
+  box-shadow:0 10px 34px #06071140, 0 2px 6px #0607111c;
+}
+#dexDetails #dexBackMenu button {
+  width:100%;
+  justify-content:flex-start;
+  border-radius:14px;
+  padding:8px 12px;
+  gap:12px;
+  font:550 14px/1.3 -apple-system,system-ui,sans-serif;
+  background:transparent;
+  color:inherit;
+}
+#dexDetails #dexBackMenu button:is(:hover,:focus-visible) { background:#ffffff14; }
+#dexDetails #dexBackMenu button[aria-pressed="true"] { background:#ffffff21; }
+#dexBackMenu button > span {
+  width:28px;
+  aspect-ratio:2/3;
+  border-radius:5px;
+  background:var(--plate) center/cover;
+}
+#dexBackMenu svg { margin-left:auto; }
+#dexBackMenu button[aria-pressed="false"] svg { visibility:hidden; }

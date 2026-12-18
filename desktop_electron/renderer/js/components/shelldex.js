@@ -24,8 +24,8 @@ const dexHatch = typeof SHELLDEX_HATCH !== 'undefined' ? SHELLDEX_HATCH : requir
 const dexEggs = typeof EggArt !== 'undefined' ? EggArt : require('./egg_art.js');
 
 const SHELLDEX_STORAGE_KEY = 'ghostshell_shelldex_v1';
+const SHELLDEX_BACKS = ['Eclipse', 'Riemann', 'Pearl'];
 const SHELLDEX_DEFAULT_ZOOM = 0.86;
-const CARD_BACKS = ['Gilt', 'Orbit', 'Sakura'];
 const SHELLDEX_MIN_ZOOM = 0.45;
 const SHELLDEX_MAX_ZOOM = 2.40;
 
@@ -322,7 +322,7 @@ class ShelldexComponent {
       }
     }
     return {
-      cardBack: CARD_BACKS[0],
+      cardBack: SHELLDEX_BACKS[0],
       firstEggHatched: false,
       nextHatch: 0,
       hatchedShellIds: [],
@@ -350,7 +350,7 @@ class ShelldexComponent {
         }
       }
       return {
-        cardBack: CARD_BACKS.includes(parsed.cardBack) ? parsed.cardBack : fallback.cardBack,
+        cardBack: SHELLDEX_BACKS.includes(parsed.cardBack) ? parsed.cardBack : fallback.cardBack,
         firstEggHatched: Boolean(parsed.firstEggHatched),
         nextHatch: Number.isInteger(parsed.nextHatch) && dexHatch.scenes[parsed.nextHatch] ? parsed.nextHatch : 0,
         hatchedShellIds: Array.isArray(parsed.hatchedShellIds) ? dexRoster.activeIds(parsed.hatchedShellIds) : [],
@@ -940,7 +940,6 @@ class ShelldexComponent {
     if (!dialog || shell.id !== this.selectedShellId) return;
     const print = card.querySelector('.dex-print').cloneNode(true);
     dialog.querySelector('#dexDetailHabitat').replaceChildren(print);
-    dialog.querySelector('#dexDetailRank').textContent = edition.rarity;
     this._growthPortrait(dialog, shell, edition);
     this._freezeGifCanvas(print);
     this._setPrintMotion(print, shell);
@@ -1088,7 +1087,6 @@ class ShelldexComponent {
                     <span id="dexDetailNumber"></span>
                   </header>
                   <button type="button" class="dex-medallion" id="btnDexReplay" aria-label="Replay reveal" title="Replay reveal">${dexIcons.renderHudIcon('play', 14)}</button>
-                  <span id="dexDetailRank"></span>
                   <h2 id="dexDetailName" aria-live="polite"></h2>
                   <span id="dexDetailTitle"></span>
                   <p id="dexDetailQuote"></p>
@@ -1098,7 +1096,12 @@ class ShelldexComponent {
                     <button type="button" id="btnDexViewIsland">
                       ${dexIcons.renderHudIcon('globe', 15)} <span></span> ${dexIcons.renderHudIcon('chevronRight', 13)}
                     </button>
-                    <button type="button" id="btnDexAbout" aria-controls="dexDetailBio" aria-expanded="false">
+                    <button type="button" id="btnDexAbout" aria-label="About" aria-controls="dexDetailBio" aria-expanded="false">
+                      <svg class="dex-info-icon" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7" fill="transparent"/>
+                        <path d="M12 11.5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <circle cx="12" cy="7.6" r="1.25" fill="currentColor"/>
+                      </svg>
                       About ${dexIcons.renderHudIcon('chevronDown', 14)}
                     </button>
                   </footer>
@@ -1109,14 +1112,13 @@ class ShelldexComponent {
           </div>
           <button type="button" id="btnDexBackStyle" hidden popovertarget="dexBackMenu" aria-label="Choose card back" title="Choose card back">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M7 6 3.8 7.3a2 2 0 0 0-1.1 2.6l4.7 11 2.2-1"/>
-              <rect x="10" y="3" width="11" height="17" rx="2.1"/>
-              <path d="m15.5 8-2 3.5 2 3.5 2-3.5z"/>
+              <rect x="9" y="3" width="12" height="17" rx="2.5"/><path d="M6 6 3.9 6.5a2 2 0 0 0-1.5 2.4l2.4 10.4a2 2 0 0 0 2.4 1.5"/>
+              <path d="m15 8.5 2.3 3-2.3 3-2.3-3z" fill="currentColor" stroke="none"/>
             </svg>
           </button>
           <div id="dexBackMenu" popover="auto" role="group" aria-label="Card back">
-            ${CARD_BACKS.map(name => `<button type="button" data-choice="${name}" aria-pressed="false">
-              <span class="back-swatch" data-plate="${name}" aria-hidden="true"></span>${name}
+            ${SHELLDEX_BACKS.map(name => `<button type="button" data-back="${name}" aria-pressed="false">
+              <span aria-hidden="true"></span>${name}${dexIcons.renderHudIcon('check',16)}
             </button>`).join('')}
           </div>
           <button type="button" id="btnDexFlip" title="Flip card" aria-label="Flip card" aria-controls="dexReverse" aria-pressed="false">
@@ -1436,7 +1438,10 @@ class ShelldexComponent {
     if (edition?.growth) globalThis.Growth.paintLineage(lineage, shell);
     find('dexDetailCategory').textContent = edition?.growth ? 'Evolving' : part != null
       ? `Still Worlds · 0${part + 1}` : shell.category || 'Companion';
-    find('dexDetailRank').textContent = edition?.rarity || 'Classic';
+    const rank = edition?.rarity || 'Classic';
+    // Keep the interactive family tree for evolving shells.
+    if (lineage.querySelector('.growth-lineage')) delete reverse.dataset.plate;
+    else reverse.dataset.plate = rank;
     const form = dexForms.namedPackForm(shell);
     const switcher = find('btnDexForm');
     switcher.hidden = !form;
@@ -1445,7 +1450,9 @@ class ShelldexComponent {
       switcher.setAttribute('aria-label', 'Switch to ' + form.labels[form.next]);
     }
     find('dexDetailName').textContent = form ? form.title : part != null ? shell.shortName || shell.name : shell.name;
-    find('dexDetailTitle').textContent = edition?.title || shell.special_action_name || '';
+    const subtitle = edition?.title || shell.special_action_name || '';
+    const displayName = find('dexDetailName').textContent;
+    find('dexDetailTitle').textContent = displayName.toLowerCase().endsWith(subtitle.toLowerCase()) ? '' : subtitle;
     find('dexDetailQuote').textContent = edition?.story || shell.quote || '';
     find('dexTraits').innerHTML = edition?.affinity ? [
       ['Affinity', edition.affinity, 'globe'],
@@ -1469,7 +1476,8 @@ class ShelldexComponent {
     bio.textContent = [story, traits, edition?.story && shell.quote, shell.bio].filter(Boolean).join(' ');
     bio.hidden = true;
     const about = find('btnDexAbout');
-    about.hidden = !bio.textContent;
+    about.hidden = !reverse.dataset.plate && !bio.textContent && !edition?.affinity;
+    about.title = reverse.dataset.plate ? 'Shell details' : 'About';
     about.setAttribute('aria-expanded', 'false');
     reverse.scrollTop = 0;
   }
@@ -1489,22 +1497,22 @@ class ShelldexComponent {
     const reverse = find('dexReverse');
     const backStyle = find('btnDexBackStyle');
     const backMenu = find('dexBackMenu');
-    const setPlate = () => {
-      // The evolving editions have a separate, interactive lineage on their reverse.
-      if (reverse.querySelector('.growth-lineage')) delete reverse.dataset.plate;
-      else reverse.dataset.plate = this.state.cardBack;
-      backMenu.querySelectorAll('button').forEach(button =>
-        button.setAttribute('aria-pressed', String(button.dataset.choice === this.state.cardBack)));
+    const syncBack = () => {
+      reverse.dataset.back = this.state.cardBack;
+      for (const button of backMenu.querySelectorAll('button')) {
+        button.setAttribute('aria-pressed', String(button.dataset.back === this.state.cardBack));
+        button.dataset.plate = reverse.dataset.plate || 'Classic';
+      }
     };
     backMenu.addEventListener('keydown', event => event.stopPropagation());
     backMenu.addEventListener('click', event => {
-      const choice = event.target.closest('button')?.dataset.choice;
-      if (!CARD_BACKS.includes(choice)) return;
+      const choice = event.target.closest('button')?.dataset.back;
+      if (!SHELLDEX_BACKS.includes(choice)) return;
       this.state.cardBack = choice;
       this._saveState();
-      setPlate();
+      syncBack();
       backMenu.hidePopover();
-      backStyle.focus({preventScroll:true});
+      backStyle.focus({ preventScroll: true });
     });
     const stage = dialog.querySelector('.dex-detail-stage');
     const zoom = dialog.querySelector('.dex-zoom');
@@ -1540,7 +1548,7 @@ class ShelldexComponent {
       const { number, island } = this.getHabitat(shell.id, catalog);
       const edition = this._edition(shell);
       this._showPrintInfo(dialog, shell, number, island, edition);
-      setPlate();
+      syncBack();
       previous.hidden = next.hidden = cards.length < 2;
       const picker = dialog.querySelector('.dex-style-picker');
       const slot = card.closest('[data-style-slot]');
@@ -1667,7 +1675,8 @@ class ShelldexComponent {
     about.addEventListener('click', () => {
       bio.hidden = !bio.hidden;
       about.setAttribute('aria-expanded', String(!bio.hidden));
-      if (!bio.hidden) bio.scrollIntoView({ block: 'nearest' });
+      if (reverse.dataset.plate) reverse.scrollTop = 0;
+      else if (!bio.hidden) bio.scrollIntoView({ block: 'nearest' });
     });
     islandLink.addEventListener('click', () => {
       dialog.close();
@@ -1863,11 +1872,8 @@ class ShelldexComponent {
             <span class="hatch-print" data-shell="${escapeHtml(shell.id)}">
               <span class="hatch-turn">
                 ${this._renderPrint(shell, number, island, edition)}
-                <span class="hatch-back" id="hatchBack" data-plate="${this.state.cardBack}">
-                  <span class="hatch-edition">${escapeHtml(edition?.rarity || 'Classic')}</span>
-                  <span class="hatch-back-name">${name}</span>
-                  <span class="hatch-subtitle">${escapeHtml(edition?.title || island.name)}</span>
-                  <span class="hatch-story">${escapeHtml(edition?.story || shell.quote || egg.greeting)}</span>
+                <span class="hatch-back" id="hatchBack" data-back="${this.state.cardBack}" data-plate="${escapeHtml(edition?.rarity || 'Classic')}">
+                  <span class="hatch-number">#${number}</span>
                 </span>
               </span>
             </span>

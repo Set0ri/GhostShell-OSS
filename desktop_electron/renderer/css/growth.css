@@ -217,7 +217,6 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
 }
 .dex-print[data-growth] .dex-actor { filter: drop-shadow(0 0 3cqw color-mix(in srgb, var(--foil) 45%, transparent)); }
 .dex-print[data-growth] .dex-rank::before, .dex-print[data-growth] .dex-rank::after,
-#dexReverse:has(.growth-lineage) #dexDetailRank::before, #dexReverse:has(.growth-lineage) #dexDetailRank::after,
 .growth-result span::before, .growth-result span::after {
   content: '';
   width: 2.7em;
@@ -225,7 +224,7 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
   background: linear-gradient(to right, transparent, currentColor);
   opacity: .68;
 }
-.dex-print[data-growth] .dex-rank::after, #dexReverse:has(.growth-lineage) #dexDetailRank::after,
+.dex-print[data-growth] .dex-rank::after,
 .growth-result span::after { transform: scaleX(-1); }
 .dex-print[data-growth="4"] .dex-card-name { text-transform: none; font: italic 400 11cqw/1 Baskerville, Georgia, serif; }
 #dexLineage:empty { display: none; }
@@ -263,7 +262,7 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
   opacity: .86;
   box-shadow: 0 2px 12px #01032445;
 }
-#dexReverse:has(.growth-lineage) #dexDetailRank, .growth-result span {
+.growth-result span {
   display: flex;
   align-items: center;
   justify-content: center;

@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.Dp
 import com.ghostnshell.mobile.ShellMark
 import com.ghostnshell.mobile.ShellPrint
+import com.ghostnshell.mobile.ShellPrints
 import com.ghostnshell.mobile.SingleCardDeck
 import com.ghostnshell.mobile.StyleCard
 import com.ghostnshell.mobile.styleMatches
@@ -318,7 +319,7 @@ fun WardrobeStoreScreen(
         val image = remember(sid, spriteReloadTick) { spriteLoader.loadPreviewBitmap(sid) }
         StyleCard(shelf.slots[index], shelf.choose, modifier.shellLedge(), inPager = true, expanded = expanded, chrome = theme.chrome) {
             ShellPrint(sid, display.cleanTitle, image?.takeUnless { it.isRecycled }?.asImageBitmap(),
-                Modifier.fillMaxWidth(), back, shell.str("quote").ifBlank { shell.str("bio") }, pose)
+                Modifier.fillMaxWidth(), back, shell.str("quote").ifBlank { shell.str("bio") }, pose, catalogIds)
         }
     }
     if (selectedDossierShell != null) {
@@ -383,7 +384,15 @@ fun WardrobeStoreScreen(
                             onControls()
                         }, icon = Icons.Rounded.Tune, compact = true)
                     }
-                    if (quote.isNotBlank()) Text("“$quote”", color = theme.textPrimary, fontSize = 16.sp, lineHeight = 23.sp)
+                    val edition = ShellPrints.edition(LocalContext.current.assets, sid)
+                    val story = edition?.optString("story").orEmpty()
+                    val traits = listOf("affinity", "nature", "peak").mapNotNull { edition?.optString(it)?.ifBlank { null } }
+                    edition?.optString("title")?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, color = theme.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (story.isNotBlank()) Text(story, color = theme.textPrimary, fontSize = 15.sp, lineHeight = 21.sp)
+                    if (traits.isNotEmpty()) Text(traits.joinToString(" · "), color = theme.textSecondary, fontSize = 13.sp)
+                    if (quote.isNotBlank() && quote != story) Text("“$quote”", color = theme.textPrimary, fontSize = 16.sp, lineHeight = 23.sp)
                     if (bio.isNotBlank()) Text(bio, color = theme.textPrimary, fontSize = 14.sp, lineHeight = 21.sp)
                     Text("${display.categoryBadge} · ${display.downloadsCompact} downloads",
                         color = theme.textSecondary, fontSize = 13.sp)
