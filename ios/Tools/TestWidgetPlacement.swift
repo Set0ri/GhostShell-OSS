@@ -44,6 +44,9 @@ struct TestWidgetPlacement {
         precondition(abs(matched.x * 1200 - box.midX) < 3 && abs(matched.y * 2400 - box.midY) < 3)
         precondition(WallpaperMatch.locate(source: clean, guide: clean, footprint: box.size) == nil)
         precondition(WallpaperMatch.locate(source: clean, guide: fixture([box, known]), footprint: box.size) == nil)
+        let iconChanges = (0..<6).map { CGRect(x: 30 + $0 * 190, y: 240, width: 135, height: 160) }
+        let changed = WallpaperMatch.locate(source: clean, guide: fixture([box] + iconChanges), footprint: box.size)
+        precondition(changed == matched)
         let moved = WallpaperPlacement(x: matched.x, y: matched.y)
         let pixels = CGSize(width: 1200, height: 2400)
         let one = moved.pixelRect(in: pixels, screen: pixels, widget: box.size)

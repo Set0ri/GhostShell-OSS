@@ -210,13 +210,6 @@ final class Tour: XCTestCase {
             other = XCUIScreen.main.screenshot()
         }
         print("Home icon positions", original, moved)
-        icon.press(forDuration: 1.1)
-        pause(1.2)
-        let medium = home.buttons["Medium-sized widget"].firstMatch
-        XCTAssertTrue(medium.waitForExistence(timeout: 10))
-        medium.tap()
-        pause(3.2)
-        if done.exists && done.isHittable { done.tap(); pause() }
         // The Home Screen owns the labels. This run only changes the layout
         // on the disposable simulator, before measuring or matching a crop.
         func chooseLargeIcons() {
@@ -247,10 +240,20 @@ final class Tour: XCTestCase {
         }
         chooseLargeIcons()
         pause(3)
-        let tools = home.buttons["Show tools"].firstMatch
-        XCTAssertTrue(tools.waitForExistence(timeout: 25))
-        pause(2)
-        let frame = tools.frame
+        let screen = home.frame
+        let location = CGPoint(x: moved.midX / screen.width, y: moved.midY / screen.height)
+        home.coordinate(withNormalizedOffset: CGVector(dx: location.x, dy: location.y)).press(forDuration: 1.1)
+        pause(1.2)
+        let medium = home.buttons["Medium-sized widget"].firstMatch
+        XCTAssertTrue(medium.waitForExistence(timeout: 10))
+        medium.tap()
+        pause(3.2)
+        if done.exists && done.isHittable { done.tap(); pause() }
+        pause(4)
+        // A loose search area on this simulator only. The app gets both
+        // unmodified screenshots and must locate the widget independently.
+        let frame = CGRect(x: screen.width * 0.05, y: screen.height * 0.315,
+                           width: screen.width * 0.90, height: screen.height * 0.203)
         let top = frame.minY
         let clean: Data
         if let reference { clean = reference }
@@ -280,48 +283,51 @@ final class Tour: XCTestCase {
         pause(1.4)
         XCUIDevice.shared.press(.home)
         pause(6)
-        XCTAssertTrue(tools.waitForExistence(timeout: 10))
         XCTAssertFalse(home.buttons["Close tools"].firstMatch.exists)
         XCTAssertFalse(home.buttons["Play"].firstMatch.exists)
         // Sample only. There are no taps, intent calls, or forced timeline
         // reloads between these screenshots.
-        let placed = tools.frame
-        func restingLeft() -> Bool? {
+        let placed = frame
+        func shellPoint() -> CGPoint? {
             let shot = XCUIScreen.main.screenshot().image
             guard let cg = shot.cgImage else { return nil }
-            let scale = CGFloat(cg.width) / home.frame.width
+            let scale = CGFloat(cg.width) / screen.width
             let pixels = placed.applying(CGAffineTransform(scaleX: scale, y: scale))
             guard let crop = cg.cropping(to: pixels.integral) else { return nil }
             let w = 140, h = 66
             var rgb = [UInt8](repeating: 0, count: w * h * 4)
-            return rgb.withUnsafeMutableBytes { bytes -> Bool? in
+            return rgb.withUnsafeMutableBytes { bytes -> CGPoint? in
                 guard let g = CGContext(data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
                 g.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
-                var count = 0, center = 0
+                var count = 0, center = 0, vertical = 0
                 for i in 0..<(w * h) {
                     let k = i * 4
                     if Int(bytes[k+1]) > Int(bytes[k]) + 48 && Int(bytes[k+2]) > Int(bytes[k]) + 25 {
                         count += 1
                         center += i % w
+                        vertical += i / w
                     }
                 }
-                return count >= 32 ? center < count * w / 2 : nil
+                guard count >= 32 else { return nil }
+                return CGPoint(x: placed.minX + placed.width * (CGFloat(center) / CGFloat(count) + 0.5) / CGFloat(w),
+                               y: placed.minY + placed.height * (CGFloat(vertical) / CGFloat(count) + 0.5) / CGFloat(h))
             }
         }
-        let initial = restingLeft()
+        let initial = shellPoint()
         print("Untouched Home Screen begins", initial as Any, placed)
         let start = Date()
         var crossed = false
         if let initial {
             repeat {
                 pause(9)
-                if let now = restingLeft(), now != initial { crossed = true; break }
+                if let now = shellPoint(), abs(now.x - initial.x) > 60 { crossed = true; break }
             } while Date().timeIntervalSince(start) < 365
         } else { pause(65) }
         print("Untouched Home Screen ends", crossed, Date().timeIntervalSince(start))
         pause(2.4)
-        tools.tap()
+        let point = try XCTUnwrap(shellPoint())
+        home.coordinate(withNormalizedOffset: CGVector(dx: point.x / screen.width, dy: point.y / screen.height)).tap()
         let play = home.buttons["Play"].firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         play.tap()
@@ -331,7 +337,8 @@ final class Tour: XCTestCase {
         home.buttons["Close tools"].firstMatch.tap()
         pause(4)
         XCTAssertFalse(home.buttons["Play"].firstMatch.exists)
-        XCTAssertTrue(tools.exists)
+        XCTAssertNotNil(shellPoint())
+        XCTAssertTrue(crossed, "No autonomous crossing observed on the Home Screen")
         #else
         throw XCTSkip("The wallpaper tour uses only simulator screenshots.")
         #endif

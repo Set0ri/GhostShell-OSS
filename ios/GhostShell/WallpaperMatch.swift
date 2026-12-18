@@ -61,7 +61,12 @@ enum WallpaperMatch {
             }
         }
         let outside = Int32(w * h) - area
-        guard best * 100 >= area * 65, best * 100 >= total * 75, (total - best) * 5 < outside else { return nil }
+        // Changing Home Screen icon size also moves the surrounding icons
+        // and removes their labels. Require a densely changed tile and
+        // confirm both pairs of edges when that extra change is present.
+        let changedGrid = best * 100 < total * 75
+        guard best * 100 >= area * (changedGrid ? 90 : 65),
+              best * 100 >= total * 55, (total - best) * 5 < outside else { return nil }
         // Find the four edges at native resolution. Comparing narrow strips
         // avoids decoding two full screenshots into extra RGBA buffers.
         let sw = CGFloat(source.width), sh = CGFloat(source.height)
@@ -98,10 +103,10 @@ enum WallpaperMatch {
         // Keep the measured widget extent. Don't snap to an unrelated edge.
         if let left = edge(true, false), let right = edge(true, true), abs(right - left - footprint.width) <= 2 {
             match.x = (left + right) / (2 * sw)
-        }
+        } else if changedGrid { return nil }
         if let top = edge(false, false), let bottom = edge(false, true), abs(bottom - top - footprint.height) <= 2 {
             match.y = (top + bottom) / (2 * sh)
-        }
+        } else if changedGrid { return nil }
         return match
     }
 }

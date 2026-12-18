@@ -129,12 +129,22 @@ struct HomeSurface: View {
         let ground = top + room.height - margin - min(12, max(0, room.height - 2 * margin) * 0.14)
         let point = CGPoint(x: margin + travel * (shell.onRight ? 0.84 : 0.16), y: ground)
         let lift = min(side * 0.70, max(0, ground - top - margin))
-        return actor(side: side, lift: lift)
+        return ZStack {
+            actor(side: side, lift: lift)
+                .accessibilityHidden(!shell.directChat)
+                .accessibilityLabel("Chat with " + shell.name)
+                .allowsHitTesting(false)
+            if #available(iOS 17, *), !shell.directChat {
+                // Keep the intent hit region separate from the animated drawings.
+                control("tools", shell.tools ? "Hide shell controls" : "Show tools") {
+                    Color.clear.frame(width: side, height: side).contentShape(Rectangle())
+                }
+            }
+        }
             .position(point)
             .animation(reduced || dimmed ? nil : .linear(duration: WidgetCrossing.duration), value: shell.onRight)
             .animation(reduced || dimmed ? nil : .easeInOut(duration: 0.23), value: shell.tools)
             .frame(width: bounds.width, height: bounds.height)
-            .contentShape(Rectangle())
     }
 
     private func icon(_ name: String, _ tint: Color) -> some View {
@@ -186,13 +196,7 @@ struct HomeSurface: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                if #available(iOS 17, *), !shell.directChat {
-                    control("tools", shell.tools ? "Hide shell controls" : "Show tools") {
-                        scene(proxy.size)
-                    }
-                } else {
-                    scene(proxy.size).accessibilityElement(children: .ignore).accessibilityLabel("Chat with " + shell.name)
-                }
+                scene(proxy.size)
                 if #available(iOS 17, *), shell.tools {
                     tray.transition(.opacity)
                     if size == .large && preview == nil {
