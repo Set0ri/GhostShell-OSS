@@ -51,20 +51,24 @@ jobs:
           python3 - <<'PYTHON'
           import os, pathlib, signal, subprocess, time
           # simctl can take longer than the desired clip just to initialize.
-          # Start the timer only once video data is being written. Isolate
+          # Start the timer after simctl signals readiness. Isolate
           # the writer so bash background job signal handling can't mask INT.
           movie = pathlib.Path(os.environ['RUNNER_TEMP']) / 'flight.mp4'
+          # The encoder can buffer the entire file until SIGINT.
+          log = movie.with_suffix('.log')
+          output = log.open('wb')
           process = subprocess.Popen(['xcrun', 'simctl', 'io', os.environ['IPHONE'],
               'recordVideo', '--codec=h264', '--force', str(movie)],
-              stdin=subprocess.DEVNULL, start_new_session=True)
+              stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
           try:
               deadline = time.monotonic() + 100
               while process.poll() is None and time.monotonic() < deadline:
-                  if movie.exists() and movie.stat().st_size > 0:
+                  if b'Recording started' in log.read_bytes() or (movie.exists() and movie.stat().st_size > 0):
                       break
                   time.sleep(1)
               else:
-                  raise RuntimeError("Video writer did not start")
+                  if process.poll() is not None:
+                      raise RuntimeError("Video writer exited before recording")
               time.sleep(14)
           finally:
               if process.poll() is None:
@@ -74,6 +78,9 @@ jobs:
               except subprocess.TimeoutExpired:
                   process.terminate()
                   raise
+              finally:
+                  output.close()
+                  print(log.read_text(errors='replace')[-1000:])
           if process.returncode or not 50000 < movie.stat().st_size < 160000000:
               raise RuntimeError("Invalid preview recording")
           movie.replace('takes/tour.mp4')
