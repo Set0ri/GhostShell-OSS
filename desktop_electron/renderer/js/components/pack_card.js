@@ -626,11 +626,14 @@ async function openLocalCard(app, shell, roster = [shell], initial = 0) {
 // the animation, so scrolling a large pack never launches preview downloads.
 let actionListSerial = 0;
 function bindActionPicker(root, actions, labels, select, film) {
+  const icon = globalThis.HudIcons.renderHudIcon;
   const trigger = root.querySelector('[data-choose-action]');
   const panel = root.querySelector('.pack-action-menu');
   const filter = panel.querySelector('input');
   const list = panel.querySelector('[role="listbox"]');
   const empty = panel.querySelector('[role="status"]');
+  const check = document.createElement('span');
+  check.innerHTML = icon('check', 15);
   list.id = 'pack-options-' + ++actionListSerial;
   filter.setAttribute('aria-controls', list.id);
   trigger.setAttribute('aria-controls', list.id);
@@ -645,7 +648,14 @@ function bindActionPicker(root, actions, labels, select, film) {
     row.id = list.id + '-' + i;
     row.dataset.action = key;
     row.textContent = label;
-    if (index == null) row.setAttribute('aria-haspopup', 'dialog');
+    if (index == null) {
+      row.setAttribute('aria-haspopup', 'dialog');
+      row.setAttribute('aria-label', label + ', film');
+      row.insertAdjacentHTML('beforeend', icon('play', 13));
+    }
+    row.onpointermove = event => {
+      if (event.pointerType === 'mouse' && matches[cursor] !== row) point(matches.indexOf(row), false);
+    };
     row.onclick = () => {
       close(true);
       if (index == null) openPackFilm(film);
@@ -654,14 +664,14 @@ function bindActionPicker(root, actions, labels, select, film) {
     list.append(row);
     return row;
   });
-  function point(at) {
+  function point(at, scroll = true) {
     cursor = Math.min(matches.length - 1, Math.max(0, at));
     const row = matches[cursor];
     list.querySelector('.active')?.classList.remove('active');
     if (!row) return filter.removeAttribute('aria-activedescendant');
     filter.setAttribute('aria-activedescendant', row.id);
     row.classList.add('active');
-    row.scrollIntoView({block:'nearest'});
+    if (scroll) row.scrollIntoView({block:'nearest'});
   }
   function search(selected) {
     const query = filter.value.toLowerCase().trim();
@@ -695,11 +705,14 @@ function bindActionPicker(root, actions, labels, select, film) {
     filter.value = '';
     options.forEach((row, i) => row.setAttribute('aria-selected', String(items[i].index === index)));
     filter.focus({preventScroll:true});
-    search(items.findIndex(item => item.index === index));
+    const selected = items.findIndex(item => item.index === index);
+    options[selected].append(check);
+    search(selected);
     document.addEventListener('click', outside, true);
     document.addEventListener('focusin', outside);
   }
   filter.oninput = () => search(0);
+  panel.querySelector('[data-collapse-action]').onclick = () => close(true);
   panel.onwheel = event => event.stopPropagation();
   panel.onmousedown = event => { if (event.target !== filter) event.preventDefault(); };
   panel.onkeydown = event => {
@@ -765,7 +778,11 @@ function bindPackActions(root, stage, pack, local, portrait) {
       <span class="pack-action-name" aria-live="polite"></span>${icon('chevronDown',14)}
     </button>
     <div class="pack-action-menu" hidden>
-      <input type="text" role="combobox" aria-label="Find an action" aria-expanded="true" aria-autocomplete="list" autocomplete="off" placeholder="Find an action">
+      <div class="pack-action-filter">
+        ${icon('search',15)}
+        <input type="text" role="combobox" aria-label="Find an action" aria-expanded="true" aria-autocomplete="list" autocomplete="off" placeholder="Search actions">
+        <button type="button" data-collapse-action tabindex="-1" aria-label="Close actions">${icon('chevronDown',13)}</button>
+      </div>
       <div role="listbox" aria-label="Actions"></div>
       <div role="status" hidden>No matching actions</div>
     </div>
