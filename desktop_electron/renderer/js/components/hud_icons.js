@@ -212,7 +212,7 @@ const HUD_ICON_PATHS = {
   cake: FILLED_TRAY_PATHS.trayCake,
   snack: FILLED_TRAY_PATHS.trayCake,
   dashboard: '<path fill-rule="evenodd" d="M3 6a3 3 0 0 1 3-3h2.25a3 3 0 0 1 3 3v2.25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Zm9.75 0a3 3 0 0 1 3-3H18a3 3 0 0 1 3 3v2.25a3 3 0 0 1-3 3h-2.25a3 3 0 0 1-3-3V6ZM3 15.75a3 3 0 0 1 3-3h2.25a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2.25Zm9.75 0a3 3 0 0 1 3-3H18a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3h-2.25a3 3 0 0 1-3-3v-2.25Z" clip-rule="evenodd"/>',
-  recall: '<path d="M4.25 5.52a10.1 10.1 0 1 1-2.1 8.72 1.15 1.15 0 0 1 2.25-.5A7.8 7.8 0 1 0 6.4 6.56h1.76a1.13 1.13 0 0 1 0 2.26H3.1A1.13 1.13 0 0 1 1.97 7.7V2.68a1.14 1.14 0 0 1 2.28 0Z"/><path fill-rule="evenodd" d="M8 16v-4a4 4 0 0 1 8 0v4q0 1.1-1 .6l-1-.6q-2 1.7-4 0l-1 .6Q8 17 8 16Zm2-4.8v1a.7.7 0 0 0 1.4 0v-1a.7.7 0 0 0-1.4 0Zm2.6 0v1a.7.7 0 0 0 1.4 0v-1a.7.7 0 0 0-1.4 0Z"/>',
+  recall: '<path fill-rule="evenodd" d="M4.25 5.52a10.1 10.1 0 1 1-2.1 8.72 1.15 1.15 0 0 1 2.25-.5A7.8 7.8 0 1 0 6.4 6.56h1.76a1.13 1.13 0 0 1 0 2.26H3.1A1.13 1.13 0 0 1 1.97 7.7V2.68a1.14 1.14 0 0 1 2.28 0ZM8 16v-4a4 4 0 0 1 8 0v4q0 1.1-1 .6l-1-.6q-2 1.7-4 0l-1 .6Q8 17 8 16Zm2-4.8v1a.7.7 0 0 0 1.4 0v-1a.7.7 0 0 0-1.4 0Zm2.6 0v1a.7.7 0 0 0 1.4 0v-1a.7.7 0 0 0-1.4 0Z"/>',
   plus: '<path fill-rule="evenodd" d="M12 3.75a.75.75 0 0 1 .75.75v6.75h6.75a.75.75 0 0 1 0 1.5h-6.75v6.75a.75.75 0 0 1-1.5 0v-6.75H4.5a.75.75 0 0 1 0-1.5h6.75V4.5a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd"/>',
   camera: FILLED_TRAY_PATHS.trayCamera,
   mic: FILLED_TRAY_PATHS.trayMic,
