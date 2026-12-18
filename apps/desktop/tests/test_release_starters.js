@@ -163,7 +163,33 @@ for (const entry of hd) {
   const slug = entry.id.replace(/_shimeji$/, '');
   const dir = path.join(hdRoot, slug);
   if (!fs.existsSync(dir) && !process.env.GHOSTSHELL_HD_PACK_DIR) {
-    assert(!search('').includes(entry.id), slug + ' absent from disk');
+    if (entry.bundled) {
+      const shell = data.findCompanion(entry.id);
+      assert.equal(shell.packSource, 'bundled');
+      const base = path.resolve(__dirname, '../../../assets/characters', slug);
+      const actions = Object.keys(readPackManifest(base).sprites);
+      assert.equal(actions.length, entry.physical || entry.required);
+      assert(entry.actions.every(key => actions.includes(key)));
+      if (!fs.existsSync(path.join(base, 'idle.gif'))) {
+        // Before build preparation, a manifest alone must never unlock a starter.
+        assert(!releaseMember(shell));
+        assert(!search('').includes(entry.id));
+        continue;
+      }
+      assert(releaseMember(shell));
+      assert.deepEqual(search(entry.name), [entry.id]);
+      assert.deepEqual(new Set(data.getPackActionNames(shell)), new Set(actions));
+      for (const action of actions) {
+        const gif = '../../../assets/characters/' + slug + '/' + action + '.gif';
+        assert.equal(stage._getAvatarForState(shell, action), gif);
+        const clips = { ...shell.capabilities.clips };
+        delete clips[action];
+        assert(!releaseMember({ ...shell, capabilities: { clips } }), slug + ' missing ' + action);
+      }
+      installedHd.push(entry.id);
+    } else {
+      assert(!search('').includes(entry.id), slug + ' absent from disk');
+    }
     continue;
   }
   const manifest = readPackManifest(dir);
@@ -218,9 +244,9 @@ for (const entry of hd) {
     }
   } else if (slug === 'kaajal') {
     const elements = ['earthbending', 'waterbending', 'firebending', 'airbending'];
-    assert.equal(entry.required, 114);
-    assert.equal(entry.physical, 118);
-    assert.deepEqual(new Set(actions), new Set([...entry.actions, ...elements]));
+    assert.equal(entry.required, 118);
+    assert.deepEqual(new Set(actions), new Set(entry.actions));
+    assert(elements.every(key => entry.actions.includes(key)));
     assert.deepEqual(actions.slice(0, 7), ['idle', 'theme_transform', 'theme_ultimate', ...elements]);
     assert.equal(shell.special_action_id, 'theme_transform');
     assert.equal(data.packActionLabel(shell.special_action_id, shell), 'Avatar State');

@@ -40,7 +40,9 @@ test('the public snapshot has no private rows, executable metadata or default li
   assert(!mergeCatalog(catalog, registry(), new Set([entry.slug])).shells.some(s => s.slug === entry.slug));
   const assets = path.resolve(__dirname, '../../../assets/characters');
   assert(fs.existsSync(path.join(assets, 'ghostshell/idle.gif')));
-  assert(!catalog.shells.some(s => fs.existsSync(path.join(assets, s.slug))));
+  // Only these bundled GIF starters have an optional HD upgrade under the same ID.
+  const upgrades = catalog.shells.filter(s => fs.existsSync(path.join(assets, s.slug)));
+  assert.deepEqual(upgrades.map(s => s.slug).sort(), ['kaajal', 'mother']);
 });
 
 test('one catalog covers included artwork, downloads and locally installed private shells', async t => {

@@ -56,7 +56,12 @@ android {
         val python = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
         commandLine(python, "tools/catalog/restore_growth.py")
     }
+    val prepareStarters = tasks.register<Exec>("prepareStarters") {
+        val python = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
+        commandLine(python, rootProject.file("../../../tools/release/prepare_starters.py"))
+    }
     val prepareV2Assets = tasks.register<Sync>("prepareV2Assets") {
+        dependsOn(prepareStarters)
         dependsOn(restoreGrowth)
         into(mergedAssetsDir)
         from(rootProject.file("../../../shared/shelldex")) { into("shelldex") }

@@ -108,6 +108,7 @@ const ShellRoster = (() => {
   profiles.general_hd = profiles.general.concat(hdActions);
   profiles.adult_stage_hd = profiles.adult_stage.concat(hdActions);
   profiles.male_hd = profiles.male.concat(hdActions);
+  profiles.elemental_hd = profiles.general_hd.concat(['earthbending', 'waterbending', 'firebending', 'airbending']);
   profiles.stormglass = profiles.general_hd.concat([
     'braid_tuck', 'moon_koi', 'ice_lotus', 'earth_rhythm', 'fire_fans',
     'air_scooter', 'metal_orbit', 'penguin_slide', 'spirit_tea', 'polar_aurora'
@@ -165,6 +166,11 @@ const ShellRoster = (() => {
     }
     const clips = shell.capabilities?.clips;
     if (!clips) return false;
+    // Only an offline edition supplied by this build can use GIFs alone.
+    // Public HD downloads still require their timed WebP alternatives.
+    if (entry.bundled && shell.packSource === 'bundled') {
+      return entry.actions.every(action => clips[action] === action + '.gif');
+    }
     if (entry.requireWebp) {
       // The pack reader only exposes timed WebPs present on disk. A fallback or
       // an alias cannot stand in for a missing drawing in either Toon form.

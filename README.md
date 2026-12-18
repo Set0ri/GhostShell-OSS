@@ -12,9 +12,9 @@
 
 [Product scope](docs/companion-clients.md) · [How companions move](docs/physical-behavior.md) · [Shared runtime plan](docs/shared-runtime-plan.md) · [Build the iOS preview](apps/ios/README.md)
 
-**[Browse all 81 shells](docs/shells.md) · [Get 68 more shells in ShellDex](https://github.com/Set0ri/Shelldex#readme)**
+**[Browse all 83 shells](docs/shells.md) · [Find 70 downloads in ShellDex](https://github.com/Set0ri/Shelldex#readme)**
 
-<a href="docs/shells.md"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/e95fd9ca577a4be1be1949afe827f73fda393967/shelldex.png" width="880" alt="Illustrated ShellDex with 13 included shells, 22 HD editions and 46 classic packs"></a>
+<a href="docs/shells.md"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/a59dd806e04d05e8309cebea406b8d91ba6f28ac/shelldex.png" width="880" alt="Illustrated ShellDex with 13 offline exclusives, 24 HD editions and 46 classic packs"></a>
 
 [Built in](docs/shells.md#built-in) · [HD packs](docs/shells.md#hd-packs) · [Classic packs](docs/shells.md#classic-packs)
 
@@ -51,7 +51,7 @@ A local graphical desktop is required for the agent window. See [setup and remov
 
 ## Install and run
 
-The 13 built-in shells work offline after setup. Downloads and remote AI features need a network connection. You can use the companions without an API key.
+The 15 built-in shells work offline after setup. The first source build uses Python 3 to download 94 MB of verified starter artwork. See [offline build instructions](packs/README.md#first-run-collection) to supply it locally. Downloads and remote AI features need a network connection. You can use the companions without an API key.
 
 ### Option A: 1-Click Launch on Windows (Recommended)
 
@@ -60,7 +60,7 @@ The 13 built-in shells work offline after setup. Downloads and remote AI feature
    git clone --depth 1 https://github.com/Set0ri/GhostShell-OSS.git
    cd GhostShell-OSS
    ```
-   > **ShellDex** has [68 optional packs](https://github.com/Set0ri/Shelldex). Install individual downloads in the desktop store.
+   > **ShellDex** has [70 optional packs](https://github.com/Set0ri/Shelldex). Install individual downloads in the desktop store.
 2. **Double-click [`Start-GhostShell.bat`](Start-GhostShell.bat)** in Windows Explorer (or run it from PowerShell / Command Prompt):
    ```powershell
    .\Start-GhostShell.bat                # Interactive menu
@@ -285,7 +285,7 @@ docs/                Setup, architecture, production guides and history
 
 ## Shells and optional downloads
 
-GhostShell includes 13 original shells. The desktop store reads a [catalog](packs/registry.json) of 68 optional downloads. The larger animations live in [Shelldex](https://github.com/Set0ri/Shelldex). Select a pack in the store to install it. The desktop app checks its size, SHA-256 digest and shell ID before installation. Python 3 is required to unpack it. An existing installation is preserved.
+GhostShell includes 15 offline shells. The desktop store reads a [catalog](packs/registry.json) of 70 optional downloads, including HD upgrades for Mother and Kaajal. The larger animations live in [Shelldex](https://github.com/Set0ri/Shelldex). Select a pack in the store to install it. The desktop app checks its size, SHA-256 digest and shell ID before installation. Python 3 is required to unpack it. An existing installation is preserved.
 
 For an offline install, put the matching ZIP in a sibling folder named `Shelldex/zips/`. Personal imports stay in `packs/local_imported/` and store downloads go to `packs/installed/`. Git ignores both directories. See the [pack guide](packs/README.md) for details.
 

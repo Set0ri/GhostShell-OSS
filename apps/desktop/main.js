@@ -66,6 +66,20 @@ const portableDesktop = app?.isPackaged && (!app.getAppPath ||
 const installedRoot = portableDesktop ? path.join(app.getPath('userData'), 'packs')
   : path.join(desktopDir, '..', '..', 'packs', 'installed');
 
+// These offline starters share their saved ID with an optional HD download.
+const bundledEditions = new Map(require('../../shared/shelldex/registry.json').shells
+  .filter(row => roster.editionForPack(row.slug)?.bundled)
+  .map(row => [row.slug, row]));
+
+function bundledDirectory(slug) {
+  return path.join(desktopDir, '..', '..', 'assets', 'characters', slug);
+}
+
+function alreadyInstalled(slug, available) {
+  if (!bundledEditions.has(slug)) return available.has(slug);
+  return fs.existsSync(shellDexDirectory(slug, false));
+}
+
 function installedStarter(id) {
   const entry = roster.firstRelease.find(row => row.id === id);
   if (entry?.profile === 'classic' && !entry.modular) {
@@ -77,6 +91,9 @@ function installedStarter(id) {
   // Use the same precedence as the module picker on a fresh profile.
   const pack = entry && !fs.existsSync(installed)
     ? path.join(desktopDir, '..', '..', 'packs', 'local_imported', slug) : installed;
+  if (bundledEditions.has(slug) && !fs.existsSync(pack)) {
+    return roster.releaseMember({ id, packSource: 'bundled', capabilities: inspectPackCapabilities(bundledDirectory(slug)) });
+  }
   if (entry?.modular) {
     return ['installed', 'local_imported'].some(folder => {
       const dir = path.join(folder === 'installed' ? installedRoot : path.join(desktopDir, '..', '..', 'packs', folder), entry.assetDir);
@@ -1949,6 +1966,11 @@ function readModularStoreRegistry() {
     ...listPackSubdirs(path.join(repoRoot, 'assets', 'characters')),
     ...listLocalImportedPackDirs()
   ]);
+  // Portable builds omit the preview registry. Keep bundled metadata available
+  // offline, even when a cached feed predates the shipped starter.
+  for (const [slug, row] of bundledEditions) {
+    if (!reg.shells.some(item => item?.slug === slug)) reg.shells.push({ ...row });
+  }
   reg = mergeCatalog(shellDex.current(), reg, protectedSlugs);
   const shells = Array.isArray(reg.shells) ? reg.shells.filter(s => s && roster.resolve(s.slug) === s.slug &&
     !roster.isArchived(s.id)) : [];
@@ -2028,20 +2050,23 @@ function shellModuleSnapshot() {
   const shells = Array.isArray(reg.shells)
     // Portable builds keep optional art out of the offline collection. Browse
     // still sees the public feed, and a successful install adds the full row.
-    ? reg.shells.filter(s => !portableDesktop || installedSet.has(s.slug)).map(s => {
+    ? reg.shells.filter(s => !portableDesktop || installedSet.has(s.slug) || bundledEditions.has(s.slug)).map(s => {
         const slug = String(s.slug || '').trim().toLowerCase();
         const isStrict = slug && strictSet.has(slug);
         const isLocal = slug && localSet.has(slug);
         const listing = published.get(slug);
-        const packSource = isStrict ? 'installed' : (isLocal ? 'local_imported' : null);
+        const bundled = bundledEditions.has(slug);
+        const packSource = isStrict ? 'installed' : isLocal ? 'local_imported' : bundled ? 'bundled' : null;
         const physDir = packSource === 'installed'
           ? path.join(installedRoot, slug)
-          : (packSource === 'local_imported' ? path.join(repoRoot, 'packs', 'local_imported', slug) : null);
+          : isLocal ? path.join(repoRoot, 'packs', 'local_imported', slug)
+          : bundled ? bundledDirectory(slug) : null;
         const assetBasePath = packSource === 'installed'
-          ? (portableDesktop ? pathToFileURL(physDir).href : `../../packs/installed/${slug}`)
+          ? (portableDesktop ? pathToFileURL(physDir).href : `../../../packs/installed/${slug}`)
           : (packSource === 'local_imported'
-            ? `../../packs/local_imported/${slug}`
-            : `../../assets/store_previews/${slug}`);
+            ? `../../../packs/local_imported/${slug}`
+            : bundled ? '../../../assets/characters/' + slug
+            : '../../../assets/store_previews/' + slug);
         return {
           ...s,
           catalogDownloads: listing && downloadStats(listing, shellDex.downloads).downloads,
@@ -2149,7 +2174,8 @@ ipcMain.handle('save-shell-copy', async (event, slug, height) => {
   try {
     delivery.check(height);
     if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_]{0,79}$/.test(slug)) throw Error('Unknown shell.');
-    const included = fs.existsSync(shellDexDirectory(slug, true));
+    const included = fs.existsSync(shellDexDirectory(slug, true)) &&
+      (!bundledEditions.has(slug) || !fs.existsSync(shellDexDirectory(slug, false)));
     if (!included && !listInstalledPackDirs().includes(slug)) throw Error('This shell is not installed.');
     const source = shellDexDirectory(slug, included);
     if (!fs.lstatSync(source).isDirectory()) throw Error('Unavailable shell folder.');
@@ -2181,7 +2207,8 @@ ipcMain.handle('browse-shelldex', async (event, refresh) => {
     .map(entry => {
       const {slug, id, name, category, author, sizeBytes, license, status, previewRef, palette, bio, clipFiles, included, localOnly} = entry;
       const local = path.join(desktopDir, '..', '..', 'assets', 'store_previews', slug, 'preview.png');
-      const packDir = shellDexDirectory(slug, included);
+      const offlineStarter = bundledEditions.has(slug) && !alreadyInstalled(slug, available);
+      const packDir = shellDexDirectory(slug, included || offlineStarter);
       const localPreview = !portableDesktop && fs.existsSync(local);
       const directory = included || available.has(slug) ? packDir : localPreview ? path.dirname(local) : null;
       const prepared = available.has(slug) && require('./pack_clips').readPackManifest(packDir).resolution;
@@ -2197,7 +2224,7 @@ ipcMain.handle('browse-shelldex', async (event, refresh) => {
         ...cardMetadata(entry, shellDex.downloads), localActions,
         installedHeight:delivery.heights.includes(prepared?.height) ? prepared.height : undefined,
         upscaled:prepared?.upscaled === true,
-        installed: Boolean(included || available.has(slug)), archived: !included && roster.resolve(slug) !== slug,
+        installed: Boolean(included || alreadyInstalled(slug, available)), archived: !included && roster.resolve(slug) !== slug,
         aura: palette?.accent, bio, clipFiles,
         installedPreview: available.has(slug) && fs.existsSync(path.join(packDir, 'preview.png')),
         localPreview};
@@ -2220,7 +2247,7 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
     return { success: false, error: 'This shell is unavailable. Refresh the community catalog.' };
   }
 
-  if (listAvailableCharacterDirs().includes(slug)) {
+  if (alreadyInstalled(slug, new Set(listAvailableCharacterDirs()))) {
     return {success:false, error:'This shell is already available locally.'};
   }
   try {

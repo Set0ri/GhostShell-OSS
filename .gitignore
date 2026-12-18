@@ -91,3 +91,7 @@ tools/demo_video/output/
 /tests/integration/test_run.log
 /Shell Studio/
 /shell-studio/
+
+# Pinned Shelldex starter deliveries (tools/release/prepare_starters.py)
+/assets/characters/mother/*.gif
+/assets/characters/kaajal/*.gif

@@ -1048,6 +1048,7 @@ const SHIME_FRAME_ASSET_DIRS = new Set((() => {
 const findShell = findCompanion;
 
 const SHIPPED_CORE_ASSET_DIRS = new Set([
+  'mother', 'kaajal',
   'antigravity', 'aria', 'cyber_ta',
   'cyra', 'ghostshell', 'ghostshell_ghost', 'ignis', 'kaori', 'orbi_navy',
   'orbi_pink', 'starlight_witch', 'vesper', 'viper'
@@ -1310,6 +1311,8 @@ function registerModularShellCatalog(shells) {
     } else if (isStrictSource) {
       if (mod.assetBasePath?.startsWith('file:///')) installedAssetPaths.set(slug, mod.assetBasePath);
       markPackInstalled(slug);
+    } else if (edition?.bundled && mod.packSource === 'bundled') {
+      AVAILABLE_ASSET_DIRS.add(slug);
     } else if (mod.installed && !LOCAL_IMPORTED_PACK_DIRS.has(slug)) {
       markPackInstalled(slug);
     }
@@ -1405,7 +1408,12 @@ if (typeof require === 'function' && typeof __dirname === 'string') {
             const slug = String(s && s.slug || '').trim().toLowerCase();
             const packSource = STRICT_INSTALLED_PACK_DIRS.has(slug)
               ? 'installed'
-              : (LOCAL_IMPORTED_PACK_DIRS.has(slug) ? 'local_imported' : null);
+              : LOCAL_IMPORTED_PACK_DIRS.has(slug) ? 'local_imported'
+              : catalogRoster.editionForPack(slug)?.bundled ? 'bundled' : null;
+            if (packSource === 'bundled') {
+              const caps = _inspectPackCapsNode(fs, path, path.join(repoRoot, 'assets', 'characters', slug));
+              if (caps) PACK_CAPABILITIES.set(slug, caps);
+            }
             return {
               ...s,
               installed: Boolean(packSource),
