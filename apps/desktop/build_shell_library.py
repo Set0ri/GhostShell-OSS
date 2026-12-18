@@ -16,6 +16,8 @@ def build(hd, review):
     for key, job in hd.Schedule('male').roles.items():
         roles.setdefault(key, [job.slot, job.priority, job.playback])
     variants = {k: j.role for k, j in planner.clips.items() if k != j.role}
+    # Keep each elemental drawing selectable under the power action.
+    variants.update({element + "bending": "theme_power" for element in ("earth", "air", "water", "fire")})
     # General-audience names on the Pastoral exposure chart retain the
     # original numbered slots. Some were previously unnumbered extras.
     general = {

@@ -154,6 +154,10 @@ const ShellInventory = {
     "offer_dance": [100,"P5","manual"],
   },
   variants: {
+    "earthbending": "theme_power",
+    "airbending": "theme_power",
+    "waterbending": "theme_power",
+    "firebending": "theme_power",
     "stand": "idle",
     "jumping": "jump",
     "falling": "fall",

@@ -270,9 +270,9 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
     fun mobile_v2_still_worlds() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val rows = listOf(
-            listOf("kaori", "ignis", "vesper", "ghostshell_ghost"),
+            listOf("kaori", "ignis", "vesper", "ghostshell_ghost", "kaajal"),
             listOf("ghostshell", "cyber_ta", "aria", "starlight_witch", "antigravity"),
-            listOf("viper", "orbi_pink", "orbi_navy", "cyra"),
+            listOf("viper", "orbi_pink", "orbi_navy", "cyra", "mother"),
         )
         val catalog = com.ghostnshell.engine.ShellCatalogData.createAvailableShells(context).associateBy {
             com.ghostnshell.engine.ShellCatalogData.normalizeShellId(it.id)
