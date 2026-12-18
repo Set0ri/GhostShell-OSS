@@ -1155,78 +1155,6 @@ body.maximized .window-resize-handle {
   visibility: hidden !important;
 }
 
-.stage-custom-dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: 264px;
-  max-height: 290px;
-  overflow-y: auto;
-  border-radius: 18px;
-  border: none !important;
-  padding: 10px;
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  animation: dropdownFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.stage-custom-dropdown.hidden {
-  display: none !important;
-}
-
-.dropdown-group-header {
-  font-size: 10px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--menu-muted);
-  padding: 8px 12px 5px;
-  user-select: none;
-}
-
-.dropdown-opt-scroll {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.dropdown-opt-item {
-  padding: 8px 14px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-primary);
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.2, 0, 0, 1);
-  border: none !important;
-  user-select: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.dropdown-opt-item:is(:hover, :focus-visible) {
-  background: var(--bg-pill-hover);
-}
-
-.dropdown-opt-item.active {
-  background: var(--menu-selected);
-  color: var(--menu-highlight);
-  font-weight: 700;
-}
-
-.stage-custom-dropdown::-webkit-scrollbar {
-  width: 5px;
-}
-.stage-custom-dropdown::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
-  border: none !important;
-}
-
 .state-pill-arrow {
   font-size: 9px;
   opacity: 0.7;
@@ -7853,8 +7781,7 @@ textarea,
 /* Menus share the same paper and cast shadow regardless of the surface below. */
 #headerBar .theme-popover,
 .dashboard-context-menu,
-.dossier-card,
-.stage-custom-dropdown {
+.dossier-card {
   background: var(--menu-paper);
   box-shadow: var(--shadow-paper-floating);
 }

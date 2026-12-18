@@ -403,13 +403,38 @@ async function checkCompact({ check, byId, fits, settle, checkStage }) {
   check(fits(document.querySelector('#wardrobeGrid .card-avatar-circle')), 'first shell visible');
   const pill = byId('stageStatePill');
   pill.click();
-  const option = document.querySelector('#stageCustomDropdown button:nth-of-type(4)');
+  const actions = byId('stageCustomDropdown');
+  const filter = actions.querySelector('[role=combobox]');
+  const option = actions.querySelector('[role=option]:nth-child(4)');
+  check(filter === document.activeElement && actions.offsetWidth <= 198, 'hero opens the compact action search');
+  check(actions.querySelector('[aria-selected=true]')?.dataset.action === hub.stage.currentState,
+    'hero marks the playing action');
   const box = option.getBoundingClientRect();
   check(option.contains(document.elementFromPoint(box.x + 12, box.y + 10)), 'action picker extends beyond the stage');
-  check(byId('stageCustomDropdown').getBoundingClientRect().left > byId('stageMascotImg').getBoundingClientRect().right,
+  check(actions.getBoundingClientRect().left > byId('stageMascotImg').getBoundingClientRect().right,
     'action picker leaves the shell visible');
   document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   check(pill === document.activeElement && pill.getAttribute('aria-expanded') === 'false', 'picker restores focus');
+  const before = hub.stage.currentState;
+  const press = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  press('ArrowDown');
+  const empty = actions.querySelector('[role=status]');
+  filter.value = 'no such action';
+  filter.dispatchEvent(new Event('input'));
+  check(!empty.hidden && !filter.hasAttribute('aria-activedescendant'), 'empty search has no active action');
+  filter.value = 'sitandlook';
+  filter.dispatchEvent(new Event('input'));
+  press('ArrowDown');
+  check(empty.hidden && hub.stage.currentState === before && actions.querySelectorAll('[role=option]:not([hidden])').length === 2,
+    'search and keyboard navigation leave playback alone');
+  press('Enter');
+  check(hub.stage.currentState === 'SitAndLookAtMouse' && actions.hidden && document.activeElement === pill,
+    'the selected XML action plays and restores focus to the hero');
+  pill.click();
+  check(!filter.value && actions.querySelector('[aria-selected=true]').dataset.action === 'SitAndLookAtMouse',
+    'reopening clears the query and follows the new selection');
+  actions.querySelector('[data-collapse-action]').click();
+  hub.stage.setState(before);
   let lightSurface;
   for (const theme of ['GOOGLE_LIGHT', 'GOOGLE_DARK', 'NEON', 'DARK_GLASS', 'CATPPUCCIN', 'PORCELAIN', 'CATPPUCCIN_DUSK']) {
     hub.applyTheme(theme);

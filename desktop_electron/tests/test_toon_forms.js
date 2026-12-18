@@ -60,10 +60,10 @@ const actor = Object.assign(Object.create(CompanionInstance.prototype), {
 });
 const actions = target => menu.getActionList({ shell: target }, { includeCharacterSpecials: true });
 const shortcut = target => actions(target).find(item => item.shortcut === 'G');
-const picker = () => stage._buildCustomDropdownHtml(shell);
-assert.match(picker(), />Forms</);
-assert.match(picker(), /aria-pressed="true">Gear 5 Toon ✓/);
-assert.doesNotMatch(picker(), /Evolution|Adolescent|Legendary/);
+const forms = target => stage._actionChoices(target).filter(item => item.form);
+const activeForm = () => forms(shell).find(item => item.current).label;
+assert.deepEqual(forms(shell).map(item => [item.detail, item.label]), [['Form', 'Gear 5 Toon'], ['Form', 'Black Nika']]);
+assert.equal(activeForm(), 'Gear 5 Toon');
 assert.equal(shortcut(shell).label, 'Switch to Black Nika');
 assert.equal(menu.dispatchAction(shortcut(shell).id, actor), true);
 assert.equal(saved.get(key), 'legendary');
@@ -71,7 +71,7 @@ collection.searchQuery = 'Gear 5 Toon';
 assert(collection.getFilteredCompanions().includes(shell));
 assert.equal(data.namedPackForm(shell).title, 'Luffy · Black Nika');
 assert.equal(shortcut(shell).label, 'Switch to Gear 5 Toon');
-assert.match(picker(), /aria-pressed="true">Black Nika ✓/);
+assert.equal(activeForm(), 'Black Nika');
 assert.match(stage._getAvatarForState(shell, 'walk'), /\/legendary--walk\.webp$/);
 assert.match(actor._getSpriteForState(actor.physics.state), /\/legendary--walk\.webp$/);
 assert.match(data.getStaticRestSpriteInfo(shell).url, /\/legendary--idle\.webp$/);
@@ -89,19 +89,14 @@ GhostShellApp.prototype._bindGlobalShortcuts.call(app);
 saved.set(key, 'legendary');
 for (const listener of storageListeners) listener({ key });
 assert.equal(visible, 'Luffy · Black Nika');
-let click;
-stage._setPickerOpen = () => {};
-stage._bindDropdownOptionItems({ querySelectorAll: () => [{
-  getAttribute: name => name === 'data-form' ? 'adolescent' : null,
-  addEventListener(type, callback) { if (type === 'click') click = callback; }
-}] });
-click({ stopPropagation() {} });
+stage._chooseAction(forms(shell).find(item => item.form === 'adolescent'));
 assert.equal(visible, 'Luffy · Gear 5 Toon');
 assert.equal(saved.get(key), 'adolescent');
 assert.equal(stage.currentState, 'walk');
 
 const creature = { ...shell, assetDir: 'milk_pastoral_hd' };
-assert.match(stage._buildCustomDropdownHtml(creature), /Evolution[\s\S]+Adolescent[\s\S]+Legendary/);
+assert.deepEqual(forms(creature).map(item => [item.detail, item.label]),
+  [['Evolution', 'Adolescent'], ['Evolution', 'Legendary']]);
 assert.equal(shortcut(creature), undefined);
 assert.equal(shortcut({ ...shell, capabilities: {} }), undefined);
 assert.equal(shortcut({ assetDir: 'luffy_24fps' }).id, 'gear_5_transform');
