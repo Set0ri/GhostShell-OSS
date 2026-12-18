@@ -103,11 +103,16 @@ class ShellDex {
   community(local, available, bundled) {
     const catalog = this.current();
     if (!catalog) return [];
-    let included = catalog.included;
-    if (!included) {
-      try { included = read(this.bundled).included; } catch { /* No bundled index. */ }
-    }
     const rows = new Map(catalog.shells.map(shell => [shell.slug, shell]));
+    // An older cache can predate an edition installed with this build. Only
+    // recover on-disk rows known to the shipped index, never a download URL.
+    const installed = local.shells.filter(shell => shell.bundled && !shell.downloadUrl &&
+      available.has(shell.slug) && !rows.has(shell.slug) && !bundled.has(shell.slug));
+    let shipped;
+    if (!catalog.included || installed.length) {
+      try { shipped = read(this.bundled); } catch { /* No bundled index. */ }
+    }
+    const included = catalog.included || shipped?.included;
     for (const shell of included || []) {
       if (bundled.has(shell.slug)) rows.set(shell.slug, {...shell, included:true});
     }
@@ -115,6 +120,14 @@ class ShellDex {
     for (const shell of local.shells) {
       if (shell.localOnly && available.has(shell.slug) && !rows.has(shell.slug)) {
         rows.set(shell.slug, shell);
+      }
+    }
+    if (installed.length && shipped) {
+      const known = new Set(shipped.shells.map(shell => shell.slug));
+      for (const shell of installed) {
+        if (known.has(shell.slug) && !rows.has(shell.slug)) {
+          rows.set(shell.slug, {...shell, localOnly:true});
+        }
       }
     }
     return [...rows.values()];

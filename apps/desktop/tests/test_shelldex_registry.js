@@ -66,6 +66,28 @@ test('one catalog covers included artwork, downloads and locally installed priva
   }
 });
 
+test('a stale catalog keeps installed starters visible without restoring withdrawn downloads', async t => {
+  const store = new ShellDex(temp(t));
+  const next = catalog.shells.find(row => row.previewRef && row.slug !== entry.slug);
+  const installed = {slug:next.slug, id:next.id, name:'Installed edition', bundled:true};
+  const local = {shells:[installed, {slug:'personal', bundled:true}]};
+  const onDisk = new Set([next.slug, 'personal']);
+  const browse = () => store.community(local, onDisk, new Set());
+  const older = registry(entry);
+  delete older.included;
+  fs.writeFileSync(store.cache, JSON.stringify(older));
+  const rows = browse();
+  const offline = rows.find(row => row.slug === next.slug);
+  assert.equal(offline?.name, installed.name);
+  assert.equal(offline.localOnly, true);
+  assert.equal(offline.downloadUrl, undefined);
+  assert(!rows.some(row => row.slug === 'personal'));
+  assert(!store.current().shells.some(row => row.slug === next.slug));
+  assert(!store.community(local, new Set(), new Set()).some(row => row.slug === next.slug));
+  await store.refresh(async () => Response.json(registry(entry, next)));
+  assert.deepEqual(browse().filter(row => row.slug === next.slug), [next]);
+});
+
 test('a different archive or slug never inherits action samples or generation credits', () => {
   const index = require('../shelldex_credits.json');
   const original = catalog.shells.find(row => index[row.sha256]?.generation?.animation_pipeline);
