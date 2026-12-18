@@ -49,6 +49,7 @@ The 13 built-ins work offline. ShellDex downloads require Python 3 on PATH (`pyt
 For a source install, use Git, Node.js 22 or 24 LTS with npm and [Rust with Cargo](https://rustup.rs). The portable app already includes the native runtime. Packaging also requires Python 3. From the repository root run
 
 ```sh
+rustup target add wasm32-unknown-unknown
 npm ci --prefix desktop_electron
 npm start --prefix desktop_electron
 ```

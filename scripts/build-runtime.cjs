@@ -33,11 +33,12 @@ const GhostMotion = (() => {
 if (typeof module !== 'undefined') module.exports = GhostMotion;
 `;
 function install(name,bytes) {
-  const dest=path.join(app,name);
+  const dest=path.join(app,'target',name);
   if (fs.existsSync(dest) && fs.readFileSync(dest).equals(bytes)) return;
   const tmp=dest+'.'+process.pid+'.tmp';
   fs.writeFileSync(tmp,bytes);
   fs.renameSync(tmp,dest);
 }
-install('renderer/js/physics/kinematics.js', Buffer.from(loader));
+fs.mkdirSync(path.join(app,'target'), {recursive:true});
+install('kinematics.js', Buffer.from(loader));
 install('ghostshell.node',fs.readFileSync(path.join(work,lib)));

@@ -43,7 +43,7 @@ A local graphical desktop is required for the agent window. See [setup and remov
 
 | Platform | Getting started |
 | --- | --- |
-| macOS and Windows | Install Node.js with npm and [Rust](https://rustup.rs), then run `npm ci --prefix desktop_electron` and `npm start --prefix desktop_electron`. |
+| macOS and Windows | Install Node.js with npm and [Rust](https://rustup.rs). Run `rustup target add wasm32-unknown-unknown` once, then run `npm ci --prefix desktop_electron` and `npm start --prefix desktop_electron`. |
 | Android | [Install the Compose client](v2/apps/android/ANDROID.md) with its native runtime. |
 | iPhone and iPad | **Coming soon.** [Build the iOS preview yourself](ios/README.md) on a Mac. |
 
@@ -68,7 +68,7 @@ The 13 built-in shells work offline after setup. Downloads and remote AI feature
    .\Start-GhostShell.bat -Mode rig      # Launches the Interactive 2.0 Shell UI Rig (Desktop + Mobile Portrait/IME preview)
    .\Start-GhostShell.bat -Mode doctor   # Verifies your local Node, Rust, Python & Android ADB setup
    ```
-   > Source builds require Node.js, npm and Rust with the platform linker. The portable app includes the runtime.
+   > Source builds require Node.js, npm and Rust with the platform linker. Install the motion target once with `rustup target add wasm32-unknown-unknown`. The portable app includes the runtime.
 
 ### Option B: 1-Command Install to Your Android Phone or Emulator
 
@@ -224,6 +224,7 @@ Captured at native **Google Pixel 8** resolution via `Roborazzi` + `Robolectric`
 Run the commands from the repository root. The Python end-to-end tests require the release host, FFmpeg, FFprobe and the demo files produced below.
 
 ```bash
+rustup target add wasm32-unknown-unknown
 cargo build --manifest-path v2/Cargo.toml --release --bin host_bridge
 cargo test --manifest-path v2/Cargo.toml --workspace
 npm --prefix desktop_electron test
@@ -257,7 +258,7 @@ assets/
   recipes/eat_popcorn/            Non-destructive prop overlay recipe assets
   PROVENANCE.json                 Machine-readable SHA-256 & CC-BY-4.0 asset provenance
 packs/schema/                     JSON Schema for Bring-Your-Own (BYO) community character packs
-desktop_electron/                 Windows and macOS app with a private Rust runtime
+desktop_electron/                 Windows and macOS app with an embedded Rust runtime
 ios/                              SwiftUI app with a static Rust library and companion widgets
 app/                              Legacy Android compatibility tests and sources
 v2/

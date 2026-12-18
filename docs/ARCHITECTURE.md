@@ -1,6 +1,6 @@
 # GhostShell OSS Architecture Map
 
-> Windows and macOS run `desktop_electron/`. Android runs `v2/apps/android/` and the iOS preview lives in `ios/`. All three call the [Rust body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs). The older Electron target in `v2/apps/desktop/` is a development harness. See [the runtime plan](shared-runtime-plan.md) for the remaining work on simulation, saves and provider routing.
+> Windows and macOS run `desktop_electron/`. Android runs `v2/apps/android/` and the iOS preview lives in `ios/`. All three use the shared Rust runtime. See [runtime ownership](shared-runtime-plan.md#runtime-ownership) for the motion, AI and storage boundaries. The Electron target in `v2/apps/desktop/` is a development harness.
 
 ## 1. Repository Topology
 
@@ -13,7 +13,7 @@ GhostShell-OSS/
 |   |   |-- ghostnshell-anim/          # 5 asset formats, 18-joint Chamfer EDT PoseMapper, MLS + C1 smoothstep 5-zone motion, DualTrackShowcase
 |   |   |-- ghostnshell-catalog/       # Canonical 50+ shell catalog, archetypes, recipes, Studio metadata
 |   |   |-- ghostnshell-core/          # 64-byte POD CompanionStateSnapshot, 17-state LocomotionState (0..16), SpringDynamics, KinematicIntegrator, FeatureEligibilityGovernor
-|   |   |-- ghostnshell-ffi/           # SharedGhostEngine, JSON-RPC HostRuntime (host_bridge), JNI bindings, anti-moonwalk & RPC contracts
+|   |   |-- ghostnshell-ffi/           # SharedGhostEngine, HostRuntime, Node-API, C and JNI bindings, anti-moonwalk & RPC contracts
 |   |   |-- ghostnshell-lab/           # Telemetry HUD, 4-tier settings cascade, <0.2ms GenUI lookup, MCP client bridge, Character Studio wizard
 |   |   |-- ghostnshell-persistence/   # Durable local state persistence & checkpoint recovery
 |   |   |-- ghostnshell-spatial/       # World items (coins/meat/food), foraging & spatial collision geometry
@@ -25,7 +25,7 @@ GhostShell-OSS/
 |   `-- tests/                         # Python integration & UI parity tests (run_all_tests.py)
 |-- scripts/oss/                       # OSS release verification & hygiene gates (verify_hygiene.py, test_oss_release.py)
 |-- tools/uap/                         # Unified Asset Pipeline (UAP) character validation & packing
-|-- desktop_electron/                  # Windows and macOS app, Rust child process, Shell Atelier
+|-- desktop_electron/                  # Windows and macOS app, embedded Rust session, Shell Atelier
 |-- ios/                               # SwiftUI preview and local Swift stage
 |-- shared/shelldex/                   # Generated public registry snapshot for all clients
 |-- assets/characters/                 # Bundled offline artwork

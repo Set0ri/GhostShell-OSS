@@ -15,7 +15,7 @@ A shell can notice a pause, walk toward a window, catch its edge, climb, pull it
 
 ## Decisions and playback
 
-The [Rust body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs) embeds [the policy](../shared/behavior/policy.json) at build time. Desktop calls it through a private child process, Android through JNI and iOS through a static library. At a decision boundary, the client supplies the current clips, legal targets, profile, clock, four draws and previous memory. The director returns a family, ordered roles, duration and proposed memory. A client can discard an interrupted plan without spending its cooldown. Rendering and checks for moving surfaces stay local.
+The [Rust body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs) embeds [the policy](../shared/behavior/policy.json) at build time. Desktop calls it in process through Node-API, Android through JNI and iOS through a static library. At a decision boundary, the client supplies the current clips, legal targets, profile, clock, four draws and previous memory. The director returns a family, ordered roles, duration and proposed memory. A client can discard an interrupted plan without spending its cooldown. Rendering and checks for moving surfaces stay local.
 
 Each profile row follows the order of `families`. A zero removes a family. Each eligible family receives a score of `(weight × profile × context) ^ (1 / temperature)`. A weighted draw chooses a family, then the engine prefers a sequence it has not played recently. Adding more clips to one family does not multiply its probability. A small set of shared inputs in `fixtures.json` tests the same decisions on all three platforms.
 
@@ -50,6 +50,9 @@ Live Share asks for consent each session and identifies the destination. Passive
 Run these commands from the repository root.
 
 ```sh
+rustup target add wasm32-unknown-unknown
+npm run build:runtime --prefix desktop_electron
+node desktop_electron/tests/test_runtime_bindings.js
 node desktop_electron/tests/test_physical_behavior.js
 (cd desktop_electron && node_modules/.bin/electron tests/workspace_smoke.js --body-only)
 (cd v2/apps/android && gradle :app:testDebugUnitTest :app:assembleDebug)

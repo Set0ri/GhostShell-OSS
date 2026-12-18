@@ -1,7 +1,7 @@
 'use strict';
 
 // Only the main process loads native code. Renderer IPC exposes info and plan only.
-const { CompanionSession } = require('./ghostshell.node');
+const { CompanionSession } = require('./target/ghostshell.node');
 class CompanionRuntime {
   call(method, params = {}) {
     this.session ??= new CompanionSession();

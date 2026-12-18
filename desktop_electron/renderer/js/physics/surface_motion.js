@@ -5,7 +5,7 @@
 const SurfaceMotion = (() => {
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   // Read the Rust result buffer before dispatching any state changes.
-  const motion = typeof require === 'function' ? require('./kinematics.js') : GhostMotion;
+  const motion = typeof require === 'function' ? require('../../../target/kinematics.js') : GhostMotion;
   const modeId = mode => mode === 'walk' ? 0 : mode === 'dash' ? 2 : 1;
   const library = typeof ShellLibrary !== 'undefined' ? ShellLibrary :
     (typeof require === 'function' ? require('../shell_library.js') : null);

@@ -111,7 +111,9 @@ function Start-DesktopApp {
 function Start-GhostShellDesktop {
     $appDir = Join-Path $RepoRoot 'desktop_electron'
     if ($SkipInstall) {
-        if (-not (Test-Path (Join-Path $RepoRoot 'desktop_electron\ghostshell.node'))) {
+        $runtimeDir = Join-Path $appDir 'target'
+        if (-not (Test-Path (Join-Path $runtimeDir 'ghostshell.node')) -or
+            -not (Test-Path (Join-Path $runtimeDir 'kinematics.js'))) {
             throw 'Run once without -SkipInstall to build the Rust runtime.'
         }
     } else {

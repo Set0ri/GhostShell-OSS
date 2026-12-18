@@ -81,7 +81,3 @@ tools/demo_video/output/
 /.codex-attachments/
 /archive/
 /output/
-
-# Native Rust session and sandboxed motion compiled by scripts/build-runtime.cjs
-/desktop_electron/ghostshell.node
-/desktop_electron/renderer/js/physics/kinematics.js

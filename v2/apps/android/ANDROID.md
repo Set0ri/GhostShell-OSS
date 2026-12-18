@@ -2,6 +2,8 @@
 
 The preview APK includes the native engine for arm64-v8a and x86_64. It targets Android 8 or later. The APK comes with the original built-in artwork and no provider keys.
 
+The installed app uses Rust for simulation, provider decisions, budgets and saved state. The Kotlin reference implementation runs only in JVM tests. The host JNI tests also exercise a native session and a save across restarts.
+
 ## First run
 
 1. Open **Shells**. In **Solo**, swipe the pedestal to choose one shell. In **Swarm**, the pedestal becomes a shared stage. Tap the group icon below the stage to edit the lineup. The other controls gather or spread the shells, drop them from the sky, make them cheer, change the scene and pause playback. Tap a shell to make it jump. You can preview the stage without granting overlay access.

@@ -1,10 +1,32 @@
 # One GhostShell runtime
 
-**Implementation status** — The desktop, Android and iOS source builds now call the same Rust body director through `HostRuntime`. The director selects legal sequences and returns their timing, cooldowns and recent choices. [Physical behavior](physical-behavior.md) describes the inputs and controls. Normal desktop launchers all start the existing app.
+## Runtime ownership
 
-The shipping desktop renderer still integrates movement and manages group and window interactions. Android also uses Rust simulation. The iOS preview animates the chosen plans on its own stage. The clients retain their existing save locations and provider settings. The remaining migration and release gates below cover these differences. No release downloads have changed.
+The shipping apps use the [Rust session and dispatcher](../v2/crates/ghostnshell-ffi/src/host_runtime/mod.rs). Each active device owns its state. No second desktop app or network service starts with GhostShell.
 
-There is one desktop product and one mobile product. Each device can play offline. No account, always-on service, shared cloud database or extra app is needed. A user should be able to upgrade, pick up the same shell in the same form and interrupt it immediately even when a model request is in flight. See the [client requirements](companion-clients.md).
+| Client | Rust entry point | Client responsibilities |
+| --- | --- | --- |
+| Windows and macOS | [Node-API session](../v2/crates/ghostnshell-ffi/src/napi_bindings.rs) in Electron main and the [motion module](../v2/crates/ghostnshell-core/src/motion.rs) compiled to WebAssembly | Pack and window observations, animation events, multi-shell choreography, cancellable HTTP, permission checks and OS effects |
+| Android | [JNI](../v2/crates/ghostnshell-ffi/src/jni_bindings.rs) with the Rust world and snapshot buffer | Compose, the overlay clock, device surfaces, permissions and credential vault |
+| iOS | [C session](../v2/crates/ghostnshell-ffi/src/session.rs) and [stage motion](../v2/crates/ghostnshell-ffi/src/c_abi.rs) in the app's static library | SwiftUI, Apple model execution, ActivityKit and platform storage for intents |
+
+### Motion
+
+The [body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs) scores installed sequences and returns a time-bounded choice with cooldown memory. Motion follows the client's available surfaces. Android advances its native world. iOS samples a Rust travel path. Desktop calls the same Rust source compiled for the sandbox. Its import-free module operates on numbers and a six-value result buffer. It has no files, credentials, network or IPC. Copy results before dispatching events because another call can overwrite the buffer. The renderer still owns the animation state machine and the timing of coordinated scenes.
+
+### Provider decisions
+
+[Provider policy](../v2/crates/ghostnshell-ai/src/companion.rs) selects routes, constructs requests and validates replies. [Offline dialogue](../v2/crates/ghostnshell-ai/src/dialogue.rs) uses the [authored catalog](../v2/crates/ghostnshell-ai/src/dialogue.json) with explicit observations and random draws. The desktop host attaches authentication only at dispatch and rechecks live-share grants before applying a response. Android uses the Rust AI and budget RPCs. iOS requests a local cue and runs the system model only when available and enabled. Remote replies cannot authorize moving a window.
+
+### Persistence
+
+[Profile storage](../v2/crates/ghostnshell-persistence/src/profile.rs) retains unknown settings and shares its private atomic writer with Android checkpoints. The desktop keeps `desktop_settings.json` and saves an exact `.pre-runtime.json` copy before a legacy migration. A malformed or externally changed file blocks writes. Close competing writers and reopen the profile before retrying. iOS imports legacy preferences into the first profile and persists changes in Application Support. System settings for widgets and intents stay accessible to the OS. Pack contents, credentials and existing install locations stay on the device.
+
+### Building
+
+Run `rustup target add wasm32-unknown-unknown` once before desktop source builds. `npm start` and `npm test` in `desktop_electron` rebuild the native module and the sandboxed math from this checkout. Portable packages include both outputs. The stdio bridge supports the compatibility harness and manual diagnostics. Android packages contain JNI for both supported ABIs. Its Kotlin reference engine is a [test fixture](../v2/apps/android/app/src/test/java/com/ghostnshell/ReferenceEngine.kt).
+
+The sections below retain the original migration baseline, proposed protocol extensions and release checks. They describe the reference measurements and longer-term targets. Published downloads are unchanged by this branch.
 
 [Baseline engines](#which-engine-ran-at-the-baseline) · [Measurements](#evidence-from-the-release-mode-bridge) · [Session contract](#one-session-and-one-clock) · [Physical behavior](#how-a-shell-chooses-what-to-do) · [Delivery sequence](#delivery-sequence) · [Upgrades](#save-migration-and-rollback) · [Release scorecard](#release-scorecard)
 
@@ -12,11 +34,11 @@ There is one desktop product and one mobile product. Each device can play offlin
 
 The [December 15 release](https://github.com/Set0ri/GhostShell-OSS/releases/tag/v2026.12.15) and the December 17 source tree are separate baselines. The source merge added physical behavior, catalog and Atelier updates. It did not replace any published downloads. Android 2.0.9 was packaged for that release. The [development build](../v2/apps/android/app/build.gradle.kts) declares 2.0.12. iOS remains a source preview.
 
-| Product or target | Evidence and current authority | Migration decision |
+| Product or target | Evidence at the baseline | Migration decision |
 | --- | --- | --- |
 | Windows and macOS | [Portable packaging](../scripts/package-desktop.py) launches [Electron main](../desktop_electron/main.js). The [overlay](../desktop_electron/renderer/js/overlay_app.js) runs JavaScript physics, encounters and decisions. Main handles files, helpers, permissions and providers. The package has no Rust host process. | Keep this UI, app identity, profile, accessibility behavior, install paths and updater compatibility. Add a private Rust child inside the existing package. |
 | Alternate desktop target | [Another Electron main](../v2/apps/desktop/main.js) starts [host_bridge](../v2/crates/ghostnshell-ffi/src/bin/host_bridge.rs) and talks to Rust. Its renderer still has client-side routing. | Reuse the process integration, [tick handoff](../v2/apps/desktop/stage_ticks.js), fixtures and tests. Freeze new UI work here. Retire this launcher after moving its remaining dependencies. |
-| Android 2 | [Release script](../scripts/oss/android-release.sh) packages JNI libraries. [NativeEngine](../v2/apps/android/app/src/main/java/com/ghostnshell/NativeEngine.kt) prefers Rust and can fall back to [AndroidHostRuntime](../v2/apps/android/app/src/main/java/com/ghostnshell/engine/AndroidHostRuntime.kt). [ShellOverlayView](../v2/apps/android/app/src/main/java/com/ghostnshell/overlay/ShellOverlayView.kt) drives ticks. Even with JNI, [BodyPolicy](../v2/apps/android/app/src/main/java/com/ghostnshell/overlay/BodyPolicy.kt) and [ScreenExplorer](../v2/apps/android/app/src/main/java/com/ghostnshell/overlay/ScreenExplorer.kt) still choose actions in Kotlin. | Keep Compose, the overlay service and native snapshot path. Instrument the actual runtime on devices. The older [Android 1 project](../app/build.gradle.kts) remains compatibility coverage during migration. |
+| Android 2 | [Release script](../scripts/oss/android-release.sh) packages JNI libraries. [NativeEngine](../v2/apps/android/app/src/main/java/com/ghostnshell/NativeEngine.kt) prefers Rust and can fall back to [AndroidHostRuntime](../v2/apps/android/app/src/test/java/com/ghostnshell/engine/AndroidHostRuntime.kt). [ShellOverlayView](../v2/apps/android/app/src/main/java/com/ghostnshell/overlay/ShellOverlayView.kt) drives ticks. Even with JNI, [BodyPolicy](../v2/apps/android/app/src/main/java/com/ghostnshell/overlay/BodyPolicy.kt) and [ScreenExplorer](../v2/apps/android/app/src/main/java/com/ghostnshell/overlay/ScreenExplorer.kt) still choose actions in Kotlin. | Keep Compose, the overlay service and native snapshot path. Instrument the actual runtime on devices. The older [Android 1 project](../app/build.gradle.kts) remains compatibility coverage during migration. |
 | iOS preview | [Swift director](../ios/GhostShell/PhysicalBehavior.swift) and [in-app stage](../ios/GhostShell/FloatingStage.swift) own local choices and travel. | Keep SwiftUI, playback, accessibility and system integrations. Add a narrow session interface for the foreground app. Extensions consume snapshots. |
 
 **Maturity is split.** Desktop JavaScript has the richest pack interpretation, motion, social timing, screen awareness and controls. [Rust HostRuntime](../v2/crates/ghostnshell-ffi/src/host_runtime/mod.rs) is the strongest common foundation because it already serves JNI and desktop RPC, with physics, swarms, catalog, persistence and AI budgets. Rust already has [surface traversal](../v2/crates/ghostnshell-ffi/src/engine/surface_motion.rs) and [group motion](../v2/crates/ghostnshell-ffi/src/engine/group_motion.rs). Reuse them where their traces match the desktop reference.
@@ -42,12 +64,12 @@ The check starts an ephemeral stdio process per load with no default companions,
 
 Each cell is the median of three runs on macOS arm64 with Node 26.15.0. Each run used a 1440 × 900 stage, 40 warmups and 300 sequential requests per load, advancing simulated time by 1/60 s without frame pacing. `view: "stage_v1"` omits neighbor lists. Round trip includes Node encoding, pipes, Rust dispatch and Node parsing. [`tick_ms`](../v2/crates/ghostnshell-ffi/src/host_runtime/rpc_overlay_ui.rs) measures only the engine step, rounded to 0.001 ms. The native buffer carries less information than the reply.
 
-This supports testing stdio first. The check omits startup, Electron renderer IPC, image decoding, frame presentation, real surface tracking, mobile bindings and model calls. It provides no JavaScript simulation baseline. A speedup claim requires the paired device tests below.
+The measurements above apply to the historical stdio harness. The check omits startup, Electron renderer IPC, image decoding, frame presentation, real surface tracking, mobile bindings and model calls. It provides no JavaScript simulation baseline. A speedup claim requires the paired device tests below.
 
 ## One session and one clock
 
 ```text
-Electron main      → private stdio ┐
+Electron main      → Node-API      ┐
 Android service    → JNI           ├→ HostRuntime → simulation, body director, saves, AI policy
 iOS foreground app → C ABI         ┘       │
                  inputs and receipts →    │    → immutable frame and requested effects
@@ -100,6 +122,8 @@ Use host-provided rectangles for app components and eligible desktop windows. Us
 Keep [desktop Live Share](../desktop_electron/renderer/js/ai/true_ai_engine.js) and [Android share observations](../v2/apps/android/app/src/main/java/com/ghostnshell/overlay/GhostOverlayService.kt) session-scoped. Preserve the desktop 30 s minimum between observations and 180 s comment spacing, and Android's 180 s and 300 s respectively. Passive mode stays silent. Proactive comments require speech enabled, appropriate confidence, novelty, no quiet or focus suppression and an approved destination. Treat visible text as untrusted context. No model-selected window, executable command or direct movement. Revoke capture and invalidate pending results immediately on stop, actor replacement or session change. Keep manual chat and explicit screenshots separate. Store no raw frames, observed text, prompts, titles, keys or grants in traces.
 
 ## Delivery sequence
+
+These were the original migration milestones. See [runtime ownership](#runtime-ownership) for what runs in each client today.
 
 Each row is a separately reviewable change. Keep the current client authoritative until its ownership switch. An observer gets sanitized input, a deterministic draw stream and a disposable store with all external effects disabled.
 

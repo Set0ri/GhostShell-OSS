@@ -6,7 +6,7 @@ Supported Today: Windows, macOS and Android | iOS preview.
 
 Subcommands:
   - doctor      Inspect local Node, Electron, Rust/Cargo, Python, and Android/ADB toolchains.
-  - install     Install desktop/rig npm dependencies (and optionally build Rust `host_bridge`).
+  - install     Install desktop/rig npm dependencies (and optionally build the native desktop runtime).
   - run         Launch GhostShell Desktop or the interactive Shell UI Rig (`rig`).
   - shell       Plan, create and deploy a local desktop shell.
   - serve       Start the Live Progressive Workbench & Component Test Server (`http://127.0.0.1:4173`).
@@ -64,9 +64,8 @@ def resolve_executable(name: str) -> str | None:
     return None
 
 
-def resolve_host_bridge_binary() -> Path:
-    exe_name = "host_bridge.exe" if os.name == "nt" else "host_bridge"
-    return REPO_ROOT / "v2" / "target" / "release" / exe_name
+def desktop_runtime_built() -> bool:
+    return all((DESKTOP_DIR / "target" / name).is_file() for name in ("ghostshell.node", "kinematics.js"))
 
 
 def resolve_gradle_wrapper(project_dir: Path) -> str:
@@ -160,7 +159,7 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     rustc_bin = resolve_executable("rustc")
     adb_bin = resolve_executable("adb")
     java_bin = resolve_executable("java")
-    bridge_bin = DESKTOP_DIR / "ghostshell.node"
+    runtime_built = desktop_runtime_built()
 
     probes: list[ProbeItem] = [
         ProbeItem("node", True, node_bin is not None, query_version_line(node_bin)),
@@ -170,8 +169,8 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         ProbeItem(
             "runtime",
             False,
-            bridge_bin.exists(),
-            f"built ({bridge_bin.relative_to(REPO_ROOT)})" if bridge_bin.exists() else "not built yet (built on desktop launch)",
+            runtime_built,
+            "built (desktop_electron/target)" if runtime_built else "not built yet (built on desktop launch)",
         ),
         ProbeItem(
             "electron:harness",
@@ -244,7 +243,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 1
 
     if target != "rig":
-        if args.skip_install and not (DESKTOP_DIR / "ghostshell.node").is_file():
+        if args.skip_install and not desktop_runtime_built():
             print("Run once without --skip-install to build the Rust runtime.", file=sys.stderr)
             return 1
         if not args.skip_install:
@@ -537,7 +536,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_run = sub.add_parser("run", help="Launch GhostShell Desktop or the Shell UI Rig.")
     p_run.add_argument("--target", choices=["desktop", "v2", "v1", "rig"], default="desktop")
-    p_run.add_argument("--skip-install", action="store_true", help="Skip automatic npm ci / host_bridge build checks.")
+    p_run.add_argument("--skip-install", action="store_true", help="Use installed packages and prebuilt runtime files.")
     p_run.set_defaults(func=cmd_run)
 
     p_shell = sub.add_parser("shell", help="Create and deploy local desktop shells with ShellLoom HD.")

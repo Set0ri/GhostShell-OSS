@@ -41,6 +41,10 @@ function safeResolve(baseDir, relPath) {
 }
 
 function resolveRequestFile(urlPath) {
+  // Serve only the sandboxed motion code. The native library stays private to Electron.
+  if (urlPath === '/target/kinematics.js') {
+    return path.join(ELECTRON_DIR, 'target', 'kinematics.js');
+  }
   if (urlPath === '/' || urlPath === '/index.html') {
     return path.join(RENDERER_DIR, 'index.html');
   }

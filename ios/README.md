@@ -14,6 +14,8 @@ open ios/GhostShell.xcodeproj
 
 The app target builds the same Rust HostRuntime as Android and desktop. The first build fetches Cargo dependencies. Widget extensions only read snapshots.
 
+The foreground app uses Rust for action selection, travel paths, local model instructions and companion settings. The first save imports existing preferences into `Application Support/companion.json`. Live Activity preferences and pending intents remain available through UserDefaults. The RuntimeTests target checks the shared fixtures, movement, device chat and a temporary profile across a session restart.
+
 Choose the GhostShell scheme and an iPhone destination. Press ⌘R to run the app or ⌘U for the interaction tests. The app supports iOS 16 and later. For the command-line build and resource checks, run `bash ios/build-simulator.sh`.
 
 For a physical device, choose a signing team and a unique bundle identifier for both the app and its widget extension. Keep the extension identifier prefixed with the new app identifier. XcodeGen overwrites manual project settings on regeneration. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
