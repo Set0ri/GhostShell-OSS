@@ -39,7 +39,11 @@ Tap **Deploy** for the default shown below it. On the pedestal or a full-screen 
 4. Choose **Match wallpaper**. Select the clean screenshot first and the guide second. You can also paste both images in that order. GhostShell looks for the changed region, checks the edges and previews the crop automatically. If only one image is selected or the match is ambiguous, drag the frame and use the arrows to nudge it by a pixel. **Align** lets you adjust an automatic result. Tap **Save** when ready. Only the crops are saved. You can align several sizes and positions before saving or clear a crop with ×.
 5. On iOS 17 or later, hold the widget and choose **Edit Widget** to match one of four saved positions. Each has a companion, tap preference and a separate crop per size. After moving a widget, pick the corresponding position or realign it in GhostShell. WidgetKit doesn't supply the cell or page. A static crop cannot follow dynamic wallpapers or system effects.
 
-Tap opens **Chat** by default. On iOS 17 or later choose **Tools** to open the tray first. Try Play or, in larger sizes, Snooze. The large widget also has Live Activity controls for Deploy and Recall. Roaming requests a pose change every 15 minutes. iOS schedules the updates. Widget animations are brief, and the shell stays within its frame.
+On iOS 17 or later, tap a shell to reveal Chat and Play. Larger widgets include Snooze. The large widget also has Live Activity controls for Deploy and Recall. Tap the gear or the shell to close the tray. **Tap shell → Chat** still opens the conversation directly. Earlier iOS versions open Chat.
+
+For a quieter Home Screen, [switch to Large icons](https://support.apple.com/guide/iphone/iph385473442/ios) before matching the wallpaper. This hides names across the entire Home Screen. iOS controls the outer rim and shadows.
+
+**Roam inside widget** schedules a welcome crossing after 45 seconds and another every five minutes. iOS chooses when to display each update and may skip or delay them. Each movement uses the existing walk and jump drawings within [WidgetKit’s two-second animation window](https://developer.apple.com/documentation/widgetkit/animating-data-updates-in-widgets-and-live-activities). Opening the tools or putting a shell to sleep suspends the route. Reduce Motion and reduced luminance suppress transitions.
 
 ## Outside the app
 

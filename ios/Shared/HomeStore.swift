@@ -17,14 +17,23 @@ struct HomeStore {
         return current
     }
 
-    func companion(at date: Date) -> HomeCompanion {
-        guard let start = Self.defaults?.object(forKey: prefix + "homeEpoch") as? Date else { return companion }
-        return companion.entry(after: max(0, Int(date.timeIntervalSince(start) / 900)))
+    func route(at now: Date) -> HomeRoute {
+        if let first = Self.defaults?.object(forKey: prefix + "firstCrossing") as? Date {
+            return HomeRoute(first: first)
+        }
+        let first = now.addingTimeInterval(HomeRoute.welcome)
+        Self.defaults?.set(first, forKey: prefix + "firstCrossing")
+        return HomeRoute(first: first)
     }
 
-    func save(_ value: HomeCompanion) {
+    func companion(at date: Date) -> HomeCompanion {
+        companion.entry(after: route(at: date).ticks(at: date))
+    }
+
+    func save(_ value: HomeCompanion, welcoming: Bool = false) {
         Self.defaults?.set(try? JSONEncoder().encode(value), forKey: prefix + "companion")
-        Self.defaults?.set(Date(), forKey: prefix + "homeEpoch")
+        let interval = welcoming ? HomeRoute.welcome : HomeRoute.interval
+        Self.defaults?.set(Date().addingTimeInterval(interval), forKey: prefix + "firstCrossing")
         WidgetCenter.shared.reloadTimelines(ofKind: Self.kind)
     }
 

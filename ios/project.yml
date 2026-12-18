@@ -90,6 +90,12 @@ targets:
           mkdir -p "$out/resting" "$out/walk" "$out/jump" "$out/sit" "$out/cheer" "$out/wave" "$out/sleep"
           for image in "$SRCROOT"/../assets/characters/*/idle.png; do
             name=$(basename "$(dirname "$image")")
+            motion="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/characters/$name"
+            mkdir -p "$motion"
+            for action in walk jump cheer; do
+              clip="$(dirname "$image")/$action.gif"
+              if [ -s "$clip" ]; then cp "$clip" "$motion/"; fi
+            done
             sips -Z 256 "$image" --out "$out/$name.png" >/dev/null
             for pose in walk jump sit cheer wave sleep; do
               source="$(dirname "$image")/$pose.png"

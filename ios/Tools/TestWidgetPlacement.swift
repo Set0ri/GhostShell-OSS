@@ -58,16 +58,38 @@ struct TestWidgetPlacement {
             precondition(found == rect)
         }
         var state = HomeCompanion()
-        precondition(state.entry(after: 1).spot.pose == "walk")
+        precondition(!state.directChat && !state.tools && state.canRoam)
+        let now = Date(timeIntervalSinceReferenceDate: 8_000)
+        let route = HomeRoute(first: now.addingTimeInterval(HomeRoute.welcome))
+        let dates = route.dates(from: now)
+        precondition(dates.count == 7 && route.ticks(at: now) == 0)
+        precondition(dates[1].timeIntervalSince(now) == 45)
+        for index in 1..<dates.count {
+            let tick = dates[index]
+            precondition(route.ticks(at: tick) == index)
+            precondition(route.ticks(at: tick.addingTimeInterval(-0.01)) == index - 1)
+            precondition(route.dates(from: tick)[1].timeIntervalSince(tick) == 300)
+            precondition(state.entry(after: index).onRight == (index % 2 == 1))
+        }
         state.tools = true
+        precondition(state.entry(after: 1) == state)
         state.sleeping = true
-        precondition(state.entry(after: 2).spot.pose == "sleep")
+        precondition(state.entry(after: 1).restingPose == "sleep")
         state.play()
         precondition(!state.sleeping && state.step == 1)
         state.select("ignis", "Ignis")
         precondition(!state.tools && state.step == 0)
         state.roaming = false
         precondition(state.entry(after: 13) == state)
+        let bundle = URL(fileURLWithPath: "assets/characters/ghostshell")
+        let crossing = WidgetCrossing(walk: bundle.appendingPathComponent("walk.gif"), jump: bundle.appendingPathComponent("jump.gif"))!
+        precondition(crossing.drawings.count == 24)
+        precondition(crossing.drawings.prefix(12).allSatisfy { $0.lift == 0 })
+        precondition(crossing.drawings[17].lift > 0.98)
+        precondition(crossing.drawings.last!.end <= 2)
+        for (a, b) in zip(crossing.drawings, crossing.drawings.dropFirst()) {
+            precondition(abs(a.end - b.start) < 0.0001)
+        }
         let data = try JSONEncoder().encode(state)
         let loaded = try JSONDecoder().decode(HomeCompanion.self, from: data)
         precondition(state == loaded)

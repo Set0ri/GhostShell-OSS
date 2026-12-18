@@ -67,16 +67,17 @@ private func homeTimeline(_ family: WidgetFamily, _ displaySize: CGSize, _ previ
                           _ position: HomePosition) -> Timeline<Entry> {
     let now = Date()
     let store = HomeStore(position: position)
-    let current = store.companion(at: now)
+    let current = store.companion
     let size = family.homeSize
     if let size, !preview { HomeStore.remember(displaySize, for: size) }
     let image = size.flatMap { store.image($0) }
-    guard size != nil, current.roaming, !current.sleeping else {
+    guard size != nil, !preview, current.canRoam else {
         return Timeline(entries: [Entry(date: now, companion: current, position: position, wallpaper: image)], policy: .never)
     }
-    let entries = (0...12).map { tick in
-        Entry(date: now.addingTimeInterval(Double(tick) * 900),
-              companion: current.entry(after: tick), position: position, wallpaper: image)
+    let route = store.route(at: now)
+    let entries = route.dates(from: now).map { date in
+        Entry(date: date, companion: current.entry(after: route.ticks(at: date)),
+              position: position, wallpaper: image)
     }
     return Timeline(entries: entries, policy: .atEnd)
 }
@@ -126,7 +127,13 @@ private struct HomeTile: View {
     var body: some View {
         Group {
             if #available(iOS 17, *) {
-                content.containerBackground(for: .widget) { background }
+                if family.homeSize != nil, rendering == .fullColor, let wallpaper = entry.wallpaper {
+                    // Keep the wallpaper in the full-bleed image layer.
+                    content.background { HomeBackground(image: wallpaper) }
+                        .containerBackground(for: .widget) { Color.clear }
+                } else {
+                    content.containerBackground(for: .widget) { background }
+                }
             } else { content.background(background) }
         }
         .widgetURL(entry.companion.chat)
@@ -146,7 +153,7 @@ struct StageWidget: Widget {
     var body: some WidgetConfiguration {
         configuration()
             .configurationDisplayName("GhostShell")
-            .description("A little room for your shell. Tap to chat or open its tools.")
+            .description("Tap your shell for tools or choose direct chat in GhostShell.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
     }
 }

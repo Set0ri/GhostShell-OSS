@@ -85,7 +85,7 @@ try:
         result.check_returncode()
     finally:
         for line in (out / 'timestamps.txt').read_text().splitlines():
-            if 'Test Case ' in line or 'error:' in line or 'Executed ' in line or 'skipped:' in line or 'Home icon positions' in line or 'Home widget tool bounds' in line or 'Wallpaper reference' in line:
+            if 'Test Case ' in line or 'error:' in line or 'Executed ' in line or 'skipped:' in line or 'Home icon positions' in line or 'Home widget tool bounds' in line or 'Wallpaper reference' in line or 'Home Screen size' in line or 'Untouched Home Screen' in line:
                 print(line[:300], flush=True)
 finally:
     if job.poll() is None:

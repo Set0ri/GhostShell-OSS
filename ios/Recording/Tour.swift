@@ -75,11 +75,12 @@ final class Tour: XCTestCase {
         XCTAssertTrue(item("home.save").waitForExistence(timeout: 6))
         app.segmentedControls.buttons["Large"].firstMatch.tap()
         pause()
+        app.segmentedControls.buttons["Tools"].firstMatch.tap()
         tap("home.preview.tools")
         tap("home.preview.play", 1.3)
         tap("home.preview.rest")
         tap("home.preview.rest")
-        app.segmentedControls.buttons["Tools"].firstMatch.tap()
+        tap("home.preview.close")
         tap("home.save")
         let done = app.alerts.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 4), "App Group or widget save failed")
@@ -90,6 +91,8 @@ final class Tour: XCTestCase {
         XCTAssertTrue(item("home.save").waitForExistence(timeout: 5))
         XCTAssertTrue(app.segmentedControls.buttons["Tools"].firstMatch.isSelected)
         app.segmentedControls.buttons["Chat"].firstMatch.tap()
+        XCTAssertTrue(app.segmentedControls.buttons["Chat"].firstMatch.isSelected)
+        app.segmentedControls.buttons["Tools"].firstMatch.tap()
         tap("home.save")
         XCTAssertTrue(done.waitForExistence(timeout: 4))
         done.tap()
@@ -214,11 +217,41 @@ final class Tour: XCTestCase {
         medium.tap()
         pause(3.2)
         if done.exists && done.isHittable { done.tap(); pause() }
+        // The Home Screen owns the labels. This run only changes the layout
+        // on the disposable simulator, before measuring or matching a crop.
+        func chooseLargeIcons() {
+            let empty = home.coordinate(withNormalizedOffset: CGVector(dx: 0.63, dy: 0.68))
+            empty.press(forDuration: 1.45)
+            pause(1.3)
+            let edit = home.buttons["Edit"].firstMatch
+            if edit.waitForExistence(timeout: 4) {
+                edit.tap()
+                pause()
+                let custom = home.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Customize'")).firstMatch
+                if custom.waitForExistence(timeout: 4) {
+                    custom.tap()
+                    pause(1.5)
+                    let large = home.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'large'")).firstMatch
+                    if large.waitForExistence(timeout: 4), large.isHittable {
+                        print("Home Screen size selector", large.label)
+                        large.tap()
+                        pause(1.6)
+                    } else {
+                        print("Home Screen size controls", home.buttons.allElementsBoundByIndex.map { $0.label }.prefix(18))
+                    }
+                    home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.34)).tap()
+                    pause()
+                } else { empty.tap(); pause() }
+            }
+            if done.exists && done.isHittable { done.tap(); pause() }
+        }
+        chooseLargeIcons()
+        pause(3)
         let tools = home.buttons["Show tools"].firstMatch
         XCTAssertTrue(tools.waitForExistence(timeout: 25))
         pause(2)
         let frame = tools.frame
-        let top = frame.maxY - 154
+        let top = frame.minY
         let clean: Data
         if let reference { clean = reference }
         else if top > original.maxY { clean = first.pngRepresentation }
@@ -248,6 +281,46 @@ final class Tour: XCTestCase {
         XCUIDevice.shared.press(.home)
         pause(6)
         XCTAssertTrue(tools.waitForExistence(timeout: 10))
+        XCTAssertFalse(home.buttons["Close tools"].firstMatch.exists)
+        XCTAssertFalse(home.buttons["Play"].firstMatch.exists)
+        // Sample only. There are no taps, intent calls, or forced timeline
+        // reloads between these screenshots.
+        let placed = tools.frame
+        func restingLeft() -> Bool? {
+            let shot = XCUIScreen.main.screenshot().image
+            guard let cg = shot.cgImage else { return nil }
+            let scale = CGFloat(cg.width) / home.frame.width
+            let pixels = placed.applying(CGAffineTransform(scaleX: scale, y: scale))
+            guard let crop = cg.cropping(to: pixels.integral) else { return nil }
+            let w = 140, h = 66
+            var rgb = [UInt8](repeating: 0, count: w * h * 4)
+            return rgb.withUnsafeMutableBytes { bytes -> Bool? in
+                guard let g = CGContext(data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+                g.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+                var count = 0, center = 0
+                for i in 0..<(w * h) {
+                    let k = i * 4
+                    if Int(bytes[k+1]) > Int(bytes[k]) + 48 && Int(bytes[k+2]) > Int(bytes[k]) + 25 {
+                        count += 1
+                        center += i % w
+                    }
+                }
+                return count >= 32 ? center < count * w / 2 : nil
+            }
+        }
+        let initial = restingLeft()
+        print("Untouched Home Screen begins", initial as Any, placed)
+        let start = Date()
+        var crossed = false
+        if let initial {
+            repeat {
+                pause(9)
+                if let now = restingLeft(), now != initial { crossed = true; break }
+            } while Date().timeIntervalSince(start) < 365
+        } else { pause(65) }
+        print("Untouched Home Screen ends", crossed, Date().timeIntervalSince(start))
+        pause(2.4)
         tools.tap()
         let play = home.buttons["Play"].firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 10))
@@ -257,6 +330,8 @@ final class Tour: XCTestCase {
         pause(2.7)
         home.buttons["Close tools"].firstMatch.tap()
         pause(4)
+        XCTAssertFalse(home.buttons["Play"].firstMatch.exists)
+        XCTAssertTrue(tools.exists)
         #else
         throw XCTSkip("The wallpaper tour uses only simulator screenshots.")
         #endif

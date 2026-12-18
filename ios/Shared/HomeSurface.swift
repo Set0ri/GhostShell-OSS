@@ -63,11 +63,13 @@ struct HomeSurface: View {
     var preview: ((String) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduced
 
+    @Environment(\.isLuminanceReduced) private var dimmed
+
     private var wide: Bool { size == .medium }
     private var compact: Bool { size == .small }
 
     private func portrait() -> some View {
-        let pose = shell.spot.pose
+        let pose = shell.restingPose
         let image: UIImage? = {
             let resource = Bundle.main.url(forResource: shell.id, withExtension: "png", subdirectory: "portraits/" + pose)
                 ?? Bundle.main.url(forResource: shell.id, withExtension: "png", subdirectory: "portraits")
@@ -84,18 +86,53 @@ struct HomeSurface: View {
         .shadow(color: .black.opacity(0.15), radius: 3, y: 3)
     }
 
+    // The inner and outer opacity changes give each drawing a bounded
+    // exposure during the same WidgetKit transition. At either endpoint
+    // only the resting drawing remains. No repeating animation or timer.
+    private func exposure(_ drawing: WidgetCrossing.Drawing, side: CGFloat, lift: CGFloat) -> some View {
+        let toRight = shell.onRight
+        let show = Animation.linear(duration: 0.015).delay(drawing.start)
+        let hide = Animation.linear(duration: 0.015).delay(drawing.end)
+        return Image(decorative: drawing.image, scale: 1)
+            .resizable().scaledToFit().frame(width: side, height: side)
+            .scaleEffect(x: toRight ? 1 : -1, y: 1)
+            .offset(y: -drawing.lift * lift)
+            .opacity(toRight ? 1 : 0)
+            .animation(toRight ? show : hide, value: toRight)
+            .opacity(toRight ? 0 : 1)
+            .animation(toRight ? hide : show, value: toRight)
+    }
+
+    @ViewBuilder private func actor(side: CGFloat, lift: CGFloat) -> some View {
+        if #available(iOS 17, *), !reduced, !dimmed, !shell.sleeping, let run = WidgetCrossing.load(shell.id) {
+            ZStack {
+                let landing = Animation.linear(duration: 0.025).delay(WidgetCrossing.duration)
+                let departure = Animation.linear(duration: 0.025)
+                portrait().opacity(shell.onRight ? 0 : 1)
+                    .animation(shell.onRight ? departure : landing, value: shell.onRight)
+                ForEach(run.drawings.indices, id: \.self) { index in
+                    exposure(run.drawings[index], side: side, lift: lift)
+                }
+                portrait().opacity(shell.onRight ? 1 : 0)
+                    .animation(shell.onRight ? landing : departure, value: shell.onRight)
+            }.frame(width: side, height: side)
+        } else { portrait().frame(width: side, height: side) }
+    }
+
     private func scene(_ bounds: CGSize) -> some View {
         let top: CGFloat = size == .large && shell.tools && preview == nil ? 54 : 0
         let room = CGSize(width: bounds.width - (wide && shell.tools ? 112 : 0),
                           height: bounds.height - top - (shell.tools && !wide ? 56 : 0))
         let side = max(1, min(size == .large ? 124 : 88, min(room.width, room.height) - 12))
         let margin = side * 0.5 + 6
-        let y = margin + max(0, room.height - 2 * margin) * shell.spot.y
-        let inset = !shell.tools && y + margin > room.height - 54 ? CGFloat(50) : 0
-        let point = CGPoint(x: margin + max(0, room.width - 2 * margin - inset) * shell.spot.x, y: y + top)
-        return portrait().frame(width: side, height: side)
+        let travel = max(0, room.width - 2 * margin)
+        let ground = top + room.height - margin - min(12, max(0, room.height - 2 * margin) * 0.14)
+        let point = CGPoint(x: margin + travel * (shell.onRight ? 0.84 : 0.16), y: ground)
+        let lift = min(side * 0.70, max(0, ground - top - margin))
+        return actor(side: side, lift: lift)
             .position(point)
-            .animation(reduced ? nil : .easeInOut(duration: 0.75), value: point)
+            .animation(reduced || dimmed ? nil : .linear(duration: WidgetCrossing.duration), value: shell.onRight)
+            .animation(reduced || dimmed ? nil : .easeInOut(duration: 0.23), value: shell.tools)
             .frame(width: bounds.width, height: bounds.height)
             .contentShape(Rectangle())
     }
@@ -112,7 +149,7 @@ struct HomeSurface: View {
     @ViewBuilder private func control<Label: View>(_ key: String, _ title: String, @ViewBuilder label: () -> Label) -> some View {
         if let preview {
             Button { preview(key) } label: { label() }
-                .accessibilityLabel(title).accessibilityIdentifier("home.preview." + key)
+                .accessibilityLabel(title).accessibilityIdentifier("home.preview." + (key == "tools" && title == "Close tools" ? "close" : key))
         } else {
             Button(intent: HomeAction(key, position)) { label() }.accessibilityLabel(title)
         }
@@ -120,16 +157,14 @@ struct HomeSurface: View {
 
     @available(iOS 17, *)
     private var tray: some View {
-        let tools = control("tools", shell.tools ? "Close tools" : "Show tools") { icon("Tools", .white) }
+        let tools = control("tools", "Close tools") { icon("Tools", .white) }
         let chat = Link(destination: shell.chat) { icon("Talk", .mint) }.accessibilityLabel("Chat")
         let play = control("play", "Play") { icon("Signature", .yellow) }
         let rest = control("rest", shell.sleeping ? "Wake" : "Snooze") {
             icon(shell.sleeping ? "Light" : "Snooze", shell.sleeping ? .yellow : Color(red: 0.82, green: 0.78, blue: 1))
         }
         return Group {
-            if !shell.tools {
-                tools
-            } else if wide {
+            if wide {
                 VStack(spacing: 6) {
                     HStack(spacing: 6) { chat; play }
                     HStack(spacing: 6) { rest; tools }
@@ -143,22 +178,24 @@ struct HomeSurface: View {
                 }
             }
         }
-        .padding(shell.tools && compact ? 3 : 10)
+        .padding(compact ? 3 : 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity,
-               alignment: shell.tools ? (wide ? .trailing : .bottom) : .bottomTrailing)
+               alignment: wide ? .trailing : .bottom)
     }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack {
                 if #available(iOS 17, *), !shell.directChat {
-                    control("tools", shell.name + " tools") { scene(proxy.size) }
+                    control("tools", shell.tools ? "Hide shell controls" : "Show tools") {
+                        scene(proxy.size)
+                    }
                 } else {
                     scene(proxy.size).accessibilityElement(children: .ignore).accessibilityLabel("Chat with " + shell.name)
                 }
-                if #available(iOS 17, *) {
-                    tray
-                    if size == .large && shell.tools && preview == nil {
+                if #available(iOS 17, *), shell.tools {
+                    tray.transition(.opacity)
+                    if size == .large && preview == nil {
                         HStack(spacing: 7) {
                             Button(intent: DeployShell(position)) { icon("Deploy", .mint) }
                                 .accessibilityLabel("Deploy to Lock Screen")

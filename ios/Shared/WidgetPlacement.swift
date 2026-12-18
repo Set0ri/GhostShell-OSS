@@ -35,7 +35,7 @@ struct WallpaperPlacement: Codable, Equatable {
 struct HomeCompanion: Codable, Equatable {
     var id = "ghostshell"
     var name = "GhostShell"
-    var directChat = true
+    var directChat = false
     var roaming = true
     var sleeping = false
     var tools = false
@@ -48,31 +48,37 @@ struct HomeCompanion: Codable, Equatable {
         tools = false
     }
 
-    struct Spot {
-        let x, y: CGFloat
-        let pose: String
-    }
+    // Persist the side where a crossing ends. The actor always comes to
+    // rest on the floor, including on systems that omit the transition.
+    var onRight: Bool { !step.isMultiple(of: 2) }
+    var restingPose: String { sleeping ? "sleep" : "idle" }
+    var canRoam: Bool { roaming && !sleeping && !tools }
 
-    // Whole poses from the installed action set. WidgetKit interpolates
-    // placement between entries, never the character drawing itself.
-    private static let route: [Spot] = [
-        Spot(x: 0.5, y: 0.65, pose: "idle"), Spot(x: 0.82, y: 0.74, pose: "walk"),
-        Spot(x: 0.64, y: 0.1, pose: "jump"), Spot(x: 0.28, y: 0.57, pose: "cheer"),
-        Spot(x: 0.06, y: 0.78, pose: "sit"), Spot(x: 0.46, y: 0.42, pose: "walk"),
-        Spot(x: 0.94, y: 0.18, pose: "wave"), Spot(x: 0.72, y: 0.82, pose: "sit")
-    ]
-    var spot: Spot {
-        if sleeping { return Spot(x: 0.5, y: 0.85, pose: "sleep") }
-        return Self.route[step % Self.route.count]
-    }
     func entry(after ticks: Int) -> Self {
         var next = self
-        if roaming && !sleeping { next.step = (step + ticks) % Self.route.count }
+        if canRoam { next.step = (step + ticks) % 2 }
         return next
     }
     mutating func play() {
         sleeping = false
-        step = (step + 1) % Self.route.count
+        step = onRight ? 0 : 1
+    }
+}
+
+// One welcome crossing after setup, then a stable five-minute cadence.
+// A reload partway through the timeline must not restart the route.
+struct HomeRoute {
+    static let interval: TimeInterval = 300
+    static let welcome: TimeInterval = 45
+    let first: Date
+
+    func ticks(at now: Date) -> Int {
+        guard now >= first else { return 0 }
+        return 1 + Int(now.timeIntervalSince(first) / Self.interval)
+    }
+    func dates(from now: Date, count: Int = 6) -> [Date] {
+        let elapsed = ticks(at: now)
+        return [now] + (0..<count).map { first.addingTimeInterval(Double($0 + elapsed) * Self.interval) }
     }
 }
 

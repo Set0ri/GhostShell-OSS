@@ -151,7 +151,7 @@ struct WidgetSetup: View {
             for (slot, draft) in preferences {
                 var value = draft
                 value.tools = false
-                HomeStore(position: slot).save(value)
+                HomeStore(position: slot).save(value, welcoming: true)
             }
             saved = true
         } catch { message = "Couldn’t save the crop. Choose a screenshot and try again." }
@@ -229,8 +229,8 @@ struct WidgetSetup: View {
                     Text("Tap shell")
                     Spacer()
                     Picker("Tap shell", selection: $companion.directChat) {
-                        Text("Chat").tag(true)
                         Text("Tools").tag(false)
+                        Text("Chat").tag(true)
                     }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 178)
                 }
                 Divider()
@@ -259,10 +259,10 @@ struct WidgetSetup: View {
                     }.pickerStyle(.segmented)
                     preview
                     options
-                    Text("Your shell changes pose when iOS refreshes the widget. Use the standard Home Screen style to show your wallpaper crop.")
+                    Text("Your shell takes short walks and jumps when iOS updates the widget. Tap the shell for tools or choose Chat above.")
                         .font(.footnote).foregroundStyle(.secondary)
                     DisclosureGroup("How to add a widget") {
-                        Text("Home Screen · Touch and hold an empty spot. Choose Edit → Add Widget or +, then search for GhostShell. Hold the widget and choose Edit Widget to select a saved position.\n\nLock Screen · Hold the Lock Screen, tap Customize, then Add Widgets and select GhostShell.")
+                        Text("Hide names · Hold the Home Screen, choose Edit → Customize, then select Large. This affects all icons and widgets. Set the size before matching your wallpaper.\n\nHome Screen · Touch and hold an empty spot. Choose Edit → Add Widget or +, then search for GhostShell. Hold the widget and choose Edit Widget to select a saved position.\n\nLock Screen · Hold the Lock Screen, tap Customize, then Add Widgets and select GhostShell.")
                             .font(.subheadline).padding(.top, 8)
                     }
                 }.padding(20)
