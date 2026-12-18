@@ -76,9 +76,10 @@
   .branchVariants button{transition:transform .16s,background .16s}
   .branchVariants button:hover{transform:translateY(-3px);box-shadow:0 0 0 2px var(--focus)}
 }
-#branches>footer{box-shadow:inset 0 1px var(--rule);justify-content:space-between;padding-inline:max(22px,calc(50% - 350px))}
-#branchSelection{display:flex;align-items:center;gap:14px;min-width:0;margin-right:auto}
-#branchInspect{min-height:48px;border-radius:14px}
+#branches>footer{box-shadow:inset 0 1px var(--rule);padding-inline:max(22px,calc(50% - 465px));gap:10px;flex-wrap:wrap}
+#branchSelection{display:flex;align-items:center;gap:10px;min-width:0}
+#branchInspect,#branchCommit{width:44px;height:44px;flex:none;color:var(--leaf);border-radius:13px;background:var(--well);padding:0}
+#branchInspect:hover,#branchCommit:hover{background:var(--mint)}
 #branchComparison{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--canvas);padding:24px;text-align:center}
 #branchComparison:not([hidden]){display:flex;flex-direction:column;align-items:center;gap:18px}
 #branchComparison>*{flex:none}
@@ -93,36 +94,92 @@
 #branchComparison p:empty{display:none}
 #branchComparison button{margin-bottom:auto;color:var(--leaf);background:var(--mint);border-radius:12px;padding:0 14px}
 #branchSelection b,#branchSelection small{display:block}
-#branchSelection b{font-size:17px}
-#branchSelection small{font-size:13px}
-@media(max-width:445px){
-  #branchSelection:has(+ #branchInspect:not([hidden])) .branchTotal{display:none}
-}
-#branches .branchPreview{width:74px;flex:none;height:78px;display:block;border-radius:14px;overflow:hidden;background:var(--tint);isolation:isolate}
+#branchSelection b{font-size:16px}
+#branchSelection small{font-size:12px}
+#branches .branchPreview{width:55px;flex:none;height:62px;display:block;border-radius:12px;overflow:hidden;background:var(--tint);isolation:isolate}
 #branches .branchPreview .art{mix-blend-mode:multiply}
-#branchCommit{min-height:48px;padding-inline:22px;border-radius:14px}
+#branchGenerate{min-height:46px;border-radius:14px;padding:0 18px;gap:7px;letter-spacing:-.2px}
+#branchComposer{position:relative;flex:1;min-width:0;margin-left:10px}
+#branchFeedback{font-size:15px;line-height:1.4;min-height:54px;max-height:106px;resize:none;border-radius:16px;padding:16px 46px 14px 15px;scroll-padding-block:12px}
+#branchComposer.expanded #branchFeedback{min-height:min(27vh,220px);max-height:min(36vh,300px);padding-bottom:30px}
+#branchCounter{display:none;position:absolute;bottom:7px;right:12px;pointer-events:none;padding:1px 4px;background:var(--well);border-radius:6px;font-variant-numeric:tabular-nums}
+#branchComposer.expanded #branchCounter{display:block}
+#branchExpand{position:absolute;right:5px;top:6px;width:40px;height:40px;padding:0;color:var(--leaf)}
+#branchMessage{width:100%;font-size:13px;color:var(--accent-rose,#9d421c)}
+.newMark{color:var(--leaf);background:var(--mint);border-radius:8px;padding:2px 6px;font-size:11px;font-weight:600}
+@media(prefers-reduced-motion:no-preference){
+  .freshSheet{animation:branchReveal .44s cubic-bezier(.23,.9,.29,1.17)}
+  @keyframes branchReveal{from{opacity:.4;transform:translateY(-8px) scale(.97)}}
+}
+
+/* Keep the selected source above the provider controls during confirmation. */
+#branches>footer[inert]{display:none}
+#branches>#generator[open]{
+  display:block;position:static;flex:none;max-width:none;width:100%;margin:0;padding:0;
+  box-shadow:inset 0 1px var(--rule);border-radius:0;
+  max-height:70%;overscroll-behavior:contain
+}
+#branches>#generator>header{display:none}
+#branches>#generator section{gap:12px;padding:14px max(20px,calc(50% - 385px))}
+#branches .jobSummary{background:none;padding:0}
+#branches #jobArt:not(:empty){flex-basis:42px;height:46px}
+#branches #jobScope{font-size:13px}
+#branches #generatorConfig{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+#branches #generatorConfig label{min-width:0;font-size:13px}
+#branches #generatorConfig :is(input,select){margin-top:4px;padding:9px 10px}
+#branches #modelField{grid-column:2;grid-row:1}
+#branches #providerHint,#branches #generatorConfig details{grid-column:1/-1;font-size:12px}
+#branches #generator .fields{justify-content:end}
+#branches #generator .fields button{min-width:120px}
+#branches #generator:has(#jobProgress:not([hidden])) :is(#generatorConfig,#runJob){display:none}
+#branches #generator #jobProgress{margin-top:0}
+#branches #jobMessage{font-size:13px}
+
+@media(max-width:900px){
+  #branches>footer{gap:6px;padding:10px 16px max(12px,env(safe-area-inset-bottom))}
+  #branchSelection{margin-right:auto;gap:8px}
+  #branchComposer{order:1;flex:0 0 100%;margin:2px 0 0}
+  #branchFeedback{font-size:16px;padding-top:12px;padding-bottom:12px;min-height:48px;max-height:min(108px,23dvh)}
+  #branchExpand{top:4px}
+  #branchSelection b{font-size:15px}
+  #branches .branchPreview{width:42px;height:48px}
+  #branchGenerate{padding-inline:14px;font-size:14px}
+  #branchSelection .branchTotal{display:none}
+}
 @media(max-width:760px){
-  #branches{width:100%;height:100dvh;border-radius:0}
+  #branches{inset:var(--visibleTop,0) 0 auto;margin:0;width:100%;height:var(--visibleHeight,100dvh);border-radius:0}
   #branches>header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px 18px;gap:5px}
-  #branches .branchMark,#branchInspect span:last-child{display:none}
-  #branchInspect{padding:0;width:44px;min-height:44px;flex:none}
+  #branches .branchMark{display:none}
   #branchComparison{padding:20px 14px}
   .branchPair{gap:7px}
   #branchCount{font-size:12px;margin-left:4px}
-  #branches>footer{padding:12px 16px max(12px,env(safe-area-inset-bottom));gap:8px}
-  #branchSelection{gap:10px}
-  #branchSelection b{font-size:15px}
-  #branchSelection small{font-size:12px;line-height:1.3}
-  #branches .branchPreview{width:52px;height:64px}
-  #branchCommit{min-height:46px;padding-inline:14px;gap:6px;font-size:14px}
+  #branchComposer.expanded #branchFeedback{min-height:min(calc(var(--visibleHeight,100dvh)*.34),240px);max-height:min(calc(var(--visibleHeight,100dvh)*.45),320px)}
+  #branches>#generator section{gap:10px;padding:10px 16px max(12px,env(safe-area-inset-bottom))}
+  #branches #generatorConfig :is(input,select){font-size:16px;min-height:43px}
+  #branches #generatorConfig :is(#endpointField,#tokenField,#threadField){grid-column:1/-1}
+  #branches #generator .fields{position:sticky;bottom:0;background:var(--paper);padding:6px 0;box-shadow:0 -6px 12px var(--paper)}
+  #branches #generator .fields button{flex:1;min-height:44px}
 }
-@media(max-width:370px){
+@media(max-width:760px){
+  #branches[data-short]>header{padding-block:2px}
+  #branches[data-short]>footer{padding-block:6px}
+  #branches[data-short] #branchComposer.expanded #branchFeedback{min-height:84px;max-height:clamp(84px,calc(var(--visibleHeight) - 278px),160px)}
+  #branches[data-short] #branchFeedback{max-height:84px}
+}
+@media(max-width:390px){
+  #branches>footer{padding-inline:12px;gap:5px}
+  #branchSelection{gap:6px}
+  #branchGenerate{padding-inline:11px;gap:5px}
+  #branches .branchPreview{width:36px;height:44px}
+}
+@media(max-width:368px){
   #branchFit span:last-child{display:none}
   #branches>footer{padding-inline:10px}
-  #branchSelection{gap:6px}
-  #branches #branchSelection:has(+ #branchInspect:not([hidden])) .branchPreview{display:none}
   #branchSelection small{font-size:11px}
-  #branchCommit{padding-inline:10px;font-size:13px}
-  #branches .branchPreview{width:42px;height:54px}
+  #branches .branchPreview{display:none}
+  #branchGenerate{padding-inline:9px;font-size:13px}
   .branchHeading button[data-source-link]{font-size:11px}
+}
+@media(max-width:355px){
+  .branchHeading .newMark{display:none}
 }

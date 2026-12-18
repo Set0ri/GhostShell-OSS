@@ -158,6 +158,15 @@ function studioProjects(loom, library) {
     }
     return [...sheets.values()];
   }
+  // Prepare a brief for a graph selection without changing the active
+  // favorite, approvals or the editor's sheet. Only feedback is shared.
+  function branchDraft(p,art,favorite){
+    if(art.kind!=='Brainstorm'||!p.versions.includes(art)||!Number.isInteger(favorite)||favorite<0||favorite>5)
+      throw Error('Select a brainstorm design first.');
+    const subject={...art,favorite};
+    delete subject.concept;
+    return {...p,stage:'wardrobe',sheet:art.id,versions:p.versions.map(v=>v===art?subject:v)};
+  }
   // A note belongs to the exact source iteration and destination stage.
   // The initial idea stays available as context for later brainstorm rounds.
   const selectedVariant=p=>{
@@ -237,7 +246,7 @@ function studioProjects(loom, library) {
     job.brief=[loom.brief(p.stage,subject,treatment,job),target,selection,technique,seed&&notes.trim()?'Feedback for '+describe(seed)+'\n'+notes.trim():notes.trim()].filter(Boolean).join('\n');
     return job;
   }
-  return {refs,groups,list,create,branch,restore,options,plan,exportDraft,feedback,setFeedback,pick,selectedVariant,branchTree,parts,isBoard,complete,importPicks,approveConcept,concept,describe,sheets,recordSheet,workflow};
+  return {refs,groups,list,create,branch,restore,options,plan,exportDraft,feedback,setFeedback,pick,selectedVariant,branchTree,branchDraft,parts,isBoard,complete,importPicks,approveConcept,concept,describe,sheets,recordSheet,workflow};
 }
 if(typeof module!=='undefined')module.exports=studioProjects;
 

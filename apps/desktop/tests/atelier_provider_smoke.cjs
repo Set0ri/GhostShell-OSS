@@ -62,7 +62,7 @@ async function run(){
         }
         return route.fulfill({json:{data:[{b64_json:(calls===1?ideas:fixture[calls-1]||png).toString('base64')}]}});
       }
-      const base=url.pathname.startsWith('/atelier/') ? path.resolve(renderer,'../../atelier') : renderer;
+      const base=url.pathname.startsWith('/atelier/') ? path.resolve(renderer,'../../../atelier') : renderer;
       const file=path.resolve(base,'.'+(base===renderer?url.pathname:url.pathname.slice('/atelier'.length)));
       if(!file.startsWith(base+path.sep))return route.abort();
       if(!fs.existsSync(file))return route.fulfill({status:404});
@@ -109,8 +109,13 @@ async function run(){
     await shot('atelier-desktop-graph');
     await page.setViewportSize({width:390,height:800});
     await page.tap('#wardrobe .nodeBody');
-    const generate=async()=>{
-      await page.click('#contents [data-do=generate]');
+    const generate=async(inGraph=false)=>{
+      await page.click(inGraph?'#branchGenerate':'#contents [data-do=generate]');
+      if(inGraph){
+        await page.waitForSelector('#branches[open] #generator[open]');
+        assert(await page.isVisible('#branchViewport'));
+        await shot('atelier-phone-provider');
+      }
       assert.equal(await page.inputValue('#provider'),'api');
       assert.equal(await page.locator('#provider option:disabled').count(),3);
       assert(await page.evaluate(()=>document.querySelector('#generator').scrollWidth<=innerWidth));
@@ -192,14 +197,41 @@ async function run(){
     await page.tap(treeButton);
     assert.equal(await page.locator('.branchVariants button').count(),15);
     await page.tap(variant(1,1));
-    await page.tap('#branchCommit');
-    assert.equal(await page.inputValue('#round'),first);
-    assert.equal(await page.inputValue('#notes'),'');
-    assert.equal(await page.getAttribute('.designRail [aria-pressed=true]','data-id'),'1');
-    await page.fill('#notes','Give it a golden sprout.');
-    await generate();
+    assert.equal(await page.inputValue('#branchFeedback'),'');
+    const sprout='Give it a golden sprout. Keep the rosy cheeks and the tiny smile.';
+    await page.fill('#branchFeedback',sprout);
+    await shot('atelier-phone-compose');
+    await page.tap(variant(1,4));
+    assert.match(await page.inputValue('#branchFeedback'),/canvas satchel/);
+    await page.tap(variant(1,1));
+    assert.equal(await page.inputValue('#branchFeedback'),sprout);
+    await page.tap('#branchExpand');
+    await page.setViewportSize({width:390,height:402});
+    await page.waitForFunction(()=>document.querySelector('#branches').offsetHeight<=402);
+    await shot('atelier-phone-typing');
+    assert(await page.locator('#branchFeedback').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
+    await page.setViewportSize({width:390,height:800});
+    await page.tap('#branchExpand');
+    await page.tap('#branchGenerate');
+    await page.waitForSelector('#branches #generator[open]');
+    await page.fill('#accessToken','do-not-keep');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#branches #generator',{state:'detached'});
+    assert.equal(await page.inputValue('#accessToken'),'');
+    assert.equal(await page.inputValue('#branchFeedback'),sprout);
+    await generate(true);
     assert.equal(rounds,3);
-    const sibling=await page.inputValue('#round');
+    await page.waitForSelector('#branches[open] .freshSheet[data-number="4"]');
+    await shot('atelier-phone-generated');
+    assert.equal(await page.inputValue('#round'),latest);
+    assert.equal(await page.inputValue('#branchFeedback'),'');
+    assert.equal(await page.locator('.branchSheet[data-selected]').getAttribute('data-number'),'4');
+    await page.tap(variant(1,1));
+    assert.equal(await page.inputValue('#branchFeedback'),sprout);
+    await page.tap('#branchClose');
+    await page.waitForFunction(()=>document.querySelectorAll('#round option').length===4);
+    assert.equal(await page.inputValue('#round'),latest);
+    console.log('PASS inline graph feedback, keyboard, cancellation and generating from an earlier design.');
     await page.reload();
     assert.equal(await page.locator('.flowNode[data-state=current]').getAttribute('id'),'wardrobe');
     await page.tap('#wardrobe .nodeBranches');
@@ -237,11 +269,11 @@ async function run(){
     await page.tap('.branchSheet[data-number="4"] [data-source-link]');
     assert.equal(await page.getAttribute(variant(1,1),'aria-pressed'),'true');
     await page.tap('#branchLocate');
-    assert.equal(await page.getAttribute(variant(4,0),'aria-pressed'),'true');
+    assert.equal(await page.getAttribute(variant(3,0),'aria-pressed'),'true');
     await page.tap('#branchClose');
     await page.setViewportSize({width:390,height:800});
     await page.tap('#wardrobe .nodeBody');
-    assert.equal(await page.inputValue('#round'),sibling,'Browsing the graph must leave the draft alone');
+    assert.equal(await page.inputValue('#round'),latest,'Browsing the graph must leave the draft alone');
     await page.tap(treeButton);
     await page.tap(variant(3,3));
     await page.tap('#branchCommit');

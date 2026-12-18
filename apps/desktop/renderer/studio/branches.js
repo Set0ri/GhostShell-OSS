@@ -1,15 +1,17 @@
 'use strict';
 // Each sheet is a group of five independent ports. A child always leaves
 // the port recorded at generation time, even after a different design is picked.
-function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign}){
+function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign,save,generate,refresh}){
   const dialog=document.getElementById('branches');
   const get=id=>dialog.querySelector('#branch'+id);
   const viewport=get('Viewport'),area=get('Area'),tree=get('Tree');
   const fit=get('Fit'),commit=get('Commit'),selection=get('Selection');
   const comparison=get('Comparison'),inspect=get('Inspect'),back=get('Back');
+  const feedback=get('Feedback'),expand=get('Expand'),run=get('Generate'),message=get('Message');
   const num=n=>String(n).padStart(2,'0');
   const label=node=>'Sheet '+num(node.number);
-  let nodes=[],active,selected,choice,overview=false,drag;
+  let nodes=[],active,selected,choice,overview=false,drag,project,draft,dirty;
+  const visual=window.visualViewport;
 
   function card(node){
     const {art,number,parent,from,children}=node;
@@ -133,14 +135,79 @@ function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign})
     selected=node;choice=n;
     const count=node.children.filter(c=>c.from===n).length;
     const links=count?'<span class="branchTotal"> · '+count+(count===1?' branch':' branches')+'</span>':'';
-    const info=choice?label(node)+links:'Pick a design to branch';
+    const info=choice?label(node)+links:'All five designs';
     selection.innerHTML=`<span class="branchPreview">${n?`<span ${selectedDesign(n)}>${image(node.art.id)}</span>`:image(node.art.id)}</span>
       <span><b>${n?'Design '+num(n):label(node)}</b><small>${info}</small></span>`;
     inspect.hidden=!(n&&node.parent);
-    commit.innerHTML=n?icon('branches')+'Branch here':'Open sheet '+icon('forward');
+    draft=model.branchDraft(project,node.art,n);
+    feedback.value=model.feedback(draft);
+    feedback.scrollTop=0;
+    feedback.placeholder=n?'What should stay? What should change?':'What should change across all five?';
+    feedback.setAttribute('aria-label','Feedback for '+label(node)+(n?', Design '+num(n):', all five designs'));
+    run.innerHTML=icon('layers')+(n?'5 variations':'5 designs');
+    run.setAttribute('aria-label',n?'Generate 5 variations':'Generate 5 designs from this sheet');
+    message.hidden=true;
+    expandNotes(false);
     highlight();
     restoreArt();
   }
+  function measure(){
+    get('Counter').textContent=feedback.value.length+' / '+feedback.maxLength;
+    feedback.style.height='auto';
+    feedback.style.height=feedback.scrollHeight+2+'px';
+  }
+  function expandNotes(open){
+    expand.setAttribute('aria-expanded',open);
+    expand.title=open?'Collapse feedback':'Expand feedback';
+    expand.setAttribute('aria-label',expand.title);
+    expand.innerHTML=icon(open?'down':'page');
+    get('Composer').classList.toggle('expanded',open);
+    measure();
+  }
+  function resizeGraph(){
+    const height=visual?.height||innerHeight;
+    dialog.style.setProperty('--visibleHeight',height+'px');
+    dialog.toggleAttribute('data-short',height<515);
+    dialog.style.setProperty('--visibleTop',(visual?.offsetTop||0)+'px');
+  }
+  function warning(text){
+    message.textContent=text;
+    message.hidden=!text;
+  }
+  expand.onclick=()=>{
+    const open=expand.getAttribute('aria-expanded')!=='true';
+    expandNotes(open);
+    if(open)feedback.focus({preventScroll:true});
+  };
+  feedback.oninput=()=>{
+    model.setFeedback(draft,feedback.value);
+    project.feedback=draft.feedback;
+    dirty=true;
+    warning(save()?'':'Could not save feedback. Check device storage.');
+    measure();
+  };
+  feedback.onkeydown=ev=>{
+    if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)&&!ev.isComposing){
+      ev.preventDefault();run.click();
+    }
+  };
+  run.onclick=async()=>{
+    if(run.disabled)return;
+    warning('');
+    feedback.blur();
+    run.disabled=true;
+    try{
+      await generate(draft,version=>{
+        dirty=true;
+        if(!comparison.hidden)compare(false);
+        build(version);
+        const fresh=selected.el;
+        fresh.classList.add('freshSheet');
+        fresh.querySelector('.branchHeading').insertAdjacentHTML('beforeend','<span class="newMark">New</span>');
+      });
+    }catch(err){warning(err.message);}
+    finally{run.disabled=false;}
+  };
   function select(node,n,reveal){
     choose(node,n);
     if(overview){overview=false;layout();}
@@ -193,13 +260,19 @@ function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign})
   inspect.onclick=()=>compare(true);
   back.onclick=()=>compare(false);
   dialog.addEventListener('cancel',ev=>{
-    if(!comparison.hidden){ev.preventDefault();compare(false);}
+    if(dialog.querySelector('#generator[open]')){
+      ev.preventDefault();
+      document.getElementById('stopJob').click();
+    }else if(expand.getAttribute('aria-expanded')==='true'){
+      ev.preventDefault();expandNotes(false);
+    }else if(!comparison.hidden){ev.preventDefault();compare(false);}
   });
   fit.onclick=()=>{overview=!overview;layout();};
   get('Locate').onclick=()=>select(active,active.art.favorite||0,true);
   get('Close').onclick=()=>dialog.close();
   commit.onclick=()=>{
     const sheet=selected.art;
+    dirty=false;
     dialog.close();
     openDesign(sheet,choice);
   };
@@ -222,25 +295,36 @@ function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign})
   dialog.addEventListener('close',()=>{
     if(dialog.open)return;
     resize.disconnect();
+    for(const event of ['resize','scroll'])visual?.removeEventListener(event,resizeGraph);
+    if(dirty)refresh();
+    feedback.value='';
+    project=draft=null;
     tree.replaceChildren();selection.replaceChildren();comparison.replaceChildren();
     comparison.hidden=back.hidden=true;
     viewport.hidden=get('Locate').hidden=false;
     drag=selected=active=null;
     nodes=[];
   });
-  function open(p){
-    nodes=model.branchTree(p);
-    if(!nodes.length)return;
-    const id=model.sheets(p).wardrobe;
-    active=nodes.find(n=>n.art.id===p.sheet)||nodes.find(n=>n.art.id===id)||nodes.at(-1);
+  function build(result){
+    nodes=model.branchTree(project);
+    const id=model.sheets(project).wardrobe;
+    active=nodes.find(n=>n.art.id===project.sheet)||nodes.find(n=>n.art.id===id)||nodes.at(-1);
     for(const n of nodes)n.children.sort((a,b)=>a.from-b.from||a.number-b.number);
     overview=false;
     tree.innerHTML=nodes.map(card).join('')+'<svg class="branchWires" aria-hidden="true"></svg>';
     for(const el of tree.querySelectorAll('.branchSheet'))nodes[Number(el.dataset.number)-1].el=el;
     get('Count').textContent=nodes.length+(nodes.length===1?' sheet':' sheets');
-    choose(active,active.art.favorite||0);
-    dialog.showModal();
+    choose(result?nodes.find(n=>n.art===result):active,result?0:active.art.favorite||0);
     layout();
+  }
+  function open(p){
+    if(dialog.open||!p.versions.some(v=>v.kind==='Brainstorm'))return;
+    project=p;
+    dirty=false;
+    resizeGraph();
+    for(const event of ['resize','scroll'])visual?.addEventListener(event,resizeGraph);
+    dialog.showModal();
+    build();
     resize.observe(viewport);
   }
   return {open};

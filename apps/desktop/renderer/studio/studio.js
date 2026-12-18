@@ -571,7 +571,12 @@
       </details>`:''}
     </section>`;
   }
-  const branches=studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign});
+  const branches=studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign,save,
+    generate:(draft,onCreated)=>generator.open(p,'wardrobe',{draft,onCreated}),
+    refresh(){
+      if(panel==='sheet'&&p.stage==='wardrobe')open('sheet',true);
+    }
+  });
   function openDesign(sheet,n){
     const slots=model.sheets(p);
     // Viewing the tree is read-only. Switch the active path only on request.
@@ -1184,9 +1189,19 @@
     const filename='ShellAtelier-'+p.name.replace(/[^\w-]+/g,'-')+'-'+(p.single?p.action:'all')+'.json';
     download(filename,new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'}));
   }
-  async function addSheet(project,version){
+  async function addSheet(project,version,branch=false){
     const action=version.action;
     if(project!==p)throw Error('Reopen the draft to add the sheet.');
+    if(branch){
+      // Preserve the editor's path, including older drafts without explicit slots.
+      project.sheets=model.sheets(project);
+      project.versions.push(version);
+      if(!save()){
+        project.versions.pop();
+        throw Error('Could not save this branch. Check available storage.');
+      }
+      return;
+    }
     if(action&&project.takes[action]){
       if(!await checkpoint('Before revising '+readable(action)))throw Error('Could not back up the previous take.');
       if(project!==p)throw Error('Reopen the draft to add the sheet.');

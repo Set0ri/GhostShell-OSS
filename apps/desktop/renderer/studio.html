@@ -88,8 +88,15 @@
   <section id="branchComparison" aria-label="Compare with source" hidden></section>
   <footer>
     <div id="branchSelection" aria-live="polite"></div>
-    <button id="branchInspect" title="Compare with source" aria-label="Compare with source" class="secondary"><span data-icon="compare"></span><span>Compare</span></button>
-    <button id="branchCommit" class="solid"></button>
+    <div id="branchComposer">
+      <textarea id="branchFeedback" rows="1" maxlength="4000" aria-label="Variation feedback"></textarea>
+      <button id="branchExpand" aria-controls="branchFeedback" aria-expanded="false" title="Expand feedback" data-icon="page"></button>
+      <small id="branchCounter"></small>
+    </div>
+    <button id="branchInspect" title="Compare with source" aria-label="Compare with source" data-icon="compare"></button>
+    <button id="branchCommit" data-icon="expand" title="Open in editor" aria-label="Open in editor"></button>
+    <button id="branchGenerate" class="solid" aria-haspopup="dialog"></button>
+    <span id="branchMessage" role="alert" hidden></span>
   </footer>
 </dialog>
 <dialog id="writing" aria-labelledby="writingTitle">

@@ -60,7 +60,31 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
   }
   $('stopJob').onclick=$('dismissJob').onclick=stop;
   dialog.oncancel=ev=>{ev.preventDefault();stop();};
-  dialog.onclose=()=>{$('accessToken').value='';$('threadId').value='';};
+  dialog.addEventListener('keydown',ev=>{
+    if(ev.key==='Escape'&&!ev.isComposing){
+      ev.preventDefault();ev.stopPropagation();stop();
+    }
+  });
+  // The branch graph hosts this same provider form inline. Keep the graph
+  // visible and the source fixed until the job finishes or is cancelled.
+  const home=dialog.parentElement;
+  function present(inGraph){
+    if(!inGraph)return dialog.showModal();
+    const graph=$('branches');
+    for(const el of graph.children)el.inert=true;
+    graph.append(dialog);
+    dialog.show();
+    dialog.scrollTop=0;
+  }
+  dialog.onclose=()=>{
+    if(dialog.open)return;
+    $('accessToken').value='';$('threadId').value='';
+    if(dialog.parentElement!==home){
+      home.append(dialog);
+      for(const el of $('branches').children)el.inert=false;
+      $('branchGenerate').focus({preventScroll:true});
+    }
+  };
   async function load(id,exact){
     const r=lookup(id);
     let blob;
@@ -98,7 +122,7 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
       return selected;
     }finally{sheet.close();}
   }
-  async function draw(p,request,cfg,source,signal){
+  async function draw(p,request,cfg,source,signal,branch){
     if(request.favorite)source=await chosenDesign(source,request.favorite);
     const {stage,styles,pages}=request;
     const refs=source?[{role:'subject',blob:source}]:[];
@@ -109,7 +133,7 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
       catch {unavailable.push(id);}
     }
     if(unavailable.length&&!confirm('Style images unavailable here — '+unavailable.join(', ')+'. Use the Look Book descriptions without those images?'))throw Error('Cancelled before generation.');
-    let previous,first;
+    let previous,first,created;
     const action=request.plan?.actions[0];
     if(action?.finish==='stride'&&action.walkKeys){
       const keys=prod.sheetFor(p,action,action.key+'-keys.png');
@@ -134,8 +158,9 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
       previous=gen.pngFile(data,page.name);
       if(!i)first=previous;
       const version=await images.save(previous,kinds[stage]);
+      signal.throwIfAborted();
       version.generator={provider:cfg.provider,model:cfg.model,subject:request.subject,styles,
-        feedback:stage==='motion'?p.notesByAction[p.action]:model.feedback(p)};
+        feedback:stage==='motion'?p.notesByAction[p.action]:model.feedback(branch?.draft||p)};
       if(request.variation)version.variation=request.variation;
       if(stage==='structure'&&model.concept)version.wardrobe=model.concept(lookup(p.sheet));
       if(stage==='motion'){
@@ -145,9 +170,12 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
         if(action.finish==='stride'&&action.walkKeys)version.walkKeys=action.walkKeys;
       }
       await images.put('brief-'+version.id,new Blob([prompt]));
-      await addSheet(p,version);
+      signal.throwIfAborted();
+      await addSheet(p,version,!!branch);
+      created=version;
     }
     checkpoint(request.variation?'Variations of '+model.describe(request.variation):stage==='motion'?p.action+' drawings':kinds[stage],p);
+    return created;
   }
   async function render(p,request,source,signal){
     report('Building and checking motion');
@@ -166,11 +194,12 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
     const types={gif:'image/gif',webp:'image/webp',json:'application/json'};
     await accept(files.map(f=>new File([f.data],f.name,{type:types[f.name.split('.').pop()]})));
   }
-  async function open(p,stage){
+  async function open(p,stage,branch){
     if(dialog.open)return;
     const install=stage==='install',build=stage==='render',generate=!install&&!build;
-    const r=lookup(p.sheet);
-    const request=install?null:gen.request(p,r,model,prod,loom,build?'motion':stage);
+    const subject=branch?.draft||p;
+    const r=lookup(subject.sheet);
+    const request=install?null:gen.request(subject,r,model,prod,loom,build?'motion':stage);
     const action=request?.plan?.actions[0], stride=action?.finish==='stride';
     const keysOnly=stride&&!action.walkKeys;
     if(build&&keysOnly)throw Error('Review the eight '+action.key+' keys before building.');
@@ -194,7 +223,7 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
     $('jobOption').hidden=true;
     run.disabled=true;
     run.textContent=install?'Save locally':build?'Build & check':'Generate';
-    dialog.showModal();
+    present(!!branch);
     let caps={};
     if(bridge){
       try {caps=await bridge({op:'capabilities'});}
@@ -228,7 +257,7 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
       $('jobMessage').textContent='';
       report('Checking sources');
       try{
-        let destination,text;
+        let destination,text,created;
         if(install){
           const result=await gen.install(bridge,p,r,images,option.checked,report,signal);
           p.installed={...result,date:new Date().toISOString()};
@@ -237,8 +266,8 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
           text='Saved to local ShellDex'+(result.starter?' and Starters.':'.');
         }else{
           const cfg=generate?config():null;
-          const source=request.subject?await load(request.subject,!!request.plan||!!request.favorite||stage==='style'&&r?.kind==='Two-view study'):null;
-          if(generate)await draw(p,drawing,cfg,source,signal);
+          const source=request.subject?await load(request.subject,!!branch||!!request.plan||!!request.favorite||stage==='style'&&r?.kind==='Two-view study'):null;
+          if(generate)created=await draw(p,drawing,cfg,source,signal,branch);
           if(keysOnly){
             destination='loom';text='Check both steps before approving the eight keys.';
           }else if(build||stage==='motion'&&caps.build&&option.checked){
@@ -250,11 +279,13 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
           }
         }
         dialog.close();
-        show(destination,text);
+        if(branch)branch.onCreated(created);
+        else show(destination,text);
       }catch(err){
         progress.hidden=true;
         $('jobMessage').textContent=signal.aborted?'Stopped. Completed sheets remain in the draft.':err.message;
-        if(!install)show(stage==='motion'||build?'loom':'sheet');
+        if(branch&&signal.aborted)dialog.close();
+        else if(!branch&&!install)show(stage==='motion'||build?'loom':'sheet');
       }finally{
         controller=null;
         $('accessToken').value='';
