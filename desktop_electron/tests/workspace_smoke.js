@@ -32,9 +32,12 @@ for (const slug of ['nightlight_pastoral_hd', 'milk_pastoral_hd']) {
 }
 const id = 'ghostshell_shimeji';
 const replies = {
+  'preview-shell-action': 'data:image/gif;base64,' + fs.readFileSync(path.join(desktop, '../assets/characters/ghostshell/wave.gif')).toString('base64'),
   'install-shell-module': {success: true, ok: true, slug: 'automata_blade'},
   'browse-shelldex': {offline:true, packs:[
-    {name:'Daybreak', slug:'automata_blade', installed:false, localPreview:true, author:'Local example', sizeBytes:1500000},
+    {name:'Daybreak', slug:'automata_blade', installed:false, localPreview:true, author:'Local example', sizeBytes:1500000,
+      status:'Needs work', tags:['paper'], actions:['wave','walk','cheer'], downloads:4,
+      rangeActions:['wave','walk'], generation:{image_model:'Example A'}},
     {name:'Nightfall', slug:'rubber_pirate', localPreview:true, installed:true, sizeBytes:1200000}
   ]},
   'get-available-characters': [...assets, ...packs, ...installed],
@@ -80,7 +83,7 @@ ipcMain.on('broadcast-to-overlay', (_, request) => {
   if (request.type === 'spawn-item') dropRequests++;
 });
 
-function checkCollectionSizes({ check, byId, checkWidth, checkStage }) {
+async function checkCollectionSizes({ check, byId, checkWidth, checkStage }) {
   const hub = window.ghostShellApp;
   const original = hub.currentShellId;
   const group = byId('collectionPreviewSize');
@@ -102,6 +105,11 @@ function checkCollectionSizes({ check, byId, checkWidth, checkStage }) {
   if (canvas) check(size(canvas) === size(sprite), 'frozen GIFs enlarge with the rest of the collection');
   check(grid.querySelector('.pastel-shell-card') === card && hub.currentShellId === original, 'resize in place');
   checkWidth('wardrobeGrid', 'large collection');
+  // Both selection and recall can still be greeting the user. Measure the
+  // resting position after the finite gestures, leaving the sprite strip live.
+  const gestures = byId('stageMascotImg').parentElement.getAnimations({ subtree: true })
+    .filter(a => Number.isFinite(a.effect.getComputedTiming().endTime));
+  await Promise.allSettled(gestures.map(a => a.finished));
   checkStage();
   small.click();
   check(columns() === count && size(sprite) === compact, 'compact previews restored');
@@ -115,6 +123,12 @@ async function checkHub({ check, byId, settle, checkStage }) {
   const pinned = ShellRoster.featuredIds.filter(id => hub.companions.some(s => s.id === id && window.isCompanionAssetAvailable(s)));
   const number = id => '#' + String(pinned.indexOf(id) + 1).padStart(3, '0');
   check(byId('stageDexNumber').textContent === number('ghostshell_shimeji'), 'initial catalog number');
+  check(byId('stageShellName').textContent === 'GhostShell', 'pedestal omits the technical subtitle');
+  byId('stageShellName').click();
+  await settle(() => document.querySelector('.dex-local-card[open]'));
+  check(document.querySelector('.dex-local-card').dataset.side === '0', 'pedestal name opens the front');
+  document.querySelector('.dex-local-card').close();
+  await settle(() => !document.querySelector('.dex-local-card'));
   check(byId('stageMascot').dataset.casing === 'adaptive', 'initial casing');
   check(document.querySelectorAll('.nav-pill-btn[aria-current=page]').length === 1, 'current page');
   for (const id of ['settingsContainer', 'labsContainer', 'shelldexContainer']) {
@@ -123,7 +137,7 @@ async function checkHub({ check, byId, settle, checkStage }) {
 
   document.querySelector('#categoryChips [data-cat=Starters]').click();
   const starters = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')].map(el => el.dataset.shellId);
-  check(starters.slice(0, pinned.length).join() === pinned.join(), `installed featured shells lead Starters (${starters} vs ${pinned})`);
+  check(starters.slice(0, pinned.length).join() === pinned.join(), 'installed featured shells lead Starters');
   document.querySelector('#categoryChips [data-cat=All]').click();
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
@@ -160,13 +174,29 @@ async function checkHub({ check, byId, settle, checkStage }) {
   info.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   check(!byId('shellCredits') && document.activeElement === info, 'escape dismisses without losing focus');
   info.click();
-  check(byId('shellCredits') && hub.currentShellId === original, 'opening credits preserves selection');
-  info.click();
-  check(!byId('shellCredits'), 'second tap dismisses shell credits');
+  const viewer = () => document.querySelector('.dex-local-card[open]');
+  await settle(viewer);
+  check(!byId('shellCredits') && viewer().dataset.side === '1' && viewer().querySelector('.pack-more') &&
+    hub.currentShellId === original, 'information opens Panorama without selecting a shell');
+  viewer().close();
+  await settle(() => !document.querySelector('.dex-local-card'));
   card.focus();
   card.click();
+  await settle(viewer);
+  check(viewer().dataset.side === '0' && hub.currentShellId === original, 'Deploy opens the print without selecting');
+  viewer().querySelector('.pack-face').click();
+  viewer().querySelector('.pack-identity').click();
+  check(viewer().dataset.side === '2' && viewer().querySelector('.pack-back').dataset.plate, 'Deploy turns through Panorama to foil');
+  check(!viewer().querySelector('[data-select]') && viewer().querySelector('[data-use]') &&
+    viewer().querySelector('[data-edit]'), 'local viewer only offers deployment and editing alongside the views');
+  viewer().close();
+  await settle(() => !document.querySelector('.dex-local-card'));
+  check(document.activeElement === card && hub.currentShellId === original, 'closing returns focus without selecting');
+  card.dispatchEvent(new MouseEvent('contextmenu', { bubbles:true, cancelable:true }));
+  byId('dashboardContextMenu').querySelector('[data-action="stage"]').click();
   check(card === document.activeElement && card.getAttribute('aria-pressed') === 'true', 'selection keeps focus');
   check(byId('stageDexNumber').textContent === number('ghostshell_ghost_shimeji'), 'selection updates habitat');
+  check(byId('stageMascotImg').src.endsWith('/ghostshell_ghost/wave.gif'), 'selection uses the native wave');
   check(byId('workspaceShell').textContent === hub.getCurrentShell().shortName, 'title follows selection');
   const search = byId('wardrobeSearch');
   search.value = 'no-match-000000';
@@ -174,6 +204,122 @@ async function checkHub({ check, byId, settle, checkStage }) {
   document.querySelector('.collection-empty button').click();
   check(search === document.activeElement && !search.value && byId('shellTotalBadge').textContent !== '0', 'clear filters');
   hub.nav.toggleCollapsed(false);
+}
+
+async function checkStageStyles({ check, byId, settle, fits, checkStage }) {
+  const hub = window.ghostShellApp;
+  const original = hub.currentShellId;
+  const slot = byId('stageVariants');
+  const sprite = byId('stageMascotImg');
+  const items = getAvailableCompanions(hub.companions);
+  for (const shell of items) {
+    const name = hub.stage._getShellCardInfo(shell).displayName;
+    check(name && !/[()[\]]/.test(name) && name.split(/\s+/).length <= 2, 'short pedestal title for ' + shell.id);
+  }
+  const orbis = ShellVariants.group(items).find(g => ShellVariants.key(g.current.id) === 'Orbi').members;
+  hub.selectShell(orbis[0].id);
+  const style = byId('stageChooseVariant');
+  const tray = style.closest('.stage-tray');
+  check(fits(tray) && tray.contains(style), 'variations are in the stage tray');
+  check(byId('stageShellName').textContent === 'Orbi' && byId('workspaceShell').textContent === 'Orbi',
+    'the pedestal and header use the family name');
+  style.click();
+  const buttons = [...slot.querySelectorAll('button')];
+  check(fits(slot) && buttons.length === orbis.length, 'all installed styles on pedestal');
+  buttons[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+  check(document.activeElement === buttons.at(-1), 'keyboard reaches the last variation');
+  buttons.at(-1).click();
+  check(hub.currentShellId === orbis.at(-1).id && !slot.matches(':popover-open') &&
+    document.activeElement === style, 'style choice applies and returns focus to the tray');
+  check(!sprite.parentElement.querySelector('.shell-gift, .shell-pose') &&
+    !sprite.parentElement.getAnimations({ subtree: true }).some(a => Number.isFinite(a.effect.getComputedTiming().endTime)),
+    'no additional transform or gesture over a selection');
+  await sprite.decode();
+  checkStage();
+  hub.selectShell(original);
+  const idle = new URL(hub.stage._getAvatarForState(hub.getCurrentShell(), 'resting'), document.baseURI);
+  await settle(() => byId('stageStateLabel').textContent === 'Resting');
+  check(sprite.src === idle.href, 'rapid changes restore only the new shell ' + sprite.src);
+  style.click();
+  check(slot.querySelectorAll('button').length === 2, 'the pilot and the unbound ghost share the tray');
+  slot.hidePopover();
+}
+
+async function checkStageIslands({ check, byId, settle, fits, checkStage }) {
+  const hub = window.ghostShellApp;
+  const image = byId('stageIsland');
+  const canvas = byId('stageIslandEffects');
+  const trigger = byId('stageChooseIsland');
+  const menu = byId('stageIslands');
+  const original = image.src;
+  const placements = JSON.stringify(hub.shelldex.state.occupants);
+  const live = () => canvas.closest('.stage-diorama').classList.contains('is-live');
+  const sample = document.createElement('canvas');
+  sample.width = 160;
+  sample.height = 90;
+  const ctx = sample.getContext('2d', { willReadFrequently: true });
+  const blank = sample.toDataURL();
+  const snapshot = () => {
+    ctx.clearRect(0, 0, 160, 90);
+    ctx.drawImage(canvas, 0, 0, 160, 90);
+    return sample.toDataURL();
+  };
+  trigger.click();
+  await settle(() => menu.open && fits(menu));
+  const choices = menu.querySelectorAll('.stage-island-grid button');
+  const ids = new Set([...SHELLDEX_ISLANDS.map(i => i.id), ...[...SHELLDEX_PRINTS.values()].map(p => p.art)]);
+  check(choices.length === ids.size, 'one choice per painting');
+  const auto = menu.querySelector('button[data-island=""]');
+  const search = menu.querySelector('input');
+  const preview = menu.querySelector('.island-preview-art');
+  await settle(() => preview.classList.contains('is-live'));
+  check(preview.querySelector('.mascot-avatar-img').src === byId('stageMascotImg').src,
+    'preview uses the current shell');
+  choices[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+  check(menu.querySelector('.island-preview strong').textContent === choices[0].textContent &&
+    image.src === original, 'hover previews without changing the stage');
+  search.value = 'waterfalls';
+  search.dispatchEvent(new Event('input'));
+  const results = [...choices].filter(b => !b.hidden);
+  check(results.some(b => b.dataset.island === 'sakura_falls') &&
+    results.every(b => b.getAttribute('aria-label').toLowerCase().includes(search.value)), 'search includes effects');
+  search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  check(document.activeElement === results[0], 'keyboard navigation skips filtered islands');
+  menu.querySelector('.island-close').click();
+  await settle(() => !preview.classList.contains('is-live') && document.activeElement === trigger);
+  check(image.src === original, 'dismiss preserves the original scene');
+  trigger.click();
+  check(!search.value && !menu.querySelector('button[hidden]'), 'reopening restores the full gallery');
+  auto.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+  check(document.activeElement === choices[choices.length - 1], 'keyboard reaches the last island');
+  for (const button of choices) {
+    if (!menu.open) trigger.click();
+    button.click();
+    const id = button.dataset.island;
+    await image.decode();
+    check(ids.delete(id) && image.parentElement.dataset.island === id, 'selected island ' + id);
+    await settle(() => live() && snapshot() !== blank);
+    checkStage();
+    const first = snapshot();
+    await settle(() => snapshot() !== first);
+  }
+  check(JSON.stringify(hub.shelldex.state.occupants) === placements, 'preview preserves Shelldex homes');
+  check(getComputedStyle(canvas).pointerEvents === 'none', 'effects pass through shell gestures');
+  const chosen = image.src;
+  const other = 'ghostshell_shimeji';
+  hub.stage.islands.sync(other, hub.shelldex.getHabitat(other).island, hub.shelldex.state);
+  check(image.src !== chosen, 'other shells keep their own islands');
+  hub.stage.update();
+  check(image.src === chosen, 'returning to a shell restores its island choice');
+  trigger.click();
+  auto.click();
+  await image.decode();
+  check(image.src === original && !menu.open, 'automatic restores the shell painting');
+  const viewport = byId('viewportStack');
+  viewport.scrollTop = viewport.scrollHeight;
+  await settle(() => !live() && snapshot() === blank);
+  viewport.scrollTop = 0;
+  await settle(() => live() && snapshot() !== blank);
 }
 
 async function checkThemePicker({ check, byId, settle, fits }) {
@@ -251,8 +397,9 @@ async function checkCompact({ check, byId, fits, settle, checkStage }) {
   await Promise.allSettled(greetings.map(a => a.finished));
   checkStage();
   const chips = [...document.querySelectorAll('#categoryChips button')];
-  const hasGrowth = hub.companions.some(s => Growth.get(s));
-  check(chips.length === (hasGrowth ? 7 : 6) && chips.every(fits), 'collection filters fit with the expanded rail');
+  const categories = hub.wardrobe.categories;
+  check(chips.length === categories.length && chips.every((el, i) => el.dataset.cat === categories[i] && fits(el)),
+    'all available collection filters fit with the expanded rail');
   check(fits(document.querySelector('#wardrobeGrid .card-avatar-circle')), 'first shell visible');
   const pill = byId('stageStatePill');
   pill.click();
@@ -378,6 +525,171 @@ async function checkSwarmResize({ check, byId, settle }) {
   check(box.isRunning, 'Resume on return');
   hub.setSwarmMode(false);
   check(!box.isRunning, 'Stop movement in solo mode');
+}
+
+async function checkHeroEditor({ check, byId, input, settle, fits }) {
+  await settle(() => byId('stageShellName')?.textContent);
+  const hub = window.ghostShellApp;
+  const original = hub.currentShellId;
+  const tray = document.querySelector('.stage-tray');
+  const controls = ['stageStatePill', 'btnStageCharCard', 'stageChooseIsland', 'stageChooseVariant'].map(byId);
+  const box = el => el.getBoundingClientRect();
+  const hero = box(byId('stageHeroBox'));
+  const middle = hero.left + hero.width / 2;
+  check(controls.every((el, i) => tray.contains(el) && fits(el) && (!i || box(controls[i - 1]).right <= box(el).left))
+    && box(tray).left >= middle && box(tray).top < hero.top + hero.height / 3, 'ordered top-right shell controls');
+  check(controls[2].querySelector('[data-shell-icon="island"]'), 'custom island glyph');
+  check(controls[3].querySelector('[data-shell-icon="shelldex"]'), 'stacked cards switch variations');
+  const target = byId('stageMascot').querySelector('.stage-interact');
+  const sprite = box(byId('stageMascotImg'));
+  const hit = document.elementFromPoint(sprite.left + sprite.width / 2, sprite.top + sprite.height / 2);
+  check(hit === target && target.getAttribute('aria-haspopup') === 'dialog', 'hero character is a card button');
+  target.focus({ preventScroll: true });
+  hit.click();
+  const card = () => document.querySelector('.dex-local-card[open], #dexDetails[open]');
+  await settle(card);
+  const viewer = card();
+  const appearance = button => {
+    const css = getComputedStyle(button);
+    return [button.querySelector('svg')?.dataset.shellIcon, css.backgroundColor, css.color, css.fontWeight, css.borderRadius].join('|');
+  };
+  const deploy = viewer.querySelector('[data-use], #btnDexDeployShell');
+  const header = byId('btnDeployTop');
+  // A quick switch through the themes can leave the header mid-transition.
+  await settle(() => appearance(deploy) === appearance(header));
+  check(deploy.textContent.trim() === 'Deploy' && deploy.querySelector('[data-shell-icon="deploy"]') &&
+    fits(deploy), 'hero card uses the same Deploy pill as the header');
+  const portrait = hub.shelldex._resolveRestSprite(hub.getCurrentShell()).url;
+  check(viewer.querySelector('.dex-rest-img').src === new URL(portrait, document.baseURI).href &&
+    !viewer.classList.contains('is-flipped') && Number(viewer.dataset.side || 0) === 0 &&
+    hub.currentShellId === original && hub.currentTab === 'tab-stage',
+    'hero opens the card front without changing selection or leaving Deploy');
+  viewer.close();
+  await settle(() => !document.querySelector('.dex-local-card'));
+  check(document.activeElement === target, 'closing the card returns focus to the hero character');
+  const island = byId('stageIsland');
+  for (const id of ['ghostshell', 'tide']) {
+    controls[2].click();
+    byId('stageIslands').querySelector('button[data-island="' + id + '"]').click();
+    await island.decode();
+    const scene = island.parentElement;
+    await Promise.allSettled(scene.getAnimations().map(a => a.finished));
+    const top = layer => {
+      const style = getComputedStyle(scene, layer);
+      return box(scene).top + parseFloat(style.top) + parseFloat(style.translate.split(' ')[1]);
+    };
+    if (id === 'ghostshell') check(box(island).top >= hero.top, 'full tree canopy fits');
+    else {
+      const whale = getComputedStyle(scene, '::after');
+      check(whale.backgroundImage.includes('tide-whale.webp') && top('::after') >= hero.top &&
+        top('::after') + parseFloat(whale.height) * .4 < box(island).top + box(island).height * .53,
+        'the whale fits above the island');
+    }
+  }
+  const labels = ['stageShellName', 'stageDexNumber', 'stageIslandName'].map(byId);
+  check(labels.every(el => fits(el) && box(el).right < middle) && labels[2].textContent === 'Whale Crossing',
+    'shell, catalog number and chosen island stay together at the left');
+  controls[2].click();
+  byId('stageIslands').querySelector('button[data-island=""]').click();
+
+  controls[1].click();
+  await settle(() => fits(byId('btnCharCardSwitch')));
+  const list = byId('charCardChoices');
+  const banner = document.querySelector('.charcard-hero-banner');
+  check(!list.children.length && fits(banner) && fits(byId('btnCharCardSave')), 'editor opens without a roster wall');
+  const y = box(banner).top;
+  byId('btnCharCardSwitch').click();
+  await settle(() => list.children.length && fits(list));
+  const search = byId('charCardPicker').querySelector('input');
+  check(document.activeElement === search && Math.abs(box(banner).top - y) < 1, 'search opens without shifting the card');
+  check(list.querySelectorAll('[aria-selected=true]').length === 1, 'one selected entry');
+  input(search, 'missing-shell-000');
+  check(!search.hasAttribute('aria-activedescendant') && fits(byId('charCardPicker').querySelector('p')), 'empty search');
+  input(search, 'Antigravity');
+  const results = [...list.querySelectorAll('[role=option]:not([hidden])')];
+  check(results.some(el => el.innerText.includes('Classic')), 'search includes variation names');
+  if (results.length > 1) {
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    check(search.getAttribute('aria-activedescendant') === results[1].id, 'keyboard moves through matches');
+  }
+  input(search, 'Antigravity Classic');
+  search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  await settle(() => hub.currentShellId === 'antigravity_shimeji');
+  check(document.activeElement === byId('btnCharCardSwitch'), 'switch returns focus to the new card');
+  byId('btnCharCardBack').click();
+  await settle(() => fits(byId('stageShellName')));
+  const filter = byId('wardrobeSearch');
+  const previousFilter = filter.value;
+  input(filter, 'missing-shell-000');
+  byId('stageShellName').click();
+  await settle(card);
+  const variant = hub.shelldex._resolveRestSprite(hub.getCurrentShell()).url;
+  check(card().querySelector('.dex-rest-img').src === new URL(variant, document.baseURI).href &&
+    hub.currentShellId === 'antigravity_shimeji' && filter.value === 'missing-shell-000',
+    'hero still opens the active variation when filtered out of the collection');
+  card().close();
+  await settle(() => !document.querySelector('.dex-local-card'));
+  input(filter, previousFilter);
+  hub.selectShell(original);
+}
+
+async function checkHeroQuote({ check, byId, settle }) {
+  const hub = window.ghostShellApp;
+  const original = hub.currentShellId;
+  const bubble = byId('stageDialogueBubble');
+  const view = byId('stageSingleView');
+  const mascot = byId('stageMascot');
+  const sprite = byId('stageMascotImg');
+  const arrival = () => mascot.getAnimations().find(a => a.id === 'stageArrival');
+  const other = original === 'ghostshell_shimeji' ? 'antigravity_shimeji' : 'ghostshell_shimeji';
+  hub.selectShell(other);
+  const previous = bubble.firstChild;
+  hub.selectShell(original);
+  const shell = hub.getCurrentShell();
+  const quote = hub.stage._formatShortPedestalLine(hub.stage._getShellCardInfo(shell).quote || shell.quote);
+  check(!previous.isConnected && bubble.textContent === quote, 'selection replaces the previous quote');
+  const animations = () => bubble.getAnimations({ subtree: true });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    check(!arrival() && !view.dataset.arrival && !view.querySelector('.stage-departure'), 'reduced motion skips the entire entrance');
+    return check(!animations().length && !bubble.childElementCount, 'reduced motion shows the full quote immediately');
+  }
+  check(view.querySelectorAll('.stage-departure').length === 1 &&
+    !view.querySelector('.stage-departure [id]'), 'rapid changes keep one inert outgoing scene without duplicate IDs');
+  const first = bubble.firstElementChild;
+  const last = bubble.lastElementChild;
+  check(first && animations().length, 'a new shell types its quote');
+  await settle(arrival);
+  const greeting = sprite.src;
+  const cue = arrival().effect.getTiming().delay;
+  check(cue > 0 && first.getAnimations()[0].effect.getTiming().delay > cue,
+    'the stage settles before the shell appears and its line follows');
+  hub.stage.update();
+  check(sprite.src === greeting && first.isConnected, 'refresh keeps the native greeting and the original timeline');
+  await settle(() => getComputedStyle(first).opacity === '1' && getComputedStyle(last).opacity === '0');
+  check(getComputedStyle(mascot).opacity === '1', 'the speaker is visible before the first letter');
+  const height = bubble.offsetHeight;
+  hub.stage.update();
+  check(first.isConnected, 'refreshing the same shell does not restart typing');
+  await Promise.all(animations().map(a => a.finished));
+  check(bubble.textContent === quote && getComputedStyle(last).opacity === '1' && bubble.offsetHeight === height,
+    'the whole quote appears without shifting the line breaks');
+  check(!arrival() && !view.querySelector('.stage-departure'), 'the outgoing scene is released after the entrance');
+
+  // A second companion on this exact painting should only exchange actors.
+  const key = 'ghostshell.deploy.island.' + other;
+  const saved = localStorage.getItem(key);
+  localStorage.setItem(key, byId('stageIsland').parentElement.dataset.island);
+  try {
+    hub.selectShell(other);
+    await settle(arrival);
+    check(!view.querySelector('.stage-departure .stage-scenery') &&
+      !view.getAnimations({ subtree: true }).some(a => a.id === 'stageLandscape'),
+      'shared islands keep their scenery in place');
+  } finally {
+    if (saved === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, saved);
+    hub.selectShell(original);
+  }
 }
 
 async function checkSettings({ check, byId, input, checkWidth }) {
@@ -763,10 +1075,13 @@ async function checkStillWorlds({ check }) {
 
 async function checkCommunityPacks({ check, byId, input, settle }) {
   await settle(() => window.ghostShellApp?.shelldex);
-  window.ghostShellApp.switchTab('tab-shelldex');
-  byId('browseShellDex').click();
   const hub = window.ghostShellApp;
   const original = hub.currentShellId;
+  hub.switchTab('tab-studio');
+  const atelier = () => byId('studioFrame').contentDocument?.getElementById('browseCommunity');
+  await settle(() => atelier() && !atelier().hidden);
+  check(atelier().textContent.trim() === 'Browse community shells', 'Atelier offers the community catalog');
+  atelier().click();
   const browser = document.querySelector('.dex-packs');
   const cards = () => browser.querySelectorAll('#packGrid .pastel-shell-card');
   await settle(() => cards().length === 2 && !browser.querySelector('[data-refresh]').disabled);
@@ -788,13 +1103,104 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   cards()[0].querySelector('.card-info-btn').click();
   const detail = document.querySelector('.dex-pack-detail');
   check(detail.open && detail.textContent.includes('Local example'), 'card shows pack credits before installation');
+  const view = selector => detail.querySelector(selector);
+  check(view('.dex-print') && detail.dataset.side === '0' && view('.pack-meta').inert &&
+    !view('.dex-actor'), 'card opens on the print with previews off');
+  const sides = [...detail.querySelectorAll('button[data-side]')];
+  check(sides.length === 3 && sides.every(b => b.querySelector('svg') && b.ariaLabel && !b.textContent.trim()),
+    'all three card views have accessible icon controls');
+  check(!view('[data-preview], input[type=range], input[type=search]') &&
+    getComputedStyle(view('.pack-actions')).visibility === 'hidden', 'artwork and details never have a player or timeline');
+  view('.pack-face').click();
+  check(detail.dataset.side === '1' && !view('.pack-meta').inert && view('.pack-review').title === 'Needs work' &&
+    !view('.pack-more').open, 'Panorama opens with the summary collapsed');
+  const playingIdle = () => view('.pack-stage .is-playing .dex-actor img')?.src.endsWith('/idle.gif');
+  await settle(playingIdle);
+  const panorama = view('.pack-meta');
+  // Measure the tray in the card plane, after the perspective turn finishes.
+  await Promise.all(panorama.getAnimations().map(animation => animation.finished));
+  const summary = view('.pack-more summary');
+  check(summary.textContent.includes('Actions') && !summary.textContent.includes('Rarity') &&
+    summary.querySelector('[data-stat=motion] svg path') && getComputedStyle(summary.querySelector('small')).visibility === 'hidden' &&
+    summary.firstElementChild.dataset.stat === 'receive' &&
+    summary.querySelector('[data-stat=receive] b').textContent === '4' && !summary.textContent.includes('MB') &&
+    !summary.querySelector('[title]') && summary.querySelector('small').getBoundingClientRect().bottom < summary.getBoundingClientRect().top,
+    'Downloads leads the tray and labels float above the values');
+  const scene = view('.pack-stage');
+  await settle(() => scene.querySelector('.pack-weather.is-live'));
+  const weather = scene.querySelector('.pack-weather canvas');
+  const firstFrame = weather.toDataURL();
+  await settle(() => weather.toDataURL() !== firstFrame);
+  check(getComputedStyle(weather).pointerEvents === 'none' && detail.querySelectorAll('.pack-weather').length === 1,
+    'the card has one moving weather layer behind the controls');
+  check(scene.offsetWidth === panorama.clientWidth && scene.offsetHeight > panorama.clientHeight * .65,
+    'Panorama gives the artwork the full width and most of the card');
+  view('.pack-more summary').click();
+  const tabs = [...detail.querySelectorAll('.pack-pages button')];
+  const model = view('.pack-facts [aria-label^="Image model"]');
+  check(view('.pack-more').open && model.textContent.includes('Example A') && model.querySelector('svg') &&
+    view('.pack-facts').textContent.includes('Local example') && !view('.pack-identity').textContent.includes('Local example') &&
+    !view('.pack-facts').textContent.includes('Not recorded'), 'the model and creator appear in Credits, away from the title');
+  check(tabs.length === 3 && tabs.every(tab => tab.ariaLabel && tab.querySelector('svg')) &&
+    tabs.filter(tab => tab.innerText.trim()).length === 1, 'only the active section has a visible label');
+  panorama.focus();
+  check(getComputedStyle(panorama).outlineStyle === 'none' && getComputedStyle(panorama, '::after').boxShadow === 'none',
+    'keyboard focus does not outline the entire painting');
+  model.click();
+  check(!view('.pack-facts :is(button,a,[role="button"]),.pack-value') &&
+    view('.pack-more').open && !model.closest('.pack-facts').hidden && detail.dataset.side === '1' &&
+    getComputedStyle(model.lastElementChild).userSelect === 'text', 'fields stay readable and selectable directly in the tray');
+  tabs[0].dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true, cancelable:true}));
+  check(view('.pack-facts:not([hidden])').ariaLabel === 'Pack' && document.activeElement === tabs[1],
+    'arrow keys switch sections within the icon tray');
+  check(view('.pack-facts:not([hidden])').textContent.includes('1.5 MB'), 'ZIP size remains visible under Pack');
+  check(!/\b(activities|activity|actions?|downloads?|clips?)\b/i.test(view('.pack-facts:not([hidden])').textContent),
+    'Pack does not repeat the tray counts');
+  view('.pack-pages button:last-child').click();
+  check(view('.pack-facts:not([hidden])').textContent.includes('Paper'), 'edition page retains tags');
+  check(scene.offsetHeight > panorama.clientHeight / 2 && panorama.scrollHeight <= panorama.clientHeight + 1 &&
+    panorama.scrollWidth <= panorama.clientWidth + 1, 'expanded facts preserve most of the art and fit on the card');
+  check(scene.contains(weather), 'opening the credits keeps the same weather canvas');
+  sides[2].click();
+  check(!weather.isConnected && !weather.parentElement.classList.contains('is-live'), 'the reverse stops card effects');
+  sides[1].click();
+  check(!view('.pack-more').open && scene.offsetHeight > panorama.clientHeight * .65,
+    'turning back restores Panorama');
+  view('.pack-more summary').click();
+  check(view('.pack-facts:not([hidden])').ariaLabel === 'Edition', 'reopening facts keeps the selected tab');
+  view('.pack-more summary').click();
+  view('[data-next-action]').click();
+  await settle(() => view('.pack-stage .is-playing'));
+  view('[data-next-action]').click();
+  await settle(() => view('.pack-stage .is-playing'));
+  check(view('.pack-action-name').textContent === 'Walk' && detail.dataset.side === '1',
+    'choosing a clip leaves the player and metadata on the same face');
+  view('[data-next-action]').click();
+  await settle(playingIdle);
+  check(view('.pack-action-name').textContent === 'Idle', 'stepper wraps to animated Idle');
+  view('[data-next-action]').click();
+  view('#packName').click();
+  check(detail.dataset.side === '2' && !view('.pack-back').inert && view('.pack-back').dataset.plate &&
+    !view('.dex-actor'), 'the engraved back stops playback');
+  view('.pack-back').click();
+  check(detail.dataset.side === '0' && !view('.pack-face').inert && hub.currentShellId === original,
+    'rapid turns return to the print without deploying');
+  sides[1].click();
+  view('[data-next-action]').click();
+  await settle(() => view('.pack-stage .is-playing'));
+  sides[0].click();
+  check(!view('.dex-actor') && view('.pack-meta').inert, 'jumping to the front also stops playback');
   const install = detail.querySelector('[data-install]');
   check(install.textContent.trim() === 'Install shell', 'installation has an explicit action');
   install.click();
   await settle(() => browser.querySelector('[role=status]').textContent.includes('ready in your collection'));
   check(!detail.open && !cards()[0].querySelector('[data-install]') &&
-    hub.currentShellId === original && hub.currentTab === 'tab-shelldex', 'installation preserves the catalog and active shell');
+    hub.currentShellId === original && hub.currentTab === 'tab-studio', 'installation preserves Atelier and active shell');
   browser.close();
+  await settle(() => !browser.isConnected);
+  check(atelier().ownerDocument.activeElement === atelier(), 'closing restores the Atelier trigger');
+  hub.switchTab('tab-shelldex');
+  check(byId('browseShellDex').textContent.trim() === 'Browse community shells', 'collection uses the same browser');
 }
 
 async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
@@ -937,6 +1343,10 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     getComputedStyle(land).backgroundImage.includes('islands/void.webp') &&
     habitat.querySelector('.dex-dust i') && habitat.querySelector('.dex-idle'),
     'rarity search and single click animate the illustrated card with its transparent island');
+  await settle(() => land.querySelector('.pack-weather.is-live'));
+  const weather = land.querySelector('.pack-weather');
+  check(weather.dataset.painting === 'void' && weather.dataset.weather === 'gilt',
+    'the gilded light follows the printed island');
   const bounds = dialog.querySelector('.dex-detail-stage').getBoundingClientRect();
   const point = (x, y) => zoom.dispatchEvent(new PointerEvent('pointermove', {
     clientX: bounds.left + x * bounds.width, clientY: bounds.top + y * bounds.height,
@@ -956,12 +1366,19 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   point(1.5, .5);
   await settle(() => tilt() === 0);
   habitat.click();
+  await settle(() => dialog.querySelector('.pack-more'));
+  check(dialog.dataset.side === '1' && habitat.inert && byId('dexReverse').inert, 'ShellDex opens Panorama before the back');
+  check(dialog.querySelector('.pack-stage .pack-weather') === weather, 'Panorama reuses the front weather layer');
+  dialog.querySelector('.pack-more summary').click();
+  check(dialog.querySelector('.pack-pages').children.length === 3, 'ShellDex shares all metadata tabs');
+  dialog.querySelector('.pack-identity').click();
   check(!byId('dexReverse').inert && habitat.inert && !zoom.style.getPropertyValue('--dx'),
     'turning the card recenters it and enables only the reverse');
   byId('btnDexReplay').click();
   check(byId('dexReverse').inert && !habitat.inert, 'replay restores the animated front');
   byId('btnDexClose').click();
   await settle(() => document.activeElement === ghost && !habitat.childElementCount);
+  check(!weather.isConnected && !weather.classList.contains('is-live'), 'closing releases the animated painting');
   check(search.value === 'Masterpiece', 'closing unloads the layers and preserves the filter');
   input(search, '#003');
   check(byId('shelldexTotalBadge').textContent === '1' && !dialog.open &&
@@ -1153,7 +1570,7 @@ async function checkQuickTour({ check, byId, fits, settle }) {
   }
 }
 
-async function checkReducedMotion({ check, byId }) {
+async function checkReducedMotion({ check, byId, settle }) {
   const hub = window.ghostShellApp;
   hub.stage.triggerJump();
   check(!byId('stageMascotImg').getAnimations().some(a => a.id === 'stageFeedback'), 'reduced motion skips hop');
@@ -1162,6 +1579,10 @@ async function checkReducedMotion({ check, byId }) {
   const dialog = byId('dexDetails');
   check(dialog.open && !dialog.getAnimations({ subtree: true }).length &&
     !dialog.querySelector('.dex-plane, .dex-dust, .dex-idle'), 'reduced motion skips zoom, particles, floating and idle playback');
+  dialog.querySelector('button[data-side="1"]').click();
+  await settle(() => dialog.querySelector('.pack-stage .dex-rest-img')?.naturalWidth);
+  check(!dialog.querySelector('.pack-stage .dex-actor'), 'Panorama respects reduced motion on Idle');
+  check(!dialog.querySelector('.pack-weather.is-live'), 'reduced motion leaves the island painting still');
   byId('btnDexClose').click();
   hub.shelldex.setViewMode('island');
   hub.shelldex.setZoom(1.4);
@@ -1409,6 +1830,9 @@ async function main() {
     }
   });
   const wc = win.webContents;
+  if (process.argv.includes('--cards-only')) wc.on('console-message', event => {
+    if (event.level === 'error' || event.level === 3) console.error(event.message, event.lineNumber);
+  });
   const load = file => win.loadFile(path.join(desktop, 'renderer', file));
   wc.debugger.attach();
   const motion = value => wc.debugger.sendCommand('Emulation.setEmulatedMedia', {
@@ -1429,12 +1853,28 @@ async function main() {
       checkStage() {
         const rect = id => document.getElementById(id).getBoundingClientRect();
         const center = id => rect(id).left + rect(id).width / 2;
-        for (const id of ['stageIsland', 'stageMascotImg', 'stageShellName']) {
+        for (const id of ['stageIsland', 'stageMascotImg']) {
           if (Math.abs(center(id) - center('stageHeroBox')) > 1) throw new Error(id + ' must be centered on the stage');
         }
         const sprite = document.getElementById('stageMascotImg');
-        if (Math.abs(rect('stageMascotImg').width - sprite.offsetWidth * .66) > 1) throw new Error('Unexpected hero preview scale');
-        if (rect('stageMascotImg').bottom > rect('stageShellName').top) throw new Error('Caption overlaps the shell');
+        if (Math.abs(rect('stageMascotImg').width - sprite.offsetWidth * .66) > 1) {
+          throw new Error('Unexpected hero preview scale ' + rect('stageMascotImg').width + ' / ' + sprite.offsetWidth);
+        }
+        const hero = rect('stageHeroBox'), shell = rect('stageMascotImg');
+        // Hanging roots need a little more clearance than the landscape paintings.
+        // Allow the whole scene to float together by .85% of the art height.
+        const horizon = document.getElementById('stageIsland').closest('.stage-scenery.is-print') ? .47 : .49;
+        if (Math.abs(shell.y + shell.height / 2 - hero.y - hero.height * horizon) > 4) {
+          throw new Error('Shell must stay near the optical center of the stage');
+        }
+        const caption = document.querySelector('.stage-caption').getBoundingClientRect();
+        const message = document.querySelector('.stage-message').getBoundingClientRect();
+        const prev = rect('btnStagePrev');
+        if (caption.right > shell.left || caption.bottom > prev.top || message.top < prev.bottom ||
+            message.right > shell.left || message.bottom > hero.bottom) throw new Error('Caption needs its own space');
+        if (rect('stageStatePill').left < shell.right || rect('stageChooseIsland').bottom > prev.top) {
+          throw new Error('Stage tray needs its own space at the top right');
+        }
       },
       fits(el) {
         const r = el.getBoundingClientRect();
@@ -1456,7 +1896,22 @@ async function main() {
 
   await load('index.html');
   await motion('no-preference');
+  if (process.argv.includes('--hero-only')) {
+    await run(checkHeroEditor);
+    await run(checkHeroQuote);
+    win.setContentSize(800, 520);
+    await motion('reduce');
+    await run(checkHeroEditor);
+    return run(checkHeroQuote);
+  }
   if (process.argv.includes('--packs-only')) return run(checkCommunityPacks);
+  if (process.argv.includes('--cards-only')) {
+    await run(checkHub);
+    await run(checkCommunityPacks);
+    await run(checkShelldex);
+    await motion('reduce');
+    return run(checkReducedMotion);
+  }
   if(process.argv.includes('--body-only')){
     await run(async function movementSettings({check,settle}){
       await settle(()=>window.ghostShellApp?.settings);
@@ -1505,6 +1960,15 @@ async function main() {
   await run(checkIconBehaviors);
   await run(checkHub);
   await run(checkCollectionSizes);
+  await run(checkStageStyles);
+  await run(checkStageIslands);
+  await motion('reduce');
+  await run(async function checkIslandStill({ check, byId, settle }) {
+    const stage = byId('stageIslandEffects').closest('.stage-diorama');
+    await settle(() => !stage.classList.contains('is-live'));
+    check(!stage.getAnimations().length, 'reduced motion stops island drift');
+  });
+  await motion('no-preference');
   win.setContentSize(800, 520);
   appearanceWrites.length = 0;
   await run(checkThemePicker);
@@ -1518,6 +1982,8 @@ async function main() {
   }
   await run(checkQuickTour);
   await run(checkCompact);
+  await run(checkHeroEditor);
+  await run(checkHeroQuote);
   await run(checkCollectionSizes);
   swarmRequests.length = 0;
   await run(checkSwarmStage);
