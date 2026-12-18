@@ -2,7 +2,7 @@
 
 This authoritative architecture document specifies the end-to-end dataflow, state machines, dual-stack host topologies, memory layouts, JSON-RPC 2.0 contracts, multimodal sensory hooks, animation pipelines, and shared canonical asset hierarchies across the GhostShell dual-stack repository:
 - **GhostShell 1.0 Stack**: Production-hardened Electron desktop (`apps/desktop/`) and native Android (`app/`) hosts powered by 5 bespoke casings, dual materiality maps, 4-view custom Build Studio, zero-loss GIF89a action synthesis, ML Kit on-device screen analytics, and a tight 60dp overlay footprint.
-- **GhostShell 2.0 Stack**: High-concurrency Rust workspace (`v2/crates/`), 16-state kinematics, foveated spatial hash grid, Nano-USD AI model hub, live OODA sensory loop, official `/agy-customizations` MCP bridge (`v2/plugins/ghostnshell-agy-bridge/`), and synchronized 2.0 Electron (`v2/apps/desktop/`) and Android (`v2/apps/android/`) hosts.
+- **GhostShell 2.0 Stack**: High-concurrency Rust workspace (`v2/crates/`), 16-state kinematics, foveated spatial hash grid, Nano-USD AI model hub, live OODA sensory loop, official `/agy-customizations` MCP bridge (`integrations/mcp/plugins/ghostnshell-agy-bridge/`), and synchronized 2.0 Electron (`v2/apps/desktop/`) and Android (`v2/apps/android/`) hosts.
 - **Shared Canonical Asset Hierarchy**: Unified `/assets/` tree (`characters/`, `textures/`, `brand/`, `recipes/`) with CC-BY-4.0 provenance metadata and secure BYO character pack validation.
 
 ---
@@ -77,7 +77,7 @@ flowchart TB
             UI2["MainActivity.kt + GhostTheme.kt (24.dp Blur)\n8 Compose Screens 1:1 Synchronized with Hub"]
         end
 
-        subgraph AgyPlugin["Official /agy-customizations Bridge (v2/plugins/ghostnshell-agy-bridge/)"]
+        subgraph AgyPlugin["Official /agy-customizations Bridge (integrations/mcp/plugins/ghostnshell-agy-bridge/)"]
             HOOKS["hooks.json + bridge.js: 5 Fast Hook Groups (<150ms Node / <50ms Rust)"]
             MCPSRV["mcp_server.js: 15 Live Embodied Tools (Lease, Puppeteering, GenUI)"]
         end
@@ -255,7 +255,7 @@ GhostShell provides a global focus mode distinguishing quiet physical companions
 ## 21. Gate 0 Cross-Stack Parity & OSS Suite Alignment
 
 - **Frame-Rate-Invariant Rotation & Units (kinematics.rs, SwarmSimEngine.kt, ShellOverlayView.kt)**: Standardized CompanionStateSnapshot::rotation strictly to radians across Rust and Android, replaced per-tick *= 0.72 decay with continuous half-life exponential damping (ROTATION_DECAY_HALF_LIFE_SEC = 0.03517), added 180 / PI radian-to-degree conversion prior to Android Canvas.rotate(), and unified horizontal strip playback FPS (8/12/24fps) in SpriteAssetRenderer.kt.
-- **OSS-Clean Catalog & E2E Tests (`registry.rs`, `catalog_assets.py`, `live_harness.py`, `v2/tests/`)**: Guarded runtime `packs/local_imported/` auto-mounting behind `GHOSTNSHELL_NO_LOCAL_PACKS=1` for deterministic 50-shell test runs, added automatic loopback Bearer token provisioning in `LiveHostBridge`, and migrated `v2/tests/` onto canonical open-source companion identifiers plus `test_contract_parity.py`.
+- **OSS-Clean Catalog & E2E Tests (`registry.rs`, `catalog_assets.py`, `live_harness.py`, `tests/integration/`)**: Guarded runtime `packs/local_imported/` auto-mounting behind `GHOSTNSHELL_NO_LOCAL_PACKS=1` for deterministic 50-shell test runs, added automatic loopback Bearer token provisioning in `LiveHostBridge`, and migrated `tests/integration/` onto canonical open-source companion identifiers plus `test_contract_parity.py`.
 
 ---
 
@@ -269,7 +269,7 @@ GhostShell provides a global focus mode distinguishing quiet physical companions
 - The desktop apps show 13 built-ins and 46 optional Shelldex entries. A local registry and compact previews work offline. Both installers use the same archive verifier in `shared/shelldex.cjs`.
 - **Orbi Twins 6-Stage Group Interaction System (`shimeji_engine.js`, `overlay_app.js`, `subsets.rs`, `rpc_swarm.rs`, `swarm_studio.js`, `MultiShellCoordinator.kt`, `SwarmSimEngine.kt`)**: Added 6 synchronized Orbi Pink & Navy group interactions (`orbi_snow_day_play`, `orbi_binary_orbit`, `orbi_confetti_cheer`, `orbi_raincloud_comfort`, `orbi_sync_dash`, `orbi_cozy_nap`) backed by real bundled GIF sprites, proximity/manual co-triggers keeping both twins visible on screen, right-click & stage quick triggers, Rust `OrbiGroupEngine` + `swarm.spawn_orbi_pair`/`swarm.trigger_orbi_group` RPCs, and 1:1 Android parity.
 - **Generic Multi-Shell Group Behaviors (`shimeji_engine.js`, `overlay_app.js`, `overlay_context_menu.js`, `subsets.rs`, `engine.rs`, `rpc_swarm.rs`, `swarm_studio.js`, `MultiShellCoordinator.kt`, `SwarmSimEngine.kt`)**: Added universal swarm behaviors for any 2+ deployed shells — **Companion Tower Stacking** (`group_stack` / `StackTower` with live carrier tether tracking, gentle sway, and clean dismount on expiry or drag), **Multi-Shell Sprint Races** (`group_race` / `SprintRace` with distinct pace lanes and finish podium), and **Leapfrog Relays** (`group_leapfrog` / `LeapFrog` alternating parabolic vaults across open desktop space) — exposed via proximity triggers, overlay context menu, slash commands (`/stack`, `/race`, `/leapfrog`), Swarm Studio buttons, `swarm.trigger_group_behavior` RPC, and 1:1 Android 1.0/2.0 parity.
-- **Desktop Mode Group Behavior Visual Showcase (`scripts/visual/generate_group_behavior_gifs.py`, `docs/media/screenshots/live_group_*.gif`, `live_orbi_twins_group.gif`, `README.md`, `v2/tests/test_visual_gallery.py`)**: Added reproducible `760x340` Desktop Mode GIF generator compositing unmodified Base Zero-Motion sprites of original IP companions (`ghostshell`, `ghostshell_ghost`, `orbi_pink`, `orbi_navy`, `cyber_ta`, `starlight_witch`, `ignis`, `vesper`, `kaori`) onto a zero-border Liquid-Glass workspace and Windows taskbar across `live_group_stack_tower.gif`, `live_group_sprint_race.gif`, `live_group_leapfrog.gif`, and `live_orbi_twins_group.gif`, updating `manifest.json`, README Section `1a`, and visual gallery integrity tests.
+- **Desktop Mode Group Behavior Visual Showcase (`scripts/visual/generate_group_behavior_gifs.py`, `docs/media/screenshots/live_group_*.gif`, `live_orbi_twins_group.gif`, `README.md`, `tests/integration/test_visual_gallery.py`)**: Added reproducible `760x340` Desktop Mode GIF generator compositing unmodified Base Zero-Motion sprites of original IP companions (`ghostshell`, `ghostshell_ghost`, `orbi_pink`, `orbi_navy`, `cyber_ta`, `starlight_witch`, `ignis`, `vesper`, `kaori`) onto a zero-border Liquid-Glass workspace and Windows taskbar across `live_group_stack_tower.gif`, `live_group_sprint_race.gif`, `live_group_leapfrog.gif`, and `live_orbi_twins_group.gif`, updating `manifest.json`, README Section `1a`, and visual gallery integrity tests.
 
 ## 23. Shared placement, animation and model preferences
 

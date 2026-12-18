@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 TESTS_DIR = Path(__file__).resolve().parent
-GHOST_V2_ROOT = TESTS_DIR.parent
+WORKSPACE_ROOT = TESTS_DIR.parent.parent
 if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))
 

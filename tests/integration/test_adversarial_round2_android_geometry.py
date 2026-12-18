@@ -2,7 +2,7 @@
 Adversarial Empirical Challenge Harness for Android Vector Geometry,
 Aspect Ratio Scaling, Zero-Allocation Caching, and 5-Beat Storyboard Kinematics.
 
-Run with: python "v2/tests/test_adversarial_round2_android_geometry.py"
+Run with: python "tests/integration/test_adversarial_round2_android_geometry.py"
 """
 
 import math

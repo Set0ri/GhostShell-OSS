@@ -14,7 +14,7 @@ GhostShell takes the security and privacy of desktop and mobile companion runtim
 If you discover a security vulnerability in GhostShell, **please do not open a public GitHub issue**. Instead:
 
 1. Report it privately via **GitHub Private Vulnerability Reporting** (`Security` -> `Report a vulnerability` on the repository page).
-2. Include a clear description of the issue, affected component (`apps/desktop/`, `app/`, `v2/crates/`, `v2/apps/`, or `v2/plugins/`), and minimal reproduction steps.
+2. Include a clear description of the issue, affected component (`apps/desktop/`, `app/`, `v2/crates/`, `v2/apps/`, or `integrations/mcp/plugins/`), and minimal reproduction steps.
 3. We aim to acknowledge receipt within **48 hours** and provide a remediation timeline within **7 days**.
 
 ## Core Security Architecture & Invariants

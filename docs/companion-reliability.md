@@ -43,7 +43,7 @@ cargo build --release --manifest-path v2/Cargo.toml --locked --bin host_bridge
 npm --prefix v2/apps/desktop test
 npm --prefix apps/desktop test
 npm --prefix v2/apps/shell_ui_rig test
-python -m pytest tools/uap v2/tests -q
+python -m pytest tools/uap tests/integration -q
 python scripts/oss/verify_hygiene.py --strict
 ```
 

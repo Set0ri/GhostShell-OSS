@@ -396,24 +396,7 @@ fn test_m5_inbound_mcp_shell_control_and_preemption() {
 #[test]
 fn test_m5_antigravity_plugin_bundle_integrity_and_hooks() {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let plugin_dir_manifest = manifest_dir
-        .join("../../../v2")
-        .join("plugins")
-        .join("ghostnshell-agy-bridge");
-    let plugin_dir_rel = Path::new("plugins").join("ghostnshell-agy-bridge");
-    let plugin_dir_v2_rel = Path::new("v2")
-        .join("plugins")
-        .join("ghostnshell-agy-bridge");
-
-    let final_dir = if plugin_dir_manifest.exists() {
-        plugin_dir_manifest
-    } else if plugin_dir_rel.exists() {
-        plugin_dir_rel
-    } else if plugin_dir_v2_rel.exists() {
-        plugin_dir_v2_rel
-    } else {
-        plugin_dir_manifest
-    };
+    let final_dir = manifest_dir.join("../../../integrations/mcp/plugins/ghostnshell-agy-bridge");
 
     assert!(
         final_dir.exists(),

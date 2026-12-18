@@ -19,7 +19,7 @@ assignees: ''
 - [ ] Android 2.0 (`v2/apps/android`)
 - [ ] Rust Core Engine (`v2/crates`)
 - [ ] Universal Animation Pipeline (`tools/uap`)
-- [ ] MCP Plugin Bridge (`v2/plugins/ghostnshell-agy-bridge`)
+- [ ] MCP Plugin Bridge (`integrations/mcp/plugins/ghostnshell-agy-bridge`)
 
 ## Architectural Alignment
 - [ ] Follows Zero Borders Policy (`border: none !important;`)

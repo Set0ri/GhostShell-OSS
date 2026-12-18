@@ -279,7 +279,7 @@ def cmd_check(_args: argparse.Namespace) -> int:
         return rc
 
     rc = run_step(
-        [sys.executable, str(REPO_ROOT / "v2" / "tests" / "test_ui_lint.py")],
+        [sys.executable, str(REPO_ROOT / "tests" / "integration" / "test_ui_lint.py")],
         cwd=REPO_ROOT,
         label="Running Zero-Border & Zero-Emoji Static UI Lint",
     )
@@ -317,8 +317,8 @@ def cmd_test(args: argparse.Namespace) -> int:
 
     def run_python() -> int:
         py_suites = [
-            REPO_ROOT / "v2" / "tests" / "test_ui_lint.py",
-            REPO_ROOT / "v2" / "tests" / "test_ui_interaction.py",
+            REPO_ROOT / "tests" / "integration" / "test_ui_lint.py",
+            REPO_ROOT / "tests" / "integration" / "test_ui_interaction.py",
             REPO_ROOT / "scripts" / "oss" / "verify_hygiene.py",
         ]
         for suite in py_suites:
@@ -354,7 +354,7 @@ def cmd_test(args: argparse.Namespace) -> int:
         )
         if rc_v != 0:
             return rc_v
-        gallery_test = REPO_ROOT / "v2" / "tests" / "test_visual_gallery.py"
+        gallery_test = REPO_ROOT / "tests" / "integration" / "test_visual_gallery.py"
         if gallery_test.exists():
             return run_step(
                 [sys.executable, "-m", "pytest", str(gallery_test), "-q"],

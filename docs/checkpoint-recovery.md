@@ -93,8 +93,8 @@ To independently verify all 5 mandatory verification gates:
 cargo test --manifest-path "v2/Cargo.toml" --workspace --release
 & "v2/apps/android/gradlew.bat" -p "v2/apps/android" assembleDebug testDebugUnitTest --no-daemon
 node "v2/apps/desktop/smoke_test.js"
-python "v2/tests/benchmark_offline_hooks.py"
-python "v2/tests/run_all_tests.py"
+python "tests/integration/benchmark_offline_hooks.py"
+python "tests/integration/run_all_tests.py"
 ```
 **Status**: 100% passing across Cargo release workspace tests, Android `:app:assembleDebug` + `:app:testDebugUnitTest` (29/29 JVM + Robolectric SDK 34 + Live Rust JNI tests), Desktop 8-view DOM + 50-shell + live 15-tool MCP smoke test, offline hook benchmarks (100% 1:1 JSON contract parity; `~8.33ms` mean native Rust and `~55.18ms` mean Node.js, 0 violations across 500 spawns), and 15/15 live non-mocked Python E2E suites (64/64 tests, 0 failures).
 

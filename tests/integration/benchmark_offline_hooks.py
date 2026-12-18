@@ -31,8 +31,8 @@ import sys
 import time
 from pathlib import Path
 
-GHOST_V2_ROOT = Path(__file__).resolve().parent.parent
-BRIDGE_SCRIPT = GHOST_V2_ROOT / "plugins" / "ghostnshell-agy-bridge" / "bridge.js"
+WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
+BRIDGE_SCRIPT = WORKSPACE_ROOT / "integrations" / "mcp" / "plugins" / "ghostnshell-agy-bridge" / "bridge.js"
 NODE_BIN = shutil.which("node") or "node"
 
 HOOKS = ["SessionStart", "PreToolUse", "PostToolUse", "PreInvocation", "Stop"]
@@ -62,8 +62,8 @@ EXPECTED_TELEMETRY = {
 
 def find_host_bridge() -> Path:
     exe = "host_bridge.exe" if sys.platform.startswith("win") else "host_bridge"
-    rel = GHOST_V2_ROOT.parent / "engine" / "target" / "release" / exe
-    dbg = GHOST_V2_ROOT.parent / "engine" / "target" / "debug" / exe
+    rel = WORKSPACE_ROOT / "engine" / "target" / "release" / exe
+    dbg = WORKSPACE_ROOT / "engine" / "target" / "debug" / exe
     return rel if rel.exists() else dbg
 
 

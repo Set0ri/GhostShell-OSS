@@ -86,3 +86,8 @@ tools/demo_video/output/
 /apps/desktop/renderer/assets/shelldex/hatch/*.webp
 /shared/shelldex/growth/milk_pastoral_hd/
 /shared/shelldex/growth/nightlight_pastoral_hd/
+
+# Local integration reports and private production work
+/tests/integration/test_run.log
+/Shell Studio/
+/shell-studio/

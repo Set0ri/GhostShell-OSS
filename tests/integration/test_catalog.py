@@ -11,7 +11,7 @@ import re
 import unittest
 from typing import Dict, List
 
-from live_harness import GHOST_V2_ROOT, LiveHostBridge
+from live_harness import WORKSPACE_ROOT, LiveHostBridge
 from ghostnshell_pipeline import CANONICAL_47_SHELL_IDS, CatalogAssetResolver
 
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -163,7 +163,7 @@ class TestLiveCatalogAndStore(unittest.TestCase):
 
             action_ids = {a.get("action_id") or a.get("id") for a in store["generic_actions"]}
             self.assertIn("eat_popcorn", action_ids)
-            popcorn_dir = GHOST_V2_ROOT.parent / "assets" / "recipes" / "eat_popcorn"
+            popcorn_dir = WORKSPACE_ROOT / "assets" / "recipes" / "eat_popcorn"
             self.assertTrue((popcorn_dir / "eat_popcorn.gif").is_file())
             self.assertTrue((popcorn_dir / "eat_popcorn_strip.png").is_file())
 

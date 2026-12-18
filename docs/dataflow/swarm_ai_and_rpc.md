@@ -49,11 +49,11 @@
 
 ## 10. Official `/agy-customizations` Plugin & 15-Tool Live MCP Bridge
 
-- **Manifest Synchronization**: `v2/plugins.json` and `v2/.agents/plugins.json` register `ghostnshell-agy-bridge`.
-- **5 Fast Offline-Safe Hook Groups (`v2/plugins/ghostnshell-agy-bridge/hooks.json` & `bridge.js`)**:
+- **Manifest Synchronization**: `integrations/mcp/plugins.json` and `v2/.agents/plugins.json` register `ghostnshell-agy-bridge`.
+- **5 Fast Offline-Safe Hook Groups (`integrations/mcp/plugins/ghostnshell-agy-bridge/hooks.json` & `bridge.js`)**:
   - `SessionStart`: Reads `checkpoint.wal` via native `host_bridge --hook SessionStart` (`< 10ms` Rust / `< 45ms` Node) and emits `injectSteps` when resuming interrupted work; posts non-blocking hook telemetry to `host_bridge` if live.
   - `PreToolUse`, `PostToolUse`, `PreInvocation`, `Stop`: Append durable WAL breadcrumbs and drive live companion reactions (`Code Review`, celebration, idle release) while strictly staying `< 150ms` offline/online (`benchmark_offline_hooks.py`: 0 violations).
-- **15 Live MCP Tools (`v2/plugins/ghostnshell-agy-bridge/mcp_server.js` -> `host_runtime.rs` / `inbound_mcp_server.rs`)**:
+- **15 Live MCP Tools (`integrations/mcp/plugins/ghostnshell-agy-bridge/mcp_server.js` -> `host_runtime.rs` / `inbound_mcp_server.rs`)**:
   - Embodied Lifecycle & Lease: `shell_list`, `shell_spawn`, `shell_despawn`, `shell_takeover`, `shell_release`, `shell_get_state`
   - Embodied Puppeteering (requires active `AntigravitySession` lease matching `session_id`/`agent_id` — anonymous callers cannot bypass lease ownership; preempted immediately by `UserGrab` priority `3`; live rejections surface directly as `{ live_connected: true, success: false }` without silent fake offline fallback): `shell_act`, `shell_move`, `shell_speak`
   - Identity, GenUI & Durable Recovery: `shell_get_name` & `shell_set_name` (scoped by `(ai_id, human_user_id)`), `genui_predownload` (`component_ids` / `widget_ids` / `bundle_ids` / `queries` + optional `tag` filter, backed by `GenUiLookupEngine`'s $O(1)$ Wyhash + canonical/`widget_%04d` alias index, atomic `upsert_component` SoA sync, optional 128-D `query_vector`, and dense `8 KB` SoA `pq_codes_dense` L1D Asymmetric PQ scan `< 0.2ms`), `checkpoint_save`, `checkpoint_status`, `checkpoint_resume`
@@ -75,6 +75,6 @@
 | Overlay UI & Multimodal | `ui.pointer_down`, `ui.pointer_move`, `ui.pointer_up` (including `"cancelled": true` zero-fling release), `ui.bubble_click`, `ui.push_message`, `ui.companion_control` (`set_action`, `set_scale` / `set_size`, `pin`, `snooze`, `wake`, `tickle`, `drop_item`, `toggle_lighting` / `toggle_shell_lighting`, `dismiss`, `center`), `ui.multimodal` |
 | View 7: Lab, GenUI, Studio & MCP | `lab.get_telemetry`, `lab.toggle_bounding_boxes` (supports optional idempotent `"enabled": bool` + returns boolean `bounding_boxes_enabled` & structured `bounding_boxes`), `lab.log_error`, `genui.query`, `genui.predownload`, `mcp.client_call`, `mcp.inbound_call`, `studio.build_prompt`, `studio.map_pose`, `studio.preview_secondary_motion`, `studio.get_state`, `studio.reset`, `studio.step1` .. `studio.step4`, `studio.compile`, `checkpoint.save`, `checkpoint.status`, `checkpoint.resume` |
 
-> Exhaustive GhostShell v1-to-v2 feature inventory (Systems 1–70): see [V1_COMPLETE_FEATURE_MAP_AND_PARITY.md](v2/docs/V1_COMPLETE_FEATURE_MAP_AND_PARITY.md).
+> Exhaustive GhostShell v1-to-v2 feature inventory (Systems 1–70): see [V1_COMPLETE_FEATURE_MAP_AND_PARITY.md](docs/history/runtime/V1_COMPLETE_FEATURE_MAP_AND_PARITY.md).
 
 ---

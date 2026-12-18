@@ -694,28 +694,8 @@ fn test_m6_adversarial_inbound_mcp_server_100_concurrent_threads() {
 #[test]
 fn test_m6_adversarial_live_bridge_js_process_stress() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let bridge_manifest = manifest_dir
-        .join("../../../v2")
-        .join("plugins")
-        .join("ghostnshell-agy-bridge")
-        .join("bridge.js");
-    let bridge_rel = std::path::Path::new("plugins")
-        .join("ghostnshell-agy-bridge")
-        .join("bridge.js");
-    let bridge_v2_rel = std::path::Path::new("v2")
-        .join("plugins")
-        .join("ghostnshell-agy-bridge")
-        .join("bridge.js");
-
-    let bridge_abs = if bridge_manifest.exists() {
-        bridge_manifest
-    } else if bridge_rel.exists() {
-        bridge_rel
-    } else if bridge_v2_rel.exists() {
-        bridge_v2_rel
-    } else {
-        bridge_manifest
-    };
+    let bridge_abs =
+        manifest_dir.join("../../../integrations/mcp/plugins/ghostnshell-agy-bridge/bridge.js");
 
     if !bridge_abs.exists() {
         eprintln!(

@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List
 
-from live_harness import DESKTOP_DIR, DESKTOP_HOST, GHOST_V2_ROOT, LiveHostBridge, pick_free_tcp_port
+from live_harness import DESKTOP_DIR, DESKTOP_HOST, WORKSPACE_ROOT, LiveHostBridge, pick_free_tcp_port
 
 
 class _LocalTestHttpState:
@@ -225,7 +225,7 @@ def _http_rpc(
 
 
 def _read_host_runtime_rust_sources() -> str:
-    ffi_src = GHOST_V2_ROOT.parent / "engine" / "crates" / "ghostnshell-ffi" / "src"
+    ffi_src = WORKSPACE_ROOT / "engine" / "crates" / "ghostnshell-ffi" / "src"
     host_rt_dir = ffi_src / "host_runtime"
     if host_rt_dir.is_dir():
         return "\n".join(
@@ -661,19 +661,19 @@ class TestRound1AuditFixesE2E(unittest.TestCase):
     def test_p0_3_p0_5_p1_9_p2_16_p2_17_p2_18_cross_host_static_and_source_contracts(self) -> None:
         # [P0-3]: Rust AI HTTP paths use pure-Rust ureq + rustls, zero Command::new("curl")
         host_rt_rs = _read_host_runtime_rust_sources()
-        model_hub_rs = (GHOST_V2_ROOT.parent / "engine" / "crates" / "ghostnshell-ai" / "src" / "model_hub.rs").read_text(encoding="utf-8")
+        model_hub_rs = (WORKSPACE_ROOT / "engine" / "crates" / "ghostnshell-ai" / "src" / "model_hub.rs").read_text(encoding="utf-8")
         self.assertIn("ureq::", host_rt_rs)
         self.assertIn("ureq::", model_hub_rs)
         self.assertNotIn('Command::new("curl")', host_rt_rs)
         self.assertNotIn('Command::new("curl")', model_hub_rs)
 
         # [P2-16]: ghostnshell-lab settings_cascade.rs is a thin re-export of ghostnshell_persistence
-        lab_cascade_rs = (GHOST_V2_ROOT.parent / "engine" / "crates" / "ghostnshell-lab" / "src" / "settings_cascade.rs").read_text(encoding="utf-8")
+        lab_cascade_rs = (WORKSPACE_ROOT / "engine" / "crates" / "ghostnshell-lab" / "src" / "settings_cascade.rs").read_text(encoding="utf-8")
         self.assertIn("pub use ghostnshell_persistence::", lab_cascade_rs)
         self.assertLess(len(lab_cascade_rs.splitlines()), 35)
 
         # [P2-17]: Apple HAL implements sprite atlas rendering, multi-companion hit-testing, NSHostingView, & quick-action tray
-        apple_swift = (GHOST_V2_ROOT.parent / "apps" / "ios" / "apple_hal" / "GhostNShellAppleHal.swift").read_text(encoding="utf-8")
+        apple_swift = (WORKSPACE_ROOT / "apps" / "ios" / "apple_hal" / "GhostNShellAppleHal.swift").read_text(encoding="utf-8")
         self.assertIn("GhostAppleSpriteAtlas", apple_swift)
         self.assertIn("func hitTestCompanion(at point: CGPoint", apple_swift)
         self.assertIn("NSHostingView(rootView:", apple_swift)
@@ -684,7 +684,7 @@ class TestRound1AuditFixesE2E(unittest.TestCase):
 
         # [P1-9]: AndroidSensoryController enforces API 34+ single-VirtualDisplay surface reuse & clip cleanup
         sensory_kt = (
-            GHOST_V2_ROOT.parent
+            WORKSPACE_ROOT
             / "apps"
             / "android"
             / "runtime"

@@ -106,5 +106,5 @@ Whenever animations are previewed or compared (in Rust `DualTrackShowcase` or De
 
 1. **Rust Workspace**: `cargo test --workspace` across all 10 crates (`adversarial_kinematics`, `adversarial_pacing_dwell`, `anti_moonwalk`, `rpc_overlay_ui`, `ghostnshell-anim` unit tests).
 2. **Release Binary**: `cargo build --release --bin host_bridge` + `cargo build --bin host_bridge`.
-3. **Desktop 2.0 & Python Parity**: `node v2/apps/desktop/smoke_test.js` + `python v2/tests/run_all_tests.py` (or targeted `pytest v2/tests/`).
+3. **Desktop 2.0 & Python Parity**: `node v2/apps/desktop/smoke_test.js` + `python tests/integration/run_all_tests.py` (or targeted `pytest tests/integration/`).
 4. **OSS Hygiene & Release Gates**: `python scripts/oss/verify_hygiene.py --strict` + `python scripts/oss/test_oss_release.py`.

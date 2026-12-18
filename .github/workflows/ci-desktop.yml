@@ -24,7 +24,6 @@ on:
       - "shared/shelldex/**"
       - "scripts/pull-shelldex.cjs"
       - "packs/registry.json"
-      - "v2/plugins/**"
       - "assets/**"
       - "apps/desktop/tests/fixtures/android-v1/**"
       - "scripts/oss/cargo_reproducible.py"
@@ -53,7 +52,6 @@ on:
       - "shared/shelldex/**"
       - "scripts/pull-shelldex.cjs"
       - "packs/registry.json"
-      - "v2/plugins/**"
       - "assets/**"
       - "apps/desktop/tests/fixtures/android-v1/**"
       - "scripts/oss/cargo_reproducible.py"
@@ -114,4 +112,4 @@ jobs:
       - name: Check the desktop entry points and the Rust session
         run: |
           python -m unittest discover -s tests -p test_desktop_launch.py
-          python -m unittest discover -s v2/tests -p test_adversarial_m2_challenger_2.py
+          python -m unittest discover -s tests/integration -p test_adversarial_m2_challenger_2.py

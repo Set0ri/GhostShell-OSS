@@ -16,14 +16,14 @@ from __future__ import annotations
 import re
 import unittest
 
-from live_harness import ANDROID_MAIN_DIR, DESKTOP_DIR, GHOST_V2_ROOT, LiveHostBridge
+from live_harness import ANDROID_MAIN_DIR, DESKTOP_DIR, WORKSPACE_ROOT, LiveHostBridge
 
 
 class TestCrossStackContractParity(unittest.TestCase):
     """Static + live cross-stack contract parity checks across Rust, Desktop, and Android."""
 
     def test_locomotion_state_0_through_16_parity(self) -> None:
-        state_rs = (GHOST_V2_ROOT.parent / "engine" / "crates" / "ghostnshell-core" / "src" / "state.rs").read_text(encoding="utf-8")
+        state_rs = (WORKSPACE_ROOT / "engine" / "crates" / "ghostnshell-core" / "src" / "state.rs").read_text(encoding="utf-8")
         for idx, name in (
             (0, "Idle"),
             (1, "Walk"),
@@ -49,7 +49,7 @@ class TestCrossStackContractParity(unittest.TestCase):
         self.assertRegex(renderer_kt, r'loco\s*==\s*16\s*->\s*"crawl"')
 
     def test_64_byte_pod_snapshot_contract_across_hosts(self) -> None:
-        snapshot_rs = (GHOST_V2_ROOT.parent / "engine" / "crates" / "ghostnshell-core" / "src" / "snapshot.rs").read_text(encoding="utf-8")
+        snapshot_rs = (WORKSPACE_ROOT / "engine" / "crates" / "ghostnshell-core" / "src" / "snapshot.rs").read_text(encoding="utf-8")
         self.assertIn("#[repr(C, align(64))]", snapshot_rs)
         self.assertIn("size_of::<CompanionStateSnapshot>() == 64", snapshot_rs)
 
@@ -61,7 +61,7 @@ class TestCrossStackContractParity(unittest.TestCase):
             self.assertEqual(int(status["snapshot_struct_bytes"]), 64)
 
     def test_radian_rotation_half_life_damping_and_strip_fps_parity(self) -> None:
-        kinematics_rs = (GHOST_V2_ROOT.parent / "engine" / "crates" / "ghostnshell-core" / "src" / "kinematics.rs").read_text(encoding="utf-8")
+        kinematics_rs = (WORKSPACE_ROOT / "engine" / "crates" / "ghostnshell-core" / "src" / "kinematics.rs").read_text(encoding="utf-8")
         self.assertIn("ROTATION_DECAY_HALF_LIFE_SEC", kinematics_rs)
         self.assertIn("0.03517", kinematics_rs)
         self.assertIn("0.5_f32.powf", kinematics_rs)

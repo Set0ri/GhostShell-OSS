@@ -75,9 +75,7 @@ pub fn candidate_character_asset_roots(data_dir: Option<&Path>) -> Vec<PathBuf> 
             base.join("assets").join("characters"),
             base.join("packs").join("local_imported"),
             base.join("v2").join("assets").join("characters"),
-            base.join("apps/desktop")
-                .join("assets")
-                .join("characters"),
+            base.join("apps/desktop").join("assets").join("characters"),
             base.join("app")
                 .join("src")
                 .join("main")

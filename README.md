@@ -123,7 +123,7 @@ To enable live LLM dialogue, `@mention` swarm routing, or `/vision` screen under
 
 ## Visual Tour & Live Component Showcase
 
-Every screenshot and GIF below is captured directly from the live **GhostShell** Electron & Android Jetpack Compose (`Roborazzi` Pixel 8) runtimes and verified in CI by [`v2/tests/test_visual_gallery.py`](v2/tests/test_visual_gallery.py).
+Every screenshot and GIF below is captured directly from the live **GhostShell** Electron & Android Jetpack Compose (`Roborazzi` Pixel 8) runtimes and verified in CI by [`tests/integration/test_visual_gallery.py`](tests/integration/test_visual_gallery.py).
 
 ### 1. Live Companion Interactions ( Tray → Input → Chat & Multi-Shell Swarms )
 
@@ -215,7 +215,7 @@ Captured at native **Google Pixel 8** resolution via `Roborazzi` + `Robolectric`
 | **⚡ Strongly Typed Modular Desktop UI** | `jsconfig.json` (`checkJs: true`), shared JSDoc RPC contracts (`renderer/js/types/rpc_contracts.js`), schema-validated CRUD stores with automatic corruption backup (`crud_store.js` & `storage_crud.js`), and decomposed overlay modules (`speech_sanitizer`, `speech_and_badges`, `tray_chrome`, `talk_composer`). |
 | **📱 1:1 Desktop & Android Parity** | Identical Zero-Border Liquid-Glass tokens, 16-state Shimeji physics (`ThrowIe`, wall climb, ceiling crawl, anti-moonwalk reconciliation), outward-expanding two-tone trays, and 4-tier settings cascade across Electron (`Windows`) and Jetpack Compose (`Android`). |
 | **🎨 5-Format Animation & UAP** | Supports `GIF89a`, `1×N Strip`, `24fps Cel` (`[4,4,4,4,4,5]cs`), `6×6 Atlas`, and procedural `VectorRig`, backed by the 37-action Universal Animation Pipeline (`tools/uap/`). |
-| **🔌 15-Tool Embodied MCP Bridge** | Official `/agy-customizations` plugin (`v2/plugins/ghostnshell-agy-bridge/`) with `< 50ms` native Rust lifecycle hooks and priority-leased agent puppeteering (`Autonomous < Scheduled < Antigravity(TTL) < UserGrab`). |
+| **🔌 15-Tool Embodied MCP Bridge** | Official `/agy-customizations` plugin (`integrations/mcp/plugins/ghostnshell-agy-bridge/`) with `< 50ms` native Rust lifecycle hooks and priority-leased agent puppeteering (`Autonomous < Scheduled < Antigravity(TTL) < UserGrab`). |
 
 ---
 
@@ -235,7 +235,7 @@ node apps/desktop/shell_ui_rig/test_rig.mjs
 python -m pip install pytest numpy pillow pyyaml opencv-python-headless scipy jsonschema
 python scripts/visual/restore_gallery.py
 python tools/demo_video/generate_demo_videos.py
-python -m pytest tools/uap v2/tests
+python -m pytest tools/uap tests/integration
 python scripts/oss/verify_hygiene.py --strict
 python scripts/oss/test_oss_release.py --target . --strict --run-builds
 ```

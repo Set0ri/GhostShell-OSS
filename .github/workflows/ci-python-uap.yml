@@ -5,11 +5,11 @@ on:
     branches: [main, master, "release/**"]
     paths:
       - "tools/uap/**"
-      - "v2/pipelines/**"
-      - "v2/tests/**"
+      - "tools/pipelines/**"
+      - "tests/integration/**"
       - "engine/**"
       - "tools/dev/cargo_reproducible.py"
-      - "v2/plugins/**"
+      - "integrations/mcp/plugins/**"
       - "assets/**"
       - "docs/media/screenshots/**"
       - "README.md"
@@ -20,11 +20,11 @@ on:
     branches: [main, master]
     paths:
       - "tools/uap/**"
-      - "v2/pipelines/**"
-      - "v2/tests/**"
+      - "tools/pipelines/**"
+      - "tests/integration/**"
       - "engine/**"
       - "tools/dev/cargo_reproducible.py"
-      - "v2/plugins/**"
+      - "integrations/mcp/plugins/**"
       - "assets/**"
       - "docs/media/screenshots/**"
       - "README.md"
@@ -79,6 +79,6 @@ jobs:
       - name: Build the video fixtures
         run: python tools/demo_video/generate_demo_videos.py
 
-      - name: Run UAP 16-Invariant & v2 E2E Test Suites
+      - name: Run UAP and integration tests
         run: |
-          python -m pytest tools/uap v2/tests -v
+          python -m pytest tools/uap tests/integration -v

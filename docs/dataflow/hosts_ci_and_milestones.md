@@ -1,6 +1,6 @@
 # Android 2.0 Host, CI Matrix, Workbench & Release Milestones
 
-## 12. Android 2.0 Host (`v2/apps/android/`) & Live Non-Mocked E2E Verification (`v2/tests/`)
+## 12. Android 2.0 Host (`v2/apps/android/`) & Live Non-Mocked E2E Verification (`tests/integration/`)
 
 1. **Modularized Android Subpackages & Packaged NDK `.so` Binaries (`v2/apps/android/app/src/main/`)**:
    - Gradle uses cargo-ndk to build `libghostnshell_ffi.so` for arm64-v8a and x86_64 and packages the generated native libraries.
@@ -8,7 +8,7 @@
    - `overlay/`: `GhostOverlayService.kt` (multi-companion dynamically scaled floating touch handles + floating satellite `ActionDockWing`, `OverlayTalkPanel` with soft-keyboard IME focus toggling, `OverlayCloseTarget`, `OverlayVisionPanel`, `OverlayPerformancePanel`, `OverlayImagePickerActivity`, `OverlayMediaProjectionActivity`), `ShellOverlayView.kt` (multi-companion pointer routing, read-only Observer Mode, and pre-snap `VelocityTracker` ballistic fling), `OverlayInteractionPanels.kt`, `OverlayDockAndBench.kt`, and `VectorRigCanvas.kt`.
    - `sensory/`: `AndroidSensoryController.kt` (speech recognizer, screenshot/image attachment, 16px-aligned `MediaCodec` H.264 MP4 clip capture lifecycle, and `3-min` AFK-aware OODA controller).
    - `ui/`: `GhostTheme.kt` (`Modifier.liquidGlassBlur(24.dp)`, borderless `LiquidGlassToggle`, zero `Modifier.border`/`BorderStroke`/`Outlined*`/stock `Switch`), `MainActivity.kt`, `FeatureEligibilityGovernor`, `CrashHandler`, and 8 Compose screens matching the Desktop Control Hub 1:1 (including `ChatHistoryScreen`, `SettingsCascadeScreen` size/physics sliders, 13-preset HD2D stage, and 7-phase vector NUX).
-2. **100% Live Non-Mocked E2E Verification Harness (`v2/tests/`)**:
+2. **100% Live Non-Mocked E2E Verification Harness (`tests/integration/`)**:
    - `live_harness.py` spawns the real compiled `target/release/host_bridge` over stdio and HTTP in isolated temp directories (supporting `restart()` durability checks, `bridge.js` stdio MCP batches, and real `ghostnshell_pipeline` PNG/GIF byte generation).
    - `run_all_tests.py` executes **15 live suites** (`test_ui_lint.py`, `test_catalog.py`, `test_setup_budget.py`, `test_behavior_simulation.py`, `test_ui_interaction.py`, `test_lab_v2_hooks.py`, `test_agy_bridge.py`, `test_durable_recovery.py`, `test_pipelines_and_hosts.py`, `test_adversarial_m3_challenger.py`, `test_m6_adversarial_bridge.py`, `test_mcp_robustness_empirical.py`, `test_wave4_parity_e2e.py`, `test_v1_full_parity_e2e.py`, and `test_round1_audit_fixes_e2e.py`) with zero mock engine classes alongside `benchmark_offline_hooks.py` (`< 150ms` Node / `< 50ms` Rust using minimal clean OS + `GHOSTNSHELL_*` subprocess environments).
 
@@ -59,7 +59,7 @@ To eliminate monolith contention while strictly preserving the 10-crate workspac
 
 ### 15.4 1-Click Launchers & Deterministic Visual Gallery Pipeline
 - **Launchers**: `Start-GhostShell.bat` + `install-and-run.ps1` (1-click interactive & CLI launcher for Windows 2.0, 1.0, Shell UI Rig, and ADB Android deployment) and `scripts/dev.py` (`doctor`, `install`, `run`, `android`, `check`, `test`, `screenshots`).
-- **Visual Regression & Gallery (`scripts/visual/` & `docs/media/screenshots/`)**: `electron_capture_runner.js` renders deterministic `2x` Retina scenes and multi-frame GIF sequences across `2.0`, `shell_ui_rig`, and `1.0` while asserting live `getComputedStyle` Zero-Border (`0px`) and image decode invariants; Android `1.0` (`GhostShellMobileScreenshotTest.kt`) and `2.0` (`GhostNShellVisualScreenshotTest.kt`) render `Pixel 8` Compose & mobile overlay views via `Roborazzi` + `Robolectric` Native Graphics; `optimize_and_verify.py` and `v2/tests/test_visual_gallery.py` enforce SHA-256 manifest integrity, pixel stddev entropy, and `< 5 MiB` total gallery footprint.
+- **Visual Regression & Gallery (`scripts/visual/` & `docs/media/screenshots/`)**: `electron_capture_runner.js` renders deterministic `2x` Retina scenes and multi-frame GIF sequences across `2.0`, `shell_ui_rig`, and `1.0` while asserting live `getComputedStyle` Zero-Border (`0px`) and image decode invariants; Android `1.0` (`GhostShellMobileScreenshotTest.kt`) and `2.0` (`GhostNShellVisualScreenshotTest.kt`) render `Pixel 8` Compose & mobile overlay views via `Roborazzi` + `Robolectric` Native Graphics; `optimize_and_verify.py` and `tests/integration/test_visual_gallery.py` enforce SHA-256 manifest integrity, pixel stddev entropy, and `< 5 MiB` total gallery footprint.
 
 ---
 

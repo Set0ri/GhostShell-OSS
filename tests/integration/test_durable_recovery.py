@@ -18,7 +18,7 @@ import unittest
 import zlib
 from pathlib import Path
 
-from live_harness import GHOST_V2_ROOT, LiveHostBridge
+from live_harness import WORKSPACE_ROOT, LiveHostBridge
 
 GWAL_MAGIC = 0x4C415747  # 'GWAL' little-endian
 LEGACY_WAL_MAGIC = 0x57534E47  # 'GNSW' little-endian
@@ -116,7 +116,7 @@ class TestLiveCheckpointWalAndCrashRecovery(unittest.TestCase):
             self.assertAlmostEqual(float(budget_after["current_spend_usd"]), spend_before, places=6)
 
     def test_git_staging_strictly_isolated_to_ghostnshell_2_0(self) -> None:
-        repo_root = GHOST_V2_ROOT.parent
+        repo_root = WORKSPACE_ROOT
         proc = subprocess.run(
             ["git", "diff", "--cached", "--name-only"],
             cwd=str(repo_root),
@@ -140,9 +140,9 @@ class TestOnDiskDurablePersistenceArtifacts(unittest.TestCase):
     def test_workspace_wal_frames_and_crc32_match_progress_checkpoint_json(self) -> None:
         import tempfile
 
-        recovery_md_path = GHOST_V2_ROOT / "docs" / "CHECKPOINT_RECOVERY.md"
+        recovery_md_path = WORKSPACE_ROOT / "docs" / "checkpoint-recovery.md"
         if not recovery_md_path.is_file():
-            recovery_md_path = GHOST_V2_ROOT / "CHECKPOINT_RECOVERY.md"
+            recovery_md_path = WORKSPACE_ROOT / "CHECKPOINT_RECOVERY.md"
         self.assertTrue(recovery_md_path.is_file(), f"Missing {recovery_md_path}")
 
         with tempfile.TemporaryDirectory(prefix="gns2_durable_wal_") as tmp:

@@ -19,7 +19,7 @@ from urllib.parse import quote
 from live_harness import (
     BRIDGE_JS,
     DESKTOP_DIR,
-    GHOST_V2_ROOT,
+    WORKSPACE_ROOT,
     NODE_BIN,
     LiveHostBridge,
     find_host_bridge_binary,
@@ -43,7 +43,7 @@ from ghostnshell_pipeline import (
     write_png,
 )
 
-CLI_PY = GHOST_V2_ROOT / "pipelines" / "ghostnshell_pipeline" / "cli.py"
+CLI_PY = WORKSPACE_ROOT / "tools" / "pipelines" / "ghostnshell_pipeline" / "cli.py"
 
 
 class TestAnimationCreationPipelines(unittest.TestCase):
@@ -161,7 +161,7 @@ class TestAnimationCreationPipelines(unittest.TestCase):
             self.assertEqual(p_audit.returncode, 2)
 
     def test_eat_popcorn_bundle_and_all_47_shells_across_pipeline_desktop_and_android(self) -> None:
-        popcorn_dir = GHOST_V2_ROOT.parent / "assets" / "recipes" / "eat_popcorn"
+        popcorn_dir = WORKSPACE_ROOT / "assets" / "recipes" / "eat_popcorn"
         self.assertTrue((popcorn_dir / "eat_popcorn.gif").is_file())
         self.assertEqual(GifPipeline.inspect(popcorn_dir / "eat_popcorn.gif").frame_count, 12)
         self.assertTrue(QualityArbiter.evaluate(ActionRecipeComposer.synthesize_eat_popcorn_frames(6, 96)).passed)
@@ -188,7 +188,7 @@ class TestAnimationCreationPipelines(unittest.TestCase):
 
         # Verify Android `engine/ShellCatalogData.kt` defines 48 unique ShellRecord entries with the active core
         kt_cat = (
-            GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "engine" / "ShellCatalogData.kt"
+            WORKSPACE_ROOT / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "engine" / "ShellCatalogData.kt"
         ).read_text(encoding="utf-8")
         android_shell_ids = re.findall(r'ShellRecord\("([^"]+)"', kt_cat)
         self.assertEqual(len(android_shell_ids), 48, f"Expected 48 ShellRecord entries in ShellCatalogData.kt, got {len(android_shell_ids)}")
@@ -218,25 +218,25 @@ class TestNativeHostBridgeCrossPlatformHostsAndApk(unittest.TestCase):
             self.assertEqual(json.loads(bridge.proc.stdout.readline())["error"]["code"], -32700)
 
         # Verify built Android `app-debug.apk` if present in build cache (> 1 MB)
-        apk_path = GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+        apk_path = WORKSPACE_ROOT / "apps/android/runtime" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
         if apk_path.is_file():
             self.assertGreater(apk_path.stat().st_size, 1_000_000, "app-debug.apk must be > 1 MB")
 
-        jni_rs = (GHOST_V2_ROOT.parent / "engine" / "crates" / "ghostnshell-ffi" / "src" / "jni_bindings.rs").read_text(encoding="utf-8")
+        jni_rs = (WORKSPACE_ROOT / "engine" / "crates" / "ghostnshell-ffi" / "src" / "jni_bindings.rs").read_text(encoding="utf-8")
         native_kt = (
-            GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "NativeEngine.kt"
+            WORKSPACE_ROOT / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "NativeEngine.kt"
         ).read_text(encoding="utf-8")
         for method_name in re.findall(r"Java_com_ghostnshell_NativeEngine_(\w+)", jni_rs):
             self.assertIn(f"external fun {method_name}(", native_kt)
 
-        c_abi_rs = (GHOST_V2_ROOT.parent / "engine" / "crates" / "ghostnshell-ffi" / "src" / "c_abi.rs").read_text(encoding="utf-8")
-        header_h = (GHOST_V2_ROOT.parent / "apps" / "ios" / "apple_hal" / "include" / "ghostnshell.h").read_text(encoding="utf-8")
+        c_abi_rs = (WORKSPACE_ROOT / "engine" / "crates" / "ghostnshell-ffi" / "src" / "c_abi.rs").read_text(encoding="utf-8")
+        header_h = (WORKSPACE_ROOT / "apps" / "ios" / "apple_hal" / "include" / "ghostnshell.h").read_text(encoding="utf-8")
         for fn_name in re.findall(r'pub unsafe extern "C" fn (ghostnshell_\w+)', c_abi_rs):
             self.assertIn(fn_name, header_h)
         self.assertIn("GHOSTNSHELL_ALIGN64", header_h)
 
         overlay_svc_kt = (
-            GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "overlay" / "GhostOverlayService.kt"
+            WORKSPACE_ROOT / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "overlay" / "GhostOverlayService.kt"
         ).read_text(encoding="utf-8")
         self.assertIn("FLAG_NOT_TOUCHABLE", overlay_svc_kt)
         self.assertGreaterEqual(overlay_svc_kt.count("windowManager.addView("), 3)
@@ -244,7 +244,7 @@ class TestNativeHostBridgeCrossPlatformHostsAndApk(unittest.TestCase):
     def test_official_agy_customizations_hooks_and_15_mcp_tools_parity(self) -> None:
         import os
 
-        plugin_dir = GHOST_V2_ROOT / "plugins" / "ghostnshell-agy-bridge"
+        plugin_dir = WORKSPACE_ROOT / "integrations" / "mcp" / "plugins" / "ghostnshell-agy-bridge"
         hooks_cfg = json.loads((plugin_dir / "hooks.json").read_text(encoding="utf-8"))
         group = hooks_cfg["ghostnshell-agy-bridge"]
         for ev in ("SessionStart", "PreToolUse", "PostToolUse", "PreInvocation", "Stop"):

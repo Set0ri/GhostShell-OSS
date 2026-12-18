@@ -9,9 +9,9 @@ Thank you for contributing to **GhostShell**! We welcome bug fixes, performance 
 
 ## Development Prerequisites
 
-- **Node.js**: v20+ (`npm`) for `apps/desktop/`, `v2/apps/desktop/`, `v2/apps/shell_ui_rig/`, and `v2/plugins/ghostnshell-agy-bridge/`
+- **Node.js**: v20+ (`npm`) for `apps/desktop/`, `v2/apps/desktop/`, `v2/apps/shell_ui_rig/`, and `integrations/mcp/plugins/ghostnshell-agy-bridge/`
 - **Rust**: Stable toolchain (`rustfmt`, `clippy`) for `v2/crates/`
-- **Python**: v3.11+ (`pytest`, `numpy`, `pillow`, `pyyaml`) for `scripts/dev.py`, `tools/uap/`, `v2/pipelines/`, `v2/tests/`, and `scripts/visual/`
+- **Python**: v3.11+ (`pytest`, `numpy`, `pillow`, `pyyaml`) for `scripts/dev.py`, `tools/uap/`, `tools/pipelines/`, `tests/integration/`, and `scripts/visual/`
 - **Android**: JDK 17+ & Android SDK (API 34+) for `app/` and `v2/apps/android/`
 
 Run `python scripts/dev.py doctor` (or `Start-GhostShell.bat --doctor` on Windows) at any time to verify your local toolchain.
@@ -52,5 +52,5 @@ cd v2/apps/desktop && npm test && cd ../../..
 cd v2/apps/shell_ui_rig && npm test && cd ../../..
 
 # 4. Python UAP, v2 E2E & Visual Gallery Integrity Suites
-python -m pytest tools/uap v2/tests -q
+python -m pytest tools/uap tests/integration -q
 ```

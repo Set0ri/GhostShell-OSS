@@ -26,7 +26,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from live_harness import ANDROID_DEBUG_APK, DESKTOP_DIR, GHOST_V2_ROOT, LiveHostBridge
+from live_harness import ANDROID_DEBUG_APK, DESKTOP_DIR, WORKSPACE_ROOT, LiveHostBridge
 from ghostnshell_pipeline import CANONICAL_50_SHELL_IDS, CatalogAssetResolver
 
 
@@ -218,7 +218,7 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
 
     def test_v1_feature_map_doc_desktop_and_android_host_parity_and_fresh_apk_elf(self) -> None:
         # Deliverable #1 verification
-        fmap = GHOST_V2_ROOT / "docs" / "V1_COMPLETE_FEATURE_MAP_AND_PARITY.md"
+        fmap = WORKSPACE_ROOT / "docs" / "history" / "runtime" / "V1_COMPLETE_FEATURE_MAP_AND_PARITY.md"
         self.assertTrue(fmap.is_file(), f"Missing {fmap}")
         fmap_text = fmap.read_text(encoding="utf-8")
         self.assertGreater(len(fmap_text), 30_000)
@@ -240,7 +240,7 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
             self.assertTrue((DESKTOP_DIR / "renderer" / filename).is_file(), filename)
 
         # Android 46-shell catalog, floating satellite wings / helpers / governor / HD2D / chat, & fresh ELF JNI symbols
-        android_java = GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell"
+        android_java = WORKSPACE_ROOT / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell"
         kt_cat = (android_java / "engine" / "ShellCatalogData.kt").read_text(encoding="utf-8")
         for sid in ("luffy_24fps", "luffy_gear5_24fps", "rei_ayanami_24fps"):
             self.assertIn(f'"{sid}"', kt_cat)

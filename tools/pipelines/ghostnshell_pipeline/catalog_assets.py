@@ -147,8 +147,8 @@ class CatalogAssetResolver:
     """Maps all active GhostNShell 2.0 shell IDs to character sprite directories with canonical + BYO lookup."""
 
     def __init__(self, characters_root: Optional[Path | str] = None) -> None:
-        v2_root = Path(__file__).resolve().parents[2]
-        repo_root = v2_root.parent
+        repo_root = Path(__file__).resolve().parents[3]
+        v2_root = repo_root / "v2"
         self.v2_characters_root = (v2_root / "assets" / "characters").resolve()
         self.packs_root = (repo_root / "packs").resolve()
         self.desktop_characters_root = (repo_root / "apps/desktop" / "assets" / "characters").resolve()

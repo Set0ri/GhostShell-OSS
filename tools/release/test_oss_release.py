@@ -381,7 +381,6 @@ class ReleaseTestRunner:
         res = TestResult("T1-TOPO-01", "Dual-Stack Monorepo Topology & Directory Structure", 1)
         t0 = time.time()
         required_dirs = [
-            self.target / "apps/desktop",
             self.target / "apps" / "desktop",
             self.target / "apps" / "android" / "runtime",
             self.target / "apps" / "android" / "src",
@@ -389,7 +388,12 @@ class ReleaseTestRunner:
             self.target / "engine" / "crates",
             self.target / "engine" / "bridges",
             self.target / "shared" / "shelldex" / "card",
-            self.target / "v2",
+            self.target / "shared" / "pack-format",
+            self.target / "integrations" / "mcp",
+            self.target / "integrations" / "chrome",
+            self.target / "tests" / "integration",
+            self.target / "tools" / "pipelines",
+            *(self.target / "atelier" / module for module in ("design", "shellloom", "review", "binder")),
             self.target / "assets",
             self.target / "tools" / "uap",
             self.target / ".github" / "workflows",
@@ -401,7 +405,7 @@ class ReleaseTestRunner:
         forbidden_dirs = [
             self.target / "desktop",
             self.target / ".agents" / "teamwork",
-            self.target / "GhostNShell 2.0",  # Must be normalized to v2
+            self.target / "GhostNShell 2.0",  # Historical duplicate root
         ]
         for fd in forbidden_dirs:
             if fd.exists():
@@ -412,14 +416,14 @@ class ReleaseTestRunner:
         # T1-TOPO-02: Preserved Inbound MCP Plugin
         res = TestResult("T1-TOPO-02", "Inbound MCP Plugin Bridge Preservation", 1)
         t0 = time.time()
-        mcp_dir = self.target / "v2" / "plugins" / "ghostnshell-agy-bridge"
+        mcp_dir = self.target / "integrations" / "mcp" / "plugins" / "ghostnshell-agy-bridge"
         if not mcp_dir.exists():
             res.fail(f"Preserved MCP plugin directory missing at {mcp_dir.relative_to(self.target)}")
         else:
             if not (mcp_dir / "package.json").exists():
-                res.fail("Missing package.json in v2/plugins/ghostnshell-agy-bridge/")
+                res.fail("Missing package.json in integrations/mcp/plugins/ghostnshell-agy-bridge/")
             if not (mcp_dir / "bridge.js").exists():
-                res.fail("Missing bridge.js in v2/plugins/ghostnshell-agy-bridge/")
+                res.fail("Missing bridge.js in integrations/mcp/plugins/ghostnshell-agy-bridge/")
         res.elapsed = time.time() - t0
         self.record(res)
 
@@ -784,9 +788,9 @@ class ReleaseTestRunner:
         # T3-RUST-01: Rust 5-Crate Policy Manifest
         res = TestResult("T3-RUST-01", "Rust 5-Crate Runtime Policy Manifest (rust-policy.toml)", 3)
         t0 = time.time()
-        policy_file = self.target / "v2" / "architecture" / "rust-policy.toml"
+        policy_file = self.target / "engine" / "rust-policy.toml"
         if not policy_file.exists():
-            res.fail("Missing v2/architecture/rust-policy.toml")
+            res.fail("Missing engine/rust-policy.toml")
         else:
             content = policy_file.read_text(encoding="utf-8", errors="ignore")
             for req_crate in ["serde", "serde_json", "bytemuck", "parking_lot", "rayon", "ureq"]:
@@ -931,7 +935,7 @@ class ReleaseTestRunner:
         check(3, "Host bridge and desktop entry point", [
             (".", ["cargo", "build", "--locked", "--manifest-path", "engine/Cargo.toml",
                    "--target-dir", "engine/target", "--release", "--bin", "host_bridge"]),
-            (".", [sys.executable, "-m", "unittest", "discover", "-s", "v2/tests", "-p", "test_adversarial_m2_challenger_2.py"]),
+            (".", [sys.executable, "-m", "unittest", "discover", "-s", "tests/integration", "-p", "test_adversarial_m2_challenger_2.py"]),
             (".", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_desktop_launch.py"]),
         ])
         check(4, "Python UAP", [
