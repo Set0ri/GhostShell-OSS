@@ -116,9 +116,9 @@ mod tests {
             assert_eq!(shell.date.len(), 10, "Date format must be YYYY-MM-DD");
             assert!(
                 match shell.id.as_str() {
-                "mother" | "kaajal" => shell.download_count == 0,
-                _ => (5100..=500000).contains(&shell.download_count),
-            },
+                    "mother" | "kaajal" => shell.download_count == 0,
+                    _ => (5100..=500000).contains(&shell.download_count),
+                },
                 "Download count {} for {} does not match its release baseline",
                 shell.download_count,
                 shell.id
