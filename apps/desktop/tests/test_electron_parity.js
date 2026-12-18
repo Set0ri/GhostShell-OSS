@@ -15549,8 +15549,8 @@ runTest('System 92.1: Swarm Stage uses pure solid theme-adaptive well + recessed
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
   const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
-  const liquidThemeKt = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'apps', 'android', 'runtime', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'LiquidGlassTheme.kt'), 'utf8');
-  const stageObsKt = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'apps', 'android', 'runtime', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'StageObserverScreen.kt'), 'utf8');
+  const liquidThemeKt = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'LiquidGlassTheme.kt'), 'utf8');
+  const stageObsKt = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'StageObserverScreen.kt'), 'utf8');
 
   // 1. 1.0 Desktop: per-theme solid --bg-stage-well & --shadow-stage-inset across all 5 themes
   for (const hex of ['#E2E8F4', '#080B14', '#060812', '#11111B', '#070C18']) {

@@ -89,7 +89,7 @@ Drag a floating shell to the bottom × to recall it. The target highlights when 
 
 The shared mobile bundle includes Oden and Milk, their hatch performances, scores and five ages. From the repository root, run `node tools/catalog/mobile-growth.cjs` to check the rules against desktop and verify the clips. Add `--refresh` in a checkout with the full desktop packs to copy updated deliveries. Keep the two AAC scores in `shared/shelldex/growth` when refreshing.
 
-The 13 built-in cards use Set0ri & GhostShell Contributors’ Still Worlds illustrations from `apps/desktop/renderer/assets/shelldex/still-worlds`. The Android build reads `shared/android/prints/index.json` to package only these illustrations. In a full checkout, run `node scripts/oss/android-prints.cjs` to refresh that index after editing the desktop catalog. The preview source archive includes the index and all required WebPs.
+The 13 built-in cards use Set0ri & GhostShell Contributors’ Still Worlds illustrations from `apps/desktop/renderer/assets/shelldex/still-worlds`. The Android build reads `shared/mobile/prints/index.json` to package only these illustrations. In a full checkout, run `node scripts/oss/android-prints.cjs` to refresh that index after editing the desktop catalog. The preview source archive includes the index and all required WebPs.
 
 The mobile Swarm backdrops are exports of the GhostShell desktop Swarm Labs landscape in `apps/desktop/renderer/js/components/swarm_landscape.js` with the dawn, dusk and night palettes in `renderer/css/swarm.css`.
 
@@ -100,7 +100,7 @@ Use JDK 21, Gradle 9.3.1, Android SDK 36.1, build tools 36.0.0 and an NDK with A
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
 cargo install cargo-ndk --locked
-chmod +x apps/android/runtime/gradlew
+chmod +x apps/android/gradlew
 export KEYSTORE_PATH=/absolute/path/to/release.p12
 export KEY_ALIAS=upload
 export STORE_PASSWORD_FILE=/absolute/path/to/private-password-file

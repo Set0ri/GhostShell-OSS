@@ -11,7 +11,7 @@ import org.junit.Test
 // routing even when the previous backend was managed because no JNI library was loaded.
 internal fun withHostJni(block: () -> Unit) {
     val lib = File(System.getProperty("ghostshell.jni")
-        ?: "../../../../engine/target/debug/" + System.mapLibraryName("ghostnshell_ffi"))
+        ?: "../../../engine/target/debug/" + System.mapLibraryName("ghostnshell_ffi"))
     val wasManaged = !NativeEngine.isJniLoaded || NativeEngine.forceManagedRuntime
     assertTrue("Could not load $lib", NativeEngine.loadNativeLibraryFromPath(lib))
     NativeEngine.forceManagedRuntime = false
@@ -50,7 +50,7 @@ class BodyPolicyTest {
             assertEquals("wave", greeting["gesture"])
             assertEquals(2, (greeting["index"] as Number).toInt())
             assertEquals(25, (greeting["cooldown"] as Number).toInt())
-            val source = File("../../../../shared/behavior/fixtures.json").readText()
+            val source = File("../../../shared/behavior/fixtures.json").readText()
             val rows = JsonCodec.parseObject("""{"rows":$source}""")["rows"] as List<*>
             for ((i, row) in rows.withIndex()) {
                 row as Map<*, *>

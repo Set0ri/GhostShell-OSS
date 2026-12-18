@@ -5,7 +5,8 @@ plugins {
 }
 
 // Unit tests load the host's JNI library. APKs always use cargo-ndk's Android builds.
-val rustDir = rootProject.file("../../../engine")
+val repo = rootProject.file("../..")
+val rustDir = repo.resolve("engine")
 val hostJni = rustDir.resolve("target/debug/" + System.mapLibraryName("ghostnshell_ffi"))
 val buildHostJni = tasks.register<Exec>("buildHostJni") {
     workingDir(rustDir)
@@ -50,31 +51,30 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    val mergedAssetsDir = layout.buildDirectory.dir("intermediates/v2_merged_assets").get().asFile
+    val mergedAssetsDir = layout.buildDirectory.dir("intermediates/shell_assets").get().asFile
     val restoreGrowth = tasks.register<Exec>("restoreGrowth") {
-        workingDir(rootProject.file("../../.."))
+        workingDir(repo)
         val python = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
         commandLine(python, "tools/catalog/restore_growth.py")
     }
-    val prepareV2Assets = tasks.register<Sync>("prepareV2Assets") {
+    val prepareShellAssets = tasks.register<Sync>("prepareShellAssets") {
         dependsOn(restoreGrowth)
         into(mergedAssetsDir)
-        from(rootProject.file("../../../shared/shelldex")) { into("shelldex") }
-        from(rootProject.file("../../../apps/desktop/renderer/js/components")) {
+        from(repo.resolve("shared/shelldex")) { into("shelldex") }
+        from(repo.resolve("apps/desktop/renderer/js/components")) {
             include("egg_art.js", "shell_light.js", "shelldex_hatch.js")
         }
-        from(rootProject.file("../../../shared/behavior")) { into("behavior") }
-        from(rootProject.file("../../../assets")) {
-            // Canonical repository assets: ../../../assets/characters, ../../../assets/recipes, textures, brand
+        from(repo.resolve("shared/behavior")) { into("behavior") }
+        from(repo.resolve("assets")) {
             include("characters/**", "recipes/**", "cards/**", "textures/**", "brand/**", "PROVENANCE.json")
             duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         }
-        val prints = rootProject.file("../../../shared/android/prints/index.json")
+        val prints = repo.resolve("shared/mobile/prints/index.json")
         val catalog = groovy.json.JsonSlurper().parse(prints) as Map<*, *>
-        val community = rootProject.file("../../../shared/android/prints/community.json")
+        val community = repo.resolve("shared/mobile/prints/community.json")
         val gallery = groovy.json.JsonSlurper().parse(community) as Map<*, *>
         from(listOf(prints, community)) { into("still-worlds") }
-        from(rootProject.file("../../../apps/desktop/renderer/assets/shelldex/still-worlds")) {
+        from(repo.resolve("apps/desktop/renderer/assets/shelldex/still-worlds")) {
             into("still-worlds")
             include((catalog.values + gallery.values).map { (it as Map<*, *>)["art"].toString() + ".webp" })
         }
@@ -87,23 +87,21 @@ android {
 
     sourceSets {
         getByName("main") {
-            kotlin.srcDir(rootProject.file("../../../shared/android"))
-            kotlin.srcDir(rootProject.file("../../../apps/android/src/main/kotlin"))
             jniLibs.srcDirs("src/main/jniLibs", generatedJniDir)
             assets.setSrcDirs(listOf(mergedAssetsDir))
         }
     }
 
     tasks.withType<com.android.build.gradle.tasks.MergeSourceSetFolders>().configureEach {
-        dependsOn(prepareV2Assets)
+        dependsOn(prepareShellAssets)
     }
 
     tasks.matching { it.name.contains("lint", ignoreCase = true) }.configureEach {
-        dependsOn(prepareV2Assets)
+        dependsOn(prepareShellAssets)
     }
 
     tasks.withType<Test>().configureEach {
-        dependsOn(prepareV2Assets, buildHostJni)
+        dependsOn(prepareShellAssets, buildHostJni)
         inputs.file(hostJni)
         systemProperty("ghostshell.jni", hostJni.absolutePath)
     }

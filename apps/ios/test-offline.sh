@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."
 python3 tools/catalog/restore_growth.py
 bundle="$(mktemp -d "${TMPDIR:-/tmp}/ghostshell-swift.XXXXXXXX")"
 ln -s "$PWD/shared/shelldex" "$bundle/shelldex"
-ln -s "$PWD/shared/android/prints" "$bundle/prints"
+ln -s "$PWD/shared/mobile/prints" "$bundle/prints"
 ln -s "$PWD/assets/characters" "$bundle/characters"
 ln -s "$PWD/apps/desktop/renderer/assets/shelldex/still-worlds" "$bundle/still-worlds"
 

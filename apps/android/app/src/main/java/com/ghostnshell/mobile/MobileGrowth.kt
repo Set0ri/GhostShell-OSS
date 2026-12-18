@@ -17,7 +17,7 @@ internal data class Progress(val total: Int, val level: Int, val age: Age, val i
 internal data class GrowthEvent(val slug: String, val name: String, val gain: Int, val levelUp: Boolean,
     val progress: Progress, val stamp: Long, val before: Float, val lucky: Boolean, val overlay: Boolean) {
     val label get() = when {
-        levelUp -> "✦  $name · Level ${progress.level}"
+        levelUp -> "$name · Level ${progress.level}"
         else -> name
     } + "  +$gain XP"
 }

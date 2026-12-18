@@ -8,7 +8,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DESKTOP_DIR="$REPO_ROOT/apps/desktop"
 ELECTRON_APP="$DESKTOP_DIR/node_modules/electron/dist/Electron.app"
-SOURCE_ICON="$REPO_ROOT/apps/android/runtime/app/src/main/res/drawable/ic_ghostshell_logo.png"
+SOURCE_ICON="$REPO_ROOT/apps/android/app/src/main/res/drawable/ic_ghostshell_logo.png"
 TARGET_APP="/Applications/GhostShell.app"
 BUNDLE_ID="com.ghostshell.oss.desktop"
 APP_NAME="GhostShell"

@@ -188,7 +188,7 @@ class TestAnimationCreationPipelines(unittest.TestCase):
 
         # Verify Android `engine/ShellCatalogData.kt` defines 48 unique ShellRecord entries with the active core
         kt_cat = (
-            WORKSPACE_ROOT / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "engine" / "ShellCatalogData.kt"
+            WORKSPACE_ROOT / "apps/android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "engine" / "ShellCatalogData.kt"
         ).read_text(encoding="utf-8")
         android_shell_ids = re.findall(r'ShellRecord\("([^"]+)"', kt_cat)
         self.assertEqual(len(android_shell_ids), 48, f"Expected 48 ShellRecord entries in ShellCatalogData.kt, got {len(android_shell_ids)}")
@@ -218,13 +218,13 @@ class TestNativeHostBridgeCrossPlatformHostsAndApk(unittest.TestCase):
             self.assertEqual(json.loads(bridge.proc.stdout.readline())["error"]["code"], -32700)
 
         # Verify built Android `app-debug.apk` if present in build cache (> 1 MB)
-        apk_path = WORKSPACE_ROOT / "apps/android/runtime" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+        apk_path = WORKSPACE_ROOT / "apps/android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
         if apk_path.is_file():
             self.assertGreater(apk_path.stat().st_size, 1_000_000, "app-debug.apk must be > 1 MB")
 
         jni_rs = (WORKSPACE_ROOT / "engine" / "crates" / "ghostnshell-ffi" / "src" / "jni_bindings.rs").read_text(encoding="utf-8")
         native_kt = (
-            WORKSPACE_ROOT / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "NativeEngine.kt"
+            WORKSPACE_ROOT / "apps/android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "NativeEngine.kt"
         ).read_text(encoding="utf-8")
         for method_name in re.findall(r"Java_com_ghostnshell_NativeEngine_(\w+)", jni_rs):
             self.assertIn(f"external fun {method_name}(", native_kt)
@@ -236,7 +236,7 @@ class TestNativeHostBridgeCrossPlatformHostsAndApk(unittest.TestCase):
         self.assertIn("GHOSTNSHELL_ALIGN64", header_h)
 
         overlay_svc_kt = (
-            WORKSPACE_ROOT / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "overlay" / "GhostOverlayService.kt"
+            WORKSPACE_ROOT / "apps/android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "overlay" / "GhostOverlayService.kt"
         ).read_text(encoding="utf-8")
         self.assertIn("FLAG_NOT_TOUCHABLE", overlay_svc_kt)
         self.assertGreaterEqual(overlay_svc_kt.count("windowManager.addView("), 3)

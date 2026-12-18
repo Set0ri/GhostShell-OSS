@@ -168,7 +168,7 @@ class MobileUiFormattersAndContrastTest {
         val dualTrackFile = listOf(
             File("src/main/java/com/ghostnshell/ui/DualTrackPreviewCard.kt"),
             File("app/src/main/java/com/ghostnshell/ui/DualTrackPreviewCard.kt"),
-            File("apps/android/runtime/app/src/main/java/com/ghostnshell/ui/DualTrackPreviewCard.kt"),
+            File("apps/android/app/src/main/java/com/ghostnshell/ui/DualTrackPreviewCard.kt"),
         ).firstOrNull { it.isFile }
         assertTrue("DualTrackPreviewCard.kt must exist for encapsulation check", dualTrackFile != null)
         val src = dualTrackFile!!.readText()

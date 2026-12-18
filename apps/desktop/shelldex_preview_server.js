@@ -51,7 +51,7 @@ function resolveRequestFile(urlPath) {
     // Older preview URLs refer to the same eggs and scenery by the old Android path.
     const asset = urlPath.slice('/app/src/main/assets/'.length);
     if (asset === 'tiny_avatar_actions.json' || asset === 'tiny_avatar_behaviors.json') {
-      return safeResolve(path.join(REPO_ROOT, 'shared', 'android'), asset);
+      return safeResolve(path.join(RENDERER_DIR, 'assets', 'legacy'), asset);
     }
     if (asset.startsWith('shelldex/eggs/')) return safeResolve(DESKTOP_ASSETS_DIR, asset);
     if (asset.startsWith('shelldex/scapes/')) return safeResolve(path.join(RENDERER_DIR, 'assets'), asset);

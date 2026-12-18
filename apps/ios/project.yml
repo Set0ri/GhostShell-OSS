@@ -44,7 +44,7 @@ targets:
       - path: ../../assets/cards/card-backs
         type: folder
         buildPhase: resources
-      - path: ../../shared/android/prints
+      - path: ../../shared/mobile/prints
         type: folder
         buildPhase: resources
     settings:

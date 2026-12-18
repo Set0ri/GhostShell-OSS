@@ -36,7 +36,7 @@ for (const [id, key] of Object.entries(icons)) {
 }
 const [back, face] = paths(hud.shelldex);
 kotlin += '    const val DECK_BACK = "' + back + '"\n    const val DECK_FACE = "' + face + '"\n}\n';
-emit('shared/android/com/ghostnshell/mobile/ShellPaths.kt', kotlin);
+emit('apps/android/app/src/main/java/com/ghostnshell/mobile/ShellPaths.kt', kotlin);
 
 const catalog = 'apps/ios/GhostShell/ShellIcons.xcassets/';
 const info = { author: 'xcode', version: 1 };

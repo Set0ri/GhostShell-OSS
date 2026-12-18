@@ -13,7 +13,7 @@ function sync(relative, text) {
   } else fs.writeFileSync(file, bytes);
 }
 const args = ({name,style,icon,order}) => [name,style,icon,order].map(v=>JSON.stringify(v)).join(', ');
-sync('apps/android/src/main/kotlin/com/ghostnshell/mobile/ShellVariantCatalog.kt',
+sync('apps/android/app/src/main/java/com/ghostnshell/mobile/ShellVariantCatalog.kt',
   'package com.ghostnshell.mobile\n\ninternal val shellStyles = mapOf(\n' +
   rows.map(([id, entry])=>'    "'+id+'" to ShellStyle('+args(entry)+'),').join('\n') + '\n)\n');
 sync('apps/ios/Styles/ShellVariantCatalog.swift',

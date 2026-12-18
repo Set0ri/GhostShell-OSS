@@ -63,7 +63,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
 
       - name: Test Android with native JNI, lint and assemble
-        working-directory: apps/android/runtime
+        working-directory: apps/android
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace

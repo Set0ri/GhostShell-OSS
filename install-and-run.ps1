@@ -195,7 +195,7 @@ function Invoke-GhostMode {
             Start-DesktopApp -AppDir (Join-Path $RepoRoot 'apps/desktop') -NpmScript 'start' -Label 'GhostShell-OSS Desktop'
         }
         'android-v2' {
-            Invoke-AndroidInstall -ProjectDir (Join-Path $RepoRoot 'apps\android\runtime') -StackLabel 'GhostShell Android'
+            Invoke-AndroidInstall -ProjectDir (Join-Path $RepoRoot 'apps\android') -StackLabel 'GhostShell Android'
         }
         'doctor' {
             Invoke-DoctorOrTest -Action 'doctor'

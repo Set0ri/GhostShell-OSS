@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/android/runtime/app/src/main/res/drawable/ic_ghostshell_logo.png" width="96" alt="GhostShell logo" />
+<img src="apps/android/app/src/main/res/drawable/ic_ghostshell_logo.png" width="96" alt="GhostShell logo" />
 
 # GhostShell
 
@@ -44,7 +44,7 @@ A local graphical desktop is required for the agent window. See [setup and remov
 | Platform | Getting started |
 | --- | --- |
 | macOS and Windows | Install Node.js with npm and [Rust](https://rustup.rs). Run `rustup target add wasm32-unknown-unknown` once, then run `npm ci --prefix apps/desktop` and `npm start --prefix apps/desktop`. |
-| Android | [Install the Compose client](apps/android/runtime/ANDROID.md) with its native runtime. |
+| Android | [Install the Compose client](apps/android/README.md) with its native runtime. |
 | iPhone and iPad | **Coming soon.** [Build the iOS preview yourself](apps/ios/README.md) on a Mac. |
 
 ---
@@ -229,7 +229,7 @@ cargo build --manifest-path engine/Cargo.toml --release --bin host_bridge
 cargo test --manifest-path engine/Cargo.toml --workspace
 npm --prefix apps/desktop test
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
-(cd apps/android/runtime && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
+(cd apps/android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 python -m pip install pytest numpy pillow pyyaml opencv-python-headless scipy jsonschema
 python scripts/visual/restore_gallery.py
 python tools/demo_video/generate_demo_videos.py

@@ -15,10 +15,10 @@ import xml.etree.ElementTree as ET
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 SVG_PATH = os.path.join(REPO_ROOT, "assets", "brand", "svg", "ghostshell-mark.svg")
-V2_PATHS_KT = os.path.join(REPO_ROOT, "apps", "android", "runtime", "app", "src", "main", "java", "com", "ghostnshell", "ui", "GhostShellVectorPaths.kt")
-V2_TUTORIAL_KT = os.path.join(REPO_ROOT, "apps", "android", "runtime", "app", "src", "main", "java", "com", "ghostnshell", "ui", "GhostShellIntroAnimatedSvg.kt")
-V2_MAIN_KT = os.path.join(REPO_ROOT, "apps", "android", "runtime", "app", "src", "main", "java", "com", "ghostnshell", "MainActivity.kt")
-V2_OVERLAY_KT = os.path.join(REPO_ROOT, "apps", "android", "runtime", "app", "src", "main", "java", "com", "ghostnshell", "overlay", "OverlayVectorIcons.kt")
+V2_PATHS_KT = os.path.join(REPO_ROOT, "apps", "android", "app", "src", "main", "java", "com", "ghostnshell", "ui", "GhostShellVectorPaths.kt")
+V2_TUTORIAL_KT = os.path.join(REPO_ROOT, "apps", "android", "app", "src", "main", "java", "com", "ghostnshell", "ui", "GhostShellIntroAnimatedSvg.kt")
+V2_MAIN_KT = os.path.join(REPO_ROOT, "apps", "android", "app", "src", "main", "java", "com", "ghostnshell", "MainActivity.kt")
+V2_OVERLAY_KT = os.path.join(REPO_ROOT, "apps", "android", "app", "src", "main", "java", "com", "ghostnshell", "overlay", "OverlayVectorIcons.kt")
 
 passed_tests = 0
 failed_tests = 0

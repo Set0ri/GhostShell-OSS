@@ -77,7 +77,7 @@ sh gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Verify the APK contains both native libraries before distribution. Build the older Android client using the root Gradle wrapper. Read the [Android guide](../v2/apps/android/ANDROID.md) for signing and permissions. Deploy asks for overlay access. Use screen sharing or speech only when needed.
+Verify the APK contains both native libraries before distribution. Build the older Android client using the root Gradle wrapper. Read the [Android guide](../v2/apps/android/README.md) for signing and permissions. Deploy asks for overlay access. Use screen sharing or speech only when needed.
 
 ### iPhone and iPad
 

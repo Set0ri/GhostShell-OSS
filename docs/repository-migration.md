@@ -56,7 +56,7 @@ Running the checks above with `--check` leaves the snapshots untouched.
 | --- | --- | --- |
 | Rust | [Workspace](../engine/Cargo.toml) with all ten [crates](../engine/crates/) and [host bridge](../engine/bridges/host_bridge.rs) | Run Cargo from the repository root with `--manifest-path engine/Cargo.toml`. Shared fixtures stay under `shared/behavior/`. |
 | Desktop | [Electron main process](../apps/desktop/main.js) and [host modules](../apps/desktop/host/) | Run `npm --prefix apps/desktop run setup` once and `npm --prefix apps/desktop start` to build Rust and start Electron. The locked dependencies, preload, renderer and hash-pinned ShellLoom files stay together under `apps/desktop/`. The old main module forwards to the new entry. |
-| Android | [Gradle application](../apps/android/runtime/) | Run `./gradlew :app:assembleDebug` from the root. The old Android client survives as [parity fixtures](../apps/desktop/tests/fixtures/android-v1/). |
+| Android | [Gradle application](../apps/android/) | Run `./gradlew :app:assembleDebug` from the root. The old Android client survives as [parity fixtures](../apps/desktop/tests/fixtures/android-v1/). |
 | iOS | [SwiftUI preview](../apps/ios/) | Run `bash apps/ios/build-simulator.sh` on a Mac with Xcode and XcodeGen. |
 
 ### How parallel work was combined

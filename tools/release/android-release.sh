@@ -2,7 +2,7 @@
 # Build an installable Android 2 preview. Never accept signing passwords in arguments.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-cd "$root/apps/android/runtime"
+cd "$root/apps/android"
 : "${ANDROID_HOME:?Set ANDROID_HOME}"
 : "${KEYSTORE_PATH:?Set KEYSTORE_PATH to an absolute path}"
 : "${KEY_ALIAS:?Set KEY_ALIAS}"

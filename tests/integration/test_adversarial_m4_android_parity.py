@@ -31,7 +31,7 @@ from pathlib import Path
 from live_harness import LiveHostBridge
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ANDROID_SRC = REPO_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell"
+ANDROID_SRC = REPO_ROOT.parent / "apps/android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell"
 
 
 class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
@@ -148,12 +148,12 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         """Verify tray rendering, dimensions and touch targets against shared mobile code."""
         tray_kt = (ANDROID_SRC / "overlay" / "OverlayTrayBuilder.kt").read_text(encoding="utf-8")
         icons_kt = (ANDROID_SRC / "overlay" / "OverlayVectorIcons.kt").read_text(encoding="utf-8")
-        shared = REPO_ROOT.parent / "shared/android/com/ghostnshell/mobile"
-        glyphs = (REPO_ROOT.parent / "apps/android/src/main/kotlin/com/ghostnshell/mobile/TrayGlyph.kt").read_text()
+        mobile = ANDROID_SRC / "mobile"
+        glyphs = (ANDROID_SRC / "mobile" / "TrayGlyph.kt").read_text()
         self.assertIn("TrayDrawing", icons_kt)
         self.assertIn("Glyph.SETTINGS -> TrayGlyph.TOOLS", icons_kt)
         self.assertIn('TOOLS("settings", ShellPaths.TOOLS)', glyphs)
-        paths = (shared / "ShellPaths.kt").read_text()
+        paths = (mobile / "ShellPaths.kt").read_text()
         # The eight teeth now come from the shared SVG's outer and inner arcs.
         gear = paths.split('const val TOOLS = "', 1)[1].split('"', 1)[0]
         self.assertEqual(gear.count("A9.65 9.65"), 8)
@@ -161,7 +161,7 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         for glyph in ["SIGNATURE", "MOON", "TREAT", "SCAN", "CLIP", "REPLY_LEFT", "NOTIF_BUBBLE"]:
             self.assertIn(glyph, icons_kt)
 
-        metrics = (REPO_ROOT.parent / "apps/android/src/main/kotlin/com/ghostnshell/mobile/TrayMetrics.kt").read_text()
+        metrics = (ANDROID_SRC / "mobile" / "TrayMetrics.kt").read_text()
         self.assertIn("TARGET = 48", metrics)
         for symbol, expr in [("HEIGHT", "3 * TARGET + 18"), ("SPINE", "TARGET + 8"),
                              ("VISION", "2 * TARGET + 18"), ("SETTINGS", "3 * TARGET + 20")]:
@@ -202,7 +202,7 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         self.assertIn('"open_reply"', service_kt)
         self.assertIn("talkComposerLp", service_kt)
 
-        sizing = (REPO_ROOT.parent / "apps/android/src/main/kotlin/com/ghostnshell/mobile/ShellSizing.kt").read_text()
+        sizing = (ANDROID_SRC / "mobile" / "ShellSizing.kt").read_text()
         self.assertIn("const val TINY = .18f", sizing)
         self.assertIn("const val DEFAULT = 87f / (CELL_DP * (420f / 160f))", sizing)
         self.assertIn("listOf(TINY, DEFAULT, REFERENCE, .725f)", sizing)

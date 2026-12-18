@@ -33,8 +33,8 @@ BRIDGE_JS = PLUGIN_DIR / "bridge.js"
 MCP_SERVER_JS = PLUGIN_DIR / "mcp_server.js"
 DESKTOP_DIR = WORKSPACE_ROOT / "apps/desktop"
 DESKTOP_HOST = WORKSPACE_ROOT / "apps" / "desktop"
-ANDROID_MAIN_DIR = WORKSPACE_ROOT / "apps" / "android" / "runtime" / "app" / "src" / "main"
-ANDROID_DEBUG_APK = WORKSPACE_ROOT / "apps" / "android" / "runtime" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+ANDROID_MAIN_DIR = WORKSPACE_ROOT / "apps" / "android" / "app" / "src" / "main"
+ANDROID_DEBUG_APK = WORKSPACE_ROOT / "apps" / "android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
 NODE_BIN = shutil.which("node") or "node"
 
 from ghostnshell_pipeline import FrameBuffer, encode_gif89a, encode_png_rgba  # noqa: E402

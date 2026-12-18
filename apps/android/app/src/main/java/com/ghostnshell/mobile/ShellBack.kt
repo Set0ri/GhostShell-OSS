@@ -16,8 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import com.ghostnshell.ui.GlassToggleSwitch
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -122,8 +121,7 @@ internal fun CardBackSettings(ink: Color, accent: Color) {
                 Text("Shell evolution", color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text("Earn XP with Oden and Milk", color = ink.copy(.8f), fontSize = 12.sp)
             }
-            Switch(checked = growth.enabled, onCheckedChange = null, modifier = Modifier.scale(.8f),
-                colors = SwitchDefaults.colors(checkedTrackColor = accent))
+            GlassToggleSwitch(checked = growth.enabled, onCheckedChange = null, modifier = Modifier.scale(.8f))
         }
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Card back", color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
@@ -133,11 +131,7 @@ internal fun CardBackSettings(ink: Color, accent: Color) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Catch the light", color = ink.copy(alpha = .84f), fontSize = 12.5.sp)
-                Switch(checked = settings.catchLight, onCheckedChange = null, modifier = Modifier.scale(.8f),
-                    colors = SwitchDefaults.colors(checkedTrackColor = accent.copy(alpha = .22f),
-                        checkedThumbColor = accent,
-                        uncheckedTrackColor = ink.copy(alpha = .12f), uncheckedThumbColor = ink.copy(alpha = .65f),
-                        uncheckedBorderColor = Color.Transparent))
+                GlassToggleSwitch(checked = settings.catchLight, onCheckedChange = null, modifier = Modifier.scale(.8f))
             }
         }
         Row(Modifier.widthIn(max = 440.dp).fillMaxWidth().selectableGroup()) {

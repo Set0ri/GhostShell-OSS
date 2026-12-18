@@ -8,7 +8,7 @@ on:
       - 'engine/**'
       - 'assets/characters/**'
       - 'shared/shelldex/card/**'
-      - 'shared/android/prints/**'
+      - 'shared/mobile/prints/**'
       - 'shared/behavior/**'
       - 'shared/shelldex/**'
       - 'apps/desktop/renderer/assets/shelldex/still-worlds/**'

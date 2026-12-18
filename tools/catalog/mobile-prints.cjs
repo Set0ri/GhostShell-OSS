@@ -21,7 +21,7 @@ for (const [slug, card] of Object.entries(community)) {
 }
 
 for (const [name, data] of Object.entries({
-  'android/prints/index':index, 'android/prints/community':community, 'shelldex/panorama':layout
+  'mobile/prints/index':index, 'mobile/prints/community':community, 'shelldex/panorama':layout
 })) {
   const file = path.join(root, 'shared', name + '.json');
   const json = JSON.stringify(data, null, 2) + '\n';

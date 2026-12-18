@@ -378,12 +378,13 @@ class ReleaseTestRunner:
         self.record(res)
 
         # T1-TOPO-01: Staging Monorepo Topology
-        res = TestResult("T1-TOPO-01", "Dual-Stack Monorepo Topology & Directory Structure", 1)
+        res = TestResult("T1-TOPO-01", "Application and shared module layout", 1)
         t0 = time.time()
         required_dirs = [
             self.target / "apps" / "desktop",
-            self.target / "apps" / "android" / "runtime",
-            self.target / "apps" / "android" / "src",
+            self.target / "apps" / "android",
+            self.target / "apps" / "android" / "app" / "src",
+            self.target / "shared" / "mobile" / "prints",
             self.target / "apps" / "ios",
             self.target / "engine" / "crates",
             self.target / "engine" / "bridges",
@@ -756,7 +757,7 @@ class ReleaseTestRunner:
         # The only application must package the JNI engine for both supported ABIs.
         res = TestResult("T3-AND-01", "Single Android application and Rust JNI", 3)
         t0 = time.time()
-        android = self.target / "apps" / "android" / "runtime"
+        android = self.target / "apps" / "android"
         if (self.target / "app" / "build.gradle.kts").exists():
             res.fail("Unexpected second Android app at the repository root")
         build_gradle = android / "app" / "build.gradle.kts"
@@ -773,15 +774,14 @@ class ReleaseTestRunner:
         self.record(res)
 
         # T3-AND-02: Android 2.0 Asset Mounting
-        res = TestResult("T3-AND-02", "Android 2.0 Canonical Asset Mounting", 3)
+        res = TestResult("T3-AND-02", "Android canonical asset packaging", 3)
         t0 = time.time()
-        v2_gradle = self.target / "apps" / "android" / "runtime" / "app" / "build.gradle.kts"
-        if v2_gradle.exists():
-            content = v2_gradle.read_text(encoding="utf-8", errors="ignore")
-            if "../../../assets/characters" not in content and "../../../../assets/characters" not in content:
-                res.fail("apps/android/runtime/app/build.gradle.kts does not reference canonical assets/characters")
+        if build_gradle.is_file():
+            content = build_gradle.read_text(encoding="utf-8", errors="ignore")
+            if 'from(repo.resolve("assets"))' not in content or '"characters/**"' not in content:
+                res.fail("apps/android/app/build.gradle.kts does not reference canonical assets/characters")
         else:
-            res.fail("Missing apps/android/runtime/app/build.gradle.kts")
+            res.fail("Missing apps/android/app/build.gradle.kts")
         res.elapsed = time.time() - t0
         self.record(res)
 

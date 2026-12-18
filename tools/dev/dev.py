@@ -33,7 +33,7 @@ TestScope = Literal["all", "rust", "desktop", "desktop1", "python", "visual"]
 
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 DESKTOP_DIR: Path = REPO_ROOT / "apps/desktop"
-ANDROID_V2_DIR: Path = REPO_ROOT / "apps" / "android" / "runtime"
+ANDROID_DIR: Path = REPO_ROOT / "apps" / "android"
 CARGO_MANIFEST: Path = REPO_ROOT / "engine" / "Cargo.toml"
 CARGO_REPRO_SCRIPT: Path = REPO_ROOT / "scripts" / "oss" / "cargo_reproducible.py"
 
@@ -247,7 +247,7 @@ def cmd_shell(args: argparse.Namespace) -> int:
 def cmd_android(args: argparse.Namespace) -> int:
     stack: AndroidStack = args.stack
     action: AndroidAction = args.action
-    project_dir = ANDROID_V2_DIR
+    project_dir = ANDROID_DIR
 
     if action == "install":
         adb_bin = resolve_executable("adb")

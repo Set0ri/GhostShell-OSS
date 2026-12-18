@@ -322,7 +322,7 @@ internal fun ShellPanorama(id: String, title: String, number: Int, edition: JSON
                 Row(Modifier.fillMaxWidth().height(u * 11), horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.fillMaxHeight().background(Color(0x69080614), CircleShape)
-                        .border(1.dp, Color.White.copy(.07f), CircleShape).padding(u * .9f),
+                        .padding(u * .9f),
                         horizontalArrangement = Arrangement.spacedBy(u * .5f)) {
                         listOf("Credits", "Pack", "Edition").forEachIndexed { i, name ->
                             val active = tab == i

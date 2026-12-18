@@ -16,7 +16,7 @@ on:
       - 'atelier/**'
       - 'tests/**'
       - 'tools/catalog/**'
-      - 'shared/android/prints/**'
+      - 'shared/mobile/prints/**'
       - 'scripts/oss/android-prints.cjs'
       - 'scripts/shelldex-stats.cjs'
       - 'scripts/package-desktop.py'

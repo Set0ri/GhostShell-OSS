@@ -19,7 +19,7 @@ test('card serials and art survive a registry reorder, including aliases and evo
   assert.equal(actual.index.aria.art, prints.get('toko_shimeji').art);
   assert.deepEqual(actual.community.nightlight_pastoral_hd.evolutionLevels, growth.stages.map(s => s.level));
   for (const key of ['index', 'community']) {
-    assert.deepEqual(JSON.parse(JSON.stringify(actual[key])), require('../shared/android/prints/' + key + '.json'));
+    assert.deepEqual(JSON.parse(JSON.stringify(actual[key])), require('../shared/mobile/prints/' + key + '.json'));
   }
   assert.throws(() => projectCatalog({...catalog, shells:[{slug:'unassigned_fixture'}]}, growth), /unique card number/);
 });
@@ -46,8 +46,8 @@ test('old desktop entry points delegate to the shared implementations', () => {
 
 test('all bundled shells have a mobile print and a playable idle', () => {
   const catalog = registry.read(registry.snapshot);
-  const prints = require('../shared/android/prints/index.json');
-  const community = require('../shared/android/prints/community.json');
+  const prints = require('../shared/mobile/prints/index.json');
+  const community = require('../shared/mobile/prints/community.json');
   const installed = require('../apps/desktop/agent.cjs').library();
   // A local folder can have a different ID in the public catalog (aria is toko_shimeji).
   assert.deepEqual(Object.keys(prints).sort(), catalog.included.map(row => row.slug).sort());
@@ -68,7 +68,7 @@ test('only matching release bytes can supply an offline download count', () => {
 
 test('both catalog command paths work offline from another directory without rewriting data', () => {
   const files = [registry.snapshot, path.join(path.dirname(registry.snapshot), 'panorama.json'), ...['index', 'community'].map(name =>
-    path.resolve(__dirname, '../shared/android/prints', name + '.json'))];
+    path.resolve(__dirname, '../shared/mobile/prints', name + '.json'))];
   const timestamps = () => files.map(file => fs.statSync(file, {bigint:true}).mtimeNs);
   const before = timestamps();
   for (const [script, ...args] of [
@@ -101,8 +101,8 @@ test('the engine and app roots work without checkout-specific aliases', () => {
     fs.accessSync(path.join(root, 'apps', app, entry));
   }
   assert.equal(require.resolve('../apps/desktop'), path.join(root, 'apps/desktop/main.js'));
-  fs.accessSync(path.join(root, 'apps/android/runtime/settings.gradle.kts'));
-  assert.match(source('apps/android/runtime/app/build.gradle.kts'), /rootProject.file\("\.\.\/\.\.\/\.\.\/engine"\)/);
+  fs.accessSync(path.join(root, 'apps/android/settings.gradle.kts'));
+  assert.match(source('apps/android/app/build.gradle.kts'), /repo\.resolve\("engine"\)/);
   for (const file of ['scripts/build-runtime.cjs', 'apps/ios/build-runtime.sh']) {
     assert.match(source(file), /engine\/Cargo.toml/);
   }
@@ -141,7 +141,7 @@ test('every edition uses the same verified card-back files on all clients', () =
     assert.ok(url.includes(directory), url);
     fs.accessSync(path.resolve(root, 'apps/desktop/renderer/css', url));
   }
-  for (const client of ['apps/ios/project.yml', 'shared/android/com/ghostnshell/mobile/ShellBack.kt']) {
+  for (const client of ['apps/ios/project.yml', 'apps/android/app/src/main/java/com/ghostnshell/mobile/ShellBack.kt']) {
     assert.ok(fs.readFileSync(path.join(root, client), 'utf8').includes('cards/card-backs'), client);
   }
 });

@@ -100,7 +100,7 @@ struct PrepareScenes {
     static func main() async throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
         let out = URL(fileURLWithPath: CommandLine.arguments[2])
-        let index = root.appendingPathComponent("shared/android/prints/index.json")
+        let index = root.appendingPathComponent("shared/mobile/prints/index.json")
         let prints = try JSONDecoder().decode([String: Print].self, from: Data(contentsOf: index))
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         for (id, card) in prints.sorted(by: { $0.key < $1.key }) {

@@ -282,7 +282,7 @@ def main() -> int:
         return 1
 
     default_android_dirs = [
-        REPO_ROOT / "apps" / "android" / "runtime" / "app" / "build" / "outputs" / "roborazzi",
+        REPO_ROOT / "apps" / "android" / "app" / "build" / "outputs" / "roborazzi",
     ]
     build_gallery(args.electron_dir, [*args.android_dir, *default_android_dirs], args.gallery_dir)
     return verify_existing_gallery(args.gallery_dir)
