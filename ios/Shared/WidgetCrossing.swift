@@ -7,6 +7,10 @@ import ImageIO
 struct WidgetCrossing {
     static let duration = 3.12
     static let walkTime = 1.68
+    // Home Screen updates can be coalesced to around one pose per second.
+    // Give both the ground contacts and the apex time to appear. The app
+    // preview can play the same drawings at their shorter exposure times.
+    static let timelineDuration = 7.28
     struct Drawing {
         let image: CGImage
         let start, end: TimeInterval
@@ -52,9 +56,9 @@ struct WidgetCrossing {
         let stride = detailed ? 1 : 2
         var stops: [(Date, Drawing?)] = []
         for (index, frame) in drawings.enumerated() where index.isMultiple(of: stride) {
-            stops.append((start.addingTimeInterval(frame.start), frame))
+            stops.append((start.addingTimeInterval(frame.start / Self.duration * Self.timelineDuration), frame))
         }
-        stops.append((start.addingTimeInterval(Self.duration), nil))
+        stops.append((start.addingTimeInterval(Self.timelineDuration), nil))
         return stops
     }
 

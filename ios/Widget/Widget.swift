@@ -14,6 +14,7 @@ struct Entry: TimelineEntry {
     var position: HomePosition = .one
     var wallpaper: UIImage?
     var drawing: WidgetCrossing.Drawing?
+    var displaySize: CGSize?
 }
 
 private extension WidgetFamily {
@@ -77,7 +78,7 @@ private func softenedWallpaper(_ original: UIImage, size: CGSize) -> UIImage {
                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
           let data = bitmap.data?.assumingMemoryBound(to: UInt8.self) else { return original }
     bitmap.draw(source, in: CGRect(x: 0, y: 0, width: w, height: h))
-    let falloff: [CGFloat] = [56, 41, 24, 10, 7, 5, 4, 3, 2, 1]
+    let falloff: [CGFloat] = [70, 48, 30, 10, 7, 5, 4, 3, 2, 1]
     for inset in 0..<Int(ceil(3.33 * scale)) {
         let index = min(falloff.count - 1, Int((CGFloat(inset) + 0.5) * 3 / scale))
         for x in 0..<w {
@@ -104,13 +105,13 @@ private func homeTimeline(_ family: WidgetFamily, _ displaySize: CGSize, _ previ
     if let size, !preview { HomeStore.remember(displaySize, for: size) }
     let image = size.flatMap { store.image($0) }.map { softenedWallpaper($0, size: displaySize) }
     func entry(_ date: Date, _ state: HomeCompanion, _ drawing: WidgetCrossing.Drawing? = nil) -> Entry {
-        Entry(date: date, companion: state, position: position, wallpaper: image, drawing: drawing)
+        Entry(date: date, companion: state, position: position, wallpaper: image, drawing: drawing, displaySize: displaySize)
     }
     guard size != nil, !preview, !current.sleeping else {
         return Timeline(entries: [entry(now, current)], policy: .never)
     }
     if !current.canRoam {
-        if current.tools, let start = store.playStart, now.timeIntervalSince(start) < WidgetCrossing.duration,
+        if current.tools, let start = store.playStart, now.timeIntervalSince(start) < WidgetCrossing.timelineDuration,
            let run = WidgetCrossing.load(current.id) {
             let stops = run.stops(starting: start, detailed: true)
             let visible = stops.lastIndex(where: { $0.0 <= now }) ?? 0
@@ -156,7 +157,7 @@ private struct HomeTile: View {
     @ViewBuilder private var content: some View {
         let shell = entry.companion
         if let size = family.homeSize {
-            HomeSurface(shell: shell, size: size, position: entry.position, drawing: entry.drawing)
+            HomeSurface(shell: shell, size: size, position: entry.position, drawing: entry.drawing, displaySize: entry.displaySize)
         } else if family == .accessoryCircular {
             Portrait(id: shell.id, resting: shell.sleeping)
                 .accessibilityLabel("Chat with " + shell.name)

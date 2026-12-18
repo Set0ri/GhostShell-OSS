@@ -93,8 +93,15 @@ struct TestWidgetPlacement {
             let stops = crossing.stops(starting: now, detailed: detail)
             precondition(stops.count == (detail ? 25 : 13))
             precondition(stops[0].0 == now && stops[0].1!.lift == 0)
-            precondition(stops.last!.1 == nil && stops.last!.0 == now.addingTimeInterval(WidgetCrossing.duration))
+            precondition(stops.last!.1 == nil && stops.last!.0 == now.addingTimeInterval(WidgetCrossing.timelineDuration))
             precondition(stops.contains { ($0.1?.lift ?? 0) > 0.95 })
+            // A host that samples this timeline once per second must still
+            // show distinct steps, the jump and a resting endpoint.
+            let sampled = (0...8).map { offset in
+                stops.last { $0.0 <= now.addingTimeInterval(Double(offset)) }!.1
+            }
+            precondition(sampled.compactMap { $0 }.filter { $0.lift == 0 }.count >= 3)
+            precondition(sampled.contains { ($0?.lift ?? 0) > 0.80 } && sampled.last! == nil)
             for (a, b) in zip(stops, stops.dropFirst()) {
                 precondition(a.0 < b.0 && a.1!.progress < (b.1?.progress ?? 1))
             }

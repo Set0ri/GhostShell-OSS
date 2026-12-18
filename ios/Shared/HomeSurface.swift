@@ -61,6 +61,7 @@ struct HomeSurface: View {
     let size: HomeSize
     let position: HomePosition
     var drawing: WidgetCrossing.Drawing?
+    var displaySize: CGSize?
     var preview: ((String) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -125,8 +126,8 @@ struct HomeSurface: View {
                 }
             }
         }
-            .position(point)
-            .animation(reduced || dimmed ? nil : .linear(duration: 0.12), value: point)
+            .offset(x: point.x - bounds.width / 2, y: point.y - bounds.height / 2)
+            .animation(reduced || dimmed ? nil : .linear(duration: preview == nil ? 0.52 : 0.12), value: point)
             .animation(reduced || dimmed ? nil : .easeInOut(duration: 0.23), value: shell.tools)
             .frame(width: bounds.width, height: bounds.height)
     }
@@ -177,24 +178,30 @@ struct HomeSurface: View {
                alignment: wide ? .trailing : .bottom)
     }
 
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                scene(proxy.size)
-                if #available(iOS 17, *), shell.tools {
-                    tray.transition(.opacity)
-                    if size == .large && preview == nil {
-                        HStack(spacing: 7) {
-                            Button(intent: DeployShell(position)) { icon("Deploy", .mint) }
-                                .accessibilityLabel("Deploy to Lock Screen")
-                            Button(intent: RecallShells()) { icon("Recall", .pink) }
-                                .accessibilityLabel("Recall Live Activity")
-                        }.padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    }
+    private func surface(_ bounds: CGSize) -> some View {
+        ZStack {
+            scene(bounds)
+            if #available(iOS 17, *), shell.tools {
+                tray.transition(.opacity)
+                if size == .large && preview == nil {
+                    HStack(spacing: 7) {
+                        Button(intent: DeployShell(position)) { icon("Deploy", .mint) }
+                            .accessibilityLabel("Deploy to Lock Screen")
+                        Button(intent: RecallShells()) { icon("Recall", .pink) }
+                            .accessibilityLabel("Recall Live Activity")
+                    }.padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
             }
-            .buttonStyle(.plain)
         }
+        .buttonStyle(.plain)
         .clipped()
+    }
+
+    var body: some View {
+        if let displaySize, displaySize.width > 0, displaySize.height > 0 {
+            surface(displaySize)
+        } else {
+            GeometryReader { proxy in surface(proxy.size) }
+        }
     }
 }

@@ -325,15 +325,15 @@ final class Tour: XCTestCase {
             } while Date().timeIntervalSince(start) < 365
         } else { pause(65) }
         print("Untouched Home Screen ends", crossed, Date().timeIntervalSince(start))
-        pause(2.4)
+        pause(8.4)
         let point = try XCTUnwrap(shellPoint())
         home.coordinate(withNormalizedOffset: CGVector(dx: point.x / screen.width, dy: point.y / screen.height)).tap()
         let play = home.buttons["Play"].firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         play.tap()
-        pause(5.4)
+        pause(9.2)
         play.tap()
-        pause(5.4)
+        pause(9.2)
         home.buttons["Close tools"].firstMatch.tap()
         pause(4)
         XCTAssertFalse(home.buttons["Play"].firstMatch.exists)
