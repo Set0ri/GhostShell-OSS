@@ -235,7 +235,7 @@ struct FloatingStage: View {
             automatic[id] = action
             if action == "walk" || action == "run" || action == "jump" {
                 let edge = anchors[id].flatMap { ledges[$0] }
-                let target = GSPoint(x: edge?.midX ?? 0, y: edge?.minY ?? -1)
+                let target = GSPoint(x: Double(edge?.midX ?? 0), y: Double(edge?.minY ?? -1))
                 let path = ghostshell_travel(GSPoint(x: point.x, y: point.y), size.width, size.height,
                     side, target, action == "jump" ? 2 : action == "run" ? 1 : 0, now, Bool.random())
                 facesLeft[id] = path.toX < point.x
