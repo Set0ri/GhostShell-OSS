@@ -17,7 +17,11 @@ function readCatalog(root) {
     const shells = data.shells || data.modules;
     if (!Array.isArray(shells) || new Set(shells.map(s => s.slug)).size !== shells.length)
       throw new Error('Invalid Shelldex catalog');
-    return {...data, modules: shells, shells};
+    // Keep the two historical release mirrors byte-identical to their source.
+    // The compatibility harness resolves them through the renamed repository.
+    const renamed = url => url?.replace('/Set0ri/GhostShell-shell-packs/', '/Set0ri/Shelldex/');
+    const entries = shells.map(s => s.downloadUrl ? {...s, downloadUrl:renamed(s.downloadUrl)} : s);
+    return {...data, modules:entries, shells:entries};
   }
   return {modules: [], shells: []};
 }

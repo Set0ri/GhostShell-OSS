@@ -7,7 +7,8 @@ const { pipeline } = require('node:stream/promises');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 
-const repo = 'Set0ri/GhostShell-shell-packs';
+const repo = 'Set0ri/Shelldex';
+const previousRepo = 'Set0ri/GhostShell-shell-packs';
 const repository = 'https://github.com/' + repo;
 const raw = 'https://raw.githubusercontent.com/' + repo + '/';
 const source = raw + 'main/registry.json';
@@ -17,7 +18,7 @@ const snapshot = path.join(__dirname, '../shared/shelldex/registry.json');
 // The public catalog is data. Never forward a contributor's paths, HTML,
 // installation flags, scripts or capability claims to a renderer.
 function validate(registry) {
-  if (registry?.version !== 1 || registry.repository !== repository ||
+  if (registry?.version !== 1 || ![repository, 'https://github.com/' + previousRepo].includes(registry.repository) ||
       !Array.isArray(registry.shells) || !registry.shells.length ||
       registry.count !== registry.shells.length || registry.count > 5000) {
     throw Error('Invalid ShellDex registry.');
@@ -33,14 +34,17 @@ function validate(registry) {
         zipFile !== 'zips/' + slug + '.zip' || typeof downloadUrl !== 'string') {
       throw Error('Invalid or duplicate ShellDex pack.');
     }
-    const tag = downloadUrl.split('/').at(-2);
-    const ref = downloadUrl.split('/').at(-3);
+    // Old signed archive references still resolve at the canonical repository.
+    // Validate the complete normalized URL against the same allowlist.
+    const canonical = downloadUrl.replace('/' + previousRepo + '/', '/' + repo + '/');
+    const tag = canonical.split('/').at(-2);
+    const ref = canonical.split('/').at(-3);
     const release = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(tag) &&
-      downloadUrl === repository + '/releases/download/' + tag + '/' + slug + '.zip';
-    const tracked = /^(main|[0-9a-f]{40})$/.test(ref) && downloadUrl === raw + ref + '/' + zipFile;
+      canonical === repository + '/releases/download/' + tag + '/' + slug + '.zip';
+    const tracked = /^(main|[0-9a-f]{40})$/.test(ref) && canonical === raw + ref + '/' + zipFile;
     if (!release && !tracked) throw Error('Unexpected ShellDex download location.');
     seen.add(slug);
-    const row = {slug, id, zipFile, downloadUrl, sizeBytes, sha256};
+    const row = {slug, id, zipFile, downloadUrl:canonical, sizeBytes, sha256};
     // A publisher can add a portrait without changing the app. Never accept
     // an arbitrary image URL or a path from the remote registry.
     if (entry.previewRef != null) {

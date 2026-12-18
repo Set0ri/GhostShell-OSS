@@ -116,3 +116,13 @@ test('upgrading a portable library keeps downloaded and authored paths separate'
   data.registerModularShellCatalog([{...module, packSource:'installed'}]);
   assert.equal(data.getShellAssetBasePath(slug), packBase + '/installed/' + slug);
 });
+
+test('renamed ShellDex reads old caches and canonicalizes only the trusted source', () => {
+  assert.equal(source, 'https://raw.githubusercontent.com/Set0ri/Shelldex/main/registry.json');
+  const old = url => url.replace('Set0ri/Shelldex','Set0ri/GhostShell-shell-packs');
+  const oldCatalog = {...catalog, repository:old(catalog.repository),
+    shells:catalog.shells.map(row => ({...row,downloadUrl:old(row.downloadUrl)}))};
+  assert.deepEqual(validate(oldCatalog), catalog);
+  assert.throws(() => validate({...oldCatalog, repository:oldCatalog.repository + '/other'}));
+  assert.throws(() => validate(registry({...entry,downloadUrl:old(entry.downloadUrl).replace('Set0ri/','Another/')})));
+});

@@ -14,7 +14,7 @@ internal class ShellDexCatalog(private val packs: List<Pack>) {
     }
 
     companion object {
-        const val REPOSITORY = "https://github.com/Set0ri/GhostShell-shell-packs"
+        const val REPOSITORY = "https://github.com/Set0ri/Shelldex"
         fun load(context: Context) = runCatching {
             context.assets.open("shelldex/registry.json").bufferedReader().use { parse(it.readText()) }
         }.getOrElse { ShellDexCatalog(emptyList()) }
