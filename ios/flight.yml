@@ -1,0 +1,39 @@
+name: GhostShellFlight
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 1
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  GhostShellFlight:
+    type: application
+    platform: iOS
+    sources:
+      - AlphaPreview/Flight.swift
+      - GhostShell/CompanionPlayback.swift
+      - GhostShell/Brand.xcassets
+      - path: Transparent/ghostshell-alpha.mov
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.flight
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      path: AlphaPreview/Info.plist
+      properties:
+        CFBundleDisplayName: GhostShell Flight
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+schemes:
+  GhostShellFlight:
+    build:
+      targets:
+        GhostShellFlight: all

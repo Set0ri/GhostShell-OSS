@@ -86,7 +86,9 @@ struct TestWidgetPlacement {
         precondition(state.entry(after: 13) == state)
         let bundle = URL(fileURLWithPath: "assets/characters/ghostshell")
         let crossing = WidgetCrossing(walk: bundle.appendingPathComponent("walk.gif"), jump: bundle.appendingPathComponent("jump.gif"))!
-        precondition(crossing.drawings.count == 24)
+        let preview = WidgetCrossing(walk: bundle.appendingPathComponent("walk.gif"), jump: bundle.appendingPathComponent("jump.gif"), preview: true)!
+        precondition(preview.drawings.count == 48 && preview.drawings.last!.end == crossing.drawings.last!.end)
+        precondition(crossing.drawings.count == 24 && WidgetCrossing.timelineDuration < 5)
         precondition(crossing.drawings.prefix(12).allSatisfy { $0.lift == 0 })
         precondition(crossing.drawings[17].lift > 0.98)
         for detail in [true, false] {

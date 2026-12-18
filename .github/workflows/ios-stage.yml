@@ -16,19 +16,45 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build companion, widget and tests
+      - name: Build unsigned iPhone preview
         run: |
+          set -eu
           xcodebuild -version
           command -v xcodegen || brew install xcodegen
+          mkdir -p takes "$RUNNER_TEMP/Payload"
+          xcodegen generate --spec ios/flight.yml
+          xcodebuild -quiet build -project ios/GhostShellFlight.xcodeproj -scheme GhostShellFlight -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Flight" CODE_SIGNING_ALLOWED=NO ARCHS=arm64
+          app="$RUNNER_TEMP/Flight/Build/Products/Release-iphoneos/GhostShellFlight.app"
+          cmp ios/Transparent/ghostshell-alpha.mov "$app/ghostshell-alpha.mov"
+          xcrun vtool -show-build "$app/GhostShellFlight" | grep -iE 'platform[[:space:]]+ios[[:space:]]*$'
+          ditto "$app" "$RUNNER_TEMP/Payload/GhostShellFlight.app"
+          ditto -c -k --keepParent "$RUNNER_TEMP/Payload" takes/GhostShellFlight-unsigned.ipa
+          (cd ios && zip -qr ../takes/FlightProject.zip GhostShellFlight.xcodeproj AlphaPreview GhostShell/CompanionPlayback.swift GhostShell/Brand.xcassets Transparent/ghostshell-alpha.mov flight.yml -x '*/xcuserdata/*')
+          git rev-parse HEAD > takes/host.txt
+      - name: Compile the player in both apps and check widget timing
+        run: |
+          xcodebuild -quiet build -project ios/GhostShellFlight.xcodeproj -scheme GhostShellFlight -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/FlightSim" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
           xcodegen generate --spec ios/project.yml
           xcodebuild -quiet build-for-testing -project ios/GhostShell.xcodeproj -scheme GhostShell -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Tour" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) GHOSTSHELL_WIDGET_TOUR'
+          swiftc ios/Shared/{WidgetPlacement,WidgetCrossing}.swift ios/GhostShell/WallpaperMatch.swift ios/Tools/TestWidgetPlacement.swift -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check"
       - name: Start iOS 27.2
         timeout-minutes: 14
         run: python3 ios/Recording/film.py boot
-      - name: Match wallpaper on the Home Screen on iPhone 18 Pro
-        timeout-minutes: 19
-        run: python3 ios/Recording/film.py --wallpaper
-      - name: Encrypt recording
+      - name: Run the transparent player on iPhone 18 Pro
+        timeout-minutes: 8
+        run: |
+          xcrun simctl install "$IPHONE" "$RUNNER_TEMP/FlightSim/Build/Products/Debug-iphonesimulator/GhostShellFlight.app"
+          xcrun simctl launch "$IPHONE" com.ghostshell.oss.flight
+          sleep 8
+          xcrun simctl io "$IPHONE" screenshot takes/flight.png
+          xcrun simctl io "$IPHONE" recordVideo --codec=h264 --force takes/tour.mp4 &
+          capture=$!
+          sleep 16
+          kill -INT "$capture"
+          wait "$capture"
+          test -s takes/tour.mp4
+      - name: Encrypt preview and recording
         if: always() && !cancelled()
         run: test -d takes && tar -cf - takes | openssl smime -encrypt -binary -aes256 -outform DER -out tour.p7m ios/Recording/recipient.pem
       - uses: actions/upload-artifact@v4

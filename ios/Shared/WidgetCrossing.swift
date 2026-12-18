@@ -10,7 +10,7 @@ struct WidgetCrossing {
     // Home Screen updates can be coalesced to around one pose per second.
     // Give both the ground contacts and the apex time to appear. The app
     // preview can play the same drawings at their shorter exposure times.
-    static let timelineDuration = 7.28
+    static let timelineDuration = 4.85
     struct Drawing {
         let image: CGImage
         let start, end: TimeInterval
@@ -19,7 +19,7 @@ struct WidgetCrossing {
     }
     let drawings: [Drawing]
 
-    init?(walk: URL, jump: URL) {
+    init?(walk: URL, jump: URL, preview: Bool = false) {
         var result: [Drawing] = []
         let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                        kCGImageSourceThumbnailMaxPixelSize: 192] as [CFString: Any] as CFDictionary
@@ -36,7 +36,7 @@ struct WidgetCrossing {
                 ends.append((ends.last ?? 0) + max(0.01, delay ?? 0.1))
             }
             // Bound the decoded payload for WidgetKit's snapshots.
-            let samples = min(12, count)
+            let samples = min(preview ? 24 : 12, count)
             for sample in 0..<samples {
                 let phase = (Double(sample) + 0.5) / Double(samples)
                 let time = phase * (ends.last ?? 0)
@@ -71,14 +71,15 @@ struct WidgetCrossing {
         cache.countLimit = 2
         return cache
     }()
-    static func load(_ id: String) -> WidgetCrossing? {
-        if let cached = cache.object(forKey: id as NSString) { return cached.crossing }
+    static func load(_ id: String, preview: Bool = false) -> WidgetCrossing? {
+        let key = (preview ? "preview." + id : id) as NSString
+        if let cached = cache.object(forKey: key) { return cached.crossing }
         func clip(_ action: String) -> URL? {
             Bundle.main.url(forResource: action, withExtension: "gif", subdirectory: "characters/" + id)
         }
         guard let walk = clip("walk"), let jump = clip("jump") ?? clip("cheer"),
-              let action = WidgetCrossing(walk: walk, jump: jump) else { return nil }
-        cache.setObject(Cached(action), forKey: id as NSString)
+              let action = WidgetCrossing(walk: walk, jump: jump, preview: preview) else { return nil }
+        cache.setObject(Cached(action), forKey: key)
         return action
     }
 }

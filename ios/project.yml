@@ -16,6 +16,8 @@ targets:
     sources:
       - GhostShell
       - Shared
+      - path: Transparent/ghostshell-alpha.mov
+        buildPhase: resources
       - path: ../assets/characters
         type: folder
         buildPhase: resources

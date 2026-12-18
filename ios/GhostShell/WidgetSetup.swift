@@ -176,7 +176,7 @@ struct WidgetSetup: View {
         }
         .task(id: replay) {
             previewDrawing = nil
-            guard replay > 0, !reduced, let run = WidgetCrossing.load(companion.id) else { return }
+            guard replay > 0, !reduced, let run = WidgetCrossing.load(companion.id, preview: true) else { return }
             for drawing in run.drawings {
                 guard !Task.isCancelled else { return }
                 previewDrawing = drawing
