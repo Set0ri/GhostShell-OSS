@@ -26,7 +26,6 @@ export class StageComponent {
     this.currentState = 'resting';
     this.scale = options.scale !== undefined ? options.scale : 0.58;
     this.isDeployedSolo = Boolean(options.isDeployedSolo);
-    this.onRecall = options.onRecall || null;
     this.onSelectShell = options.onSelectShell || (() => {});
     this.onStateChange = options.onStateChange || (() => {});
 
@@ -200,7 +199,6 @@ export class StageComponent {
             alt="${curShell.name}"
             aria-hidden="${this.isDeployedSolo ? 'true' : 'false'}"
           />
-          <button type="button" class="shell-deploy stage-departed-pill" id="stageDepartedPill" title="Recall from desktop">${globalThis.HudIcons.renderDeployLabel(true)}</button>
         </div>
 
         <div class="chevron-circle-btn" id="btnStageNext" title="Next companion">${icon('chevronRight', 18)}</div>
@@ -241,18 +239,7 @@ export class StageComponent {
     });
 
     this.container.querySelector('#stageMascot')?.addEventListener('click', () => {
-      if (this.isDeployedSolo && typeof this.onRecall === 'function') {
-        this.onRecall(this.getCurrentShell());
-        return;
-      }
-      this.triggerJump();
-    });
-
-    this.container.querySelector('#stageDepartedPill')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (typeof this.onRecall === 'function') {
-        this.onRecall(this.getCurrentShell());
-      }
+      if (!this.isDeployedSolo) this.triggerJump();
     });
 
     const pill = this.container.querySelector('#stageStatePill');

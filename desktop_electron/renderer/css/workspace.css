@@ -294,20 +294,24 @@
 #stageStatePill:hover, #btnStageCharCard:hover, #stageSingleView .chevron-circle-btn:hover,
 #stageStatePill[aria-expanded="true"] { background: var(--bg-pill-hover) !important; }
 
+/* The picker shares its surface with the card. Anchor it to the tray's
+   right edge so long action names never push it over the character. */
 #stageCustomDropdown {
-  --focus-ink: var(--accent);
-  left: auto;
-  right: 0;
-  top: calc(100% + 8px);
-  transform: none;
-  width: min(264px, 50cqw - 76px);
-  max-height: min(290px, 45vh);
-  background: var(--menu-paper);
-  overflow-wrap: anywhere;
+  --step: 31px;
+  --row: 27px;
+  --picker-surface: var(--menu-paper);
+  --picker-ink: var(--stage-accent);
+  --picker-muted: var(--menu-muted);
+  --picker-highlight: var(--bg-pill-hover);
+  inset: calc(100% + 6px) 0 auto auto;
+  width: min(196px, 50cqw - 76px);
+  max-width: calc(100vw - 32px);
+  font-size: 12.5px;
+  color: var(--text-primary);
+  transform-origin: top right;
 }
+#stageStatePill[aria-expanded="true"] .state-pill-arrow { transform: rotate(180deg); }
 
-#stageCustomDropdown .dropdown-opt-item { text-align: left; flex: none; }
-#stageCustomDropdown .dropdown-opt-item:not(:hover, :focus-visible, .active) { background: transparent; }
 #stageSingleView .stage-middle-row {
   position: absolute;
   inset: 0;
@@ -512,15 +516,8 @@ img.is-performing { visibility: hidden; }
   border-radius: 24px;
 }
 
-#stageMascot .stage-departed-pill {
-  top: 70%;
-  height: 34px;
-  color: var(--text-primary);
-  background: var(--bg-paper-floating);
-}
-
-#stageMascot.is-deployed-departed .stage-interact,
-#stageMascot:not(.is-deployed-departed) .stage-departed-pill { display: none; }
+#stageMascot.is-deployed-departed { cursor: default; }
+#stageMascot.is-deployed-departed .stage-interact { display: none; }
 
 .swarm-stage-hover-tools, .swarm-stage-badge { opacity: 1; transform: none; pointer-events: auto; }
 
@@ -853,7 +850,7 @@ img.is-performing { visibility: hidden; }
     scroll-behavior: auto !important;
   }
 
-  #windowFrame :is(.ambient-orb, .card-avatar-circle, .pedestal-disc, .stage-custom-dropdown),
+  #windowFrame :is(.ambient-orb, .card-avatar-circle, .pedestal-disc),
   #windowFrame :is(.card-avatar-circle, .pedestal-disc)::before,
   #windowFrame :is(.card-avatar-circle, .pedestal-disc)::after,
   #shelldexContainer *:not([class*="sprite-strip-"]) { animation: none !important; }

@@ -241,46 +241,76 @@
 .pack-levels li:nth-child(2) span { background: color-mix(in srgb, var(--pack-tint) 25%, var(--pack-paper)); }
 .pack-levels img { width: 11cqw; height: 11cqw; object-fit: contain; }
 .pack-levels svg { width: 4.6cqw; height: 4.6cqw; }
-.pack-meta .pack-action-name {
-  min-width: 0;
-  max-width: 100%;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
 .pack-actions:not([hidden]) {
+  --step: clamp(26px, 7.5cqw, 32px);
   position: absolute;
+  z-index: 4;
   inset: 84cqw auto auto 50%;
   translate: -50% 0;
+  width: max-content;
   display: flex;
   align-items: center;
-  gap: 1.8cqw;
-  color: white;
-  background: #060e1899;
-  box-shadow: inset 0 0 0 1px #fff2;
-  backdrop-filter: blur(14px);
-  border-radius: 30cqw;
-  font-size: 3.1cqw;
+  color: #fff;
+  background: #090d17a8;
+  backdrop-filter: blur(16px);
+  border-radius: 99px;
+  font-size: clamp(12px, 3cqw, 13px);
   font-weight: 500;
   cursor: default;
 }
-.pack-actions button {
-  flex: none;
+.pack-actions > button {
   display: grid;
   place-items: center;
   padding: 0;
-  width: 9.6cqw;
-  height: 9.6cqw;
+  width: var(--step);
+  height: var(--step);
   background: transparent;
   border: none;
   color: inherit;
   cursor: pointer;
   border-radius: 50%;
 }
-.pack-actions button:hover { background: #ffffff20; }
-.pack-actions button svg { width: 4.4cqw; height: 4.4cqw; }
-.pack-actions .pack-action-name { min-width: 10cqw; max-width: 48cqw; }
+.pack-actions > button svg { width: 15px; height: 15px; opacity: .72; }
+.pack-actions > button:hover { background: #ffffff12; }
+.pack-actions > button:hover svg { opacity: 1; }
+.pack-actions [data-choose-action] {
+  display: flex;
+  width: auto;
+  gap: 5px;
+  padding-inline: 6px;
+  border-radius: 99px;
+  font: inherit;
+}
+.pack-actions [data-choose-action] svg { width: 12px; height: 12px; }
+.pack-action-name {
+  max-width: 48cqw;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
 .pack-action-name[aria-busy] { opacity: .65; }
+
+/* Expand the stepper in place. The search row and list share one surface. */
+.pack-meta .pack-actions:has(.pack-action-menu:not([hidden])) {
+  background: transparent;
+  backdrop-filter: none;
+}
+.pack-actions:has(.pack-action-menu:not([hidden])) > button { visibility: hidden; }
+.pack-meta:not(.is-growing,.has-milestones):has(.pack-action-menu:not([hidden])) .pack-identity {
+  visibility: hidden;
+}
+.pack-actions .pack-action-menu {
+  --picker-surface: color-mix(in srgb, var(--pack-paper) 92%, transparent);
+  --picker-ink: var(--pack-ink);
+  --picker-muted: #ffffffa6;
+  --picker-highlight: #ffffff10;
+  inset: 0 auto auto 50%;
+  translate: -50% 0;
+  width: min(86cqw, clamp(174px, 47cqw, 198px));
+  color: #f4f3fb;
+  transform-origin: top center;
+}
+
 /* The footer stays anchored as the panorama opens. Let the print's own
    colors show through the dark glass below the painted horizon. */
 .pack-info { position: absolute; inset: auto 6cqw 4cqw; cursor: default; }
@@ -553,3 +583,34 @@
   .dex-local-card .pack-card-controls nav button, #dexDetails .pack-card-controls nav button { width: 32px; }
   #dexDetails .dex-detail-actions > button, .dex-local-card .pack-install .card-deploy-btn { padding: 0 7px; }
 }
+
+.pack-opening {
+  position: fixed;
+  margin: auto;
+  padding: 0;
+  width: min(1120px, 92vw, 148vh);
+  border: 0;
+  border-radius: 18px;
+  background: #081411;
+  color: white;
+  box-shadow: 0 20px 90px #0006;
+  overflow: hidden;
+}
+.pack-opening::backdrop { background: #050812cd; }
+.pack-opening video { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.pack-opening p { margin: 40px 60px; text-align: center; }
+.pack-opening button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: #06111abf;
+  cursor: pointer;
+}
+.pack-opening button:hover { background: #06111a; }

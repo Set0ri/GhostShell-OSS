@@ -722,14 +722,6 @@ export async function renderWardrobeStoreView(container, cleanupRef, ctx = {}) {
       currentShellId: activePrimaryId,
       scale: cascadeData?.cascade?.primary_size_scale || 0.58,
       isDeployedSolo: activeCompanions.length === 1 && activeCompanions[0]?.shell_id === activePrimaryId,
-      onRecall: async (s) => {
-        const dep = activeCompanions.find((c) => c.shell_id === s.id);
-        if (dep) {
-          await callRpc('engine.despawn_companion', { companion_id: dep.id });
-          showToast(`${s.name} recalled`);
-          await rerender();
-        }
-      },
       onSelectShell: (s) => {
         viewState.selectedShellForRecipe = s.id;
         viewState.spotlightShellId = s.id;
