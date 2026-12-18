@@ -10,6 +10,7 @@ const motion = require('../target/kinematics.js');
 
 const host = new CompanionRuntime();
 assert.equal(host.call('runtime.info').runtime, 'rust');
+assert.throws(() => host.call('runtime.plan', { clips: ['🐚'.repeat(17000)] }), /Oversized/);
 const offline = params => host.call('runtime.provider.offline', params);
 const scene = { kind: 'vision', shellId: 'draco_24fps', zen: true, title: 'Editor' };
 assert.equal(offline(scene).decision.companion_action, 'spellbook_study');
@@ -26,9 +27,10 @@ try {
   const open = () => host.call('runtime.profile.open', { path: file, defaults: { name: 'Default' } });
   const save = patch => host.call('runtime.profile.patch', patch);
   assert.equal(open().name, 'Default');
-  save({ name: 'Saved', extension: { custom: true } });
+  const saved = { name: 'Saved', extension: { custom: true, notes: 'a'.repeat(70000) } };
+  save(saved);
   host.close();
-  assert.deepEqual(open(), { name: 'Saved', extension: { custom: true } });
+  assert.deepEqual(open(), saved);
   fs.writeFileSync(file, 'interrupted');
   assert.throws(() => save({ name: 'Stale' }));
   host.close();
