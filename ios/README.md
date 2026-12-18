@@ -53,8 +53,21 @@ Each silent video uses the shell’s existing walk and jump drawings against its
 
 With Live Activities enabled on iOS 16.2 or later, deploying requests a Lock Screen activity and a Dynamic Island session on supported iPhones. Long-press the Island for controls. On iOS 17 or later, Snooze, Wake and Recall use App Intents. Tap Chat to open the conversation. To keep a shortcut after the session ends, customize your Lock Screen and add GhostShell as a circular or rectangular widget. Tap to open Chat for its companion.
 
+## Transparent Picture in Picture test
+
+Choose GhostShell and open its scene. **Try transparent video** switches from the artwork to a silent HEVC movie with alpha. Press **Picture in Picture** and go Home. Wait for the controls to fade, then open Settings. Inspect the space around the shell for an opaque fill, border or shadow. The movie itself has an alpha track. AVKit controls the floating window and may composite the video onto an opaque surface. The shell moves within the video frame.
+
+The standalone **GhostShell Flight** app uses the same player and media, with no widget extension or App Group. To build it from source, run `xcodegen generate --spec ios/flight.yml`, open `ios/GhostShellFlight.xcodeproj` and select an Apple signing team and your iPhone. Toggle the moon to check the background behind the video before entering Picture in Picture.
+
+To reproduce the 60 fps transport from the existing whole drawings, use a Mac with HEVC alpha encoding support and a fresh output path. The original GIF delays determine when each drawing changes.
+
+```sh
+swiftc -parse-as-library ios/Tools/PrepareAlpha.swift -o /tmp/prepare-ghostshell-alpha
+/tmp/prepare-ghostshell-alpha assets/characters/ghostshell /tmp/ghostshell-alpha.mov
+```
+
 ## Recording
 
 For a device check, start the video, go Home and open Settings. Watch for a complete walk in each direction. Test pause, play, moving the window, resizing and returning to the app. Repeat with Snooze, Wake and Recall from the expanded Island. A skipped Picture in Picture test only validates inline playback on that destination.
 
-The preview workflow selects the iPhone 18 Pro with iOS 27.2. It runs the app through XCTest, records the simulator display and uploads only a short-lived encrypted archive. To capture your own session locally, use Simulator’s Record Screen command. A Simulator capture cannot verify physical device performance, the on-device model, or every device-specific authorization prompt.
+The preview workflow selects the iPhone 18 Pro with iOS 27.2. The Flight workflow builds an unsigned device app and records simulator playback. Its short-lived encrypted archive includes the Xcode project and the device build. To capture your own session locally, use Simulator’s Record Screen command. A Simulator capture cannot verify physical device performance, the on-device model, or every device-specific authorization prompt.

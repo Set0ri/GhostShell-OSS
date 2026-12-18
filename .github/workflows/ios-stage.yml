@@ -48,12 +48,36 @@ jobs:
           xcrun simctl launch "$IPHONE" com.ghostshell.oss.flight
           sleep 8
           xcrun simctl io "$IPHONE" screenshot takes/flight.png
-          xcrun simctl io "$IPHONE" recordVideo --codec=h264 --force takes/tour.mp4 &
-          capture=$!
-          sleep 16
-          kill -INT "$capture"
-          wait "$capture"
-          test -s takes/tour.mp4
+          python3 - <<'PYTHON'
+          import os, pathlib, signal, subprocess, time
+          # simctl can take longer than the desired clip just to initialize.
+          # Start the timer only once video data is being written. Isolate
+          # the writer so bash background job signal handling can't mask INT.
+          movie = pathlib.Path(os.environ['RUNNER_TEMP']) / 'flight.mp4'
+          process = subprocess.Popen(['xcrun', 'simctl', 'io', os.environ['IPHONE'],
+              'recordVideo', '--codec=h264', '--force', str(movie)],
+              stdin=subprocess.DEVNULL, start_new_session=True)
+          try:
+              deadline = time.monotonic() + 100
+              while process.poll() is None and time.monotonic() < deadline:
+                  if movie.exists() and movie.stat().st_size > 0:
+                      break
+                  time.sleep(1)
+              else:
+                  raise RuntimeError("Video writer did not start")
+              time.sleep(14)
+          finally:
+              if process.poll() is None:
+                  process.send_signal(signal.SIGINT)
+              try:
+                  process.wait(timeout=60)
+              except subprocess.TimeoutExpired:
+                  process.terminate()
+                  raise
+          if process.returncode or not 50000 < movie.stat().st_size < 160000000:
+              raise RuntimeError("Invalid preview recording")
+          movie.replace('takes/tour.mp4')
+          PYTHON
       - name: Encrypt preview and recording
         if: always() && !cancelled()
         run: test -d takes && tar -cf - takes | openssl smime -encrypt -binary -aes256 -outform DER -out tour.p7m ios/Recording/recipient.pem
