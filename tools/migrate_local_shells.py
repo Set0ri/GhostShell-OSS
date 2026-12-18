@@ -331,13 +331,13 @@ def build_pack_repo_and_previews(
             "zipFile": f"zips/{clean_slug}.zip",
             "sha256": sha256_hex,
             "sizeBytes": size_bytes,
-            "downloadUrl": f"https://raw.githubusercontent.com/Set0ri/GhostShell-shell-packs/main/zips/{clean_slug}.zip",
+            "downloadUrl": f"https://raw.githubusercontent.com/Set0ri/Shelldex/main/zips/{clean_slug}.zip",
         })
 
     registry_doc = {
         "version": 1,
         "count": len(registry_entries),
-        "repository": "https://github.com/Set0ri/GhostShell-shell-packs",
+        "repository": "https://github.com/Set0ri/Shelldex",
         "shells": registry_entries,
     }
     if pack_repo_dir and not dry_run:

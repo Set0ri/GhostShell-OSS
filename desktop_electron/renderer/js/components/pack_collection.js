@@ -55,7 +55,7 @@ async function openPackCollection(app, opener = document.activeElement) {
         </div>
       </div>
     </div>
-    <footer><span role="status">Opening ShellDex…</span><span title="Set0ri / GhostShell-shell-packs">ShellDex · Community shells</span></footer>`;
+    <footer><span role="status">Opening ShellDex…</span><span title="Set0ri / Shelldex">ShellDex · Community shells</span></footer>`;
   const find = sel => dialog.querySelector(sel);
   const grid = find('#packGrid');
   const results = find('#packResults');
@@ -107,7 +107,7 @@ async function openPackCollection(app, opener = document.activeElement) {
     const legacy = pack.localPreview ? '../../assets/store_previews/' :
       raw + 'GhostShell-OSS/6e49f770d22c21f901739352cdc21de124e72af1/assets/store_previews/';
     const remote = /^[a-f0-9]{40}$/.test(pack.previewRef)
-      ? raw + 'GhostShell-shell-packs/' + pack.previewRef + '/previews/' + pack.slug + '.png'
+      ? raw + 'Shelldex/' + pack.previewRef + '/previews/' + pack.slug + '.png'
       : legacy + pack.slug + '/preview.png';
     const local = ready(pack) && WardrobeDataModule.getShellAssetBasePath?.(pack.slug);
     const src = local ? local + (pack.installedPreview ? '/preview.png' : '/idle.gif') : remote;

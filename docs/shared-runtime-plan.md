@@ -22,7 +22,7 @@ Rust is the strongest starting point for the shared backend. [HostRuntime](../v2
 - **Core** owns stable shell and form IDs, actual clip capabilities, action plans, interrupts, encounters, physics, cooldowns, AI cadence, budgets, conversation state and versioned saves. Split platform-free logic out of the FFI crate as it moves. Keep one implementation of each rule.
 - **Clients** supply monotonic time, input, available surfaces, accessibility settings and explicitly granted perception. They render the returned position, pose, clip, facing and phase. A capability can be absent. iOS supplies in-app ledges only. Android projection and desktop Live Share stay session scoped.
 - **Effects** such as speaking, calling a model or nudging a window go through a single host executor. The host checks consent and current conditions again. Preserve speech and motion controls, focus, quiet mode, user grab priority, foreground-window exclusions and undo. Never persist a grant, send raw frames in traces or allow model text to invoke an OS command. Keep secrets in each platform's secure storage.
-- **Content** flows from [ShellDex](https://github.com/Set0ri/GhostShell-shell-packs) and the bundled starter assets into a local inventory. Only installed and verified actions are eligible. Shell Atelier, ShellLoom and the review and export tools stay in GhostShell OSS outside the simulation.
+- **Content** flows from [ShellDex](https://github.com/Set0ri/Shelldex) and the bundled starter assets into a local inventory. Only installed and verified actions are eligible. Shell Atelier, ShellLoom and the review and export tools stay in GhostShell OSS outside the simulation.
 
 ## Migration order and release gates
 
