@@ -152,6 +152,21 @@ assert.deepEqual(model.exportDraft(fresh).refs,first.refs);
   assert.equal(model.concept({...sheet,favorite:2}),undefined);
   assert.equal(model.concept({...sheet,sha256:'b'.repeat(64)}),undefined);
   assert.deepEqual(draft.finish,{walk:'stride',run:'stride'});
+  const approved=structuredClone(draft);
+  const fork=model.branchDraft(draft,sheet,1);
+  assert.equal(model.concept(fork.versions.find(v=>v.id===sheet.id)),undefined);
+  assert.equal(model.feedback(fork),'');
+  model.setFeedback(fork,'Little gold buttons');
+  const next=model.exportDraft(fork,{isolateFavorite:true});
+  assert.equal(next.variation.favorite,1);
+  assert.match(next.brief,/Use only Design 01, the single.*Little gold buttons/s);
+  assert.equal(model.feedback(model.branchDraft(draft,sheet,4)),'Shorter jacket');
+  const all=model.branchDraft(draft,sheet,0);
+  assert.equal(model.feedback(all),'Whole sheet note');
+  assert.equal(model.exportDraft(all).variation,undefined);
+  assert.equal(model.concept(sheet).favorite,4);
+  assert.deepEqual({...draft,feedback:approved.feedback},approved);
+  assert.throws(()=>model.branchDraft(draft,sheet,8));
 }
 {
   const p=model.create('fork-test','Sprout');

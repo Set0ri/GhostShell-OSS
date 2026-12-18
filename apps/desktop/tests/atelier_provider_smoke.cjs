@@ -16,7 +16,7 @@ async function run(){
     // from tools/atelier/tests/run-smoke.cjs, never a production character.
     const kit=process.env.ATELIER_RUN_FIXTURE;
     const fixture=kit?[null,null,'Sources/approved.png','HD/Sources/run-keys.png','HD/Sources/run-breakdowns.png'].map(f=>f&&fs.readFileSync(path.join(kit,f))):[];
-    let calls=0,ideas,rounds=0,variations;
+    let calls=0,ideas,rounds=0,variations,retry=false;
     const errors=[];
     page.setDefaultTimeout(7000);
     const shot=async name=>{
@@ -33,9 +33,18 @@ async function run(){
         assert.match(req.headers()['content-type'],/multipart/);
         assert(req.postDataBuffer().includes(Buffer.from('name="prompt"')));
         const data=req.postDataBuffer();
+        if(data.includes(Buffer.from('silver leaves'))&&!retry){
+          retry=true;
+          return route.fulfill({status:503});
+        }
+        if(data.includes(Buffer.from('cooler backgrounds'))){
+          assert(data.includes(ideas));
+          assert(!data.includes(Buffer.from('Draw exactly 5 new variations')));
+          return route.fulfill({json:{data:[{b64_json:ideas.toString('base64')}]}});
+        }
         if(data.includes(Buffer.from('Draw exactly 5 new variations'))){
           rounds++;
-          const [design,note]=[['04','canvas satchel'],['02','smaller buckle'],['01','golden sprout']][rounds-1];
+          const [design,note]=[['04','canvas satchel'],['02','smaller buckle'],['01','golden sprout'],['03','silver leaves']][rounds-1];
           assert(data.includes(Buffer.from(note)));
           assert(data.includes(Buffer.from('Use only Design '+design+', the single')));
           assert(!data.includes(Buffer.from(rounds===1?'wider bow':'canvas satchel')));
@@ -43,7 +52,7 @@ async function run(){
           assert(start>0);
           assert.equal(data.readUInt32BE(start+16),300);
           assert.equal(data.readUInt32BE(start+20),420);
-          return route.fulfill({json:{data:[{b64_json:variations[rounds-1].toString('base64')}]}});
+          return route.fulfill({json:{data:[{b64_json:variations[(rounds-1)%variations.length].toString('base64')}]}});
         }
         calls++;
         if(calls===2){
@@ -114,14 +123,25 @@ async function run(){
       if(inGraph){
         await page.waitForSelector('#branches[open] #generator[open]');
         assert(await page.isVisible('#branchViewport'));
+        assert.match(await page.innerText('#jobScope'),/Sheet 01 · Design 01/);
         await shot('atelier-phone-provider');
+        await page.setViewportSize({width:390,height:402});
+        await page.focus('#accessToken');
+        await page.waitForFunction(()=>document.querySelector('#branches').offsetHeight<=402);
+        await shot('atelier-phone-provider-typing');
+        await page.setViewportSize({width:390,height:800});
       }
       assert.equal(await page.inputValue('#provider'),'api');
       assert.equal(await page.locator('#provider option:disabled').count(),3);
       assert(await page.evaluate(()=>document.querySelector('#generator').scrollWidth<=innerWidth));
       assert.equal(await page.inputValue('#accessToken'),'');
-      await page.fill('#endpoint',host+'/edits');
-      await page.fill('#imageModel','example');
+      if(await page.isVisible('#jobPreset')){
+        assert.match(await page.innerText('#jobPreset'),/atelier.test/);
+        assert.equal(await page.inputValue('#imageModel'),'example');
+      }else{
+        await page.fill('#endpoint',host+'/edits');
+        await page.fill('#imageModel','example');
+      }
       await page.fill('#accessToken','temporary');
       await page.click('#runJob');
       await page.waitForSelector('#generator',{state:'hidden',timeout:8000});
@@ -214,6 +234,8 @@ async function run(){
     await page.tap('#branchExpand');
     await page.tap('#branchGenerate');
     await page.waitForSelector('#branches #generator[open]');
+    await page.tap('#jobPreset');
+    assert(await page.isVisible('#endpoint'));
     await page.fill('#accessToken','do-not-keep');
     await page.keyboard.press('Escape');
     await page.waitForSelector('#branches #generator',{state:'detached'});
@@ -270,6 +292,23 @@ async function run(){
     assert.equal(await page.getAttribute(variant(1,1),'aria-pressed'),'true');
     await page.tap('#branchLocate');
     assert.equal(await page.getAttribute(variant(3,0),'aria-pressed'),'true');
+    await page.tap(variant(4,3));
+    await page.fill('#branchFeedback','Try silver leaves.');
+    await page.press('#branchFeedback','Control+Enter');
+    await page.waitForSelector('#jobPreset');
+    await page.fill('#accessToken','temporary');
+    await page.tap('#runJob');
+    await page.waitForSelector('#jobMessage:not(:empty)');
+    assert.match(await page.innerText('#jobMessage'),/503/);
+    assert.equal(await page.inputValue('#branchFeedback'),'Try silver leaves.');
+    assert.equal(await page.inputValue('#accessToken'),'');
+    assert.equal(await page.locator('.branchSheet').count(),4);
+    await page.fill('#accessToken','temporary');
+    await page.tap('#runJob');
+    await page.waitForSelector('#branches[open] .freshSheet[data-number="5"]');
+    assert.equal(await page.getAttribute(variant(4,3),'data-path'),'');
+    assert.equal(await page.getAttribute(variant(1,1),'data-path'),'');
+    assert.equal(rounds,4);
     await page.tap('#branchClose');
     await page.setViewportSize({width:390,height:800});
     await page.tap('#wardrobe .nodeBody');
@@ -278,7 +317,7 @@ async function run(){
     await page.tap(variant(3,3));
     await page.tap('#branchCommit');
     assert.equal(await page.inputValue('#round'),latest);
-    assert.equal(await page.locator('#round option').count(),4);
+    assert.equal(await page.locator('#round option').count(),5);
     console.log('PASS fork from an older design, path highlights, independent siblings and reopening from graph.');
     await page.tap('[data-do=parentDesign]');
     assert.equal(await page.getAttribute('[data-do=favorite][aria-pressed=true]','data-id'),'2');
@@ -334,7 +373,19 @@ async function run(){
     await page.click('#panel [data-do=layout]');
     assert(!await page.isVisible('#returnPage'));
     await page.click('[data-do=approve]');
-    await page.click('#contents [data-do=loom]');
+    await page.tap('#creationSteps [data-do=close]');
+    await page.tap('#wardrobe .nodeBranches');
+    await page.tap(variant(1,0));
+    await page.fill('#branchFeedback','Try cooler backgrounds for the whole sheet.');
+    await page.tap('#branchGenerate');
+    await page.fill('#accessToken','temporary');
+    await page.tap('#runJob');
+    await page.waitForSelector('#branches[open] .freshSheet[data-number="6"]');
+    assert.equal(await page.locator('.branchWires [data-whole]').count(),1);
+    await page.tap('#branchClose');
+    assert.equal(await page.locator('.flowNode[data-state=current]').getAttribute('id'),'loom');
+    await page.tap('#loom .nodeBody');
+    console.log('PASS retry after a failed request and whole-sheet branching without losing approvals.');
     await page.selectOption('#action','walk');
     assert.equal(await page.inputValue('#finish'),'stride');
     assert.match(await page.innerText('.phaseGrid'),/Passing/);

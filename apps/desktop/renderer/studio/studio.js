@@ -572,7 +572,7 @@
     </section>`;
   }
   const branches=studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign,save,
-    generate:(draft,onCreated)=>generator.open(p,'wardrobe',{draft,onCreated}),
+    generate:(draft,sheet,onCreated)=>generator.open(p,'wardrobe',{draft,sheet,onCreated}),
     refresh(){
       if(panel==='sheet'&&p.stage==='wardrobe')open('sheet',true);
     }

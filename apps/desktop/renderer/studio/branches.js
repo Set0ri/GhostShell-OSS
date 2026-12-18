@@ -35,7 +35,7 @@ function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign,s
   // outstanding fork. A straight chain costs no extra horizontal space.
   function arrange(compact){
     const roots=nodes.filter(n=>!n.parent);
-    const w=332,h=compact?128:140,dx=w+40,dy=h+60;
+    const w=332,h=compact?120:140,dx=w+40,dy=h+60;
     const available=Math.min(viewport.clientWidth-40,380);
     let width=0,height=0;
     function place(node,x,y,lanes){
@@ -47,12 +47,12 @@ function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign,s
         node.lane=lanes;
         height=y+h;
         const count=node.children.length;
-        const gap=44+Math.max(0,count-2)*8;
+        const gap=32+Math.max(0,count-2)*8;
         // Higher-numbered designs turn last, so their wires stay inside.
         for(let i=count-1;i>=0;i--){
           const child=node.children[i];
           child.side=i!==count-1;
-          place(child,0,height+(child.side?30:gap),lanes+i);
+          place(child,0,height+(child.side?24:gap),lanes+i);
         }
       }else{
         const left=x;
@@ -94,11 +94,12 @@ function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign,s
   function layout(){
     if(!dialog.open||!viewport.clientWidth)return;
     const compact=viewport.clientWidth<720&&!overview;
+    tree.classList.toggle('stacked',compact);
     const {width,height}=arrange(compact);
     const scale=Math.min(1,(viewport.clientWidth-28)/width,(viewport.clientHeight-40)/height);
     const zoom=overview?Math.max(.01,scale):1;
     fit.hidden=!overview&&scale===1&&(!compact||nodes.length===1);
-    const aw=Math.max(viewport.clientWidth,width*zoom+28),ah=Math.max(viewport.clientHeight,height*zoom+40);
+    const aw=Math.max(viewport.clientWidth,width*zoom+28),ah=Math.max(viewport.clientHeight,height*zoom+(compact?24:40));
     Object.assign(area.style,{width:aw+'px',height:ah+'px'});
     Object.assign(tree.style,{width:width+'px',height:height+'px',
       transform:`translate(${(aw-width*zoom)/2}px,${(ah-height*zoom)/2}px) scale(${zoom})`});
@@ -197,7 +198,7 @@ function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign,s
     feedback.blur();
     run.disabled=true;
     try{
-      await generate(draft,version=>{
+      await generate(draft,label(selected),version=>{
         dirty=true;
         if(!comparison.hidden)compare(false);
         build(version);

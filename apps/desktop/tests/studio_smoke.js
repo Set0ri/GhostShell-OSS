@@ -121,8 +121,8 @@ async function run(){
     await ready('#restoreVersion');
     assert(await studio("document.querySelector('#checkpoint button').scrollWidth<=document.querySelector('#checkpoint button').clientWidth"));
   };
-  const generate=async()=>{
-    await click('#contents [data-do=generate]');
+  const generate=async(inGraph=false)=>{
+    await click(inGraph?'#branchGenerate':'#contents [data-do=generate]');
     await until(()=>studio("document.querySelector('#generator').open&&!document.querySelector('#runJob').disabled"));
     await click('#runJob');
     await until(()=>studio("!document.querySelector('#generator').open||!!document.querySelector('#jobMessage').textContent"));
@@ -184,16 +184,17 @@ async function run(){
   await ready('#timeline button[data-id="3"]');
   console.log('PASS named version saved alongside automatic checkpoints');
   await click('#wardrobe .handle');
-  await click('[data-do=favorite][data-id="2"]');
-  await edit('#notes','Blue trim');
-  await generate();
-  assert.notEqual(await studio("document.querySelector('#contents .full img').dataset.art"),original);
-  assert(await studio("document.querySelector('[data-do=concept]').disabled"));
   await click('#contents [data-do=branches]');
+  await click('.branchSheet[data-number="1"] [data-design="2"]');
+  await edit('#branchFeedback','Blue trim');
+  await generate(true);
+  assert.equal(await studio("document.querySelector('#contents .full img').dataset.art"),original);
+  assert(await studio("document.querySelector('[data-do=concept]').disabled"));
   await ready('#branches[open] .branchSheet[data-number="2"]');
   assert.equal(await studio("document.querySelectorAll('#branches .branchVariants button').length"),10);
   await click('.branchSheet[data-number="1"] [data-design="5"]');
-  assert.equal(await studio("document.querySelector('#contents .full img').dataset.art===document.querySelectorAll('.branchSheet')[1].querySelector('img').dataset.art"),true);
+  assert.equal(await studio("document.querySelector('#branchFeedback').value"),'');
+  assert.notEqual(await studio("document.querySelectorAll('.branchSheet')[1].querySelector('img').dataset.art"),original);
   await click('.branchSheet[data-number="2"] [data-design="3"]');
   await click('#branchCommit');
   await until(()=>studio("document.querySelector('#contents .full img')?.naturalWidth>0"));

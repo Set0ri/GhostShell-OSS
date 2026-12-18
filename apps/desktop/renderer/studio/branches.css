@@ -48,6 +48,9 @@
 .branchSheet[data-selected]{box-shadow:0 0 0 2px var(--solid),0 0 0 6px color-mix(in srgb,var(--solid) 9%,transparent),var(--lift)}
 .branchHeading{display:flex;gap:4px;align-items:center;margin:0 -4px 3px}
 .branchHeading button{font-size:14px;gap:6px;font-weight:600;letter-spacing:-.2px;padding:0 6px;min-height:34px}
+.stacked .branchSheet{padding-block:4px 7px}
+.stacked .branchHeading{margin-bottom:2px}
+.stacked .branchHeading button{min-height:31px}
 .branchHeading button[aria-pressed=true]{color:var(--leaf);background:none}
 #branches .branchHeading svg{width:16px;height:16px;color:var(--leaf)}
 .branchCurrent{width:7px;height:7px;border-radius:50%;background:var(--leaf)}
@@ -122,12 +125,18 @@
 #branches>#generator>header{display:none}
 #branches>#generator section{gap:12px;padding:14px max(20px,calc(50% - 385px))}
 #branches .jobSummary{background:none;padding:0}
+#branches #generator:has(#jobPreset:not([hidden])) #providerHint{line-height:1.35}
 #branches #jobArt:not(:empty){flex-basis:42px;height:46px}
 #branches #jobScope{font-size:13px}
 #branches #generatorConfig{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
 #branches #generatorConfig label{min-width:0;font-size:13px}
 #branches #generatorConfig :is(input,select){margin-top:4px;padding:9px 10px}
 #branches #modelField{grid-column:2;grid-row:1}
+#branches #jobPreset{grid-column:1/-1;padding:9px 12px;justify-content:space-between;background:var(--well);border-radius:12px;text-align:left;overflow-wrap:anywhere}
+#branches #jobPreset b,#branches #jobPreset small{display:block}
+#branches #jobPreset:hover{background:var(--mint)}
+#branches #jobPreset:not([hidden])~label:not(#tokenField){display:none}
+#branches #jobPreset:not([hidden])~#tokenField{grid-column:1/-1}
 #branches #providerHint,#branches #generatorConfig details{grid-column:1/-1;font-size:12px}
 #branches #generator .fields{justify-content:end}
 #branches #generator .fields button{min-width:120px}
@@ -136,9 +145,9 @@
 #branches #jobMessage{font-size:13px}
 
 @media(max-width:900px){
-  #branches>footer{gap:6px;padding:10px 16px max(12px,env(safe-area-inset-bottom))}
+  #branches>footer{gap:6px;padding:12px 16px max(10px,env(safe-area-inset-bottom));box-shadow:0 -10px 22px -24px var(--ink)}
   #branchSelection{margin-right:auto;gap:8px}
-  #branchComposer{order:1;flex:0 0 100%;margin:2px 0 0}
+  #branchComposer{order:-1;flex:0 0 100%;margin:0 0 4px}
   #branchFeedback{font-size:16px;padding-top:12px;padding-bottom:12px;min-height:48px;max-height:min(108px,23dvh)}
   #branchExpand{top:4px}
   #branchSelection b{font-size:15px}

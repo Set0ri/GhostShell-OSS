@@ -4,7 +4,7 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
   const gen=AtelierGeneration;
   const $=id=>document.getElementById(id);
   const dialog=$('generator'),provider=$('provider'),run=$('runJob'),progress=$('jobProgress');
-  const option=$('jobOption').querySelector('input');
+  const option=$('jobOption').querySelector('input'),preset=$('jobPreset');
   const bytes=async blob=>new Uint8Array(await blob.arrayBuffer());
   const kinds={wardrobe:'Brainstorm',structure:'Two-view study',style:'Styled turnaround',motion:'Action sheet'};
   let bridge,controller,jobId;
@@ -29,6 +29,11 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
     $('providerHint').textContent=hints[k]+(!bridge?' Desktop tools require GhostShell on a computer.':'');
   }
   provider.onchange=change;
+  preset.onclick=()=>{
+    preset.hidden=true;
+    $('providerHint').textContent=hints.api;
+    provider.focus();
+  };
   function config(){
     const k=provider.value;
     const result={provider:k,model:k==='agy'?'':$('imageModel').value.trim()};
@@ -205,12 +210,13 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
     if(build&&keysOnly)throw Error('Review the eight '+action.key+' keys before building.');
     const drawing=stride&&generate?{...request,pages:[request.pages[keysOnly?0:1]]}:request;
     const art=r?.id||request?.subject||request?.styles[0];
-    $('jobArt').innerHTML=request?.favorite?`<div ${selectedDesign(request.favorite)}>${image(art)}</div>`:art?image(art,true):'';
+    $('jobArt').innerHTML=request?.favorite?`<div ${selectedDesign(request.favorite)}>${image(art)}</div>`:art?image(art,!branch):'';
     restoreArt();
     $('generatorTitle').textContent=install?'Save to ShellDex':build?'Build in ShellLoom':request.variation?'Generate 5 variations':'Generate';
     $('jobName').textContent=p.name;
     $('jobScope').textContent=install?
       p.metadata.slug+' · Full reviewed pack · Local only':
+      branch?branch.sheet+' · '+(request.variation?model.describe(request.variation):'All five designs'):
       request.variation?'From '+model.describe(request.variation)+' · Five front views':
       stride&&generate?(action.key==='run'?'Run':'Walk')+(keysOnly?' · 8 keys for review':' · 8 breakdowns between reviewed keys'):
       request.plan?p.action+' · '+action.count+' frames · '+request.pages.length+' page(s)':
@@ -222,7 +228,8 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
     progress.hidden=true;
     $('jobOption').hidden=true;
     run.disabled=true;
-    run.textContent=install?'Save locally':build?'Build & check':'Generate';
+    run.textContent=install?'Save locally':build?'Build & check':branch?'Generate 5':'Generate';
+    preset.hidden=true;
     present(!!branch);
     let caps={};
     if(bridge){
@@ -241,6 +248,13 @@ function atelierDialog({model,images,prod,loom,lookup,src,reference,image,select
     provider.value=saved==='api'||caps[saved]?saved:['codex','agy','harness'].find(k=>caps[k])||'api';
     $('endpoint').value=read('image-endpoint')||'';
     change();
+    // Keep the destination visible on repeat runs. Tokens are never restored.
+    if(branch&&provider.value==='api'&&$('endpoint').value&&$('imageModel').value){
+      preset.querySelector('b').textContent='Image API · '+$('imageModel').value;
+      preset.querySelector('small').textContent=$('endpoint').value;
+      preset.hidden=false;
+      $('providerHint').textContent='The image service receives the artwork and drawing brief.';
+    }
     option.checked=!keysOnly;
     $('jobOption').hidden=keysOnly||!(install||stage==='motion'&&caps.build);
     $('jobOption').querySelector('span').textContent=install?'Include in this desktop’s default Starters roster':'Build and check this action in ShellLoom';

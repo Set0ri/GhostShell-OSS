@@ -37,10 +37,12 @@ In a full-page editor, **Back** or **Esc** returns to the previous step. **×** 
 Open **Branches** next to the sheet menu, or use the fork icon on the Brainstorm node in **Graph**. Each sheet has five selectable designs. The lines start at the design that generated the next sheet. A dashed line means the whole sheet was used. Separate studies without a recorded source start their own trees.
 
 - Select a design to highlight its path. **Compare** shows it beside its source with the feedback used for that round. **Go to source** selects the earlier design.
-- Choose **Branch here** to reopen the selected design and its notes. Edit the feedback and use **5 variations** to grow a new branch. The earlier branches stay available. Selecting a sheet heading and choosing **Open sheet** returns to that sheet.
+- Type feedback beneath the graph. Expand the field for longer notes. Atelier saves up to 4,000 characters per design and keeps a separate note for each full sheet.
+- Choose **5 variations** (or press **⌘Enter** or **Ctrl+Enter**), check the generator and confirm **Generate 5**. The next sheet appears in the graph with a **New** label. Select any of its five designs to keep going. To develop all five designs together, select the sheet heading and use **5 designs**.
+- On repeat API requests, select the saved destination to edit the generator settings. Supply any required access token for each request. Canceling keeps the feedback.
 - On a phone, scroll through stacked branches or choose **Overview** to see the tree spread out. Tap a design to return to full size. On desktop, drag the canvas to pan. The target icon returns to the current sheet.
 
-Previewing designs, comparing them and closing the graph leave the active draft unchanged.
+Making branches keeps the current editor selection and approvals intact. Use the diagonal arrow **Open in editor** to switch to a design when you’re ready to develop it.
 
 ## Write feedback
 
