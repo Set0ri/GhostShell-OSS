@@ -19,7 +19,7 @@ if not dist.exists():
     sys.exit('Run npm ci --prefix apps/desktop first')
 # Keep the list explicit so packages intended for development never enter a release.
 runtime = ['apps/desktop/main.js', 'apps/desktop/package.json', 'apps/desktop/companion_runtime.cjs',
-           'shared/desktop/icon_motion.js',
+           'apps/desktop/renderer/js/icon_motion.js',
            'atelier/design/turnaround.js',
            'atelier/shellloom/gates.js',
            'atelier/review/approval.js',

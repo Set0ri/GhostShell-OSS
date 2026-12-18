@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const delivery = require('../desktop/shell_downloads');
+const delivery = require('./downloads');
 
 const repo = 'Set0ri/Shelldex';
 const previousRepo = 'Set0ri/GhostShell-shell-packs';

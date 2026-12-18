@@ -6,7 +6,7 @@ const path = require('node:path');
 const { catalog, effectName } = require('../renderer/js/components/stage_islands.js');
 const { SHELLDEX_ISLANDS, ShelldexComponent } = require('../renderer/js/components/shelldex.js');
 const prints = require('../renderer/js/components/shelldex_prints.js');
-const variants = require('../../../shared/desktop/shell_variants.js');
+const variants = require('../../../shared/shelldex/variants.js');
 const starters = require('../renderer/js/shell_editions.js');
 
 const { scenes, automatic } = catalog(SHELLDEX_ISLANDS, prints, variants);

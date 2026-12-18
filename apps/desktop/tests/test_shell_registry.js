@@ -40,7 +40,7 @@ assert.throws(() => load({ ...sample, required: 113 }), /count/);
 // Simulate a new edition without touching production data or the user's packs.
 const warnings = [];
 const context = vm.createContext({ window: {}, HudIcons: require('../renderer/js/components/hud_icons'),
-  ShellVariants: require('../../../shared/desktop/shell_variants'), ShellStarters: [...editions, sample],
+  ShellVariants: require('../../../shared/shelldex/variants'), ShellStarters: [...editions, sample],
   console: { warn: (...args) => warnings.push(args) } });
 for (const script of ['shell_roster', 'shell_growth', '../../../../shared/shelldex/card/panorama', 'data', '../../../../shared/scenes/shell_light', '../../../../shared/scenes/egg_art', '../../../../shared/scenes/shelldex_hatch',
   'components/shell_print', '../../../../shared/shelldex/card/prints', 'components/shelldex']) {

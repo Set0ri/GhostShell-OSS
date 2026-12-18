@@ -7,7 +7,7 @@ const { pipeline } = require('node:stream/promises');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const inflateRaw = promisify(require('node:zlib').inflateRaw);
-const delivery = require('../../shared/desktop/shell_downloads');
+const delivery = require('../../shared/shelldex/downloads');
 const {prepareInstall} = require('./shell_resolution');
 
 const {repository, source, snapshot, validate, read, save, pull, releaseAssets, releaseCount} =

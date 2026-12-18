@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
-const {check} = require('../../shared/desktop/shell_downloads');
+const {check} = require('../../shared/shelldex/downloads');
 const maxFrames = 256;
 const maxPixels = 1440 * 1440 * maxFrames;
 const maxPack = 8 * 1024 ** 3;

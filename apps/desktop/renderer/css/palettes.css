@@ -165,7 +165,7 @@
     mix-blend-mode: normal;
     filter: none;
     background: var(--brush-wash);
-    mask: url("./brush.svg") center / 100% 100% no-repeat;
+    mask: url("../assets/brush.svg") center / 100% 100% no-repeat;
     opacity: var(--brush-strength);
   }
   #stageHeroBox.stage-hero-box:not(.swarm-mode-active)::after {

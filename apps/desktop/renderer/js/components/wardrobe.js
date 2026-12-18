@@ -1,4 +1,4 @@
-const WardrobeVariants = globalThis.ShellVariants || require('../../../../../shared/desktop/shell_variants.js');
+const WardrobeVariants = globalThis.ShellVariants || require('../../../../../shared/shelldex/variants.js');
 const WardrobeLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
   : (typeof require === 'function' ? require('../shell_library.js') : null);
 

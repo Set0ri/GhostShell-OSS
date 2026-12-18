@@ -96,7 +96,7 @@ const SHELLDEX_ISLANDS = Object.freeze([
 
 const dexForms = typeof namedPackForm === 'function'
   ? { namedPackForm, packForm } : require('../data.js');
-const dexStyles = globalThis.ShellVariants || require('../../../../../shared/desktop/shell_variants.js');
+const dexStyles = globalThis.ShellVariants || require('../../../../../shared/shelldex/variants.js');
 const dexRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('../shell_roster.js');
 const pastoralEggs = (typeof ShellGrowth !== 'undefined' ? ShellGrowth : require('../shell_growth.js')).eggs;
 // Dedicated save IDs keep the original eggs hatchable even after a pack changes.

@@ -3,7 +3,7 @@ const StageCrewView = typeof SwarmStage !== 'undefined' ? SwarmStage : require('
 const StageHudIcons = globalThis.HudIcons || require('./hud_icons.js');
 const StageLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary : require('../shell_library.js');
 const StageRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('../shell_roster.js');
-const StageVariants = globalThis.ShellVariants || require('../../../../../shared/desktop/shell_variants.js');
+const StageVariants = globalThis.ShellVariants || require('../../../../../shared/shelldex/variants.js');
 const StageForms = typeof namedPackForm === 'function'
   ? { namedPackForm, packForm, evolutionStages, packPerformance } : require('../data.js');
 

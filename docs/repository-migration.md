@@ -78,7 +78,7 @@ Avoid recursive copies through links. A saved ShellLoom plan belongs to the
 source revisions recorded with it. Verify those in their own recovery copy
 when a newer finish is being developed.
 
-Edit `shared/desktop/shell_variants.js` for style catalog changes. Run
+Edit `shared/shelldex/variants.js` for style catalog changes. Run
 `node tools/catalog/sync-shell-variants.cjs` to update the two native tables.
 
 ## 4. Regression checks

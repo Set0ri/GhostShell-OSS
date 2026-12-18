@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const styles = require('../../../shared/desktop/shell_variants.js');
+const styles = require('../../../shared/shelldex/variants.js');
 const roster = [
   'nami_sunwash_3x_shimeji', 'orbi_navy', 'ghostshell_shimeji', 'nami_east_blue_3x_shimeji',
   'raven_paper_4x', 'ghostshell_ghost_shimeji', 'raven_etching_4x', 'orbi_pink',

@@ -56,7 +56,7 @@ const settingsPath = process.env.GHOSTSHELL_SETTINGS_PATH || (app ? path.join(ap
 
 const { ShellDex, mergeCatalog, cardMetadata, downloadStats, previewAction, install: installPack } = require('./shelldex_registry');
 const shellDex = new ShellDex(path.dirname(settingsPath));
-const delivery = require('../../shared/desktop/shell_downloads');
+const delivery = require('../../shared/shelldex/downloads');
 // The signed application bundle is read-only. Source checkouts retain their
 // existing local pack paths for Atelier and production review.
 // The local Mac launcher is packaged Electron but loads this file from a

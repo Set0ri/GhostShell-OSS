@@ -10,7 +10,11 @@ const load = name => require(path.join(root, 'apps/desktop', name));
 const entry = require(path.join(root, 'package.json')).main;
 assert.equal(entry, 'apps/desktop/main.js');
 fs.accessSync(path.join(root, entry));
-fs.accessSync(path.join(root, 'shared/desktop/icon_motion.js'));
+for (const file of ['apps/desktop/renderer/js/icon_motion.js', 'apps/desktop/renderer/assets/brush.svg',
+  'shared/scenes/egg_art.js', 'shared/scenes/shell_light.js', 'shared/scenes/shelldex_hatch.js',
+  'shared/scenes/still-worlds/depth/tide-sky.webp', 'shared/scenes/labs/coast.webp']) {
+  fs.accessSync(path.join(root, file));
+}
 assert.equal(typeof load('target/ghostshell.node').CompanionSession, 'function');
 assert.equal(typeof load('target/kinematics.js').group, 'function');
 for (const name of ['component_surfaces', 'display_panels', 'window_geometry', 'typing_activity', 'media_permissions', 'window_play']) {
