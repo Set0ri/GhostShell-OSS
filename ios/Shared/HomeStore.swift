@@ -30,7 +30,10 @@ struct HomeStore {
         companion.entry(after: route(at: date).ticks(at: date))
     }
 
-    func save(_ value: HomeCompanion, welcoming: Bool = false) {
+    var playStart: Date? { Self.defaults?.object(forKey: prefix + "playStart") as? Date }
+
+    func save(_ value: HomeCompanion, welcoming: Bool = false, playing: Bool = false) {
+        Self.defaults?.set(playing ? Date() : nil, forKey: prefix + "playStart")
         Self.defaults?.set(try? JSONEncoder().encode(value), forKey: prefix + "companion")
         let interval = welcoming ? HomeRoute.welcome : HomeRoute.interval
         Self.defaults?.set(Date().addingTimeInterval(interval), forKey: prefix + "firstCrossing")

@@ -2,15 +2,16 @@ import Foundation
 import CoreGraphics
 import ImageIO
 
-// The public widget animation window is two seconds. Read the installed
-// whole drawings in exposure order and fit one walk and one leap inside it.
+// Whole drawings are sampled in exposure order. A single timeline carries
+// the entire crossing so even snapshot-only hosts get articulated poses.
 struct WidgetCrossing {
-    static let duration = 1.86
-    static let walkTime = 0.96
+    static let duration = 3.12
+    static let walkTime = 1.68
     struct Drawing {
         let image: CGImage
         let start, end: TimeInterval
         let lift: CGFloat
+        var progress: CGFloat { CGFloat((start + end) / (2 * WidgetCrossing.duration)) }
     }
     let drawings: [Drawing]
 
@@ -44,6 +45,17 @@ struct WidgetCrossing {
             }
         }
         drawings = result
+    }
+
+    // Keep long-range timelines small. No timer or per-pose reload.
+    func stops(starting start: Date, detailed: Bool) -> [(Date, Drawing?)] {
+        let stride = detailed ? 1 : 2
+        var stops: [(Date, Drawing?)] = []
+        for (index, frame) in drawings.enumerated() where index.isMultiple(of: stride) {
+            stops.append((start.addingTimeInterval(frame.start), frame))
+        }
+        stops.append((start.addingTimeInterval(Self.duration), nil))
+        return stops
     }
 
     private final class Cached: NSObject {

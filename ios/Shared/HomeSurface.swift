@@ -33,7 +33,7 @@ struct HomeAction: AppIntent {
         let store = HomeStore(position: HomePosition(rawValue: position) ?? .one)
         var current = store.companion(at: Date())
         current.apply(action)
-        store.save(current)
+        store.save(current, playing: action == "play")
         return .result()
     }
 }
@@ -60,6 +60,7 @@ struct HomeSurface: View {
     var shell: HomeCompanion
     let size: HomeSize
     let position: HomePosition
+    var drawing: WidgetCrossing.Drawing?
     var preview: ((String) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -86,37 +87,16 @@ struct HomeSurface: View {
         .shadow(color: .black.opacity(0.15), radius: 3, y: 3)
     }
 
-    // The inner and outer opacity changes give each drawing a bounded
-    // exposure during the same WidgetKit transition. At either endpoint
-    // only the resting drawing remains. No repeating animation or timer.
-    private func exposure(_ drawing: WidgetCrossing.Drawing, side: CGFloat, lift: CGFloat) -> some View {
-        let toRight = shell.onRight
-        let show = Animation.linear(duration: 0.015).delay(drawing.start)
-        let hide = Animation.linear(duration: 0.015).delay(drawing.end)
-        return Image(decorative: drawing.image, scale: 1)
-            .resizable().scaledToFit().frame(width: side, height: side)
-            .scaleEffect(x: toRight ? 1 : -1, y: 1)
-            .offset(y: -drawing.lift * lift)
-            .opacity(toRight ? 1 : 0)
-            .animation(toRight ? show : hide, value: toRight)
-            .opacity(toRight ? 0 : 1)
-            .animation(toRight ? hide : show, value: toRight)
-    }
-
-    @ViewBuilder private func actor(side: CGFloat, lift: CGFloat) -> some View {
-        if #available(iOS 17, *), !reduced, !dimmed, !shell.sleeping, let run = WidgetCrossing.load(shell.id) {
-            ZStack {
-                let landing = Animation.linear(duration: 0.025).delay(WidgetCrossing.duration)
-                let departure = Animation.linear(duration: 0.025)
-                portrait().opacity(shell.onRight ? 0 : 1)
-                    .animation(shell.onRight ? departure : landing, value: shell.onRight)
-                ForEach(run.drawings.indices, id: \.self) { index in
-                    exposure(run.drawings[index], side: side, lift: lift)
-                }
-                portrait().opacity(shell.onRight ? 1 : 0)
-                    .animation(shell.onRight ? landing : departure, value: shell.onRight)
-            }.frame(width: side, height: side)
-        } else { portrait().frame(width: side, height: side) }
+    @ViewBuilder private func actor(_ frame: WidgetCrossing.Drawing?, side: CGFloat) -> some View {
+        if let frame {
+            Image(decorative: frame.image, scale: 1)
+                .resizable().scaledToFit().frame(width: side, height: side)
+                .scaleEffect(x: shell.onRight ? 1 : -1, y: 1)
+                .shadow(color: .black.opacity(0.12), radius: 3, y: 3)
+                .contentTransition(.identity)
+        } else {
+            portrait().frame(width: side, height: side)
+        }
     }
 
     private func scene(_ bounds: CGSize) -> some View {
@@ -127,10 +107,14 @@ struct HomeSurface: View {
         let margin = side * 0.5 + 6
         let travel = max(0, room.width - 2 * margin)
         let ground = top + room.height - margin - min(12, max(0, room.height - 2 * margin) * 0.14)
-        let point = CGPoint(x: margin + travel * (shell.onRight ? 0.84 : 0.16), y: ground)
+        let frame = reduced || dimmed || shell.sleeping ? nil : drawing
+        let progress = frame?.progress ?? 1
+        let distance = shell.onRight ? progress : 1 - progress
         let lift = min(side * 0.70, max(0, ground - top - margin))
+        let point = CGPoint(x: margin + travel * (0.16 + distance * 0.68),
+                            y: ground - (frame?.lift ?? 0) * lift)
         return ZStack {
-            actor(side: side, lift: lift)
+            actor(frame, side: side)
                 .accessibilityHidden(!shell.directChat)
                 .accessibilityLabel("Chat with " + shell.name)
                 .allowsHitTesting(false)
@@ -142,7 +126,7 @@ struct HomeSurface: View {
             }
         }
             .position(point)
-            .animation(reduced || dimmed ? nil : .linear(duration: WidgetCrossing.duration), value: shell.onRight)
+            .animation(reduced || dimmed ? nil : .linear(duration: 0.12), value: point)
             .animation(reduced || dimmed ? nil : .easeInOut(duration: 0.23), value: shell.tools)
             .frame(width: bounds.width, height: bounds.height)
     }

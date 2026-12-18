@@ -89,7 +89,16 @@ struct TestWidgetPlacement {
         precondition(crossing.drawings.count == 24)
         precondition(crossing.drawings.prefix(12).allSatisfy { $0.lift == 0 })
         precondition(crossing.drawings[17].lift > 0.98)
-        precondition(crossing.drawings.last!.end <= 2)
+        for detail in [true, false] {
+            let stops = crossing.stops(starting: now, detailed: detail)
+            precondition(stops.count == (detail ? 25 : 13))
+            precondition(stops[0].0 == now && stops[0].1!.lift == 0)
+            precondition(stops.last!.1 == nil && stops.last!.0 == now.addingTimeInterval(WidgetCrossing.duration))
+            precondition(stops.contains { ($0.1?.lift ?? 0) > 0.95 })
+            for (a, b) in zip(stops, stops.dropFirst()) {
+                precondition(a.0 < b.0 && a.1!.progress < (b.1?.progress ?? 1))
+            }
+        }
         for (a, b) in zip(crossing.drawings, crossing.drawings.dropFirst()) {
             precondition(abs(a.end - b.start) < 0.0001)
         }

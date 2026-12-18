@@ -41,9 +41,9 @@ Tap **Deploy** for the default shown below it. On the pedestal or a full-screen 
 
 On iOS 17 or later, tap a shell to reveal Chat and Play. Larger widgets include Snooze. The large widget also has Live Activity controls for Deploy and Recall. Tap the gear or the shell to close the tray. **Tap shell → Chat** still opens the conversation directly. Earlier iOS versions open Chat.
 
-For a quieter Home Screen, [switch to Large icons](https://support.apple.com/guide/iphone/iph385473442/ios) before matching the wallpaper. This hides names across the entire Home Screen. iOS controls the outer rim and shadows.
+For a quieter Home Screen, [switch to Large icons](https://support.apple.com/guide/iphone/iph385473442/ios) before matching the wallpaper. This hides names across the entire Home Screen. On iOS 26 and later the widget shades the top and bottom of the displayed crop to soften the system highlight. iOS controls the outer rim and shadows.
 
-**Roam inside widget** schedules a welcome crossing after 45 seconds and another every five minutes. iOS chooses when to display each update and may skip or delay them. Each movement uses the existing walk and jump drawings within [WidgetKit’s two-second animation window](https://developer.apple.com/documentation/widgetkit/animating-data-updates-in-widgets-and-live-activities). Opening the tools or putting a shell to sleep suspends the route. Reduce Motion and reduced luminance suppress transitions.
+**Roam inside widget** schedules a welcome crossing after 45 seconds and another every five minutes. iOS chooses when to display each update and may skip or delay them. Each crossing uses a short sequence of existing walk and jump drawings in a single [WidgetKit timeline](https://developer.apple.com/documentation/widgetkit/timeline). Shells without a jump use their cheer drawings. iOS can combine or skip poses. Opening the tools or putting a shell to sleep suspends the route. Reduce Motion and reduced luminance suppress transitions.
 
 ## Outside the app
 

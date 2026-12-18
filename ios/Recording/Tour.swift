@@ -331,9 +331,9 @@ final class Tour: XCTestCase {
         let play = home.buttons["Play"].firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         play.tap()
-        pause(3.3)
+        pause(5.4)
         play.tap()
-        pause(2.7)
+        pause(5.4)
         home.buttons["Close tools"].firstMatch.tap()
         pause(4)
         XCTAssertFalse(home.buttons["Play"].firstMatch.exists)

@@ -8,6 +8,8 @@ struct WidgetSetup: View {
     @State private var position: HomePosition = .one
     @State private var size: HomeSize = .medium
     @State private var companion = HomeCompanion()
+    @State private var previewDrawing: WidgetCrossing.Drawing?
+    @State private var replay = 0
     @State private var wallpaper: CGImage?
     @State private var photos = [PhotosPickerItem]()
     @State private var guide: CGImage?
@@ -38,6 +40,7 @@ struct WidgetSetup: View {
         companion = preferences[position] ?? store.companion
         if let shell { companion.select(shell.id, shell.name) }
         companion.tools = false
+        replay = 0
         loadImage()
     }
 
@@ -167,8 +170,19 @@ struct WidgetSetup: View {
     private var preview: some View {
         let w = dimensions.width, h = dimensions.height
         let ratio = min(1, (screen.width - 44) / max(1, w), 274 / max(1, h))
-        return HomeSurface(shell: companion, size: size, position: position) { key in
+        return HomeSurface(shell: companion, size: size, position: position, drawing: previewDrawing) { key in
             withAnimation(.easeInOut(duration: 0.25)) { companion.apply(key) }
+            replay = key == "play" ? replay + 1 : 0
+        }
+        .task(id: replay) {
+            previewDrawing = nil
+            guard replay > 0, !reduced, let run = WidgetCrossing.load(companion.id) else { return }
+            for drawing in run.drawings {
+                guard !Task.isCancelled else { return }
+                previewDrawing = drawing
+                try? await Task.sleep(nanoseconds: UInt64((drawing.end - drawing.start) * 1e9))
+            }
+            if !Task.isCancelled { previewDrawing = nil }
         }
         .background(HomeBackground(image: patch))
         .frame(width: w, height: h)

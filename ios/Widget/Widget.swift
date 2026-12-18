@@ -13,6 +13,7 @@ struct Entry: TimelineEntry {
     let companion: HomeCompanion
     var position: HomePosition = .one
     var wallpaper: UIImage?
+    var drawing: WidgetCrossing.Drawing?
 }
 
 private extension WidgetFamily {
@@ -63,6 +64,37 @@ struct PositionedProvider: AppIntentTimelineProvider {
     }
 }
 
+// The system's glass rim is outside the app's view hierarchy. On full-colour
+// Home Screen crops, lower the luminance under its two brightest reflections.
+// Keep the saved crop unchanged and leave the vertical edges alone.
+private func softenedWallpaper(_ original: UIImage, size: CGSize) -> UIImage {
+    guard #available(iOS 26, *), let source = original.cgImage, size.height > 0 else { return original }
+    let w = source.width, h = source.height
+    let scale = CGFloat(h) / size.height
+    guard (1.5...3.5).contains(scale), h > 40, w > 40,
+          let bitmap = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                 space: source.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+          let data = bitmap.data?.assumingMemoryBound(to: UInt8.self) else { return original }
+    bitmap.draw(source, in: CGRect(x: 0, y: 0, width: w, height: h))
+    let falloff: [CGFloat] = [56, 41, 24, 10, 7, 5, 4, 3, 2, 1]
+    for inset in 0..<Int(ceil(3.33 * scale)) {
+        let index = min(falloff.count - 1, Int((CGFloat(inset) + 0.5) * 3 / scale))
+        for x in 0..<w {
+            let edge = CGFloat(min(x, w - 1 - x)) / scale
+            let amount = Int(falloff[index] * min(1, max(0, (edge - 12) / 20)))
+            for y in [inset, h - 1 - inset] {
+                let offset = (y * w + x) * 4
+                for channel in offset..<(offset + 3) {
+                    data[channel] = UInt8(max(0, Int(data[channel]) - amount))
+                }
+            }
+        }
+    }
+    guard let image = bitmap.makeImage() else { return original }
+    return UIImage(cgImage: image)
+}
+
 private func homeTimeline(_ family: WidgetFamily, _ displaySize: CGSize, _ preview: Bool,
                           _ position: HomePosition) -> Timeline<Entry> {
     let now = Date()
@@ -70,14 +102,32 @@ private func homeTimeline(_ family: WidgetFamily, _ displaySize: CGSize, _ previ
     let current = store.companion
     let size = family.homeSize
     if let size, !preview { HomeStore.remember(displaySize, for: size) }
-    let image = size.flatMap { store.image($0) }
-    guard size != nil, !preview, current.canRoam else {
-        return Timeline(entries: [Entry(date: now, companion: current, position: position, wallpaper: image)], policy: .never)
+    let image = size.flatMap { store.image($0) }.map { softenedWallpaper($0, size: displaySize) }
+    func entry(_ date: Date, _ state: HomeCompanion, _ drawing: WidgetCrossing.Drawing? = nil) -> Entry {
+        Entry(date: date, companion: state, position: position, wallpaper: image, drawing: drawing)
+    }
+    guard size != nil, !preview, !current.sleeping else {
+        return Timeline(entries: [entry(now, current)], policy: .never)
+    }
+    if !current.canRoam {
+        if current.tools, let start = store.playStart, now.timeIntervalSince(start) < WidgetCrossing.duration,
+           let run = WidgetCrossing.load(current.id) {
+            let stops = run.stops(starting: start, detailed: true)
+            let visible = stops.lastIndex(where: { $0.0 <= now }) ?? 0
+            return Timeline(entries: stops[visible...].map { entry($0.0, current, $0.1) }, policy: .never)
+        }
+        return Timeline(entries: [entry(now, current)], policy: .never)
     }
     let route = store.route(at: now)
-    let entries = route.dates(from: now).map { date in
-        Entry(date: date, companion: current.entry(after: route.ticks(at: date)),
-              position: position, wallpaper: image)
+    let run = WidgetCrossing.load(current.id)
+    var entries = [entry(now, current.entry(after: route.ticks(at: now)))]
+    for (index, date) in route.dates(from: now).dropFirst().enumerated() {
+        let state = current.entry(after: route.ticks(at: date))
+        if let run {
+            entries += run.stops(starting: date, detailed: index == 0).map { entry($0.0, state, $0.1) }
+        } else {
+            entries.append(entry(date, state))
+        }
     }
     return Timeline(entries: entries, policy: .atEnd)
 }
@@ -106,7 +156,7 @@ private struct HomeTile: View {
     @ViewBuilder private var content: some View {
         let shell = entry.companion
         if let size = family.homeSize {
-            HomeSurface(shell: shell, size: size, position: entry.position)
+            HomeSurface(shell: shell, size: size, position: entry.position, drawing: entry.drawing)
         } else if family == .accessoryCircular {
             Portrait(id: shell.id, resting: shell.sleeping)
                 .accessibilityLabel("Chat with " + shell.name)
