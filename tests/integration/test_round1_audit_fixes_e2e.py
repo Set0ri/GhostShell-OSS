@@ -687,7 +687,6 @@ class TestRound1AuditFixesE2E(unittest.TestCase):
             WORKSPACE_ROOT
             / "apps"
             / "android"
-            / "runtime"
             / "app"
             / "src"
             / "main"
