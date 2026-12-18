@@ -16,7 +16,7 @@ Empirically tests and stress-verifies:
    - L2 `OverlaySpeechBubbleController` (`close_message` inside `x`, 3-dot wave, `open_reply` `↩` pill, TTL pause).
    - L3 `OverlayHoverPillController` (`140ms` dwell, Unified Combined Pill, `hover_modal_enabled` toggle).
    - Scenario 1 — Variant B Spatial Solver (`resolveShellChromeLayout`, `>= 18.dp` lateral clearance + portrait fallback).
-   - `0.50f` (`60.dp`) default companion size + `75%/100%/145%` canonical presets + `4.8s` `OverlaySnoozeZzzView`.
+   - `87px` reference-phone default companion size and canonical presets + `4.8s` `OverlaySnoozeZzzView`.
    - Zero-border policy (`0.dp`) and zero raw Unicode emoji hacks across Android UI & Overlay files.
 """
 
@@ -180,11 +180,11 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         self.assertIn("background = null", tray_kt)
 
     def test_decoupled_talk_composer_mic_dot_and_2_0_chrome_contract(self) -> None:
-        """Verify decoupled L5 Talk Composer, micDotView, Variant B solver, 60dp default size, hover modal, and 4.8s snooze Zzz."""
+        """Verify decoupled L5 Talk Composer, micDotView, Variant B solver, Android size defaults, hover modal, and 4.8s snooze Zzz."""
         tray_kt = (ANDROID_SRC / "overlay" / "OverlayTrayBuilder.kt").read_text(encoding="utf-8")
         wings_kt = (ANDROID_SRC / "overlay" / "OverlaySatelliteWings.kt").read_text(encoding="utf-8")
         service_kt = (ANDROID_SRC / "overlay" / "GhostOverlayService.kt").read_text(encoding="utf-8")
-        models_kt = (ANDROID_SRC / "engine" / "EngineModels.kt").read_text(encoding="utf-8")
+        cascade_rs = (REPO_ROOT / "crates/ghostnshell-persistence/src/settings_cascade.rs").read_text(encoding="utf-8")
         settings_ui_kt = (ANDROID_SRC / "ui" / "SettingsCascadeScreen.kt").read_text(encoding="utf-8")
 
         # micDotView reactive indicator
@@ -206,9 +206,16 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         self.assertIn("const val TINY = .18f", sizing)
         self.assertIn("const val DEFAULT = 87f / (CELL_DP * (420f / 160f))", sizing)
         self.assertIn("listOf(TINY, DEFAULT, REFERENCE, .725f)", sizing)
-        self.assertIn("var primarySizeScale: Float = ShellSizing.DEFAULT", models_kt)
-        self.assertIn("var secondarySizeScale: Float = ShellSizing.DEFAULT", models_kt)
-        self.assertIn("var hoverModalEnabled: Boolean = true", models_kt)
+        # The host bridge runs with desktop defaults. Check the Android branch
+        # and the Compose fallbacks used before the first settings response.
+        self.assertIn('if cfg!(target_os = "android") {', cascade_rs)
+        self.assertIn("87.0 / (120.0 * (420.0 / 160.0))", cascade_rs)
+        self.assertRegex(cascade_rs, r"fn default_secondary_size_scale\(\) -> f32 \{\s*default_primary_size_scale\(\)")
+        for field in ("primary_size_scale", "secondary_size_scale"):
+            self.assertIn(f"{field}: default_{field}()", cascade_rs)
+            self.assertIn(f'numDouble("{field}", ShellSizing.DEFAULT.toDouble())', settings_ui_kt)
+        self.assertIn("hover_modal_enabled: default_true_bool()", cascade_rs)
+        self.assertIn('ws.bool("hover_modal_enabled", true)', service_kt)
         self.assertIn('"Show on hover"', settings_ui_kt)
         self.assertIn("ShellSizing.presets.map", settings_ui_kt)
 
