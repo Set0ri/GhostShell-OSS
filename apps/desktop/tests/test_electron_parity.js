@@ -14621,6 +14621,8 @@ runTest('System 80: GhostShell 2.0 Shell Card top-left name + top-right Deployed
     'Deployed status has a tooltip and accessible name without visible text');
   assert.ok(deployedStatus.includes('fill="currentColor"') && deployedStatus.includes('fill-rule="evenodd"') &&
     !/<rect|fill="#|opacity="0"/.test(deployedStatus), 'The ghost and shell share one color with no background tile');
+  assert.strictEqual((deployedStatus.match(/class="deployed-wave"/g) || []).length, 2,
+    'The deployed pilot has inner and outer signal arcs');
   assert.ok(spriteIdx < deployBtnIdx && deployBtnIdx < statIdx, 'Centered hover Deploy/Recall button must precede bottom footer stats');
   assert.ok(statIdx < editBtnIdx, 'Download stat (bottom-left) must precede Edit Character Card button (bottom-right)');
 

@@ -132,9 +132,13 @@ const SHELL_STAMP = '<path d="M8.6 3.2Q5.7 4.2 5.4 6.3L4.6 11.8C4.1 15.7 7.6 19 
 const PILOT_FACE = 'M8.8 5.6V1.8a3.2 3.2 0 0 1 6.4 0V5.6Q15.2 7 13.6 6Q12 8.5 10.4 6Q8.8 7 8.8 5.6Z' +
   'M10 1.8a.7.7 0 0 1 1.4 0V3a.7.7 0 0 1-1.4 0ZM12.6 1.8a.7.7 0 0 1 1.4 0V3a.7.7 0 0 1-1.4 0Z';
 
-// The collection status stays still. Leave room above the collar for the pilot.
-const DEPLOYED_MARK_SVG = '<svg class="deployed-mark" width="16" height="16" viewBox="-0.5 -2.5 25 25" fill="currentColor" aria-hidden="true">' +
-  `${SHELL_STAMP}<path fill-rule="evenodd" d="${PILOT_FACE}"/></svg>`;
+// Live signal. Only the arcs pulse, leaving the pilot and shell still.
+const DEPLOYED_MARK_SVG = '<svg class="deployed-mark" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+  `<g transform="translate(2.25 4.8) scale(.78) translate(.5 2.5)">${SHELL_STAMP}<path fill-rule="evenodd" d="${PILOT_FACE}"/></g>` +
+  '<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round">' +
+    '<path class="deployed-wave" d="M6.5 3.8Q4.4 6.1 6.1 8.2M17.5 3.8Q19.6 6.1 17.9 8.2"/>' +
+    '<path class="deployed-wave" d="M3.6 1.6Q-.55 6.1 2.9 10.5M20.4 1.6Q24.55 6.1 21.1 10.5"/>' +
+  '</g></svg>';
 
 const HUD_ICON_PATHS = {
   // Palm, sun and the floating rock, drawn for the 20px stage tray.

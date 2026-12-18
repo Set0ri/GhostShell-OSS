@@ -41,14 +41,14 @@
 #wardrobeGrid .growth-badge {
   container: growth-slot / inline-size;
   flex: 1;
-  max-width: 108px;
+  max-width: 96px;
   min-width: 0;
   height: 20px;
   --evolve-hit: 26px;
   gap: 0;
 }
-#wardrobeGrid .growth-badge + .card-shell-stat { display: none; }
-#wardrobeGrid .growth-badge .growth-amount { flex: 1; gap: 3px; width: auto; font-size: 10px; }
+/* Keep the track short, allowing longer XP counts to set its minimum width. */
+#wardrobeGrid .growth-badge .growth-amount { flex: 0 1 80px; gap: 3px; width: auto; font-size: 10px; }
 #wardrobeGrid .growth-badge .growth-track { height: 3px; }
 /* Large casings normally lift on hover. Leave the level and Evolve button clear. */
 #wardrobeUnifiedSheet[data-preview-size="large"] #wardrobeGrid .pastel-shell-card:has(.growth-badge) .card-avatar-circle {
@@ -59,6 +59,8 @@
 }
 @container growth-slot (max-width: 90px) {
   .growth-badge .growth-amount .growth-count { display: none; }
+  .growth-badge .growth-amount.is-full { display: grid; }
+  .growth-badge .growth-amount.is-full .growth-track { margin-left: 0; }
 }
 @container workspace (max-width: 845px) {
   #categoryChips:has([data-cat="Evolving"]) { gap: 2px; }

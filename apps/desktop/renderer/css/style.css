@@ -6325,24 +6325,13 @@ textarea,
 }
 
 #wardrobeGrid .card-deployed-pill {
-  position: relative;
-  width: 20px;
-  height: 20px;
-  padding-bottom: 2px;
   color-scheme: var(--control-scheme);
   color: light-dark(#078457, #34D399);
 }
 
-#wardrobeGrid .card-deployed-pill::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: light-dark(#0AAA64, #43ED9E);
-  box-shadow: 0 0 0 2px rgb(16 185 129 / 18%);
+.deployed-wave {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 .card-deployed-spacer {

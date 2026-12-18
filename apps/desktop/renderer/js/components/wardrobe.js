@@ -977,12 +977,38 @@ class WardrobeComponent {
     window.addEventListener('resize', close, options);
   }
 
+  // The grid is rebuilt for XP, filters and overlay acknowledgements. Keep the
+  // same animation clock across rebuilds, and skip already deployed shells on load.
+  _syncDeploymentTimes() {
+    const previous = this._deploymentTimes;
+    const now = document.timeline?.currentTime;
+    const animate = previous && now != null && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this._deploymentTimes = new Map();
+    for (const id of this.app?.deployedShells || []) {
+      this._deploymentTimes.set(id, animate ? previous.get(id) ?? now : -Infinity);
+    }
+  }
+
+  _pulseDeployment(card, id) {
+    const start = this._deploymentTimes.get(id);
+    const duration = 1270, delay = 150;
+    if (!Number.isFinite(start) || document.timeline.currentTime - start >= duration + delay) return;
+    card.querySelectorAll('.deployed-wave').forEach((wave, i) => {
+      const pulse = wave.animate({
+        opacity: [1, .22, 1, .94, .23, 1],
+        transform: ['scale(1)', 'scale(.88)', 'scale(1)', 'scale(1)', 'scale(.88)', 'scale(1)']
+      }, { duration, delay: i * delay });
+      pulse.startTime = start;
+    });
+  }
+
   updateGrid() {
     this._closeInfo?.();
     if (typeof document === 'undefined' || !document.getElementById) return;
     const grid = document.getElementById('wardrobeGrid');
     if (!grid) return;
 
+    this._syncDeploymentTimes();
     if (grid.classList && typeof grid.classList.remove === 'function') {
       CASING_VARIANTS.forEach(c => grid.classList.remove(c.className));
       if (this.activeCasingId && this.activeCasingId !== 'adaptive') {
@@ -1186,6 +1212,7 @@ class WardrobeComponent {
         const info = card.querySelector?.('.card-info-btn');
         const group = entries[index];
         const shell = group.current;
+        this._pulseDeployment(card, shell.id);
         if (group.members.length > 1) {
           const change = (next, keyboard, direction) => {
             if (group.current === next) return;

@@ -3,6 +3,44 @@
 const assert = require('node:assert/strict');
 const { OverlayApp } = require('../renderer/js/overlay_app');
 
+function testDeploymentPulse() {
+  global.window = {};
+  const { WardrobeComponent } = require('../renderer/js/components/wardrobe');
+  const grid = Object.create(WardrobeComponent.prototype);
+  const deployed = new Set(['restored']);
+  grid.app = {deployedShells: deployed};
+  const pulses = [];
+  const arc = {animate() { const animation = {}; pulses.push(animation); return animation; }};
+  const card = {querySelectorAll: () => [arc, arc]};
+  const timeline = {currentTime: 1000};
+  const previous = {document: global.document, matchMedia: global.matchMedia};
+  try {
+    global.document = {timeline};
+    global.matchMedia = () => ({matches: false});
+    grid._syncDeploymentTimes();
+    grid._pulseDeployment(card, 'restored');
+    assert.equal(pulses.length, 0);
+    deployed.add('new');
+    grid._syncDeploymentTimes();
+    grid._pulseDeployment(card, 'new');
+    timeline.currentTime += 200;
+    grid._syncDeploymentTimes();
+    grid._pulseDeployment(card, 'new');
+    assert.deepEqual(pulses.map(p => p.startTime), [1000, 1000, 1000, 1000],
+      'XP updates retain the original deployment time for both arcs');
+    timeline.currentTime += 2000;
+    grid._pulseDeployment(card, 'new');
+    global.matchMedia = () => ({matches: true});
+    deployed.add('quiet');
+    grid._syncDeploymentTimes();
+    grid._pulseDeployment(card, 'quiet');
+    assert.equal(pulses.length, 4, 'Expired and reduced-motion signals stay still');
+  } finally {
+    Object.assign(global, previous);
+    delete global.window;
+  }
+}
+
 async function testDeploymentIdentity() {
   const app = new OverlayApp();
   const manager = app.companionManager;
@@ -66,6 +104,7 @@ async function testDeploymentIdentity() {
   }
 }
 
+testDeploymentPulse();
 testDeploymentIdentity().then(() => console.log('Deployment identity passed')).catch(error => {
   console.error(error);
   process.exitCode = 1;
