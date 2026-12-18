@@ -76,12 +76,24 @@ struct LevelMeter: View {
     let award: MobileGrowth.Award?
     let light: Color
     let unit: CGFloat
+    var showsName = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.colorScheme) private var scheme
     @State private var readySince = Date()
 
-    private var level: some View {
-        Text("Lv \(p.level)").font(.system(size: unit * 3.9, weight: .semibold))
+    @ViewBuilder private var level: some View {
+        if showsName {
+            HStack(alignment: .firstTextBaseline, spacing: unit * 1.7) {
+                Text(shell.cardName).font(.system(size: unit * 7.9, design: .serif))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text("·").font(.system(size: unit * 5.5)).opacity(0.55)
+                Text("Lvl \(p.level)").font(.system(size: unit * 3.95, weight: .medium)).fixedSize()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(shell.cardName), level \(p.level)")
+        } else {
+            Text("Lv \(p.level)").font(.system(size: unit * 3.9, weight: .semibold))
+        }
     }
 
     private var evolution: some View {
@@ -127,16 +139,16 @@ struct LevelMeter: View {
             evolution
         } else {
             VStack(spacing: unit * 2.1) {
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     level
-                    Spacer()
+                    Spacer(minLength: unit * 2)
                     Text(p.amount).font(.system(size: unit * 3.45, weight: .medium))
-                        .foregroundStyle(Color.primary.opacity(0.83))
+                        .foregroundStyle(Color.primary.opacity(0.83)).fixedSize()
                 }.monospacedDigit()
                 XPTrack(p: p, award: award, light: light).frame(height: unit * 1.45)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Level \(p.level), \(p.amount)")
+            .accessibilityLabel((showsName ? shell.cardName + ", " : "") + "Level \(p.level), \(p.amount)")
         }
     }
 }
@@ -216,16 +228,12 @@ struct GrowthPanel: View {
     private let growth = MobileGrowth.shared
 
     private var egg: some View {
-        Button { growth.hatch(shell.id) } label: {
-            HatchIcon(id: shell.id)
-                .padding(u * 1.35).frame(width: u * 11.7, height: u * 11.7)
-                .background(glow.opacity(0.15), in: Circle())
-                .background(Color(red: 0.07, green: 0.1, blue: 0.14), in: Circle())
-                .frame(maxWidth: .infinity, minHeight: u * 15)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(p.hatched ? "Replay hatch" : "Hatch " + shell.name)
+        HatchIcon(id: shell.id)
+            .padding(u * 1.35).frame(width: u * 11.7, height: u * 11.7)
+            .background(glow.opacity(0.15), in: Circle())
+            .background(Color(red: 0.07, green: 0.1, blue: 0.14), in: Circle())
+            .frame(maxWidth: .infinity, minHeight: u * 15)
+            .accessibilityLabel("Egg")
     }
 
     @ViewBuilder private func medallion(_ index: Int) -> some View {
@@ -252,13 +260,6 @@ struct GrowthPanel: View {
                     .background(Color(red: 0.06, green: 0.08, blue: 0.13), in: Capsule()).offset(y: u * 4)
             }
         }
-        .overlay(alignment: .bottomTrailing) {
-            if index > 0 && index <= p.index {
-                Image(systemName: "play.fill").font(.system(size: u * 2.3))
-                    .foregroundStyle(glow).frame(width: u*5, height: u*5)
-                    .background(Color(red: 0.07, green: 0.09, blue: 0.13), in: Circle())
-            }
-        }
         .frame(maxWidth: .infinity, minHeight: u * 15)
         if index <= p.index {
             Button {
@@ -276,13 +277,10 @@ struct GrowthPanel: View {
     }
     var body: some View {
         VStack(spacing: 0) {
-            Text(p.age.rarity.uppercased()).font(.system(size: u * 3, weight: .bold))
-                .tracking(u * 0.65).foregroundStyle(glow)
             Spacer()
-            Text(shell.name).font(.system(size: u * 9.2, design: .serif))
-            Spacer()
-            LevelMeter(shell: shell, p: p, award: growth.award?.slug == shell.id ? growth.award : nil, light: glow, unit: u)
-                .frame(width: u * 79).environment(\.colorScheme, .dark)
+            LevelMeter(shell: shell, p: p, award: growth.award?.slug == shell.id ? growth.award : nil,
+                       light: glow, unit: u, showsName: true)
+                .frame(width: u * 74).environment(\.colorScheme, .dark)
             Spacer()
             HStack(spacing: 0) {
                 egg
@@ -290,7 +288,7 @@ struct GrowthPanel: View {
             }.background { Rectangle().fill(glow.opacity(0.28)).frame(width: u * 73.3, height: 1) }
                 .padding(.bottom, p.ready ? 0 : u * 4)
             Spacer()
-        }.padding(.horizontal, u * 2.5).padding(.vertical, u * 3).frame(height: u * 64)
+        }.padding(.horizontal, u * 2.5).padding(.vertical, u * 3).frame(height: u * 46)
     }
 }
 

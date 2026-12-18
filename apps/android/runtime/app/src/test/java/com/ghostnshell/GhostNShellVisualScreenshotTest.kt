@@ -480,6 +480,35 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun mobile_v2_compact_card_tray() {
+        val id = "ghostshell"
+        val chrome = com.ghostnshell.mobile.FloatingChrome.Night
+        composeTestRule.setContent {
+            val shelf = com.ghostnshell.mobile.rememberStyleShelf(listOf(id), id)
+            com.ghostnshell.mobile.ExpandedDeck(shelf, id, "GhostShell", chrome, {}, {},
+                print = { _, modifier, face, tilt, expanded ->
+                    com.ghostnshell.mobile.ShellPrint(id, "GhostShell · Lantern", null,
+                        modifier, face, tilt = tilt, expanded = expanded)
+                }) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    com.ghostnshell.mobile.DeployAction(chrome, false, Modifier.weight(1f), compact = true) {}
+                    com.ghostnshell.mobile.CircleAction(Icons.Rounded.Tune, "Customize", chrome.ink, chrome.pill) {}
+                }
+            }
+        }
+        val deploy = composeTestRule.onNodeWithText("Deploy").fetchSemanticsNode().boundsInRoot
+        fun bounds(name: String) = composeTestRule.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+        val tabs = listOf("Front", "Details", "Back").map { bounds(it) }
+        val tune = bounds("Customize")
+        check(tabs.all { it.right <= deploy.left && deploy.center.y in it.top..it.bottom })
+        check(tune.left >= deploy.right && deploy.center.y in tune.top..tune.bottom)
+        check(composeTestRule.onAllNodesWithText("GhostShell", useUnmergedTree = true).fetchSemanticsNodes().size == 2)
+        composeTestRule.onNodeWithText("GhostShell · Lantern").assertDoesNotExist()
+        captureAndAssertRoborazziPng("phone_v2_growth_compact_tray.png")
+    }
+
+    @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi")
     fun mobile_v2_evolving_deck() {
         val id = "milk_pastoral_hd"
@@ -500,6 +529,7 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         composeTestRule.waitUntil(5000) {
             composeTestRule.onAllNodesWithContentDescription("Milk",useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
+        composeTestRule.onNodeWithText("LEGENDARY", useUnmergedTree = true).assertExists()
         captureAndAssertRoborazziPng("phone_v2_growth_front.png")
         composeTestRule.onNodeWithText("Hatch Milk").performClick()
         composeTestRule.onNodeWithText("Skip").performClick()
@@ -508,9 +538,11 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         composeTestRule.waitUntil(5000) {
             composeTestRule.onAllNodesWithContentDescription("Forms",useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        control("Replay hatch").assertExists()
+        control("Replay hatch").assertDoesNotExist()
+        control("Egg").assertExists()
+        control("Replay first form").assertExists()
         captureAndAssertRoborazziPng("phone_v2_growth_details.png")
-        control("Replay hatch").performClick()
+        control("Replay first form").performClick()
         composeTestRule.onNodeWithText("Skip").assertExists()
         composeTestRule.mainClock.advanceTimeBy(8200)
         composeTestRule.onNodeWithText("Done").assertExists()
@@ -518,7 +550,8 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
             androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("hatchActions"))).performClick()
         check(deployed && store.visible(id)?.total == 0)
         store.earn(id, "tap", System.currentTimeMillis()-5000, .5)
-        control("Next action").performClick()
+        control("Choose action").performClick()
+        composeTestRule.onNodeWithText("Wave").performClick()
         composeTestRule.mainClock.advanceTimeBy(440)
         check(store.current(id)?.level == 2)
         captureAndAssertRoborazziPng("phone_v2_growth_levelup.png")
@@ -600,16 +633,18 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         composeTestRule.onNodeWithText("169", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithText("5", useUnmergedTree = true).assertExists()
         fun text(label: String) = composeTestRule.onNodeWithText(label, useUnmergedTree = true)
-        text("Lv 1").assertExists()
+        val name = text("Oden").fetchSemanticsNode().boundsInRoot
         val xp = text("0 / 8 XP").fetchSemanticsNode().boundsInRoot
-        val level = text("Lv 1").fetchSemanticsNode().boundsInRoot
-        check(level.right < xp.left && kotlin.math.abs(level.center.y - xp.center.y) < 2)
+        val level = text("Lvl 1").fetchSemanticsNode().boundsInRoot
+        check(name.right < level.left && level.center.y in name.top..name.bottom)
+        check(level.right < xp.left && xp.center.y in level.top..level.bottom)
+        check(bounds("Choose action").bottom < name.top)
         val next = text("Lv 4").fetchSemanticsNode().boundsInRoot
         val locked = bounds("Next evolution at level 4")
         check(next.bottom < tray.top && kotlin.math.abs(next.center.x - locked.center.x) < 2)
         check(next.center.y > locked.center.y)
         text("Next evolution at Lv 4").assertDoesNotExist()
-        val egg = bounds("Hatch Oden")
+        val egg = bounds("Egg")
         val baby = bounds("Hatch first form")
         check(egg.right < baby.left && baby.right < locked.left)
         check(kotlin.math.abs(egg.center.y - baby.center.y) < 2)
@@ -620,7 +655,8 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         stat("Nature").assertExists()
         captureAndAssertRoborazziPng("phone_v2_evolving_edition.png")
         composeTestRule.onNodeWithContentDescription("Pack").performClick()
-        text("Lv 1").assertDoesNotExist()
+        text("Lvl 1").assertDoesNotExist()
+        check(text("Oden").fetchSemanticsNode().boundsInRoot.bottom < name.top)
         check(bounds("Pack ID").bottom < tray.top && bounds("Actions") == tray)
         composeTestRule.onNodeWithText("Actions").assertDoesNotExist()
         composeTestRule.onNodeWithText("Downloads").assertDoesNotExist()
@@ -632,15 +668,17 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         text("Ready to evolve").assertDoesNotExist()
         text("✦  Evolve Oden").assertDoesNotExist()
         val evolve = bounds("Evolve Oden")
-        val milestone = text("Lv 4").fetchSemanticsNode().boundsInRoot
-        check(evolve.left > milestone.right && kotlin.math.abs(milestone.center.y - evolve.center.y) < 2)
-        check(evolve.bottom <= bounds("Hatch Oden").top && growth.current(oden)?.index == 0)
+        val milestone = text("Lvl 4").fetchSemanticsNode().boundsInRoot
+        val readyName = text("Oden").fetchSemanticsNode().boundsInRoot
+        check(readyName.right < milestone.left && evolve.left > milestone.right)
+        check(kotlin.math.abs(readyName.center.y - evolve.center.y) < 2)
+        check(evolve.bottom <= bounds("Egg").top && growth.current(oden)?.index == 0)
         captureAndAssertRoborazziPng("phone_v2_evolution_ready.png")
         stat("Evolve Oden").performClick()
         stat("Evolve Oden").assertDoesNotExist()
         check(growth.current(oden)?.index == 1)
         composeTestRule.onNodeWithText("Skip").performClick()
-        text("Lv 4").assertExists()
+        text("Lvl 4").assertExists()
         val evolved = growth.current(oden)
         stat("Replay level 4 evolution").performClick()
         composeTestRule.onNodeWithText("Skip").performClick()
@@ -659,8 +697,8 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
                 now += 36_000L
             }
             check(growth.current(oden)?.next == age)
-            text("Lv ${age.level}").assertExists()
-            check(bounds("Evolve Oden").bottom <= bounds("Hatch Oden").top)
+            text("Lvl ${age.level}").assertExists()
+            check(bounds("Evolve Oden").bottom <= bounds("Egg").top)
             captureAndAssertRoborazziPng("phone_v2_evolution_ready_${age.level}.png")
             stat("Evolve Oden").performClick()
             composeTestRule.onNodeWithText("Skip").performClick()
@@ -668,15 +706,16 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         }
         stat("Evolve Oden").assertDoesNotExist()
         text("Max level").assertExists()
+        text("Lvl 20").assertExists()
         showMilk.value = true
         awaitCard("Milk")
-        text("Lv 1").assertExists()
-        stat("Hatch Milk").assertExists()
+        check(text("Milk").fetchSemanticsNode().boundsInRoot.right < text("Lvl 1").fetchSemanticsNode().boundsInRoot.left)
+        stat("Hatch first form").assertExists()
         stat("Pack ID").assertDoesNotExist()
         captureAndAssertRoborazziPng("phone_v2_evolution_milk.png")
-        stat("Hatch Milk").performClick()
+        stat("Hatch first form").performClick()
         composeTestRule.onNodeWithText("Skip").performClick()
-        stat("Replay hatch").performClick()
+        stat("Replay first form").performClick()
         composeTestRule.onNodeWithText("Skip").performClick()
         text("0 / 8 XP").assertExists()
         stat("Forms").performTouchInput { down(center); up() }
@@ -800,6 +839,11 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         composeTestRule.mainClock.advanceTimeBy(300)
         tap("Vesper")
         capture("details")
+        val deploy = composeTestRule.onNode(androidx.compose.ui.test.hasText("Deploy") and
+            androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())).fetchSemanticsNode().boundsInRoot
+        val customize = composeTestRule.onNodeWithContentDescription("Customize").fetchSemanticsNode().boundsInRoot
+        val tabs = composeTestRule.onNodeWithContentDescription("Details").fetchSemanticsNode().boundsInRoot
+        check(tabs.right < deploy.left && deploy.right < customize.left && deploy.center.y in tabs.top..tabs.bottom)
         val serial = composeTestRule.onNode(androidx.compose.ui.test.hasText("#010") and
             androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog()), useUnmergedTree = true)
         serial.assertExists()
@@ -810,20 +854,28 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
                     .fetchSemanticsNodes().isNotEmpty()
             }
             serial.assertDoesNotExist()
-            composeTestRule.onNodeWithText("LEGENDARY").assertDoesNotExist()
+            composeTestRule.onNode(androidx.compose.ui.test.hasText("LEGENDARY") and
+                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog()),
+                useUnmergedTree = true).assertDoesNotExist()
         }
         press("Details")
         composeTestRule.waitUntil(timeoutMillis = 10000) {
             composeTestRule.mainClock.advanceTimeBy(64)
-            composeTestRule.onAllNodesWithContentDescription("Next action", useUnmergedTree = true)
+            composeTestRule.onAllNodesWithContentDescription("Choose action", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
         capture("panorama")
         composeTestRule.onNodeWithText("Creator").assertDoesNotExist()
-        press("Next action")
+        press("Choose action")
+        composeTestRule.mainClock.advanceTimeBy(350)
+        tap("Walk")
         composeTestRule.mainClock.advanceTimeBy(300)
-        composeTestRule.onNodeWithText("Walk").assertExists()
-        press("Previous action")
+        composeTestRule.onNode(androidx.compose.ui.test.hasContentDescription("Choose action") and
+            androidx.compose.ui.test.hasText("Walk")).assertExists()
+        press("Choose action")
+        composeTestRule.mainClock.advanceTimeBy(350)
+        tap("Idle")
+        composeTestRule.mainClock.advanceTimeBy(350)
         composeTestRule.onNodeWithText("Included").assertDoesNotExist()
         composeTestRule.onNodeWithText("Downloads").assertDoesNotExist()
         composeTestRule.onNodeWithText("Rarity").assertDoesNotExist()
@@ -876,7 +928,9 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         }
         composeTestRule.mainClock.advanceTimeBy(900)
         composeTestRule.onNodeWithContentDescription("Previous card").assertDoesNotExist()
-        press("Next card")
+        composeTestRule.onNode(androidx.compose.ui.test.isDialog()).performTouchInput {
+            swipe(Offset(width * .88f, height * .4f), Offset(width * .18f, height * .4f), 350)
+        }
         composeTestRule.mainClock.advanceTimeBy(900)
         composeTestRule.onNodeWithContentDescription("Close details").performClick()
         composeTestRule.mainClock.advanceTimeBy(250)
@@ -896,7 +950,7 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         composeTestRule.mainClock.advanceTimeBy(500)
         press("Vesper")
         composeTestRule.mainClock.advanceTimeBy(500)
-        tap("Customize")
+        press("Customize")
         capture("store")
         for (section in listOf("Recipes", "Packs", "Cards")) {
             tap(section)

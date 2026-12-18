@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -262,9 +264,9 @@ internal fun ShellPanorama(id: String, title: String, number: Int, edition: JSON
         val density = LocalDensity.current
         fun type(amount: Float) = with(density) { (u * amount).toSp() }
         val floor = (edition?.optDouble("floor", 54.0) ?: 54.0).toFloat() * 1.5f
-        val feet = minOf(floor, when { expanded -> 60f; evolving -> 66f; else -> 77f })
-        val actor = when { expanded -> 37f; evolving -> 52f; else -> 43f }
-        val stage = when { expanded -> 94; evolving -> 87; else -> 110 }
+        val feet = minOf(floor, when { expanded -> 60f; evolving -> 68f; else -> 77f })
+        val actor = when { expanded -> 37f; evolving -> 50f; else -> 43f }
+        val stage = when { expanded -> 94; evolving -> 89; else -> 110 }
         if (scene != null) Image(scene, null, Modifier.fillMaxSize().offset(y = u * (feet - floor)), contentScale = ContentScale.Crop)
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(u * (150 - stage)).background(paper))
         Box(Modifier.fillMaxWidth().height(u * stage)) {
@@ -273,28 +275,43 @@ internal fun ShellPanorama(id: String, title: String, number: Int, edition: JSON
             PrintActor(slug, current, sprite, title, Modifier.align(Alignment.TopCenter)
                 .offset(y = u * (feet - actor * .92f)).size(u * actor)
                 .then(if (evolving) Modifier.clickable(onClickLabel = "Pet $title") { growth.earn(slug,"tap") } else Modifier))
-            Text("#" + number.toString().padStart(3, '0'), color = Color.White, fontFamily = FontFamily.Monospace,
-                fontSize = type(3.2f), modifier = Modifier.padding(u * 6))
-            if (!evolving || expanded) Icon(if (facts.review == "Approved") Icons.Rounded.CheckCircle else Icons.Rounded.Info, facts.review,
-                Modifier.align(Alignment.TopEnd).padding(u * 5).size(u * 7).background(Color.Black.copy(.45f), CircleShape)
+            Row(Modifier.align(Alignment.TopEnd).padding(start = u * 16, top = u * 4, end = u * 6.2f),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 2.6f)) {
+                if (!evolving || expanded) {
+                    Text(title, Modifier.weight(1f, fill = false), color = Color.White, fontFamily = FontFamily.Serif,
+                        fontSize = type(5.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text("#" + number.toString().padStart(3, '0'), color = Color.White, fontFamily = FontFamily.Monospace,
+                    fontSize = type(3.2f), letterSpacing = type(.3f))
+            }
+            if (!evolving && facts.review.isNotBlank() && facts.review != "Unspecified") Icon(if (facts.review == "Approved") Icons.Rounded.CheckCircle else Icons.Rounded.Info, facts.review,
+                Modifier.align(Alignment.TopStart).padding(u * 5).size(u * 7).background(Color.Black.copy(.45f), CircleShape)
                     .padding(u * 1), tint = if (facts.review == "Approved") Color(0xffa4ffdf) else Color.White)
         }
         if (actions.size > 1 && !expanded) {
-            Row(Modifier.align(Alignment.TopCenter).offset(y = u * (if (evolving) 3f else 84f)).clip(CircleShape).background(Color(0xc609131a)),
-                verticalAlignment = Alignment.CenterVertically) {
-                @Composable fun arrow(delta: Int) {
-                    Box(Modifier.size(u * 11).clickable(role = Role.Button) {
-                        index = (index + delta + actions.size) % actions.size
-                        if (evolving) growth.earn(slug,"play")
-                    }, contentAlignment = Alignment.Center) {
-                        Icon(if (delta < 0) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight,
-                            if (delta < 0) "Previous action" else "Next action", Modifier.size(u * 5), tint = Color.White)
+            var choosing by remember(id) { mutableStateOf(false) }
+            fun label(action: String) = action.replace('_', ' ').replaceFirstChar { it.uppercase() }
+            Box(Modifier.align(Alignment.TopCenter).offset(y = u * if (evolving) 75f else 100f)) {
+                Row(Modifier.clip(CircleShape).background(Color(0xc609131a))
+                    .clickable(role = Role.Button) { choosing = true }.semantics { contentDescription = "Choose action" }
+                    .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(label(current), Modifier.widthIn(max = u * 55), color = Color.White,
+                        fontSize = type(3.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(16.dp), tint = Color.White)
+                }
+                DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false },
+                    modifier = Modifier.heightIn(max = 280.dp)) {
+                    actions.forEachIndexed { i, action ->
+                        DropdownMenuItem(text = { Text(label(action),
+                            fontWeight = if (i == index) FontWeight.Bold else FontWeight.Normal) },
+                            onClick = {
+                                index = i
+                                choosing = false
+                                if (evolving) growth.earn(slug, "play")
+                            })
                     }
                 }
-                arrow(-1)
-                Text(current.replace('_', ' ').replaceFirstChar { it.uppercase() }, Modifier.widthIn(u * 11, u * 48),
-                    color = Color.White, textAlign = TextAlign.Center, fontSize = type(3.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                arrow(1)
             }
         }
         if (evolving) GrowthNotice(Modifier.align(Alignment.TopCenter).offset(y = u*14),slug)
@@ -302,11 +319,8 @@ internal fun ShellPanorama(id: String, title: String, number: Int, edition: JSON
             .padding(bottom = u * (if (evolving) 2.3f else 4f)),
             horizontalAlignment = Alignment.CenterHorizontally) {
             if (expanded) {
-                Row(Modifier.fillMaxWidth().height(u * 11).padding(start = u * 2),
+                Row(Modifier.fillMaxWidth().height(u * 11), horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
-                    val font = when { title.length > 11 -> 5f; title.length > 7 -> 6f; else -> 8.7f }
-                    Text(title, Modifier.weight(1f), color = Color.White, fontFamily = FontFamily.Serif,
-                        fontSize = type(font), maxLines = 2, lineHeight = type(font * 1.08f), overflow = TextOverflow.Ellipsis)
                     Row(Modifier.fillMaxHeight().background(Color(0x69080614), CircleShape)
                         .border(1.dp, Color.White.copy(.07f), CircleShape).padding(u * .9f),
                         horizontalArrangement = Arrangement.spacedBy(u * .5f)) {
@@ -377,11 +391,6 @@ internal fun ShellPanorama(id: String, title: String, number: Int, edition: JSON
                 Spacer(Modifier.height(u * 2.5f))
             } else if (progress != null) {
                 GrowthPanel(slug,title,progress,u,glow,sprite) { reveal = it }
-            } else {
-                Text(title, color = Color.White, fontSize = type(if (title.length > 14) 6.7f else 9.5f),
-                    fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    lineHeight = type(if (title.length > 14) 7.2f else 10f))
-                Spacer(Modifier.height(u * 8))
             }
             val source = remember { MutableInteractionSource() }
             val focused by source.collectIsFocusedAsState()

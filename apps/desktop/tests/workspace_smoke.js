@@ -1325,9 +1325,9 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(details.querySelector('[data-stat="layers"]').textContent.includes('5'), 'Details includes the five forms');
     await Promise.all(details.getAnimations().map(animation => animation.finished));
     const stops = [...lineage().querySelectorAll('ol > li')];
-    check(stops.length === 6 && stops[0].querySelector('.growth-replay img') &&
-      stops[1].querySelector('[data-age="baby"]') && !details.querySelector('.pack-stage .growth-replay'),
-      'hatch replay precedes the five forms in the lineage');
+    check(stops.length === 6 && stops[0].querySelector('img[alt=Egg]') && !stops[0].querySelector('button') &&
+      stops[1].querySelector('[data-age="baby"]') && stops[1].querySelector('[data-replay-age="0"]'),
+      'the static egg precedes the first replayable form');
     const [egg, baby, next] = stops.map(el => el.getBoundingClientRect());
     check(egg.right < baby.left && baby.right < next.left &&
       Math.abs(egg.top + egg.height / 2 - baby.top - baby.height / 2) < 2, 'egg and portraits share a row');
@@ -1412,10 +1412,10 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(repeat?.querySelector('.growth-result .evolution-emblem')?.src === mark.src &&
       repeat.querySelector('.growth-charge').textContent.includes('Level 4'), 'unlocked portrait replays its evolution');
     repeat.querySelector('.growth-skip').click();
-    lineage().querySelector('.growth-replay').click();
+    lineage().querySelector('[data-replay-age="0"]').click();
     const hatch = document.querySelector('#shelldexRevealOverlay[open]');
     check(hatch?.querySelector('.hatch-idle').src.includes('baby--') &&
-      hatch.querySelector('.hatch-place .evolution-emblem')?.src.endsWith('/icons/baby.svg'), 'the egg replays the first hatch');
+      hatch.querySelector('.hatch-place .evolution-emblem')?.src.endsWith('/icons/baby.svg'), 'the first form replays the hatch');
     hatch.querySelector('#btnRevealSkip').click();
     hatch.querySelector('#btnRevealContinue').click();
     check(!hatch.isConnected && dialog.dataset.side === '1' && snapshot() === beforeReplay,

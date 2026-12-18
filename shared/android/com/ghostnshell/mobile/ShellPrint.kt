@@ -20,13 +20,9 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -144,10 +140,12 @@ internal fun ShellPrint(
         }
     }.background(Color(0xff101527))) {
         val width = maxWidth
+        val printName = title.substringBefore(" · ").substringBefore(" (").substringBefore(" [")
+            .substringBefore(" — ").substringBefore(" – ").trim()
         val height = maxHeight
         val number = remember(assets, id, catalog) { ShellPrints.number(assets, id, catalog) }
         if (shown == CardFace.Details) {
-            ShellPanorama(id, title, number, edition, scene, portrait, glow)
+            ShellPanorama(id, printName, number, edition, scene, portrait, glow)
             return@BoxWithConstraints
         }
         if (!back) scene?.let {
@@ -159,9 +157,12 @@ internal fun ShellPrint(
                 translationY = -pose.y * size.height * .018f
             }, contentScale = ContentScale.Crop)
         }
+        // Match the desktop viewer's issued print on both sides. The grid follows the current age.
+        val rank = progress?.age?.rarity?.takeUnless { expanded }
+            ?: edition?.optString("rarity").orEmpty().ifBlank { "Classic" }
         // Start decoding as the flip begins, while the front is still visible.
         if (face == CardFace.Back || back) {
-            ShellBack(title, description, edition, tilt, visible = back, rarity = progress?.age?.rarity)
+            ShellBack(title, description, edition, tilt, visible = back, rarity = rank)
             if (back) return@BoxWithConstraints
         }
         if (art != "ink" && art != "void") {
@@ -187,17 +188,7 @@ internal fun ShellPrint(
         if (expanded && progress != null) {
             FirstHatch(ShellPrints.slug(id), title, Modifier.align(Alignment.TopCenter).padding(top = width * .055f))
         }
-        val rank = progress?.age?.rarity ?: edition?.getString("rarity")
-        val fire = art == "fire"
         val ink = art == "ink"
-        val spaced = art == "void" || ShellPrints.slug(id) == "ghostshell"
-        val printName = when (art) {
-            "void" -> "GHOST"
-            "fire" -> title.uppercase()
-            "ghostshell" -> if (spaced) title.uppercase() else title
-            "tide" -> "Antigravity"
-            else -> title
-        }
         // Front typography scales as part of the illustration. The detail title and reverse use system type.
         val density = LocalDensity.current
         fun type(fraction: Float, min: Float = 0f) = with(density) {
@@ -209,55 +200,22 @@ internal fun ShellPrint(
             drawRect(Brush.radialGradient(listOf(corner.copy(.62f), corner.copy(.42f), corner.copy(0f)),
                 center = Offset(size.width * .82f, size.height * .13f), radius = size.width * .79f))
         }
-        Text(buildAnnotatedString {
-            withStyle(SpanStyle(fontSize = type(.038f, 8f))) { append("#") }
-            append(number.toString().padStart(3, '0'))
-        }, Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)
-            .absolutePadding(top = width * .048f, right = width * .062f),
+        Text("#" + number.toString().padStart(3, '0'), Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)
+            .absolutePadding(top = width * .055f, right = width * .062f),
             color = if (ink) Color(0xff382e29) else Color(0xfffffbf2),
-            fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium,
-            fontSize = type(.052f, 10f), letterSpacing = type(.003f),
+            fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium,
+            fontSize = type(.032f, 9f), letterSpacing = type(.003f),
             style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum, lnum",
                 shadow = Shadow(corner.copy(.85f), Offset(0f, 1f), 4f)))
-        val nameSize = type(when {
-            fire -> .148f
-            spaced -> .059f
-            ink || rank == "Legendary" -> .113f
-            title.length > 13 -> .085f
-            else -> .096f
-        }, 10f)
-        val serif = ink || rank == "Legendary" || progress != null
-        val shade = if (ink) null else Shadow(Color.Black.copy(.8f), Offset(0f, 1f), 6f)
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .padding(horizontal = width * .07f, vertical = height * (if (spaced) .064f else .043f)),
-            verticalArrangement = Arrangement.spacedBy(width * .009f),
-            horizontalAlignment = when {
-                fire -> Alignment.End
-                progress == null && rank == "Rare" -> Alignment.Start
-                else -> Alignment.CenterHorizontally
-            }) {
-            if (rank != null && !ink && !spaced) {
-                val symbol = when (art) { "lunar" -> "☾  "; "fire" -> "ϟ  "; else -> "" }
-                Text(symbol + rank.uppercase() + (progress?.let { "  ·  LV ${it.level}" } ?: ""), color = glow, fontWeight = FontWeight.Bold, maxLines = 1,
-                    fontSize = type(.031f, 7f), letterSpacing = type(.005f),
-                    style = androidx.compose.ui.text.TextStyle(shadow = shade))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(printName, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = when { ink -> Color(0xff291c1b); spaced -> glow; fire -> Color(0xffffedc9); else -> Color.White },
-                    fontSize = nameSize, fontFamily = if (serif) FontFamily.Serif else FontFamily.SansSerif,
-                    fontStyle = if (ink || rank == "Epic") FontStyle.Italic else FontStyle.Normal,
-                    fontWeight = when { fire -> FontWeight.Black; serif -> FontWeight.Normal; else -> FontWeight.Bold },
-                    letterSpacing = type(if (art == "void") .036f else if (spaced) .016f else 0f),
-                    style = androidx.compose.ui.text.TextStyle(shadow = shade))
-                if (ink) Text("神\n話", Modifier.padding(start = 4.dp).graphicsLayer { rotationZ = 4f }
-                    .background(glow, RoundedCornerShape(1.dp)).padding(2.dp),
-                    fontSize = type(.04f, 8f), lineHeight = type(.046f, 9f), color = Color.White)
-            }
-            if (rank == "Rare" || rank == "Epic") {
-                Text(edition?.optString("title").orEmpty(), color = Color.White.copy(.92f), fontSize = type(.054f, 10f),
-                    maxLines = 1, style = androidx.compose.ui.text.TextStyle(shadow = shade))
-            }
+            .background(Brush.verticalGradient(0f to Color.Transparent, .34f to Color(0x8c080a1e), 1f to Color(0xed07091b)))
+            .padding(start = width * .08f, end = width * .08f, top = width * .12f, bottom = width * .06f),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(width * .0135f)) {
+            Text(rank.uppercase(), color = glow, fontSize = type(.031f, 7f), letterSpacing = type(.005f),
+                lineHeight = type(.036f, 8f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+            val nameSize = type(minOf(.10f, 1.48f / printName.length.coerceAtLeast(1)))
+            Text(printName, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White,
+                fontFamily = FontFamily.Serif, fontSize = nameSize, lineHeight = nameSize * 1.06f)
         }
     }
 }

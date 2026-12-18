@@ -103,8 +103,6 @@ globalThis.Growth = (() => {
   // Reuse a still so five independent WebP loops never play in the card.
   const portraits = new Map();
   function paintLineage(container, shell, app) {
-    const hatch = container.querySelector('.growth-replay');
-    if (hatch) hatch.onclick = () => app.shelldex.replayHatch(shell, hatch);
     for (const button of container.querySelectorAll('button[data-replay-age]')) {
       button.onclick = () => {
         const index = Number(button.dataset.replayAge);
@@ -142,8 +140,7 @@ globalThis.Growth = (() => {
     const p = get(shell);
     if (!p) return '';
     const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
-    const origin = `<li><button type="button" class="growth-replay" title="Replay hatch" aria-label="Replay hatch">
-      <img src="assets/shelldex/hatch/${egg.art}.png" alt="" draggable="false"></button></li>`;
+    const origin = `<li class="growth-origin"><img src="assets/shelldex/hatch/${egg.art}.png" alt="Egg" draggable="false"></li>`;
     const path = stages.map((s, i) => {
       const state = i === p.index ? 'current' : i < p.index ? 'past' : 'future';
       const next = i === p.index + 1 && !p.ready;

@@ -471,11 +471,11 @@ struct DeployButton: View {
         VStack(spacing: 7) {
             HStack(spacing: 0) {
                 Button(action: primaryAction) {
-                    HStack(spacing: 8) {
-                        Glyph(active ? "Recall" : "Deploy")
-                        Text(active ? "Recall" : "Deploy").font(.headline)
+                    HStack(spacing: onCard ? 4 : 8) {
+                        if !onCard { Glyph(active ? "Recall" : "Deploy") }
+                        Text(active ? "Recall" : "Deploy").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    .padding(.horizontal, 22).frame(minHeight: 50).contentShape(Rectangle())
+                    .padding(.horizontal, onCard ? 8 : 22).frame(maxWidth: onCard ? .infinity : nil, minHeight: 50).contentShape(Rectangle())
                 }
                 .accessibilityLabel(active ? "Recall" : "Deploy")
                 .accessibilityHint(active ? "" : hint)
