@@ -132,7 +132,7 @@ def main(argv: List[str] | None = None) -> int:
     if len(args) == 2 and args[0] == "--verify-binaries":
         return verify_binary_paths_clean(Path(args[1]).resolve())
 
-    manifest_dir = V2_ROOT
+    manifest_dir = ENGINE_ROOT
     build_release_bin: str | None = None
     verify_binaries_dir: Path | None = None
     passthrough: List[str] = []

@@ -53,6 +53,7 @@ jobs:
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: 1.91.1
           components: rustfmt, clippy
 
       - name: Rust Cache
@@ -60,7 +61,7 @@ jobs:
         with:
           workspaces: engine -> target
 
-      - name: Enforce Rust 5-Crate Policy
+      - name: Check runtime dependency policy
         shell: bash
         run: |
           echo "Verifying no banned runtime crates in engine/Cargo.toml and engine/crates/*/Cargo.toml..."

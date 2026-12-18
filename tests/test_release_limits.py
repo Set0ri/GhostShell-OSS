@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from tools.dev import cargo_reproducible as builder
 from tools.release import test_oss_release as release
 from tools.release import verify_hygiene as hygiene
 
@@ -29,3 +30,15 @@ class ReleaseSizeTests(unittest.TestCase):
                     checks = {r.test_id: r.passed for r in runner.results}
                     self.assertEqual(checks["T2-HYG-09"], extra == 0)
                     self.assertEqual(checks["T2-HYG-10"], extra == 0)
+
+
+class BuildEntrypointTests(unittest.TestCase):
+    def test_cargo_uses_engine_by_default_and_honors_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(builder.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            for extra, cwd in (([], Path(__file__).resolve().parents[1] / "engine"),
+                               (["--manifest-path", str(Path(tmp) / "Cargo.toml")], Path(tmp).resolve())):
+                with self.subTest(root=cwd):
+                    self.assertEqual(builder.main([*extra, "--build-release-bin", "host_bridge"]), 0)
+                    self.assertEqual(run.call_args.kwargs["cwd"], str(cwd))
+                    self.assertEqual(run.call_args.args[0], ["cargo", "build", "--release", "--bin", "host_bridge"])

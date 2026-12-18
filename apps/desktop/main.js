@@ -1,12 +1,16 @@
 const path = require('path');
 // ShellLoom and the renderer share this resource root in source and portable builds.
 const desktopDir = path.resolve(__dirname, '../../desktop_electron');
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, desktopCapturer, session } = require('electron');
+// Node-based host tests resolve the same Electron dependency as the renderer.
+// In the packaged application Electron provides the module itself.
+const electron = process.versions.electron ? require('electron')
+  : require('node:module').createRequire(path.join(desktopDir, 'package.json'))('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, desktopCapturer, session } = electron;
 const { desktopWindows, motionBounds } = require('./host/window_geometry');
 const roster = require('../../desktop_electron/renderer/js/shell_roster.js');
 const ShellGrowth = require('../../desktop_electron/renderer/js/shell_growth.js');
 const { ShellSizes } = require('../../desktop_electron/renderer/js/shell_sizes.js');
-const mediaAccess = require('./host/media_permissions').mediaPermissions(require('electron'));
+const mediaAccess = require('./host/media_permissions').mediaPermissions(electron);
 const fs = require('fs');
 const { spawn, execFile } = require('child_process');
 const { PermissionGate } = require('../../desktop_electron/renderer/js/sensory/permission_gate.js');
@@ -2073,7 +2077,7 @@ ipcMain.handle('atelier', async (event, msg) => {
       async authorize(provider, executable, thread) {
         const key = JSON.stringify([provider,executable,thread]);
         if (consent.has(key)) return true;
-        const { response } = await require('electron').dialog.showMessageBox(mainWindow, {
+        const { response } = await electron.dialog.showMessageBox(mainWindow, {
           type: 'question', title: 'Shell Atelier', buttons: ['Allow for this window', 'Cancel'],
           defaultId: 1, cancelId: 1, message: 'Run ' + provider + ' for Atelier drawings?',
           detail: executable + (thread ? '\nResume thread ' + thread : '') +
@@ -2529,7 +2533,7 @@ ipcMain.handle('perception-session', async (event, {start} = {}) => {
   const pending = {};
   pendingApprovals.set(sender,pending);
   const provider = providerForLive();
-  const {response} = await require('electron').dialog.showMessageBox({
+  const {response} = await electron.dialog.showMessageBox({
     type:'question', buttons:['Cancel', 'Start Live Share'], defaultId:0, cancelId:0,
     message:'Allow automatic screen analysis this session?',
     detail:provider + '. Screen snapshots may include visible text and other apps. ' +
@@ -2554,7 +2558,7 @@ ipcMain.handle('perception-session', async (event, {start} = {}) => {
 
 ipcMain.handle('window-play', async (event, request = {}) => {
   validateSenderFrame(event);
-  const {dialog,systemPreferences,Notification,powerMonitor} = require('electron');
+  const {dialog,systemPreferences,Notification,powerMonitor} = electron;
   if (request.action === 'nudge' ? !displays.forSender(event.sender) :
       event.sender !== mainWindow?.webContents) return {ok:false};
   const context = {
@@ -2586,7 +2590,7 @@ ipcMain.handle('window-play', async (event, request = {}) => {
 ipcMain.handle('component-surfaces', async event => {
   validateSenderFrame(event);
   if (!displays.forSender(event.sender) || !canTrackWindows() ||
-      cachedSettings?.window_exploration === 'edges' || require('electron').powerMonitor.getSystemIdleTime()<3) return null;
+      cachedSettings?.window_exploration === 'edges' || electron.powerMonitor.getSystemIdleTime()<3) return null;
   if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()) {
     const win = {...mainWindow.getContentBounds(), hwnd:-100, isForeground:true};
     const items = await mainWindow.webContents.executeJavaScriptInIsolatedWorld(812,[{code:`
