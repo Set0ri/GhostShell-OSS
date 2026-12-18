@@ -49,6 +49,10 @@ folders under `assets/characters/`. Preserve both the slug and the catalog ID,
 even when they differ. The studio registry, locally imported packs, installed
 editions and the separate public ShellDex repository have different lifecycles.
 Running the checks above with `--check` leaves the snapshots untouched.
+Keep Android-only Kotlin under `apps/android/app/src`. Both native apps read
+`shared/mobile/prints`. Common scene artwork lives in `shared/scenes` so that
+building either mobile app requires no Electron install. Desktop-specific
+style and layout code stays in the Electron renderer.
 
 ## 3. Where to edit each client
 

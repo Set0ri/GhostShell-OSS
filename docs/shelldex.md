@@ -33,6 +33,8 @@ node --test apps/desktop/tests/test_shelldex_registry.js
 
 Include the reviewed snapshot in the app checkout before packaging. The desktop cache lives beside the user's settings. A failed refresh leaves the previous valid version available. The private studio's `packs/registry.json` and `assets/store_previews/registry.json` remain local production inputs. Portable builds exclude both. The public snapshot drops installation and starter flags.
 
-## Choose a starter set
+## Starter editions
 
-The existing 13 folders in [assets/characters](../assets/characters/) supply offline artwork. The current platform catalogs and saved IDs still determine which editions are visible. This lineup is provisional. For a future change, check the desktop roster and archived aliases, Android's renderable IDs, iOS's local catalog and their actual packaged resources together. Preserve already installed editions and saved choices. The [private studio registration checklist](../output/Shell-roster/Registration.md) is separate from changing the public bundle.
+The 13 folders under [assets/characters](../assets/characters/) supply bundled artwork. The [desktop preset](../apps/desktop/renderer/js/shell_editions.js) also lists optional editions that enter Starters when installed and validated. An older catalog cache can display installed editions from the bundled index without offering unavailable downloads. The user’s existing selection is preserved.
+
+When updating the preset, compare stable IDs, retired aliases, action profiles, alternate forms, Android and iOS renderable IDs, and actual packaged resources. Keep review status independent from installation. Production tracking belongs in GhostShell Studio. See the [pack guide](../packs/README.md) for verification.

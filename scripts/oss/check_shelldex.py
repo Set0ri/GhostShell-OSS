@@ -15,6 +15,14 @@ def check(condition, label):
         raise ValueError(label)
 
 
+def check_archives(catalog):
+    for row in catalog["shells"]:
+        slug = row["slug"]
+        check(re.fullmatch(r"[a-z0-9_]+", slug) and row["zipFile"] == "zips/" + slug + ".zip", slug)
+        check(re.fullmatch(r"https://(?:raw\.githubusercontent\.com/Set0ri/(?:Shelldex|GhostShell-shell-packs)/[0-9a-f]{40}/zips/|github\.com/Set0ri/(?:Shelldex|GhostShell-shell-packs)/releases/download/shells-[0-9.]+/)" +
+                           re.escape(slug + ".zip"), row["downloadUrl"]), slug)
+
+
 def release(dex=None, downloads=None):
     files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
     for name in files:
@@ -32,19 +40,28 @@ def release(dex=None, downloads=None):
         check(sha256(p.read_bytes()).hexdigest() == item["sha256"], name)
     registry = (ROOT / "packs/registry.json").read_bytes()
     check(registry == (assets / "store_previews/registry.json").read_bytes(), "Registry mirror")
-    catalog = json.loads(registry)
-    slugs = {s["slug"] for s in catalog["shells"]}
-    check(len(slugs) == len(catalog["shells"]) == catalog["count"], "Catalog count")
-    for row in catalog["shells"]:
-        slug = row["slug"]
-        check(re.fullmatch(r"[a-z0-9_]+", slug) and row["zipFile"] == "zips/" + slug + ".zip", slug)
-        check(re.fullmatch(r"https://(?:raw\.githubusercontent\.com/Set0ri/(?:Shelldex|GhostShell-shell-packs)/[0-9a-f]{40}/zips/|github\.com/Set0ri/(?:Shelldex|GhostShell-shell-packs)/releases/download/shells-[0-9.]+/)" +
-                           re.escape(slug + ".zip"), row["downloadUrl"]), slug)
+    # Older clients use the preview mirror. Current clients read the shared
+    # snapshot, which also includes new downloads and built-in companions.
+    legacy = json.loads(registry)
+    catalog = json.loads((ROOT / "shared/shelldex/registry.json").read_text(encoding="utf8"))
+    for source in (legacy, catalog):
+        check_archives(source)
+        slugs = {s["slug"] for s in source["shells"]}
+        check(len(slugs) == len(source["shells"]) == source["count"], "Catalog count")
+    published = {s["slug"]: s for s in catalog["shells"]}
+    for row in legacy["shells"]:
+        current = published.get(row["slug"])
+        check(current and all(current[k] == row[k] for k in ("id", "sha256", "sizeBytes", "zipFile")),
+              "Legacy pack identity changed: " + row["slug"])
+    slugs = set(published)
     print(f"Verified {len(names)} assets and {len(slugs)} optional entries")
     if dex is None:
         return
-    root = Path(dex)
-    check(registry == (root / "registry.json").read_bytes(), "Cross-repository registry")
+    root = Path(dex).resolve()
+    # Apply the same URL normalization and field allowlist as the app. The
+    # public feed also carries starter order, which clients manage locally.
+    subprocess.run(["node", "scripts/pull-shelldex.cjs", str(root / "registry.json"), "--check"],
+                   cwd=ROOT, check=True)
     retired = json.loads((root / "archive/registry.json").read_text(encoding="utf8"))
     check(slugs.isdisjoint(row["slug"] for row in retired["shells"]), "Retired pack exposed")
     for row in catalog["shells"] + retired["shells"]:
