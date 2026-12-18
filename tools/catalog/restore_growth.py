@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -18,6 +19,23 @@ def digest(path):
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             sha.update(chunk)
     return sha.hexdigest()
+
+
+def install_clip(target, data, expected):
+    """Publish complete clips without replacing another build's verified work."""
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError(f"Clip checksum mismatch for {target.name}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # Both native builds can restore the same missing clip. A hard link makes
+    # the whole file visible at once and fails if another writer got there first.
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        staged = Path(tmp) / "clip"
+        staged.write_bytes(data)
+        try:
+            os.link(staged, target)
+        except FileExistsError:
+            if target.is_symlink() or not target.is_file() or digest(target) != expected:
+                raise ValueError(f"Conflicting growth clip {target.name}") from None
 
 
 def restore(pack, files, packs=None):
@@ -50,12 +68,7 @@ def restore(pack, files, packs=None):
             raise ValueError(f"Pack checksum mismatch for {slug}")
         with ZipFile(archive) as z:
             for target, member, expected in missing:
-                data = z.read(member)
-                if hashlib.sha256(data).hexdigest() != expected:
-                    raise ValueError(f"Clip checksum mismatch for {member}")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with target.open("xb") as output:
-                    output.write(data)
+                install_clip(target, z.read(member), expected)
 
 
 if __name__ == "__main__":
