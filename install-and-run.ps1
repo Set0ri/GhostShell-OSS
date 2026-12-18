@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $false)]
-    [ValidateSet('', 'desktop', 'v1', 'android-v2', 'doctor', 'test')]
+    [ValidateSet('', 'desktop', 'v1', 'android', 'android-v2', 'doctor', 'test')]
     [string]$Mode = '',
 
     [Parameter(Mandatory = $false)]
@@ -190,11 +190,12 @@ function Invoke-GhostMode {
     param([Parameter(Mandatory = $true)][string]$SelectedMode)
 
     if ($SelectedMode -eq 'v1') { $SelectedMode = 'desktop' }
+    if ($SelectedMode -eq 'android-v2') { $SelectedMode = 'android' }
     switch ($SelectedMode) {
         'desktop' {
             Start-DesktopApp -AppDir (Join-Path $RepoRoot 'apps/desktop') -NpmScript 'start' -Label 'GhostShell-OSS Desktop'
         }
-        'android-v2' {
+        'android' {
             Invoke-AndroidInstall -ProjectDir (Join-Path $RepoRoot 'apps\android') -StackLabel 'GhostShell Android'
         }
         'doctor' {
@@ -230,7 +231,7 @@ if ([string]::IsNullOrWhiteSpace($selection)) {
 
 switch ($selection.Trim().ToUpperInvariant()) {
     '1' { Invoke-GhostMode -SelectedMode 'desktop' }
-    '2' { Invoke-GhostMode -SelectedMode 'android-v2' }
+    '2' { Invoke-GhostMode -SelectedMode 'android' }
     '3' { Invoke-DoctorOrTest -Action 'both' }
     'Q' { Write-Host '  Goodbye!' -ForegroundColor DarkGray; exit 0 }
     default {

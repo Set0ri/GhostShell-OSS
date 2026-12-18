@@ -7,6 +7,7 @@ on:
       - "apps/desktop/**"
       - "integrations/**"
       - "scripts/build-runtime.cjs"
+      - "scripts/dev.py"
       - "apps/android/app/src/**"
       - "engine/**"
       - "tools/dev/**"
@@ -31,6 +32,7 @@ on:
       - "apps/desktop/**"
       - "integrations/**"
       - "scripts/build-runtime.cjs"
+      - "scripts/dev.py"
       - "apps/android/app/src/**"
       - "engine/**"
       - "tools/dev/**"
@@ -84,10 +86,7 @@ jobs:
         run: npm ci --no-audit
 
       - name: Verify ShellLoom sources, timing, codecs and review gates
-        run: |
-          export NODE_PATH="$PWD/apps/desktop/node_modules"
-          node tools/atelier/verify-source.cjs
-          node --test atelier/shellloom/hd24/test-*.cjs tools/atelier/tests/{walk,resolution,typing}.cjs tools/atelier/workflow/graph.test.cjs
+        run: python3 scripts/dev.py test --scope atelier
 
       - name: Run Desktop Automated Parity & Contract Suites
         working-directory: apps/desktop

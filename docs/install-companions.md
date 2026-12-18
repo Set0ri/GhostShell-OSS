@@ -67,31 +67,31 @@ On macOS, install Command Line Tools. On Windows, install the Visual C++ build t
 
 Use the preview APK on an arm64-v8a or x86_64 Android 8+ device. For developer installation, connect a test phone with USB debugging enabled, authorize that computer and run `adb install -r GhostShell-Android-preview.apk`. If Android reports a signing-key conflict, preserve your existing installation and data. Use a separate test device or build with the matching key.
 
-For the new Android client, install JDK 17+, Android SDK 36.1, NDK r28c and Rust with the Android targets. Set ANDROID_HOME and ANDROID_NDK_HOME to your SDK and NDK directories. Use `gradlew.bat` on Windows.
+For Android, use JDK 21, Android SDK 36.1, NDK r28c and Rust with the Android targets. Set ANDROID_HOME and ANDROID_NDK_HOME to your SDK and NDK directories. Use `gradlew.bat` on Windows.
 
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
 cargo install cargo-ndk --locked
-cd v2/apps/android
-sh gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+python3 tests/android-packages.py
+adb install -r apps/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Verify the APK contains both native libraries before distribution. Build the older Android client using the root Gradle wrapper. Read the [Android guide](../v2/apps/android/README.md) for signing and permissions. Deploy asks for overlay access. Use screen sharing or speech only when needed.
+Verify the APK contains both native libraries before distribution. Read the [Android guide](../apps/android/README.md) for signing and permissions. Deploy asks for overlay access. Use screen sharing or speech only when needed.
 
 ### iPhone and iPad
 
-**iOS coming soon.** The [SwiftUI preview](../ios/README.md) runs inside the app on iOS and iPadOS 16 or later. It includes 13 offline companions, a searchable ShellDex and two scenes.
+**iOS coming soon.** The [SwiftUI preview](../apps/ios/README.md) runs inside the app on iOS and iPadOS 16 or later. It includes 13 offline companions, a searchable ShellDex and two scenes.
 
-Install Xcode, an iOS Simulator runtime, XcodeGen and Rust as described in the [iOS guide](../ios/README.md). From this checkout, run
+Install Xcode, an iOS Simulator runtime, XcodeGen and Rust as described in the [iOS guide](../apps/ios/README.md). From this checkout, run
 
 ```sh
 rustup target add aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-ios
-bash ios/build-simulator.sh
-open ios/GhostShell.xcodeproj
+bash apps/ios/build-simulator.sh
+open apps/ios/GhostShell.xcodeproj
 ```
 
-Select an iPhone or iPad simulator and press **⌘R**. The existing December Simulator ZIP works only in Simulator. For a physical device, follow the [signing and build guide](../ios/README.md#run-on-your-own-iphone-or-ipad).
+Select an iPhone or iPad simulator and press **⌘R**. The existing December Simulator ZIP works only in Simulator. For a physical device, follow the [signing and build guide](../apps/ios/README.md#run-on-your-own-iphone-or-ipad).
 
 ## Create, deploy and connect an AI
 

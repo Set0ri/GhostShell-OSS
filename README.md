@@ -10,7 +10,7 @@
 
 [Install and compile](docs/install-companions.md) · [Give your agent a companion](docs/install-companions.md#give-your-coding-agent-its-own-shell) · [Download the apps](https://github.com/Set0ri/GhostShell-OSS/releases/latest)
 
-[Product scope](docs/companion-clients.md) · [How companions move](docs/physical-behavior.md) · [Shared runtime plan](docs/shared-runtime-plan.md) · [Build the iOS preview](apps/ios/README.md)
+[Product scope](docs/companion-clients.md) · [How companions move](docs/physical-behavior.md) · [Architecture](docs/ARCHITECTURE.md) · [Build the iOS preview](apps/ios/README.md)
 
 **[Browse all 81 shells](docs/shells.md) · [Get 68 more shells in ShellDex](https://github.com/Set0ri/Shelldex#readme)**
 
@@ -51,53 +51,11 @@ A local graphical desktop is required for the agent window. See [setup and remov
 
 ## Install and run
 
-The 13 built-in shells work offline after setup. Downloads and remote AI features need a network connection. You can use the companions without an API key.
+The 13 built-in shells work offline after setup. You can use them without an API key.
 
-### Option A: 1-Click Launch on Windows (Recommended)
-
-1. Clone the repository:
-   ```powershell
-   git clone --depth 1 https://github.com/Set0ri/GhostShell-OSS.git
-   cd GhostShell-OSS
-   ```
-   > **ShellDex** has [68 optional packs](https://github.com/Set0ri/Shelldex). Install individual downloads in the desktop store.
-2. **Double-click [`Start-GhostShell.bat`](Start-GhostShell.bat)** in Windows Explorer (or run it from PowerShell / Command Prompt):
-   ```powershell
-   .\Start-GhostShell.bat                # Interactive menu
-   .\Start-GhostShell.bat -Mode desktop  # Install dependencies, build the runtime and launch GhostShell
-   .\Start-GhostShell.bat -Mode rig      # Launches the Interactive 2.0 Shell UI Rig (Desktop + Mobile Portrait/IME preview)
-   .\Start-GhostShell.bat -Mode doctor   # Verifies your local Node, Rust, Python & Android ADB setup
-   ```
-   > Source builds require Node.js, npm and Rust with the platform linker. Install the motion target once with `rustup target add wasm32-unknown-unknown`. The portable app includes the runtime.
-
-### Option B: 1-Command Install to Your Android Phone or Emulator
-
-Plug in an Android phone with **USB Debugging** enabled (or open an Android Studio Emulator) and run:
-
-```powershell
-# Using the Windows launcher:
-.\Start-GhostShell.bat -Mode android      # Install on a connected Android device
-
-# Or using the cross-platform developer CLI:
-python scripts/dev.py android --action install
-```
-
-Once opened on Android, tap **Deploy** (and grant the one-time *Display over other apps* permission) so your companions walk and climb directly over any mobile app!
-
-### Option C: Unified Cross-Platform Developer CLI (`scripts/dev.py`)
-
-[`scripts/dev.py`](scripts/dev.py) provides a single typed CLI for setup, diagnostics, running apps, testing, and regenerating screenshots:
-
-```bash
-python scripts/dev.py doctor                      # Check Node, Electron, Cargo, Python & Android toolchains
-python scripts/dev.py install --with-rust         # Install desktop dependencies and build the runtime
-python scripts/dev.py run                         # Launch GhostShell Desktop
-python scripts/dev.py run --target rig            # Launch Standalone 2.0 Shell UI Rig Workbench
-python scripts/dev.py serve --port 4173           # Launch Progressive Live Component Workbench (http://127.0.0.1:4173/?workbench=1)
-python scripts/dev.py check                       # Run strict OSS hygiene, Zero-Border lint & Cargo checks
-python scripts/dev.py test --scope all            # Run Rust, desktop, Python integration and visual tests
-python scripts/dev.py screenshots --update        # Re-capture Retina WebP & GIF gallery from live apps
-```
+- **Windows** users can open [Start-GhostShell.bat](Start-GhostShell.bat) after [desktop setup](docs/install-companions.md#windows-and-macos).
+- **Android** users can connect an authorized phone or start an emulator, then run `python3 scripts/dev.py android --action install` after [Android setup](docs/install-companions.md#android). Deploy asks for overlay access.
+- **Contributors** can check a fresh clone with `node --test tests/repository-layout.test.cjs`. The [contributor guide](CONTRIBUTING.md) lists one starting point for each app, the engine and Atelier.
 
 ### Create a shell
 
@@ -207,79 +165,27 @@ Captured at native **Google Pixel 8** resolution via `Roborazzi` + `Robolectric`
 
 ---
 
-## Architecture & Quality-of-Life Highlights
-
-| Pillar | Engineering Highlight |
-| :--- | :--- |
-| **🦀 Modular 10-Crate Rust 2.0 Engine** | Strict **5-crate runtime dependency ceiling** (`serde`, `serde_json`, `bytemuck`, `parking_lot`, `rayon` + optional `ureq`). `ghostnshell-ffi` is cleanly partitioned into domain modules (`host_runtime/{mod,persistence,assets,rpc_onboarding_catalog,rpc_ai_budget,rpc_swarm,rpc_settings_lab,rpc_overlay_ui}.rs`) with typed `RpcErrorCode` envelopes and atomic `.tmp` + `.corrupt.bak` quarantine recovery. |
-| **⚡ Strongly Typed Modular Desktop UI** | `jsconfig.json` (`checkJs: true`), shared JSDoc RPC contracts (`renderer/js/types/rpc_contracts.js`), schema-validated CRUD stores with automatic corruption backup (`crud_store.js` & `storage_crud.js`), and decomposed overlay modules (`speech_sanitizer`, `speech_and_badges`, `tray_chrome`, `talk_composer`). |
-| **📱 1:1 Desktop & Android Parity** | Identical Zero-Border Liquid-Glass tokens, 16-state Shimeji physics (`ThrowIe`, wall climb, ceiling crawl, anti-moonwalk reconciliation), outward-expanding two-tone trays, and 4-tier settings cascade across Electron (`Windows`) and Jetpack Compose (`Android`). |
-| **🎨 5-Format Animation & UAP** | Supports `GIF89a`, `1×N Strip`, `24fps Cel` (`[4,4,4,4,4,5]cs`), `6×6 Atlas`, and procedural `VectorRig`, backed by the 37-action Universal Animation Pipeline (`tools/uap/`). |
-| **🔌 15-Tool Embodied MCP Bridge** | Official `/agy-customizations` plugin (`integrations/mcp/plugins/ghostnshell-agy-bridge/`) with `< 50ms` native Rust lifecycle hooks and priority-leased agent puppeteering (`Autonomous < Scheduled < Antigravity(TTL) < UserGrab`). |
-
----
-
-## Verification & Automated Test Suites
-
-Run the commands from the repository root. The Python end-to-end tests require the release host, FFmpeg, FFprobe and the demo files produced below.
-
-```bash
-rustup target add wasm32-unknown-unknown
-cargo build --manifest-path engine/Cargo.toml --release --bin host_bridge
-cargo test --manifest-path engine/Cargo.toml --workspace
-npm --prefix apps/desktop test
-./gradlew :app:testDebugUnitTest :app:assembleDebug
-(cd apps/android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
-python -m pip install pytest numpy pillow pyyaml opencv-python-headless scipy jsonschema
-python scripts/visual/restore_gallery.py
-python tools/demo_video/generate_demo_videos.py
-python -m pytest tools/uap tests/integration
-python scripts/oss/verify_hygiene.py --strict
-python scripts/oss/test_oss_release.py --target . --strict --run-builds
-```
-
----
-
 ## Building from source
 
-[Source layout and verification](docs/repository-migration.md) describes the app entry points and how to reproduce a release checkout.
-Run `npm --prefix apps/desktop run setup` to install desktop dependencies and verify the eight hatch paintings from the pinned public history.
-A shallow clone fetches the same paintings from GitHub.
+Follow the [platform setup guide](docs/install-companions.md) to build just the app you need. On macOS and Windows, `npm ci --prefix apps/desktop` installs the matching Electron dependencies and restores eight verified hatch paintings. A shallow clone fetches these paintings from GitHub.
 
 Mobile builds restore 94 original Oden and Milk clips from two public ShellDex releases on first use. Allow about 1.9 GB of downloads.
 For an offline build, run `python3 tools/catalog/restore_growth.py --packs /path/to/zips` with both complete ZIPs first.
 The script verifies the packs and each extracted file. Later builds reuse the verified clips and preserve local changes.
 
-## Repository Layout
+## Repository layout
 
-See [architecture](docs/ARCHITECTURE.md) for the production workflow and [migration notes](docs/repository-migration.md) for test commands and recovery.
+| If you want to change | Start in |
+| --- | --- |
+| The desktop, Android or iOS experience | [apps](apps/) |
+| Shared motion and native bindings | [engine](engine/) |
+| Shell design, animation, review or export | [atelier](atelier/) |
+| Cards, scenes, behavior or pack formats | [shared](shared/) |
+| MCP or Chrome | [integrations](integrations/) |
+| Shipped art and distribution | [assets](assets/) and [packs](packs/) |
+| Build commands and checks | [tools](tools/) and [tests](tests/) |
 
-```text
-apps/
-  desktop/           Electron host, renderer and platform adapters for macOS and Windows
-  android/           Android app, Gradle build and JNI bindings
-  ios/               SwiftUI app, widget and Swift bindings
-atelier/
-  design/            Approved turnaround identity and project setup
-  shellloom/         Action plans, automated gates and the HD24 renderer
-  review/            Playback evidence, signoff and approval invalidation
-  binder/            Approved pack and single-action export
-engine/              Rust workspace, native bridges and runtime policy
-shared/
-  behavior/          Behavior policy and shared test cases
-  pack-format/       Manifest, motion and clip readers
-  shelldex/          Catalog, card artwork map, serials and Panorama
-  desktop/           Desktop controls, visual styles and download options
-  android/           Shared Android components and generated card data
-integrations/
-  mcp/               Agent protocol and optional Antigravity bridge
-  chrome/            Opt-in page geometry extension and native host
-assets/              Shipped artwork, 13 starters in characters/ and asset provenance
-packs/               Registry, schema and local installation locations
-tools/               Build, catalog, import, development, test and release utilities
-tests/               Cross-client contracts, integration and distribution checks
-docs/                Setup, architecture, production guides and history
-```
+See the [architecture map](docs/ARCHITECTURE.md) for ownership and the [migration guide](docs/repository-migration.md) for compatibility and recovery.
 
 ---
 
@@ -295,7 +201,7 @@ The screenshots in the visual tour come from the [original media directory](http
 
 ## Contributing & Security
 
-- Please read [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, architectural invariants (Zero Borders Policy, 5-crate Rust runtime ceiling, 1:1 Desktop/Android parity), and PR verification gates.
+- See [Contributing](CONTRIBUTING.md) for setup and tests by component.
 - Please review [SECURITY.md](SECURITY.md) for security invariants and private vulnerability disclosure.
 - Community interactions are governed by our [Code of Conduct](CODE_OF_CONDUCT.md).
 

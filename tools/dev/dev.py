@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""
-GhostShell Unified Developer & Release CLI (`scripts/dev.py`).
-
-Supported Today: Windows 10/11 & Android 8.0+ | Coming Soon: macOS & iOS.
-
-Subcommands:
-  - doctor      Inspect local Node, Electron, Rust/Cargo, Python, and Android/ADB toolchains.
-  - install     Install desktop npm dependencies (and optionally build Rust `host_bridge`).
-  - run         Launch GhostShell Desktop.
-  - shell       Plan, create and deploy a local desktop shell.
-  - android     Run unit tests, assemble APK, or install onto a connected device (`v2` or `v1`).
-  - check       Run OSS hygiene gates, static zero-border UI lint, and optional Cargo check.
-  - test        Execute test suites (`all|rust|desktop|python|visual`).
-  - screenshots Capture the desktop gallery (`--update`).
-"""
+"""Developer commands for the GhostShell desktop and Android apps."""
 
 from __future__ import annotations
 
@@ -27,9 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Sequence
 
-AndroidStack = Literal["v2", "v1"]
 AndroidAction = Literal["test", "assemble", "install"]
-TestScope = Literal["all", "rust", "desktop", "desktop1", "python", "visual"]
+TestScope = Literal["all", "atelier", "rust", "desktop", "desktop1", "python", "visual"]
 
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 DESKTOP_DIR: Path = REPO_ROOT / "apps/desktop"
@@ -75,12 +60,13 @@ def resolve_gradle_wrapper(project_dir: Path) -> str:
     raise FileNotFoundError(f"Missing Gradle wrapper at {wrapper_path}")
 
 
-def run_step(cmd: Sequence[str], cwd: Path = REPO_ROOT, label: str | None = None) -> int:
+def run_step(cmd: Sequence[str], cwd: Path = REPO_ROOT, label: str | None = None,
+             *, env: dict[str, str] | None = None) -> int:
     if label:
         print(f"\n==> {label}")
     printable = " ".join(str(part) for part in cmd)
     print(f"    $ {printable}  (cwd={cwd.relative_to(REPO_ROOT) if cwd != REPO_ROOT else '.'})")
-    completed = subprocess.run([str(c) for c in cmd], cwd=str(cwd), check=False)
+    completed = subprocess.run([str(c) for c in cmd], cwd=str(cwd), check=False, env=env)
     return int(completed.returncode)
 
 
@@ -104,15 +90,29 @@ def query_version_line(exe_path: str | None, args: Sequence[str] = ("--version",
         return f"error probing ({exc})"
 
 
+def electron_ready(package: Path) -> bool:
+    try:
+        executable = (package / "path.txt").read_text(encoding="utf-8").strip()
+    except OSError:
+        return False
+    return (package / "dist" / executable).is_file()
+
+
 def ensure_npm_installed(app_dir: Path, force_ci: bool = False) -> int:
     electron_pkg = app_dir / "node_modules" / "electron"
     needs_loom = app_dir == DESKTOP_DIR and not (electron_pkg.parent / "sharp").exists()
-    if electron_pkg.exists() and not needs_loom and not force_ci:
-        return 0
     npm_bin = resolve_executable("npm")
     if not npm_bin:
-        print("[ERROR] 'npm' was not found on PATH. Install Node.js 20+ from https://nodejs.org/", file=sys.stderr)
+        print("[ERROR] 'npm' was not found on PATH. Install Node.js 22 or 24 LTS from https://nodejs.org/", file=sys.stderr)
         return 1
+    if electron_pkg.exists() and not needs_loom and not force_ci:
+        if electron_ready(electron_pkg):
+            return 0
+        rc = run_step([npm_bin, "rebuild", "electron"], cwd=app_dir, label="Repairing Electron")
+        if rc or not electron_ready(electron_pkg):
+            print("Electron is incomplete. Check the download with Node.js 22 or 24 LTS.", file=sys.stderr)
+            return rc or 1
+        return 0
     rel = app_dir.relative_to(REPO_ROOT)
     return run_step([npm_bin, "ci"], cwd=app_dir, label=f"Installing npm dependencies in {rel}")
 
@@ -146,7 +146,7 @@ def ensure_host_bridge_built() -> int:
 def cmd_doctor(_args: argparse.Namespace) -> int:
     print("========================================================================================")
     print(" GhostShell Toolchain Doctor")
-    print(" Supported Today: Windows 10/11 & Android 8.0+ | Coming Soon: macOS & iOS")
+    print(" Desktop builds for Windows and macOS | Android | iOS preview")
     print("========================================================================================")
     print(f" Host OS      : {platform.system()} {platform.release()} ({platform.machine()})")
     print(f" Python       : {sys.version.split()[0]} ({sys.executable})")
@@ -159,11 +159,12 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     java_bin = resolve_executable("java")
     bridge_bin = resolve_host_bridge_binary()
 
+    electron = electron_ready(DESKTOP_DIR / "node_modules" / "electron")
     probes: list[ProbeItem] = [
         ProbeItem("node", True, node_bin is not None, query_version_line(node_bin)),
         ProbeItem("npm", True, npm_bin is not None, query_version_line(npm_bin)),
-        ProbeItem("cargo", False, cargo_bin is not None, query_version_line(cargo_bin)),
-        ProbeItem("rustc", False, rustc_bin is not None, query_version_line(rustc_bin)),
+        ProbeItem("cargo", True, cargo_bin is not None, query_version_line(cargo_bin)),
+        ProbeItem("rustc", True, rustc_bin is not None, query_version_line(rustc_bin)),
         ProbeItem(
             "host_bridge",
             False,
@@ -173,8 +174,8 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         ProbeItem(
             "electron",
             False,
-            (DESKTOP_DIR / "node_modules" / "electron").exists(),
-            "installed" if (DESKTOP_DIR / "node_modules" / "electron").exists() else "missing (auto-installed via npm ci)",
+            electron,
+            "installed" if electron else "missing or incomplete (run scripts/dev.py run to install)",
         ),
         ProbeItem("java", False, java_bin is not None, query_version_line(java_bin, ("-version",))),
         ProbeItem("adb", False, adb_bin is not None, query_version_line(adb_bin, ("version",))),
@@ -194,10 +195,10 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     print("----------------------------------------------------------------------------------------")
 
     if missing_required > 0:
-        print(f"Doctor result: {missing_required} required tool(s) missing. Please install Node.js 20+ and npm.", file=sys.stderr)
+        print(f"Doctor result: {missing_required} required tool(s) missing. Check the failed desktop prerequisites above.", file=sys.stderr)
         return 1
 
-    print("Doctor result: READY (Core runtime & scripting toolchains verified).")
+    print("Doctor result: Desktop commands found. Install the Rust target with rustup target add wasm32-unknown-unknown before building.")
     return 0
 
 
@@ -222,7 +223,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         rc = ensure_npm_installed(DESKTOP_DIR, force_ci=False)
         if rc != 0:
             return rc
-    return run_step([npm_bin, "start"], cwd=REPO_ROOT / "apps" / "desktop", label="Launching GhostShell Desktop")
+    return run_step([npm_bin, "start"], cwd=DESKTOP_DIR, label="Launching GhostShell Desktop")
 
 
 def cmd_shell(args: argparse.Namespace) -> int:
@@ -245,7 +246,6 @@ def cmd_shell(args: argparse.Namespace) -> int:
 
 
 def cmd_android(args: argparse.Namespace) -> int:
-    stack: AndroidStack = args.stack
     action: AndroidAction = args.action
     project_dir = ANDROID_DIR
 
@@ -266,7 +266,7 @@ def cmd_android(args: argparse.Namespace) -> int:
         "install": ":app:installDebug",
     }
     task = gradle_task_map[action]
-    return run_step([gradle_cmd, task], cwd=project_dir, label=f"Android ({stack}) Gradle {task}")
+    return run_step([gradle_cmd, task], cwd=project_dir, label=f"Android Gradle {task}")
 
 
 def cmd_check(_args: argparse.Namespace) -> int:
@@ -335,11 +335,34 @@ def cmd_test(args: argparse.Namespace) -> int:
                 str(CARGO_REPRO_SCRIPT),
                 "--manifest-path",
                 str(CARGO_MANIFEST),
-                "--test",
+                "test",
+                "--locked",
                 "--workspace",
             ],
             cwd=REPO_ROOT,
             label="Running Rust Workspace Unit & Integration Tests",
+        )
+
+    def run_atelier() -> int:
+        node = resolve_executable("node")
+        modules = DESKTOP_DIR / "node_modules"
+        if not node or not (modules / "sharp").exists():
+            print("Install Node.js 22 or 24 LTS and run npm ci --prefix apps/desktop.", file=sys.stderr)
+            return 1
+        rc = run_step([node, "tools/atelier/verify-source.cjs"], label="Verify ShellLoom source hashes")
+        if rc:
+            return rc
+        # Expand the file list here so Windows and Unix run the same tests.
+        tests = sorted((REPO_ROOT / "atelier/shellloom/hd24").glob("test-*.cjs"))
+        if not tests:
+            print("Missing ShellLoom HD24 tests.", file=sys.stderr)
+            return 1
+        return run_step(
+            [node, "--test", *(str(file) for file in tests),
+             "tools/atelier/tests/walk.cjs", "tools/atelier/tests/resolution.cjs",
+             "tools/atelier/tests/typing.cjs", "tools/atelier/workflow/graph.test.cjs"],
+            label="ShellLoom, review and project workflow",
+            env={**os.environ, "NODE_PATH": str(modules)},
         )
 
     def run_visual() -> int:
@@ -365,6 +388,8 @@ def cmd_test(args: argparse.Namespace) -> int:
 
     if scope in ("desktop", "desktop1"):
         return run_desktop()
+    if scope == "atelier":
+        return run_atelier()
     if scope == "python":
         return run_python()
     if scope == "rust":
@@ -373,7 +398,7 @@ def cmd_test(args: argparse.Namespace) -> int:
         return run_visual()
 
     # scope == "all"
-    for runner in (run_desktop, run_python, run_visual):
+    for runner in (run_desktop, run_atelier, run_python, run_visual):
         rc = runner()
         if rc != 0:
             return rc
@@ -416,7 +441,7 @@ def cmd_screenshots(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dev.py",
-        description="GhostShell Unified Developer CLI (Windows 10/11 & Android 8.0+ Today; macOS & iOS Coming Soon).",
+        description="Build and test GhostShell for desktop and Android, or check Atelier and the engine.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -424,14 +449,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc.set_defaults(func=cmd_doctor)
 
     p_inst = sub.add_parser("install", help="Install desktop dependencies.")
-    p_inst.add_argument("--target", choices=["all", "desktop", "v1"], default="all")
+    p_inst.add_argument("--target", choices=["all", "desktop", "v1"], default="all", help=argparse.SUPPRESS)
     p_inst.add_argument("--with-rust", action="store_true", help="Also compile release host_bridge binary.")
     p_inst.set_defaults(func=cmd_install)
 
     p_run = sub.add_parser("run", help="Launch GhostShell Desktop.")
     p_run.add_argument("--target", choices=["desktop", "v1"], default="desktop",
-                        help="desktop (default), v1 (desktop alias)")
-    p_run.add_argument("--skip-install", action="store_true", help="Skip automatic npm ci / host_bridge build checks.")
+                        help=argparse.SUPPRESS)
+    p_run.add_argument("--skip-install", action="store_true", help="Skip the desktop dependency check.")
     p_run.set_defaults(func=cmd_run)
 
     p_shell = sub.add_parser("shell", help="Create and deploy local desktop shells with ShellLoom.")
@@ -445,7 +470,7 @@ def build_parser() -> argparse.ArgumentParser:
     actions.add_parser("deploy", help="Show a previously created shell.").add_argument("slug")
 
     p_and = sub.add_parser("android", help="Test, assemble, or install the Android app.")
-    p_and.add_argument("--stack", choices=["v2"], default="v2")
+    p_and.add_argument("--stack", choices=["v2"], default="v2", help=argparse.SUPPRESS)
     p_and.add_argument("--action", choices=["test", "assemble", "install"], default="install")
     p_and.set_defaults(func=cmd_android)
 
@@ -455,13 +480,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_tst = sub.add_parser("test", help="Run automated test suites.")
     p_tst.add_argument(
         "--scope",
-        choices=["all", "rust", "desktop", "desktop1", "python", "visual"],
+        choices=["all", "atelier", "rust", "desktop", "desktop1", "python", "visual"],
         default="all",
     )
     p_tst.set_defaults(func=cmd_test)
 
     p_scr = sub.add_parser("screenshots", help="Capture deterministic Electron visual screenshots.")
-    p_scr.add_argument("--stack", choices=["all", "desktop", "v1"], default="all")
+    p_scr.add_argument("--stack", choices=["all", "desktop", "v1"], default="all", help=argparse.SUPPRESS)
     p_scr.add_argument("--update", action="store_true", help="Update golden visual baselines.")
     p_scr.set_defaults(func=cmd_screenshots)
 

@@ -1,5 +1,15 @@
 # GhostShell for Android
 
+Open this directory in Android Studio. Run the following from the repository root after [installing the Android prerequisites](../../docs/install-companions.md#android). The Gradle wrapper selects the build tool version.
+
+```sh
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+python3 tests/android-packages.py
+```
+
+The app and its tests live in `app/src/`. Gradle links the Rust engine and packages shared scenes, cards and behavior from the repository root. The debug APK is in `app/build/outputs/apk/debug/` under this directory.
+
+
 The preview APK includes the native engine for arm64-v8a and x86_64. It targets Android 8 or later. The APK comes with the original built-in artwork and no provider keys.
 
 The installed app uses Rust for simulation, provider decisions, budgets and saved state. The Kotlin reference implementation runs only in JVM tests. The host JNI tests also exercise a native session and a save across restarts.
@@ -89,7 +99,7 @@ Drag a floating shell to the bottom × to recall it. The target highlights when 
 
 The shared mobile bundle includes Oden and Milk, their hatch performances, scores and five ages. From the repository root, run `node tools/catalog/mobile-growth.cjs` to check the rules against desktop and verify the clips. Add `--refresh` in a checkout with the full desktop packs to copy updated deliveries. Keep the two AAC scores in `shared/shelldex/growth` when refreshing.
 
-The 13 built-in cards use Set0ri & GhostShell Contributors’ Still Worlds illustrations from `shared/scenes/still-worlds`. The Android build reads `shared/mobile/prints/index.json` to package only these illustrations. In a full checkout, run `node scripts/oss/android-prints.cjs` to refresh that index after editing the desktop catalog. The preview source archive includes the index and all required WebPs.
+The 13 built-in cards use Set0ri & GhostShell Contributors’ Still Worlds illustrations from `shared/scenes/still-worlds`. The Android build reads both catalogs in `shared/mobile/prints/` to select the illustrations. In a full checkout, run `node scripts/oss/android-prints.cjs` to refresh that index after editing the desktop catalog. The preview source archive includes the index and all required WebPs.
 
 The mobile Swarm backdrops are exports of the GhostShell desktop Swarm Labs landscape in `apps/desktop/renderer/js/components/swarm_landscape.js` with the dawn, dusk and night palettes in `renderer/css/swarm.css`.
 
@@ -100,7 +110,6 @@ Use JDK 21, Gradle 9.3.1, Android SDK 36.1, build tools 36.0.0 and an NDK with A
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
 cargo install cargo-ndk --locked
-chmod +x apps/android/gradlew
 export KEYSTORE_PATH=/absolute/path/to/release.p12
 export KEY_ALIAS=upload
 export STORE_PASSWORD_FILE=/absolute/path/to/private-password-file

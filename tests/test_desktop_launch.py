@@ -43,7 +43,8 @@ class DesktopLaunchTests(unittest.TestCase):
         self.assertEqual(launcher.count("Start-DesktopApp -AppDir"), 1)
         self.assertIn("Join-Path $RepoRoot 'apps/desktop'", launcher)
         self.assertNotIn("'v2'", launcher)
-        for mode in ("desktop", "android-v2"):
+        self.assertIn("$SelectedMode -eq 'android-v2'", launcher)
+        for mode in ("desktop", "android"):
             self.assertIn(f"Invoke-GhostMode -SelectedMode '{mode}'", launcher)
         self.assertFalse((dev.REPO_ROOT / "v2" / "Launch-GhostNShell-2.0.bat").exists())
 
