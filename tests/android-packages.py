@@ -1,4 +1,5 @@
 """Verify the Android client uses the published card data and the native client contains both ABIs."""
+import json
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -10,6 +11,14 @@ assets = {
     "still-worlds/index.json": "mobile/prints/index.json",
     "still-worlds/community.json": "mobile/prints/community.json",
 }
+
+for script in ("egg_art.js", "shell_light.js", "shelldex_hatch.js"):
+    assets[script] = "scenes/" + script
+for catalog in ("index", "community"):
+    cards = json.loads((root / "shared/mobile/prints" / f"{catalog}.json").read_text())
+    for card in cards.values():
+        file = "still-worlds/" + card["art"] + ".webp"
+        assets[file] = "scenes/" + file
 
 project = "apps/android/app"
 with ZipFile(root / project / "build/outputs/apk/debug/app-debug.apk") as apk:

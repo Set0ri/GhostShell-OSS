@@ -22,14 +22,14 @@ for (const key of ['idle', 'wave', 'walk', 'jump', 'cheer', 'run', 'wink', 'flip
 const {cardMetadata} = require('../../apps/desktop/shelldex_registry');
 const pack = {...entry, ...cardMetadata(entry), actions:Object.keys(manifest.sprites), localActions:Object.keys(clips), generation:manifest.generation};
 const art = Object.fromEntries(['ghostshell', 'islands/ghostshell', 'depth/ghostshell-sky'].map(key =>
-  [key, embed(path.join(renderer, 'assets/shelldex/still-worlds', key + '.webp'))]));
+  [key, embed(path.join(renderer, '../../../shared/scenes/still-worlds', key + '.webp'))]));
 const css = ['shelldex', 'shelldex-depth', 'pack_card', 'shelldex-hatch', 'card-backs'].map(name =>
   read('css/' + name + '.css').replace(/url\(['"]?([^'")]+)['"]?\)/g, (_, url) => {
     if (!url.includes('cards/card-backs/')) return 'none';
     return 'url("' + embed(path.resolve(renderer, 'css', url)) + '")';
   })).join('\n');
 const js = ['hud_icons','shell_print','prints','panorama','shell_light','stage_island_effects','pack_card'].map(name =>
-  read((['prints','panorama'].includes(name) ? '../../../shared/shelldex/card/' : 'js/components/') + name + '.js').replace(/<\/script/gi,'<\\/script')).join('\n;\n');
+  read((['prints','panorama'].includes(name) ? '../../../shared/shelldex/card/' : name === 'shell_light' ? '../../../shared/scenes/' : 'js/components/') + name + '.js').replace(/<\/script/gi,'<\\/script')).join('\n;\n');
 
 fs.writeFileSync(output, `<!doctype html>
 <html lang="en">

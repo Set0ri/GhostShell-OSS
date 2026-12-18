@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - 'engine/**'
-      - 'shared/behavior/**'
       - 'scripts/build-runtime.cjs'
       - 'apps/desktop/**'
       - 'assets/cards/**'
@@ -16,12 +15,10 @@ on:
       - 'atelier/**'
       - 'tests/**'
       - 'tools/catalog/**'
-      - 'shared/mobile/prints/**'
       - 'scripts/oss/android-prints.cjs'
       - 'scripts/shelldex-stats.cjs'
       - 'scripts/package-desktop.py'
       - 'scripts/pull-shelldex.cjs'
-      - 'shared/shelldex/**'
       - '.github/workflows/clients.yml'
 permissions:
   contents: read

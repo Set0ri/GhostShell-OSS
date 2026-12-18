@@ -780,8 +780,8 @@
    its native orientation. Both use the same scale and baseline. */
 #labsQaBenchCard, #settingsScalePreviewStage {
   --qa-grid: radial-gradient(circle, color-mix(in srgb, var(--text-secondary) 28%, transparent) 1px, transparent 1.2px);
-  --qa-coast: url("../assets/labs/coast.webp");
-  --qa-roofs: url("../assets/labs/roofs.webp");
+  --qa-coast: url("../../../../shared/scenes/labs/coast.webp");
+  --qa-roofs: url("../../../../shared/scenes/labs/roofs.webp");
 }
 #labsQaBenchCard .qa-stage-header, #labsQaBenchCard .qa-views, #labsQaBenchCard .qa-scenes {
   display: flex;

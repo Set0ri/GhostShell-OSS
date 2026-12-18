@@ -872,8 +872,8 @@ const SHELLDEX_HATCH = (() => {
       dialog.dataset.scene = scene.id;
       const skyFile = scene.id === 'blossom' ? scene.art : 'depth/' + scene.art + '-sky';
       dialog.style.setProperty('--hatch-light', scene.color);
-      dialog.style.setProperty('--hatch-art', `url('../assets/shelldex/still-worlds/${skyFile}.webp')`);
-      island.style.backgroundImage = `url('assets/shelldex/still-worlds/islands/${scene.art}.webp')`;
+      dialog.style.setProperty('--hatch-art', `url('../../../../shared/scenes/still-worlds/${skyFile}.webp')`);
+      island.style.backgroundImage = `url('../../../shared/scenes/still-worlds/islands/${scene.art}.webp')`;
       replays.querySelectorAll('button').forEach((button, pos) => {
         button.setAttribute('aria-pressed', String(i === pos));
       });
@@ -896,7 +896,7 @@ const SHELLDEX_HATCH = (() => {
       button.type = 'button';
       button.title = name;
       button.setAttribute('aria-label', 'Replay ' + name);
-      button.style.setProperty('--preview', `url('../assets/shelldex/still-worlds/${art}.webp')`);
+      button.style.setProperty('--preview', `url('../../../../shared/scenes/still-worlds/${art}.webp')`);
       button.addEventListener('click', () => play(i));
       replays.append(button);
     });

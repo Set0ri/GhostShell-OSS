@@ -11,7 +11,7 @@ const starters = require('../renderer/js/shell_editions.js');
 
 const { scenes, automatic } = catalog(SHELLDEX_ISLANDS, prints, variants);
 const root = path.join(__dirname, '../renderer');
-const paintings = ['assets/shelldex/scapes', 'assets/shelldex/still-worlds/islands']
+const paintings = ['assets/shelldex/scapes', '../../../shared/scenes/still-worlds/islands']
   .flatMap(folder => fs.readdirSync(path.join(root, folder))
     .filter(file => file.endsWith('.webp')).map(file => folder + '/' + file));
 assert.deepEqual([...scenes.values()].map(s => s.scapeUrl).sort(), paintings.sort(),

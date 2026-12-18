@@ -943,7 +943,7 @@ async function checkLabs({ check, byId, input, checkWidth, settle }) {
       'Scene selection follows the background');
     if (name !== 'grid') {
       const img = new Image();
-      img.src = 'assets/labs/' + name + '.webp';
+      img.src = '../../../shared/scenes/labs/' + name + '.webp';
       await img.decode();
       check(img.naturalWidth >= stage.clientWidth, 'Local panorama covers the stage');
     }
@@ -1106,7 +1106,7 @@ async function checkStillWorlds({ check }) {
     else check(!scenes.has(art) && motion, `${id} needs a distinct scene and motion`);
     scenes.add(art);
     const image = new Image();
-    image.src = `assets/shelldex/still-worlds/islands/${art}.webp`;
+    image.src = `../../../shared/scenes/still-worlds/islands/${art}.webp`;
     await image.decode();
     check(image.width * 3 === image.height * 2, `${art} must fill a 2:3 card`);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -1114,12 +1114,12 @@ async function checkStillWorlds({ check }) {
     const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
     check(alpha(32, Math.round(floor * .96)) > 200 && alpha(32, 94) < 10,
       `${art} needs a solid landing and transparent space below the island`);
-    image.src = `assets/shelldex/still-worlds/${art}.webp`;
+    image.src = `../../../shared/scenes/still-worlds/${art}.webp`;
     await image.decode();
     check(image.width * 3 === image.height * 2, `${art} background must match its island`);
     for (const name of planes || []) {
       if (name === 'sun' || name === 'ring') continue;
-      image.src = `assets/shelldex/still-worlds/depth/${art}-${name}.webp`;
+      image.src = `../../../shared/scenes/still-worlds/depth/${art}-${name}.webp`;
       await image.decode();
       check(image.width * 3 === image.height * 2, `${art} ${name} must align with the card`);
       ctx.clearRect(0, 0, canvas.width, canvas.height);

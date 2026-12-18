@@ -13,7 +13,7 @@ const starters = fs.readdirSync(path.join(root, 'assets/characters'), {withFileT
   .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
 assert.deepEqual(Object.keys(index).sort(), starters, 'Starter folders and catalog differ');
 for (const {art} of [...Object.values(index), ...Object.values(community)]) {
-  fs.accessSync(path.join(root, 'apps/desktop/renderer/assets/shelldex/still-worlds', art + '.webp'));
+  fs.accessSync(path.join(root, 'shared/scenes/still-worlds', art + '.webp'));
 }
 // The only bundled evolution portrait is the first frame of the baby idle.
 for (const [slug, card] of Object.entries(community)) {

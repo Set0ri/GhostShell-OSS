@@ -98,12 +98,12 @@
   pointer-events: none;
 }
 [data-scene="tide"] .hatch-horizon {
-  background-image: url('../assets/shelldex/still-worlds/depth/tide-whale.webp');
+  background-image: url('../../../../shared/scenes/still-worlds/depth/tide-whale.webp');
   translate: -14% -49%;
   filter: drop-shadow(0 0 16px #b6f5ff55);
 }
 [data-scene="stars"] .hatch-horizon {
-  background-image: url('../assets/shelldex/still-worlds/depth/lunar-moon.webp');
+  background-image: url('../../../../shared/scenes/still-worlds/depth/lunar-moon.webp');
   width: calc(302 * var(--unit));
   translate: -72% -55%;
   filter: drop-shadow(0 0 18px #c9afff88);

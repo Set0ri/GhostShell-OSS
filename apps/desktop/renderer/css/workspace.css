@@ -430,7 +430,7 @@
 /* Whale Crossing has a clean sky plate and a transparent whale. Keep its
    silhouette above the actor, including the tail at the top of the print. */
 .stage-scenery[data-island="tide"]::before {
-  background-image: url(../assets/shelldex/still-worlds/depth/tide-sky.webp);
+  background-image: url(../../../../shared/scenes/still-worlds/depth/tide-sky.webp);
   width: 65%;
   mask-image: radial-gradient(ellipse 50% 30% at 50% 30%, black 30%, transparent);
 }
@@ -439,7 +439,7 @@
   height: calc(var(--sky-height) * 1.47);
   width: auto;
   translate: -50% calc(-1 * var(--sky-height));
-  background: url(../assets/shelldex/still-worlds/depth/tide-whale.webp) center / contain no-repeat;
+  background: url(../../../../shared/scenes/still-worlds/depth/tide-whale.webp) center / contain no-repeat;
   filter: drop-shadow(0 1px 4px #17528666) drop-shadow(0 0 9px #bfefff59);
 }
 .is-print .stage-island {

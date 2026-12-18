@@ -8,8 +8,8 @@ const StageIslands = (() => {
       const { art, title, floor, motion, glow } = print;
       if (!scenes.has(art)) scenes.set(art, {
         id: art, name: title, motion, accent: glow, printFloor: floor, stageFloor: 50,
-        scapeUrl: 'assets/shelldex/still-worlds/islands/' + art + '.webp',
-        sky: 'assets/shelldex/still-worlds/' + art + '.webp',
+        scapeUrl: '../../../shared/scenes/still-worlds/islands/' + art + '.webp',
+        sky: '../../../shared/scenes/still-worlds/' + art + '.webp',
       });
       const family = variants.key(shellId);
       if (!families.has(family)) families.set(family, art);
@@ -197,7 +197,7 @@ const StageIslands = (() => {
         const ready = [sprite.decode(), image.decode()];
         if (changeWorld && scene.sky) {
           const skies = scene.id === 'tide' ? ['sky', 'whale'].map(part =>
-            'assets/shelldex/still-worlds/depth/tide-' + part + '.webp') : [scene.sky];
+            '../../../shared/scenes/still-worlds/depth/tide-' + part + '.webp') : [scene.sky];
           for (const url of skies) {
             const sky = new Image();
             sky.src = url;

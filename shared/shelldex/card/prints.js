@@ -1,5 +1,5 @@
 // Still Worlds uses the shell ID, never the title, display order or sprite folder.
-// Scene keys also name both files in assets/shelldex/still-worlds/.
+// Scene keys also name both files in shared/scenes/still-worlds/.
 const SHELLDEX_PRINTS = (() => {
   const featured = [
     {

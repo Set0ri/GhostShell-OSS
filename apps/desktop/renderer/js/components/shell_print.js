@@ -64,7 +64,7 @@ class ShellPrintView {
 
   // CSS URLs resolve from the stylesheet. Image elements use the document root.
   _artUrl(file, css = false) {
-    return `${css ? '../assets' : this.assetRoot || 'assets'}/shelldex/still-worlds/${file}.webp`;
+    return `${css ? '../' : ''}../../../shared/scenes/still-worlds/${file}.webp`;
   }
 
   _renderPrint(shell, number, island, edition, rest, title = shell.shortName || shell.name, fallback = rest.url) {

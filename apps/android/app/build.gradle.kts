@@ -61,7 +61,7 @@ android {
         dependsOn(restoreGrowth)
         into(mergedAssetsDir)
         from(repo.resolve("shared/shelldex")) { into("shelldex") }
-        from(repo.resolve("apps/desktop/renderer/js/components")) {
+        from(repo.resolve("shared/scenes")) {
             include("egg_art.js", "shell_light.js", "shelldex_hatch.js")
         }
         from(repo.resolve("shared/behavior")) { into("behavior") }
@@ -74,7 +74,7 @@ android {
         val community = repo.resolve("shared/mobile/prints/community.json")
         val gallery = groovy.json.JsonSlurper().parse(community) as Map<*, *>
         from(listOf(prints, community)) { into("still-worlds") }
-        from(repo.resolve("apps/desktop/renderer/assets/shelldex/still-worlds")) {
+        from(repo.resolve("shared/scenes/still-worlds")) {
             into("still-worlds")
             include((catalog.values + gallery.values).map { (it as Map<*, *>)["art"].toString() + ".webp" })
         }

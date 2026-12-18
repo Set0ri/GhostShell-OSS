@@ -1,7 +1,7 @@
 // One illustrated tour for first launch and Appearance → Quick tour.
 // Demonstrations never change the user's collection, desktop or chat.
 const tourIcons = typeof HudIcons !== 'undefined' ? HudIcons : require('./hud_icons.js');
-const tourEggs = typeof EggArt !== 'undefined' ? EggArt : require('./egg_art.js');
+const tourEggs = typeof EggArt !== 'undefined' ? EggArt : require('../../../../../shared/scenes/egg_art.js');
 function getTutorialIconSvg(name, size = 16) {
   if (name === 'pause' && !tourIcons.HUD_ICON_PATHS.pause) {
     return `<svg data-shell-icon="pause" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

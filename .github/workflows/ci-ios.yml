@@ -7,11 +7,10 @@ on:
       - 'tools/catalog/**'
       - 'engine/**'
       - 'assets/characters/**'
-      - 'shared/shelldex/card/**'
       - 'shared/mobile/prints/**'
       - 'shared/behavior/**'
       - 'shared/shelldex/**'
-      - 'apps/desktop/renderer/assets/shelldex/still-worlds/**'
+      - 'shared/scenes/**'
       - 'assets/cards/**'
       - '.github/workflows/ci-ios.yml'
 permissions:

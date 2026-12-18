@@ -20,8 +20,8 @@ const dexIcons = (typeof window !== 'undefined' && window.HudIcons)
   ? window.HudIcons
   : (typeof require !== 'undefined' ? require('./hud_icons.js') : null);
 
-const dexHatch = typeof SHELLDEX_HATCH !== 'undefined' ? SHELLDEX_HATCH : require('./shelldex_hatch.js');
-const dexEggs = typeof EggArt !== 'undefined' ? EggArt : require('./egg_art.js');
+const dexHatch = typeof SHELLDEX_HATCH !== 'undefined' ? SHELLDEX_HATCH : require('../../../../../shared/scenes/shelldex_hatch.js');
+const dexEggs = typeof EggArt !== 'undefined' ? EggArt : require('../../../../../shared/scenes/egg_art.js');
 
 const SHELLDEX_STORAGE_KEY = 'ghostshell_shelldex_v1';
 const SHELLDEX_DEFAULT_ZOOM = 0.86;

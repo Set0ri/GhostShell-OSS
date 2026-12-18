@@ -9,10 +9,8 @@ on:
       - 'apps/ios/**'
       - 'tools/catalog/**'
       - 'shared/**'
-      - 'apps/desktop/renderer/assets/shelldex/still-worlds/**'
       - 'assets/cards/**'
       - 'assets/characters/**'
-      - 'apps/desktop/renderer/assets/labs/**'
       - '.github/workflows/ios-preview.yml'
 permissions:
   contents: read

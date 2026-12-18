@@ -92,7 +92,7 @@ globalThis.GrowthEffects = (() => {
     host.setAttribute('aria-label', ShellGrowth.names.get(shell.id) + ' evolution');
     host.className = 'growth-reveal';
     host.dataset.motif = scene.id;
-    host.style.setProperty('--scene', "url('../assets/shelldex/still-worlds/" + scene.art + ".webp')");
+    host.style.setProperty('--scene', "url('../../../../shared/scenes/still-worlds/" + scene.art + ".webp')");
     host.style.setProperty('--shine', scene.color);
     const name = ShellGrowth.names.get(shell.id);
     const destination = ShellGrowth.stages[p.index];

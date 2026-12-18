@@ -7,7 +7,7 @@ bundle="$(mktemp -d "${TMPDIR:-/tmp}/ghostshell-swift.XXXXXXXX")"
 ln -s "$PWD/shared/shelldex" "$bundle/shelldex"
 ln -s "$PWD/shared/mobile/prints" "$bundle/prints"
 ln -s "$PWD/assets/characters" "$bundle/characters"
-ln -s "$PWD/apps/desktop/renderer/assets/shelldex/still-worlds" "$bundle/still-worlds"
+ln -s "$PWD/shared/scenes/still-worlds" "$bundle/still-worlds"
 
 swiftc -parse apps/ios/GhostShell/*.swift apps/ios/{Styles,Wallpaper}/*.swift
 swiftc -parse-as-library apps/ios/GhostShell/MobileGrowth.swift apps/ios/GhostShell/ShellDexCatalog.swift apps/ios/Tools/TestShellDexCatalog.swift -o "$bundle/catalog"

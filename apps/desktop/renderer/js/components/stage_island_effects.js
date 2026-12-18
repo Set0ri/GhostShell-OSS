@@ -2,7 +2,7 @@
 // more sky and narrows the view, keeping the same scale at the landing.
 const StageIslandEffects = (() => {
   const { light, spark, pulse, easeOut } =
-    typeof ShellLight !== 'undefined' ? ShellLight : require('./shell_light.js');
+    typeof ShellLight !== 'undefined' ? ShellLight : require('../../../../../shared/scenes/shell_light.js');
   const { sin, cos, PI } = Math;
   const tau = 2 * PI;
   const cycle = (time, duration, phase = 0) => (time / duration + phase) % 1;
