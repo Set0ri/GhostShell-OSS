@@ -6,7 +6,7 @@ const sharp = require('sharp')
 // The end-to-start column is the actual seam for a looping action.
 async function proof(bytes, action) {
   const size = 144, stride = size * size * 4, cols = 6
-  const stack = await sharp(bytes, {animated: true}).resize(size).ensureAlpha().raw().toBuffer()
+  const stack = await sharp(bytes, {animated:true,limitInputPixels:1440*1440*action.count}).resize(size).ensureAlpha().raw().toBuffer()
   assert.equal(stack.length, stride * action.count)
   const rows = Math.ceil(action.count / cols), width = size * cols, height = size * rows
   const raw = {width, height, channels: 3}

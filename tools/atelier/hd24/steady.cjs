@@ -149,21 +149,24 @@ async function master(a,frames,lossless=false,side=512){
     effort:2,keepDuplicateFrames:true,lossless}).toBuffer()
 }
 
-async function steady(a,items,preview){
-  const registered=await draw(a,items)
-  if(preview)await preview('height',await master(a,registered.frames))
+async function steady(a,items,preview,side=512){
+  const registered=await draw(a,items,side)
+  if(preview)await preview('height',await master(a,registered.frames,false,side))
   const tone=balance(registered.frames)
-  if(preview)await preview('tone',await master(a,tone.frames))
+  if(preview)await preview('tone',await master(a,tone.frames,false,side))
   // Registration is complete. The shared filter only treats similar opaque
   // interiors, retaining the character's moving silhouette and highlights.
-  const {frames:shaded,post}=finishCels({...a,contacts:registered.positions},tone.frames)
+  const {frames:shaded,post}=finishCels({...a,contacts:registered.positions},tone.frames,side)
   if(preview){
-    await preview('shade',await master(a,shaded))
-    await preview('lossless',await master(a,shaded,true))
+    await preview('shade',await master(a,shaded,false,side))
+    await preview('lossless',await master(a,shaded,true,side))
   }
   const {frames,radius,corrected}=cleanChroma(shaded)
   const noise=colorNoise(shaded,frames)
   assert(noise.samples && noise.after<=noise.before,'Check temporal color variation')
+  if(a.outputSize)return {frames,positions:registered.positions,
+    post:{...post,interior:post.version,version,corrections:tone.corrections,lossless:true,gifSource:'cels',
+      chroma:{radius,corrected,...noise}}}
   const webp=await master(a,frames,true)
   const small=[]
   for(const frame of frames){

@@ -80,6 +80,8 @@ test('desktop harness uses files, passes fixed argv, rejects missing or unsafe o
 // Test fixtures simulate media bytes and signed review progress only inside a temporary registry.
 function fixture(){
   const p=model.create('fixture','Sprout'),rows=[];
+  // This fixture models the original whole-drawing export for every action.
+  p.finish={walk:'original',run:'original'};
   prod.setup(p);
   const ref={id:'r',kind:'Turnaround',sha256:hash('approved')};
   p.design=ref;p.single=false;p.metadata.author='Local test';

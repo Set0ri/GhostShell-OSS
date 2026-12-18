@@ -25,7 +25,7 @@ function track({count, ms}, unit = 1) {
 
 // Stable scale across each page. A page's median ink area estimates apparent
 // body size across changing canvas resolutions. A measured scale overrides it.
-function register(action, items) {
+function register(action, items, outputSide=side) {
   const anchor = action.anchor || 'ground'
   const fit = new Map()
   for (const {cell, sheet} of items) {
@@ -97,11 +97,12 @@ function register(action, items) {
     zoom *= action.zoom
   }
   return spots.map(({ax, ay, destX, destY, w, h, scale}) => {
-    const k = zoom * scale
+    const ratio=outputSide/side
+    const k = zoom * scale * ratio
     const width = Math.round(w * k), height = Math.round(h * k)
-    const left = Math.round(destX - ax * k), top = Math.round(destY - ay * k)
-    const right = 512 - width - left, bottom = 512 - height - top
-    assert(Math.min(left, top, right, bottom) >= 16, 'cropped registration')
+    const left = Math.round(destX*ratio - ax * k), top = Math.round(destY*ratio - ay * k)
+    const right = outputSide - width - left, bottom = outputSide - height - top
+    assert(Math.min(left, top, right, bottom) >= 16*ratio, 'cropped registration')
     return {width, height, left: action.flip ? right : left, top, right: action.flip ? left : right,
       bottom, scale: Number(k.toFixed(6))}
   })
@@ -129,8 +130,9 @@ function assessFrame(rgba, side) {
 
 async function inspect(bytes, action, ext) {
   const gif = ext === 'gif'
-  const side = gif ? 256 : 512
-  const src = sharp(bytes, {animated: true})
+  const side = action.outputSize || (gif ? 256 : 512)
+  assert(!action.outputSize || action.outputSize===1440)
+  const src = sharp(bytes, {animated:true,limitInputPixels:side*side*action.count})
   const meta = await src.metadata()
   const key = action.key + '.' + ext
   assert.equal(meta.format, ext, key)
@@ -140,16 +142,21 @@ async function inspect(bytes, action, ext) {
   assert(meta.hasAlpha, key + ' missing transparency')
   assert.deepEqual(meta.delay, track(action, gif ? 10 : 1), key + ' timing')
   assert.equal(meta.loop, Number(!!action.once), key + ' playback mode')
-  const stack = await src.ensureAlpha().raw().toBuffer()
   const stride = side * side * 4
-  assert.equal(stack.length, stride * action.count, key)
   const frames = []
-  for (let i = 0; i < action.count; i++) {
-    const sample = assessFrame(stack.subarray(i * stride, (i + 1) * stride), side)
-    const why = key + ' frame ' + (i + 1)
-    assert(sample.margin >= (gif ? 5 : 12), why + ' alpha touches margin')
-    assert(sample.area > .012 * side * side && sample.area < .86 * side * side, why + ' invalid silhouette')
-    frames.push(sample)
+  // Bound the decoded working set even for the longest full-action clips.
+  const batch=Math.floor(128*1024*1024/stride)
+  for(let page=0;page<action.count;page+=batch){
+    const pages=Math.min(batch,action.count-page)
+    const stack=await sharp(bytes,{page,pages}).ensureAlpha().raw().toBuffer()
+    assert.equal(stack.length,stride*pages,key)
+    for(let i=0;i<pages;i++){
+      const sample=assessFrame(stack.subarray(i*stride,(i+1)*stride),side)
+      const why=key+' frame '+(page+i+1)
+      assert(sample.margin>=Math.floor(side*(gif?5/256:12/512)),why+' alpha touches margin')
+      assert(sample.area>.012*side*side&&sample.area<.86*side*side,why+' invalid silhouette')
+      frames.push(sample)
+    }
   }
   const distinct = new Set(frames.map(row => row.ink)).size
   assert.equal(distinct, action.count, key + ' repeated decoded frames')
@@ -161,10 +168,10 @@ async function render(action, items) {
   const delay = track(action)
   const loop = Number(!!action.once)
   assert.equal(items.length, action.count)
-  const registrations = register(action, items)
-  const atlas = Buffer.allocUnsafe(stride * action.count)
+  const registrations = register(action, items,action.outputSize)
   const frames = []
-  for (const [i, {sheet, index, cell, file}] of items.entries()) {
+  async function draw(i){
+    const {sheet,index,cell,file}=items[i]
     const placement = registrations[i]
     const {width, height, left, top, right, bottom} = placement
     const source = fs.readFileSync(file)
@@ -172,17 +179,24 @@ async function render(action, items) {
     const image = sharp(source).resize(width, height, {fit: 'fill'})
     if (action.flip) image.flop()
     const data = await image.extend({left, top, right, bottom, background: clear}).ensureAlpha().raw().toBuffer()
-    assert.equal(data.length, stride)
-    data.copy(atlas, i * stride)
-    frames.push({sheet, index, source: cell.sha256, ink: cell.ink, ms: delay[i], registration: placement})
+    assert.equal(data.length, 4*(action.outputSize||side)**2)
+    frames[i]={sheet, index, source: cell.sha256, ink: cell.ink, ms: delay[i], registration: placement}
+    return data
   }
-  const pages = {...raw, height: 512 * action.count, pageHeight: 512}
-  const webp = await sharp(atlas, {raw: pages}).webp({delay, loop, quality: 90, alphaQuality: 98,
-    effort: 2, keepDuplicateFrames: true}).toBuffer()
-  const gif = await sharp(webp, {animated: true}).resize(256).gif({delay: track(action, 10), loop,
-    colours: 128, effort: 1, keepDuplicateFrames: true, dither: .18}).toBuffer()
-  const master = await inspect(webp, action, 'webp')
-  const fallback = await inspect(gif, action, 'gif')
+  let webp,gif,master,fallback
+  if(action.outputSize){
+    ;({webp,gif,master,fallback}=await require('./delivery.cjs').encode(action,draw))
+  }else{
+    const atlas=Buffer.allocUnsafe(stride*action.count)
+    for(let i=0;i<action.count;i++)(await draw(i)).copy(atlas,i*stride)
+    const pages = {...raw, height: 512 * action.count, pageHeight: 512}
+    webp = await sharp(atlas, {raw: pages}).webp({delay, loop, quality: 90, alphaQuality: 98,
+      effort: 2, keepDuplicateFrames: true}).toBuffer()
+    gif = await sharp(webp, {animated: true}).resize(256).gif({delay: track(action, 10), loop,
+      colours: 128, effort: 1, keepDuplicateFrames: true, dither: .18}).toBuffer()
+    master = await inspect(webp, action, 'webp')
+    fallback = await inspect(gif, action, 'gif')
+  }
   for (const [i, f] of frames.entries()) {
     f.webp = master.hashes[i]
     f.gif = fallback.hashes[i]
@@ -190,7 +204,7 @@ async function render(action, items) {
   const record = {order: action.n, key: action.key, frames: action.count, ms: master.ms, gifMs: fallback.ms,
     sha256: master.sha256, gifSha256: fallback.sha256, once: !!action.once, distinct: master.distinct,
     gifDistinct: fallback.distinct, margin: master.margin, gifMargin: fallback.margin, minArea: master.minArea,
-    fps: Number((1000 * action.count / action.ms).toFixed(4))}
+    fps: Number((1000 * action.count / action.ms).toFixed(4)),outputSize:action.outputSize}
   return {webp, gif, record, frames}
 }
 

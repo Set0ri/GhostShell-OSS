@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self' data: blob: file:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
 <title>Shell Atelier · GhostShell</title>
 <link rel="stylesheet" href="studio/studio.css">
+<link rel="stylesheet" href="studio/branches.css">
 <link rel="stylesheet" href="studio/lookbook.css">
 </head>
 <body>
@@ -25,15 +26,20 @@
       </svg><strong>Shell Atelier</strong>
     </button>
     <i></i><button id="project" data-do="projects" title="Switch shell"></button>
-    <button data-do="new" data-icon="plus" title="New shell"></button>
+    <button data-do="history" title="Version history" aria-label="Version history" aria-expanded="false" data-icon="history"></button>
+    <button class="solid createShell" data-do="new" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M2 12h14"/><path d="M18 2v6m-3-3h6m-2 10v4m-2-2h4"/></svg>Create shell
+    </button>
+    <button id="moreActions" data-do="more" aria-controls="atelierActions" aria-expanded="false" aria-label="More tools" title="More tools" data-icon="more"></button>
   </div>
-  <div class="topActions">
+  <div class="topActions paper" id="atelierActions">
+    <button data-do="history" title="Version history"><span data-icon="history"></span><span>Version history</span></button>
     <button class="paper" id="browseCommunity" hidden aria-haspopup="dialog" aria-label="Browse community shells" title="Browse community shells">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 7m2 3a5 5 0 0 1 4 5"/></svg>
       <span>Browse community shells</span>
     </button>
     <button class="paper" data-do="book" title="Look Book"><span data-icon="book"></span><span>Look Book</span></button>
-    <button class="solid" data-do="export" title="Export drawing plan"><span data-icon="export"></span><span>Export</span></button>
+    <button class="paper" data-do="export" title="Export drawing plan"><span data-icon="export"></span><span>Export</span></button>
   </div>
 </header>
 <nav id="tools" class="paper" aria-label="Canvas controls">
@@ -42,13 +48,56 @@
   <button data-do="minus" title="Zoom out (−)" data-icon="minus"></button>
   <button data-do="actual" id="ratio" title="Zoom to 100%">100%</button>
   <button data-do="plus" title="Zoom in (+)" data-icon="plus"></button><i></i>
+  <button data-do="layout" title="Use full-page editors" aria-label="Use full-page editors"></button>
   <button data-do="help" title="Canvas settings and shortcuts (?)" data-icon="help"></button>
 </nav>
 <button class="paper" id="minimal" data-do="minimal" title="Toggle controls (F)" data-icon="hide"></button>
 <aside hidden class="paper" id="panel" aria-label="Atelier details">
-  <header><h2 id="title"></h2><button data-do="close" data-icon="close" title="Close panel (Esc)"></button></header>
+  <header>
+    <button data-do="return" id="returnPage"><span data-icon="back"></span><span>Back</span></button>
+    <h2 id="title" tabindex="-1"></h2><span id="pageProject"></span>
+    <button data-do="history" data-icon="history" title="Version history"></button>
+    <button data-do="layout" title="Use full-page editors" aria-label="Use full-page editors"></button>
+    <button data-do="close" data-icon="close" title="Close panel (Esc)"></button>
+  </header>
+  <nav id="creationSteps" aria-label="Creation stages" hidden></nav>
   <div id="contents"></div>
 </aside>
+<dialog id="newShell" aria-labelledby="createTitle">
+  <header><h2 id="createTitle">Create shell</h2><button data-do="cancelCreate" data-icon="close" title="Close"></button></header>
+  <form id="create">
+    <label>Shell name<input name="name" maxlength="60" required autofocus autocomplete="off" placeholder="Name your character"></label>
+    <label>Direction <small>Optional</small><textarea name="direction" maxlength="4000" rows="3" placeholder="A little forest courier with an acorn helmet…"></textarea></label>
+    <div id="creationPreview"></div>
+    <button type="submit" class="solid">Start designing <span data-icon="forward"></span></button>
+  </form>
+</dialog>
+<dialog id="branches" aria-labelledby="branchTitle">
+  <header>
+    <span class="branchMark" data-icon="branches"></span>
+    <h2 id="branchTitle">Branches</h2>
+    <span id="branchCount"></span>
+    <button id="branchFit" aria-pressed="false" title="Fit the entire tree"><span data-icon="fit"></span><span>Overview</span></button>
+    <button id="branchBack" hidden><span data-icon="back"></span>Tree</button>
+    <button id="branchLocate" title="Find current sheet" data-icon="locate"></button>
+    <button id="branchClose" title="Close branches" data-icon="close" autofocus></button>
+  </header>
+  <section id="branchViewport" aria-label="Brainstorm sheets" tabindex="0">
+    <div id="branchArea"><div id="branchTree"></div></div>
+  </section>
+  <section id="branchComparison" aria-label="Compare with source" hidden></section>
+  <footer>
+    <div id="branchSelection" aria-live="polite"></div>
+    <button id="branchInspect" title="Compare with source" aria-label="Compare with source" class="secondary"><span data-icon="compare"></span><span>Compare</span></button>
+    <button id="branchCommit" class="solid"></button>
+  </footer>
+</dialog>
+<dialog id="writing" aria-labelledby="writingTitle">
+  <header><h2 id="writingTitle"></h2><button class="solid" data-do="finishWriting">Done</button></header>
+  <section id="writingArt"></section>
+  <textarea id="writingText" aria-labelledby="writingTitle" autofocus></textarea>
+  <footer><span id="writingStatus" role="status">Saved on this device</span><span id="writingCount"></span></footer>
+</dialog>
 <dialog id="viewer" aria-label="Reference viewer">
   <header><h2></h2><button data-do="close-view" title="Close image" data-icon="close"></button></header>
   <div></div>
@@ -79,6 +128,7 @@
 <script src="studio/projects.js"></script>
 <script src="studio/production.js"></script>
 <script src="studio/canvas.js"></script>
+<script src="studio/branches.js"></script>
 <script src="studio/generation.js"></script>
 <script src="studio/generator_dialog.js"></script>
 <script src="studio/lookbook.js"></script>

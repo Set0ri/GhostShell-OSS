@@ -6,7 +6,8 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
 const loom=require('../tools/atelier/hd24/loom.cjs');
-const {track,inspect,hash,digest}=require('../tools/atelier/hd24/frames.cjs');
+const {track,inspect,hash,digest,register}=require('../tools/atelier/hd24/frames.cjs');
+const delivery=require('../tools/atelier/hd24/delivery.cjs');
 const {proof}=require('../tools/atelier/hd24/proof.cjs');
 const planner=require('../desktop_electron/renderer/js/shell_loom_studio.js');
 const gates=require('../desktop_electron/renderer/studio/production.js');
@@ -15,11 +16,14 @@ const write=(file,value)=>fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n
 
 async function stabilize(dir,a,sources,row,out,preview){
   const sharp=require('sharp');
-  const {finish,evaluate}=require('../tools/atelier/hd24/finish.cjs');
+  const {finish,evaluate,compare,regressions}=require('../tools/atelier/hd24/finish.cjs');
   const frames=[];
   const items=loom.order(dir,a,sources);
+  const workingSize=delivery.workingSize(a,items);
+  const positions=register(a,items,workingSize);
   for(const [i,{file,cell}] of items.entries()){
-    const {source,registration:{width,height,left,top,right,bottom}}=row.art.frames[i];
+    const {source}=row.art.frames[i];
+    const {width,height,left,top,right,bottom}=positions[i];
     assert.equal(cell.sha256,source);
     if(a.finish==='steady')continue;
     const bytes=fs.readFileSync(file);
@@ -29,9 +33,13 @@ async function stabilize(dir,a,sources,row,out,preview){
     frames.push(await image.extend({left,top,right,bottom,background:'#00000000'}).ensureAlpha().raw().toBuffer());
   }
   const result=a.finish==='steady'
-    ?await require('../tools/atelier/hd24/steady.cjs').steady(a,items,preview)
+    ?await require('../tools/atelier/hd24/steady.cjs').steady(a,items,preview,workingSize)
     :await finish(a,frames,track(a),track(a,10));
   const baseline=row.signature;
+  if(a.outputSize){
+    Object.assign(result,await delivery.encode(a,i=>result.frames[i]));
+    result.post.workingSize=workingSize;
+  }
   row.comparison={};
   for(const ext of ['webp','gif']){
     const file=a.key+'.'+ext;
@@ -39,10 +47,18 @@ async function stabilize(dir,a,sources,row,out,preview){
     const key=ext==='gif'?'gifSha256':'sha256';
     assert.equal(hash(original),row[key]);
     const delay=track(a,ext==='gif'?10:1);
-    let {stats,flags}=await evaluate(a,original,result,ext,delay);
+    let stats,flags;
+    if(a.outputSize){
+      const small=bytes=>sharp(bytes,{animated:true,limitInputPixels:a.outputSize**2*a.count})
+        .resize(144).ensureAlpha().raw().toBuffer();
+      stats=compare(await small(original),await small(result[ext]),a);
+      flags=regressions(stats);
+    }else{
+      ({stats,flags}=await evaluate(a,original,result,ext,delay));
+    }
     // A shared palette can lower noise yet make the loop seam more visible.
     // Try the original HD24 encoder on the finished master. Keep every gate.
-    if(ext==='gif'&&flags.length){
+    if(!a.outputSize&&ext==='gif'&&flags.length){
       const gif=await sharp(result.webp,{animated:true}).resize(256).gif({
         delay,loop:Number(a.once),colours:128,effort:1,keepDuplicateFrames:true,dither:.18
       }).toBuffer();
@@ -56,7 +72,7 @@ async function stabilize(dir,a,sources,row,out,preview){
       }
     }
     row.comparison[ext]={original:row[key],stats,flags};
-    const checked=await inspect(result[ext],a,ext);
+    const checked=a.outputSize?(ext==='webp'?result.master:result.fallback):await inspect(result[ext],a,ext);
     row[key]=checked.sha256;
     row[ext==='gif'?'gifMargin':'margin']=checked.margin;
     if(ext==='webp')row.minArea=checked.minArea;
@@ -66,7 +82,7 @@ async function stabilize(dir,a,sources,row,out,preview){
   const {png,motion}=await proof(result.webp,a);
   fs.writeFileSync(path.join(out,a.key+'.png'),png);
   row.art.frames.forEach((frame,i)=>{
-    if(result.positions)frame.registration=result.positions[i];
+    frame.registration=(result.positions||positions)[i];
     frame.registration.left+=result.post.shifts[i];
     frame.registration.right-=result.post.shifts[i];
   });
@@ -84,8 +100,10 @@ async function build(work){
   assert(plan.actions.length>0&&plan.actions.length<=chart.length);
   const files=['Sources/approved.png'];
   for(const a of plan.actions){
+    a.outputSize??=delivery.side;
+    assert.equal(a.outputSize,delivery.side,'ShellLoom requires 1440 px output.');
     const base=chart.find(b=>b.key===a.key);
-    assert(base&&['original','stabilized','steady','keyed','poised'].includes(a.finish));
+    assert(base&&['original','stabilized','steady','keyed','poised','stride'].includes(a.finish));
     if(a.finish==='poised'){
       assert.equal(a.finishVersion,gates.poisedVersion);
       assert(gates.validPoise(a.beats,a.count),'Plan 24 ordered keys separated by at least three ticks.');
@@ -104,40 +122,43 @@ async function build(work){
   for(const file of files)assert(fs.statSync(path.join(root,file),{throwIfNoEntry:false})?.isFile(),'Missing '+file);
   const dir=fs.mkdtempSync(path.join(root,'render-'));
   console.log('Working in',dir);
-  // The keyed renderer owns its exposure chart and QA directory. Keep those
-  // separate in mixed kits, while collecting every checked action in takes/.
-  const keyed=plan.actions.find(a=>a.finish==='keyed'||a.finish==='poised');
-  const mixed=keyed&&plan.actions.length>1;
-  const ordinary=mixed?{...plan,actions:plan.actions.filter(a=>a!==keyed)}:plan;
-  const keyDir=mixed?path.join(dir,'keyed-idle'):dir;
+  // Each keyed renderer owns its own exposure chart and QA directory.
+  const keyed=plan.actions.filter(a=>['keyed','poised','stride'].includes(a.finish));
+  const mixed=keyed.length>0&&plan.actions.length>1;
+  const ordinary=mixed?{...plan,actions:plan.actions.filter(a=>!keyed.includes(a))}:plan;
+  const keyDir=a=>mixed?path.join(dir,'keyed-'+a.key):dir;
   write(path.join(dir,'plan.json'),ordinary);
   if(mixed)write(path.join(dir,'requested-plan.json'),plan);
   for(const file of files){
-    const destinations=mixed&&file==='Sources/approved.png'?[dir,keyDir]:
-      [mixed&&file.startsWith('HD/Sources/'+keyed.sheets[0].sheet+'.')?keyDir:dir];
+    const owner=keyed.find(a=>a.sheets.some(s=>file.startsWith('HD/Sources/'+s.sheet+'.')));
+    const destinations=mixed&&file==='Sources/approved.png'?[dir,...keyed.map(keyDir)]:
+      [owner?keyDir(owner):dir];
     for(const folder of destinations){
       const dest=path.join(folder,file);
       fs.mkdirSync(path.dirname(dest),{recursive:true});
       fs.copyFileSync(path.join(root,file),dest);
     }
   }
-  if(keyed){
-    const keyPlan=mixed?{...plan,actions:[keyed]}:plan;
-    if(mixed)write(path.join(keyDir,'plan.json'),keyPlan);
-    await require('../tools/atelier/hd24/keyed-render.cjs').render(keyDir,keyPlan);
+  for(const a of keyed){
+    const keyPlan=mixed?{...plan,actions:[a]}:plan;
+    if(mixed)write(path.join(keyDir(a),'plan.json'),keyPlan);
+    const renderer=a.finish==='stride'?require('../tools/atelier/hd24/walk.cjs'):require('../tools/atelier/hd24/keyed-render.cjs');
+    await renderer.render(keyDir(a),keyPlan);
     if(!mixed)return dir;
   }
+  const folder=(name)=>{const p=path.join(dir,name);fs.mkdirSync(p);return p;};
+  const ready=folder('takes');
+  for(const a of keyed)for(const ext of ['webp','gif','json']){
+    const file=a.key+'.'+ext;
+    fs.copyFileSync(path.join(keyDir(a),'takes',file),path.join(ready,file));
+  }
+  if(!ordinary.actions.length)return dir;
   const checked=await loom.run(dir);
   assert(checked.complete,'Missing sheets. See HD/QA/checked.json.');
   const {sources}=read(path.join(dir,'HD/QA/source.json'));
-  const folder=(name)=>{const p=path.join(dir,name);fs.mkdirSync(p);return p;};
-  const ready=folder('takes'),review=folder('needs-review');
+  const review=folder('needs-review');
   const ref={kind:'Turnaround',sha256:plan.approved};
   let failures=0;
-  if(mixed)for(const ext of ['webp','gif','json']){
-    const file='idle.'+ext;
-    fs.copyFileSync(path.join(keyDir,'takes',file),path.join(ready,file));
-  }
   for(const a of ordinary.actions){
     const row=read(path.join(dir,'check',a.key+'.json'));
     try{

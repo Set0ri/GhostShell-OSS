@@ -1,0 +1,128 @@
+/* The same five designs are selectable at every point in the tree. */
+#stage.creating .nodeBranches{position:absolute;top:6px;right:8px;width:40px;padding:0;color:var(--leaf);background:var(--mint);border-radius:12px}
+#stage.creating .nodeBranches:hover{background:var(--solid);color:var(--on-solid)}
+.roundBar [data-do=branches]{padding:0 11px;border-radius:12px;color:var(--leaf);background:var(--mint);font-size:13px;min-height:38px;margin-left:auto}
+.roundBar [data-do=branches]:hover{color:var(--on-solid);background:var(--solid)}
+.roundBar [data-do=parentDesign]{padding:0 3px 0 0;gap:0;background:var(--well);border-radius:12px}
+.roundBar [data-do=parentDesign]:hover{background:var(--mint)}
+.roundBar [data-do=parentDesign] .selectedDesign{width:27px;height:30px}
+.roundBar [data-do=parentDesign] .art{border-radius:8px;background:white}
+@media(max-width:366px){
+  .roundBar [data-do=branches]{padding-inline:8px}
+  .roundChoice{font-size:13px}
+}
+#branches{
+  --grid:color-mix(in srgb,var(--dots) 72%,transparent);
+  --tint:color-mix(in srgb,var(--solid) 6%,white);
+  width:min(1360px,96vw);height:min(1000px,94dvh);max-width:none;max-height:none;
+  overflow:hidden;border-radius:24px;background:var(--paper)
+}
+#branches[open]{display:flex;flex-direction:column}
+#branches>header,#branches>footer{gap:12px;flex:none;display:flex;align-items:center;padding:14px 22px}
+#branches>header{justify-content:start}
+#branches>header button{min-width:40px;min-height:40px;color:var(--leaf);border-radius:12px}
+#branches>header>button:not(#branchFit){padding:0}
+#branches h2{font-size:20px}
+#branches .branchMark,#branches #branchClose{display:grid;place-items:center;width:38px;height:38px;border-radius:13px;background:var(--well);color:var(--ink)}
+#branches .branchMark{color:var(--leaf);background:var(--mint)}
+#branches #branchClose:hover{background:var(--mint);color:var(--leaf)}
+#branchCount{font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums;margin-right:auto}
+#branchFit,#branchBack{font-size:13px;gap:6px}
+#branchViewport{
+  position:relative;flex:1;overflow:auto;overscroll-behavior:contain;min-height:0;
+  background:radial-gradient(var(--grid) 1px,transparent 1.25px) 0 0/19px 19px local,var(--canvas);
+  scrollbar-width:thin;scrollbar-color:var(--dots) transparent;cursor:grab
+}
+#branchViewport:active{cursor:grabbing}
+#branchArea{overflow:hidden;position:relative}
+#branchTree{transform-origin:0 0;position:absolute;left:0;top:0;user-select:none}
+#branches #branchTree .branchWires{position:absolute;inset:0;overflow:visible;width:100%;height:100%;pointer-events:none;stroke-width:2.5}
+.branchWires g{color:color-mix(in srgb,var(--leaf) 16%,var(--wire));transition:color .16s}
+.branchWires circle{stroke:var(--paper);stroke-width:1.5;fill:currentColor}
+.branchWires [data-whole] path{stroke-dasharray:5 5}
+.branchWires [data-path]{color:var(--solid);stroke-width:3}
+.branchSheet{
+  position:absolute;display:flex;flex-direction:column;background:var(--paper);padding:5px 10px 10px;
+  box-shadow:0 0 0 1px var(--rule),var(--lift);border-radius:18px;transition:box-shadow .16s
+}
+.branchSheet[data-selected]{box-shadow:0 0 0 2px var(--solid),0 0 0 6px color-mix(in srgb,var(--solid) 9%,transparent),var(--lift)}
+.branchHeading{display:flex;gap:4px;align-items:center;margin:0 -4px 3px}
+.branchHeading button{font-size:14px;gap:6px;font-weight:600;letter-spacing:-.2px;padding:0 6px;min-height:34px}
+.branchHeading button[aria-pressed=true]{color:var(--leaf);background:none}
+#branches .branchHeading svg{width:16px;height:16px;color:var(--leaf)}
+.branchCurrent{width:7px;height:7px;border-radius:50%;background:var(--leaf)}
+.branchHeading button[data-source-link]{font-size:12px;color:var(--quiet);margin-left:auto;font-weight:500}
+.branchHeading button[data-source-link]:hover{color:var(--leaf)}
+.branchVariants{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));min-height:0;flex:1;gap:4px}
+.branchVariants button{
+  padding:2px 0 0;display:grid;grid-template-rows:minmax(0,1fr) 21px;grid-template-columns:100%;gap:0;
+  border-radius:11px;overflow:hidden;font-size:11px;font-variant-numeric:tabular-nums;
+  color:var(--quiet);background:var(--well);isolation:isolate;min-width:0
+}
+#branches .selectedDesign .art img{max-width:500%}
+#branches .art,#branches .art:active{cursor:inherit;min-width:0;min-height:0;background:white}
+#branches .branchVariants .art{background:var(--tint)}
+#branches .branchVariants img{mix-blend-mode:multiply}
+@media(prefers-reduced-motion:reduce){
+  .branchSheet,.branchWires g{transition:none}
+}
+.branchVariants button[data-source]{color:var(--leaf);background:var(--mint)}
+.branchVariants button[data-path]{box-shadow:inset 0 0 0 1.5px var(--focus);color:var(--leaf);background:var(--mint)}
+.branchVariants button[aria-pressed=true]{background:var(--solid);color:var(--on-solid);box-shadow:inset 0 0 0 2px var(--solid)}
+.branchVariants .selectedDesign{padding:0 2px}
+.branchVariants .art{border-radius:9px 9px 5px 5px}
+.branchVariants button:focus-visible{outline-offset:1px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .branchVariants button{transition:transform .16s,background .16s}
+  .branchVariants button:hover{transform:translateY(-3px);box-shadow:0 0 0 2px var(--focus)}
+}
+#branches>footer{box-shadow:inset 0 1px var(--rule);justify-content:space-between;padding-inline:max(22px,calc(50% - 350px))}
+#branchSelection{display:flex;align-items:center;gap:14px;min-width:0;margin-right:auto}
+#branchInspect{min-height:48px;border-radius:14px}
+#branchComparison{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--canvas);padding:24px;text-align:center}
+#branchComparison:not([hidden]){display:flex;flex-direction:column;align-items:center;gap:18px}
+#branchComparison>*{flex:none}
+.branchPair{display:grid;grid-template-columns:1fr 22px 1fr;align-items:center;gap:16px;width:min(100%,725px);margin-top:auto}
+.branchPair>svg{color:var(--leaf)}
+.branchDrawing{min-width:0;text-align:center}
+.branchDrawing>div{border-radius:19px;overflow:hidden;height:clamp(110px,min(36vh,41vw),355px);width:100%;background:radial-gradient(white,var(--tint));isolation:isolate;box-shadow:var(--lift)}
+#branches .branchDrawing .art{mix-blend-mode:multiply;cursor:default}
+.branchDrawing small{display:block;margin-top:12px}
+.branchDrawing b{font-size:17px}
+#branchComparison p{font-size:15px;max-width:52ch;overflow-wrap:anywhere;white-space:pre-wrap;color:var(--ink);text-align:left}
+#branchComparison p:empty{display:none}
+#branchComparison button{margin-bottom:auto;color:var(--leaf);background:var(--mint);border-radius:12px;padding:0 14px}
+#branchSelection b,#branchSelection small{display:block}
+#branchSelection b{font-size:17px}
+#branchSelection small{font-size:13px}
+@media(max-width:445px){
+  #branchSelection:has(+ #branchInspect:not([hidden])) .branchTotal{display:none}
+}
+#branches .branchPreview{width:74px;flex:none;height:78px;display:block;border-radius:14px;overflow:hidden;background:var(--tint);isolation:isolate}
+#branches .branchPreview .art{mix-blend-mode:multiply}
+#branchCommit{min-height:48px;padding-inline:22px;border-radius:14px}
+@media(max-width:760px){
+  #branches{width:100%;height:100dvh;border-radius:0}
+  #branches>header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px 18px;gap:5px}
+  #branches .branchMark,#branchInspect span:last-child{display:none}
+  #branchInspect{padding:0;width:44px;min-height:44px;flex:none}
+  #branchComparison{padding:20px 14px}
+  .branchPair{gap:7px}
+  #branchCount{font-size:12px;margin-left:4px}
+  #branches>footer{padding:12px 16px max(12px,env(safe-area-inset-bottom));gap:8px}
+  #branchSelection{gap:10px}
+  #branchSelection b{font-size:15px}
+  #branchSelection small{font-size:12px;line-height:1.3}
+  #branches .branchPreview{width:52px;height:64px}
+  #branchCommit{min-height:46px;padding-inline:14px;gap:6px;font-size:14px}
+}
+@media(max-width:370px){
+  #branchFit span:last-child{display:none}
+  #branches>footer{padding-inline:10px}
+  #branchSelection{gap:6px}
+  #branches #branchSelection:has(+ #branchInspect:not([hidden])) .branchPreview{display:none}
+  #branchSelection small{font-size:11px}
+  #branchCommit{padding-inline:10px;font-size:13px}
+  #branches .branchPreview{width:42px;height:54px}
+  .branchHeading button[data-source-link]{font-size:11px}
+}

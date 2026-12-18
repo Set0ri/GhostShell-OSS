@@ -6,10 +6,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const root = fs.realpathSync(path.resolve(__dirname, '../..'));
-const released = path.join(__dirname, 'releases/steady-idle-4-variants.json');
-const local = path.join(root, 'output/HD24/Build/QA/releases/latest.json');
+const released = path.join(__dirname, 'releases/giant-keys-1-public.json');
+const local = path.join(root, 'tools/atelier/hd24/QA/releases/latest.json');
 
-function verify(file = fs.existsSync(local) ? local : released) {
+function verify(file = released) {
   const {sha256} = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!sha256 || Array.isArray(sha256) || typeof sha256 !== 'object' || !Object.keys(sha256).length) {
     throw Error('No source hashes in ' + file);

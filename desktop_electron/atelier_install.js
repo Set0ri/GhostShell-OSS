@@ -34,10 +34,10 @@ function installer(root, unavailable) {
     const t=s.p.takes[key];
     const parts=[[key+'.gif',gif,t.gifSha256],[key+'.webp',webp,t.sha256],['review/'+key+'.json',report,t.report]];
     for(const [file,data,expected] of parts){
-      check(data instanceof Uint8Array&&data.length<=(data===report?4e6:128e6)&&digest(data)===expected,'File changed — '+file);
+      check(data instanceof Uint8Array&&data.length<=(data===report?4e6:gates.maxClipBytes)&&digest(data)===expected,'File changed — '+file);
     }
     const row=JSON.parse(Buffer.from(report).toString('utf8'));
-    const verified=gates.inspectRecord(a,s.r,row,t.finish);
+    const verified=gates.inspectRecord({...a,walkKeys:gates.walkLock(s.p,a.key)},s.r,row,t.finish);
     for(const field of ['signature','sha256','gifSha256'])check(verified[field]===t[field],'Check report mismatch.');
     check(Buffer.from(gif.subarray(0,4)).toString()==='GIF8'&&Buffer.from(webp.subarray(8,12)).toString()==='WEBP','Invalid animation files.');
     for(const f of row.art.frames)for(const kind of ['gif','webp','ink']){

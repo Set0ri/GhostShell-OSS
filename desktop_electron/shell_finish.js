@@ -200,9 +200,63 @@ function prepareGif(frame, size, dest) {
   }
 }
 
+// Sample all poses into a bounded histogram, then keep the same palette
+// and RGB565 lookup for every exposure. Only one index plane is live.
+function animationGif(size, delays, once) {
+  const {GIFEncoder, quantize, applyPalette} = require('gifenc');
+  assert(delays.length && delays.every(ms => Number.isInteger(ms) && ms >= 20 && ms%10 === 0));
+  const stride=size*size, step=Math.max(1,Math.ceil(Math.sqrt(stride*delays.length/2_000_000)));
+  const samples=new Uint8Array(4*delays.length*Math.ceil(size/step)**2);
+  const gif=GIFEncoder();
+  let used=0, sampled=0, index=0, colors, lookup;
+  function sample(frame) {
+    assert(sampled<delays.length && frame.length===4*stride);
+    const phase=sampled++%step;
+    for(let y=phase;y<size;y+=step)for(let x=phase;x<size;x+=step){
+      const p=(y*size+x)*4;
+      if(frame[p+3]<128)continue;
+      samples[used++]=frame[p];samples[used++]=frame[p+1];samples[used++]=frame[p+2];samples[used++]=255;
+    }
+  }
+  function write(frame) {
+    assert(sampled===delays.length && index<sampled && frame.length===4*stride);
+    if(!lookup){
+      assert(used,'empty clip');
+      colors=quantize(samples.slice(0,used),255);
+      const bins=new Uint8Array(65536*4);
+      for(let i=0;i<65536;i++){
+        bins[4*i]=((i>>11)*255+15)/31;
+        bins[4*i+1]=(((i>>5)&63)*255+31)/63;
+        bins[4*i+2]=((i&31)*255+15)/31;
+        bins[4*i+3]=255;
+      }
+      lookup=applyPalette(bins,colors);
+    }
+    const indices=new Uint8Array(stride);
+    for(let i=0,p=0;i<stride;i++,p+=4){
+      if(frame[p+3]<128)continue;
+      indices[i]=1+lookup[((frame[p]>>3)<<11)|((frame[p+1]>>2)<<5)|(frame[p+2]>>3)];
+    }
+    gif.writeFrame(indices,size,size,{palette:index?undefined:[[0,0,0],...colors],
+      transparent:true,dispose:2,delay:delays[index++],repeat:once?-1:0});
+  }
+  function finish(){
+    assert.equal(index,delays.length);
+    gif.finish();
+    return Buffer.from(gif.bytesView());
+  }
+  return {sample,write,finish};
+}
+
 // Learn one palette for the complete action before WebP compression. Keep
 // transparency out of the histogram and give it a dedicated disposal index.
 function encodeGif(frames, size, delays, once) {
+  if(size>=1440){
+    const encoder=animationGif(size,delays,once);
+    frames.forEach(encoder.sample);
+    frames.forEach(encoder.write);
+    return encoder.finish();
+  }
   const {GIFEncoder, quantize, applyPalette} = require('gifenc');
   const stride = size*size;
   assert(frames.length === delays.length && frames.every(f => f.length === stride*4));
@@ -301,4 +355,4 @@ function colorNoise(input,output){
   return {samples,before:+(before/(samples||1)).toFixed(5),after:+(after/(samples||1)).toFixed(5)}
 }
 
-module.exports = {finishCels, cleanChroma, colorNoise, encodeGif, version};
+module.exports = {finishCels, cleanChroma, colorNoise, encodeGif, animationGif, version};

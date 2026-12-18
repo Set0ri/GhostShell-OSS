@@ -8,6 +8,59 @@ const catalog = require('../renderer/js/shell_loom_catalog');
 const projects = require('../renderer/studio/projects');
 const library = vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer/studio/library.js'),'utf8')+'\nStudioLibrary');
 const model = projects(loom,library);
+const production = require('../renderer/studio/production');
+{
+  const p=model.create('canvas-draft','Canvas');
+  production.setup(p);
+  const next=()=>model.workflow(p,production).next.id;
+  const add=(kind,id)=>{
+    const v={kind,id,sha256:id.repeat(64)};
+    model.recordSheet(p,v);
+    p.versions.push(v);p.sheet=id;
+    return v;
+  };
+  assert.equal(next(),'wardrobe');
+  const board=add('Wardrobe study','a');
+  board.picks={outfit:1,hair:1,build:1};
+  assert.equal(next(),'wardrobe');
+  model.approveConcept(p);
+  assert.equal(next(),'structure');
+  const study=add('Two-view study','b');
+  p.structure={id:study.id,sha256:board.sha256};
+  assert.equal(next(),'structure');
+  p.structure.sha256=study.sha256;
+  assert.equal(next(),'book');
+  p.style='R22';p.stage='style';
+  assert.equal(next(),'sheet');
+  const design=add('Styled turnaround','c');
+  assert.equal(next(),'sheet');
+  p.design={id:design.id,sha256:design.sha256};
+  assert.equal(next(),'loom');
+  const a=production.hdAction(model.plan(p).actions[0]);
+  p.takes.idle={approved:design.sha256,signature:'review-test',frames:a.count,ms:a.ms,once:a.once,flip:a.flip,finish:'original'};
+  assert.equal(next(),'review','Machine checks require playback review');
+  p.signoffs.idle={signature:'review-test'};
+  assert.equal(next(),'binder','Add missing credits');
+  p.metadata.author='Studio';
+  assert.equal(next(),'review','Final handoff requires approval');
+  p.graduation={identity:model.workflow(p,production).status.identity};
+  assert.equal(next(),'binder');
+  p.single=false;
+  assert.equal(next(),'loom','Full scope has remaining actions');
+  p.single=true;
+  p.stage='wardrobe';p.sheet=board.id;
+  assert.equal(next(),'binder','Inspecting an earlier drawing retains downstream work');
+  const saved=structuredClone(p);
+  delete board.concept;
+  model.recordSheet(p,board);
+  assert.equal(next(),'wardrobe');
+  assert.equal(model.sheets(p).style,undefined);
+  assert.equal(p.versions.length,3);
+  assert.equal(model.workflow(model.restore(p,saved),production).next.id,'review');
+  const branch=model.branch(saved,'sibling','Summer',10);
+  production.setup(branch);
+  assert.equal(model.workflow(branch,production).next.id,'sheet','Branches need their own approval');
+}
 assert.equal(model.refs.size,loom.styles.length);
 assert.equal(loom.chapters.length,new Set(loom.styles.map(r=>r.group)).size);
 assert.equal(model.refs.size,Object.keys(library.plates).length);
@@ -52,12 +105,12 @@ for (const profile of ['general','male','adult_stage']) {
   }
 }
 const fresh=model.create('new-study','Design');
-fresh.wardrobeNotes='Explore ten seasonal coats.';
+fresh.wardrobeNotes='Explore five seasonal coats.';
 const first=model.exportDraft(fresh);
-assert.match(first.brief,/ten seasonal coats/);
+assert.match(first.brief,/five seasonal coats/);
 assert.equal(first.stage,'wardrobe');
-assert.deepEqual(first.views.wardrobe,{rows:2,columns:5,view:'front'});
-assert.match(first.brief,/10 full-length front views.*two rows of five/);
+assert.deepEqual(first.views.wardrobe,{rows:1,columns:5,view:'front'});
+assert.match(first.brief,/5 distinct full-length front views.*one row of five/);
 assert.match(first.brief,/softly rounded/);
 assert.deepEqual(first.actions.map(a=>a.key),['idle']);
 assert.deepEqual(first.refs,['BM07','D09']);
@@ -67,6 +120,59 @@ assert.match(first.brief,/pure white background.*Bake highlights/);
 for(const id of first.refs) assert(first.brief.includes(model.refs.get(id).source));
 fresh.style='R05';
 assert.deepEqual(model.exportDraft(fresh).refs,first.refs);
+{
+  const draft=structuredClone(fresh);
+  const sheet={id:'ideas',kind:'Brainstorm',sha256:'a'.repeat(64)};
+  draft.versions.push(sheet);
+  draft.sheet=sheet.id;
+  for(const n of [0,6,3.5,undefined]){
+    sheet.favorite=n;
+    assert.throws(()=>model.approveConcept(draft));
+  }
+  model.pick(draft,0);
+  model.setFeedback(draft,'Whole sheet note');
+  assert.throws(()=>model.pick(draft,6));
+  model.pick(draft,4);
+  model.setFeedback(draft,'Shorter jacket');
+  const job=model.exportDraft(draft);
+  assert.deepEqual(job.variation,{id:sheet.id,sha256:sheet.sha256,favorite:4});
+  assert.match(job.brief,/Draw exactly 5 new variations.*Use only Design 04 on the reference sheet.*Shorter jacket/s);
+  assert.doesNotMatch(job.brief,/Whole sheet note/);
+  assert.equal(job.concept,undefined);
+  assert.equal(model.concept(sheet),undefined);
+  model.pick(draft,3);
+  assert.equal(model.feedback(draft),'');
+  model.pick(draft,0);
+  assert.equal(model.feedback(draft),'Whole sheet note');
+  assert.equal(model.exportDraft(draft).variation,undefined);
+  model.pick(draft,4);
+  assert.equal(model.feedback(draft),'Shorter jacket');
+  model.approveConcept(draft);
+  assert.match(model.exportDraft(draft).brief,/detailed neutral two-view turnaround.*Use only Design 04/s);
+  assert.equal(model.concept({...sheet,favorite:2}),undefined);
+  assert.equal(model.concept({...sheet,sha256:'b'.repeat(64)}),undefined);
+  assert.deepEqual(draft.finish,{walk:'stride',run:'stride'});
+}
+{
+  const p=model.create('fork-test','Sprout');
+  const add=(id,options={})=>p.versions.push({kind:'Brainstorm',id,sha256:id.repeat(64),...options});
+  const seed={id:'a',sha256:'a'.repeat(64),favorite:4};
+  add('a',{favorite:2});
+  add('b',{variation:seed});
+  add('c',{variation:{...seed,favorite:1}});
+  add('d',{variation:seed});
+  add('e',{variation:{...seed,sha256:'2'.repeat(64)},generator:{subject:'a'}});
+  add('f',{variation:{...seed,favorite:6}});
+  add('0',{generator:{subject:'b'}});
+  add('1',{variation:{...seed,id:'gone'}});
+  const original=structuredClone(p);
+  const tree=model.branchTree(p);
+  assert.deepEqual(tree[0].children.map(n=>[n.art.id,n.from]),[['b',4],['c',1],['d',4]]);
+  assert.equal(tree[6].parent,tree[1]);
+  assert.equal(tree[6].from,0);
+  assert.deepEqual(tree.filter(n=>!n.parent).map(n=>n.art.id),['a','e','f','1']);
+  assert.deepEqual(p,original);
+}
 const board={id:'wardrobe-1',kind:'Wardrobe study',sha256:'b'.repeat(64),name:'draft.png'};
 fresh.versions.push(board);
 fresh.sheet=board.id;
@@ -85,10 +191,36 @@ for(const number of ['00','11',4.5,null,{},['01']]){
 model.approveConcept(fresh);
 const pair=model.exportDraft(fresh);
 assert.equal(pair.stage,'structure');
-assert.doesNotMatch(pair.brief,/ten seasonal coats/);
+assert.doesNotMatch(pair.brief,/five seasonal coats/);
 assert.equal(pair.concept.sha256,board.sha256);
 assert.match(pair.brief,/two-view turnaround.*outfit 03, hair 10, build 02/s);
 assert.deepEqual(pair.refs,first.refs);
+const source=structuredClone(fresh);
+Object.assign(source,{
+  metadata:{slug:'original',name:'Design',author:'A',bio:'Coats',license:'Local',sequences:''},
+  design:{id:'old'},structure:{id:'study'},walkLock:{},takes:{walk:{}},signoffs:{walk:{}},
+  installed:{slug:'old'},graduation:{identity:'old'},notesByAction:{walk:'Softer landing'},overrides:{walk:2}
+});
+source.versions.push({kind:'Action sheet',action:'walk'});
+const branch=model.branch(source,'new-id','Winter',7);
+assert.deepEqual(model.exportDraft(branch).origin,{project:source.id,number:7,name:'Design'});
+assert.equal(branch.stage,'wardrobe');
+assert.equal(branch.versions.length,1);
+assert.equal(branch.versions[0].concept,undefined);
+assert.equal(branch.metadata.author,'A');
+assert.equal(branch.metadata.slug,undefined);
+for(const key of ['design','structure','walkLock','takes','signoffs','installed','graduation'])assert.equal(branch[key],undefined);
+branch.versions[0].picks.hair=9;
+branch.overrides.walk=4;
+assert.equal(source.versions[0].picks.hair,10);
+assert.equal(source.overrides.walk,2);
+assert.throws(()=>model.restore(branch,source));
+const restored=model.restore({...fresh,installed:{slug:'current'}},source);
+assert.equal(restored.installed.slug,'current');
+assert.equal(restored.graduation,undefined);
+assert.deepEqual(restored.takes,source.takes);
+assert.equal(restored.notesByAction.walk,'Softer landing');
+assert.equal(source.graduation.identity,'old');
 assert.equal(fresh.design,undefined);
 assert.equal(model.concept({...board,sha256:'c'.repeat(64)}),undefined);
 board.picks.hair=4;

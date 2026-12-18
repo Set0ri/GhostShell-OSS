@@ -15,7 +15,7 @@ const ShellLoomDesk = (() => {
     host.innerHTML = `
       <div class="loom-options">
         <label>Drawing stage<select data-field="stage">
-          <option value="wardrobe">1 · Wardrobe · 10 looks</option>
+          <option value="wardrobe">1 · Brainstorm · 5 designs</option>
           <option value="structure">2 · Two-view study</option>
           <option value="style">3 · Four-view turnaround</option>
           <option value="motion">4 · New animation</option>
@@ -114,7 +114,7 @@ const ShellLoomDesk = (() => {
       const pages=studio.sheets(first.key,first.count).length;
       const budget = action.value ? first.ms+' ms · '+pages+(pages===1?' sheet':' sheets')
         : 'Idle '+first.count+' · Walk '+plan.actions[1].count;
-      find('.loom-cost').textContent = wardrobe?'One sheet · 2 rows × 5 front views · BM07 80% + D09 20%':studio.summary(plan)+'  /  '+budget+
+      find('.loom-cost').textContent = wardrobe?'One sheet · 1 row × 5 front views · BM07 80% + D09 20%':studio.summary(plan)+'  /  '+budget+
         (plan.timingReview.length?' · Check delays below 20 ms for '+plan.timingReview.join(', '):'');
       const subject = existing ? installed.get(shell.value).name+' ('+shell.value+')' : controls.name.value.trim();
       const study = ['wardrobe','structure'].includes(stage.value);
@@ -124,7 +124,7 @@ const ShellLoomDesk = (() => {
         (notes.value.trim()?'\n'+notes.value.trim():'');
       save.disabled = copy.disabled = !subject || (stage.value==='style' && !selected);
       message.textContent = !subject?'Name the character to save a draft.':wardrobe
-        ? 'Choose the outfit, hair and build in Shell Atelier before the two-view study.':motion
+        ? 'Choose your favorite design in Shell Atelier before the two-view study.':motion
         ? 'Use the exact approved form. A draft cannot install or replace a clip.'
         : 'Review each design before drawing its actions. The starter importer uses its own three grids.';
       for (const [key,field] of Object.entries(controls)) state[key] = field.value;

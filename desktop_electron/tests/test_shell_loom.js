@@ -58,15 +58,15 @@ async function test(folder) {
     const gif = fs.readFileSync(path.join(target, key + '.gif'));
     const image = sharp(gif);
     const meta = await sharp(gif, {animated:true}).metadata();
-    assert.equal(meta.width, 768);
-    assert.equal(meta.pageHeight, 768);
+    assert.equal(meta.width, 1440);
+    assert.equal(meta.pageHeight, 1440);
     assert.equal(meta.pages, key === 'idle' ? 8 : 12);
     assert.equal(meta.loop, 0);
     assert.equal(meta.delay.reduce((a,b) => a+b), {idle:1670, walk:1000, run:670}[key]);
     assert.equal(manifest.checksums[key + '.gif'], require('node:crypto').createHash('sha256').update(gif).digest('hex'));
     const rgba = await image.ensureAlpha().raw().toBuffer();
     assert.equal(rgba[3], 0, 'transparent margin');
-    const p = 4 * (384 * 768 + 300);
+    const p = 4 * (720 * 1440 + 560);
     assert.equal(rgba[p] > rgba[p+2], key === 'idle', 'flip travelling poses only');
   }
   await assert.rejects(execute([...create, '--deploy']), /already exists/);

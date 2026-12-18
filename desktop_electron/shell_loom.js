@@ -8,7 +8,7 @@ const {Worker, isMainThread, workerData, parentPort} = require('node:worker_thre
 const plan = require('./renderer/js/shell_loom_plan');
 const {finishCels, cleanChroma, colorNoise, encodeGif} = require('./shell_finish');
 const root = path.join(__dirname, '..', 'packs');
-const side = 768;
+const side = plan.side;
 const keys = Object.keys(plan.actions);
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
@@ -116,14 +116,19 @@ async function render(action, bytes) {
     });
   }
   const sharp = require('sharp');
-  const input = sharp(bytes, {limitInputPixels: 24_000_000, animated:true});
+  const isSheet=signature==='89504e470d0a1a0a';
+  // A native six-by-two sheet has 24,883,200 pixels. Probe GIFs one
+  // page at a time so a valid 1440 px walk can be reimported unchanged.
+  const input = sharp(bytes, {limitInputPixels:isSheet?32_000_000:2048*2048,animated:false});
   const meta = await input.metadata();
   if (meta.format === 'gif') {
-    if (!(meta.pages >= 2 && meta.pages <= 240) || meta.width > 2048 || meta.pageHeight > 2048) {
+    if (!(meta.pages >= 2 && meta.pages <= 240) || meta.width > 2048 || meta.height > 2048) {
       throw Error('Choose a looping GIF with 2 to 240 frames, up to 2048 px per side.');
     }
     // Decode every frame before accepting an already approved export.
-    await input.raw().toBuffer();
+    for(let page=0;page<meta.pages;page+=8){
+      await sharp(bytes,{page,pages:Math.min(8,meta.pages-page),limitInputPixels:8*2048*2048}).raw().toBuffer();
+    }
     return {gif:bytes, frames:meta.pages};
   }
   if (meta.format !== 'png' || meta.pages > 1) throw Error('Choose a PNG sheet or an animated GIF.');

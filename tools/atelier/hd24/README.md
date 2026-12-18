@@ -1,6 +1,6 @@
 # ShellLoom drawing assembly
 
-Read [the animation workflow](../../../docs/shellloom.md) before preparing source art. This build assembles only complete, approved character drawings. The ordinary builder consumes one unique source cell per exposure. The optional Steady idle v3 and v4 renderers interpolate between complete neighboring drawings.
+Read [the animation workflow](../../../docs/shellloom.md) before preparing source art. This build assembles only complete, approved character drawings. The ordinary builder consumes one unique source cell per exposure. The two-step walk and Steady idle v3 and v4 renderers interpolate between complete neighboring drawings.
 
 ## Production inputs
 
@@ -25,8 +25,6 @@ Brio and Mote each use 149 pages. Both reports count 150 extraction regions beca
 
 ## Incremental assembly
 
-From the repository root, run `npm --prefix apps/desktop run setup` and set `export NODE_PATH="$PWD/desktop_electron/node_modules"`. Run `node tools/atelier/verify-source.cjs` before assembly. The reviewed drawings stay under `output/HD24/`.
-
 Run from the repository root. Choose `brio`, `mote`, `olo`, `ignis` or `all`. Use one writer per edition.
 
 ```sh
@@ -35,15 +33,30 @@ node tools/atelier/hd24/review.cjs all --new
 node tools/atelier/hd24/loom.cjs brio extract
 node tools/atelier/hd24/loom.cjs brio batch walk run
 node tools/atelier/hd24/review.cjs brio walk run
-node --test tools/atelier/tests/shellloom.cjs
+node --test tools/atelier/hd24/test.cjs
 ```
 
 - `extract` measures each available source page. `HD/QA/source.json` records source hashes, prompts, extractor versions, original boxes, contacts and visible ink. Content-addressed `HD/Cache/` holds the numbered PNGs, with filenames starting at 01.
 - `batch` builds every ready action or the specified keys. It retains valid unchanged records. Missing pages stay pending. A damaged page fails its action and produces a nonzero exit after the other available actions are processed. A withdrawn action moves into `HD/Cache/history/`. Changed renders are also archived there.
-- A 512 px animated WebP and 256 px GIF share the same whole drawings. Delays use rounded cumulative timestamps in milliseconds and centiseconds respectively. Independent decoding checks frame order, loop mode, margins, transparency, total duration and unique visible pixels. GIF rounding can change duration by up to 5 ms.
+- New Atelier kits deliver 1440 × 1440 frames in both the lossless animated WebP and the GIF. The builder scales isolated drawings with transparency, then checks the decoded results. The smaller grids used for registration, color checks and review stay independent of delivery size. Delays use rounded cumulative timestamps in milliseconds and centiseconds respectively. Independent decoding checks frame order, loop mode, margins, transparency, total duration and unique visible pixels. GIF rounding can change duration by up to 5 ms.
 - Each completed `check/<key>.json` identifies the source pages and exact cel order, registration, delays, clip hashes and decoded frame fingerprints. `audit.json` collects those records. `HD/QA/checked.json` and `QA/verified.json` distinguish completed work, pending sheets, errors and motion flags.
 - `registration.cjs` holds reviewed, design-specific exceptions. Use an anchor appropriate to the contact, a uniform scale for each page and a single full-cycle flip for travel. Explicit sequences are permutations. Never repeat a drawing or substitute another action. A rejected sheet stays blocked by its exact digest until replaced.
 - The tests use private Brio drawings in an isolated `Build/QA/` folder. They exercise real 6 × 4, 6 × 6 and 6 × 8 pages, invalid plans, timing, registration, partial assembly, archive recovery and stale-clip rejection.
+
+## Two-step walk
+
+Use the [two-step workflow](../../../docs/shellloom.md#two-step-walk) and the production environment above. Set `RIFE_ROOT` to the absolute directory containing `rife-ncnn-vulkan` and `rife-v4.6/`. A `stride` kit needs two transparent PNGs under `HD/Sources/` with their matching `.txt` prompts. Each sheet has four columns and two rows of equal square cells. For native 1440 px cells use 5760 × 2880. Older 2048 × 1024 sheets keep their 512 px working grid. ShellLoom chooses a common grid up to 1440 px for both sheets and scales each finished drawing to the delivery canvas. Leave clear gutters. Register whole drawings to the same floor within two pixels on the 512 px grid or the equivalent at higher resolution before approval. The renderer keeps the authored horizontal motion.
+
+1. Review `walk-keys.png`. For a kit prepared outside Atelier, record the approved PNG SHA-256 in the walk action’s `walkKeys` field in `plan.json`. Re-export a kit from Atelier after approving to include the lock automatically. A missing or changed digest stops the build.
+2. Supply `walk-breakdowns.png` in the same cell order. At 5× the zero-based key indices are `0,5,10,15,20,25,30,35`. The breakdowns land at `2,8,12,18,22,28,32,38`. The two halves of the one-second cycle stay equal at all densities. WebP holds each 5× frame for 25 ms. GIF alternates 30 ms and 20 ms.
+3. Run `node tools/atelier/build.cjs /path/to/kit` from the repository root with `NODE_PATH` configured. The whole cycle is mirrored once for native playback. The renderer measures the palette to separate the silhouette from its temporary background during fast crossings. Only interpolated frames can receive a small whole-frame floor adjustment. A larger correction or lost contact requires a redraw.
+4. Inspect `exposures.json`, `check/walk.json` and `QA/index.html` in the new render directory, or in its `keyed-walk/` subdirectory for mixed kits. The decoded lossless WebP must retain the registered drawings. Check the GIF separately for palette artifacts. Shell Review imports the three `takes/walk.*` files from the render root.
+
+For a run, use `run-keys.png` and `run-breakdowns.png`. In the v1 plan, the run action's `walkKeys` field holds the SHA-256 of its own run key sheet. The two actions have independent approvals. Keep the toe planted through drive and both feet airborne in keys 4 and 8. The [run chart](../../../docs/shellloom.md#run) preserves the original 667 ms duration. At 16 frames all drawings play directly. Higher supported budgets use RIFE for intermediate exposures.
+
+Run `node tools/atelier/tests/run-smoke.cjs` with the extractor configured to test the 16-frame path on an isolated geometric fixture. Set `ATELIER_RUN_FIXTURE` to the resulting render directory when running `desktop_electron/tests/atelier_provider_smoke.cjs` to test mobile review and the single-action archive.
+
+Run `node --test tools/atelier/tests/walk.cjs` for timing, matte, approval and source checks. With Playwright and a local 5× render, `node tools/atelier/tests/walk-smoke.cjs /path/to/render` exercises both drawing requests and the review controls in a temporary profile. The test intercepts all network requests.
 
 ## Steady idle v4
 
@@ -64,7 +77,7 @@ node scripts/atelier-build.cjs /path/to/drawing-kit
 node --test tools/atelier/hd24/test-keyed.cjs
 ```
 
-At 24 fps the four-second loop holds keys at zero-based ticks 0, 12, 22, 33, 46, 59, 71 and 83. The builder registers whole drawings at 704 px, balances color and samples the remaining 88 ticks with RIFE 4.6. It adjusts timing within each interval by visible motion at desktop size. The keys stay on their original ticks. The color pass runs only when its measured noise is no worse. Inspect the 512 px lossless WebP, the 256 px GIF and the seam on light and dark backgrounds.
+At 24 fps the four-second loop holds keys at zero-based ticks 0, 12, 22, 33, 46, 59, 71 and 83. The builder registers whole drawings on a working grid of at least 704 px, balances color and samples the remaining 88 ticks with RIFE 4.6. It adjusts timing within each interval by visible motion at desktop size. The keys stay on their original ticks. The color pass runs only when its measured noise is no worse. Inspect the 1440 × 1440 lossless WebP, the matching GIF and the seam on light and dark backgrounds.
 
 Each build keeps the key measurements in `keys.json`, timing in `exposures.json` and the cyclic motion and color reports in `check/idle.json`. For a mixed kit these files sit in `keyed-idle/` alongside the separate idle plan. Import the checked files from the shared `takes/` folder. A passing check still needs human playback review.
 
@@ -85,13 +98,11 @@ The color noise check compares the same opaque pixels before and after the final
 
 ## Compare a shared finish
 
-The following two comparison commands require the private studio packagers and their approved drawings. The public checkout can run the finish unit tests independently.
-
 Install the desktop dependencies, including the pinned GIF encoder. Use the same Sharp version and production environment that verified the original studio. Run from the repository root.
 
 ```sh
-node output/HD24/Build/finish-review.cjs reze:idle,typing,walk,run starlight:idle,typing,walk,run
-node output/HD24/Build/finish-review.cjs brio:idle mote:walk olo:typing ignis:run
+node tools/atelier/hd24/finish-review.cjs reze:idle,typing,walk,run starlight:idle,typing,walk,run
+node tools/atelier/hd24/finish-review.cjs brio:idle mote:walk olo:typing ignis:run
 node --test tools/atelier/hd24/test-finish.cjs desktop_electron/tests/test_shell_finish.js
 ```
 

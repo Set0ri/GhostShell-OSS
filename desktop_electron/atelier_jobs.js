@@ -83,7 +83,7 @@ function toolEnvironment(userData,env=process.env){
 }
 function makeJobs({root, env=process.env, authorize=async()=>true}) {
   const tools=detect(env);
-  const builder=path.resolve(__dirname,'../scripts/atelier-build.cjs');
+  const builder=path.resolve(__dirname,'../tools/atelier/build.cjs');
   const build=!!(tools.node && env.LHD && fs.existsSync(path.join(env.LHD,'hd_cels.py')) &&
     fs.existsSync(path.join(env.LHD,'checksheet.py')) && fs.existsSync(builder));
   const capabilities={codex:!!tools.codex,agy:!!tools.agy,harness:!!tools.harness,build};
@@ -142,7 +142,7 @@ function makeJobs({root, env=process.env, authorize=async()=>true}) {
     const files=[];
     for(const ext of ['json','webp','gif']){
       const name=action.key+'.'+ext;
-      files.push({name,data:await output(path.join(dir,runDir,'takes',name),ext==='json'?4e6:128e6)});
+      files.push({name,data:await output(path.join(dir,runDir,'takes',name),ext==='json'?4e6:gates.maxClipBytes)});
     }
     return {files};
   }

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="generator" content="shellloom-workflow-v1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:; img-src 'self' file: data:; base-uri 'none'">
+<title>ShellLoom · Motion workflows</title><style>/*STYLE*/</style></head>
+<body>
+<header class="bar">
+ <button id="menu" class="icon mobile" aria-label="Show workflows" data-icon="menu"></button>
+ <div class="logo"><svg width="29" height="29" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 12 13-8 13 8-13 8zM3 19l13 8 13-8M9.5 8l13 8"/></svg>ShellLoom</div>
+ <div class="project"><span>Hinata</span><i>/</i> Wardrobe change</div>
+ <div class="grow"></div><span id="save" role="status"></span>
+ <button id="undo" class="icon" title="Undo (⌘Z)" aria-label="Undo" data-icon="undo"></button>
+ <button id="redo" class="icon" title="Redo (⇧⌘Z)" aria-label="Redo" data-icon="redo"></button><b class="sep"></b>
+ <button id="import" data-icon="upload" title="Import workflow JSON"><span>Import</span></button>
+ <button id="export" class="primary" data-icon="download" title="Export workflow JSON"><span>Export JSON</span></button>
+ <input type=file accept=".json,application/json" hidden id="file">
+</header>
+<main>
+<aside id="library">
+ <div class="sideHeading"><span class="eyebrow">Workflows</span><button class="icon" id="duplicate" data-icon="copy" title="Duplicate workflow" aria-label="Duplicate workflow"></button></div>
+ <nav id="runs" aria-label="Workflows"></nav>
+ <div class="grow"></div>
+ <div class="sideEnd"><a href="index.html" target="_blank" rel="noopener" data-icon="compare">Compare takes <span>↗</span></a>
+ <button data-icon="help" id="help">How to edit</button></div>
+</aside>
+<section id="workspace">
+ <div id="graphbar"><button id="switcher" class="mobile" data-icon="menu">Flows</button>
+ <div id="name"></div><button id="rename" class="icon" data-icon="pencil" title="Rename draft" aria-label="Rename draft"></button><div class="grow"></div>
+ <button id="arrange" data-icon="layout" title="Auto-arrange steps"><span>Arrange</span></button>
+ <button id="add" class="subtle" data-icon="plus" title="Add a step">Step</button>
+ <button id="options" aria-label="Workflow options" data-icon="more" class="icon"></button></div>
+ <div id="surface" tabindex="0" aria-label="Workflow graph. Drag the background to pan. Select any step to inspect and edit it.">
+  <div id="world"><svg id="edges" width="1" height="1" overflow="visible"></svg><div id="cards"></div></div>
+  <div id="hint" hidden></div>
+  <div id="zoom"><button class="icon" aria-label="Zoom out" id="out" data-icon="minus"></button><button id="scale" title="Actual size">100%</button><button class="icon" aria-label="Zoom in" id="in" data-icon="plus"></button><b class="sep"></b><button id="fit" class="icon" title="Fit graph (F)" aria-label="Fit graph" data-icon="fit"></button></div>
+  <div id="summary"></div>
+ </div>
+</section>
+<section id="sidebar">
+ <div id="tabs"><button data-tab="inspect">Inspect</button><button data-tab="edit">Edit step</button><button data-tab="marks">Redraws <em id="numMarks"></em></button><button id="closeSide" class="mobile icon" aria-label="Close panel" data-icon="close"></button></div>
+ <div id="details"></div>
+</section>
+<section id="transport">
+ <div class="tbar"><button data-icon="prev" id="back" class="icon" title="Previous frame (←)" aria-label="Previous frame"></button>
+ <button data-icon="play" id="play" class="primary icon" title="Play (Space)" aria-label="Play"></button>
+ <button data-icon="next" id="next" class="icon" title="Next frame (→)" aria-label="Next frame"></button>
+ <span id="clock"></span><b class="sep"></b>
+ <select id="mode" aria-label="Playback source"><option value="keys">Keys only</option><option value="full">Interpolated</option></select>
+ <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+ <div class="grow"></div>
+ <select id="metric" aria-label="Motion measurement"><option value="hand">Hand step</option><option value="head">Head jitter</option><option value="feet">Foot drift</option><option value="outline">Silhouette</option><option value="color">Color change</option></select>
+ <button id="worst" data-icon="peak" title="Inspect the largest change">Largest</button>
+ <div class="jumps"><button id="joinPrev" data-icon="left" aria-label="Previous sheet boundary"></button><span>Sheet join</span><button id="joinNext" data-icon="right" aria-label="Next sheet boundary"></button></div></div>
+ <div id="track"><svg preserveAspectRatio="none" viewBox="0 0 1024 35" id="trace"></svg><div id="times"></div><i id="needle"></i><input title="Scrub output frames" type="range" id="scrub" min="0" max="255" step="1" value="0" aria-label="Frame"></div>
+ <div id="strip"></div>
+</section>
+</main>
+<dialog id="dialog"><div class="dialoghead"><strong id="dialogtitle"></strong><button class="icon" data-icon="close" aria-label="Close" id="dismiss"></button></div><div id="dialogbody"></div></dialog>
+<div role=status hidden id="toast"></div>
+<script id="data" type="application/json">/*RECORDS*/</script>
+<script>/*EDITOR*/</script></body></html>

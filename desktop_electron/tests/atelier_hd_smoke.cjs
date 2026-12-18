@@ -44,6 +44,7 @@ async function run(){
     const plan=JSON.parse(fs.readFileSync(path.join(work,'plan.json')));
     assert.equal(plan.actions.length,1);
     assert.equal(plan.actions[0].count,24);
+    assert.equal(plan.actions[0].outputSize,1440);
     for(const file of ['Sources/approved.png','HD/Sources/walk-01.png','HD/Sources/walk-01.txt']){
       fs.copyFileSync(path.join(source,file),path.join(work,file));
     }
@@ -51,11 +52,16 @@ async function run(){
     await page.setInputFiles('#take',['gif','webp','json'].map(s=>path.join(render,'takes/walk.'+s)));
     await page.waitForSelector('#checkResult button');
     await act('review');
-    await page.waitForFunction(()=>document.querySelector('.compare img')?.naturalWidth===512);
+    await page.waitForFunction(()=>document.querySelectorAll('.compare img').length===2&&
+      [...document.querySelectorAll('.compare img')].every(img=>img.naturalWidth===1440&&img.naturalHeight===1440));
     await act('background');
     await act('mirror');
     await page.click('#inspection summary');
-    await page.waitForFunction(()=>document.querySelector('#stillFrame')?.getContext('2d').getImageData(0,0,512,512).data.some(x=>x));
+    await page.waitForFunction(()=>document.querySelector('#currentNo')?.textContent.includes('1'));
+    for(const id of ['#stillFrame','#oppositeFrame']){
+      assert(await page.locator(id).evaluate(canvas=>canvas.width===1440&&canvas.height===1440&&
+        canvas.getContext('2d').getImageData(0,0,1440,1440).data.some(x=>x)));
+    }
     await act('mark');
     await page.locator('#seek').press('End');
     await page.click('[data-do=mark][data-id=R]');
@@ -73,15 +79,17 @@ async function run(){
     await act('sign');
     await act('binder');
     await page.fill('[data-meta=author]','Isolated QA');
-    await page.fill('[data-meta=sequences]','Stroll = walk, fly');
-    assert.match(await page.innerText('#binding'),/Outside/);
-    await page.fill('[data-meta=sequences]','Stroll = walk, walk');
+    assert.equal(await page.locator('[data-meta=sequences]').count(),0,'sequences belong to full editions');
     await act('review');
     await act('graduate');
     await page.reload();
     await see('binder');
     const zip=await download('zip','update.zip');
-    assert.deepEqual(execFileSync('unzip',['-p',zip,'action/walk.webp']),fs.readFileSync(path.join(render,'takes/walk.webp')));
+    assert.deepEqual(JSON.parse(execFileSync('unzip',['-p',zip,'sequences.json'])),[]);
+    for(const file of ['walk.webp','walk.gif']){
+      const bytes=fs.readFileSync(path.join(render,'takes',file));
+      assert.deepEqual(execFileSync('unzip',['-p',zip,'action/'+file],{maxBuffer:bytes.length+1}),bytes);
+    }
     await page.fill('[data-meta=name]','Changed');
     assert(await page.locator('[data-do=zip]').isDisabled());
     assert.deepEqual(errors,[]);

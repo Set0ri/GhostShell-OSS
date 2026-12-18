@@ -11,7 +11,8 @@ async function finish(action, frames, delay, gifDelay) {
   assert.equal(delay.length,action.count)
   assert.equal(delay.reduce((s,n)=>s+n,0),action.ms)
   assert.equal(gifDelay.reduce((s,n)=>s+n,0),Math.round(action.ms/10)*10)
-  const result = finishCels(action,frames)
+  const result = finishCels(action,frames,action.outputSize?Math.sqrt(frames[0].length/4):512)
+  if(action.outputSize)return {...result,post:{...result.post,gifSource:'cels'}}
   const loop = Number(!!action.once)
   const webp = await sharp(Buffer.concat(result.frames),{
     raw:{...raw,height:512*frames.length,pageHeight:512}

@@ -89,7 +89,9 @@ function validate(root, plan) {
       }
       total += count
     }
-    if (a.finish === 'keyed' || a.finish === 'poised') {
+    if (a.finish === 'stride') {
+      require('./walk.cjs').validate(root, a)
+    } else if (a.finish === 'keyed' || a.finish === 'poised') {
       const keyed = require('./keyed.cjs')
       assert(a.key === 'idle' && a.anchor === 'feet' && !a.once && !a.flip && !a.sequence)
       assert.equal(a.finishVersion, a.finish==='poised'?keyed.poisedVersion:keyed.version)
@@ -142,6 +144,8 @@ function identity(plan, a, sources) {
     return {sheet, source: p.source, prompt: p.prompt, cols: p.cols, rows: p.rows, appliedFloor: p.appliedFloor,...original}
   })
   const art = {approved: plan.approved, mirrored: a.flip, anchor: a.anchor, sheets, engine}
+  if(a.outputSize)art.engine={...engine,delivery:digest(path.join(__dirname,'delivery.cjs')),
+    finish:digest(path.resolve(__dirname,'../../../desktop_electron/shell_finish.js'))}
   const signature = hash(JSON.stringify({a, art, tools: sources[sheets[0].sheet].tools}))
   return {art, signature}
 }
@@ -153,6 +157,7 @@ async function existing(root, a, items, signature, deep) {
   if (record.signature !== signature) return null
   assert.equal(record.key, a.key)
   assert.equal(record.order, a.n)
+  assert.equal(record.outputSize,a.outputSize)
   assert.equal(record.ms, a.ms)
   assert.equal(record.gifMs, Math.round(a.ms / 10) * 10)
   assert.equal(record.once, a.once)
@@ -160,7 +165,7 @@ async function existing(root, a, items, signature, deep) {
   assert.equal(record.distinct, a.count)
   assert.equal(record.gifDistinct, a.count)
   assert.equal(record.art.frames.length, a.count)
-  const expected = register(a, items), delays = track(a)
+  const expected = register(a, items,a.outputSize), delays = track(a)
   for (const [i, item] of items.entries()) {
     const f = record.art.frames[i]
     assert.equal(f.source, item.cell.sha256)
@@ -217,8 +222,15 @@ function applyNotes(plan) {
 async function run(root, mode = 'batch', keys = []) {
   assert(['batch', 'verify', 'finish', 'extract'].includes(mode), 'unknown command ' + mode)
   const plan = json(path.join(root, 'plan.json'))
-  assert(mode === 'extract' || !plan.actions.some(a=>a.finish==='keyed'||a.finish==='poised'),
-    'Render a keyed idle with scripts/atelier-build.cjs in a fresh take.')
+  if(plan.format==='ghostshell/atelier-hd24-1'){
+    const {side}=require('./delivery.cjs')
+    for(const a of plan.actions){
+      a.outputSize??=side
+      assert.equal(a.outputSize,side,'Expected 1440 px delivery')
+    }
+  }
+  assert(mode === 'extract' || !plan.actions.some(a=>['keyed','poised','stride'].includes(a.finish)),
+    'Render a keyed idle or walk with tools/atelier/build.cjs in a fresh take.')
   applyNotes(plan)
   for (const key of keys) assert(plan.actions.some(a => a.key === key), 'unknown key ' + key)
   const specs = validate(root, plan)
