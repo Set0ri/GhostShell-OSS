@@ -9,8 +9,8 @@ const {hash,digest,track}=require('./frames.cjs')
 const delivery=require('./delivery.cjs')
 const {proof,gallery}=require('./proof.cjs')
 const {interpolate}=require('./keyed.cjs')
-const gates=require('../../../desktop_electron/renderer/studio/production')
-const planner=require('../../../desktop_electron/renderer/js/shell_loom_studio')
+const gates=require('../../../apps/desktop/renderer/studio/production')
+const planner=require('../../../apps/desktop/renderer/js/shell_loom_studio')
 const save=(file,data)=>fs.writeFileSync(file,JSON.stringify(data,null,2)+'\n')
 
 function validate(root,a){
@@ -110,7 +110,7 @@ async function render(dir,plan){
   const {png,motion}=await proof(webp,a)
   const engine={...tools,sharp:sharp.versions.sharp}
   for(const name of ['walk.cjs','keyed.cjs','delivery.cjs','frames.cjs','proof.cjs','loom.cjs','extract.py',
-    '../../../desktop_electron/shell_finish.js','../../../desktop_electron/renderer/studio/production.js',
+    '../../../apps/desktop/shell_finish.js','../../../apps/desktop/renderer/studio/production.js',
     '../../design/turnaround.js','../gates.js'])
     engine[path.basename(name)]=digest(path.join(__dirname,name))
   const art={approved:plan.approved,walkKeys:a.walkKeys,anchor:a.anchor,mirrored:a.flip,engine,

@@ -12,10 +12,10 @@ const panorama = require('../shared/shelldex/card/panorama');
 
 test('card serials and art survive a registry reorder, including aliases and evolving cards', () => {
   const catalog = registry.read(registry.snapshot);
-  const growth = require('../desktop_electron/renderer/js/shell_growth');
+  const growth = require('../apps/desktop/renderer/js/shell_growth');
   const actual = projectCatalog({...catalog, shells:[...catalog.shells].reverse()}, growth);
   const prints = require('../shared/shelldex/card/prints');
-  assert.equal(prints, require('../desktop_electron/renderer/js/components/shelldex_prints'));
+  assert.equal(prints, require('../apps/desktop/renderer/js/components/shelldex_prints'));
   assert.equal(actual.index.aria.art, prints.get('toko_shimeji').art);
   assert.deepEqual(actual.community.nightlight_pastoral_hd.evolutionLevels, growth.stages.map(s => s.level));
   for (const key of ['index', 'community']) {
@@ -35,9 +35,9 @@ test('native and desktop Panorama share the same preview order and tray prioriti
 });
 
 test('old desktop entry points delegate to the shared implementations', () => {
-  assert.equal(require('../desktop_electron/pack_clips'), require('../shared/pack-format'));
-  assert.equal(require('../desktop_electron/agent.cjs').rpc, require('../integrations/mcp/protocol.cjs').rpc);
-  const desktop = require('../desktop_electron/shelldex_registry');
+  assert.equal(require('../apps/desktop/pack_clips'), require('../shared/pack-format'));
+  assert.equal(require('../apps/desktop/agent.cjs').rpc, require('../integrations/mcp/protocol.cjs').rpc);
+  const desktop = require('../apps/desktop/shelldex_registry');
   for (const name of ['validate', 'read', 'save', 'pull', 'releaseAssets', 'releaseCount']) {
     assert.equal(desktop[name], registry[name], name);
   }
@@ -48,7 +48,7 @@ test('all bundled shells have a mobile print and a playable idle', () => {
   const catalog = registry.read(registry.snapshot);
   const prints = require('../shared/android/prints/index.json');
   const community = require('../shared/android/prints/community.json');
-  const installed = require('../desktop_electron/agent.cjs').library();
+  const installed = require('../apps/desktop/agent.cjs').library();
   // A local folder can have a different ID in the public catalog (aria is toko_shimeji).
   assert.deepEqual(Object.keys(prints).sort(), catalog.included.map(row => row.slug).sort());
   assert.deepEqual(Object.keys(community).sort(), catalog.shells.map(row => row.slug).sort());
@@ -136,10 +136,10 @@ test('every edition uses the same verified card-back files on all clients', () =
     const bytes = fs.readFileSync(path.join(root, 'assets', directory, name));
     assert.equal(createHash('sha256').update(bytes).digest('hex'), assets[directory + name].sha256, name);
   }
-  const css = fs.readFileSync(path.join(root, 'desktop_electron/renderer/css/card-backs.css'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'apps/desktop/renderer/css/card-backs.css'), 'utf8');
   for (const [, url] of css.matchAll(/url\("([^"]+)"\)/g)) {
     assert.ok(url.includes(directory), url);
-    fs.accessSync(path.resolve(root, 'desktop_electron/renderer/css', url));
+    fs.accessSync(path.resolve(root, 'apps/desktop/renderer/css', url));
   }
   for (const client of ['apps/ios/project.yml', 'shared/android/com/ghostnshell/mobile/ShellBack.kt']) {
     assert.ok(fs.readFileSync(path.join(root, client), 'utf8').includes('cards/card-backs'), client);

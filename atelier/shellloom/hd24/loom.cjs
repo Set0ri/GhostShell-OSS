@@ -145,7 +145,7 @@ function identity(plan, a, sources) {
   })
   const art = {approved: plan.approved, mirrored: a.flip, anchor: a.anchor, sheets, engine}
   if(a.outputSize)art.engine={...engine,delivery:digest(path.join(__dirname,'delivery.cjs')),
-    finish:digest(path.resolve(__dirname,'../../../desktop_electron/shell_finish.js'))}
+    finish:digest(path.resolve(__dirname,'../../../apps/desktop/shell_finish.js'))}
   const signature = hash(JSON.stringify({a, art, tools: sources[sheets[0].sheet].tools}))
   return {art, signature}
 }

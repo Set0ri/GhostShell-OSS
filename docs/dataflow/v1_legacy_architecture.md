@@ -2,7 +2,7 @@
 
 ## 2. GhostShell 1.0 Electron Desktop Architecture
 
-GhostShell 1.0 provides a production-hardened Electron desktop application (`desktop_electron/`) featuring an interactive spatial companion overlay, custom casing selection, procedural 4-view candidate design, client-side GIF89a action synthesis, and strict sandbox isolation.
+GhostShell 1.0 provides a production-hardened Electron desktop application (`apps/desktop/`) featuring an interactive spatial companion overlay, custom casing selection, procedural 4-view candidate design, client-side GIF89a action synthesis, and strict sandbox isolation.
 
 ### 2.1 Five Bespoke Casings (`wardrobe.js`, `GhostShellCasings.kt`)
 
@@ -217,10 +217,10 @@ To maintain zero-trust security across Desktop 1.0, Electron renderers run under
 [Renderer Process: overlay_app.js / wardrobe.js / build_studio.js]
                           │
                           ▼ (contextBridge: window.ghostShellApi)
-[Preload Boundary: desktop_electron/preload.js (contextIsolation: true, sandbox: true, channel allowlists)]
+[Preload Boundary: apps/desktop/preload.js (contextIsolation: true, sandbox: true, channel allowlists)]
                           │
                           ▼ (ipcRenderer.send / ipcRenderer.invoke)
-[Main Process: desktop_electron/main.js (Strict Channel Allowlist, validateSenderFrame & State Management)]
+[Main Process: apps/desktop/main.js (Strict Channel Allowlist, validateSenderFrame & State Management)]
 ```
 
 #### IPC Channel Allowlist

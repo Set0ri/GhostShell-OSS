@@ -5,7 +5,7 @@ const path = require('node:path');
 const {projectCatalog} = require('../../shared/shelldex/card/catalog.cjs');
 const {layout} = require('../../shared/shelldex/card/panorama');
 const {read, snapshot} = require('../../shared/shelldex');
-const growth = require('../../desktop_electron/renderer/js/shell_growth');
+const growth = require('../../apps/desktop/renderer/js/shell_growth');
 const root = path.resolve(__dirname, '../..');
 const {index, community} = projectCatalog(read(snapshot), growth);
 
@@ -13,7 +13,7 @@ const starters = fs.readdirSync(path.join(root, 'assets/characters'), {withFileT
   .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
 assert.deepEqual(Object.keys(index).sort(), starters, 'Starter folders and catalog differ');
 for (const {art} of [...Object.values(index), ...Object.values(community)]) {
-  fs.accessSync(path.join(root, 'desktop_electron/renderer/assets/shelldex/still-worlds', art + '.webp'));
+  fs.accessSync(path.join(root, 'apps/desktop/renderer/assets/shelldex/still-worlds', art + '.webp'));
 }
 // The only bundled evolution portrait is the first frame of the baby idle.
 for (const [slug, card] of Object.entries(community)) {

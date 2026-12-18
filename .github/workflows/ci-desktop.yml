@@ -14,7 +14,6 @@ on:
       - "tools/atelier/**"
       - "scripts/atelier-build.cjs"
       - "tools/release/**"
-      - "desktop_electron/**"
       - "shared/**"
       - "atelier/**"
       - "tests/**"
@@ -27,7 +26,7 @@ on:
       - "packs/registry.json"
       - "v2/plugins/**"
       - "assets/**"
-      - "desktop_electron/tests/fixtures/android-v1/**"
+      - "apps/desktop/tests/fixtures/android-v1/**"
       - "scripts/oss/cargo_reproducible.py"
       - "dataflow.md"
       - ".github/workflows/ci-desktop.yml"
@@ -44,7 +43,6 @@ on:
       - "tools/atelier/**"
       - "scripts/atelier-build.cjs"
       - "tools/release/**"
-      - "desktop_electron/**"
       - "shared/**"
       - "atelier/**"
       - "tests/**"
@@ -57,7 +55,7 @@ on:
       - "packs/registry.json"
       - "v2/plugins/**"
       - "assets/**"
-      - "desktop_electron/tests/fixtures/android-v1/**"
+      - "apps/desktop/tests/fixtures/android-v1/**"
       - "scripts/oss/cargo_reproducible.py"
       - "dataflow.md"
       - ".github/workflows/ci-desktop.yml"
@@ -82,7 +80,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: desktop_electron/package-lock.json
+          cache-dependency-path: apps/desktop/package-lock.json
 
       - name: Check shared packages and compatibility commands offline
         run: node --test tests/repository-layout.test.cjs
@@ -92,12 +90,12 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Install Dependencies (Desktop)
-        working-directory: desktop_electron
+        working-directory: apps/desktop
         run: npm ci --no-audit
 
       - name: Verify ShellLoom sources, timing, codecs and review gates
         run: |
-          export NODE_PATH="$PWD/desktop_electron/node_modules"
+          export NODE_PATH="$PWD/apps/desktop/node_modules"
           node tools/atelier/verify-source.cjs
           node --test atelier/shellloom/hd24/test-*.cjs tools/atelier/tests/{walk,resolution,typing}.cjs tools/atelier/workflow/graph.test.cjs
 

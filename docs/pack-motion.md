@@ -42,4 +42,4 @@ The playback clock advances with the actor heartbeat. A new target replaces the 
 
 ## Validation
 
-Run `node desktop_electron/tests/test_pack_motion.js` for an artwork-independent check of the metadata loader, timing, alias handling, cuts, re-grabs, landings, sideways throws and wall rebounds. Run `node desktop_electron/tests/run_all.js` for the desktop suite. Check actual artwork with a release at rest, a lateral throw, a re-grab mid-transition and a walk–run–walk sequence. Inspect the boundary frames at reduced speed. A numerical difference score alone cannot identify a sliding planted foot or the wrong leading leg.
+Run `node apps/desktop/tests/test_pack_motion.js` for an artwork-independent check of the metadata loader, timing, alias handling, cuts, re-grabs, landings, sideways throws and wall rebounds. Run `node apps/desktop/tests/run_all.js` for the desktop suite. Check actual artwork with a release at rest, a lateral throw, a re-grab mid-transition and a walk–run–walk sequence. Inspect the boundary frames at reduced speed. A numerical difference score alone cannot identify a sliding planted foot or the wrong leading leg.

@@ -9,7 +9,7 @@ Thank you for contributing to **GhostShell**! We welcome bug fixes, performance 
 
 ## Development Prerequisites
 
-- **Node.js**: v20+ (`npm`) for `desktop_electron/`, `v2/apps/desktop/`, `v2/apps/shell_ui_rig/`, and `v2/plugins/ghostnshell-agy-bridge/`
+- **Node.js**: v20+ (`npm`) for `apps/desktop/`, `v2/apps/desktop/`, `v2/apps/shell_ui_rig/`, and `v2/plugins/ghostnshell-agy-bridge/`
 - **Rust**: Stable toolchain (`rustfmt`, `clippy`) for `v2/crates/`
 - **Python**: v3.11+ (`pytest`, `numpy`, `pillow`, `pyyaml`) for `scripts/dev.py`, `tools/uap/`, `v2/pipelines/`, `v2/tests/`, and `scripts/visual/`
 - **Android**: JDK 17+ & Android SDK (API 34+) for `app/` and `v2/apps/android/`
@@ -47,7 +47,7 @@ cargo test --manifest-path v2/Cargo.toml --workspace
 python scripts/oss/cargo_reproducible.py --manifest-path v2/Cargo.toml --build-release-bin host_bridge --verify-binaries v2/target/release
 
 # 3. Desktop 1.0, Desktop 2.0 & Shell UI Rig Suites
-cd desktop_electron && npm test && cd ..
+cd apps/desktop && npm test && cd ..
 cd v2/apps/desktop && npm test && cd ../../..
 cd v2/apps/shell_ui_rig && npm test && cd ../../..
 

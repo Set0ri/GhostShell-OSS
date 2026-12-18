@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
-const desktop = path.resolve(__dirname, '../../desktop_electron');
+const desktop = path.resolve(__dirname, '../../apps/desktop');
 const server = path.join(desktop,'agent.cjs');
 if (Number(process.versions.node.split('.')[0]) < 20) throw Error('Install Node.js 22 or 24 LTS and run setup again.');
 if (!fs.existsSync(path.join(desktop, 'node_modules/electron/path.txt'))) {

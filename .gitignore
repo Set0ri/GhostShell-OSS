@@ -74,15 +74,15 @@ tools/demo_video/output/
 /docs/media/screenshots/*
 !/docs/media/screenshots/manifest.json
 
-# Rebuilt from checked-in classic artwork during npm ci in desktop_electron.
-/desktop_electron/renderer/assets/mascots/
-/desktop_electron/renderer/studio/media/
+# Rebuilt from checked-in classic artwork during npm ci in apps/desktop.
+/apps/desktop/renderer/assets/mascots/
+/apps/desktop/renderer/studio/media/
 # Local production references, archives and rendered drafts
 /.codex-attachments/
 /archive/
 /output/
 
 # Verified from pinned public versions by npm setup and the mobile builds.
-/desktop_electron/renderer/assets/shelldex/hatch/*.webp
+/apps/desktop/renderer/assets/shelldex/hatch/*.webp
 /shared/shelldex/growth/milk_pastoral_hd/
 /shared/shelldex/growth/nightlight_pastoral_hd/

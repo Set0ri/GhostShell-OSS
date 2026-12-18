@@ -32,7 +32,7 @@ AndroidAction = Literal["test", "assemble", "install"]
 TestScope = Literal["all", "rust", "desktop", "desktop1", "python", "visual"]
 
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
-DESKTOP_DIR: Path = REPO_ROOT / "desktop_electron"
+DESKTOP_DIR: Path = REPO_ROOT / "apps/desktop"
 ANDROID_V2_DIR: Path = REPO_ROOT / "apps" / "android" / "runtime"
 CARGO_MANIFEST: Path = REPO_ROOT / "engine" / "Cargo.toml"
 CARGO_REPRO_SCRIPT: Path = REPO_ROOT / "scripts" / "oss" / "cargo_reproducible.py"

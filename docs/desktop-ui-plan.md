@@ -4,7 +4,7 @@
 
 The companion is the focal point. Keep the borderless glass, the five themes, the miniature shell in the rail, the collectible casings, and the three-button dock beside the live shell. The strongest connection the app can make is between a shell’s home island, its preview, and the moment it appears on the desktop. Use the same art, name and deployment state in each place.
 
-This review covers the Electron app in `desktop_electron`, including its transparent overlay. The separate Rust-backed desktop and standalone rig are outside this pass. I reviewed the working tree in isolated Electron windows with a local 66-shell catalog, including the in-progress fixed header. The measurements describe that build.
+This review covers the Electron app in `apps/desktop`, including its transparent overlay. The separate Rust-backed desktop and standalone rig are outside this pass. I reviewed the working tree in isolated Electron windows with a local 66-shell catalog, including the in-progress fixed header. The measurements describe that build.
 
 ## Walkthrough and priorities
 

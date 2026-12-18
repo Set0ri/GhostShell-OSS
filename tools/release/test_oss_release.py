@@ -381,7 +381,7 @@ class ReleaseTestRunner:
         res = TestResult("T1-TOPO-01", "Dual-Stack Monorepo Topology & Directory Structure", 1)
         t0 = time.time()
         required_dirs = [
-            self.target / "desktop_electron",
+            self.target / "apps/desktop",
             self.target / "apps" / "desktop",
             self.target / "apps" / "android" / "runtime",
             self.target / "apps" / "android" / "src",
@@ -627,9 +627,9 @@ class ReleaseTestRunner:
         # T2-HYG-08: Dead Duplicate Asset Directory Elimination
         res = TestResult("T2-HYG-08", "Dead Duplicate Asset Directory Elimination (1.87 GB dupe)", 2)
         t0 = time.time()
-        dupe_dir = self.target / "desktop_electron" / "assets" / "characters"
+        dupe_dir = self.target / "apps/desktop" / "assets" / "characters"
         if dupe_dir.exists():
-            res.fail(f"Dead duplicate directory desktop_electron/assets/characters/ is present ({dupe_dir})")
+            res.fail(f"Dead duplicate directory apps/desktop/assets/characters/ is present ({dupe_dir})")
         res.elapsed = time.time() - t0
         self.record(res)
 
@@ -714,21 +714,21 @@ class ReleaseTestRunner:
         else:
             res.fail("Missing apps/desktop/main.js")
 
-        data_js = self.target / "desktop_electron" / "renderer" / "js" / "data.js"
+        data_js = self.target / "apps/desktop" / "renderer" / "js" / "data.js"
         if data_js.exists():
             content = data_js.read_text(encoding="utf-8", errors="ignore")
             if "apps/android/legacy/src/main/assets" in content:
-                res.fail("desktop_electron/data.js still points to legacy apps/android/legacy/src/main/assets")
-            if "../../assets/characters" not in content:
-                res.fail("desktop_electron/data.js does not point to canonical ../../assets/characters")
+                res.fail("apps/desktop/data.js still points to legacy apps/android/legacy/src/main/assets")
+            if "../../../assets/characters" not in content:
+                res.fail("apps/desktop/data.js does not point to canonical ../../../assets/characters")
             if "luffy_c0.png" in content or "gojo_cell0.png" in content:
-                res.fail("desktop_electron/data.js still references missing root luffy_c0.png or gojo_cell0.png")
+                res.fail("apps/desktop/data.js still references missing root luffy_c0.png or gojo_cell0.png")
             if "roxie" in content.lower():
-                res.fail("desktop_electron/data.js still contains personal live-capture roxie entries")
+                res.fail("apps/desktop/data.js still contains personal live-capture roxie entries")
         else:
-            res.fail("Missing desktop_electron/renderer/js/data.js")
+            res.fail("Missing apps/desktop/renderer/js/data.js")
 
-        for rfile in (self.target / "desktop_electron" / "renderer").rglob("*"):
+        for rfile in (self.target / "apps/desktop" / "renderer").rglob("*"):
             if rfile.is_file() and rfile.suffix.lower() in {".js", ".html"}:
                 rtxt = rfile.read_text(encoding="utf-8", errors="ignore")
                 if "apps/android/legacy/src/main/assets" in rtxt:
@@ -774,7 +774,7 @@ class ReleaseTestRunner:
         v2_gradle = self.target / "apps" / "android" / "runtime" / "app" / "build.gradle.kts"
         if v2_gradle.exists():
             content = v2_gradle.read_text(encoding="utf-8", errors="ignore")
-            if "../../assets/characters" not in content and "../../../assets/characters" not in content:
+            if "../../../assets/characters" not in content and "../../../../assets/characters" not in content:
                 res.fail("apps/android/runtime/app/build.gradle.kts does not reference canonical assets/characters")
         else:
             res.fail("Missing apps/android/runtime/app/build.gradle.kts")
@@ -926,7 +926,7 @@ class ReleaseTestRunner:
         ])
         check(2, "Desktop runtime and Electron parity", [
             (".", ["node", "scripts/build-runtime.cjs"]),
-            ("desktop_electron", ["node", "tests/test_electron_parity.js"]),
+            ("apps/desktop", ["node", "tests/test_electron_parity.js"]),
         ])
         check(3, "Host bridge and desktop entry point", [
             (".", ["cargo", "build", "--locked", "--manifest-path", "engine/Cargo.toml",

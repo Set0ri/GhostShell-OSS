@@ -38,9 +38,9 @@ Run these checks from the repository root.
 ```sh
 cargo build --locked --release --manifest-path engine/Cargo.toml --bin host_bridge
 cargo test --locked --manifest-path engine/Cargo.toml --test anti_moonwalk
-node desktop_electron/tests/test_directional_pack_motion.js
-node desktop_electron/tests/test_surface_motion.js
-node desktop_electron/tests/test_overlay_bounds.js
+node apps/desktop/tests/test_directional_pack_motion.js
+node apps/desktop/tests/test_surface_motion.js
+node apps/desktop/tests/test_overlay_bounds.js
 ```
 
 - When porting explicit routes, test both directions of walk, run, dash, floor crawl, ceiling crawl and jump. Interrupt coordinated moves with a drag.

@@ -9,8 +9,8 @@ const loom=require('../atelier/shellloom/hd24/loom.cjs');
 const {track,inspect,hash,digest,register}=require('../atelier/shellloom/hd24/frames.cjs');
 const delivery=require('../atelier/shellloom/hd24/delivery.cjs');
 const {proof}=require('../atelier/shellloom/hd24/proof.cjs');
-const planner=require('../desktop_electron/renderer/js/shell_loom_studio.js');
-const gates=require('../desktop_electron/renderer/studio/production.js');
+const planner=require('../apps/desktop/renderer/js/shell_loom_studio.js');
+const gates=require('../apps/desktop/renderer/studio/production.js');
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 const write=(file,value)=>fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n');
 

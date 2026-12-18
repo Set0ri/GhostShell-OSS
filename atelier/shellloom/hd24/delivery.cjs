@@ -3,8 +3,8 @@
 // avoids building a 1.6 GB raw vertical strip for a 192-exposure action.
 const assert=require('node:assert/strict')
 const sharp=require('sharp')
-const {animationGif}=require('../../../desktop_electron/shell_finish')
-const {side}=require('../../../desktop_electron/renderer/js/shell_loom_plan')
+const {animationGif}=require('../../../apps/desktop/shell_finish')
+const {side}=require('../../../apps/desktop/renderer/js/shell_loom_plan')
 const {track,hash,inspect}=require('./frames.cjs')
 const raw={width:side,height:side,channels:4}
 

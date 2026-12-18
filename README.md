@@ -43,7 +43,7 @@ A local graphical desktop is required for the agent window. See [setup and remov
 
 | Platform | Getting started |
 | --- | --- |
-| macOS and Windows | Install Node.js with npm and [Rust](https://rustup.rs). Run `rustup target add wasm32-unknown-unknown` once, then run `npm ci --prefix desktop_electron` and `npm start --prefix desktop_electron`. |
+| macOS and Windows | Install Node.js with npm and [Rust](https://rustup.rs). Run `rustup target add wasm32-unknown-unknown` once, then run `npm ci --prefix apps/desktop` and `npm start --prefix apps/desktop`. |
 | Android | [Install the Compose client](apps/android/runtime/ANDROID.md) with its native runtime. |
 | iPhone and iPad | **Coming soon.** [Build the iOS preview yourself](apps/ios/README.md) on a Mac. |
 
@@ -227,7 +227,7 @@ Run the commands from the repository root. The Python end-to-end tests require t
 rustup target add wasm32-unknown-unknown
 cargo build --manifest-path engine/Cargo.toml --release --bin host_bridge
 cargo test --manifest-path engine/Cargo.toml --workspace
-npm --prefix desktop_electron test
+npm --prefix apps/desktop test
 npm --prefix apps/desktop/alternate test
 node apps/desktop/shell_ui_rig/test_rig.mjs
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
@@ -272,7 +272,7 @@ apps/
   desktop/                        Electron host, alternate client and UI rig
   android/runtime/                Shipping Gradle app and JNI integration
   ios/                            SwiftUI preview, companion widgets and Apple bindings
-desktop_electron/                 Shared renderer, local development scripts and parity tests
+apps/desktop/                 Shared renderer, local development scripts and parity tests
 engine/                           Rust workspace, crates and host bridge
 packages/                         Shared card, pack, catalog and agent interfaces
 shared/                           Catalog snapshots, mobile data and behavior policies

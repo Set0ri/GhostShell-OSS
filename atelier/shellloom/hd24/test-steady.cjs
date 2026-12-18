@@ -3,9 +3,9 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {hash}=require('./frames.cjs')
 const {placements,cleanChroma,balance,colorNoise,version}=require('./steady.cjs')
-const prod=require('../../../desktop_electron/renderer/studio/production')
-const gen=require('../../../desktop_electron/renderer/studio/generation')
-const loom=require('../../../desktop_electron/renderer/js/shell_loom_studio')
+const prod=require('../../../apps/desktop/renderer/studio/production')
+const gen=require('../../../apps/desktop/renderer/studio/generation')
+const loom=require('../../../apps/desktop/renderer/js/shell_loom_studio')
 const action={key:'idle',anchor:'feet',once:false,count:3}
 const items=[335,636,470].map(h=>{
   const w=Math.round(h*.41)

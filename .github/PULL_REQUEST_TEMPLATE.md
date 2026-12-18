@@ -4,7 +4,7 @@
 ### Target Stack / Workstream
 - [ ] Workstream A: Canonical Assets (`/assets/`)
 - [ ] Workstream B: Rust 2.0 Engine & Crates (`v2/crates/`)
-- [ ] Workstream C: Desktop 1.0 / 2.0 (`desktop_electron/` or `v2/apps/desktop/`)
+- [ ] Workstream C: Desktop 1.0 / 2.0 (`apps/desktop/` or `v2/apps/desktop/`)
 - [ ] Workstream C: Android 1.0 / 2.0 (`app/` or `v2/apps/android/`)
 - [ ] Workstream D: Tools & Universal Animation Pipeline (`tools/uap/`)
 - [ ] Workstream D: Documentation & Governance (`dataflow.md`, `README.md`, etc.)

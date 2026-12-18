@@ -28,7 +28,7 @@ Run these commands from GhostShell OSS. The pull reads the public registry and w
 ```sh
 node scripts/pull-shelldex.cjs
 node scripts/pull-shelldex.cjs --check
-node --test desktop_electron/tests/test_shelldex_registry.js
+node --test apps/desktop/tests/test_shelldex_registry.js
 ```
 
 Include the reviewed snapshot in the app checkout before packaging. The desktop cache lives beside the user's settings. A failed refresh leaves the previous valid version available. The private studio's `packs/registry.json` and `assets/store_previews/registry.json` remain local production inputs. Portable builds exclude both. The public snapshot drops installation and starter flags.

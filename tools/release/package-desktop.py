@@ -9,16 +9,16 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
-desktop = root / 'desktop_electron'
+desktop = root / 'apps/desktop'
 dist = desktop / 'node_modules/electron/dist'
 out = Path(sys.argv[1]).resolve()
 mac = sys.platform == 'darwin'
 if not mac and sys.platform != 'win32':
     sys.exit('Build on macOS or Windows')
 if not dist.exists():
-    sys.exit('Run npm ci --prefix desktop_electron first')
+    sys.exit('Run npm ci --prefix apps/desktop first')
 # Keep the list explicit so packages intended for development never enter a release.
-runtime = ['apps/desktop/main.js', 'apps/desktop/package.json', 'desktop_electron/companion_runtime.cjs',
+runtime = ['apps/desktop/main.js', 'apps/desktop/package.json', 'apps/desktop/companion_runtime.cjs',
            'shared/desktop/icon_motion.js',
            'atelier/design/turnaround.js',
            'atelier/shellloom/gates.js',
@@ -35,7 +35,7 @@ runtime = ['apps/desktop/main.js', 'apps/desktop/package.json', 'desktop_electro
            'apps/desktop/host/typing_activity.swift',
            'apps/desktop/host/window_play.py',
            'apps/desktop/host/window_play.swift']
-paths = ['assets', 'desktop_electron', 'shared', 'tools/taskbar_tracker.py', *runtime,
+paths = ['assets', 'apps/desktop', 'shared', 'tools/taskbar_tracker.py', *runtime,
          'LICENSE', 'LICENSE-ASSETS.md', 'TRADEMARKS.md']
 tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', *paths], cwd=root).decode().split('\0')
 missing = [name for name in runtime if name not in tracked or not (root/name).is_file()]
@@ -63,19 +63,19 @@ else:
 # The release's verified hatch paintings are restored during desktop setup.
 subprocess.run(['node', 'scripts/restore-hatch.cjs'], cwd=desktop, check=True)
 for painting in json.loads((desktop/'scripts/hatch.json').read_text(encoding='utf-8')):
-    tracked.append('desktop_electron/renderer/assets/shelldex/hatch/' + painting)
+    tracked.append('apps/desktop/renderer/assets/shelldex/hatch/' + painting)
 for name in tracked:
     # Optional portraits load only when the user opens the pack browser.
     if name.startswith('assets/store_previews/'):
         continue
-    if not name or name.startswith(('desktop_electron/tests/', 'desktop_electron/renderer/assets/encounters/')):
+    if not name or name.startswith(('apps/desktop/tests/', 'apps/desktop/renderer/assets/encounters/')):
         continue
     if (root/name).is_symlink():
         sys.exit('Unexpected symlink: ' + name)
     target = app/name
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root/name, target)
-native = app/'desktop_electron/target'
+native = app/'apps/desktop/target'
 native.mkdir(parents=True, exist_ok=True)
 for artifact in ('ghostshell.node', 'kinematics.js'):
     shutil.copyfile(desktop/'target'/artifact, native/artifact)
@@ -88,7 +88,7 @@ if not snapshot.is_file() or any(row.get('localOnly') for row in json.loads(snap
     sys.exit('Missing or private ShellDex catalog. Run node scripts/pull-shelldex.cjs and track the snapshot.')
 (app/'package.json').write_text(json.dumps(dict(name='ghostshell',version='1.0.0',main='apps/desktop/main.js')))
 subprocess.run(['npm' if mac else 'npm.cmd','ci','--omit=dev','--no-audit','--no-fund'],
-               cwd=app/'desktop_electron',check=True)
+               cwd=app/'apps/desktop',check=True)
 if mac:
     subprocess.run(['swiftc', '-O', app/'apps/desktop/host/window_play.swift',
                     '-o', app/'apps/desktop/host/window-play'], check=True)

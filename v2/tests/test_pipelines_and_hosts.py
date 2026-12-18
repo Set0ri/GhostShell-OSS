@@ -175,7 +175,7 @@ class TestAnimationCreationPipelines(unittest.TestCase):
 
         # Desktop uses the shipped catalog, including editions added after the Rust fixture.
         catalog_code = (
-            "const registry = require('../shared/shelldex');"
+            "const registry = require('../../shared/shelldex');"
             "const library = require('./agent.cjs').library();"
             "const bundled = registry.read(registry.snapshot).included;"
             "console.log(JSON.stringify(bundled.map(({slug}) => [slug, library.has(slug)])));"

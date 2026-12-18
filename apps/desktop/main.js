@@ -1,20 +1,20 @@
 const path = require('path');
 // ShellLoom and the renderer share this resource root in source and portable builds.
-const desktopDir = path.resolve(__dirname, '../../desktop_electron');
+const desktopDir = __dirname;
 // Node-based host tests resolve the same Electron dependency as the renderer.
 // In the packaged application Electron provides the module itself.
 const electron = process.versions.electron ? require('electron')
   : require('node:module').createRequire(path.join(desktopDir, 'package.json'))('electron');
 const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, desktopCapturer, session } = electron;
 const { desktopWindows, motionBounds } = require('./host/window_geometry');
-const roster = require('../../desktop_electron/renderer/js/shell_roster.js');
-const ShellGrowth = require('../../desktop_electron/renderer/js/shell_growth.js');
-const { ShellSizes } = require('../../desktop_electron/renderer/js/shell_sizes.js');
+const roster = require('./renderer/js/shell_roster.js');
+const ShellGrowth = require('./renderer/js/shell_growth.js');
+const { ShellSizes } = require('./renderer/js/shell_sizes.js');
 const mediaAccess = require('./host/media_permissions').mediaPermissions(electron);
 const fs = require('fs');
 const { spawn, execFile } = require('child_process');
-const { PermissionGate } = require('../../desktop_electron/renderer/js/sensory/permission_gate.js');
-const { computeVirtualDesktopTopology } = require('../../desktop_electron/renderer/js/physics/display_topology.js');
+const { PermissionGate } = require('./renderer/js/sensory/permission_gate.js');
+const { computeVirtualDesktopTopology } = require('./renderer/js/physics/display_topology.js');
 
 if (app) {
   if (typeof app.setName === 'function') {
@@ -54,7 +54,7 @@ if (app && !isSingleShotUtility && typeof app.requestSingleInstanceLock === 'fun
 }
 const settingsPath = process.env.GHOSTSHELL_SETTINGS_PATH || (app ? path.join(app.getPath('userData'), 'desktop_settings.json') : path.join(desktopDir, 'desktop_settings.json'));
 
-const { ShellDex, mergeCatalog, cardMetadata, downloadStats, previewAction, install: installPack } = require('../../desktop_electron/shelldex_registry');
+const { ShellDex, mergeCatalog, cardMetadata, downloadStats, previewAction, install: installPack } = require('./shelldex_registry');
 const shellDex = new ShellDex(path.dirname(settingsPath));
 // The signed application bundle is read-only. Source checkouts retain their
 // existing local pack paths for Atelier and production review.
@@ -63,27 +63,27 @@ const shellDex = new ShellDex(path.dirname(settingsPath));
 const portableDesktop = app?.isPackaged && (!app.getAppPath ||
   path.relative(app.getAppPath(), path.dirname(desktopDir)) === '');
 const installedRoot = portableDesktop ? path.join(app.getPath('userData'), 'packs')
-  : path.join(desktopDir, '..', 'packs', 'installed');
+  : path.join(desktopDir, '..', '..', 'packs', 'installed');
 
 function installedStarter(id) {
   const entry = roster.firstRelease.find(row => row.id === id);
   if (entry?.profile === 'classic' && !entry.modular) {
-    const assets = path.join(desktopDir, '..', 'assets', 'characters', entry.assetDir);
+    const assets = path.join(desktopDir, '..', '..', 'assets', 'characters', entry.assetDir);
     return ['idle', 'walk', 'run'].every(action => fs.existsSync(path.join(assets, action + '.gif')));
   }
   const slug = id.replace(/_shimeji$/, '');
   const installed = path.join(installedRoot, slug);
   // Use the same precedence as the module picker on a fresh profile.
   const pack = entry && !fs.existsSync(installed)
-    ? path.join(desktopDir, '..', 'packs', 'local_imported', slug) : installed;
+    ? path.join(desktopDir, '..', '..', 'packs', 'local_imported', slug) : installed;
   if (entry?.modular) {
     return ['installed', 'local_imported'].some(folder => {
-      const dir = path.join(folder === 'installed' ? installedRoot : path.join(desktopDir, '..', 'packs', folder), entry.assetDir);
+      const dir = path.join(folder === 'installed' ? installedRoot : path.join(desktopDir, '..', '..', 'packs', folder), entry.assetDir);
       return ['manifest.json', 'idle.gif', 'walk.gif', 'run.gif'].every(file => fs.existsSync(path.join(dir, file)));
     });
   }
   if (roster.releaseIds.includes(id)) {
-    const { readPackManifest, readPackClips, readPackMotion } = require('../../desktop_electron/pack_clips.js');
+    const { readPackManifest, readPackClips, readPackMotion } = require('./pack_clips.js');
     const manifest = readPackManifest(pack);
     const clips = readPackClips(pack, manifest);
     const motion = entry.requireWebp ? readPackMotion(pack, manifest, clips) : null;
@@ -130,7 +130,7 @@ const DEFAULT_SETTINGS = {
   governor_config: null
 };
 
-const { CompanionRuntime } = require('../../desktop_electron/companion_runtime.cjs');
+const { CompanionRuntime } = require('./companion_runtime.cjs');
 const runtime = new CompanionRuntime();
 let cachedSettings = null;
 try {
@@ -1283,7 +1283,7 @@ const MAC_WINDOW_JXA_SCRIPT = [
 
 let windowTrackingGeneration = 0;
 let pendingWindowQuery = null;
-const trackerScript = path.join(desktopDir, '..', 'tools', 'taskbar_tracker.py');
+const trackerScript = path.join(desktopDir, '..', '..', 'tools', 'taskbar_tracker.py');
 
 function canTrackWindows() {
   return !mainPermissionGate.privacyShieldPaused && cachedSettings?.window_sensing_enabled !== false;
@@ -1517,7 +1517,7 @@ function createOverlayWindow(id = displays.target(mainWindow)) {
   });
 
   win.setIgnoreMouseEvents(true, { forward: true });
-  if (process.platform === 'darwin') require('../../desktop_electron/overlay_pointer').watchOverlayPointer(overlayWindow, screen);
+  if (process.platform === 'darwin') require('./overlay_pointer').watchOverlayPointer(overlayWindow, screen);
   if (displays.separate) win.showInactive();
   win.webContents.on('did-start-loading', () => { panel.ready = false; });
   win.loadFile(path.join(desktopDir, 'renderer', 'overlay.html'));
@@ -1610,8 +1610,8 @@ function showAndFocusDashboard(targetTab = null) {
 }
 
 function deployTopSwarmFromMenu() {
-  const library = require('../../desktop_electron/renderer/js/shell_library.js');
-  const companions = require('../../desktop_electron/renderer/js/data.js').ALL_COMPANIONS;
+  const library = require('./renderer/js/shell_library.js');
+  const companions = require('./renderer/js/data.js').ALL_COMPANIONS;
   const available = new Set(listAvailableCharacterDirs());
   // The main process has no renderer catalog. Include installed modular IDs
   // even when the built-in companion list does not contain them.
@@ -1812,7 +1812,7 @@ function validateSenderFrame(event) {
 
 function listAvailableCharacterDirs() {
   const dirs = new Set();
-  const repoRoot = path.join(desktopDir, '..');
+  const repoRoot = path.join(desktopDir, '..', '..');
   const candidateRoots = [
     path.join(repoRoot, 'assets', 'characters'),
     installedRoot,
@@ -1852,7 +1852,7 @@ function listStrictlyInstalledPackDirs() {
 }
 
 function listLocalImportedPackDirs() {
-  return listPackSubdirs(path.join(desktopDir, '..', 'packs', 'local_imported'));
+  return listPackSubdirs(path.join(desktopDir, '..', '..', 'packs', 'local_imported'));
 }
 
 function listInstalledPackDirs() {
@@ -1899,7 +1899,7 @@ function inspectPackCapabilities(packDir) {
       stripFrames = Math.round(dims.width / dims.height);
     }
   }
-  const { readPackManifest, readPackClips, readPackMotion } = require('../../desktop_electron/pack_clips.js');
+  const { readPackManifest, readPackClips, readPackMotion } = require('./pack_clips.js');
   const manifest = readPackManifest(packDir);
   const clips = hasIdleStrip ? null : readPackClips(packDir, manifest);
   return {
@@ -1924,7 +1924,7 @@ function inspectPackCapabilities(packDir) {
 }
 
 function readModularStoreRegistry() {
-  const repoRoot = path.join(desktopDir, '..');
+  const repoRoot = path.join(desktopDir, '..', '..');
   const candidateRegPaths = [
     path.join(repoRoot, 'packs', 'registry.json'),
     path.join(repoRoot, 'assets', 'store_previews', 'registry.json')
@@ -2012,7 +2012,7 @@ ipcMain.handle('get-available-characters', async (event) => {
 });
 
 function shellModuleSnapshot() {
-  const repoRoot = path.join(desktopDir, '..');
+  const repoRoot = path.join(desktopDir, '..', '..');
   const reg = readModularStoreRegistry();
   // Local artwork takes precedence, but its public download count belongs to
   // the matching ShellDex listing. Never copy its install URL into a local pack.
@@ -2075,7 +2075,7 @@ ipcMain.handle('atelier', async (event, msg) => {
   }
   if (!atelier) {
     const consent = new Set();
-    const {makeJobs, toolEnvironment} = require('../../desktop_electron/atelier_jobs');
+    const {makeJobs, toolEnvironment} = require('./atelier_jobs');
     const jobs = makeJobs({
       env: toolEnvironment(app.getPath('userData')),
       root: path.join(app.getPath('userData'), 'Atelier'),
@@ -2092,7 +2092,7 @@ ipcMain.handle('atelier', async (event, msg) => {
         return response === 0;
       }
     });
-    const installs = require('../../desktop_electron/atelier_install').installer(installedRoot, slug =>
+    const installs = require('./atelier_install').installer(installedRoot, slug =>
       listAvailableCharacterDirs().includes(slug) ||
       readModularStoreRegistry().shells.some(row => row.slug === slug || row.id === slug + '_shimeji'));
     atelier = {jobs, installs};
@@ -2137,17 +2137,17 @@ ipcMain.handle('browse-shelldex', async (event, refresh) => {
     catch { offline = true; }
   }
   const available = new Set(listAvailableCharacterDirs());
-  const bundled = new Set(fs.readdirSync(path.join(desktopDir, '..', 'assets', 'characters'), {withFileTypes:true})
+  const bundled = new Set(fs.readdirSync(path.join(desktopDir, '..', '..', 'assets', 'characters'), {withFileTypes:true})
     .filter(file => file.isDirectory()).map(file => file.name));
   const catalog = shellDex.community(readModularStoreRegistry(), available, bundled);
   const packs = catalog
     .map(entry => {
       const {slug, id, name, category, author, sizeBytes, license, status, previewRef, palette, bio, clipFiles, included, localOnly} = entry;
-      const local = path.join(desktopDir, '..', 'assets', 'store_previews', slug, 'preview.png');
+      const local = path.join(desktopDir, '..', '..', 'assets', 'store_previews', slug, 'preview.png');
       const packDir = fs.existsSync(path.join(installedRoot, slug)) ? path.join(installedRoot, slug)
-        : path.join(desktopDir, '..', 'packs', 'local_imported', slug);
+        : path.join(desktopDir, '..', '..', 'packs', 'local_imported', slug);
       const localPreview = !portableDesktop && fs.existsSync(local);
-      const directory = included ? path.join(desktopDir, '..', 'assets', 'characters', slug)
+      const directory = included ? path.join(desktopDir, '..', '..', 'assets', 'characters', slug)
         : available.has(slug) ? packDir : localPreview ? path.dirname(local) : null;
       let localActions = [];
       if (directory) {
@@ -2175,7 +2175,7 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
     return { success: false, error: 'Invalid modular shell slug.' };
   }
 
-  const repoRoot = path.join(desktopDir, '..');
+  const repoRoot = path.join(desktopDir, '..', '..');
   // Only install an entry in the same validated public catalog used for browsing.
   const entry = shellDex.current()?.shells.find(s => s.slug === slug && roster.resolve(slug) === slug);
   if (!entry) {
@@ -2670,7 +2670,7 @@ ipcMain.handle('get-deployed-shells', async (event) => {
 
 // Only the dashboard can submit artwork. The renderer never supplies a path,
 // a pack manifest or the bytes written at the final approval step.
-const loom = require('../../desktop_electron/shell_loom');
+const loom = require('./shell_loom');
 const loomDrafts = new WeakMap();
 ipcMain.handle('loom-preview', async (event, action, input) => {
   validateSenderFrame(event);
@@ -2681,7 +2681,7 @@ ipcMain.handle('loom-preview', async (event, action, input) => {
   draft.busy = true;
   try {
     const bytes = input === 'sample'
-      ? loom.readSource(path.join(desktopDir, '..', 'assets', 'characters', 'ghostshell'), action)
+      ? loom.readSource(path.join(desktopDir, '..', '..', 'assets', 'characters', 'ghostshell'), action)
       : input instanceof Uint8Array && input.byteLength <= loom.plan.limit ? Buffer.from(input) : null;
     const result = await loom.render(action, bytes);
     const token = require('node:crypto').randomUUID();
@@ -2948,7 +2948,7 @@ ipcMain.handle('capture-screen-thumbnail', async (event, options = {}) => {
         // Analyze only on explicit request. Do not encode, store or send pixels to the renderer.
         const display = screen.getAllDisplays().find(d => String(d.id) === String(selectedSource.display_id));
         const eligible = display && activeWindow === windows[0] && thumb && !thumb.isEmpty();
-        const panels = eligible ? require('../../desktop_electron/window_panels.js').findPanelLedges(
+        const panels = eligible ? require('./window_panels.js').findPanelLedges(
           thumb.toBitmap(), thumbSize.width, thumbSize.height, display.bounds, activeWindow
         ) : [];
         return { success: true, windows, panels, panelWindowId: activeWindow?.hwnd, boundsOnly: !eligible };
@@ -2958,7 +2958,7 @@ ipcMain.handle('capture-screen-thumbnail', async (event, options = {}) => {
          cachedSettings?.window_exploration!=='edges' && thumb && !thumb.isEmpty()){
         const display=screen.getAllDisplays().find(d=>String(d.id)===String(selectedSource.display_id));
         if(display)live.panels={id:activeWindow.hwnd,width:activeWindow.width,height:activeWindow.height,time:Date.now(),
-          items:require('../../desktop_electron/window_panels').findPanelLedges(thumb.toBitmap(),thumbSize.width,thumbSize.height,display.bounds,activeWindow)};
+          items:require('./window_panels').findPanelLedges(thumb.toBitmap(),thumbSize.width,thumbSize.height,display.bounds,activeWindow)};
       }
       const jpegBuffer = (thumb && !thumb.isEmpty()) ? thumb.toJPEG(quality) : Buffer.alloc(0);
       if (!jpegBuffer || jpegBuffer.length < 32 || thumbSize.width <= 0 || thumbSize.height <= 0) {
@@ -3132,7 +3132,7 @@ app.whenReady().then(() => {
       callback(false);
     });
     session.defaultSession.setPermissionCheckHandler(() => false);
-    require('../../desktop_electron/mascot_vectors').installMascotVectors(session.defaultSession.webRequest);
+    require('./mascot_vectors').installMascotVectors(session.defaultSession.webRequest);
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
       callback({
         responseHeaders: {

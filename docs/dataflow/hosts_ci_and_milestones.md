@@ -25,15 +25,15 @@ The open-source repository maintains five continuous integration workflows (`.gi
 | Workflow File | Target Stack / Subsystem | Key Verification Tasks | Execution Triggers |
 |---|---|---|---|
 | `ci-rust.yml` | Rust 2.0 Engine (`v2/crates/`) | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, 5-crate runtime ceiling audit | Push / PR touching `v2/**` |
-| `ci-desktop.yml` | Desktop 1.0 & 2.0 | `node desktop_electron/tests/test_electron_parity.js` (349 tests), `node v2/apps/desktop/smoke_test.js` | Push / PR touching `desktop_electron/**`, `v2/apps/desktop/**`, `assets/**` |
+| `ci-desktop.yml` | Desktop 1.0 & 2.0 | `node apps/desktop/tests/test_electron_parity.js` (349 tests), `node v2/apps/desktop/smoke_test.js` | Push / PR touching `apps/desktop/**`, `v2/apps/desktop/**`, `assets/**` |
 | `ci-android.yml` | Android JNI | `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` | Android, shared behavior, assets and Rust changes |
 | `ci-python-uap.yml` | Universal Animation Pipeline | `pytest tools/uap -v` across 16 UAP invariants | Push / PR touching `tools/uap/**` |
 | `hygiene-gates.yml` | Full Workspace Hygiene | `verify_hygiene.py --strict`, `test_oss_release.py --fast --strict` (0 PII, 0 host paths, 0 keys, 0 borders, pack < 105MB) | Push / PR on all branches |
 
 ### 14.1 IPC Security Invariants (Gap 4)
-- **Preload Isolation**: `desktop_electron/preload.js` strictly checks `ALLOWED_INVOKE_CHANNELS`, `ALLOWED_SEND_CHANNELS`, and `ALLOWED_RECEIVE_CHANNELS`, rejecting unauthorized channels before transmission.
-- **SenderFrame Verification**: `desktop_electron/main.js` and `v2/apps/desktop/main.js` validate `event.senderFrame === event.sender.mainFrame` and renderer `file://` URL origin across all IPC handlers, guaranteeing requests originate exclusively from verified top-level application frames.
-- **Manifest Parity**: `desktop_electron/package.json`, `v2/apps/desktop/package.json`, and `v2/apps/shell_ui_rig/package.json` pin `devDependencies.electron: 35.7.5`, `license: MIT`, and `author: Set0ri` with committed `package-lock.json` lockfiles.
+- **Preload Isolation**: `apps/desktop/preload.js` strictly checks `ALLOWED_INVOKE_CHANNELS`, `ALLOWED_SEND_CHANNELS`, and `ALLOWED_RECEIVE_CHANNELS`, rejecting unauthorized channels before transmission.
+- **SenderFrame Verification**: `apps/desktop/main.js` and `v2/apps/desktop/main.js` validate `event.senderFrame === event.sender.mainFrame` and renderer `file://` URL origin across all IPC handlers, guaranteeing requests originate exclusively from verified top-level application frames.
+- **Manifest Parity**: `apps/desktop/package.json`, `v2/apps/desktop/package.json`, and `v2/apps/shell_ui_rig/package.json` pin `devDependencies.electron: 35.7.5`, `license: MIT`, and `author: Set0ri` with committed `package-lock.json` lockfiles.
 
 ---
 
@@ -42,7 +42,7 @@ The open-source repository maintains five continuous integration workflows (`.gi
 ## 15. Modular Host Runtime, Typed CRUD Stores, Launchers & Visual Regression Pipeline
 
 ### 15.1 Platform Availability Matrix
-- The release clients are `desktop_electron/` for Windows and macOS and `v2/apps/android/` for Android. The iOS preview is under `ios/`. See [runtime ownership](../shared-runtime-plan.md).
+- The release clients are `apps/desktop/` for Windows and macOS and `v2/apps/android/` for Android. The iOS preview is under `ios/`. See [runtime ownership](../shared-runtime-plan.md).
 - **Coming Soon**: **macOS & iOS** (`v2/apps/apple_hal/` C-ABI, Metal & SwiftUI integration layer).
 
 ### 15.2 Decomposed Rust `host_runtime/` Domain Architecture (`ghostnshell-ffi`)
@@ -55,7 +55,7 @@ To eliminate monolith contention while strictly preserving the 10-crate workspac
 
 ### 15.3 Modular Desktop Overlay Chrome & Typed CRUD Repositories
 - **Desktop 2.0 (`v2/apps/desktop/`)**: `renderer/js/overlay_runtime.js` delegates L0..L7 rendering to `renderer/js/overlay/{speech_sanitizer,speech_and_badges,tray_chrome,talk_composer}.js`, backed by JSDoc contracts in `renderer/js/types/rpc_contracts.js` (`jsconfig.json` `checkJs: true`) and resilient CRUD storage in `renderer/js/core/crud_store.js` (`GhostCrudError` + corrupt-JSON backup & async RPC fallback).
-- **Desktop 1.0 (`desktop_electron/`)**: `renderer/js/core/env_bridge.js` unifies browser/CommonJS resolution, `renderer/js/core/storage_crud.js` provides validated CRUD storage with fallback recovery, and `tests/run_all.js` executes all 15 parity & QoL suites via `npm test`.
+- **Desktop 1.0 (`apps/desktop/`)**: `renderer/js/core/env_bridge.js` unifies browser/CommonJS resolution, `renderer/js/core/storage_crud.js` provides validated CRUD storage with fallback recovery, and `tests/run_all.js` executes all 15 parity & QoL suites via `npm test`.
 
 ### 15.4 1-Click Launchers & Deterministic Visual Gallery Pipeline
 - **Launchers**: `Start-GhostShell.bat` + `install-and-run.ps1` (1-click interactive & CLI launcher for Windows 2.0, 1.0, Shell UI Rig, and ADB Android deployment) and `scripts/dev.py` (`doctor`, `install`, `run`, `android`, `check`, `test`, `screenshots`).

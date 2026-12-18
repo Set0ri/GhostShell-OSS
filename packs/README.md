@@ -12,7 +12,7 @@ Run `python scripts/oss/check_shelldex.py` from the app root to verify all asset
 
 ## First-run collection
 
-The **Starters** tab in Electron presents up to 18 editions in [release order](../desktop_electron/renderer/js/shell_roster.js). The first seven are Oden, Milk, GhostShell, Ghost, Luffy, Chopper and Eris. A new profile opens with the first available starter. With just the source tree that is GhostShell. Existing saves retain their selected shell.
+The **Starters** tab in Electron presents up to 18 editions in [release order](../apps/desktop/renderer/js/shell_roster.js). The first seven are Oden, Milk, GhostShell, Ghost, Luffy, Chopper and Eris. A new profile opens with the first available starter. With just the source tree that is GhostShell. Existing saves retain their selected shell.
 
 Ten studio editions each require 110 distinct actions. Oden and Milk each have 67 creature actions, including hatch and evolution sequences. GhostShell, Ghost, both classic Orbi colors, classic Toko and classic Luffy retain their original moves. Five of those six are built in. Install the original Rubber Pirate pack to add classic Luffy.
 

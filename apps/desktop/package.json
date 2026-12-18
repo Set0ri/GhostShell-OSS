@@ -3,17 +3,40 @@
   "version": "1.0.0",
   "description": "GhostShell Digitally Embodied AI Companion & Multi-Shell Swarm Desktop Interface",
   "main": "main.js",
+  "scripts": {
+    "prepare": "node scripts/restore-hatch.cjs && node scripts/build_mascot_vectors.cjs",
+    "prestart": "npm run build:runtime",
+    "start": "electron .",
+    "start:built": "electron .",
+    "pretest": "npm run build:runtime",
+    "build:runtime": "node ../../scripts/build-runtime.cjs",
+    "shell": "node shell.js",
+    "test": "node tests/run_all.js",
+    "test:workspace": "electron tests/workspace_smoke.js",
+    "test:parity": "node tests/test_electron_parity.js",
+    "test-run": "electron . --test-run",
+    "screenshots": "electron ../../scripts/visual/electron_capture_runner.js --stack=desktop",
+    "setup": "npm ci --no-audit"
+  },
+  "keywords": [
+    "ghostshell",
+    "desktop-pet",
+    "shimeji",
+    "gemini",
+    "embodied-ai"
+  ],
   "author": "Set0ri",
   "license": "MIT",
-  "private": true,
-  "scripts": {
-    "setup": "npm ci --prefix ../../desktop_electron --no-audit",
-    "build:runtime": "node ../../scripts/build-runtime.cjs",
-    "prestart": "npm run build:runtime",
-    "start": "npm --prefix ../../desktop_electron run start:built --",
-    "pretest": "npm run build:runtime",
-    "test": "node ../../desktop_electron/tests/run_all.js",
-    "test:workspace": "npm --prefix ../../desktop_electron run test:workspace --",
-    "shell": "node ../../desktop_electron/shell.js"
-  }
+  "devDependencies": {
+    "electron": "35.7.5"
+  },
+  "dependencies": {
+    "gifenc": "1.0.3",
+    "sharp": "0.34.5"
+  },
+  "allowScripts": {
+    "electron@35.7.5": true,
+    "sharp@0.34.5": true
+  },
+  "private": true
 }

@@ -20,11 +20,11 @@ targets:
       - Shared
       - path: Transparent/ghostshell-alpha.mov
         buildPhase: resources
-      - path: ../../desktop_electron/renderer/js/components/egg_art.js
+      - path: ../../apps/desktop/renderer/js/components/egg_art.js
         buildPhase: resources
-      - path: ../../desktop_electron/renderer/js/components/shell_light.js
+      - path: ../../apps/desktop/renderer/js/components/shell_light.js
         buildPhase: resources
-      - path: ../../desktop_electron/renderer/js/components/shelldex_hatch.js
+      - path: ../../apps/desktop/renderer/js/components/shelldex_hatch.js
         buildPhase: resources
       - path: ../../shared/shelldex
         type: folder
@@ -35,10 +35,10 @@ targets:
       - path: ../../assets/characters
         type: folder
         buildPhase: resources
-      - path: ../../desktop_electron/renderer/assets/labs
+      - path: ../../apps/desktop/renderer/assets/labs
         type: folder
         buildPhase: resources
-      - path: ../../desktop_electron/renderer/assets/shelldex/still-worlds
+      - path: ../../apps/desktop/renderer/assets/shelldex/still-worlds
         type: folder
         buildPhase: resources
       - path: ../../assets/cards/card-backs

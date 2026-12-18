@@ -31,7 +31,7 @@ if str(PIPELINES_DIR) not in sys.path:
 PLUGIN_DIR = GHOST_V2_ROOT / "plugins" / "ghostnshell-agy-bridge"
 BRIDGE_JS = PLUGIN_DIR / "bridge.js"
 MCP_SERVER_JS = PLUGIN_DIR / "mcp_server.js"
-DESKTOP_DIR = GHOST_V2_ROOT.parent / "desktop_electron"
+DESKTOP_DIR = GHOST_V2_ROOT.parent / "apps/desktop"
 DESKTOP_HOST = GHOST_V2_ROOT.parent / "apps" / "desktop"
 ANDROID_MAIN_DIR = GHOST_V2_ROOT.parent / "apps" / "android" / "runtime" / "app" / "src" / "main"
 ANDROID_DEBUG_APK = GHOST_V2_ROOT.parent / "apps" / "android" / "runtime" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"

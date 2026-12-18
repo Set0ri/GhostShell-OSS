@@ -1,7 +1,7 @@
 use ghostnshell_core::kinematics::ScreenBoundaries;
 use serde::{Deserialize, Serialize};
 
-/// Collectible item types ported from desktop_electron item spawner.
+/// Collectible item types ported from apps/desktop item spawner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ItemType {
     Coin = 0,

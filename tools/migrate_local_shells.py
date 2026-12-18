@@ -159,7 +159,7 @@ def resolve_character_dirs(source_root: Path) -> List[Path]:
     # Check common subdirectories
     for sub in [
         Path("app") / "src" / "main" / "assets" / "characters",
-        Path("desktop_electron") / "assets" / "characters",
+        Path("apps/desktop") / "assets" / "characters",
         Path("assets") / "characters",
     ]:
         p = source_root / sub

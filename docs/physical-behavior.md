@@ -53,10 +53,10 @@ Run these commands from the repository root.
 
 ```sh
 rustup target add wasm32-unknown-unknown
-npm run build:runtime --prefix desktop_electron
-node desktop_electron/tests/test_runtime_bindings.js
-node desktop_electron/tests/test_physical_behavior.js
-(cd desktop_electron && node_modules/.bin/electron tests/workspace_smoke.js --body-only)
+npm run build:runtime --prefix apps/desktop
+node apps/desktop/tests/test_runtime_bindings.js
+node apps/desktop/tests/test_physical_behavior.js
+(cd apps/desktop && node_modules/.bin/electron tests/workspace_smoke.js --body-only)
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 # On macOS
 cargo rustc --locked --manifest-path v2/Cargo.toml -p ghostnshell-ffi --lib --crate-type staticlib

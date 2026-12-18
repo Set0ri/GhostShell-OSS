@@ -8,11 +8,11 @@ Updated 19 December 2026
 
 | Entry | What it actually opens |
 | --- | --- |
-| `npm --prefix apps/desktop start` or `python3 scripts/dev.py run` | [Electron host](../apps/desktop/main.js), [main window](../desktop_electron/renderer/index.html) and [floating overlay](../desktop_electron/renderer/overlay.html). Windows mode `desktop` and older `v1` launchers reach the same host. |
-| [desktop_electron](../desktop_electron/main.js) | The compatibility entry forwards to the host above. This folder still owns the renderer, preload, dependency lock, local agent window, tests and Studio code. The Mac launcher examined in this checkout uses that entry. |
-| [GhostShell Agent](../desktop_electron/agent.cjs) | A coding agent can own one companion in a separate window. Keep that small entry point independent of the user's app session. |
+| `npm --prefix apps/desktop start` or `python3 scripts/dev.py run` | [Electron host](../apps/desktop/main.js), [main window](../apps/desktop/renderer/index.html) and [floating overlay](../apps/desktop/renderer/overlay.html). Windows mode `desktop` and older `v1` launchers reach the same host. |
+| [apps/desktop](../apps/desktop/main.js) | The compatibility entry forwards to the host above. This folder still owns the renderer, preload, dependency lock, local agent window, tests and Studio code. The Mac launcher examined in this checkout uses that entry. |
+| [GhostShell Agent](../apps/desktop/agent.cjs) | A coding agent can own one companion in a separate window. Keep that small entry point independent of the user's app session. |
 
-The [desktop tests](../desktop_electron/tests/) exercise the same renderer. The [placement checks](../desktop_electron/tests/test_overlay_bounds.js) cover 108 combinations of viewport, scale and position. [Icon and media checks](../desktop_electron/tests/icon_motion.js) run in Electron. The [optional Chrome integration](action-direction.md#page-access) has its own directory.
+The [desktop tests](../apps/desktop/tests/) exercise the same renderer. The [placement checks](../apps/desktop/tests/test_overlay_bounds.js) cover 108 combinations of viewport, scale and position. [Icon and media checks](../apps/desktop/tests/icon_motion.js) run in Electron. The [optional Chrome integration](action-direction.md#page-access) has its own directory.
 
 ## Feature audit
 
@@ -34,7 +34,7 @@ The old UI is gone. No old profile has been imported. **Open gaps** include doll
 
 ### Atelier stays together
 
-[Shell Atelier](../desktop_electron/renderer/studio.html) contains Shell Design, Look Book, Turnaround, ShellLoom, Shell Review and Shell Binder. Its [desktop jobs](../desktop_electron/atelier_jobs.js), [production builder](../tools/atelier/build.cjs), [review state](../desktop_electron/renderer/studio/production.js) and [installer](../desktop_electron/atelier_install.js) support the same workflow. Keep the current Codex, Antigravity, local harness and image API options, reference hashes, 1×–5× settings, action overrides, review decisions, versions and installations. The retired four-step upload wizard covered a small part of that workflow.
+[Shell Atelier](../apps/desktop/renderer/studio.html) contains Shell Design, Look Book, Turnaround, ShellLoom, Shell Review and Shell Binder. Its [desktop jobs](../apps/desktop/atelier_jobs.js), [production builder](../tools/atelier/build.cjs), [review state](../apps/desktop/renderer/studio/production.js) and [installer](../apps/desktop/atelier_install.js) support the same workflow. Keep the current Codex, Antigravity, local harness and image API options, reference hashes, 1×–5× settings, action overrides, review decisions, versions and installations. The retired four-step upload wizard covered a small part of that workflow.
 
 The [source verifier](../tools/atelier/verify-source.cjs) checks specific file paths and hashes. Several of those files were changing during the audit. Preserve the signed-off revision with its plans. Review new work as a separate revision before relocating these files.
 
@@ -52,9 +52,9 @@ Seven files form four reusable libraries. Each can load without launching Electr
 ## Remaining migration work
 
 1. **Protect saved work first.** Build a read-only comparison of [alternate state](../engine/crates/ghostnshell-ffi/src/host_runtime/persistence.rs), `settings_cascade_v2.json`, `studio_shells/` and imported packs against the primary profile. Map IDs and slugs explicitly. Preserve overrides, chat, rule targets, model choices, budget balances, custom shells and checkpoints. Exclude credentials from reports. Preserve the main app's `desktop_settings.json`, active selection, Atelier storage, versions and IndexedDB artwork. Try the import twice on disposable profiles and confirm the second pass is a no-op.
-2. **Keep one simulation and one authority for each setting.** Main uses [native Rust sessions](../desktop_electron/companion_runtime.cjs) and WebAssembly motion. The retired client used [host_bridge](../engine/bridges/host_bridge.rs). Reuse the Rust functions behind the needed operations. Keep protocol compatibility for existing clients. Moving the views alone would leave their controls disconnected.
+2. **Keep one simulation and one authority for each setting.** Main uses [native Rust sessions](../apps/desktop/companion_runtime.cjs) and WebAssembly motion. The retired client used [host_bridge](../engine/bridges/host_bridge.rs). Reuse the Rust functions behind the needed operations. Keep protocol compatibility for existing clients. Moving the views alone would leave their controls disconnected.
 3. **Port by feature.** Start with settings and budget enforcement, then chat history, rules and add-ons. Follow with live observation, explicit routes and external tools. Exercise the checks in the table for each feature. Keep existing Atelier approval and install boundaries.
-4. **Validate saved data separately.** Exercise imports against a disposable copy before enabling them in a real profile. Keep old settings and custom shells recoverable. Leave the shortcut and the production paths under `desktop_electron/` intact.
+4. **Validate saved data separately.** Exercise imports against a disposable copy before enabling them in a real profile. Keep old settings and custom shells recoverable. Leave the shortcut and the production paths under `apps/desktop/` intact.
 
 ## Checks
 
@@ -62,8 +62,8 @@ Use the [repository checks](repository-migration.md#4-regression-checks) plus th
 
 ```sh
 python3 -m unittest discover -s tests -p test_desktop_launch.py
-npm --prefix desktop_electron run test:workspace
-npm --prefix desktop_electron run test:workspace -- --packs-only
-node --test desktop_electron/tests/test_atelier_production.js desktop_electron/tests/test_shell_studio.js desktop_electron/tests/test_shell_loom.js
+npm --prefix apps/desktop run test:workspace
+npm --prefix apps/desktop run test:workspace -- --packs-only
+node --test apps/desktop/tests/test_atelier_production.js apps/desktop/tests/test_shell_studio.js apps/desktop/tests/test_shell_loom.js
 node tests/portable-desktop.cjs dist
 ```

@@ -54,7 +54,7 @@ Use the [two-step workflow](../../../docs/shellloom.md#two-step-walk) and the pr
 
 For a run, use `run-keys.png` and `run-breakdowns.png`. In the v1 plan, the run action's `walkKeys` field holds the SHA-256 of its own run key sheet. The two actions have independent approvals. Keep the toe planted through drive and both feet airborne in keys 4 and 8. The [run chart](../../../docs/shellloom.md#run) preserves the original 667 ms duration. At 16 frames all drawings play directly. Higher supported budgets use RIFE for intermediate exposures.
 
-Run `node tools/atelier/tests/run-smoke.cjs` with the extractor configured to test the 16-frame path on an isolated geometric fixture. Set `ATELIER_RUN_FIXTURE` to the resulting render directory when running `desktop_electron/tests/atelier_provider_smoke.cjs` to test mobile review and the single-action archive.
+Run `node tools/atelier/tests/run-smoke.cjs` with the extractor configured to test the 16-frame path on an isolated geometric fixture. Set `ATELIER_RUN_FIXTURE` to the resulting render directory when running `apps/desktop/tests/atelier_provider_smoke.cjs` to test mobile review and the single-action archive.
 
 Run `node --test tools/atelier/tests/walk.cjs` for timing, matte, approval and source checks. With Playwright and a local 5× render, `node tools/atelier/tests/walk-smoke.cjs /path/to/render` exercises both drawing requests and the review controls in a temporary profile. The test intercepts all network requests.
 
@@ -88,8 +88,8 @@ Select **Steady idle v2 · 4 × 2 sheets** in Atelier for a standing, evenly lit
 To compare a checked standing idle, run this from the checkout with the same Node dependencies as the production builder. Supply the render directory that contains `plan.json`, `Sources`, `HD`, `check` and `pack`. The comparison can also reprocess the original full drawings of an earlier 6 × 4 idle. Keep authored contact positions, deliberate height changes and lighting effects on their original finish.
 
 ```sh
-NODE_PATH="$PWD/desktop_electron/node_modules" node atelier/shellloom/hd24/steady-review.cjs /path/to/render-folder
-NODE_PATH="$PWD/desktop_electron/node_modules" node --test atelier/shellloom/hd24/test-steady.cjs
+NODE_PATH="$PWD/apps/desktop/node_modules" node atelier/shellloom/hd24/steady-review.cjs /path/to/render-folder
+NODE_PATH="$PWD/apps/desktop/node_modules" node --test atelier/shellloom/hd24/test-steady.cjs
 ```
 
 Open the printed `QA/steady-*/index.html` offline. Use **Original** to see cumulative corrections or **Previous step** to isolate one. The stages register the entire cel, balance tones, smooth compatible shading, preserve fine detail with lossless WebP and suppress color noise. The last pass compares up to five drawings on each side of a frame across the loop boundary. It requires similar color and brightness on both sides. It keeps alpha and the integer brightness sum `R + 2G + B` unchanged. The presentation order shows the last two changes separately. The final file is encoded directly from the corrected cels.
@@ -103,7 +103,7 @@ Install the desktop dependencies, including the pinned GIF encoder. Use the same
 ```sh
 node atelier/shellloom/hd24/finish-review.cjs reze:idle,typing,walk,run starlight:idle,typing,walk,run
 node atelier/shellloom/hd24/finish-review.cjs brio:idle mote:walk olo:typing ignis:run
-node --test atelier/shellloom/hd24/test-finish.cjs desktop_electron/tests/test_shell_finish.js
+node --test atelier/shellloom/hd24/test-finish.cjs apps/desktop/tests/test_shell_finish.js
 ```
 
 Each argument names an edition and optional comma-separated actions. An edition alone selects idle. Use `reze:all` for every checked clip in that edition. The reader also understands the Lily, Pilot, Makima and Witch studios through their existing approval and exposure checks.

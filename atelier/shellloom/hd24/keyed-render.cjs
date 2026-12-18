@@ -3,12 +3,12 @@ const fs=require('node:fs')
 const path=require('node:path')
 const sharp=require('sharp')
 const {hash,digest,track}=require('./frames.cjs')
-const {finishCels}=require('../../../desktop_electron/shell_finish')
+const {finishCels}=require('../../../apps/desktop/shell_finish')
 const {proof,gallery}=require('./proof.cjs')
 const {cleanChroma,colorNoise}=require('./steady.cjs')
 const {sample,audit}=require('./continuity.cjs')
 const {version:quietVersion,poisedVersion,prepare,interpolate}=require('./keyed.cjs')
-const gates=require('../../../desktop_electron/renderer/studio/production')
+const gates=require('../../../apps/desktop/renderer/studio/production')
 const save=(file,data)=>fs.writeFileSync(file,JSON.stringify(data,null,2)+'\n')
 
 async function render(dir,plan){
@@ -29,7 +29,7 @@ async function render(dir,plan){
   const art={...(poised?{beats:a.beats}:{}),approved:plan.approved,anchor:a.anchor,mirrored:a.flip,
     sheets:[source.sheet],keys:source.keys,engine:{...tools,sharp:sharp.versions.sharp,
       ...Object.fromEntries(['keyed.cjs','keyed-render.cjs','delivery.cjs','pacing.cjs','continuity.cjs','frames.cjs','steady.cjs','loom.cjs','proof.cjs',
-      '../../../desktop_electron/shell_finish.js'].map(name=>[path.basename(name),digest(path.join(__dirname,name))]))},
+      '../../../apps/desktop/shell_finish.js'].map(name=>[path.basename(name),digest(path.join(__dirname,name))]))},
     frames:source.chart.map((beat,i)=>({...beat,sample:paced.map[i],ink:hash(frames[i]),webp:hi.hashes[i],gif:lo.hashes[i]}))}
   const record={order:a.n,key:a.key,frames:a.count,sourceCount:art.keys.length,outputSize:a.outputSize,
     inbetweens:a.count-art.keys.length,ms:hi.ms,gifMs:lo.ms,sha256:hi.sha256,gifSha256:lo.sha256,once:false,

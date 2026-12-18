@@ -1,6 +1,6 @@
 # GhostShell OSS Architecture Map
 
-> Windows and macOS run `desktop_electron/`. Android runs `v2/apps/android/` and the iOS preview lives in `ios/`. All three use the shared Rust runtime. See [runtime ownership](shared-runtime-plan.md#runtime-ownership) for the motion, AI and storage boundaries. The Electron target in `v2/apps/desktop/` is a development harness.
+> Windows and macOS run `apps/desktop/`. Android runs `v2/apps/android/` and the iOS preview lives in `ios/`. All three use the shared Rust runtime. See [runtime ownership](shared-runtime-plan.md#runtime-ownership) for the motion, AI and storage boundaries. The Electron target in `v2/apps/desktop/` is a development harness.
 
 ## 1. Repository Topology
 
@@ -25,7 +25,7 @@ GhostShell-OSS/
 |   `-- tests/                         # Python integration & UI parity tests (run_all_tests.py)
 |-- scripts/oss/                       # OSS release verification & hygiene gates (verify_hygiene.py, test_oss_release.py)
 |-- tools/uap/                         # Unified Asset Pipeline (UAP) character validation & packing
-|-- desktop_electron/                  # Windows and macOS app, embedded Rust session, Shell Atelier
+|-- apps/desktop/                  # Windows and macOS app, embedded Rust session, Shell Atelier
 |-- ios/                               # SwiftUI preview and local Swift stage
 |-- shared/shelldex/                   # Generated public registry snapshot for all clients
 |-- assets/characters/                 # Bundled offline artwork

@@ -4,9 +4,9 @@ const assert=require('node:assert/strict')
 const {version,exposures}=require('./keyed.cjs')
 const {checkKeys,audit}=require('./continuity.cjs')
 const {distance,samplePair,pace}=require('./pacing.cjs')
-const prod=require('../../../desktop_electron/renderer/studio/production')
-const gen=require('../../../desktop_electron/renderer/studio/generation')
-const studio=require('../../../desktop_electron/renderer/js/shell_loom_studio')
+const prod=require('../../../apps/desktop/renderer/studio/production')
+const gen=require('../../../apps/desktop/renderer/studio/generation')
+const studio=require('../../../apps/desktop/renderer/js/shell_loom_studio')
 
 function kit(ref,actions) {
   const project={name:'Idle test',design:ref,finish:{idle:'keyed'}}

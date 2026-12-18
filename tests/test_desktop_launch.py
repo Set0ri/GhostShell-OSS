@@ -26,7 +26,7 @@ class DesktopLaunchTests(unittest.TestCase):
                 patch.object(dev, "ensure_host_bridge_built", return_value=0):
             self.assertEqual(dev.main(["install", "--target", "all"]), 0)
             self.assertCountEqual([call.args[0] for call in install.call_args_list],
-                                  [dev.REPO_ROOT / "desktop_electron"])
+                                  [dev.REPO_ROOT / "apps/desktop"])
 
     def test_retired_stacks_are_unavailable(self):
         with patch("sys.stderr"):
@@ -41,7 +41,7 @@ class DesktopLaunchTests(unittest.TestCase):
     def test_windows_menu_has_one_desktop_and_one_android(self):
         launcher = (dev.REPO_ROOT / "install-and-run.ps1").read_text(encoding="utf-8")
         self.assertEqual(launcher.count("Start-DesktopApp -AppDir"), 1)
-        self.assertIn("Join-Path $RepoRoot 'desktop_electron'", launcher)
+        self.assertIn("Join-Path $RepoRoot 'apps/desktop'", launcher)
         self.assertNotIn("'v2'", launcher)
         for mode in ("desktop", "android-v2"):
             self.assertIn(f"Invoke-GhostMode -SelectedMode '{mode}'", launcher)
@@ -54,4 +54,4 @@ class DesktopLaunchTests(unittest.TestCase):
             self.assertEqual(dev.main(["install", "--target", "desktop"]), 0)
             self.assertEqual(dev.main(["run"]), 0)
             self.assertEqual([call.args[0] for call in install.call_args_list],
-                             [dev.REPO_ROOT / "desktop_electron"] * 2)
+                             [dev.REPO_ROOT / "apps/desktop"] * 2)

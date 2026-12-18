@@ -6,7 +6,7 @@ set -euo pipefail
 # then register it with LaunchServices and Spotlight.
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-DESKTOP_DIR="$REPO_ROOT/desktop_electron"
+DESKTOP_DIR="$REPO_ROOT/apps/desktop"
 ELECTRON_APP="$DESKTOP_DIR/node_modules/electron/dist/Electron.app"
 SOURCE_ICON="$REPO_ROOT/apps/android/runtime/app/src/main/res/drawable/ic_ghostshell_logo.png"
 TARGET_APP="/Applications/GhostShell.app"

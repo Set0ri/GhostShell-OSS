@@ -17,7 +17,7 @@ const path = require('path');
 const { app, BrowserWindow, ipcMain } = require('electron');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const DESKTOP_DIR = path.join(REPO_ROOT, 'desktop_electron');
+const DESKTOP_DIR = path.join(REPO_ROOT, 'apps/desktop');
 
 // Ensure crisp 2x Retina rendering even on 1x headless displays
 app.commandLine.appendSwitch('force-device-scale-factor', '2');
@@ -148,7 +148,7 @@ async function capturePng(win, targetPath, clipRect = null) {
 }
 
 /**
- * Capture GhostShell Desktop Collectible Casings & Build Studio (`desktop_electron`)
+ * Capture GhostShell Desktop Collectible Casings & Build Studio (`apps/desktop`)
  */
 async function captureDesktopScenes(outDir, manifestEntries) {
   console.log('\n=== Capturing GhostShell Desktop Collectible Casings & Studio Scene ===');

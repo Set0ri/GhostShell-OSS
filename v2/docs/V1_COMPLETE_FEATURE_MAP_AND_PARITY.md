@@ -1,7 +1,7 @@
 # GhostShell v1 Complete Code-Verified Feature Map & GhostNShell 2.0 Parity Matrix
 
 > [!IMPORTANT]
-> **100% Source-Verified Inventory**: Every feature, UI component, slider range, persistence key, IPC channel, animation strip, physics constant, and AI hook below was verified line-by-line from the GhostShell v1 codebase (`desktop_electron/` — 31 source files + 7 QA snapshots; `app/src/main/` — 112 Kotlin files + 48 character asset directories; root `dataflow.md` — Sections 1–150 / Systems 1–70, 9,184 lines) and mapped 1:1 to `GhostNShell 2.0/` (`crates/*`, `pipelines/*`, `apps/desktop/*`, `apps/android/*`).
+> **100% Source-Verified Inventory**: Every feature, UI component, slider range, persistence key, IPC channel, animation strip, physics constant, and AI hook below was verified line-by-line from the GhostShell v1 codebase (`apps/desktop/` — 31 source files + 7 QA snapshots; `app/src/main/` — 112 Kotlin files + 48 character asset directories; root `dataflow.md` — Sections 1–150 / Systems 1–70, 9,184 lines) and mapped 1:1 to `GhostNShell 2.0/` (`crates/*`, `pipelines/*`, `apps/desktop/*`, `apps/android/*`).
 
 ---
 
@@ -10,7 +10,7 @@
 ```mermaid
 flowchart TD
     subgraph V1["GhostShell v1 (Dual Separate Implementations)"]
-        V1D["Desktop Electron (desktop_electron/)\nJS ShimejiPhysicsEngine + TrueAiEngine\n31 Source Files (+7 Snapshots) · 48 Shells"]
+        V1D["Desktop Electron (apps/desktop/)\nJS ShimejiPhysicsEngine + TrueAiEngine\n31 Source Files (+7 Snapshots) · 48 Shells"]
         V1M["Android Mobile (app/src/main/)\nKotlin TinyAvatar + MultiShellCoordinator\n112 Kotlin Files · 50 Shells · Room + SharedPreferences"]
     end
 
@@ -28,10 +28,10 @@ flowchart TD
 
 ---
 
-## 1. Desktop Electron (`desktop_electron/`) Complete Feature Map
+## 1. Desktop Electron (`apps/desktop/`) Complete Feature Map
 
 ### 1.1 Main Process, Window Chrome, System Tray, Taskbar Tracker & CLI QA (`main.js`, `preload.js`)
-- **Settings Persistence (`desktop_electron/main.js` `L20–66`)**:
+- **Settings Persistence (`apps/desktop/main.js` `L20–66`)**:
   - Reads/writes `desktop_settings.json` with cached defaults (`L37–51`): `active_shell_id: 'luffy_shimeji'`, `theme: 'GOOGLE_LIGHT'`, `scale: 0.58`, `fps: 90`, `gravity: 1.5`, `bounce_factor: 0.5`, `friction: 0.92`, `speech_bubble_enabled: true`, `chill_auto_mode: false`, `sound_effects: true`, `vision_simulation_enabled: true`, `lighting_enabled: true`, `shell_lighting_overrides: {}`.
 - **Frameless Liquid-Glass Hub Window (`main.js` `L68–135`, `window_resizer.js` `L1–191`)**:
   - `BrowserWindow({ width: 1180, height: 780, minWidth: 800, minHeight: 520, frame: false, transparent: true, backgroundColor: '#00000000' })`.
@@ -89,7 +89,7 @@ GhostShell v1 mounts **up to 6 decoupled `TYPE_APPLICATION_OVERLAY` windows** (`
 ## 3. Floating Shell UI & Inline Typing / Talk UI (Desktop & Mobile Deep-Dive)
 
 ### 3.1 Lateral Action Dock Wing (`action_dock.js` & `MascotActionDockWing.kt`)
-- **Desktop (`desktop_electron/renderer/js/components/action_dock.js` `L1–585`)**:
+- **Desktop (`apps/desktop/renderer/js/components/action_dock.js` `L1–585`)**:
   - Collapsed 3-icon rail (`Chat (T)`, `Vision (V)`, `Settings (S)`), auto-flipping `right-wing` <-> `left-wing` <-> `isVerticalDock` (`calculateAttachedDockPosition` `overlay_app.js` `L3381–3481`) with multi-shell pinch avoidance and `[12px, vw-12px]` clamping.
   - Expanded `#dockMainArea` (`360px`): Header + mood pill + collapse `×`; 6 quick controls (`Center (R)`, `Pin (P)`, `Snooze (Z)`, `Theme`, `Chill`, `Lighting (L)`); Pace bar (`0.2x, 0.5x, 1.0x, 1.5x`); Item drops (`Coin`, `Meat`, `Treat`); `Advanced` accordion (`30/60/90/120 FPS`, `Active/Balanced/Chill/Mute`, Telemetry, True AI `Auto/5s/10s`); Footer (`Dashboard`, `Dismiss`).
 - **Mobile (`app/src/main/java/com/example/ui/components/overlay/ShellUiRenderer.kt` `L904–1226`)**:
@@ -185,7 +185,7 @@ GhostShell v1 mounts **up to 6 decoupled `TYPE_APPLICATION_OVERLAY` windows** (`
 
 ### 7.1 All 31 Desktop Electron Source Files (+ 7 Visual QA Snapshots = 38 Non-Asset Files)
 
-| # | `desktop_electron/` Path | v1 Role & Verified Capabilities | `GhostNShell 2.0/` 1:1 Counterpart |
+| # | `apps/desktop/` Path | v1 Role & Verified Capabilities | `GhostNShell 2.0/` 1:1 Counterpart |
 |---|---|---|---|
 | 1 | `main.js` | Main process, frameless Hub & transparent click-through Overlay windows, 5-item System Tray, Win32 taskbar tracker, 20+ CLI visual QA capture flags, `desktop_settings.json` persistence | `apps/desktop/main.js`, `apps/desktop/platform_hal.js` |
 | 2 | `package.json` | Electron package manifest, scripts, and runtime metadata | `apps/desktop/package.json` |
@@ -219,7 +219,7 @@ GhostShell v1 mounts **up to 6 decoupled `TYPE_APPLICATION_OVERLAY` windows** (`
 | 30 | `renderer/js/physics/shimeji_engine.js` | 60–120Hz kinematic integrator, wall/ceiling/taskbar-elevator collision, pointer pinch/resist/fling, and 24fps strip / `shime1..48` sequencer | `crates/ghostnshell-core/`, `crates/ghostnshell-ffi/src/host_runtime.rs` |
 | 31 | `renderer/overlay.html` | Click-through desktop overlay DOM host (`#overlayStage`, `#dragCloseTarget`, floating wings, context menu) | `apps/desktop/renderer/overlay.html` |
 
-- **Plus 7 Deterministic Visual QA Reference PNGs in `desktop_electron/`**: `snapshot_custom_dropdown_catppuccin.png`, `snapshot_dashboard_menu.png`, `snapshot_overlay_menu.png`, `test_snap.png`, `test_snap_1180.png`, `test_snap_800.png`, `test_snap_800_actual.png` (superseded in `GhostNShell 2.0/` by non-mocked `apps/desktop/smoke_test.js` + `tests/test_v1_full_parity_e2e.py`).
+- **Plus 7 Deterministic Visual QA Reference PNGs in `apps/desktop/`**: `snapshot_custom_dropdown_catppuccin.png`, `snapshot_dashboard_menu.png`, `snapshot_overlay_menu.png`, `test_snap.png`, `test_snap_1180.png`, `test_snap_800.png`, `test_snap_800_actual.png` (superseded in `GhostNShell 2.0/` by non-mocked `apps/desktop/smoke_test.js` + `tests/test_v1_full_parity_e2e.py`).
 
 ### 7.2 All 112 Android Kotlin Source Files (`app/src/main/java/com/example/`)
 

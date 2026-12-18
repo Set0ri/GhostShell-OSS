@@ -105,7 +105,7 @@ struct PrepareScenes {
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         for (id, card) in prints.sorted(by: { $0.key < $1.key }) {
             let folder = root.appendingPathComponent("assets/characters/" + id)
-            let artwork = root.appendingPathComponent("desktop_electron/renderer/assets/shelldex/still-worlds/" + card.art + ".webp")
+            let artwork = root.appendingPathComponent("apps/desktop/renderer/assets/shelldex/still-worlds/" + card.art + ".webp")
             let file = out.appendingPathComponent(id + ".mp4")
             let temp = out.appendingPathComponent(UUID().uuidString + ".mp4")
             try await ShellFilm.render(folder: folder, artwork: artwork, floor: card.floor, output: temp)

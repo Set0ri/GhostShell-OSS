@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const sharp = require('sharp')
 const {hash, track} = require('./frames.cjs')
-const {finishCels, encodeGif, cleanChroma, colorNoise} = require('../../../desktop_electron/shell_finish')
+const {finishCels, encodeGif, cleanChroma, colorNoise} = require('../../../apps/desktop/shell_finish')
 const median = a => a.toSorted((x,y)=>x-y)[a.length >> 1]
 const version = 'steady-idle-2'
 

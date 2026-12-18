@@ -3,7 +3,7 @@
 GhostNShell 2.0 — Static UI Lint, Zero-Border Policy, Liquid-Glass (`24px` / `24.dp`),
 Inline Style Border Ban (`.html`, `.js`, `.kt`), Custom Borderless Controls & Zero-Emoji Suite (`test_ui_lint.py`).
 
-Strictly scans `desktop_electron/renderer` and `apps/android/runtime/app/src/main`.
+Strictly scans `apps/desktop/renderer` and `apps/android/runtime/app/src/main`.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 GHOST_V2_ROOT = Path(__file__).resolve().parent.parent
-DESKTOP_ROOT = GHOST_V2_ROOT.parent / "desktop_electron" / "renderer"
+DESKTOP_ROOT = GHOST_V2_ROOT.parent / "apps/desktop" / "renderer"
 ANDROID_MAIN_ROOT = GHOST_V2_ROOT.parent / "apps" / "android" / "runtime" / "app" / "src" / "main"
 
 EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
@@ -283,7 +283,7 @@ class TestUiLintRulesAndUnitChecks(unittest.TestCase):
 
 
 class TestGhostNShellV2WorkspaceUiCompliance(unittest.TestCase):
-    """Live workspace scan of `desktop_electron/renderer` and `apps/android/runtime/app/src/main`."""
+    """Live workspace scan of `apps/desktop/renderer` and `apps/android/runtime/app/src/main`."""
 
     def test_desktop_composer_stays_borderless_on_focus(self) -> None:
         overlay = (DESKTOP_ROOT / "css" / "overlay.css").read_text(encoding="utf-8")

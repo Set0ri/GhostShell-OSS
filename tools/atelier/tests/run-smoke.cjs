@@ -6,9 +6,9 @@ const fs=require('node:fs')
 const path=require('node:path')
 const sharp=require('sharp')
 const {hash}=require('../../../atelier/shellloom/hd24/frames.cjs')
-const loom=require('../../../desktop_electron/renderer/js/shell_loom_studio')
-const gates=require('../../../desktop_electron/renderer/studio/production')
-const gen=require('../../../desktop_electron/renderer/studio/generation')
+const loom=require('../../../apps/desktop/renderer/js/shell_loom_studio')
+const gates=require('../../../apps/desktop/renderer/studio/production')
+const gen=require('../../../apps/desktop/renderer/studio/generation')
 const {build}=require('../build.cjs')
 
 async function sheet(offset){

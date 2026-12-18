@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
-const renderer = path.join(root, 'desktop_electron/renderer');
+const renderer = path.join(root, 'apps/desktop/renderer');
 const slug = 'nightlight_pastoral_hd';
 const packRoot = process.argv[3] || path.join(root, 'packs/local_imported', slug);
 const output = process.argv[2];
@@ -19,7 +19,7 @@ for (const key of ['idle', 'wave', 'walk', 'jump', 'cheer', 'run', 'wink', 'flip
   const file = manifest.sprites[key];
   if (file && /^[a-z0-9_-]+\.gif$/.test(file)) clips[key] = embed(path.join(packRoot, file));
 }
-const {cardMetadata} = require('../../desktop_electron/shelldex_registry');
+const {cardMetadata} = require('../../apps/desktop/shelldex_registry');
 const pack = {...entry, ...cardMetadata(entry), actions:Object.keys(manifest.sprites), localActions:Object.keys(clips), generation:manifest.generation};
 const art = Object.fromEntries(['ghostshell', 'islands/ghostshell', 'depth/ghostshell-sky'].map(key =>
   [key, embed(path.join(renderer, 'assets/shelldex/still-worlds', key + '.webp'))]));
@@ -29,7 +29,7 @@ const css = ['shelldex', 'shelldex-depth', 'pack_card', 'shelldex-hatch', 'card-
     return 'url("' + embed(path.resolve(renderer, 'css', url)) + '")';
   })).join('\n');
 const js = ['hud_icons','shell_print','prints','panorama','shell_light','stage_island_effects','pack_card'].map(name =>
-  read((['prints','panorama'].includes(name) ? '../../shared/shelldex/card/' : 'js/components/') + name + '.js').replace(/<\/script/gi,'<\\/script')).join('\n;\n');
+  read((['prints','panorama'].includes(name) ? '../../../shared/shelldex/card/' : 'js/components/') + name + '.js').replace(/<\/script/gi,'<\\/script')).join('\n;\n');
 
 fs.writeFileSync(output, `<!doctype html>
 <html lang="en">

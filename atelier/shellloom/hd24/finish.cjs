@@ -3,7 +3,7 @@
 // renderer and approved take untouched while comparing a new finish.
 const assert = require('node:assert/strict')
 const sharp = require('sharp')
-const {finishCels,encodeGif} = require('../../../desktop_electron/shell_finish')
+const {finishCels,encodeGif} = require('../../../apps/desktop/shell_finish')
 const {hash} = require('./frames.cjs')
 const raw = {width:512,height:512,channels:4}
 

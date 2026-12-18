@@ -20,7 +20,7 @@ def release(dex=None, downloads=None):
     for name in files:
         check(not name.startswith(("archive/", "output/", ".codex-attachments/",
                                    "packs/local_imported/", "packs/installed/",
-                                   "desktop_electron/renderer/assets/encounters/")), name)
+                                   "apps/desktop/renderer/assets/encounters/")), name)
     assets = ROOT / "assets"
     proof = json.loads((assets / "PROVENANCE.json").read_text(encoding="utf8"))
     names = {f[7:] for f in files if f.startswith("assets/") and f != "assets/PROVENANCE.json"}

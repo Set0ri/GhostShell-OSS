@@ -8,10 +8,10 @@ implementation to edit and the entry point that must keep working.
 
 | Implementation | Existing entry point | Responsibility |
 | --- | --- | --- |
-| [pack-format](../shared/pack-format/index.js) | `desktop_electron/pack_clips.js` | Read manifests, local clips, poses and transitions. |
-| [shelldex](../shared/shelldex/index.js) | `desktop_electron/shelldex_registry.js` | Validate the public catalog, read and save snapshots, verify release counts. Installation, card enrichment and caching stay in the desktop adapter. |
-| [agent protocol](../integrations/mcp/protocol.cjs) | `desktop_electron/agent.cjs` | Validate MCP calls and handle JSON-RPC. Desktop owns the child process, session and local library. |
-| [shell-card](../shared/shelldex/card/) | `desktop_electron/renderer/js/components/shelldex_prints.js` for Node | Both desktop clients load the print data and Panorama directly. Android and iOS use the same generated print data and tray order. |
+| [pack-format](../shared/pack-format/index.js) | `apps/desktop/pack_clips.js` | Read manifests, local clips, poses and transitions. |
+| [shelldex](../shared/shelldex/index.js) | `apps/desktop/shelldex_registry.js` | Validate the public catalog, read and save snapshots, verify release counts. Installation, card enrichment and caching stay in the desktop adapter. |
+| [agent protocol](../integrations/mcp/protocol.cjs) | `apps/desktop/agent.cjs` | Validate MCP calls and handle JSON-RPC. Desktop owns the child process, session and local library. |
+| [shell-card](../shared/shelldex/card/) | `apps/desktop/renderer/js/components/shelldex_prints.js` for Node | Both desktop clients load the print data and Panorama directly. Android and iOS use the same generated print data and tray order. |
 
 These modules load in Node without Electron. Keep their portable runtime files in
 [the desktop build list](../tools/release/package-desktop.py). The packager reads the
@@ -53,9 +53,9 @@ Running the checks above with `--check` leaves the snapshots untouched.
 | Component | Current implementation | Build entry point |
 | --- | --- | --- |
 | Rust | [Workspace](../engine/Cargo.toml) with all ten [crates](../engine/crates/) and [host bridge](../engine/bridges/host_bridge.rs) | Run Cargo from the repository root with `--manifest-path engine/Cargo.toml`. Shared fixtures stay under `shared/behavior/`. |
-| Desktop | [Electron main process](../apps/desktop/main.js) and [host modules](../apps/desktop/host/) | Run `npm --prefix apps/desktop run setup` once and `npm --prefix apps/desktop start` to build Rust and start Electron. The locked dependencies, preload, renderer and hash-pinned ShellLoom files stay together under `desktop_electron/`. The old main module forwards to the new entry. |
+| Desktop | [Electron main process](../apps/desktop/main.js) and [host modules](../apps/desktop/host/) | Run `npm --prefix apps/desktop run setup` once and `npm --prefix apps/desktop start` to build Rust and start Electron. The locked dependencies, preload, renderer and hash-pinned ShellLoom files stay together under `apps/desktop/`. The old main module forwards to the new entry. |
 | Alternate desktop | [Bridge client](../apps/desktop/alternate/) and [UI rig](../apps/desktop/shell_ui_rig/) | The compatibility client and workbench run separate suites against `engine/target/release/host_bridge`. The MCP plugin, pipelines and cross-client tests remain under `v2/`. |
-| Android | [Gradle application](../apps/android/runtime/) | Run `./gradlew :app:assembleDebug` from the root. The old Android client survives as [parity fixtures](../desktop_electron/tests/fixtures/android-v1/). |
+| Android | [Gradle application](../apps/android/runtime/) | Run `./gradlew :app:assembleDebug` from the root. The old Android client survives as [parity fixtures](../apps/desktop/tests/fixtures/android-v1/). |
 | iOS | [SwiftUI preview](../apps/ios/) | Run `bash apps/ios/build-simulator.sh` on a Mac with Xcode and XcodeGen. |
 
 ### How parallel work was combined
@@ -114,7 +114,7 @@ and publishing remain separate steps.
 
 ```sh
 node tools/atelier/verify-source.cjs
-NODE_PATH="$PWD/desktop_electron/node_modules" node --test \
+NODE_PATH="$PWD/apps/desktop/node_modules" node --test \
   tools/atelier/tests/shellloom.cjs atelier/shellloom/hd24/test-finish.cjs \
   atelier/shellloom/hd24/test-steady.cjs atelier/shellloom/hd24/test-keyed.cjs
 ```
@@ -129,7 +129,7 @@ to make a changed build pass. Approval and installation are separate from verifi
 
 ```sh
 node tools/atelier/verify-source.cjs tools/atelier/releases/steady-idle-4-variants.json
-NODE_PATH="$PWD/desktop_electron/node_modules" node tools/atelier/build.cjs "$KIT"
+NODE_PATH="$PWD/apps/desktop/node_modules" node tools/atelier/build.cjs "$KIT"
 ```
 
 [Card backs](../assets/cards/card-backs/) ship with desktop, Android and iOS.

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(process.argv[2] || 'dist', process.platform === 'darwin'
   ? 'GhostShell.app/Contents/Resources/app' : 'GhostShell/resources/app');
-const load = name => require(path.join(root, 'desktop_electron', name));
+const load = name => require(path.join(root, 'apps/desktop', name));
 const entry = require(path.join(root, 'package.json')).main;
 assert.equal(entry, 'apps/desktop/main.js');
 fs.accessSync(path.join(root, entry));

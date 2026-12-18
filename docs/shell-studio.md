@@ -1,6 +1,6 @@
 # Shell Atelier
 
-Open [Shell Atelier](../desktop_electron/renderer/studio.html) in a desktop or mobile browser, or choose **Atelier** in GhostShell’s desktop sidebar. Choose **Create shell**, enter a name and optional direction, then press **Start designing**. Open the shell name at the top left to return to a draft, installed edition or sheet in review.
+Open [Shell Atelier](../apps/desktop/renderer/studio.html) in a desktop or mobile browser, or choose **Atelier** in GhostShell’s desktop sidebar. Choose **Create shell**, enter a name and optional direction, then press **Start designing**. Open the shell name at the top left to return to a draft, installed edition or sheet in review.
 
 ## Follow a draft
 
@@ -153,10 +153,10 @@ In **ShellLoom**, the drawing multiplier sets the requested budget. Production p
 
 1. Download **Drawing kit ZIP**. It contains `plan.json`, source instructions and a prompt per page. Uploaded PNG turnarounds and matching action sheets can travel with the kit. A library preview is only a thumbnail. Include the exact original bytes under `Sources/approved.png` and keep the original storage format. Check the fingerprint.
 2. Draw the action from the approved form. Keep each whole drawing inside its own cell. Name pages exactly as shown, for example `HD/Sources/walk-01.png`. Retain the matching final prompt in `walk-01.txt`. Include anticipation, contact, weight transfer, passing and recovery poses. No rigs or repeated drawings. The app supplies briefs, grids and the exposure plan. An artist or image tool supplies the new drawings.
-3. Unzip the kit into a new work folder. Run the following from the GhostShell checkout with Node 22+, Sharp and the latest Yor HD extractor. Set `LHD` to the directory containing `checksheet.py` and `hd_cels.py`, and `PYTHON` to a Python interpreter with OpenCV, NumPy and Pillow. The optional stabilized finish uses the shared `atelier/shellloom/hd24/finish.cjs`, `desktop_electron/shell_finish.js` and gifenc. The offline viewer never runs a shell command.
+3. Unzip the kit into a new work folder. Run the following from the GhostShell checkout with Node 22+, Sharp and the latest Yor HD extractor. Set `LHD` to the directory containing `checksheet.py` and `hd_cels.py`, and `PYTHON` to a Python interpreter with OpenCV, NumPy and Pillow. The optional stabilized finish uses the shared `atelier/shellloom/hd24/finish.cjs`, `apps/desktop/shell_finish.js` and gifenc. The offline viewer never runs a shell command.
 
 ```sh
-NODE_PATH="$PWD/desktop_electron/node_modules" node tools/atelier/build.cjs /path/to/unzipped-kit
+NODE_PATH="$PWD/apps/desktop/node_modules" node tools/atelier/build.cjs /path/to/unzipped-kit
 ```
 
 Each run creates a fresh `render-*` directory. ShellLoom extracts drawings, registers whole cels, encodes both formats and writes proofs, exposure charts and checks. The **Stabilize position & color** option operates on the registered drawings before encoding. It checks changes on light and dark backgrounds, including brightness, color noise and the loop seam. Regressions go to `needs-review/`. Retain the originals in `pack/` and `check/`. Always inspect the result yourself.
@@ -176,14 +176,14 @@ Drafts and card positions stay in this browser or app profile. Imported sheets, 
 
 ## Maintain the library
 
-The source of truth for the app is [the Atelier page](../desktop_electron/renderer/studio.html), [the planner](../desktop_electron/renderer/js/shell_loom_studio.js) and the generated text catalogs. The runtime has no graph framework, server or network dependency. The full illustrated production archive, gallery and printable book are private outputs. Keep them out of source commits.
+The source of truth for the app is [the Atelier page](../apps/desktop/renderer/studio.html), [the planner](../apps/desktop/renderer/js/shell_loom_studio.js) and the generated text catalogs. The runtime has no graph framework, server or network dependency. The full illustrated production archive, gallery and printable book are private outputs. Keep them out of source commits.
 
 For an isolated build environment, make Sharp and gifenc available to the Node process. The Brio regression uses the private approved source, the original walk sheet, the HD Python tools and a local Playwright Chromium installation. It writes a temporary kit and candidate, simulates the review interactions in a disposable browser profile and verifies that the packaged WebP is byte-identical to the checked file. It grants no production approval.
 
 ```sh
-export NODE_PATH="$PWD/desktop_electron/node_modules"
-node --test desktop_electron/tests/test_shell_finish.js desktop_electron/tests/test_atelier_production.js
-node desktop_electron/tests/atelier_hd_smoke.cjs
+export NODE_PATH="$PWD/apps/desktop/node_modules"
+node --test apps/desktop/tests/test_shell_finish.js apps/desktop/tests/test_atelier_production.js
+node apps/desktop/tests/atelier_hd_smoke.cjs
 ```
 
 Verified versions include Sharp 0.34.5 and 0.35.6 with gifenc 1.0.3. Set `PLAYWRIGHT` and `CHROME` if the browser tools are outside the current project. The GIF comparison rejects a noisier seam even if overall color variation falls. In that case the builder also tests the original HD24 GIF encoder against the same baseline and thresholds.
@@ -199,12 +199,12 @@ node output/Shell-roster/Atelier/studio-media.cjs
 python3 output/Shell-roster/Atelier/print-book.py
 node output/Shell-roster/Atelier/catalog.cjs --check
 node output/Shell-roster/Atelier/studio-media.cjs --check
-node desktop_electron/tests/test_shell_studio.js
-node --test desktop_electron/tests/test_atelier_production.js
-(cd desktop_electron && node_modules/.bin/electron tests/studio_smoke.js)
+node apps/desktop/tests/test_shell_studio.js
+node --test apps/desktop/tests/test_atelier_production.js
+(cd apps/desktop && node_modules/.bin/electron tests/studio_smoke.js)
 ```
 
-ReportLab produces the optional PDF at `output/pdf/GhostShell-Look-Book.pdf`. The standalone illustrated collection is `output/Shell-roster/Atelier/Stylebook.html`. The app uses small local WebP previews and sampled strips in `desktop_electron/renderer/studio/media/`. The original files stay in place. Source-only copies can open plans, use text directions and add their own sheets.
+ReportLab produces the optional PDF at `output/pdf/GhostShell-Look-Book.pdf`. The standalone illustrated collection is `output/Shell-roster/Atelier/Stylebook.html`. The app uses small local WebP previews and sampled strips in `apps/desktop/renderer/studio/media/`. The original files stay in place. Source-only copies can open plans, use text directions and add their own sheets.
 
 ## Hand off to production
 

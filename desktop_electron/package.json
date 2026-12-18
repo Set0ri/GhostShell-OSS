@@ -1,40 +1,18 @@
 {
-  "name": "ghostshell-electron",
+  "name": "ghostshell-desktop-shortcuts",
   "version": "1.0.0",
-  "description": "GhostShell Digitally Embodied AI Companion & Multi-Shell Swarm Desktop Interface",
+  "private": true,
   "main": "main.js",
   "scripts": {
-    "prepare": "node scripts/restore-hatch.cjs && node scripts/build_mascot_vectors.cjs",
-    "prestart": "npm run build:runtime",
-    "start": "electron ../apps/desktop",
-    "start:built": "electron ../apps/desktop",
-    "pretest": "npm run build:runtime",
-    "build:runtime": "node ../scripts/build-runtime.cjs",
-    "shell": "node shell.js",
-    "test": "node tests/run_all.js",
-    "test:workspace": "electron tests/workspace_smoke.js",
-    "test:parity": "node tests/test_electron_parity.js",
-    "test-run": "electron ../apps/desktop --test-run",
-    "screenshots": "electron ../scripts/visual/electron_capture_runner.js --stack=desktop"
-  },
-  "keywords": [
-    "ghostshell",
-    "desktop-pet",
-    "shimeji",
-    "gemini",
-    "embodied-ai"
-  ],
-  "author": "Set0ri",
-  "license": "MIT",
-  "devDependencies": {
-    "electron": "35.7.5"
-  },
-  "dependencies": {
-    "gifenc": "1.0.3",
-    "sharp": "0.34.5"
-  },
-  "allowScripts": {
-    "electron@35.7.5": true,
-    "sharp@0.34.5": true
+    "setup": "npm --prefix ../apps/desktop run setup --",
+    "start": "npm --prefix ../apps/desktop run start --",
+    "test": "npm --prefix ../apps/desktop run test --",
+    "shell": "npm --prefix ../apps/desktop run shell --",
+    "test:workspace": "npm --prefix ../apps/desktop run test:workspace --",
+    "build:runtime": "npm --prefix ../apps/desktop run build:runtime --",
+    "test:parity": "npm --prefix ../apps/desktop run test:parity --",
+    "test-run": "npm --prefix ../apps/desktop run test-run --",
+    "screenshots": "npm --prefix ../apps/desktop run screenshots --",
+    "postinstall": "npm --prefix ../apps/desktop run setup"
   }
 }

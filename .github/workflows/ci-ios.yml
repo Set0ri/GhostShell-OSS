@@ -11,7 +11,7 @@ on:
       - 'shared/android/prints/**'
       - 'shared/behavior/**'
       - 'shared/shelldex/**'
-      - 'desktop_electron/renderer/assets/shelldex/still-worlds/**'
+      - 'apps/desktop/renderer/assets/shelldex/still-worlds/**'
       - 'assets/cards/**'
       - '.github/workflows/ci-ios.yml'
 permissions:

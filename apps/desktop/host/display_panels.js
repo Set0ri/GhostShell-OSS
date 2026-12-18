@@ -1,6 +1,6 @@
 'use strict';
 
-const { computeVirtualDesktopTopology } = require('../../../desktop_electron/renderer/js/physics/display_topology');
+const { computeVirtualDesktopTopology } = require('../../../apps/desktop/renderer/js/physics/display_topology');
 
 // With separate Spaces, macOS clips a spanning panel to one screen. A panel
 // owns only its local actors. The dashboard still sees the complete crew.

@@ -73,7 +73,7 @@ flowchart TD
     ROOT --> BRAND["assets/brand/ (Brand Vectors)"]
     ROOT --> RECIPES["assets/recipes/ (Prop Recipes)"]
 
-    CHARS --> ELEC1["Desktop 1.0 (desktop_electron/)\nRelative Path: ../../assets/characters"]
+    CHARS --> ELEC1["Desktop 1.0 (apps/desktop/)\nRelative Path: ../../assets/characters"]
     CHARS --> ELEC2["Desktop 2.0 (v2/apps/desktop/)\nplatform_hal.js: assets/characters"]
     CHARS --> AND2["Android (v2/apps/android/)\nGradle merge from ../../../assets"]
     CHARS --> RUST["Rust Engine (v2/crates/ghostnshell-catalog/)\nNative Path: assets/characters/"]

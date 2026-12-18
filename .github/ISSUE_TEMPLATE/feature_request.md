@@ -13,7 +13,7 @@ assignees: ''
 <!-- What problem does this solve? Why is this needed? -->
 
 ## Target Platform
-- [ ] Desktop 1.0 (`desktop_electron`)
+- [ ] Desktop 1.0 (`apps/desktop`)
 - [ ] Desktop 2.0 (`v2/apps/desktop`)
 - [ ] Android 1.0 (`app`)
 - [ ] Android 2.0 (`v2/apps/android`)

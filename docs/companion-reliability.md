@@ -41,7 +41,7 @@ cargo test --workspace --manifest-path v2/Cargo.toml --locked --no-fail-fast
 cargo clippy --workspace --manifest-path v2/Cargo.toml --locked --all-targets -- -D warnings
 cargo build --release --manifest-path v2/Cargo.toml --locked --bin host_bridge
 npm --prefix v2/apps/desktop test
-npm --prefix desktop_electron test
+npm --prefix apps/desktop test
 npm --prefix v2/apps/shell_ui_rig test
 python -m pytest tools/uap v2/tests -q
 python scripts/oss/verify_hygiene.py --strict

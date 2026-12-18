@@ -50,14 +50,14 @@ For a source install, use Git, Node.js 22 or 24 LTS with npm and [Rust with Carg
 
 ```sh
 rustup target add wasm32-unknown-unknown
-npm ci --prefix desktop_electron
-npm start --prefix desktop_electron
+npm ci --prefix apps/desktop
+npm start --prefix apps/desktop
 ```
 
 To test and package on the target OS, start with a clean checkout. Use `python3` on macOS or `py -3` on Windows. Choose a new output directory for each build.
 
 ```sh
-npm test --prefix desktop_electron
+npm test --prefix apps/desktop
 python3 scripts/package-desktop.py dist
 ```
 
@@ -98,9 +98,9 @@ Select an iPhone or iPad simulator and press **⌘R**. The existing December Sim
 Use the source checkout for local packs. Open **Labs → Create shell** and review the three starter loops. For an existing set of approved drawings, the same [ShellLoom importer](create-shell.md) is available in the terminal.
 
 ```sh
-node desktop_electron/shell.js plan
-node desktop_electron/shell.js create Clover --from ./art
-node desktop_electron/shell.js deploy loom_clover
+node apps/desktop/shell.js plan
+node apps/desktop/shell.js create Clover --from ./art
+node apps/desktop/shell.js deploy loom_clover
 ```
 
 Use the resulting ID with `shell_deploy` for an agent companion. The full [HD production workflow](shellloom-hd.md) covers original poses, exposure charts, review and safe replacement. Avoid overwriting a previous edition.

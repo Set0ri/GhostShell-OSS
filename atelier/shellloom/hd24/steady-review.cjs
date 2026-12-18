@@ -5,7 +5,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const sharp=require('sharp')
 const {stabilize}=require('../../../scripts/atelier-build.cjs')
-const {inspectRecord}=require('../../../desktop_electron/renderer/studio/production.js')
+const {inspectRecord}=require('../../../apps/desktop/renderer/studio/production.js')
 const {hash,digest,track}=require('./frames.cjs')
 const {decode,compare}=require('./finish.cjs')
 const loom=require('./loom.cjs')
@@ -79,7 +79,7 @@ async function review(render){
   await add('idle',fs.readFileSync(path.join(dir,'idle.webp')))
   const tools={sharp:sharp.versions,files:{}}
   for(const f of ['steady.cjs','steady-review.cjs','steady-review.html','finish.cjs','loom.cjs','frames.cjs',
-    '../../../desktop_electron/shell_finish.js','../../../scripts/atelier-build.cjs']){
+    '../../../apps/desktop/shell_finish.js','../../../scripts/atelier-build.cjs']){
     tools.files[f]=digest(path.join(__dirname,f))
   }
   const info={name:plan.name,delay,approved,source,list,chroma:report.post.chroma,version:report.post.version,tools}

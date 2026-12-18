@@ -2,7 +2,7 @@
 // Bundle only the application and the small records. Full drawings stay in the private review folder.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
 const assert=require('node:assert/strict')
-const sharp=require(require.resolve('sharp',{paths:[path.resolve(__dirname,'../../../desktop_electron'),__dirname]}))
+const sharp=require(require.resolve('sharp',{paths:[path.resolve(__dirname,'../../../apps/desktop'),__dirname]}))
 const root=path.resolve(process.argv[2] || '.')
 const input=name=>fs.readFileSync(path.join(__dirname,name),'utf8')
 const file=name=>path.resolve(root,name)

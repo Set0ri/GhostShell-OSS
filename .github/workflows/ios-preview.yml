@@ -9,10 +9,10 @@ on:
       - 'apps/ios/**'
       - 'tools/catalog/**'
       - 'shared/**'
-      - 'desktop_electron/renderer/assets/shelldex/still-worlds/**'
+      - 'apps/desktop/renderer/assets/shelldex/still-worlds/**'
       - 'assets/cards/**'
       - 'assets/characters/**'
-      - 'desktop_electron/renderer/assets/labs/**'
+      - 'apps/desktop/renderer/assets/labs/**'
       - '.github/workflows/ios-preview.yml'
 permissions:
   contents: read

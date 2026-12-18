@@ -151,7 +151,7 @@ class CatalogAssetResolver:
         repo_root = v2_root.parent
         self.v2_characters_root = (v2_root / "assets" / "characters").resolve()
         self.packs_root = (repo_root / "packs").resolve()
-        self.desktop_characters_root = (repo_root / "desktop_electron" / "assets" / "characters").resolve()
+        self.desktop_characters_root = (repo_root / "apps/desktop" / "assets" / "characters").resolve()
         self._is_custom_root = characters_root is not None
         if characters_root is not None:
             self.characters_root = Path(characters_root).resolve()

@@ -13,7 +13,7 @@ parser.add_argument("folders", type=Path, nargs="+", help="Folders holding publi
 parser.add_argument("--check", action="store_true")
 args = parser.parse_args()
 catalog = json.loads((root / "shared/shelldex/registry.json").read_text())
-output = root / "desktop_electron/shelldex_credits.json"
+output = root / "apps/desktop/shelldex_credits.json"
 index = {}
 
 

@@ -11,7 +11,7 @@ const {digest}=require('../../../atelier/shellloom/hd24/frames.cjs')
 async function run(dir){
   assert(dir,'Pass the directory of a checked 5× walk render.')
   const root=fs.realpathSync(dir)
-  const renderer=path.resolve(__dirname,'../../../desktop_electron/renderer')
+  const renderer=path.resolve(__dirname,'../../../apps/desktop/renderer')
   const temp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'walk-review-'))
   const host='https://atelier.test'
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME})

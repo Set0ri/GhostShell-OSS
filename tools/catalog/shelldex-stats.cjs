@@ -5,8 +5,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {read, snapshot, releaseAssets, releaseCount} = require('../../shared/shelldex');
-const credits = require('../../desktop_electron/shelldex_credits.json');
-const growth = require('../../desktop_electron/renderer/js/shell_growth');
+const credits = require('../../apps/desktop/shelldex_credits.json');
+const growth = require('../../apps/desktop/renderer/js/shell_growth');
 
 function editionStats(shells, assets) {
   const editions = {};

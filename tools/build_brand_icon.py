@@ -75,7 +75,7 @@ def main() -> None:
 
     repo_root = Path(__file__).resolve().parent.parent
     targets = [
-        repo_root / "desktop_electron" / "assets",
+        repo_root / "apps/desktop" / "assets",
     ]
     for out_dir in targets:
         out_dir.mkdir(parents=True, exist_ok=True)

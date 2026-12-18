@@ -7,14 +7,14 @@ GhostShell takes the security and privacy of desktop and mobile companion runtim
 | Stack / Version | Supported |
 |---|---|
 | GhostShell 2.0 (`v2/`) | ✅ Supported |
-| GhostShell 1.0 (`desktop_electron/`, `app/`) | ✅ Supported |
+| GhostShell 1.0 (`apps/desktop/`, `app/`) | ✅ Supported |
 
 ## Reporting a Vulnerability
 
 If you discover a security vulnerability in GhostShell, **please do not open a public GitHub issue**. Instead:
 
 1. Report it privately via **GitHub Private Vulnerability Reporting** (`Security` -> `Report a vulnerability` on the repository page).
-2. Include a clear description of the issue, affected component (`desktop_electron/`, `app/`, `v2/crates/`, `v2/apps/`, or `v2/plugins/`), and minimal reproduction steps.
+2. Include a clear description of the issue, affected component (`apps/desktop/`, `app/`, `v2/crates/`, `v2/apps/`, or `v2/plugins/`), and minimal reproduction steps.
 3. We aim to acknowledge receipt within **48 hours** and provide a remediation timeline within **7 days**.
 
 ## Core Security Architecture & Invariants
@@ -22,7 +22,7 @@ If you discover a security vulnerability in GhostShell, **please do not open a p
 All contributions must preserve the following security boundaries:
 
 1. **Electron Sandbox & Context Isolation**:
-   - All `BrowserWindow` instances in `desktop_electron/main.js` and `v2/apps/desktop/main.js` enforce `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`.
+   - All `BrowserWindow` instances in `apps/desktop/main.js` and `v2/apps/desktop/main.js` enforce `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`.
    - Every IPC handler in `main.js` validates `event.senderFrame === event.sender.mainFrame` and verifies the sender's `file://` URL resides within the application's `renderer/` directory.
    - Preload bridges (`preload.js`) enforce strict method/channel allowlists (`ALLOWED_INVOKE_CHANNELS` in 1.0 and `ALLOWED_RPC_METHODS` in 2.0).
 2. **Content Security Policy (CSP) & Zero Inline Script Handlers**:

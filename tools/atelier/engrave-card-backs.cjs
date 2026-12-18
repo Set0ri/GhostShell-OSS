@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const root = path.resolve(__dirname, '../..');
-const sharp = require(require.resolve('sharp', {paths:[path.join(root, 'desktop_electron')]}));
+const sharp = require(require.resolve('sharp', {paths:[path.join(root, 'apps/desktop')]}));
 const output = path.join(root,'assets/cards/card-backs');
 fs.mkdirSync(output,{recursive:true});
 const width=960, height=1440;

@@ -1,7 +1,7 @@
 # GhostShell — Dual-Stack Architecture & Working Dataflow Reference
 
 This authoritative architecture document specifies the end-to-end dataflow, state machines, dual-stack host topologies, memory layouts, JSON-RPC 2.0 contracts, multimodal sensory hooks, animation pipelines, and shared canonical asset hierarchies across the GhostShell dual-stack repository:
-- **GhostShell 1.0 Stack**: Production-hardened Electron desktop (`desktop_electron/`) and native Android (`app/`) hosts powered by 5 bespoke casings, dual materiality maps, 4-view custom Build Studio, zero-loss GIF89a action synthesis, ML Kit on-device screen analytics, and a tight 60dp overlay footprint.
+- **GhostShell 1.0 Stack**: Production-hardened Electron desktop (`apps/desktop/`) and native Android (`app/`) hosts powered by 5 bespoke casings, dual materiality maps, 4-view custom Build Studio, zero-loss GIF89a action synthesis, ML Kit on-device screen analytics, and a tight 60dp overlay footprint.
 - **GhostShell 2.0 Stack**: High-concurrency Rust workspace (`v2/crates/`), 16-state kinematics, foveated spatial hash grid, Nano-USD AI model hub, live OODA sensory loop, official `/agy-customizations` MCP bridge (`v2/plugins/ghostnshell-agy-bridge/`), and synchronized 2.0 Electron (`v2/apps/desktop/`) and Android (`v2/apps/android/`) hosts.
 - **Shared Canonical Asset Hierarchy**: Unified `/assets/` tree (`characters/`, `textures/`, `brand/`, `recipes/`) with CC-BY-4.0 provenance metadata and secure BYO character pack validation.
 
@@ -36,7 +36,7 @@ flowchart TB
     end
 
     subgraph Stack1["GhostShell 1.0 Production Stack"]
-        subgraph Electron1["1.0 Electron Desktop (desktop_electron/)"]
+        subgraph Electron1["1.0 Electron Desktop (apps/desktop/)"]
             MAIN1["main.js + preload.js\nSandboxed IPC (contextIsolation: true)\nCSP Enforcement, Settings, Windowing"]
             WARDROBE1["renderer/js/components/wardrobe.js\n5 Bespoke Casings + Adaptive Mode\nDual Materiality Overlays (Zero Borders)"]
             STUDIO1["renderer/js/components/build_studio.js\n4-View Turntable Companion Designer\n7-Stage State Machine (Draft to Register)"]

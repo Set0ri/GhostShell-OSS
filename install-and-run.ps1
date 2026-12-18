@@ -192,7 +192,7 @@ function Invoke-GhostMode {
     if ($SelectedMode -eq 'v1') { $SelectedMode = 'desktop' }
     switch ($SelectedMode) {
         'desktop' {
-            Start-DesktopApp -AppDir (Join-Path $RepoRoot 'desktop_electron') -NpmScript 'start' -Label 'GhostShell-OSS Desktop'
+            Start-DesktopApp -AppDir (Join-Path $RepoRoot 'apps/desktop') -NpmScript 'start' -Label 'GhostShell-OSS Desktop'
         }
         'android-v2' {
             Invoke-AndroidInstall -ProjectDir (Join-Path $RepoRoot 'apps\android\runtime') -StackLabel 'GhostShell Android'

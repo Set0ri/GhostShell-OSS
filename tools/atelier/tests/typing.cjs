@@ -1,9 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const loom = require('../../../desktop_electron/renderer/js/shell_loom_studio');
-const gen = require('../../../desktop_electron/renderer/studio/generation');
-const prod = require('../../../desktop_electron/renderer/studio/production');
+const loom = require('../../../apps/desktop/renderer/js/shell_loom_studio');
+const gen = require('../../../apps/desktop/renderer/studio/generation');
+const prod = require('../../../apps/desktop/renderer/studio/production');
 
 const ref = {id:'painted',kind:'Styled turnaround',sha256:'a'.repeat(64)};
 const project = {name:'Painted',design:ref};

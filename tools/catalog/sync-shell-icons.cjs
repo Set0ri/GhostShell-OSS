@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { HUD_ICON_PATHS: hud, FILLED_TRAY_PATHS: tray } =
-  require('../../desktop_electron/renderer/js/components/hud_icons.js');
+  require('../../apps/desktop/renderer/js/components/hud_icons.js');
 const root = path.resolve(__dirname, '../..');
 const check = process.argv.includes('--check');
 function emit(file, contents) {

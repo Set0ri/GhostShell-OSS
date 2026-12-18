@@ -34,6 +34,6 @@ python scripts/dev.py shell create Clover --from ./art
 python scripts/dev.py shell deploy loom_clover
 ```
 
-Add `--deploy` to `create` to do both at once. To run directly with Node, install dependencies with `npm ci --prefix desktop_electron` and replace `python scripts/dev.py shell` with `node desktop_electron/shell.js`.
+Add `--deploy` to `create` to do both at once. To run directly with Node, install dependencies with `npm ci --prefix apps/desktop` and replace `python scripts/dev.py shell` with `node apps/desktop/shell.js`.
 
 The CLI prints the ID to use for deployment. Each shell gets a new folder in `packs/local_imported` with a manifest, checksums and three GIFs. Choose another name if that folder exists. In the app, look under **All** after restarting. Local packs remain outside source control.
