@@ -19,6 +19,19 @@ function registry(...shells) {
   return {...catalog, shells, count:shells.length};
 }
 
+test('both GitHub names resolve to the same canonical, verified archive URLs', () => {
+  assert.equal(source, 'https://raw.githubusercontent.com/Set0ri/Shelldex/main/registry.json');
+  assert.equal(catalog.repository, 'https://github.com/Set0ri/Shelldex');
+  const prior = JSON.parse(JSON.stringify(catalog).replaceAll('Set0ri/Shelldex', 'Set0ri/GhostShell-shell-packs'));
+  assert.deepEqual(validate(prior), catalog);
+  assert.throws(() => validate({...prior, repository:prior.repository + '-copy'}));
+  for (const row of [prior.shells.find(x => x.downloadUrl.includes('/zips/')),
+                     prior.shells.find(x => x.downloadUrl.includes('/releases/'))]) {
+    const downloadUrl = row.downloadUrl.replace('Set0ri/', 'another-owner/');
+    assert.throws(() => validate(registry({...row, downloadUrl})), /location/);
+  }
+});
+
 test('the public snapshot has no private rows, executable metadata or default lineup', () => {
   assert.deepEqual(require(snapshot), catalog);
   const local = { ...entry, localOnly:true, downloadUrl:'' };

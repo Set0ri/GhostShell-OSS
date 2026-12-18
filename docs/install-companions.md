@@ -38,7 +38,7 @@ An agent uses its existing model and usage plan to write messages. GhostShell on
 
 ## Install and compile
 
-[Downloads](https://github.com/Set0ri/GhostShell-OSS/releases) · [ShellDex catalog](https://github.com/Set0ri/GhostShell-shell-packs) · [Build checks](https://github.com/Set0ri/GhostShell-OSS/actions)
+[Downloads](https://github.com/Set0ri/GhostShell-OSS/releases) · [ShellDex catalog](https://github.com/Set0ri/Shelldex) · [Build checks](https://github.com/Set0ri/GhostShell-OSS/actions)
 
 ### Windows and macOS
 

@@ -2157,7 +2157,7 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
     return {success:false, error:'This shell is already available locally.'};
   }
   try {
-    const siblingZip = ['GhostShell-shell-packs','Shelldex'].map(dir =>
+    const siblingZip = ['Shelldex','GhostShell-shell-packs'].map(dir =>
       path.join(repoRoot, '..', dir, 'zips', slug + '.zip')).find(file => fs.existsSync(file));
     await installPack(entry, installedRoot, siblingZip);
 
