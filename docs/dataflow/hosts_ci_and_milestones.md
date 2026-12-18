@@ -3,8 +3,8 @@
 ## 12. Android 2.0 Host (`v2/apps/android/`) & Live Non-Mocked E2E Verification (`v2/tests/`)
 
 1. **Modularized Android Subpackages & Packaged NDK `.so` Binaries (`v2/apps/android/app/src/main/`)**:
-   - `jniLibs/{arm64-v8a,x86_64}/libghostnshell_ffi.so`: Cross-compiled Rust NDK shared libraries (`EM_AARCH64` & `EM_X86_64`, `> 2 MB` each, verified in `test_wave4_parity_e2e.py` and `test_v1_full_parity_e2e.py` for HEAD symbols `Invalid SafeLinearRegex pattern:`, `VerifiedReady`, `pomodoro_timer`, `widget_ids`, `luffy_gear5_24fps`, `rei_ayanami_24fps`, and `transform_gear5`) packaged inside `app-debug.apk` and bridged via `NativeEngine.kt` (`createWithDir`, `spawnWithShell`, zero-copy 64-byte `DirectByteBuffer` snapshots, JSON-RPC `executeRpcMap`, and `SharedPreferences` + Rust state durability).
-   - `engine/`: `AndroidHostRuntime.kt`, `AndroidCatalogAiHandlers.kt` & `AiProviderHttpHelper.kt` (`endpoint_override` `/models` pricing, `Gemini` `inlineData` + `thought` filter, `Claude` `image` + `thinking` skip, `OpenRouter` `image_url`, actual `usage` token settlement & HTTP error refund), `AndroidRpcDelegates.kt` & `SwarmRulesAndMacros.kt` (`SafeLinearRegexKt` Thompson NFA with `512`-byte / `1024`-state caps, empty-pattern rejection, `-32602` RPC validation, and `scope: "pattern"` + `message_pattern` + `partner_pattern`), `StudioGenUiEngine.kt` (dense `8 KB` `pqCodesDense` SoA array + `CANONICAL_WIDGET_ALIASES` & `widget_%04d` $O(1)$ Wyhash parity), `AndroidPersistence.kt` (4-level cascade + 50 character defaults + size/physics sliders + `user_display_name` + `Random(seed)`), and `StudioImageSlicer.kt`.
+   - Gradle uses cargo-ndk to build `libghostnshell_ffi.so` for arm64-v8a and x86_64 and packages the generated native libraries.
+   - The Rust session handles simulation, providers and persistence. The Kotlin overlay consumes JNI snapshots. Historical Kotlin engines live in JVM tests only.
    - `overlay/`: `GhostOverlayService.kt` (multi-companion dynamically scaled floating touch handles + floating satellite `ActionDockWing`, `OverlayTalkPanel` with soft-keyboard IME focus toggling, `OverlayCloseTarget`, `OverlayVisionPanel`, `OverlayPerformancePanel`, `OverlayImagePickerActivity`, `OverlayMediaProjectionActivity`), `ShellOverlayView.kt` (multi-companion pointer routing, read-only Observer Mode, and pre-snap `VelocityTracker` ballistic fling), `OverlayInteractionPanels.kt`, `OverlayDockAndBench.kt`, and `VectorRigCanvas.kt`.
    - `sensory/`: `AndroidSensoryController.kt` (speech recognizer, screenshot/image attachment, 16px-aligned `MediaCodec` H.264 MP4 clip capture lifecycle, and `3-min` AFK-aware OODA controller).
    - `ui/`: `GhostTheme.kt` (`Modifier.liquidGlassBlur(24.dp)`, borderless `LiquidGlassToggle`, zero `Modifier.border`/`BorderStroke`/`Outlined*`/stock `Switch`), `MainActivity.kt`, `FeatureEligibilityGovernor`, `CrashHandler`, and 8 Compose screens matching the Desktop Control Hub 1:1 (including `ChatHistoryScreen`, `SettingsCascadeScreen` size/physics sliders, 13-preset HD2D stage, and 7-phase vector NUX).
@@ -26,7 +26,7 @@ The open-source repository maintains five continuous integration workflows (`.gi
 |---|---|---|---|
 | `ci-rust.yml` | Rust 2.0 Engine (`v2/crates/`) | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, 5-crate runtime ceiling audit | Push / PR touching `v2/**` |
 | `ci-desktop.yml` | Desktop 1.0 & 2.0 | `node desktop_electron/tests/test_electron_parity.js` (349 tests), `node v2/apps/desktop/smoke_test.js` | Push / PR touching `desktop_electron/**`, `v2/apps/desktop/**`, `assets/**` |
-| `ci-android.yml` | Android 1.0 & 2.0 | `./gradlew :app:testDebugUnitTest :app:assembleDebug` across 1.0 and 2.0 | Push / PR touching `app/**`, `v2/apps/android/**` |
+| `ci-android.yml` | Android JNI | `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` | Android, shared behavior, assets and Rust changes |
 | `ci-python-uap.yml` | Universal Animation Pipeline | `pytest tools/uap -v` across 16 UAP invariants | Push / PR touching `tools/uap/**` |
 | `hygiene-gates.yml` | Full Workspace Hygiene | `verify_hygiene.py --strict`, `test_oss_release.py --fast --strict` (0 PII, 0 host paths, 0 keys, 0 borders, pack < 105MB) | Push / PR on all branches |
 
@@ -42,7 +42,7 @@ The open-source repository maintains five continuous integration workflows (`.gi
 ## 15. Modular Host Runtime, Typed CRUD Stores, Launchers & Visual Regression Pipeline
 
 ### 15.1 Platform Availability Matrix
-- **Supported Today**: **Windows 10/11** (`desktop_electron/` 1.0 & `v2/apps/desktop/` 2.0) and **Android 8.0+ / API 26+** (`app/` 1.0 & `v2/apps/android/` 2.0).
+- The release clients are `desktop_electron/` for Windows and macOS and `v2/apps/android/` for Android. The iOS preview is under `ios/`. See [runtime ownership](../shared-runtime-plan.md).
 - **Coming Soon**: **macOS & iOS** (`v2/apps/apple_hal/` C-ABI, Metal & SwiftUI integration layer).
 
 ### 15.2 Decomposed Rust `host_runtime/` Domain Architecture (`ghostnshell-ffi`)

@@ -4961,7 +4961,7 @@ class MultiCompanionManager {
     this.activeInteraction = kind.toUpperCase();
     for (const [i, c] of members.entries()) {
       const p = c.physics, cue = plan.cues[i];
-      c._groupPlay = token;
+      p.groupPlay = token;
       c.lastBanterTime = now;
       p.detachFromStack?.(false);
       p._raceSpeedOverride = 0;
@@ -4972,7 +4972,7 @@ class MultiCompanionManager {
         p.vy = 0;
         p.isFacingRight = plan.dir > 0;
         if (kind === 'race') {
-          p.triggerAction('Dash', {preserveRaceSpeed:true});
+          p.triggerAction('Dash', {preserveRaceSpeed:true, groupPlay:token});
           p._raceSpeedOverride = cue.speed;
           p.vx = cue.vx;
         } else {
@@ -4985,7 +4985,7 @@ class MultiCompanionManager {
     }
     const names = members.map(c => c.shell?.shortName || c.shell?.name || c.id);
     const top = Math.min(...members.map(c => c.physics.y));
-    const current = c => !party?.done && c._groupPlay === token &&
+    const current = c => !party?.done && c.physics?.groupPlay === token &&
       this.companions?.get(c.id) === c && c.physics && !c.physics.isDragging &&
       !c.physics.isSnoozed && !c.physics.isPinned && !c._scene && !c._pairSession;
     if (kind === 'stack') {
@@ -4996,7 +4996,7 @@ class MultiCompanionManager {
       this._trackGroupTimer(() => {
         const active = members.filter(current);
         const finish = groupPlan('finish', active, {dir:plan.dir});
-        for (const c of members) if (c._groupPlay === token && c.physics) c.physics._raceSpeedOverride = 0;
+        for (const c of members) if (c.physics?.groupPlay === token) c.physics._raceSpeedOverride = 0;
         if (!finish) return;
         const winner = active[finish.winner];
         for (const c of active) c.physics.triggerAction(c === winner ? 'cheer' : 'Sit');
@@ -5014,7 +5014,7 @@ class MultiCompanionManager {
           const p = members[cue.index].physics;
           p.isFacingRight = dir > 0;
           if (cue.action !== 'jump') p.y = p.floorY ?? p.y;
-          p.triggerAction(cue.action, {autonomous:!!party});
+          p.triggerAction(cue.action, {autonomous:!!party, groupPlay:token});
           if (cue.action === 'jump') {
             p.currentActionName = 'LeapfrogVault';
             p.currentFallbackGif = 'jump.gif';

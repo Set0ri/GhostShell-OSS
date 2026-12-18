@@ -17,6 +17,8 @@ A shell can notice a pause, walk toward a window, catch its edge, climb, pull it
 
 The [Rust body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs) embeds [the policy](../shared/behavior/policy.json) at build time. Desktop calls it in process through Node-API, Android through JNI and iOS through a static library. At a decision boundary, the client supplies the current clips, legal targets, profile, clock, four draws and previous memory. The director returns a family, ordered roles, duration and proposed memory. A client can discard an interrupted plan without spending its cooldown. Rendering and checks for moving surfaces stay local.
 
+The [group planner](shared-runtime-plan.md#group-behavior) chooses partners, roles and timings. Clients report the available clips and render cues. A new manual action or drag invalidates scheduled group steps, even when the user releases the shell before the next beat.
+
 Each profile row follows the order of `families`. A zero removes a family. Each eligible family receives a score of `(weight × profile × context) ^ (1 / temperature)`. A weighted draw chooses a family, then the engine prefers a sequence it has not played recently. Adding more clips to one family does not multiply its probability. A small set of shared inputs in `fixtures.json` tests the same decisions on all three platforms.
 
 Desktop reads ShellLoom roles from the actual files in the selected form. Aliases that share a file count once. A walk used as a fallback for a jump cannot qualify for a jump. The physics engine owns wall contacts, landings and timing. Context-specific poses such as an edge peek or a window push require an appropriate surface. A visual push can play with window movement disabled. The social coordinator reserves eligible neighbors and releases a group when one participant is grabbed, pinned, recalled or otherwise unavailable.
@@ -55,8 +57,10 @@ npm run build:runtime --prefix desktop_electron
 node desktop_electron/tests/test_runtime_bindings.js
 node desktop_electron/tests/test_physical_behavior.js
 (cd desktop_electron && node_modules/.bin/electron tests/workspace_smoke.js --body-only)
-(cd v2/apps/android && gradle :app:testDebugUnitTest :app:assembleDebug)
-swiftc ios/GhostShell/PhysicalBehavior.swift ios/Tools/TestPhysicalBehavior.swift -o /tmp/ghost-behavior-test
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+# On macOS
+cargo rustc --locked --manifest-path v2/Cargo.toml -p ghostnshell-ffi --lib --crate-type staticlib
+swiftc -swift-version 5 -import-objc-header ios/GhostShellRuntime.h ios/GhostShell/PhysicalBehavior.swift ios/Tools/TestPhysicalBehavior.swift v2/target/debug/libghostnshell_ffi.a -framework Security -liconv -o /tmp/ghost-behavior-test
 /tmp/ghost-behavior-test
 ```
 

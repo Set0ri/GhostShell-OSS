@@ -16139,6 +16139,9 @@ runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0,
   b.physics.endDrag();
 
   // 2. Multi-Shell Sprint Race
+  const timers = [];
+  const realTimer = mgr._trackGroupTimer;
+  mgr._trackGroupTimer = fn => timers.push(fn);
   const raced = mgr.triggerGroupBehavior('group_race', a);
   assert.ok(Array.isArray(raced) && raced.length >= 2);
   assert.strictEqual(mgr.activeInteraction, 'RACE');
@@ -16154,6 +16157,18 @@ runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0,
   const crouchingPeer = leaped.find(comp => comp !== airborneLeaper);
   assert.ok(airborneLeaper, 'Leapfrog must launch the rear companion upward');
   assert.strictEqual(crouchingPeer.physics.state, ShimejiState.SITTING, 'Non-leaping companion must crouch for vault');
+
+  // Finishing an old race must not touch a new relay. A grab and release between
+  // scheduled beats also has to cancel the relay's later hops and celebration.
+  mgr._trackGroupTimer = realTimer;
+  assert.strictEqual(timers.length, 4);
+  timers.shift()();
+  assert.strictEqual(crouchingPeer.physics.state, ShimejiState.SITTING);
+  airborneLeaper.physics.startDrag(260, 310);
+  airborneLeaper.physics.endDrag();
+  const before = leaped.map(m => [m.physics.state,m.physics.vx,m.physics.vy,m.physics.currentActionName]);
+  timers.forEach(fn => fn());
+  assert.deepStrictEqual(leaped.map(m => [m.physics.state,m.physics.vx,m.physics.vy,m.physics.currentActionName]), before);
 
   // 4. Context menu (strict 17 default + GROUP PLAY opt-in) & slash commands
   const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu.js');

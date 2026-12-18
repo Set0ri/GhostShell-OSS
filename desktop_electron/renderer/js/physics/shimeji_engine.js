@@ -2477,6 +2477,8 @@ class ShimejiPhysicsEngine {
   }
 
   triggerAction(action, options = {}) {
+    // A manual action (including a brief grab between beats) ends this participant's turn.
+    this.groupPlay = options?.groupPlay ?? null;
     if (!options?.autonomous && !this._choosingBehavior) this.interruptPlan?.('manual action');
     this.currentActionAutonomous = options?.autonomous === true || this._choosingBehavior === true;
     this.neighborArc = null;

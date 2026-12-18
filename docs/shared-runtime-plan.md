@@ -6,13 +6,27 @@ The shipping apps use the [Rust session and dispatcher](../v2/crates/ghostnshell
 
 | Client | Rust entry point | Client responsibilities |
 | --- | --- | --- |
-| Windows and macOS | [Node-API session](../v2/crates/ghostnshell-ffi/src/napi_bindings.rs) in Electron main and the [motion module](../v2/crates/ghostnshell-core/src/motion.rs) compiled to WebAssembly | Pack and window observations, animation events, multi-shell choreography, cancellable HTTP, permission checks and OS effects |
+| Windows and macOS | [Node-API session](../v2/crates/ghostnshell-ffi/src/napi_bindings.rs) in Electron main and the [motion module](../v2/crates/ghostnshell-core/src/motion.rs) compiled to WebAssembly | Pack and window observations, animation playback, scene timers, cancellable HTTP, permission checks and OS effects |
 | Android | [JNI](../v2/crates/ghostnshell-ffi/src/jni_bindings.rs) with the Rust world and snapshot buffer | Compose, the overlay clock, device surfaces, permissions and credential vault |
 | iOS | [C session](../v2/crates/ghostnshell-ffi/src/session.rs) and [stage motion](../v2/crates/ghostnshell-ffi/src/c_abi.rs) in the app's static library | SwiftUI, Apple model execution, ActivityKit and platform storage for intents |
 
 ### Motion
 
-The [body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs) scores installed sequences and returns a time-bounded choice with cooldown memory. Motion follows the client's available surfaces. Android advances its native world. iOS samples a Rust travel path. Desktop calls the same Rust source compiled for the sandbox. Its import-free module operates on numbers and a six-value result buffer. It has no files, credentials, network or IPC. Copy results before dispatching events because another call can overwrite the buffer. The renderer still owns the animation state machine and the timing of coordinated scenes.
+The [body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs) scores installed sequences and returns a time-bounded choice with cooldown memory. Motion follows the client's available surfaces. Android advances its native world. iOS samples a Rust travel path. Desktop calls the same Rust source compiled for the sandbox. The import-free module uses a six-number buffer for motion and a bounded message buffer for group decisions. It has no files, credentials, network or IPC. Copy results before dispatching events because another call can overwrite the buffer. The renderer starts clips, schedules the returned beats and cancels them when input or surface ownership changes.
+
+### Group behavior
+
+[Group planning](../v2/crates/ghostnshell-core/src/group.rs) reads the [scene catalog](../shared/behavior/groups.json). The native session exposes `runtime.group`. Desktop also compiles this planner into the local WebAssembly module so that steering and animation never wait on IPC. Every returned actor index addresses the observation that produced it. The client rechecks ownership before applying delayed results.
+
+| Path | Decisions in Rust | Work on the device |
+| --- | --- | --- |
+| Nearby shells | Eligibility, nearest partner, response, facing, cooldowns and scene selection | Report installed roles, positions, current surface, drag, focus and privacy state |
+| Desktop pairs and trios | Pair actions, counters, cast, story order, role cues, beats, encounter prediction and jump arcs | Measure clips, draw props and speech, apply cues and cancel timers on interruption |
+| Desktop games | Participants, stack tiers, race speeds and winner, relay order, timing and direction | Attach sprites to carriers, start actions and schedule callbacks |
+| Android games | The [native simulation](../v2/crates/ghostnshell-ffi/src/engine/group_motion.rs) owns the world, including courses, stack links, relay motion and interruptions. It shares the group size, heading, stack duration and beat with desktop. | Feed touch events and display snapshots |
+| iOS stage | Body choice, travel and greeting decisions | SwiftUI tracks the in-app stage and plays the clips it has. Desktop-only scenes are not exposed on iOS. |
+
+The compatibility harness in `v2/apps/desktop` and the visual test rig in `v2/apps/shell_ui_rig` are development tools. The Android 1.0 project was retired at the root. Both root Gradle launchers forward to `v2/apps/android`. Historical [desktop test references](../desktop_electron/tests/fixtures/android-v1/README.md) are excluded from packages. The old Android application ID was `com.ghostshell.app`. The shipping app retains `com.ghostnshell`. The change does not transfer private data between those two IDs.
 
 ### Provider decisions
 
@@ -24,7 +38,7 @@ The [body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs) score
 
 ### Building
 
-Run `rustup target add wasm32-unknown-unknown` once before desktop source builds. `npm start` and `npm test` in `desktop_electron` rebuild the native module and the sandboxed math from this checkout. Portable packages include both outputs. The stdio bridge supports the compatibility harness and manual diagnostics. Android packages contain JNI for both supported ABIs. Its Kotlin reference engine is a [test fixture](../v2/apps/android/app/src/test/java/com/ghostnshell/ReferenceEngine.kt).
+Run `rustup target add wasm32-unknown-unknown` once before desktop source builds. `npm start` and `npm test` in `desktop_electron` rebuild the native module and the sandboxed math from this checkout. Portable packages include both outputs. The stdio bridge supports the compatibility harness and manual diagnostics. Android packages contain JNI for both supported ABIs. Only JVM tests install the [Kotlin reference transport](../v2/apps/android/app/src/test/java/com/ghostnshell/ReferenceEngine.kt) for deterministic screenshots and assertions on the historical simulator. Production has one JNI transport and no managed session map or fallback. Verify native behavior with the [JNI tests](../v2/apps/android/app/src/test/java/com/ghostnshell/BodyPolicyTest.kt).
 
 The sections below retain the original migration baseline, proposed protocol extensions and release checks. They describe the reference measurements and longer-term targets. Published downloads are unchanged by this branch.
 
