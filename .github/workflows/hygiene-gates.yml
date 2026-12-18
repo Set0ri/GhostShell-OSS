@@ -49,6 +49,17 @@ jobs:
           test "$(git rev-parse --is-shallow-repository)" = false
           test "$(git rev-parse HEAD)" = "$head"
 
+      - name: Consolidate overlapping fetch packs before measuring the repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          before=$(git rev-list --objects --all | cut -d' ' -f1 | sort | sha256sum)
+          git count-objects -vH
+          git -c pack.threads=2 -c pack.windowMemory=128m repack -ad
+          git count-objects -vH
+          git fsck --connectivity-only
+          test "$(git rev-list --objects --all | cut -d' ' -f1 | sort | sha256sum)" = "$before"
+
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
