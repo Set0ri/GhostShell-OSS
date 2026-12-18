@@ -211,9 +211,7 @@ function renderPackInfo(info, pack, shell, island, edition, local, review, evolv
     pack.archetype || shell.archetype, ...(pack.tags || [])].filter(Boolean).map(tag =>
       /^[a-z0-9_]+$/i.test(tag) ? panoramaActionLabel(tag.toLowerCase()) : tag);
   // Use the printed name. The installed family may have a different alias.
-  const title = typeof ShellLibrary === 'undefined'
-    ? shell.shortName || pack.name.split(' · ')[0]
-    : ShellLibrary.shortTitle({name:pack.name});
+  const title = ShellPrintView.cardName(pack.name);
   const date = credits.generated_on || (pack.date !== '2026-01-01' && pack.date);
   const calendar = /^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(date + 'T00:00:00Z');
   const shortDate = calendar && Number.isFinite(calendar.getTime())
@@ -279,9 +277,8 @@ function renderPackInfo(info, pack, shell, island, edition, local, review, evolv
     </span>`;
   };
   const start = evolving || !pages[0].rows.length ? 2 : 0;
-  info.parentElement.querySelector('.pack-identity').innerHTML = `
-    <h2 id="packName" data-length="${title.length > 11 ? 'long' : title.length > 7 ? 'medium' : 'short'}"
-        title="${escape(pack.name)}">${escape(title)}</h2>`;
+  info.parentElement.querySelector('.pack-index').insertAdjacentHTML('afterbegin',
+    `<h2 id="packName" title="${escape(pack.name)}">${escape(title)}</h2>`);
   info.innerHTML = `
     <details class="pack-more">
       <summary aria-label="${escape(caption ? caption + ' · ' : '')}Credits and specifications">
@@ -365,6 +362,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   const info = find('.pack-info');
   const meta = find('.pack-meta');
   const identity = find('.pack-identity');
+  identity.replaceChildren();
   const growth = local && globalThis.Growth?.get(shell);
   const catalog = !growth && hasEvolutionPrint(shell.id);
   meta.classList.toggle('is-growing', !!growth);
@@ -376,8 +374,9 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   meta.style.setProperty('--scene', print.style.getPropertyValue('--scene'));
   stage.style.setProperty('--horizon', edition?.floor || island.stageFloor);
   stage.innerHTML = `
-    <span class="pack-index">#${number}</span>
-    <span class="pack-review" role="img" aria-label="Review stage · ${escapeHtml(review)}" title="${escapeHtml(review)}">${icon(stamp,18)}</span>`;
+    <header class="pack-index"><span>#${number}</span></header>
+    ${!growth && !catalog && review !== 'Unspecified' ? `<span class="pack-review" role="img"
+      aria-label="Review stage · ${escapeHtml(review)}" title="${escapeHtml(review)}">${icon(stamp,18)}</span>` : ''}`;
   stage.append(print.querySelector('.dex-card-sprite-box').cloneNode(true));
   preparePortrait(dex, stage, pack, true);
   // Keep the full pack counts, but never preview a later age's idle, hatch
@@ -397,8 +396,6 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
     const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
     const baby = firstFormPortrait(dex, shell.id);
     identity.insertAdjacentHTML('beforeend', `
-      <span class="pack-evolving">Evolving</span>
-      <span class="pack-subtitle">${escapeHtml(edition.title)}</span>
       <ol class="pack-levels" aria-label="Evolution milestones">
         <li><span><img alt="" src="${dex.assetRoot || 'assets'}/shelldex/hatch/${egg.art}.png"></span>Egg</li>
         ${ShellGrowth.stages.map(({level}, i) => `<li>
@@ -406,9 +403,8 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
       </ol>`);
   }
   if (growth) {
-    identity.insertAdjacentHTML('beforeend', Growth.lineage(shell));
+    identity.insertAdjacentHTML('beforeend', Growth.lineage(shell, find('.pack-index h2').textContent));
     Growth.paintLineage(identity, shell, dex.app);
-    stage.querySelector('.pack-review').remove();
   }
   function updateForm() {
     const rest = dex._resolveRestSprite(shell);
@@ -662,12 +658,10 @@ function bindPackActions(root, stage, pack, local, portrait) {
   const box = stage.querySelector('.dex-card-sprite-box');
   root.hidden = actions.length < 2;
   root.innerHTML = `
-    <button data-prev-action title="Previous action" aria-label="Previous action">${icon('chevronLeft',18)}</button>
     <button type="button" data-choose-action aria-expanded="false" aria-haspopup="listbox" title="Choose action">
       <span class="pack-action-name" aria-live="polite"></span>${icon('chevronDown',14)}
     </button>
-    <div class="pack-action-menu" hidden></div>
-    <button data-next-action title="Next action" aria-label="Next action">${icon('chevronRight',18)}</button>`;
+    <div class="pack-action-menu" hidden></div>`;
   const name = find('.pack-action-name');
   let index = 0, actor, visible;
   const film = local && clips.has(performance?.signature) && performance.opening;
@@ -741,8 +735,6 @@ function bindPackActions(root, stage, pack, local, portrait) {
       name.title = label + ' unavailable. Step away and back to retry.';
     }
   }
-  find('[data-prev-action]').onclick = () => show(index - 1);
-  find('[data-next-action]').onclick = () => show(index + 1);
   root.onkeydown = event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {

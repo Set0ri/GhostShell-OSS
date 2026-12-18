@@ -78,7 +78,6 @@ struct CardBackSettings: View {
 }
 
 struct CardBack: View {
-    @ObservedObject private var growth = MobileGrowth.shared
     @AppStorage("cardBack") private var design: CardBackDesign = .eclipse
     @AppStorage("catchLight") private var catchLight = true
     @Environment(\.scenePhase) private var scenePhase
@@ -97,7 +96,7 @@ struct CardBack: View {
         GeometryReader { proxy in
             let unit = proxy.size.width / 360
             let info = shell.printInfo
-            let rank = (growth.visible(shell.id)?.age.rarity ?? info.rarity).lowercased()
+            let rank = info.rarity.lowercased()
             let finish = Self.finishes.contains(rank) ? rank : "classic"
             let metal = design.metal(finish)
             ZStack(alignment: .topLeading) {

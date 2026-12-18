@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.rounded.Info
 import com.ghostnshell.overlay.shellLedge
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.platform.LocalConfiguration
 import com.ghostnshell.mobile.CircleAction
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Add
@@ -110,7 +109,6 @@ fun WardrobeStoreScreen(
 ) {
     val context = LocalContext.current
     val theme = LocalGhostTheme.current
-    val narrow = LocalConfiguration.current.screenWidthDp < 380
     val scope = rememberCoroutineScope()
     val spriteLoader = remember(context) { SpriteAssetRenderer(context.applicationContext) }
 
@@ -354,6 +352,7 @@ fun WardrobeStoreScreen(
         ExpandedDeck(shelf, sid, display.cleanTitle, theme.chrome,
             onSelect = { expandedDossierShellId = it; previewId = it },
             onClose = { expandedDossierShellId = null }, print = print,
+            headerAction = { CircleAction(Icons.Rounded.Info, "About", theme.chrome.secondary, theme.chrome.pill) { more = true } },
             hatchDeploy = if (swarm || deployed || busy) null else launch) {
             if (banner.isNotEmpty()) Text(banner, color = if (bannerIsError) GhostGlassPalette.AccentRose
                 else theme.accentSecondary, fontSize = 13.sp)
@@ -361,21 +360,20 @@ fun WardrobeStoreScreen(
                 horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (swarm) {
                     val member = sid in crew
-                    DeckAction(if (member) "Remove" else if (narrow) "Add" else "Add to swarm",
+                    DeckAction(if (member) "Remove" else "Add",
                         if (member) Icons.Rounded.Remove else Icons.Rounded.Add,
                         theme.chrome, Modifier.weight(1f), primary = true) { toggleMember(sid) }
                 } else {
                     val recall = deployed && MobileLineup.matches(activeCompanions, listOf(sid))
                     DeployAction(theme.chrome, recall, Modifier.weight(1f), accent = theme.accentPrimary,
-                        busy = busy, compact = narrow, onClick = launch)
+                        busy = busy, compact = true, onClick = launch)
                 }
-                DeckAction("Customize", Icons.Rounded.Tune, theme.chrome, Modifier.weight(1f)) {
+                CircleAction(Icons.Rounded.Tune, "Customize", theme.chrome.ink, theme.chrome.pill) {
                     expandedDossierShellId = null
                     targetShellId = sid
                     wardrobeMode = "store"
                     scope.launch { storeState.scrollToItem(0) }
                 }
-                CircleAction(Icons.Rounded.Info, "About", theme.chrome.secondary, theme.chrome.pill) { more = true }
             }
             if (more) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { more = false },
                 containerColor = theme.chrome.elevated, contentColor = theme.chrome.ink,

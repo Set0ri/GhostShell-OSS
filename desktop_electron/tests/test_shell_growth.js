@@ -130,6 +130,8 @@ async function run() {
   assert.equal(Growth.lineage(pet).match(/data-age-state/g).length, 5);
   assert.match(Growth.lineage(pet), /--reached:60%[\s\S]*nightbud\.png[\s\S]*data-age="baby"/);
   assert.match(Growth.lineage(pet), /Next evolution at Lv 14/);
+  assert.match(Growth.lineage(pet), /<li class="growth-origin"><img [^>]*alt="Egg"[^>]*><\/li>/);
+  assert.match(Growth.lineage(pet), /data-replay-age="0"/);
   assert.equal(Growth.lineage(pet).match(/data-replay-age=/g).length, 3);
   assert.doesNotMatch(Growth.lineage(pet), /data-replay-age="[34]"|Adolescent|Adult/);
   assert.match(Growth.face(pet), /Lv 9.*XP.*growth-track/);

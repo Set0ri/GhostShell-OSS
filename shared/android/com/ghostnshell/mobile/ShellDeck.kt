@@ -229,6 +229,7 @@ internal fun ExpandedDeck(
     shelf: StyleShelf, selected: String, title: String, chrome: FloatingChrome,
     onSelect: (String) -> Unit, onClose: () -> Unit, print: PrintContent,
     hatchDeploy: (() -> Unit)? = null,
+    headerAction: @Composable () -> Unit = {},
     actions: @Composable ColumnScope.() -> Unit,
 ) {
     val ids = shelf.ids
@@ -259,7 +260,6 @@ internal fun ExpandedDeck(
             bars.isAppearanceLightNavigationBars = chrome.light
         }
         val pager = rememberPagerState(initialPage = ids.indexOf(selected).coerceAtLeast(0)) { ids.size }
-        val scope = rememberCoroutineScope()
         var face by rememberSaveable { mutableStateOf(CardFace.Front) }
         val backSettings = rememberBackSettings()
         var choosingBack by remember(face) { mutableStateOf(false) }
@@ -292,6 +292,7 @@ internal fun ExpandedDeck(
                         maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, color = chrome.ink)
                     if (family != null) StylePicker(slot, shelf.choose, chrome, Modifier.widthIn(max = 128.dp))
                 }
+                headerAction()
                 if (sensor != null) {
                     CircleAction(Icons.Rounded.ScreenRotation, if (enabled) "Disable motion tilt" else "Enable motion tilt",
                         if (enabled) chrome.selectedText else chrome.secondary,
@@ -303,13 +304,12 @@ internal fun ExpandedDeck(
                 PrintPager(pager, ids, true, Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp),
                     face, tilt, { face = face.next() }, print)
             }
-            Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val page = pager.currentPage
-                if (page > 0) CircleAction(Icons.Rounded.ChevronLeft, "Previous card", chrome.ink, Color.Transparent) {
-                    scope.launch { pager.animateScrollToPage(page - 1) }
-                } else Spacer(Modifier.size(48.dp))
-                Row(Modifier.clip(CircleShape).background(chrome.pill).padding(3.dp)) {
+            // Swipe the pager for adjacent cards, leaving one full-size touch target per control.
+            Row(Modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 10.dp)
+                .shadow(7.dp, CircleShape, ambientColor = Color(0x64101A2C), spotColor = Color(0x70101A2C))
+                .background(chrome.elevated).padding(5.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.clip(CircleShape).background(chrome.pill)) {
                     CardFace.entries.forEach { option ->
                         val symbol = when (option) {
                             CardFace.Front -> Icons.Rounded.Photo
@@ -317,7 +317,7 @@ internal fun ExpandedDeck(
                             CardFace.Back -> Icons.Rounded.Style
                         }
                         val editBack = option == CardFace.Back && face == option
-                        Box(Modifier.size(44.dp, 38.dp).clip(CircleShape)
+                        Box(Modifier.size(48.dp).clip(CircleShape)
                             .background(if (face == option) chrome.selection else Color.Transparent)
                             .selectable(face == option, role = Role.Tab) {
                                 if (editBack) choosingBack = true else face = option
@@ -329,14 +329,9 @@ internal fun ExpandedDeck(
                         }
                     }
                 }
-                if (page < ids.lastIndex) CircleAction(Icons.Rounded.ChevronRight, "Next card", chrome.ink, Color.Transparent) {
-                    scope.launch { pager.animateScrollToPage(page + 1) }
-                } else Spacer(Modifier.size(48.dp))
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp), content = actions)
             }
-            Column(Modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 14.dp)
-                .shadow(7.dp, RoundedCornerShape(32.dp), ambientColor = Color(0x64101A2C),
-                    spotColor = Color(0x70101A2C)).background(chrome.elevated).padding(6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp), content = actions)
         }
     }
 }

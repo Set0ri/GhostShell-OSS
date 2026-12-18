@@ -104,6 +104,19 @@ private fun AwardPill(event: GrowthEvent, modifier: Modifier) {
 }
 
 @Composable
+private fun LevelTitle(title: String, level: Int, u: Dp, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    Row(modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(u * 1.7f)) {
+        Text(title, Modifier.alignByBaseline(), color = Color.White, fontFamily = FontFamily.Serif,
+            fontSize = with(density) { (u * 7.9f).toSp() }, maxLines = 1)
+        Box(Modifier.align(Alignment.CenterVertically).offset(y = u * .45f)
+            .size(u * .86f).background(Color.White.copy(.55f), CircleShape))
+        Text("Lvl $level", Modifier.alignByBaseline(), color = Color(0xfff2eefa),
+            fontSize = with(density) { (u * 3.95f).toSp() }, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+@Composable
 private fun EvolutionMeter(p: Progress, title: String, u: Dp, fill: Animatable<Float, AnimationVector1D>,
                            motion: Boolean, evolve: () -> Unit) {
     val form = p.next?.form ?: return
@@ -117,11 +130,9 @@ private fun EvolutionMeter(p: Progress, title: String, u: Dp, fill: Animatable<F
     }
     val clock = if (motion) rememberInfiniteTransition(label = "Evolution").animateFloat(
         0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "Stage and light") else null
-    val density = LocalDensity.current
     val diameter = (u * 10.4f).coerceIn(30.dp, 40.dp)
     Row(Modifier.fillMaxWidth(.83f), verticalAlignment = Alignment.CenterVertically) {
-        Text("Lv ${p.level}", color = Color(0xffdfebff), fontSize = with(density) { (u * 3.9f).toSp() },
-            fontWeight = FontWeight.SemiBold)
+        LevelTitle(title, p.level, u)
         Box(Modifier.weight(1f).padding(start = u * 3), contentAlignment = Alignment.CenterEnd) {
             Canvas(Modifier.fillMaxWidth().padding(end = 45.dp).height(u * 1.25f)) {
                 val phase = clock?.value ?: 0f
@@ -182,19 +193,16 @@ internal fun GrowthPanel(slug: String, title: String, p: Progress, u: Dp, glow: 
         }
         fill.animateTo(p.fraction, tween(540))
     }
-    Column(Modifier.fillMaxWidth().height(u * 64).padding(horizontal = u*2.5f), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(Modifier.fillMaxWidth().height(u * 46).padding(horizontal = u*2.5f), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceEvenly) {
-        Text(p.age.rarity.uppercase(), color = glow, fontSize = size(3f), letterSpacing = size(.65f), fontWeight = FontWeight.Bold)
-        Text(title, color = Color.White, fontFamily = FontFamily.Serif, fontSize = size(9.2f), lineHeight = size(10f))
         if (p.ready) {
             EvolutionMeter(p, title, u, fill, motion) {
                 store.evolve(slug)?.let { reveal(it.index) }
             }
         } else Column(Modifier.fillMaxWidth(.83f), verticalArrangement = Arrangement.spacedBy(u*2.1f)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("Lv ${p.level}", color = Color.White, fontSize = size(3.9f), fontWeight = FontWeight.SemiBold)
-                Text(p.amount, color = lerp(Color.White.copy(.83f),glow,flash.value),
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                LevelTitle(title, p.level, u, Modifier.alignByBaseline())
+                Text(p.amount, Modifier.alignByBaseline(), color = lerp(Color.White.copy(.83f),glow,flash.value),
                     fontWeight = FontWeight.Medium, fontSize = size(3.45f),
                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
             }
@@ -222,11 +230,8 @@ internal fun GrowthPanel(slug: String, title: String, p: Progress, u: Dp, glow: 
             val slot = Modifier.height(u * 15)
             Box(Modifier.align(Alignment.Center).fillMaxWidth(1f - pitch).height(1.dp).background(glow.copy(.28f)))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(slot.weight(1f).clickable(role = Role.Button) {
-                    store.hatch(slug)
-                    reveal(0)
-                }, contentAlignment = Alignment.Center) {
-                    HatchIcon(slug, if (p.hatched) "Replay hatch" else "Hatch $title",
+                Box(slot.weight(1f), contentAlignment = Alignment.Center) {
+                    HatchIcon(slug, "Egg",
                         Modifier.size(diameter).background(Color(0xff131923), CircleShape)
                             .background(glow.copy(.15f), CircleShape).padding(u * 1.35f))
                 }
@@ -257,9 +262,6 @@ internal fun GrowthPanel(slug: String, title: String, p: Progress, u: Dp, glow: 
                             else Icon(Icons.Rounded.AutoAwesome,null,Modifier.size(u*4.2f),
                                 tint = glow.copy(if (next) .98f else .5f))
                         }
-                        if (reached && i > 0) Icon(Icons.Rounded.PlayArrow,null,
-                            Modifier.align(Alignment.BottomEnd).padding(end = u * .25f, bottom = u * .5f).size(u*4.6f)
-                                .background(Color(0xff121722),CircleShape).padding(u*.65f), tint = glow)
                         if (next) Text("Lv ${age.level}", Modifier.align(Alignment.BottomCenter).offset(y = u*3.1f)
                             .background(Color(0xff101521),CircleShape).padding(horizontal = u*1.3f),
                             color = glow, fontWeight = FontWeight.SemiBold, fontSize = size(3f), lineHeight = size(4f))

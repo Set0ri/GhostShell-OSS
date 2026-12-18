@@ -1142,6 +1142,8 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
     !view('.pack-more').open, 'Panorama opens with the summary collapsed');
   const playingIdle = () => view('.pack-stage .is-playing .dex-actor img')?.src.endsWith('/idle.gif');
   await settle(playingIdle);
+  check(view('.pack-index #packName') && !view('[data-next-action],[data-prev-action]'),
+    'details pair the name and number with a single action picker');
   const panorama = view('.pack-meta');
   // Measure the tray in the card plane, after the perspective turn finishes.
   await Promise.all(panorama.getAnimations().map(animation => animation.finished));
@@ -1195,15 +1197,15 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   view('.pack-more summary').click();
   check(view('.pack-facts:not([hidden])').ariaLabel === 'Edition', 'reopening facts keeps the selected tab');
   view('.pack-more summary').click();
-  view('[data-next-action]').click();
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   await settle(() => view('.pack-stage .is-playing'));
-  view('[data-next-action]').click();
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   await settle(() => view('.pack-stage .is-playing'));
   check(view('.pack-action-name').textContent === 'Walk' && detail.dataset.side === '1',
     'choosing a clip leaves the player and metadata on the same face');
-  view('[data-next-action]').click();
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   await settle(playingIdle);
-  check(view('.pack-action-name').textContent === 'Idle', 'stepper wraps to animated Idle');
+  check(view('.pack-action-name').textContent === 'Idle', 'keyboard navigation wraps to animated Idle');
   const choose = view('[data-choose-action]');
   choose.click();
   const query = view('.pack-action-menu input');
@@ -1218,10 +1220,10 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   choose.click();
   press('Escape');
   check(detail.open && choose.ariaExpanded === 'false' && detail.dataset.side === '1', 'Escape closes only the action menu');
-  view('[data-next-action]').click();
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   await settle(playingIdle);
 
-  view('[data-next-action]').click();
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   view('#packName').click();
   check(detail.dataset.side === '2' && !view('.pack-back').inert && view('.pack-back').dataset.plate &&
     !view('.dex-actor'), 'the engraved back stops playback');
@@ -1229,7 +1231,7 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   check(detail.dataset.side === '0' && !view('.pack-face').inert && hub.currentShellId === original,
     'rapid turns return to the print without deploying');
   sides[1].click();
-  view('[data-next-action]').click();
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   await settle(() => view('.pack-stage .is-playing'));
   sides[0].click();
   check(!view('.dex-actor') && view('.pack-meta').inert, 'jumping to the front also stops playback');
@@ -1281,23 +1283,28 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(details.querySelector('[data-stat="layers"]').textContent.includes('5'), 'Details includes the five forms');
     await Promise.all(details.getAnimations().map(animation => animation.finished));
     const stops = [...lineage().querySelectorAll('ol > li')];
-    check(stops.length === 6 && stops[0].querySelector('.growth-replay img') &&
-      stops[1].querySelector('[data-age="baby"]') && !details.querySelector('.pack-stage .growth-replay'),
-      'hatch replay precedes the five forms in the lineage');
+    check(stops.length === 6 && stops[0].querySelector('img[alt=Egg]') && !stops[0].querySelector('button') &&
+      stops[1].querySelector('[data-age="baby"]') && stops[1].querySelector('[data-replay-age="0"]'),
+      'the static egg precedes the first replayable form');
     const [egg, baby, next] = stops.map(el => el.getBoundingClientRect());
     check(egg.right < baby.left && baby.right < next.left &&
       Math.abs(egg.top + egg.height / 2 - baby.top - baby.height / 2) < 2, 'egg and portraits share a row');
     const [level, xp, track] = [...lineage().querySelector('.growth-amount').children].map(el => el.getBoundingClientRect());
+    const cardName = details.querySelector('.pack-index h2');
+    const meterTitle = () => lineage().querySelector('.growth-card-title')?.textContent;
+    check(!cardName.getClientRects().length && details.querySelector('.pack-index > span').getClientRects().length &&
+      meterTitle() === cardName.textContent + ' Lvl 1' && details.querySelector('.pack-actions').getBoundingClientRect().bottom < level.top,
+      'evolution details pairs the name and level below the action picker and keeps the number in the corner');
     check(level.right < xp.left && level.bottom <= track.top + 1 && xp.bottom <= track.top + 1 &&
       Math.abs(level.left - track.left) < 2 && Math.abs(xp.right - track.right) < 2,
       'level and XP sit above opposite ends of the same bar');
-    details.querySelector('[data-next-action]').click();
+    details.querySelector('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
     await settle(() => activeClip()?.startsWith('baby--') && !activeClip().includes('idle'));
     const action = details.querySelector('.pack-action-name').textContent;
     const summary = details.querySelector('summary');
     summary.click();
-    check(!lineage().querySelector('ol').getClientRects().length && details.querySelector('.pack-pages').offsetWidth,
-      'expanded metadata replaces the lineage');
+    check(!lineage().querySelector('ol').getClientRects().length && details.querySelector('.pack-pages').offsetWidth &&
+      cardName.getClientRects().length, 'expanded metadata replaces the lineage and restores the name in the header');
     const editionFacts = details.querySelector('.pack-facts:not([hidden])');
     check(editionFacts.querySelector('[aria-label="Story"]') && editionFacts.querySelector('[aria-label="Nature"]'),
       'an evolving shell opens on its own story and traits');
@@ -1320,6 +1327,9 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     await Promise.all(details.getAnimations().map(animation => animation.finished));
     const trackReady = lineage().querySelector('.growth-track.is-ready').getBoundingClientRect();
     const glow = evolve.getBoundingClientRect();
+    check(meterTitle() === cardName.textContent + ' Lvl 4' && trackReady.width > 0 &&
+      lineage().querySelector('.growth-card-title').getBoundingClientRect().right < trackReady.left,
+      'the full meter keeps the name before the level and leaves room for the track');
     check(evolve.getAttribute('aria-label') === 'Evolve ' + ShellGrowth.names.get(id) && evolve.querySelector('img.evolution-emblem') &&
       !lineage().textContent.match(/ready|evolve/i) && glow.height >= 40 && glow.bottom < summary.getBoundingClientRect().top,
       'only the accessible evolution icon is visible on the full meter');
@@ -1333,7 +1343,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(Math.abs(trackReady.right - glow.left) < 6 &&
       Math.abs(trackReady.top + trackReady.height / 2 - (glow.top + glow.height / 2)) < 2,
       'the meter leads directly into the evolution icon');
-    details.querySelector('[data-next-action]').click();
+    details.querySelector('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
     check(accept?.dataset.evolve === id && locked().length === 4 && !document.querySelector('.growth-reveal'),
       'reaching a milestone waits for the player');
     evolve.click();
@@ -1349,7 +1359,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
       'skipping preserves the open card and reveals exactly one new form');
     await settle(() => activeClip() && !activeClip().includes('baby--'));
     check(details.querySelector('.pack-action-name').textContent === action &&
-      lineage().dataset.rarity === 'Rare' && lineage().querySelector('strong').textContent === 'Lv 4' && !lineage().textContent.includes('Adolescent') &&
+      lineage().dataset.rarity === 'Rare' && meterTitle() === cardName.textContent + ' Lvl 4' && !lineage().textContent.includes('Adolescent') &&
       lineage().querySelectorAll('[data-age-state="future"]').length === 3,
       'a live evolution advances the visible form, rarity and lineage without changing actions');
     const snapshot = () => JSON.stringify([hub.shelldex.state, Growth.get(hub.companions.find(s => s.id === id))]);
@@ -1360,10 +1370,10 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(repeat?.querySelector('.growth-result .evolution-emblem')?.src === mark.src &&
       repeat.querySelector('.growth-charge').textContent.includes('Level 4'), 'unlocked portrait replays its evolution');
     repeat.querySelector('.growth-skip').click();
-    lineage().querySelector('.growth-replay').click();
+    lineage().querySelector('[data-replay-age="0"]').click();
     const hatch = document.querySelector('#shelldexRevealOverlay[open]');
     check(hatch?.querySelector('.hatch-idle').src.includes('baby--') &&
-      hatch.querySelector('.hatch-place .evolution-emblem')?.src.endsWith('/icons/baby.svg'), 'the egg replays the first hatch');
+      hatch.querySelector('.hatch-place .evolution-emblem')?.src.endsWith('/icons/baby.svg'), 'the first form replays the hatch');
     hatch.querySelector('#btnRevealSkip').click();
     hatch.querySelector('#btnRevealContinue').click();
     check(!hatch.isConnected && dialog.dataset.side === '1' && snapshot() === beforeReplay,

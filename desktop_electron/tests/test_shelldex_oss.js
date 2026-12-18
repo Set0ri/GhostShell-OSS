@@ -348,10 +348,14 @@ async function main() {
     });
     assert.strictEqual(await panoramaClip(), 'idle.gif', 'Panorama plays Idle as soon as the details face opens');
     await snap('01a_shelldex_panorama.png');
-    await clickAt('#dexDetails [data-next-action]');
+    await clickAt('#dexDetails [data-choose-action]');
+    await delay(200);
+    await clickAt('#dexDetails [role=option]:nth-child(2)');
     const action = await panoramaClip();
     assert.ok(action && action !== 'idle.gif', 'Installed actions preview in Panorama without a catalog connection');
-    await clickAt('#dexDetails [data-prev-action]');
+    await clickAt('#dexDetails [data-choose-action]');
+    await delay(200);
+    await clickAt('#dexDetails [role=option][data-action=idle]');
     assert.strictEqual(await panoramaClip(), 'idle.gif', 'Returning to Idle resumes the clip');
     await clickAt('#dexDetails .pack-more summary');
     await delay(300);

@@ -51,23 +51,11 @@ struct Panorama: View {
         _tab = State(initialValue: shell.printInfo.evolutionLevels != nil || data.pages[0].isEmpty ? 2 : 0)
     }
 
-    private func actionButton(_ delta: Int, _ u: CGFloat) -> some View {
-        Button {
-            index = (index + delta + actions.count) % actions.count
-            growth.earn(shell.id, "play")
-        } label: {
-            Image(systemName: delta < 0 ? "chevron.left" : "chevron.right")
-                .font(.system(size: u * 3.6, weight: .medium))
-                .frame(width: u * 11, height: u * 11).contentShape(Rectangle())
-        }
-        .accessibilityLabel(delta < 0 ? "Previous action" : "Next action")
-    }
-
     private func scene(_ u: CGFloat) -> some View {
         let floor = CGFloat(shell.printInfo.floor ?? 54) * 1.5
-        let feet = min(expanded ? 60 : (evolving ? 66 : 77), floor)
-        let actor = u * (expanded ? 37 : (evolving ? 52 : 43))
-        let height = u * (expanded ? 94 : (evolving ? 87 : 110))
+        let feet = min(expanded ? 60 : (evolving ? 68 : 77), floor)
+        let actor = u * (expanded ? 37 : (evolving ? 50 : 43))
+        let height = u * (expanded ? 94 : (evolving ? 89 : 110))
         let action = actions.indices.contains(index) ? actions[index] : "idle"
         return ZStack(alignment: .top) {
             Artwork(shell: shell, type: "art").scaledToFill()
@@ -80,14 +68,21 @@ struct Panorama: View {
                 if actions.isEmpty || (action == "idle" && reduced) { PrintPortrait(shell: shell) }
                 else { ShellActor(shell: shell, action: action).id(action) }
             }.frame(width: actor, height: actor).offset(y: feet * u - actor * 0.92)
-            HStack {
-                Text(String(format: "#%03d", shell.cardNumber))
-                    .font(.system(size: u * 3.2, weight: .medium, design: .monospaced)).tracking(u * 0.28)
+            HStack(spacing: u * 2.6) {
+                if !evolving && !facts.review.isEmpty && facts.review != "Unspecified" {
+                    Image(systemName: facts.review == "Approved" ? "checkmark.circle.fill" : "info.circle.fill")
+                        .font(.system(size: u * 4.4)).foregroundStyle(facts.review == "Approved" ? Color.mint : .white)
+                        .padding(u * 1.4).background(.black.opacity(0.46), in: Circle()).accessibilityLabel(facts.review)
+                }
                 Spacer()
-                Image(systemName: facts.review == "Approved" ? "checkmark.circle.fill" : "info.circle.fill")
-                    .font(.system(size: u * 4.4)).foregroundStyle(facts.review == "Approved" ? Color.mint : .white)
-                    .padding(u * 1.4).background(.black.opacity(0.46), in: Circle()).accessibilityLabel(facts.review).opacity(evolving && !expanded ? 0 : 1).accessibilityHidden(evolving && !expanded)
-            }.padding(u * 5)
+                if !evolving || expanded {
+                    Text(shell.cardName).font(.system(size: u * 6.2, design: .serif))
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
+                Text(String(format: "#%03d", shell.cardNumber))
+                    .font(.system(size: max(9, u * 3.2), weight: .medium, design: .monospaced))
+                    .tracking(u * 0.3).fixedSize()
+            }.shadow(color: .black.opacity(0.65), radius: 2).padding(.horizontal, u * 6.2).padding(.top, u * 4)
         }
         .frame(width: u * 100, height: height, alignment: .top).clipped().contentShape(Rectangle())
         .onTapGesture(perform: turn)
@@ -100,15 +95,27 @@ struct Panorama: View {
         }
         .overlay(alignment: .top) {
             if !expanded && actions.count > 1 {
-                HStack(spacing: u) {
-                    actionButton(-1, u)
-                    Text(action.replacingOccurrences(of: "_", with: " ").capitalized)
-                        .font(.system(size: u * 3.3, weight: .medium)).lineLimit(1)
-                        .frame(width: u * min(46, max(11, CGFloat(action.count) * 2.1)))
-                    actionButton(1, u)
+                Menu {
+                    ForEach(actions.indices, id: \.self) { i in
+                        Button {
+                            index = i
+                            if evolving { growth.earn(shell.id, "play") }
+                        } label: {
+                            let name = actions[i].replacingOccurrences(of: "_", with: " ").capitalized
+                            if index == i { Label(name, systemImage: "checkmark") } else { Text(name) }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(action.replacingOccurrences(of: "_", with: " ").capitalized)
+                            .font(.system(size: u * 3.8, weight: .medium)).lineLimit(1)
+                        Image(systemName: "chevron.down").font(.system(size: u * 3))
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.black.opacity(0.42), in: Capsule()).frame(minHeight: 44)
                 }
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(0.15))).offset(y: u * (evolving ? 3 : 84))
+                .accessibilityLabel("Choose action").accessibilityValue(action)
+                .offset(y: u * (evolving ? 75 : 100))
             }
         }
     }
@@ -244,9 +251,6 @@ struct Panorama: View {
         let height = u * 34.6 / units
         return VStack(spacing: u * 4) {
             HStack(spacing: u) {
-                Text(shell.name).font(.system(size: u * (shell.name.count > 7 ? 6 : 8.7), design: .serif))
-                    .lineLimit(2).minimumScaleFactor(0.6)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, u * 2)
                 HStack(spacing: u * 0.5) {
                     ForEach(0..<3, id: \.self) { i in sectionButton(i, u) }
                 }
@@ -285,11 +289,6 @@ struct Panorama: View {
                         pages(u).padding(.bottom, u * 2.5)
                     } else if let progress = growth.visible(shell.id) {
                         GrowthPanel(shell: shell, p: progress, u: u, glow: glow)
-                    } else {
-                        Text(shell.name).font(.system(size: u * 9.5, design: .serif))
-                            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.62)
-                            .frame(maxWidth: .infinity).contentShape(Rectangle()).onTapGesture(perform: turn)
-                            .padding(.bottom, u * 8)
                     }
                     summary(u)
                 }.padding(.horizontal, u * (evolving ? 3.5 : 6)).padding(.bottom, u * (evolving ? 2.3 : 4))

@@ -1,9 +1,18 @@
 import SwiftUI
 
+extension Shell {
+    var cardName: String {
+        [" · ", " (", " [", " — ", " – "].reduce(name) { value, marker in
+            value.components(separatedBy: marker).first ?? value
+        }
+    }
+}
+
 struct ShellCard: View {
     @ObservedObject private var growth = MobileGrowth.shared
     let shell: Shell
     var large: Bool
+    var expanded = false
     var tilt = CGSize.zero
 
     var body: some View {
@@ -11,7 +20,7 @@ struct ShellCard: View {
             let width = proxy.size.width
             let height = proxy.size.height
             let info = shell.printInfo
-            let rank = growth.visible(shell.id)?.age.rarity ?? info.rarity
+            let rank = expanded ? info.rarity : (growth.visible(shell.id)?.age.rarity ?? info.rarity)
             let floor = height * CGFloat(info.floor ?? 54) / 100
             let actor = width * (large ? 0.195 : 0.32)
             ZStack(alignment: .bottom) {
@@ -24,17 +33,13 @@ struct ShellCard: View {
                 PrintPortrait(shell: shell).frame(width: actor, height: actor)
                     .position(x: width * 0.5 + tilt.width * 6, y: floor - actor * 0.42 + tilt.height * 6)
                 VStack(spacing: width * 0.013) {
-                    if large {
-                        Text(growth.visible(shell.id).map { $0.age.rarity.uppercased() + "  ·  LV " + String($0.level) } ?? info.rarity.uppercased()).tracking(width * 0.005)
-                            .font(.system(size: width * 0.031, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-                    }
-                    Text(shell.name).font(.system(size: width * (large ? 0.1 : 0.085), design: .serif))
+                    Text(rank.uppercased()).tracking(width * 0.005)
+                        .font(.system(size: max(7, width * 0.031), weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.88))
+                    Text(shell.cardName).font(.system(size: width * 0.1, design: .serif))
                         .lineLimit(1).minimumScaleFactor(0.55)
-                    if large && ["Rare", "Epic"].contains(rank) {
-                        Text(info.title).font(.system(size: width * 0.04)).foregroundStyle(.white.opacity(0.8))
-                    }
                 }
-                .foregroundStyle(.white).padding(width * 0.08)
+                .foregroundStyle(.white).padding(.horizontal, width * 0.08).padding(.bottom, width * 0.06)
             }
             .frame(width: width, height: height)
             .overlay(alignment: .topTrailing) {
@@ -42,12 +47,9 @@ struct ShellCard: View {
                     RadialGradient(colors: [.black.opacity(0.62), .black.opacity(0.42), .clear],
                                    center: UnitPoint(x: 0.82, y: 0.13), startRadius: 0, endRadius: width * 0.36)
                         .frame(width: width * 0.46, height: width * 0.46)
-                    HStack(alignment: .firstTextBaseline, spacing: width * 0.004) {
-                        Text("#").font(.system(size: max(8, width * 0.038), design: .serif))
-                        Text(String(format: "%03d", shell.cardNumber))
-                            .font(.system(size: max(10, width * 0.052), weight: .medium, design: .serif))
-                            .monospacedDigit().tracking(width * 0.003)
-                    }
+                    Text(String(format: "#%03d", shell.cardNumber))
+                        .font(.system(size: max(9, width * 0.032), weight: .medium, design: .monospaced))
+                        .tracking(width * 0.003)
                     .foregroundStyle(Color(red: 1, green: 0.985, blue: 0.95))
                     .shadow(color: .black.opacity(0.8), radius: 2, y: 1)
                     .padding(.trailing, width * 0.062).padding(.top, width * 0.055)
@@ -211,7 +213,7 @@ struct CardViewer: View {
     @ViewBuilder private var surface: some View {
         switch shown {
         case .front:
-            ShellCard(shell: shell, large: true, tilt: tilt)
+            ShellCard(shell: shell, large: true, expanded: true, tilt: tilt)
                 .contentShape(Rectangle()).onTapGesture { face = face.next }
                 .accessibilityElement(children: .ignore).accessibilityLabel(shell.name)
                 .accessibilityValue("\(shell.printInfo.title), number \(shell.cardNumber)").accessibilityHint("Show details")
@@ -251,6 +253,10 @@ struct CardViewer: View {
                 .simultaneousGesture(swipe(width))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("cards")
+                .accessibilityAdjustableAction { direction in
+                    guard shell.isLocal else { return }
+                    step(direction == .increment ? 1 : -1)
+                }
         }
         .task(id: face) { await turn() }
     }
@@ -264,6 +270,10 @@ struct CardViewer: View {
                 Text(shell.name).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.65)
             }
             Spacer()
+            if shell.isLocal && shell != stage.selected {
+                Button("Select") { stage.selected = shell; stage.expanded = false }
+                    .font(.headline).frame(minHeight: 44)
+            }
             Button { stage.expanded = false } label: {
                 Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
                     .background(.white.opacity(0.16), in: Circle())
@@ -271,54 +281,39 @@ struct CardViewer: View {
         }.padding(.horizontal, 16)
     }
 
-    private func pageButton(_ delta: Int) -> some View {
-        Button { step(delta) } label: {
-            Image(systemName: delta < 0 ? "chevron.left" : "chevron.right")
-                .frame(width: 44, height: 44).contentShape(Rectangle())
-        }.accessibilityLabel(delta < 0 ? "Previous card" : "Next card")
-    }
-
     private var controls: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                if shell.isLocal { pageButton(-1) }
-                HStack(spacing: 0) {
-                    ForEach(CardFace.allCases, id: \.self) { item in
-                        let icon = Image(systemName: item.symbol).frame(width: 44, height: 40)
-                            .background(.white.opacity(face == item ? 0.16 : 0), in: Capsule())
-                            .contentShape(Rectangle())
-                        if item == .back && face == .back {
-                            Menu {
-                                Picker("Card back", selection: $design) {
-                                    ForEach(CardBackDesign.allCases, id: \.self) { back in
-                                        Label(back.rawValue, systemImage: back.symbol).tag(back)
-                                    }
+        HStack(spacing: 8) {
+            HStack(spacing: 0) {
+                ForEach(CardFace.allCases, id: \.self) { item in
+                    let icon = Image(systemName: item.symbol).frame(width: 44, height: 44)
+                        .background(.white.opacity(face == item ? 0.16 : 0), in: Capsule())
+                        .contentShape(Rectangle())
+                    if item == .back && face == .back {
+                        Menu {
+                            Picker("Card back", selection: $design) {
+                                ForEach(CardBackDesign.allCases, id: \.self) { back in
+                                    Label(back.rawValue, systemImage: back.symbol).tag(back)
                                 }
-                                Toggle("Catch the light", isOn: $catchLight)
-                            } label: { icon }
-                            .accessibilityLabel("Choose card back").accessibilityValue(design.rawValue)
-                            .accessibilityAddTraits(.isSelected)
-                        } else {
-                            Button { face = item } label: { icon }
-                                .accessibilityLabel(item.rawValue)
-                                .accessibilityAddTraits(face == item ? .isSelected : [])
-                        }
+                            }
+                            Toggle("Catch the light", isOn: $catchLight)
+                        } label: { icon }
+                        .accessibilityLabel("Choose card back").accessibilityValue(design.rawValue)
+                        .accessibilityAddTraits(.isSelected)
+                    } else {
+                        Button { face = item } label: { icon }
+                            .accessibilityLabel(item.rawValue)
+                            .accessibilityAddTraits(face == item ? .isSelected : [])
                     }
-                }.padding(3).background(.white.opacity(0.09), in: Capsule())
-                if shell.isLocal { pageButton(1) }
-            }
-            if shell.isLocal {
-                HStack(spacing: 10) {
-                    if shell != stage.selected {
-                        Button("Select") { stage.selected = shell; stage.expanded = false }
-                            .font(.headline).frame(minHeight: 44)
-                    }
-                    DeployButton(cardShell: shell)
                 }
+            }.padding(3).background(.white.opacity(0.09), in: Capsule())
+            if shell.isLocal {
+                DeployButton(cardShell: shell)
             } else if let entry = shell.entry {
-                Link("Open in ShellDex ↗", destination: entry.page).font(.headline).frame(minHeight: 48)
+                Link("Open in ShellDex ↗", destination: entry.page)
+                    .font(.headline).lineLimit(1).minimumScaleFactor(0.65).frame(minHeight: 48)
             }
         }
+        .padding(5).background(.black.opacity(0.28), in: Capsule()).padding(.horizontal, 8)
     }
 
     var body: some View {

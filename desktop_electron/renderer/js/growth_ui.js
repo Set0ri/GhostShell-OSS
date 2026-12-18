@@ -66,8 +66,10 @@ globalThis.Growth = (() => {
       ${emblem(p.index + 1)}
     </button>`;
   }
-  function meter(p, compact = false, action = '') {
-    const level = '<strong>Lv ' + p.level + '</strong>';
+  function meter(p, { compact = false, action = '', cardName = '' } = {}) {
+    const level = cardName
+      ? `<strong class="growth-card-title"><span class="growth-card-name">${ShellPrintView.escapeHtml(cardName)}</span> <span>Lvl ${p.level}</span></strong>`
+      : '<strong>Lv ' + p.level + '</strong>';
     if (p.ready) return '<span class="growth-amount is-full">' + level + bar(p) + action + '</span>';
     const count = compact ? (!p.needed ? 'Max' : p.earned + '/' + p.needed + ' XP') : amount(p);
     const title = compact ? '' : ' title="' + p.total + ' XP total"';
@@ -88,7 +90,7 @@ globalThis.Growth = (() => {
     if (!p) return '';
     const title = names.get(shell.id) + ' · ' + summary(p) + ' · View lineage';
     return `<span class="growth-badge" data-progress="${shell.id}">
-      <button type="button" class="growth-open" title="${title}" aria-label="${title}">${meter(p,true)}</button>
+      <button type="button" class="growth-open" title="${title}" aria-label="${title}">${meter(p, { compact: true })}</button>
       ${p.ready ? evolveButton(shell.id, p) : ''}
     </span>`;
   }
@@ -101,8 +103,6 @@ globalThis.Growth = (() => {
   // Reuse a still so five independent WebP loops never play in the card.
   const portraits = new Map();
   function paintLineage(container, shell, app) {
-    const hatch = container.querySelector('.growth-replay');
-    if (hatch) hatch.onclick = () => app.shelldex.replayHatch(shell, hatch);
     for (const button of container.querySelectorAll('button[data-replay-age]')) {
       button.onclick = () => {
         const index = Number(button.dataset.replayAge);
@@ -136,12 +136,11 @@ globalThis.Growth = (() => {
     }
   }
 
-  function lineage(shell) {
+  function lineage(shell, cardName = '') {
     const p = get(shell);
     if (!p) return '';
     const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
-    const origin = `<li><button type="button" class="growth-replay" title="Replay hatch" aria-label="Replay hatch">
-      <img src="assets/shelldex/hatch/${egg.art}.png" alt="" draggable="false"></button></li>`;
+    const origin = `<li class="growth-origin"><img src="assets/shelldex/hatch/${egg.art}.png" alt="Egg" draggable="false"></li>`;
     const path = stages.map((s, i) => {
       const state = i === p.index ? 'current' : i < p.index ? 'past' : 'future';
       const next = i === p.index + 1 && !p.ready;
@@ -156,7 +155,7 @@ globalThis.Growth = (() => {
     }).join('');
     return '<section class="growth-lineage" data-progress="' + shell.id + '" data-age="' + p.index +
       '" data-rarity="' + p.rarity + '" aria-label="' + summary(p) + '">' +
-      meter(p, false, p.ready ? evolveButton(shell.id, p) : '') +
+      meter(p, { cardName, action: p.ready ? evolveButton(shell.id, p) : '' }) +
       '<ol aria-label="Evolution lineage" style="--reached:' + (100 * (p.index + 1) / stages.length) + '%">' +
         origin + path + '</ol></section>';
   }
@@ -294,7 +293,7 @@ globalThis.Growth = (() => {
     for (const el of document.querySelectorAll('[data-progress="' + id + '"]')) {
       if (el.classList.contains('growth-lineage')) {
         const parent = el.parentElement;
-        el.outerHTML = lineage(shell);
+        el.outerHTML = lineage(shell, el.querySelector('.growth-card-name')?.textContent);
         paintLineage(parent, shell, app);
         if (evolved) parent.dispatchEvent(new Event('growth-form-change'));
       } else el.outerHTML = el.classList.contains('growth-badge') ? badge(shell) : face(shell);

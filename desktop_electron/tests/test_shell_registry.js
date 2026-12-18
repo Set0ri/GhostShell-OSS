@@ -41,10 +41,13 @@ assert.throws(() => load({ ...sample, required: 113 }), /count/);
 const warnings = [];
 const context = vm.createContext({ window: {}, HudIcons: require("../renderer/js/components/hud_icons"), ShellVariants: require('../../shared/desktop/shell_variants'), ShellStarters: [...editions, sample],
   console: { warn: (...args) => warnings.push(args) } });
-for (const script of ['shell_roster', 'data', 'shell_growth', 'components/shell_light', 'components/egg_art', 'components/shelldex_hatch',
+for (const script of ['shell_roster', '../../../packages/shell-card/panorama', 'data', 'shell_growth', 'components/shell_light', 'components/egg_art', 'components/shelldex_hatch',
   '../../../packages/shell-card/prints', 'components/shell_print', 'components/shelldex']) {
   vm.runInContext(read('js/' + script + '.js'), context, { filename: script });
 }
+const print = vm.runInContext('ShellPrintView', context);
+assert.equal(print.cardName('Night Light · Ink Pond'), 'Night Light');
+assert.equal(print.cardName('Night Light'), 'Night Light');
 const roster = vm.runInContext('ShellRoster', context);
 const entry = roster.editionForPack(slug);
 const { applyShellCatalog, findCompanion, getShellAssetBasePath, ALL_COMPANIONS } = context.window;
