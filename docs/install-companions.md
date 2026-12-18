@@ -44,7 +44,7 @@ An agent uses its existing model and usage plan to write messages. GhostShell on
 
 Unzip the portable build for your platform in a user-writable directory. Open GhostShell.exe on Windows or GhostShell.app on macOS. These developer builds do not have publisher signatures or Apple notarization. If your OS blocks a build, use the source instructions. No administrator privileges are needed to run from a checkout.
 
-The 13 built-ins work offline. ShellDex downloads require Python 3 on PATH (`python3` on macOS or `python` on Windows). Portable builds store new downloads and Lab creations under the app's user data folder. Source builds and the MCP server use the checkout's `packs/installed` and `packs/local_imported` folders. To use a custom shell with your agent, create it in that checkout.
+The 15 built-ins work offline. ShellDex downloads require Python 3 on PATH (`python3` on macOS or `python` on Windows). Portable builds store new downloads and Lab creations under the app's user data folder. Source builds and the MCP server use the checkout's `packs/installed` and `packs/local_imported` folders. To use a custom shell with your agent, create it in that checkout.
 
 For a source install, use Git, Node.js 22 or 24 LTS with npm and [Rust with Cargo](https://rustup.rs). The portable app already includes the native runtime. Packaging also requires Python 3. From the repository root run
 
@@ -81,7 +81,7 @@ Verify the APK contains both native libraries before distribution. Read the [And
 
 ### iPhone and iPad
 
-**iOS coming soon.** The [SwiftUI preview](../apps/ios/README.md) runs inside the app on iOS and iPadOS 16 or later. It includes 13 offline companions, a searchable ShellDex and two scenes.
+**iOS coming soon.** The [SwiftUI preview](../apps/ios/README.md) runs inside the app on iOS and iPadOS 16 or later. It includes 15 offline companions, a searchable ShellDex and two scenes.
 
 Install Xcode, an iOS Simulator runtime, XcodeGen and Rust as described in the [iOS guide](../apps/ios/README.md). From this checkout, run
 

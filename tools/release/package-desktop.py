@@ -1,5 +1,6 @@
 """Build a portable desktop app from tracked files and a pinned Electron install."""
 import json
+import prepare_starters
 import os
 import platform
 import plistlib
@@ -81,6 +82,7 @@ for artifact in ('ghostshell.node', 'kinematics.js'):
     shutil.copyfile(desktop/'target'/artifact, native/artifact)
 if mac:
     subprocess.run(['codesign', '--force', '--sign', '-', native/'ghostshell.node'], check=True)
+prepare_starters.bundle(app)
 # Ship the public snapshot only. The studio's two local registries can
 # include unpublished packs and are never copied into portable builds.
 snapshot = app/'shared/shelldex/registry.json'

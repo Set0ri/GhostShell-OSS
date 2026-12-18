@@ -16,7 +16,7 @@ GhostShell has one desktop app for macOS and Windows and one mobile experience o
 ## Delivery and release
 
 - Keep the existing desktop installer identity, Android application ID and iOS preview signing instructions. A second launcher or local server is unnecessary for users.
-- Keep the default collection configurable. The 13 built-in artwork folders and the optional public catalog serve different roles. Neither count fixes the final starter lineup.
+- Keep the default collection configurable. The 15 built-in artwork folders and the optional public catalog serve different roles. Neither count fixes the final starter lineup.
 - Use [ShellLoom](shellloom.md) for action production in [Atelier](shell-studio.md). Publish separately approved packs and credits through [ShellDex](shelldex.md). Keep production archives, original drafts and customer data local.
 - Test clean installs and upgrades independently. A passing build verifies packaging. Device checks still cover actual windows, touch targets, system permissions, accessibility and battery use.
 - Leave published downloads and their checksums intact until a separate release. A source merge does not publish binaries.

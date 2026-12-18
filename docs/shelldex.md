@@ -35,6 +35,6 @@ Include the reviewed snapshot in the app checkout before packaging. The desktop 
 
 ## Starter editions
 
-The 13 folders under [assets/characters](../assets/characters/) supply bundled artwork. The [desktop preset](../apps/desktop/renderer/js/shell_editions.js) also lists optional editions that enter Starters when installed and validated. An older catalog cache can display installed editions from the bundled index without offering unavailable downloads. The user’s existing selection is preserved.
+The 15 folders under [assets/characters](../assets/characters/) supply bundled artwork. The [desktop preset](../apps/desktop/renderer/js/shell_editions.js) also lists optional editions that enter Starters when installed and validated. An older catalog cache can display installed editions from the bundled index without offering unavailable downloads. The user’s existing selection is preserved.
 
 When updating the preset, compare stable IDs, retired aliases, action profiles, alternate forms, Android and iOS renderable IDs, and actual packaged resources. Keep review status independent from installation. Production tracking belongs in GhostShell Studio. See the [pack guide](../packs/README.md) for verification.

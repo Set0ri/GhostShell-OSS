@@ -23,7 +23,7 @@ shared/
 integrations/
   mcp/               Agent protocol and optional Antigravity bridge
   chrome/            Opt-in page geometry extension and native host
-assets/              Shipped artwork, 13 starters in characters/ and asset provenance
+assets/              Shipped artwork, 15 starters in characters/ and asset provenance
 packs/               Registry, schema and local installation locations
 tools/               Build, catalog, import, development, test and release utilities
 tests/               Cross-client contracts, integration and distribution checks
@@ -48,7 +48,7 @@ When adding an action, change its plan and automated checks together. Add a fail
 
 ## Workspace and distribution
 
-* **GhostShell OSS** contains the apps, engine, shared contracts, original starters and the tools that implement Atelier. Existing packs and clients resolve the 13 bundled starters under `assets/characters/`. Keep that path stable.
+* **GhostShell OSS** contains the apps, engine, shared contracts, original starters and the tools that implement Atelier. Existing packs and clients resolve the 15 bundled starters under `assets/characters/`. Keep that path stable.
 * **[ShellDex](https://github.com/Set0ri/Shelldex)** publishes the optional catalog, previews and ZIPs. The app checks each selected archive before it installs. The [snapshot](../shared/shelldex/registry.json) lets the clients browse offline.
 * **Shell Studio** is the private production workspace. Keep it outside the open source checkout. The private Studio repository owns the production board, project records, takes, action queue and approval history. Its launcher selects a verified version of the public creation tools. Store large, versioned artwork separately and keep hashes in the records. Keep credentials in the local credential store.
 

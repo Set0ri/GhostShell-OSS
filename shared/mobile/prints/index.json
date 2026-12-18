@@ -67,6 +67,18 @@
     "nature": "Bold",
     "peak": "Noon"
   },
+  "kaajal": {
+    "number": 100,
+    "art": "ink",
+    "title": "Jade Current",
+    "floor": 53,
+    "rarity": "Rare",
+    "glow": "#b1edbc",
+    "story": "Four stones circle her wrist. She listens for the one that hums.",
+    "affinity": "Earth",
+    "nature": "Steady",
+    "peak": "Dawn"
+  },
   "kaori": {
     "number": 7,
     "art": "ink",
@@ -78,6 +90,18 @@
     "affinity": "Wind",
     "nature": "Patient",
     "peak": "Dawn"
+  },
+  "mother": {
+    "number": 99,
+    "art": "toko",
+    "title": "Coral Hour",
+    "floor": 53,
+    "rarity": "Rare",
+    "glow": "#ffb397",
+    "story": "She saves the last dance of the evening for you.",
+    "affinity": "Sun",
+    "nature": "Warm",
+    "peak": "Sunset"
   },
   "orbi_navy": {
     "number": 3,

@@ -73,6 +73,9 @@ targets:
           - CFBundleURLName: com.ghostshell.oss.companion
             CFBundleURLSchemes: [ghostshell]
     preBuildScripts:
+      - name: Verify offline starter artwork
+        script: python3 "$SRCROOT/../../tools/release/prepare_starters.py"
+        basedOnDependencyAnalysis: false
       - name: Build shared Rust runtime
         script: bash "$SRCROOT/build-runtime.sh"
         basedOnDependencyAnalysis: false

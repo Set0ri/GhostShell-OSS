@@ -15897,14 +15897,14 @@ runTest('Verify DPI-aware taskbar tracker auto-hide response & window LEDGE_DANG
   assert.ok(fs.existsSync(trackerPath) && fs.readFileSync(trackerPath, 'utf8').includes('SetProcessDpiAwarenessContext'), 'DPI-aware taskbar_tracker.py must exist');
 });
 
-runTest('Verify 13 core characters, all registered previews, local editions and modular paths', () => {
+runTest('Verify 15 core characters, all registered previews, local editions and modular paths', () => {
   const ossRoot = path.join(__dirname, '..', '..', '..');
   const coreCharsDir = path.join(ossRoot, 'assets', 'characters');
   const storePrevDir = path.join(ossRoot, 'assets', 'store_previews');
   const coreDirs = fs.readdirSync(coreCharsDir).filter(d => fs.statSync(path.join(coreCharsDir, d)).isDirectory());
   const prevDirs = fs.readdirSync(storePrevDir).filter(d => fs.statSync(path.join(storePrevDir, d)).isDirectory());
 
-  assert.strictEqual(coreDirs.length, 13, `Expected 13 core character dirs, got ${coreDirs.length}`);
+  assert.strictEqual(coreDirs.length, 15, `Expected 15 core character dirs, got ${coreDirs.length}`);
   const previews = JSON.parse(fs.readFileSync(path.join(storePrevDir, 'registry.json'), 'utf8')).shells;
   assert.deepStrictEqual(previews, require('../../../packs/registry.json').shells);
   assert.deepStrictEqual(prevDirs.sort(), previews.map(row => row.slug).sort());

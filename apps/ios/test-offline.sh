@@ -2,6 +2,7 @@
 # Compile the platform-independent checks with the macOS Swift toolchain.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+python3 tools/release/prepare_starters.py
 python3 tools/catalog/restore_growth.py
 bundle="$(mktemp -d "${TMPDIR:-/tmp}/ghostshell-swift.XXXXXXXX")"
 ln -s "$PWD/shared/shelldex" "$bundle/shelldex"

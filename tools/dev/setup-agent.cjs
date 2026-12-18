@@ -17,6 +17,10 @@ if (!fs.existsSync(path.join(desktop, 'node_modules/electron/path.txt'))) {
 }
 const electron = require(path.join(desktop, 'node_modules/electron'));
 if (!fs.existsSync(electron)) throw Error('Electron is missing. Repair the desktop installation first.');
+// Standalone agent setup does not run the desktop build.
+const starters = spawnSync(process.platform === 'win32' ? 'python' : 'python3',
+  [path.resolve(__dirname, '../release/prepare_starters.py')], {stdio:['ignore', 2, 2]});
+if (starters.status !== 0) throw Error('Could not prepare the offline starters. See packs/README.md.');
 const lines = [
   {method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'setup',version:'1'}}},
   {method:'tools/list'},

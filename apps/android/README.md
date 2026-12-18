@@ -99,7 +99,7 @@ Drag a floating shell to the bottom × to recall it. The target highlights when 
 
 The shared mobile bundle includes Oden and Milk, their hatch performances, scores and five ages. From the repository root, run `node tools/catalog/mobile-growth.cjs` to check the rules against desktop and verify the clips. Add `--refresh` in a checkout with the full desktop packs to copy updated deliveries. Keep the two AAC scores in `shared/shelldex/growth` when refreshing.
 
-The 13 built-in cards use Set0ri & GhostShell Contributors’ Still Worlds illustrations from `shared/scenes/still-worlds`. The Android build reads both catalogs in `shared/mobile/prints/` to select the illustrations. In a full checkout, run `node scripts/oss/android-prints.cjs` to refresh that index after editing the desktop catalog. The preview source archive includes the index and all required WebPs.
+The original 13 cards use Set0ri & GhostShell Contributors’ Still Worlds illustrations from `shared/scenes/still-worlds`. The Android build reads both catalogs in `shared/mobile/prints/` to select the illustrations. In a full checkout, run `node scripts/oss/android-prints.cjs` to refresh that index after editing the desktop catalog. The preview source archive includes the index and all required WebPs.
 
 The mobile Swarm backdrops are exports of the GhostShell desktop Swarm Labs landscape in `apps/desktop/renderer/js/components/swarm_landscape.js` with the dawn, dusk and night palettes in `renderer/css/swarm.css`.
 

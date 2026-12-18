@@ -6,7 +6,7 @@
   "default_author": "Set0ri",
   "copyright": "Copyright (c) 2024-2026 Set0ri & GhostShell Contributors",
   "generated_at": "2026-11-30T02:15:49.239842+00:00",
-  "total_assets": 1533,
+  "total_assets": 1541,
   "assets": {
     "brand/final_exo_hood/ghostnshell_exo_hood.ico": {
       "sha256": "0d0e97fc9da509a2a6d6cb87246889b8a20033300b07d2e9bc3971a80f7d7bb0",
@@ -12267,8 +12267,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/registry.json": {
-      "sha256": "b65758bda34c7c4e23e8b5040b72b38c211417a1033423053b3fadc406a97cb0",
-      "size_bytes": 66674,
+      "sha256": "4e16a9fd558b9f26316374186d0b91190f94a9cac39f14048ce691a775278480",
+      "size_bytes": 68847,
       "width": null,
       "height": null,
       "mime_type": "application/json",
@@ -13804,6 +13804,78 @@
       "mime_type": "image/png",
       "author": "Set0ri",
       "license": "CC-BY-4.0"
+    },
+    "characters/mother/idle.png": {
+      "sha256": "696954f0247808c3441b20856e7e341876eaa22b1eb149991ae20c8395ac2932",
+      "size_bytes": 7146,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/png",
+      "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "characters/mother/manifest.json": {
+      "sha256": "2c65e0e653712466443336594a40a4100e64d305fa9441df1a13b0da36febc64",
+      "size_bytes": 17441,
+      "width": null,
+      "height": null,
+      "mime_type": "application/json",
+      "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "store_previews/mother/idle.gif": {
+      "sha256": "42354388bf68e84378ec17e963ccecff31380a44044df0f03487ef0a93cedc38",
+      "size_bytes": 80454,
+      "width": 86,
+      "height": 86,
+      "mime_type": "image/gif",
+      "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "store_previews/mother/preview.png": {
+      "sha256": "696954f0247808c3441b20856e7e341876eaa22b1eb149991ae20c8395ac2932",
+      "size_bytes": 7146,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/png",
+      "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "characters/kaajal/idle.png": {
+      "sha256": "0a4efefa2f04bbbf58845ba7ef9607446d867919952f33a9f5584d5efab6c24d",
+      "size_bytes": 13625,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/png",
+      "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "characters/kaajal/manifest.json": {
+      "sha256": "a0244df8c373b8b9b3a4e1c86f200dc6bf00e3240abafcedf8af2df57573ae5b",
+      "size_bytes": 18104,
+      "width": null,
+      "height": null,
+      "mime_type": "application/json",
+      "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "store_previews/kaajal/idle.gif": {
+      "sha256": "ceb21b2560c14580d5a0e50b69cc18ccf8f1afbf864449bd07b252588a3e90b7",
+      "size_bytes": 88354,
+      "width": 86,
+      "height": 86,
+      "mime_type": "image/gif",
+      "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "store_previews/kaajal/preview.png": {
+      "sha256": "0a4efefa2f04bbbf58845ba7ef9607446d867919952f33a9f5584d5efab6c24d",
+      "size_bytes": 13625,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/png",
+      "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
     }
   }
 }

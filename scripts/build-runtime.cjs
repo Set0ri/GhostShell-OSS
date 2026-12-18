@@ -16,6 +16,8 @@ if (!env.CARGO_ENCODED_RUSTFLAGS && !env.RUSTFLAGS) {
     ...['CARGO_HOME','RUSTUP_HOME','HOME','USERPROFILE'].filter(k=>env[k]).map(k=>'--remap-path-prefix='+env[k]+'=/build')].filter(Boolean).join('\x1f');
 }
 function run(cmd,args){ execFileSync(cmd,args,{cwd:root,stdio:'inherit',env}); }
+// Prepare the same offline artwork for source runs and portable builds.
+run(process.platform === 'win32' ? 'python' : 'python3', ['tools/release/prepare_starters.py']);
 fs.mkdirSync(work,{recursive:true});
 const wasm = path.join(target,'wasm32-unknown-unknown','release','ghostnshell_core.wasm');
 run('cargo',['rustc','--locked','--manifest-path','engine/Cargo.toml','--lib','-p','ghostnshell-core',

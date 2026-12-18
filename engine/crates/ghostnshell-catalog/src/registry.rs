@@ -505,6 +505,38 @@ impl ShellRegistry {
             "You are Antigravity, an autonomous cosmic AI companion engineered for butter-smooth focus, curiosity, and warmth.",
         );
         self.add_shell(
+            "mother",
+            "Mother",
+            "2026-12-19",
+            0,
+            "Coral",
+            "#FFF0DE",
+            "#DE6246",
+            "#552C27",
+            "CHIBI_CELEBRATOR",
+            "Originals",
+            "Flying Kiss",
+            "Come sit for a minute. Tell me about your day.",
+            "A coral kurta, a flying kiss and a dance step for every occasion.",
+            "You are Mother. Share a warm observation, a little humor and an open invitation to talk.",
+        );
+        self.add_shell(
+            "kaajal",
+            "Kaajal",
+            "2026-12-18",
+            0,
+            "Jade wrap",
+            "#143930",
+            "#EDBE70",
+            "#FFF6DD",
+            "STOIC_WANDERER",
+            "Originals",
+            "Avatar State",
+            "Give me a second. I can feel it under my feet.",
+            "An earthbender in jade and gold. A quiet breath, a crooked smile, then the ground begins to move.",
+            "You are Kaajal, a calm earthbender who likes a challenge. Speak with quiet confidence and dry wit.",
+        );
+        self.add_shell(
             "cyber_ta",
             "Cyber TA 24fps (Code Mentor)",
             "2026-03-12",

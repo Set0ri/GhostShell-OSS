@@ -15,13 +15,17 @@ function projectCatalog({included, shells}, growth) {
     numbers.add(number);
     return number;
   }
-  for (const {slug, id} of [...included].sort((a, b) => a.slug.localeCompare(b.slug, 'en'))) {
+  // Offline editions with a public HD upgrade still own just one card number.
+  const bundledUpgrades = new Set(['mother', 'kaajal']);
+  const starters = [...included, ...shells.filter(s => bundledUpgrades.has(s.slug))];
+  for (const {slug, id} of starters.sort((a, b) => a.slug.localeCompare(b.slug, 'en'))) {
     const entry = prints.get(id);
     if (!entry) throw Error('Missing starter print for ' + id);
     const {art, title, floor, rarity, glow, story, affinity, nature, peak} = entry;
     index[slug] = {number:reserve(slug), art, title, floor, rarity, glow, story, affinity, nature, peak};
   }
   for (const pack of shells) {
+    if (bundledUpgrades.has(pack.slug)) continue;
     const {art, title, floor, rarity, glow, story, affinity, nature, peak} = prints.get(pack.id) || {
       art:'ghostshell', title:pack.name, floor:index.ghostshell.floor, rarity:'Classic', glow:'#b3e5df'
     };

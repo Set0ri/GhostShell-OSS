@@ -57,7 +57,13 @@ android {
         val python = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
         commandLine(python, "tools/catalog/restore_growth.py")
     }
+    val prepareStarters = tasks.register<Exec>("prepareStarters") {
+        workingDir(repo)
+        val python = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
+        commandLine(python, "tools/release/prepare_starters.py")
+    }
     val prepareShellAssets = tasks.register<Sync>("prepareShellAssets") {
+        dependsOn(prepareStarters)
         dependsOn(restoreGrowth)
         into(mergedAssetsDir)
         from(repo.resolve("shared/shelldex")) { into("shelldex") }

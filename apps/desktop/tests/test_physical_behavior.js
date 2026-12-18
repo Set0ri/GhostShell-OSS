@@ -248,7 +248,11 @@ async function interactions() {
         const dir = path.join(root, assetDir);
         if (!fs.statSync(dir).isDirectory()) continue;
         const manifest = packs.readPackManifest(dir);
-        const clips = bundled ? catalog.shells[assetDir].files : packs.readPackClips(dir, manifest);
+        // Offline editions with HD upgrades keep their actions in the pack manifest.
+        const clips = bundled && catalog.shells[assetDir]
+          ? catalog.shells[assetDir].files
+          : packs.readPackClips(dir, manifest);
+        if (bundled) assert.ok(clips?.idle, 'Missing bundled idle for ' + assetDir);
         if (!clips) continue;
         const motion = bundled ? null : packs.readPackMotion(dir, manifest, clips);
         const shell = { id: assetDir + '_shimeji', assetDir, capabilities: { clips, motion } };

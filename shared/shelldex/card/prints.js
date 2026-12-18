@@ -96,6 +96,17 @@ const SHELLDEX_PRINTS = (() => {
     catalog.set(art + '_shimeji', { art, title, rarity, motion, floor, glow });
   }
 
+  catalog.set('mother_shimeji', {
+    art: 'toko', name: 'Mother', title: 'Coral Hour', rarity: 'Rare', floor: 53,
+    affinity: 'Sun', nature: 'Warm', peak: 'Sunset', motion: 'falls',
+    glow: '#ffb397', story: 'She saves the last dance of the evening for you.',
+  });
+  catalog.set('kaajal_shimeji', {
+    art: 'ink', name: 'Kaajal', title: 'Jade Current', rarity: 'Rare', floor: 53,
+    affinity: 'Earth', nature: 'Steady', peak: 'Dawn', motion: 'wind',
+    glow: '#b1edbc', story: 'Four stones circle her wrist. She listens for the one that hums.',
+  });
+
   // Match Chopper's landing point and falling snow across editions.
   const summit = catalog.get('candy_reindeer_shimeji');
   catalog.set('chopper_lit_hd_v2_shimeji', { ...summit });

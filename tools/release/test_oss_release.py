@@ -50,6 +50,8 @@ def bold(text: str) -> str: return color(text, "1")
 
 # Constants & Configuration
 EXPECTED_CORE_SHELLS = [
+    "mother",
+    "kaajal",
     "antigravity",
     "aria",
     "cyber_ta",

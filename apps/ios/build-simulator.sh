@@ -12,6 +12,7 @@ if ! xcrun --sdk iphonesimulator --show-sdk-path >/dev/null 2>&1; then
   exit 1
 fi
 
+python3 tools/release/prepare_starters.py
 python3 tools/catalog/restore_growth.py
 xcodegen generate --spec apps/ios/project.yml
 xcodebuild -project apps/ios/GhostShell.xcodeproj -scheme GhostShell \
@@ -41,5 +42,5 @@ for source in assets/characters/*/idle.gif; do
   test -s "$app/PlugIns/ShellWidgets.appex/portraits/$id.png"
   count=$((count + 1))
 done
-test "$count" -eq 13
+test "$count" -eq 15
 printf 'Verified %d companions and both scenes in %s\n' "$count" "$app"

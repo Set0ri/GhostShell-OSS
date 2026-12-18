@@ -78,6 +78,7 @@ struct Shell: Identifiable, Hashable {
         Shell("kaori", "Kaori", "Wind Keeper"), Shell("antigravity", "Antigravity", "Sky Voyager"),
         Shell("cyra", "Cyra", "Polar Explorer"), Shell("vesper", "Vesper", "Moon Gardener"),
         Shell("cyber_ta", "Cyber TA", "Sky Engineer"), Shell("ignis", "Ignis", "Flame Keeper"),
+        Shell("mother", "Mother", "Coral"), Shell("kaajal", "Kaajal", "Jade Wrap"),
         Shell("starlight_witch", "Starlight Witch", "Star Weaver"),
         Shell("nightlight_pastoral_hd", "Oden", "The Forest Keeper"),
         Shell("milk_pastoral_hd", "Milk", "The First Feather")
