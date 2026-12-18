@@ -10,7 +10,7 @@ Subcommands:
   - run         Launch GhostShell Desktop or the interactive Shell UI Rig (`rig`).
   - shell       Plan, create and deploy a local desktop shell.
   - serve       Start the Live Progressive Workbench & Component Test Server (`http://127.0.0.1:4173`).
-  - android     Run unit tests, assemble APK, or install onto a connected device (`v2` or `v1`).
+  - android     Run unit tests, assemble APK, or install onto a connected device.
   - check       Run OSS hygiene gates, static zero-border UI lint, and optional Cargo check.
   - test        Execute test suites (`all|rust|desktop1|desktop2|rig|python|visual`).
   - screenshots Capture deterministic visual baselines (`--update`) across stacks.
@@ -30,7 +30,6 @@ from pathlib import Path
 from typing import Literal, Sequence
 
 DesktopTarget = Literal["desktop", "v2", "v1", "rig"]
-AndroidStack = Literal["v2", "v1"]
 AndroidAction = Literal["test", "assemble", "install"]
 TestScope = Literal["all", "rust", "desktop1", "desktop2", "rig", "python", "visual"]
 
@@ -319,9 +318,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def cmd_android(args: argparse.Namespace) -> int:
-    stack: AndroidStack = args.stack
     action: AndroidAction = args.action
-    project_dir = ANDROID_V2_DIR if stack == "v2" else REPO_ROOT
+    project_dir = ANDROID_V2_DIR
 
     if action == "install":
         adb_bin = resolve_executable("adb")
@@ -340,7 +338,7 @@ def cmd_android(args: argparse.Namespace) -> int:
         "install": ":app:installDebug",
     }
     task = gradle_task_map[action]
-    return run_step([gradle_cmd, task], cwd=project_dir, label=f"Android ({stack}) Gradle {task}")
+    return run_step([gradle_cmd, task], cwd=project_dir, label=f"Android Gradle {task}")
 
 
 def cmd_check(_args: argparse.Namespace) -> int:
@@ -564,8 +562,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--skip-install", action="store_true", help="Skip automatic npm / Rust build checks.")
     p_srv.set_defaults(func=cmd_serve)
 
-    p_and = sub.add_parser("android", help="Test, assemble, or install Android 2.0 / 1.0 apps.")
-    p_and.add_argument("--stack", choices=["v2", "v1"], default="v2")
+    p_and = sub.add_parser("android", help="Test, assemble, or install the Android app.")
+    p_and.add_argument("--stack", choices=["v2"], help=argparse.SUPPRESS)
     p_and.add_argument("--action", choices=["test", "assemble", "install"], default="install")
     p_and.set_defaults(func=cmd_android)
 

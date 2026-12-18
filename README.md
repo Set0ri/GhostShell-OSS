@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="app/src/main/res/drawable/ic_ghostshell_logo.png" width="96" alt="GhostShell logo" />
+<img src="v2/apps/android/app/src/main/res/drawable/ic_ghostshell_logo.png" width="96" alt="GhostShell logo" />
 
 # GhostShell
 
@@ -79,7 +79,7 @@ Plug in an Android phone with **USB Debugging** enabled (or open an Android Stud
 .\Start-GhostShell.bat -Mode android      # Install on a connected Android device
 
 # Or using the cross-platform developer CLI:
-python scripts/dev.py android --stack v2 --action install
+python scripts/dev.py android --action install
 ```
 
 Once opened on Android, tap **Deploy** (and grant the one-time *Display over other apps* permission) so your companions walk and climb directly over any mobile app!

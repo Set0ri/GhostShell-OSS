@@ -765,33 +765,27 @@ class ReleaseTestRunner:
         res.elapsed = time.time() - t0
         self.record(res)
 
-        # T3-AND-01: Android 1.0 Gradle & Asset Mounting
-        res = TestResult("T3-AND-01", "Android 1.0 Modernization & Canonical Asset Mounting", 3)
+        # The only application must package the JNI engine for both supported ABIs.
+        res = TestResult("T3-AND-01", "Single Android application and Rust JNI", 3)
         t0 = time.time()
-        settings_gradle = self.target / "settings.gradle.kts"
-        if settings_gradle.exists():
-            content = settings_gradle.read_text(encoding="utf-8", errors="ignore")
-            if 'rootProject.name = "GhostShell"' not in content and "rootProject.name = 'GhostShell'" not in content:
-                res.fail("Root settings.gradle.kts rootProject.name is not 'GhostShell'")
+        android = self.target / "v2" / "apps" / "android"
+        if (self.target / "app" / "build.gradle.kts").exists():
+            res.fail("Unexpected second Android app at the repository root")
+        build_gradle = android / "app" / "build.gradle.kts"
+        if not build_gradle.is_file():
+            res.fail("Missing Android app Gradle configuration")
         else:
-            res.fail("Missing root settings.gradle.kts")
-
-        build_gradle = self.target / "app" / "build.gradle.kts"
-        if build_gradle.exists():
-            content = build_gradle.read_text(encoding="utf-8", errors="ignore")
-            if 'applicationId = "com.ghostshell.app"' not in content and 'applicationId = "com.ghostshell"' not in content:
-                res.fail("app/build.gradle.kts applicationId is not 'com.ghostshell.app'")
-            if "../assets" not in content:
-                res.fail("app/build.gradle.kts does not mount canonical ../assets")
-            if "debug.keystore" in content and "signingConfigs.getByName(\"release\")" in content:
-                res.fail("app/build.gradle.kts release signing unsafely falls back to debug.keystore")
-        else:
-            res.fail("Missing app/build.gradle.kts")
+            content = build_gradle.read_text(encoding="utf-8")
+            for item in ('applicationId = "com.ghostnshell"', 'buildRustJni', 'arm64-v8a', 'x86_64', 'ghostnshell-ffi'):
+                if item not in content:
+                    res.fail(f"Android Gradle configuration missing {item}")
+            if "debug.keystore" in content and 'signingConfigs.getByName("release")' in content:
+                res.fail("Android release signing falls back to debug.keystore")
         res.elapsed = time.time() - t0
         self.record(res)
 
         # T3-AND-02: Android 2.0 Asset Mounting
-        res = TestResult("T3-AND-02", "Android 2.0 Canonical Asset Mounting", 3)
+        res = TestResult("T3-AND-02", "Android Canonical Asset Mounting", 3)
         t0 = time.time()
         v2_gradle = self.target / "v2" / "apps" / "android" / "app" / "build.gradle.kts"
         if v2_gradle.exists():

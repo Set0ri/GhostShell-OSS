@@ -1,4 +1,4 @@
-name: CI Desktop (1.0 & 2.0)
+name: CI Desktop
 
 on:
   push:
@@ -14,7 +14,6 @@ on:
       - "v2/crates/**"
       - "v2/plugins/**"
       - "assets/**"
-      - "app/src/main/java/**"
       - "scripts/oss/cargo_reproducible.py"
       - "dataflow.md"
       - ".github/workflows/ci-desktop.yml"
@@ -31,7 +30,6 @@ on:
       - "v2/crates/**"
       - "v2/plugins/**"
       - "assets/**"
-      - "app/src/main/java/**"
       - "scripts/oss/cargo_reproducible.py"
       - "dataflow.md"
       - ".github/workflows/ci-desktop.yml"
@@ -45,7 +43,7 @@ concurrency:
 
 jobs:
   desktop-test:
-    name: Desktop 1.0 Parity & 2.0 Smoke
+    name: Desktop parity and compatibility harness
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code

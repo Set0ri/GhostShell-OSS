@@ -1,33 +1,27 @@
-name: CI Android (1.0 & 2.0)
+name: CI Android
 
 on:
   push:
     branches: [main, master, "release/**"]
     paths:
       - "shared/behavior/**"
-      - "app/**"
       - "shared/android/**"
       - "desktop_electron/renderer/assets/shelldex/still-worlds/*.webp"
       - "scripts/oss/android-prints.cjs"
       - "v2/apps/android/**"
       - "v2/crates/**"
       - "assets/**"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
       - ".github/workflows/ci-android.yml"
   pull_request:
     branches: [main, master]
     paths:
       - "shared/behavior/**"
-      - "app/**"
       - "shared/android/**"
       - "desktop_electron/renderer/assets/shelldex/still-worlds/*.webp"
       - "scripts/oss/android-prints.cjs"
       - "v2/apps/android/**"
       - "v2/crates/**"
       - "assets/**"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
       - ".github/workflows/ci-android.yml"
 
 permissions:
@@ -39,7 +33,7 @@ concurrency:
 
 jobs:
   android-build-and-test:
-    name: Android 1.0 & 2.0 Test and Assemble
+    name: Android test and assemble
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -61,11 +55,6 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
-
-      - name: Test, Lint and Assemble Android 1.0
-        run: |
-          chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
 
       - name: Test Android with native JNI, lint and assemble
         working-directory: v2/apps/android
