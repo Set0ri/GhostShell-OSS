@@ -79,13 +79,14 @@ fn test_challenge_1_catalog_integrity() {
             day
         );
 
-        // New starters have no historical downloads.
+        // New starters begin with zero downloads. Preserve the existing range for older rows.
         assert!(
-            match shell.id.as_str() {
-                "mother" | "kaajal" => shell.download_count == 0,
-                _ => (5100..=500000).contains(&shell.download_count),
+            if matches!(shell.id.as_str(), "mother" | "kaajal") {
+                shell.download_count == 0
+            } else {
+                (5100..=500000).contains(&shell.download_count)
             },
-            "Shell '{}' download count {} does not match its release baseline",
+            "Shell '{}' download count {} does not match the launch catalog",
             shell.id,
             shell.download_count
         );
@@ -286,6 +287,7 @@ fn test_challenge_2_search_and_sort_stress_10000_queries() {
         );
     }
     assert_eq!(by_dl_asc.first().unwrap().download_count, 0);
+    assert_eq!(by_dl_asc[2].download_count, 39200); // viper
     assert_eq!(by_dl_asc.last().unwrap().download_count, 500000); // ghostshell
 
     let by_dl_desc = registry.sort_by(SortField::DownloadCount, SortOrder::Descending);

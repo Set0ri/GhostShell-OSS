@@ -37,13 +37,14 @@ ANDROID_SRC = REPO_ROOT.parent / "apps/android" / "app" / "src" / "main" / "java
 class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
     """Empirical adversarial test suite for Milestone M4 Android UI Parity & Canonical Shell UI Rig."""
 
-    def test_canonical_48_shells_carousel_rotation_math_and_boundaries(self) -> None:
+    def test_canonical_50_shells_carousel_rotation_math_and_boundaries(self) -> None:
         """Verify carousel rotation (< and >) cycles cleanly through all 50 shells with no out-of-bounds or zero-division."""
         catalog_kt = (ANDROID_SRC / "engine" / "ShellCatalogData.kt").read_text(encoding="utf-8")
         stage_kt = (ANDROID_SRC / "ui" / "StageObserverScreen.kt").read_text(encoding="utf-8")
 
         shell_ids = re.findall(r'ShellRecord\("([^"]+)"', catalog_kt)
         self.assertEqual(len(shell_ids), 50, f"Expected exactly 50 canonical shells in ShellCatalogData.kt, got {len(shell_ids)}")
+        self.assertTrue({"mother", "kaajal"} <= set(shell_ids))
         self.assertEqual(len(set(shell_ids)), 50, "All 50 canonical shell IDs must be unique")
 
         self.assertIn("rotateShellSelection", stage_kt)

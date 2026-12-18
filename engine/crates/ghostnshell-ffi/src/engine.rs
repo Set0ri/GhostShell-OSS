@@ -241,7 +241,7 @@ impl SharedGhostEngine {
         engine
     }
 
-    /// Registers distinct, lore-accurate `CharacterDefaultProfile`s for all 47 canonical shells
+    /// Registers distinct, lore-accurate `CharacterDefaultProfile`s for all canonical shells
     /// in `self.catalog` (preserving any already-registered profile via `or_insert_with`).
     pub fn populate_builtin_character_defaults(&mut self) {
         let shells: Vec<(String, String, String)> = self
@@ -2372,7 +2372,7 @@ impl SharedGhostEngine {
                     SpeechCadence::None => None,
                     SpeechCadence::Idle => Some(95.0_f32),
                     SpeechCadence::Zen => Some(72.0_f32),
-                    SpeechCadence::Chill | SpeechCadence::Default => Some(48.0_f32),
+                    SpeechCadence::Chill | SpeechCadence::Default => Some(46.0_f32),
                     SpeechCadence::Active => Some(28.0_f32),
                     SpeechCadence::Emotional => Some(20.0_f32),
                 };
@@ -4109,7 +4109,7 @@ mod tests {
             reply
         );
 
-        // Reload persisted HostRuntime and verify 47 builtin character defaults + user_display_name survive
+        // Reload persisted HostRuntime and verify builtin character defaults + user_display_name survive
         let rt2 = HostRuntime::with_data_dir(1920, 1080, false, Some(tmp_dir.clone()), None);
         assert_eq!(
             rt2.engine.settings_store.cascade.user_display_name,

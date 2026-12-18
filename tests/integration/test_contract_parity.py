@@ -84,7 +84,7 @@ class TestCrossStackContractParity(unittest.TestCase):
         if strip_fn_match:
             self.assertNotIn("val fps = 24", strip_fn_match.group(0))
 
-    def test_live_isolated_catalog_count_is_exactly_46(self) -> None:
+    def test_live_isolated_catalog_count_is_exactly_48(self) -> None:
         with LiveHostBridge(no_default_spawn=True) as bridge:
             cat = bridge.call("catalog.list_shells", {})
             self.assertEqual(int(cat["total_catalog_count"]), 48)

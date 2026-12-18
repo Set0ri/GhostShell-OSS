@@ -239,7 +239,7 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
                          "js/components/action_dock.js", "js/components/chat.js", "css/style.css"):
             self.assertTrue((DESKTOP_DIR / "renderer" / filename).is_file(), filename)
 
-        # Android 48-shell catalog, floating satellite wings / helpers / governor / HD2D / chat, & fresh ELF JNI symbols
+        # Android 50-shell catalog, floating satellite wings / helpers / governor / HD2D / chat, & fresh ELF JNI symbols
         android_java = WORKSPACE_ROOT / "apps/android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell"
         kt_cat = (android_java / "engine" / "ShellCatalogData.kt").read_text(encoding="utf-8")
         for sid in ("luffy_24fps", "luffy_gear5_24fps", "rei_ayanami_24fps"):

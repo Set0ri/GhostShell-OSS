@@ -1,4 +1,5 @@
 """Verify the Android client uses the published card data and the native client contains both ABIs."""
+from hashlib import sha256
 import json
 from pathlib import Path
 from zipfile import ZipFile
@@ -25,6 +26,15 @@ with ZipFile(root / project / "build/outputs/apk/debug/app-debug.apk") as apk:
     for target, source in assets.items():
         if apk.read("assets/" + target) != (root / "shared" / source).read_bytes():
             raise SystemExit(f"{project} contains stale {target}")
+    for slug, count in (("mother", 114), ("kaajal", 118)):
+        base = f"assets/characters/{slug}/"
+        manifest = (root / base / "manifest.json").read_bytes()
+        checks = json.loads(manifest)["checksums"]
+        if len(checks) != count or apk.read(base + "manifest.json") != manifest:
+            raise SystemExit(f"Incomplete starter manifest for {slug}")
+        for name, digest in checks.items():
+            if sha256(apk.read(base + name)).hexdigest() != digest:
+                raise SystemExit(f"Stale starter clip {slug}/{name}")
     for clip in (root / "shared/shelldex/growth").glob("*_hd/**/*"):
         if clip.is_file() and apk.read("assets/" + clip.relative_to(root / "shared").as_posix()) != clip.read_bytes():
             raise SystemExit(f"Stale mobile clip {clip.name}")

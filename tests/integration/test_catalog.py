@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GhostNShell 2.0 — Live E2E Suite 2: 47-Companion Catalog, Search, 4-Way Sort & Composable Store.
+GhostNShell 2.0 — Live E2E Suite 2: 48-Companion Catalog, Search, 4-Way Sort & Composable Store.
 
 Exercises the real compiled Rust `host_bridge` binary and `CatalogAssetResolver` (zero mock classes).
 """
@@ -19,7 +19,7 @@ HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
 class TestLiveCatalogAndStore(unittest.TestCase):
-    """Live integration tests for the 47-shell catalog, dual-dir assets, search/sort, and 4-tab Store."""
+    """Live integration tests for the 48-shell catalog, dual-dir assets, search/sort, and 4-tab Store."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -42,6 +42,8 @@ class TestLiveCatalogAndStore(unittest.TestCase):
         by_id = {str(s["id"]): s for s in shells}
         for must_have in (
             "antigravity",
+            "kaajal",
+            "mother",
             "cyber_ta",
             "starlight_witch",
             "serpent_duelist",

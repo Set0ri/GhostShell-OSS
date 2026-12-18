@@ -62,10 +62,10 @@ CANONICAL_52_SHELL_IDS: Tuple[str, ...] = tuple(
         set(CANONICAL_44_SHELL_IDS)
         | {
             "cyber_ta",
-            "kaajal",
-            "mother",
             "ghostshell",
             "ghostshell_ghost",
+            "kaajal",
+            "mother",
             "plugsuit_pilot_zero",
             "starlight_witch",
             "sun_liberator",
@@ -85,8 +85,8 @@ SHIPPED_CORE_19_SHELL_IDS: Tuple[str, ...] = (
     "ghostshell",
     "ghostshell_ghost",
     "ignis",
-    "kaori",
     "kaajal",
+    "kaori",
     "mother",
     "orbi_navy",
     "orbi_pink",
