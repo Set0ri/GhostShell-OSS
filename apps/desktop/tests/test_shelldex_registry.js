@@ -234,3 +234,27 @@ test('signed app playback resolves an installed pack from the user profile', () 
   assert.equal(data.getShellAssetBasePath(shell), base);
   assert.equal(data.isCompanionAssetAvailable(shell), true);
 });
+
+test('resizing an installed shell releases the source and output handles and preserves playback', async t => {
+  const {saveCopy} = require('../shell_resolution');
+  const parent = temp(t);
+  const dir = path.join(parent, 'demo');
+  fs.mkdirSync(dir);
+  const source = path.join(dir, 'idle.gif');
+  const original = fs.readFileSync(path.resolve(__dirname, '../../../assets/characters/ghostshell/idle.gif'));
+  fs.writeFileSync(source, original);
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({slug:'demo',sprites:{idle:'idle.gif'}}));
+  const before = await require('sharp')(original, {animated:true}).metadata();
+  const result = await saveCopy(dir, parent, 'demo', 512);
+  assert.equal(result.height, 512);
+  const copy = path.join(parent, 'demo-512p');
+  await assert.rejects(saveCopy(dir, parent, 'demo', 512), /already exists/);
+  assert.deepEqual(fs.readFileSync(source), original);
+  for (const file of [source, path.join(copy,'idle.gif'), path.join(copy,'idle.webp')]) {
+    fs.renameSync(file, file + '.moved');
+    fs.renameSync(file + '.moved', file);
+    const m = await require('sharp')(fs.readFileSync(file), {animated:true}).metadata();
+    assert.equal(m.pages, before.pages);
+    assert.deepEqual(m.delay, before.delay);
+  }
+});

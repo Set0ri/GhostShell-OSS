@@ -192,7 +192,7 @@ async function install(entry, root, localArchive, request = fetch, height = deli
     fs.renameSync(staging, dest);
     return resolution;
   } finally {
-    fs.rmSync(work, {recursive:true, force:true});
+    await fs.promises.rm(work, {recursive:true, force:true, maxRetries:3});
   }
 }
 

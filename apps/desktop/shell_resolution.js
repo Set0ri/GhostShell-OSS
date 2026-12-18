@@ -18,9 +18,25 @@ async function digest(file) {
   return hash.digest('hex');
 }
 
-async function inspect(file) {
+// libvips can cache open file handles after metadata() and toFile(). On
+// Windows those handles prevent both the staging rename and cleanup. Decode
+// from owned bytes and close the input before handing it to the image cache.
+async function decoder(file) {
   const sharp = require('sharp');
-  const m = await sharp(file, {animated:true, limitInputPixels:maxPixels}).metadata();
+  const options = {animated:true, limitInputPixels:maxPixels};
+  if (process.platform !== 'win32') return sharp(file, options);
+  const {maxClipBytes} = require('../../atelier/shellloom/gates');
+  const input = await fs.promises.open(file, 'r');
+  try {
+    if ((await input.stat()).size > maxClipBytes) throw Error('Clip exceeds the ShellLoom size limit.');
+    return sharp(await input.readFile(), options);
+  } finally {
+    await input.close();
+  }
+}
+
+async function inspect(file) {
+  const m = await (await decoder(file)).metadata();
   const count = m.pages || 1;
   const height = m.pageHeight || m.height;
   if (!['gif','webp','png'].includes(m.format) || count > maxFrames ||
@@ -33,13 +49,12 @@ function square(frame, height) {
 }
 
 async function encode(source, timing, file, format, height) {
-  const sharp = require('sharp');
   const options = {keepDuplicateFrames:true, effort:1};
   if (timing.count > 1) {
     options.loop = timing.loop ?? 0;
     options.delay = timing.delay;
   }
-  const image = sharp(source.file, {animated:true, limitInputPixels:maxPixels})
+  const image = (await decoder(source.file))
     .resize(height, height, {fit:'contain', background:'#00000000'});
   if (format === 'webp') await image.webp({...options, quality:94, alphaQuality:100}).toFile(file);
   else await image.gif({...options, dither:0}).toFile(file);
@@ -126,7 +141,7 @@ async function saveCopy(dir, parent, slug, height, progress) {
     await fs.promises.rename(work,dest);
     return result.resolution;
   } finally {
-    await fs.promises.rm(work,{force:true,recursive:true});
+    await fs.promises.rm(work,{force:true,recursive:true,maxRetries:3});
   }
 }
 
