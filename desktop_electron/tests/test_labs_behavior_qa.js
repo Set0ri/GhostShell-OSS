@@ -35,16 +35,9 @@ function test(name, fn) {
 
 console.log('=== GhostShell Labs Behavior QA & Default Parity Suite ===');
 
-test('Default scale is 0.50 (100% / 60px) in Desktop and v2 settings', () => {
+test('Default scale is 0.50 (100% / 60px) in Desktop settings', () => {
   const mainSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf-8');
   assert.ok(/scale\s*:\s*0\.50/.test(mainSrc), 'apps/desktop/main.js DEFAULT_SETTINGS.scale must be 0.50 (100%)');
-
-  const v2SettingsSrc = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'views', 'settings_cascade.js'),
-    'utf-8'
-  );
-  assert.ok(/primaryScaleRatio\s*:\s*0\.50?/.test(v2SettingsSrc), 'v2 settings_cascade.js uiState.primaryScaleRatio must be 0.50 (100%)');
-  assert.ok(/primaryScalePct\s*:\s*50/.test(v2SettingsSrc), 'v2 settings_cascade.js uiState.primaryScalePct must be 50 (100%)');
 });
 
 test('OSS character alias resolution resolves physical asset folders and preview/rest sprites cleanly', () => {

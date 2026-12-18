@@ -39,10 +39,11 @@ assert.throws(() => load({ ...sample, required: 113 }), /count/);
 
 // Simulate a new edition without touching production data or the user's packs.
 const warnings = [];
-const context = vm.createContext({ window: {}, HudIcons: require("../renderer/js/components/hud_icons"), ShellVariants: require('../../shared/desktop/shell_variants'), ShellStarters: [...editions, sample],
+const context = vm.createContext({ window: {}, HudIcons: require('../renderer/js/components/hud_icons'),
+  ShellVariants: require('../../shared/desktop/shell_variants'), ShellStarters: [...editions, sample],
   console: { warn: (...args) => warnings.push(args) } });
-for (const script of ['shell_roster', 'data', 'shell_growth', 'components/shell_light', 'components/egg_art', 'components/shelldex_hatch',
-  '../../../packages/shell-card/prints', 'components/shell_print', 'components/shelldex']) {
+for (const script of ['shell_roster', 'shell_growth', '../../../packages/shell-card/panorama', 'data', 'components/shell_light', 'components/egg_art', 'components/shelldex_hatch',
+  'components/shell_print', '../../../packages/shell-card/prints', 'components/shelldex']) {
   vm.runInContext(read('js/' + script + '.js'), context, { filename: script });
 }
 const roster = vm.runInContext('ShellRoster', context);
@@ -51,15 +52,17 @@ const { applyShellCatalog, findCompanion, getShellAssetBasePath, ALL_COMPANIONS 
 const files = (prefix, ext) => Object.fromEntries(entry.actions.map(k => [k + '.gif', prefix + k + ext]));
 const clips = Object.fromEntries(entry.actions.map(k => [k, k + '.gif']));
 const motion = { alternates: files('', '.webp') };
-const pack = { slug, name: 'Old title', packSource: 'installed', capabilities: { clips, motion } };
+const pack = { slug, name: 'Old title', packSource: 'installed', catalogDownloads: 0, capabilities: { clips, motion } };
 assert.equal(applyShellCatalog({ shells: [{ slug: 'other_pack', id }] }), 0, 'reserve the ID even before installation');
 assert.equal(applyShellCatalog({ installedPackDirs: [slug], strictInstalledPackDirs: [slug], shells: [pack] }), 1);
 const shell = findCompanion(id);
+assert.equal(context.window.getShellFeedMeta(shell).downloadsCompact, '0');
 assert.equal(shell.name, sample.name);
 assert(!roster.releaseMember(shell), 'the required form must be complete');
-const complete = { ...pack, capabilities: { clips, motion: { ...motion, forms: { mist: files('mist--', '.webp') } } } };
+const complete = { ...pack, catalogDownloads: 1234, capabilities: { clips, motion: { ...motion, forms: { mist: files('mist--', '.webp') } } } };
 assert.equal(applyShellCatalog({ modules: [complete, complete] }), 0);
 assert.equal(findCompanion(id), shell);
+assert.equal(context.window.getShellFeedMeta(shell).downloadsExact, '1,234');
 assert(roster.releaseMember(shell));
 assert.equal(getShellAssetBasePath(shell), '../../packs/installed/' + slug);
 assert.equal(ALL_COMPANIONS.filter(item => item.id === id).length, 1);
@@ -67,4 +70,4 @@ assert(context.getShellListFromRuntime({ companions: ALL_COMPANIONS }).includes(
 assert.equal(applyShellCatalog({ shells: [{ slug: 'other_pack', id: 'toko_shimeji' }] }), 0);
 assert.equal(findCompanion('toko_shimeji').assetDir, 'aria');
 assert.equal(warnings.length, 2);
-console.log('Registry generation, browser loading, shell identity and Shelldex registration passed.');
+console.log('Offline preset, browser loading, shell identity and Shelldex registration passed.');

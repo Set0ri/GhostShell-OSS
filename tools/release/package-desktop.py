@@ -19,6 +19,7 @@ if not dist.exists():
     sys.exit('Run npm ci --prefix desktop_electron first')
 # Keep the list explicit so packages intended for development never enter a release.
 runtime = ['apps/desktop/main.js', 'apps/desktop/package.json', 'desktop_electron/companion_runtime.cjs',
+           'shared/desktop/icon_motion.js',
            'packages/pack-format/index.js', 'packages/shelldex/index.js', 'packages/agent/protocol.cjs',
            'packages/shell-card/prints.js', 'packages/shell-card/panorama.js',
            'apps/desktop/host/component_surfaces.js',
@@ -31,7 +32,7 @@ runtime = ['apps/desktop/main.js', 'apps/desktop/package.json', 'desktop_electro
            'apps/desktop/host/window_play.py',
            'apps/desktop/host/window_play.swift']
 paths = ['assets', 'desktop_electron', 'shared', 'tools/taskbar_tracker.py', *runtime,
-         'apps/desktop/shell_ui_rig/public', 'LICENSE', 'LICENSE-ASSETS.md', 'TRADEMARKS.md']
+         'LICENSE', 'LICENSE-ASSETS.md', 'TRADEMARKS.md']
 tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', *paths], cwd=root).decode().split('\0')
 missing = [name for name in runtime if name not in tracked or not (root/name).is_file()]
 if missing:

@@ -38,9 +38,9 @@ class TestCrossStackContractParity(unittest.TestCase):
                 f"Rust LocomotionState missing {name} = {idx}",
             )
 
-        catalog_js = (DESKTOP_DIR / "renderer" / "js" / "shimeji_catalog.js").read_text(encoding="utf-8")
-        self.assertIn("FLOOR_CRAWL: 16", catalog_js)
-        self.assertIn("'floor_crawl'", catalog_js)
+        catalog_js = (DESKTOP_DIR / "renderer" / "js" / "shell_library.js").read_text(encoding="utf-8")
+        self.assertIn("floor_crawl: ['crawl'", catalog_js)
+        self.assertIn("floor_crawl: 'crawl_floor'", catalog_js)
 
         native_kt = (ANDROID_MAIN_DIR / "java" / "com" / "ghostnshell" / "NativeEngine.kt").read_text(encoding="utf-8")
         self.assertIn("locomotionState = buf.get(base + 36).toInt() and 0xFF", native_kt)

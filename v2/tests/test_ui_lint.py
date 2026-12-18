@@ -3,8 +3,7 @@
 GhostNShell 2.0 — Static UI Lint, Zero-Border Policy, Liquid-Glass (`24px` / `24.dp`),
 Inline Style Border Ban (`.html`, `.js`, `.kt`), Custom Borderless Controls & Zero-Emoji Suite (`test_ui_lint.py`).
 
-Strictly scans `GhostNShell 2.0/apps/desktop` and `GhostNShell 2.0/apps/android/app/src/main`
-with zero reliance on legacy directories outside `GhostNShell 2.0/`.
+Strictly scans `desktop_electron/renderer` and `apps/android/runtime/app/src/main`.
 """
 
 from __future__ import annotations
@@ -14,8 +13,8 @@ import unittest
 from pathlib import Path
 
 GHOST_V2_ROOT = Path(__file__).resolve().parent.parent
-DESKTOP_ROOT = GHOST_V2_ROOT.parent / "apps/desktop/alternate"
-ANDROID_MAIN_ROOT = GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main"
+DESKTOP_ROOT = GHOST_V2_ROOT.parent / "desktop_electron" / "renderer"
+ANDROID_MAIN_ROOT = GHOST_V2_ROOT.parent / "apps" / "android" / "runtime" / "app" / "src" / "main"
 
 EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 BORDER_DECL_RE = re.compile(
@@ -284,18 +283,15 @@ class TestUiLintRulesAndUnitChecks(unittest.TestCase):
 
 
 class TestGhostNShellV2WorkspaceUiCompliance(unittest.TestCase):
-    """Live workspace scan of `GhostNShell 2.0/apps/desktop` and `GhostNShell 2.0/apps/android/app/src/main`."""
+    """Live workspace scan of `desktop_electron/renderer` and `apps/android/runtime/app/src/main`."""
 
-    def test_desktop_css_zero_borders_and_24px_liquid_glass(self) -> None:
-        css_files = sorted(DESKTOP_ROOT.rglob("*.css"))
-        self.assertGreaterEqual(len(css_files), 5, "Desktop CSS files must exist in GhostNShell 2.0/apps/desktop")
-        all_issues = []
-        for path in css_files:
-            audit = UiLintEngine.audit_css_content(path.read_text(encoding="utf-8"), filename=path.name)
-            all_issues.extend(audit["issues"])
-            self.assertTrue(audit["has_glass_blur"], f"{path} missing 24px liquid-glass backdrop-filter")
-            self.assertTrue(audit["has_translucent_surface"], f"{path} missing translucent glass surface")
-        self.assertEqual(all_issues, [], f"Desktop CSS border violations: {all_issues}")
+    def test_desktop_composer_stays_borderless_on_focus(self) -> None:
+        overlay = (DESKTOP_ROOT / "css" / "overlay.css").read_text(encoding="utf-8")
+        rule = re.search(r"\.talk-text-input,\s*\.chat-talk-input\s*\{([^}]+)\}", overlay)
+        self.assertIsNotNone(rule)
+        for prop in ("border", "outline", "box-shadow"):
+            self.assertRegex(rule[1], rf"{prop}:\s*none\s*!important")
+        self.assertIn(":not(.talk-text-input):focus-visible", overlay)
 
     def test_desktop_html_and_js_zero_inline_borders(self) -> None:
         html_issues = []
@@ -333,14 +329,8 @@ class TestGhostNShellV2WorkspaceUiCompliance(unittest.TestCase):
         self.assertEqual(all_issues, [], f"Android Compose UI lint violations: {all_issues}")
         self.assertTrue(any_24dp_blur, "Android theme must configure 24.dp liquid-glass blur")
 
-    def test_zero_raw_unicode_emojis_across_desktop_and_android_ui(self) -> None:
+    def test_zero_raw_unicode_emojis_in_android_ui(self) -> None:
         emoji_hits = []
-        for ext in ("*.js", "*.html", "*.css"):
-            for path in sorted(DESKTOP_ROOT.rglob(ext)):
-                if path.name == "smoke_test.js" or "node_modules" in path.parts:
-                    continue
-                emoji_hits.extend(UiLintEngine.audit_zero_emojis(path.read_text(encoding="utf-8"), str(path.relative_to(GHOST_V2_ROOT.parent))))
-
         for ext in ("*.kt", "*.xml"):
             for path in sorted(ANDROID_MAIN_ROOT.rglob(ext)):
                 emoji_hits.extend(UiLintEngine.audit_zero_emojis(path.read_text(encoding="utf-8"), str(path.relative_to(GHOST_V2_ROOT.parent))))

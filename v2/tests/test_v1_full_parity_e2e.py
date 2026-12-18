@@ -235,12 +235,9 @@ class TestGhostShellV1FullParityE2E(unittest.TestCase):
         ):
             self.assertIn(token, fmap_text)
 
-        # Desktop host parity files
-        self.assertTrue((DESKTOP_DIR / "renderer" / "frame_viewer.html").is_file(), "Desktop renderer/frame_viewer.html missing")
-        self.assertTrue((DESKTOP_DIR / "renderer" / "js" / "window_resizer.js").is_file(), "Desktop window_resizer.js missing")
-        self.assertTrue((DESKTOP_DIR / "renderer" / "js" / "shell_ui_wings.js").is_file(), "Desktop shell_ui_wings.js missing")
-        self.assertTrue((DESKTOP_DIR / "renderer" / "js" / "views" / "chat_terminal.js").is_file(), "Desktop chat_terminal.js missing")
-        self.assertTrue((DESKTOP_DIR / "renderer" / "css" / "hub.css").is_file(), "Desktop hub.css missing")
+        for filename in ("frame_viewer.html", "js/components/window_resizer.js",
+                         "js/components/action_dock.js", "js/components/chat.js", "css/style.css"):
+            self.assertTrue((DESKTOP_DIR / "renderer" / filename).is_file(), filename)
 
         # Android 46-shell catalog, floating satellite wings / helpers / governor / HD2D / chat, & fresh ELF JNI symbols
         android_java = GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell"

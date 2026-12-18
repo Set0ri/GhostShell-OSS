@@ -952,7 +952,7 @@ runTest('Verify DashboardContextMenu actions and dynamic deploy/recall state', (
   assert.strictEqual(toggledShellId, 'luffy_shimeji');
 
   menu.dispatchAction('dossier', zoro);
-  assert.strictEqual(selectedShellId, null, 'Inspecting a card preserves the active shell');
+  assert.strictEqual(selectedShellId, null, 'Inspecting leaves the current companion alone');
   assert.strictEqual(dossierShownShell, zoro);
 
   menu.dispatchAction('stage', luffy);
@@ -7406,7 +7406,7 @@ runTest('Verify Horizontal Row Frame Sheet Pipeline implementation and configura
 });
 
 runTest('Verify Luffy Gold Standard 19-Action Suite & Horizontal Row Frame Sheets Parity', () => {
-  const luffyAndroid = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'luffy');
+  const luffyAndroid = path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'luffy');
   const luffyElectron = path.join(__dirname, '..', '..', 'desktop_electron', 'assets', 'characters', 'luffy');
 
   if (!fs.existsSync(luffyAndroid) && !fs.existsSync(luffyElectron)) return;
@@ -7434,7 +7434,7 @@ runTest('Verify Luffy Gold Standard 19-Action Suite & Horizontal Row Frame Sheet
 
 runTest('Verify Aria Gold Standard Action Suite, Horizontal Strips & 48 Shimeji Frames Parity', () => {
   const ariaCanonical = path.join(__dirname, '..', '..', 'assets', 'characters', 'aria');
-  const ariaAndroid = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'aria');
+  const ariaAndroid = path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'aria');
   const ariaElectron = path.join(__dirname, '..', '..', 'desktop_electron', 'assets', 'characters', 'aria');
 
   const targetDir = fs.existsSync(ariaCanonical) ? ariaCanonical : (fs.existsSync(ariaAndroid) ? ariaAndroid : null);
@@ -7623,53 +7623,26 @@ runTest('Verify focusing companion in OverlayApp broadcasts switch-shell to dash
     header: { update: () => {} },
     chat: { update: () => {} },
     settings: { update: () => {} },
-    selectShell: function(shellId, notifyOverlay = true) {
-      this.currentShellId = shellId;
-      this.stage.update();
-      this.stage.triggerJump();
-    }
+    selectShell: GhostShellApp.prototype.selectShell,
+    isShellDeployed: GhostShellApp.prototype.isShellDeployed
   };
   GhostShellApp.prototype.handleOverlayMessage.call(mockApp, { type: 'switch-shell', shellId: 'zoro_shimeji' });
   assert.strictEqual(mockApp.currentShellId, 'zoro_shimeji', 'Dashboard currentShellId must switch to zoro_shimeji');
   assert.strictEqual(stageUpdated, true, 'Stage update must be triggered');
-  assert.strictEqual(jumpTriggered, true, 'Stage mascot jump animation must be triggered');
+  assert.strictEqual(jumpTriggered, false, 'A shell change must not add a hop over its action');
 });
 
-runTest('Verify clicking wardrobe card selects shell on pedestal without opening dossier modal, and double click opens dossier modal', () => {
-  let selectedShellId = null;
-  let dossierShownShell = null;
-  const mockApp = {
-    isShellDeployed: () => false,
-    selectShell: (id) => { selectedShellId = id; }
-  };
-  const wardrobe = new WardrobeComponent(mockApp);
-  wardrobe.dossierModal = {
-    show: (shell) => { dossierShownShell = shell; }
-  };
-
-  const card = {
-    getAttribute: (attr) => (attr === 'data-shell-id' ? 'chopper_shimeji' : null)
-  };
-
-  // Single click simulation
-  const singleClickHandler = (e) => {
-    if (e.target && e.target.closest && e.target.closest('.card-deploy-btn')) return;
-    const shellId = card.getAttribute('data-shell-id');
-    wardrobe.app.selectShell(shellId);
-  };
-  singleClickHandler({ target: card });
-  assert.strictEqual(selectedShellId, 'chopper_shimeji', 'Single click must select shell');
-  assert.strictEqual(dossierShownShell, null, 'Single click must NOT open dossier modal');
-
-  // Double click simulation
-  const dblClickHandler = (e) => {
-    if (e.target && e.target.closest && e.target.closest('.card-deploy-btn')) return;
-    const shellId = card.getAttribute('data-shell-id');
-    const shell = COMPANIONS.find(s => s.id === shellId);
-    if (shell && wardrobe.dossierModal) wardrobe.dossierModal.show(shell);
-  };
-  dblClickHandler({ target: card });
-  assert.strictEqual(dossierShownShell.id, 'chopper_shimeji', 'Double click MUST open dossier modal');
+runTest('Wardrobe opens the visible editions on the front or directly in Panorama', () => {
+  const calls = [];
+  const wardrobe = new WardrobeComponent({
+    selectShell() { assert.fail('Inspecting must not select a shell'); },
+    openShellCard(...args) { calls.push(args); }
+  });
+  const shells = COMPANIONS.slice(0, 3);
+  const groups = shells.map(current => ({current}));
+  wardrobe._inspectCard(shells[1], groups);
+  wardrobe._inspectCard(shells[2], groups, 1);
+  assert.deepStrictEqual(calls, [[shells[1], shells, 0], [shells[2], shells, 1]]);
 });
 
 runTest('Verify switching to "show chat notification bubble" hides open speech bubble and updates head badges', () => {
@@ -9421,7 +9394,7 @@ console.log('\n--- System 62: Kaori (Ember Koi Mystic) Shimeji Sprite Pipeline &
 
 runTest('Verify Kaori (Ember Koi Mystic) 1:1 asset parity across Desktop & Android (48 shime frames, 22 GIFs, horizontal strips, spritesheet)', () => {
   const canonicalKaoriDir = path.join(__dirname, '..', '..', 'assets', 'characters', 'kaori');
-  const androidKaoriDir = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'kaori');
+  const androidKaoriDir = path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'kaori');
   const electronKaoriDir = path.join(__dirname, '..', 'assets', 'characters', 'kaori');
   const targetKaori = fs.existsSync(canonicalKaoriDir) ? canonicalKaoriDir : (fs.existsSync(androidKaoriDir) ? androidKaoriDir : null);
   if (!targetKaori) return;
@@ -9563,7 +9536,7 @@ runTest('Verify Kaori runtime deployment sky-drop, landing.gif touchdown, walk/r
 console.log('\n--- System 63: Avatar Korra 24-Frame Shimeji Sprite Pipeline & Cross-Platform Parity ---');
 
 runTest('Verify Avatar Korra 1:1 24-frame asset parity across Desktop & Android (30 24f GIFs, 30 6144x256 strips, 720 frame PNGs, 48 shime frames)', () => {
-  const androidKorraDir = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'korra');
+  const androidKorraDir = path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'korra');
   const electronKorraDir = path.join(__dirname, '..', 'assets', 'characters', 'korra');
   if (!fs.existsSync(androidKorraDir) && !fs.existsSync(electronKorraDir)) return;
 
@@ -9616,7 +9589,7 @@ runTest('Verify Avatar Korra 1:1 24-frame asset parity across Desktop & Android 
 });
 
 runTest('Verify Avatar Korra runtime deployment sky-drop, landing.gif touchdown, 24-frame elemental solo actions, Living Light profile, and Android source parity', () => {
-  const androidKorraDir = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'korra');
+  const androidKorraDir = path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'korra');
   const electronKorraDir = path.join(__dirname, '..', 'assets', 'characters', 'korra');
   if (!fs.existsSync(androidKorraDir) && !fs.existsSync(electronKorraDir)) return;
   const origDoc = global.document;
@@ -10556,7 +10529,7 @@ runTest('Verify all 34 actions x (1x24 6144x256 strip + 3x8 2048x256 third-strip
     : path.join(__dirname, '..', '..', 'assets', 'characters', 'antigravity_ta_24fps');
   const assetRoots = fs.existsSync(canonicalTa) ? [canonicalTa] : [
     path.join(__dirname, '..', 'assets', 'characters', 'antigravity_ta_24fps'),
-    path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'antigravity_ta_24fps')
+    path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'antigravity_ta_24fps')
   ];
 
   const staleNames = ['glasses_glint_smirk', 'hair_flip_charm', 'tie_pull_whisper'];
@@ -11366,7 +11339,7 @@ runTest('System 70: Chibi Rei Ayanami 24fps Evangelion strips, runtime actions, 
 
   for (const rootChars of [
     path.join(__dirname, '..', 'assets', 'characters', 'rei_ayanami_24fps'),
-    path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'rei_ayanami_24fps')
+    path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'rei_ayanami_24fps')
   ]) {
     if (!fs.existsSync(rootChars)) continue;
     assert.ok(fs.existsSync(path.join(rootChars, 'preview.png')));
@@ -11885,7 +11858,7 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
     : path.join(__dirname, '..', '..', 'assets', 'characters', 'antigravity_witch_24fps');
   const witchAssetDirs = fs.existsSync(canonicalWitch) ? [canonicalWitch] : [
     path.join(__dirname, '..', 'assets', 'characters', 'antigravity_witch_24fps'),
-    path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'antigravity_witch_24fps')
+    path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'antigravity_witch_24fps')
   ];
   for (const baseDir of witchAssetDirs) {
     if (!fs.existsSync(baseDir)) continue;
@@ -12990,7 +12963,7 @@ runTest('Verify DC Raven 24fps (raven_24fps_shimeji) 31-action parity, aliases, 
   // Verify validation_summary.json and Zero-Border frame viewer exist in both Electron and Android character dirs
   const ravenAssetDirs = [
     path.join(__dirname, '..', 'assets', 'characters', 'raven_24fps'),
-    path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'raven_24fps')
+    path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'raven_24fps')
   ];
   for (const baseDir of ravenAssetDirs) {
     if (!fs.existsSync(baseDir)) continue;
@@ -13201,7 +13174,7 @@ runTest('Verify Yor Forger 24fps (yor_forger_24fps_shimeji) 31-action parity, al
   // Verify validation_summary.json and Zero-Border frame viewer exist in both Electron and Android character dirs
   const yorAssetDirs = [
     path.join(__dirname, '..', 'assets', 'characters', 'yor_forger_24fps'),
-    path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'yor_forger_24fps')
+    path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'yor_forger_24fps')
   ];
   for (const baseDir of yorAssetDirs) {
     if (!fs.existsSync(baseDir)) continue;
@@ -13425,7 +13398,7 @@ runTest('Verify Lucy (Cyberpunk 2077 / Edgerunners Netrunner 24fps) 31-action pa
   // Verify validation_summary.json and Zero-Border frame viewer exist in both Electron and Android character dirs
   const lucyAssetDirs = [
     path.join(__dirname, '..', 'assets', 'characters', 'lucy_24fps'),
-    path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', 'lucy_24fps')
+    path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', 'lucy_24fps')
   ];
   for (const baseDir of lucyAssetDirs) {
     if (!fs.existsSync(baseDir)) continue;
@@ -13655,7 +13628,7 @@ runTest('Verify Code Geass 24fps Trio (Kallen Kozuki, C.C., Zero / Lelouch) 29-a
     assert.strictEqual(getArchetypeForShell(spec.shellId).id, spec.archetype);
     assert.strictEqual(getArchetypeForShell(spec.aliases[3]).id, spec.archetype);
 
-    const andrCharDir = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', spec.assetDir);
+    const andrCharDir = path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', spec.assetDir);
     if (fs.existsSync(charDir)) {
       for (const act of [...core21, ...allCustom]) {
         assert.ok(fs.existsSync(path.join(charDir, `${act}.gif`)), `Missing ${spec.assetDir}/${act}.gif`);
@@ -13969,7 +13942,7 @@ runTest('Verify Yoruichi Shihoin 24fps (yoruichi_24fps_shimeji) 31-action parity
     'special', 'meat_feast'
   ];
 
-  const andrCharDir = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets', 'characters', assetDir);
+  const andrCharDir = path.join(__dirname, '..', '..', 'apps', 'android', 'legacy', 'src', 'main', 'assets', 'characters', assetDir);
   if (fs.existsSync(charDir)) {
     for (const act of [...core21, ...soloActions]) {
       assert.ok(fs.existsSync(path.join(charDir, `${act}.gif`)), `Missing ${assetDir}/${act}.gif`);
@@ -14346,7 +14319,7 @@ runTest('System 78: Default-closed 60px Left Rail, Combined Top-Right Capsule, P
   assert.deepStrictEqual(
     RAIL_NAV_ITEMS.map(i => i.label),
     ['Deploy', 'Shelldex', 'Chat', 'Labs', 'Atelier', 'Settings'],
-    'The main navigation keeps Profile in the presence control'
+    'Profile belongs in the rail footer'
   );
 
   const mockNavClasses = new Set();
@@ -14463,7 +14436,8 @@ runTest('System 78: Default-closed 60px Left Rail, Combined Top-Right Capsule, P
   const closeIdx = mockHeaderEl.innerHTML.indexOf('id="btnClose"');
   assert.ok(deployIdx > -1 && deployIdx < trayIdx && trayIdx < minIdx && minIdx < closeIdx, 'Unified Top-Right Tray must order [ ● Deployed  ◐  −  ✕ ] inside #topRightCapsule');
   assert.strictEqual(mockHeaderEl.innerHTML.includes('id="btnMaximize"'), false, 'Unified Top-Right Tray must strictly omit Maximize');
-  assert.ok(mockHeaderEl.innerHTML.includes('>Recall<'), 'Single deployed mode must label #btnDeployTop as Recall');
+  assert.ok(mockHeaderEl.innerHTML.includes('>Recall<') && mockHeaderEl.innerHTML.includes('data-shell-icon="recall"'),
+    'The header names the available action when the shell is deployed');
 
   const headerSwarm = new UnifiedHeaderComponent({
     currentTab: 'tab-stage',
@@ -14517,6 +14491,7 @@ runTest('System 79: Unified Filled Minimal Vector Icon System (Heroicons 24/soli
   // 2. Left Rail & Sidebar Collapse/Expand use filled 24x24 SVGs
   for (const item of RAIL_NAV_ITEMS) {
     assert.ok(item.svg.includes('fill="currentColor"'), `Left Rail item ${item.label} must use filled SVG`);
+    assert.doesNotMatch(item.svg, /fill="(?!currentColor")/, `Left Rail item ${item.label} must inherit the theme`);
     assert.strictEqual(item.svg.includes('fill="none"'), false, `Left Rail item ${item.label} must NOT use stroked fill="none"`);
   }
   const mockNavClasses = new Set(['collapsed']);
@@ -15549,18 +15524,16 @@ runTest('System 91: Settings UI renders Hide Chat Bubble option + switch and Ove
     h.cleanup();
   }
 
-  // 3. Verify 5-platform parity across Android & v2 Rust/Desktop
+  // 3. Verify parity across Android and Rust
   const speechModelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'SpeechSettingsModels.kt'), 'utf8');
   const settingsPageKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'FullScreenGhostShellSettingsPage.kt'), 'utf8');
   const speechMgrKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'TinyAvatarSpeechManager.kt'), 'utf8');
   const cascadeRs = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'crates', 'ghostnshell-persistence', 'src', 'settings_cascade.rs'), 'utf8');
-  const cascadeJs = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'views', 'settings_cascade.js'), 'utf8');
 
   assert.ok(speechModelsKt.includes('HIDDEN(') && speechModelsKt.includes('title = "Hide Chat Bubble"'), 'Android SpeechSettingsModels.kt must define DialogueBubbleStyle.HIDDEN');
   assert.ok(settingsPageKt.includes('DialogueBubbleStyle.HIDDEN.key') && settingsPageKt.includes('title = "Hide Chat Bubble"'), 'Android FullScreenGhostShellSettingsPage.kt must expose Hide Bubble chip and Hide Chat Bubble switch');
   assert.ok(speechMgrKt.includes('bubbleStyle == DialogueBubbleStyle.HIDDEN'), 'Android TinyAvatarSpeechManager.kt must suppress autonomous bubbles when HIDDEN');
   assert.ok(cascadeRs.includes('HideChatBubble'), 'v2 Rust ChatDisplayMode must include HideChatBubble');
-  assert.ok(cascadeJs.includes('value="HideChatBubble"') && cascadeJs.includes('id="chkHideChatBubble"'), 'v2 settings_cascade.js must expose HideChatBubble option and checkbox');
 });
 
 // --- System 92: Pure Solid Theme-Adaptive Swarm Stage, 6-Tier Material Paper Elevation & Holistic UI Polish ---
@@ -15568,8 +15541,6 @@ console.log('\n--- System 92: Pure Solid Theme-Adaptive Swarm Stage, 6-Tier Mate
 
 runTest('System 92.1: Swarm Stage uses pure solid theme-adaptive well + recessed inner shadow across all themes & 5 targets', () => {
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
-  const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'tokens.css'), 'utf8');
-  const views2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'views.css'), 'utf8');
   const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
   const liquidThemeKt = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'android', 'runtime', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'LiquidGlassTheme.kt'), 'utf8');
@@ -15587,13 +15558,6 @@ runTest('System 92.1: Swarm Stage uses pure solid theme-adaptive well + recessed
   const ambientRuleIdx = styleCss.indexOf('.swarm-arena-ambient,');
   assert.ok(ambientRuleIdx > 0 && styleCss.slice(ambientRuleIdx, ambientRuleIdx + 220).includes('display: none !important;'),
     '.swarm-arena-ambient, .swarm-arena-horizon, and .swarm-arena-floor-glow must be hidden');
-
-  // 2. 2.0 Desktop: all 8 themes define solid --bg-stage-well & --shadow-stage-inset, applied on .inline-overlay-stage
-  for (const hex of ['#E2E8F4', '#090e1a', '#040E12', '#11070E', '#100B04', '#060410', '#11111B', '#080e1d']) {
-    assert.ok(tokens2Css.toLowerCase().includes(`--bg-stage-well: ${hex.toLowerCase()};`), `v2 tokens.css must define solid --bg-stage-well ${hex}`);
-  }
-  assert.ok(views2Css.includes('background: var(--bg-stage-well) !important;') && views2Css.includes('box-shadow: var(--shadow-stage-inset) !important;'),
-    'v2 .inline-overlay-stage must use pure solid --bg-stage-well + --shadow-stage-inset');
 
   // 3. 1.0 & 2.0 Android parity: solid theme-adaptive well + Canvas recessed inner shadow + elevated card shadows
   assert.ok(panelsKt.includes('swarmWellColor') && panelsKt.includes('swarmInsetShadowColor') && panelsKt.includes('SolidColor(swarmWellColor)'),
@@ -15654,13 +15618,9 @@ runTest('System 92.2: Material Paper multi-tier elevation tokens, collapsed rail
 // --- System 93: Flush Frame-Integrated Left Side Panel & Non-Overlapping In-Modal Top Header Bar ---
 console.log('\n--- System 93: Flush Frame-Integrated Left Side Panel & Non-Overlapping In-Modal Top Header Bar ---');
 
-runTest('System 93: Left side panel is flush part of window frame and Deploy/Theme/Min/Close sit inside modal header (never floating over content) across 1.0, 2.0 & Android', () => {
+runTest('System 93: Left side panel is flush part of window frame and Deploy/Theme/Min/Close sit inside modal header (never floating over content) across Desktop and Android', () => {
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
-  const index2Html = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'index.html'), 'utf8');
-  const layout2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'layout.css'), 'utf8');
-  const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'tokens.css'), 'utf8');
-  const app2Js = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'app.js'), 'utf8');
   const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
 
@@ -15693,23 +15653,6 @@ runTest('System 93: Left side panel is flush part of window frame and Deploy/The
   assert.ok(capsuleBlock.includes('background: transparent !important;') && capsuleBlock.includes('box-shadow: none !important;'),
     '.top-right-capsule must sit chromelessly inside the modal header without a floating card halo');
 
-  // 2. GhostShell 2.0 Desktop: Flush .app-frame + .nav-rail (--rail-bg, border-radius: 0, collapsible #btnCollapseNavRail) + flush in-modal .topbar-glass
-  assert.ok(index2Html.includes('id="btnCollapseNavRail"'), 'v2 index.html must include #btnCollapseNavRail');
-  assert.ok(app2Js.includes('is-rail-collapsed') && app2Js.includes('panelLeftOpen'), 'v2 app.js must wire collapsible left rail');
-  assert.strictEqual((tokens2Css.match(/--rail-bg:/g) || []).length, 8, 'v2 tokens.css must define --rail-bg across all 8 themes');
-
-  const appFrame2Block = layout2Css.slice(layout2Css.indexOf('.app-frame {'), layout2Css.indexOf('.app-frame {') + 260);
-  assert.ok(appFrame2Block.includes('gap: 0;') && appFrame2Block.includes('padding: 0;'),
-    'v2 .app-frame must enforce padding: 0 and gap: 0');
-
-  const navRail2Block = layout2Css.slice(layout2Css.indexOf('.nav-rail {'), layout2Css.indexOf('.nav-rail {') + 360);
-  assert.ok(navRail2Block.includes('border-radius: 0;') && (navRail2Block.includes('box-shadow: none;') || navRail2Block.includes('box-shadow: var(--shadow-rail);')),
-    'v2 .nav-rail must enforce border-radius: 0 and flush rail shadow/no-shadow');
-
-  const topbar2Block = layout2Css.slice(layout2Css.indexOf('.topbar-glass {'), layout2Css.indexOf('.topbar-glass {') + 360);
-  assert.ok(topbar2Block.includes('border-radius: 0;') && topbar2Block.includes('background: transparent;') && topbar2Block.includes('box-shadow: none;'),
-    'v2 .topbar-glass must sit flush inside .workspace-main without a floating card');
-
   // 3. Android 1:1 Parity: Flush GhostShellLeftRail & non-floating GhostShellTopRightAppearanceTray
   const railKtBlock = panelsKt.slice(panelsKt.indexOf('fun GhostShellLeftRail('), panelsKt.indexOf('fun GhostShellLeftRail(') + 1600);
   assert.ok(!railKtBlock.includes('RoundedCornerShape(22.dp)'), 'Android GhostShellLeftRail must be flush with frame (no 22.dp pill rounding)');
@@ -15719,11 +15662,9 @@ runTest('System 93: Left side panel is flush part of window frame and Deploy/The
 // --- System 94: Stationary Frosted-Glass Top Header on Desktop 1.0 & Scroll-Away Top Controls on 2.0 / Android ---
 console.log('\n--- System 94: Stationary Frosted-Glass Top Header (Desktop 1.0) & Scroll-Away Top Controls (2.0 / Android) ---');
 
-runTest('System 94: Desktop 1.0 #headerBar is stationary with darker translucent blur over #viewportStack (2.0 / Android unchanged)', () => {
+runTest('System 94: Desktop 1.0 #headerBar is stationary with darker translucent blur over #viewportStack (Android unchanged)', () => {
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
-  const layout2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'layout.css'), 'utf8');
-  const app2Js = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'app.js'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
 
   // 1. GhostShell 1.0 Desktop: #headerBar sits inside #workspaceFrameMain right before #viewportStack, pinned at top with frosted blur & .is-scrolled elevation
@@ -15815,16 +15756,6 @@ runTest('System 94: Desktop 1.0 #headerBar is stationary with darker translucent
     else delete global.document;
   }
 
-  // 2. GhostShell 2.0 Desktop: .workspace-main scrolls both .topbar-glass and .view-scroll-stage together
-  const wsMainBlock = layout2Css.slice(layout2Css.indexOf('.workspace-main {'), layout2Css.indexOf('.workspace-main {') + 280);
-  const topbarBlock = layout2Css.slice(layout2Css.indexOf('.topbar-glass {'), layout2Css.indexOf('.topbar-glass {') + 420);
-  const stageBlock = layout2Css.slice(layout2Css.indexOf('.view-scroll-stage {'), layout2Css.indexOf('.view-scroll-stage {') + 220);
-  assert.ok(wsMainBlock.includes('overflow-y: auto;'), '.workspace-main must be the vertical scroll container in GhostShell 2.0');
-  assert.ok(topbarBlock.includes('position: relative;') && !topbarBlock.includes('sticky') && !topbarBlock.includes('fixed') && topbarBlock.includes('-webkit-app-region: no-drag;'),
-    '.topbar-glass must scroll away with .workspace-main');
-  assert.ok(stageBlock.includes('overflow: visible;'), '.view-scroll-stage must let .workspace-main handle unified scroll');
-  assert.ok(app2Js.includes('stage.parentElement.scrollTop = 0'), 'GhostShell 2.0 navigateTo must reset .workspace-main scrollTop');
-
   // 3. Android 1:1 Parity: renderScrollAwayHeaderRow inside verticalScroll on HOME + scrollAwayHeaderConnection on inner-scroll panels
   assert.ok(dashKt.includes('renderScrollAwayHeaderRow(Modifier.padding(bottom = 2.dp))') && dashKt.includes('scrollAwayHeaderConnection'),
     'Android DashboardScreen.kt must scroll top controls out of view on scroll across all panels');
@@ -15833,10 +15764,9 @@ runTest('System 94: Desktop 1.0 #headerBar is stationary with darker translucent
 // --- System 95: Dual Bespoke Materiality (#1 + #4), Darker Left Nav Across All Themes & Theme-Adaptive Shell Casings (Option B Dark / Option C Light) ---
 console.log('\n--- System 95: Dual Bespoke Materiality (#1 + #4), Darker Left Nav Across All Themes & Theme-Adaptive Shell Casings ---');
 
-runTest('System 95: Production #1+#4 textures, darker Left Nav luminance across all 5+8+3 themes, Option C Light Alcove & Option B Dark Pearl Bubble', () => {
+runTest('System 95: Production #1+#4 textures, darker Left Nav luminance across all desktop and Android themes, Option C Light Alcove & Option B Dark Pearl Bubble', () => {
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
-  const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'tokens.css'), 'utf8');
   const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
   const { resolveShellSignatureAura } = require('../renderer/js/components/wardrobe.js');
@@ -15875,17 +15805,6 @@ runTest('System 95: Production #1+#4 textures, darker Left Nav luminance across 
     assert.ok(railLuma < winLuma - 4, `${selector}: Left Nav luma (${railLuma.toFixed(1)}) must be visibly darker than Right Panel luma (${winLuma.toFixed(1)})`);
   }
 
-  for (const selector of [':root,', '[data-theme="obsidian"] {', '[data-theme="aurora"] {', '[data-theme="sakura"] {', '[data-theme="solaris"] {', '[data-theme="cyber"] {', '[data-theme="catppuccin"] {', '[data-theme="dark_glass"] {']) {
-    const idx = tokens2Css.lastIndexOf(selector);
-    assert.ok(idx >= 0, `Missing 2.0 theme block ${selector}`);
-    const block = tokens2Css.slice(idx, tokens2Css.indexOf('}', idx));
-    const deepMatch = block.match(/--bg-deep:\s*([^;]+);/);
-    const railMatch = block.match(/--rail-bg:\s*([^;]+);/);
-    assert.ok(deepMatch && railMatch, `2.0 ${selector} must define --bg-deep and --rail-bg`);
-    assert.ok(relLuma(parseRgbColor(railMatch[1])) < relLuma(parseRgbColor(deepMatch[1])) - 2,
-      `v2 ${selector}: --rail-bg must be darker than --bg-deep`);
-  }
-
   // 3. Theme-Adaptive Casings: Option C (Alcove) in Light Theme & Option B (Refractive Pearl Bubble) in all Dark Themes
   assert.ok(styleCss.includes('height: 98px;\n  border-radius: 16px;') || styleCss.includes('height: 98px;\r\n  border-radius: 16px;'),
     'Light theme must render Option C Machined Sanctuary Alcove (98px height, 16px radius)');
@@ -15910,20 +15829,15 @@ runTest('System 95: Production #1+#4 textures, darker Left Nav luminance across 
 // =========================================================================
 console.log('\n--- System 96: OSS Brand Parity, Wall Facing, Taskbar Auto-Hide, Ledge Dangle & Modular Store ---');
 
-runTest('Verify GhostShell app icon, zero notification bubble glow, and Solo Mode pedestal departure across 1.0 & v2', () => {
+runTest('Verify GhostShell app icon, zero notification bubble glow, and Solo Mode pedestal departure on desktop', () => {
   const ossRoot = path.join(__dirname, '..', '..');
   assert.ok(fs.existsSync(path.join(ossRoot, 'desktop_electron', 'assets', 'ghostshell.ico')), '1.0 desktop icon missing');
-  assert.ok(fs.existsSync(path.join(ossRoot, 'apps', 'desktop', 'alternate', 'assets', 'ghostshell.ico')), 'v2 desktop icon missing');
 
   const overlayCss1 = fs.readFileSync(path.join(ossRoot, 'desktop_electron', 'renderer', 'css', 'overlay.css'), 'utf8');
-  const overlayCss2 = fs.readFileSync(path.join(ossRoot, 'apps', 'desktop', 'alternate', 'renderer', 'css', 'overlay.css'), 'utf8');
   assert.ok(overlayCss1.includes('.shimeji-head-badge') && overlayCss1.includes('box-shadow: none !important') && overlayCss1.includes('filter: none !important'), '1.0 notification bubble must disable glow');
-  assert.ok(overlayCss2.includes('box-shadow: none !important') && overlayCss2.includes('filter: none !important'), 'v2 notification bubble must disable glow');
 
   const stage1Js = fs.readFileSync(path.join(ossRoot, 'desktop_electron', 'renderer', 'js', 'components', 'stage.js'), 'utf8');
-  const stage2Js = fs.readFileSync(path.join(ossRoot, 'apps', 'desktop', 'alternate', 'renderer', 'js', 'components', 'stage.js'), 'utf8');
-  assert.ok(stage1Js.includes('stageDepartedPill') && stage1Js.includes('is-deployed-departed'), '1.0 StageComponent must implement Solo departure');
-  assert.ok(stage2Js.includes('stageDepartedPill') && stage2Js.includes('is-deployed-departed'), 'v2 StageComponent must implement Solo departure');
+  assert.ok(!stage1Js.includes('stageDepartedPill') && stage1Js.includes('is-deployed-departed'), '1.0 Solo departure keeps Recall off the island');
 });
 
 runTest('Verify AG Witch (left-native) & Cyber TA (right-native) face into both left and right screen walls', () => {
@@ -15975,7 +15889,7 @@ runTest('Verify DPI-aware taskbar tracker auto-hide response & window LEDGE_DANG
   assert.ok(fs.existsSync(trackerPath) && fs.readFileSync(trackerPath, 'utf8').includes('SetProcessDpiAwarenessContext'), 'DPI-aware taskbar_tracker.py must exist');
 });
 
-runTest('Verify 13 core characters + all catalog previews + removed hot_ta/knight/pip + modular path resolver', () => {
+runTest('Verify 13 core characters, all registered previews, local editions and modular paths', () => {
   const ossRoot = path.join(__dirname, '..', '..');
   const coreCharsDir = path.join(ossRoot, 'assets', 'characters');
   const storePrevDir = path.join(ossRoot, 'assets', 'store_previews');
@@ -15983,8 +15897,9 @@ runTest('Verify 13 core characters + all catalog previews + removed hot_ta/knigh
   const prevDirs = fs.readdirSync(storePrevDir).filter(d => fs.statSync(path.join(storePrevDir, d)).isDirectory());
 
   assert.strictEqual(coreDirs.length, 13, `Expected 13 core character dirs, got ${coreDirs.length}`);
-  const { shells } = require('../../packs/registry.json');
-  assert.deepStrictEqual(prevDirs.sort(), shells.map(shell => shell.slug).sort(), 'Each catalog shell needs its own preview');
+  const previews = JSON.parse(fs.readFileSync(path.join(storePrevDir, 'registry.json'), 'utf8')).shells;
+  assert.deepStrictEqual(previews, require('../../packs/registry.json').shells);
+  assert.deepStrictEqual(prevDirs.sort(), previews.map(row => row.slug).sort());
   for (const removed of ['mentor_ta', 'hot_ta', 'knight', 'pip', 'cosmic_singularity', 'custom_holo_core']) {
     assert.ok(!coreDirs.includes(removed), `Removed shell ${removed} must not exist in assets/characters`);
   }

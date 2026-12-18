@@ -21,7 +21,7 @@ function sample(assetDir) {
 const shell = sample('cc_paper_lily_3x');
 const toon = sample('luffy_gear5_toon_6x');
 const stage = new StageComponent({ getCurrentShell: () => shell });
-const picker = () => stage._buildCustomDropdownHtml(shell);
+const activeForm = () => stage._actionChoices(shell).find(item => item.form && item.current).label;
 const menu = new OverlayContextMenu({});
 const shortcut = () => menu.getActionList({ shell }, { includeCharacterSpecials: true })
   .find(item => item.shortcut === 'G');
@@ -29,10 +29,10 @@ assert.equal(data.namedPackForm(sample('other')), null);
 assert.equal(data.namedPackForm({ ...shell, capabilities: { clips } }), null);
 assert.equal(data.namedPackForm(shell).title, 'C.C. · Lily gown');
 assert.equal(shortcut().label, 'Switch to White pilot suit');
-assert.match(picker(), /aria-pressed="true">Lily gown ✓/);
+assert.equal(activeForm(), 'Lily gown');
 assert.equal(data.packForm(shell, 'legendary'), 'legendary');
 assert.equal(data.namedPackForm(shell).title, 'C.C. · White pilot suit');
-assert.match(picker(), /aria-pressed="true">White pilot suit ✓/);
+assert.equal(activeForm(), 'White pilot suit');
 assert.equal(shortcut().label, 'Switch to Lily gown');
 assert.equal(data.packArtwork(shell, 'typing.gif'), 'legendary--typing.webp');
 assert.equal(data.packArtwork(shell, 'walk.gif'), 'legendary--walk.webp');

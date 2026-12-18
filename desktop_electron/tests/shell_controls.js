@@ -141,6 +141,7 @@ async function checkShellControls({ check, byId, settle, fits }) {
   check(!c.unreadCount && app.speechBubble.text === 'Read me', 'read notification');
   click('speechBubbleReply');
   check(document.activeElement === byId('talkInput') && app.talkBar.replyContext.text === 'Read me', 'reply and focus');
+  check(getComputedStyle(byId('talkInput')).outlineStyle === 'none', 'focused talk input has no outline');
   byId('speechBubbleClose').focus();  // The close affordance appears on hover or keyboard focus.
   byId('speechBubbleClose').click();
   check(!app.speechBubble.isVisible && app.talkBar.isVisible, 'close bubble independently');

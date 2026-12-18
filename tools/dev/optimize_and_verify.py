@@ -136,9 +136,6 @@ def build_gallery(
     entries: list[dict[str, Any]] = []
 
     electron_targets = [
-        ("desktop_v2_hub_home.png", "desktop_v2_hub_home.webp", 1560),
-        ("desktop_v2_settings_cascade.png", "desktop_v2_settings_cascade.webp", 1560),
-        ("desktop_v2_ai_and_budget.png", "desktop_v2_ai_and_budget.webp", 1560),
         ("desktop_v1_casings_and_studio.png", "desktop_v1_casings_and_studio.webp", 1520),
         ("comp_single_shell_glance.png", "comp_single_shell_glance.webp", 1120),
         ("comp_multi_shell_squad.png", "comp_multi_shell_squad.webp", 1560),

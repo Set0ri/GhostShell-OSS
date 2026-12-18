@@ -1,10 +1,11 @@
-name: CI Desktop (1.0 & 2.0)
+name: CI Desktop
 
 on:
   push:
     branches: [main, master, "release/**"]
     paths:
       - "apps/desktop/**"
+      - "integrations/**"
       - "scripts/build-runtime.cjs"
       - "apps/android/runtime/app/src/**"
       - "engine/**"
@@ -33,6 +34,7 @@ on:
     branches: [main, master]
     paths:
       - "apps/desktop/**"
+      - "integrations/**"
       - "scripts/build-runtime.cjs"
       - "apps/android/runtime/app/src/**"
       - "engine/**"
@@ -67,7 +69,7 @@ concurrency:
 
 jobs:
   desktop-test:
-    name: Desktop 1.0 Parity & 2.0 Smoke
+    name: Desktop, Atelier and shared runtime
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -78,10 +80,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            desktop_electron/package-lock.json
-            apps/desktop/alternate/package-lock.json
-            apps/desktop/shell_ui_rig/package-lock.json
+          cache-dependency-path: desktop_electron/package-lock.json
 
       - name: Check shared packages and compatibility commands offline
         run: node --test tests/repository-layout.test.cjs
@@ -90,7 +89,7 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
-      - name: Install Dependencies (Desktop 1.0)
+      - name: Install Dependencies (Desktop)
         working-directory: desktop_electron
         run: npm ci --no-audit
 
@@ -98,9 +97,9 @@ jobs:
         run: |
           export NODE_PATH="$PWD/desktop_electron/node_modules"
           node tools/atelier/verify-source.cjs
-          node --test tools/atelier/hd24/test-*.cjs
+          node --test tools/atelier/hd24/test-*.cjs tools/atelier/tests/{walk,resolution,typing}.cjs tools/atelier/workflow/graph.test.cjs
 
-      - name: Run Desktop 1.0 Automated Parity & Contract Suites
+      - name: Run Desktop Automated Parity & Contract Suites
         working-directory: apps/desktop
         run: npm test
 
@@ -112,17 +111,7 @@ jobs:
       - name: Build Rust Host Bridge
         run: python scripts/oss/cargo_reproducible.py --manifest-path engine/Cargo.toml --build-release-bin host_bridge --verify-binaries engine/target/release
 
-      - name: Install Dependencies (Desktop 2.0)
-        working-directory: apps/desktop/alternate
-        run: npm ci --no-audit
-
-      - name: Run Desktop 2.0 RPC Contract & Smoke Tests
-        working-directory: apps/desktop/alternate
-        run: npm test
-
-      - name: Install Dependencies (Shell UI Rig)
-        working-directory: apps/desktop/shell_ui_rig
-        run: npm ci --no-audit
-
-      - name: Run Shell UI Rig Contract Suite
-        run: node apps/desktop/shell_ui_rig/test_rig.mjs
+      - name: Check the desktop entry points and the Rust session
+        run: |
+          python -m unittest discover -s tests -p test_desktop_launch.py
+          python -m unittest discover -s v2/tests -p test_adversarial_m2_challenger_2.py

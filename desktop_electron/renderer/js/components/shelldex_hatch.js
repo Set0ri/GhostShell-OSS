@@ -1020,7 +1020,8 @@ const SHELLDEX_HATCH = (() => {
 
   // Evolution shares the hatch motifs and release cue. The existing shell
   // occupies the center instead of an egg, with no cracks or hatch replay.
-  function paintEvolution(ctx, scene, time) {
+  function paintEvolution(ctx, source, time) {
+    const scene = { ...source, accent: source.id === 'grove' ? '#9ceaff' : '#c5baff' };
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const charge = smooth(-2.5, -.2, time);

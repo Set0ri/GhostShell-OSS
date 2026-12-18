@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List
 
-from live_harness import DESKTOP_DIR, GHOST_V2_ROOT, LiveHostBridge, pick_free_tcp_port
+from live_harness import DESKTOP_DIR, DESKTOP_HOST, GHOST_V2_ROOT, LiveHostBridge, pick_free_tcp_port
 
 
 class _LocalTestHttpState:
@@ -703,12 +703,14 @@ class TestRound1AuditFixesE2E(unittest.TestCase):
         self.assertIn("requires_reconsent", sensory_kt)
         self.assertIn("pruneStaleClipCache", sensory_kt)
 
-        # [P0-5] & [P2-18]: Desktop HAL implements real voice STT IPC + multi-DPI/edge clock mask
-        hal_js = (DESKTOP_DIR / "platform_hal.js").read_text(encoding="utf-8")
-        main_js = (DESKTOP_DIR / "main.js").read_text(encoding="utf-8")
-        self.assertIn("computeTaskbarClockMaskRect", hal_js)
-        self.assertIn("transcribeAudioBuffer", hal_js)
-        self.assertIn("ghost:transcribe-audio", main_js)
+        # The desktop host owns display geometry and gates dictation.
+        main_js = (DESKTOP_HOST / "main.js").read_text(encoding="utf-8")
+        panels = (DESKTOP_HOST / "host" / "display_panels.js").read_text(encoding="utf-8")
+        preload = (DESKTOP_DIR / "preload.js").read_text(encoding="utf-8")
+        self.assertIn("computeVirtualDesktopTopology", panels)
+        self.assertIn("ipcMain.handle('start-dictation'", main_js)
+        self.assertIn("await mediaAccess.microphone(", main_js)
+        self.assertIn("safeInvoke('start-dictation')", preload)
 
 
 if __name__ == "__main__":

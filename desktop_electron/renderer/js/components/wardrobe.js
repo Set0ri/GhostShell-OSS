@@ -1070,7 +1070,8 @@ class WardrobeComponent {
         : this.app.isShellLightingEnabled(shell.id);
 
       const meta = getMeta(shell);
-      const localOnly = ['installed', 'local_imported'].includes(shell.packSource) && !shell.downloadUrl;
+      const localOnly = shell.catalogDownloads == null &&
+        ['installed', 'local_imported'].includes(shell.packSource) && !shell.downloadUrl;
       const restSprite = getRest(shell);
       // Some older shells have a small shime1 frame and a sharper idle portrait
       // alongside it. Only use a preview explicitly listed for this same folder.
@@ -1140,7 +1141,7 @@ class WardrobeComponent {
               aria-label="Switch to ${form.labels[form.next]}"><span aria-hidden="true">⇄</span>${form.labels[form.next]}</button>` : ''}
             <span
               class="card-shell-stat"
-              title="${localOnly ? 'Installed locally' : meta.downloadsExact + ' downloads'}"
+              title="${localOnly ? 'Installed locally' : meta.downloadsExact + (meta.downloadsNum === 1 ? ' download' : ' downloads')}"
             >
               ${DOWNLOAD_ICON_SVG}<span>${localOnly ? 'Local' : meta.downloadsCompact}</span>
             </span>

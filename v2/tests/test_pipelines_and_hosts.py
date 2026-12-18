@@ -173,18 +173,18 @@ class TestAnimationCreationPipelines(unittest.TestCase):
         verify = resolver.verify_all_47_present()
         self.assertTrue(verify["all_present"], f"Missing shell assets: {verify['missing']}")
 
-        # Verify Desktop `platform_hal.js` resolves all 50 shells cleanly
-        hal_path = (DESKTOP_DIR / "platform_hal.js").resolve()
-        hal_code = (
-            f"const h = require({json.dumps(str(hal_path))});"
-            f"const ids = {json.dumps(list(CANONICAL_47_SHELL_IDS))};"
-            "const out = h.resolveAllShellBundles(ids);"
-            "console.log(JSON.stringify(Object.keys(out).sort()));"
+        # Desktop uses the shipped catalog, including editions added after the Rust fixture.
+        catalog_code = (
+            "const registry = require('../packages/shelldex');"
+            "const library = require('./agent.cjs').library();"
+            "const bundled = registry.read(registry.snapshot).included;"
+            "console.log(JSON.stringify(bundled.map(({slug}) => [slug, library.has(slug)])));"
         )
-        desktop_ids = json.loads(
-            subprocess.run([NODE_BIN, "-e", hal_code], capture_output=True, text=True, check=True, timeout=5.0).stdout.strip()
-        )
-        self.assertEqual(desktop_ids, sorted(CANONICAL_47_SHELL_IDS))
+        result = subprocess.run([NODE_BIN, "-e", catalog_code], cwd=DESKTOP_DIR, capture_output=True,
+                                text=True, check=True, timeout=10.0)
+        bundled = dict(json.loads(result.stdout))
+        self.assertIn("ghostshell", bundled)
+        self.assertEqual([slug for slug, present in bundled.items() if not present], [])
 
         # Verify Android `engine/ShellCatalogData.kt` defines 48 unique ShellRecord entries with the active core
         kt_cat = (

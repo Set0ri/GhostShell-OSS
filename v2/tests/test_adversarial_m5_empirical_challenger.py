@@ -147,17 +147,12 @@ class TestHygieneAndPathLeakage(unittest.TestCase):
         for d in subdirs:
             self.assertTrue((d / "shell.toml").is_file(), f"Missing shell.toml in {d.name}")
 
-    def test_franchise_slugs_purged_from_ffi_and_workbench(self):
-        """Adversarially tests whether third-party franchise slugs leak into FFI and workbench."""
+    def test_franchise_slugs_purged_from_ffi(self):
+        """Adversarially tests whether third-party franchise slugs leak into FFI."""
         # 1. ghostnshell-ffi engine.rs
         engine_rs = REPO_ROOT / "engine" / "crates" / "ghostnshell-ffi" / "src" / "engine.rs"
         self.assertTrue(engine_rs.is_file())
         engine_src = engine_rs.read_text(encoding="utf-8")
-
-        # 2. workbench_m5.js
-        m5_js = REPO_ROOT / "apps" / "desktop" / "shell_ui_rig" / "public" / "workbench_m5.js"
-        self.assertTrue(m5_js.is_file())
-        m5_src = m5_js.read_text(encoding="utf-8")
 
         violations = []
         for slug in BLOCKED_FRANCHISE_SLUGS:
@@ -169,13 +164,7 @@ class TestHygieneAndPathLeakage(unittest.TestCase):
                     if m:
                         violations.append(f"engine.rs:{lno} [{slug}] -> {line.strip()[:80]}")
 
-            # Look in workbench_m5.js
-            for lno, line in enumerate(m5_src.splitlines(), start=1):
-                m = re.search(pattern, line, re.IGNORECASE)
-                if m:
-                    violations.append(f"workbench_m5.js:{lno} [{slug}] -> {line.strip()[:80]}")
-
-        self.assertEqual(violations, [], "Franchise slug leak detected in engine.rs or workbench_m5.js:\n" + "\n".join(violations[:15]))
+        self.assertEqual(violations, [], "Franchise slug leak detected in engine.rs:\n" + "\n".join(violations[:15]))
 
 
 class TestProvenanceManifest(unittest.TestCase):
@@ -466,42 +455,6 @@ class TestMigratedRuntimePacks(unittest.TestCase):
                     fp = Path(root) / f
                     self.assertNotIn(fp.suffix.lower(), BLOCKED_EXTS, f"Blocked extension {fp.suffix} in {fp}")
                     self.assertLessEqual(fp.stat().st_size, 10 * 1024 * 1024, f"File {fp} exceeds 10 MB limit")
-
-
-class TestWorkbenchM5Parity(unittest.TestCase):
-    """Area 4: Workbench M5 UI Rig Parity & Slug Alignment"""
-
-    def test_workbench_m5_zero_borders(self):
-        """Verifies workbench_m5.js strictly enforces Zero Borders."""
-        m5_js = REPO_ROOT / "apps" / "desktop" / "shell_ui_rig" / "public" / "workbench_m5.js"
-        self.assertTrue(m5_js.is_file(), "workbench_m5.js must exist")
-
-        content = m5_js.read_text(encoding="utf-8")
-
-        # Zero borders rule: check for non-zero / non-none borders
-        border_pattern = re.compile(
-            r"\bborder(?:-(?:top|bottom|left|right|width|style|color))?\s*:\s*(?!\s*(?:none\b|0\b))[^;]+",
-            re.IGNORECASE,
-        )
-        border_violations = border_pattern.findall(content)
-        self.assertEqual(border_violations, [], f"Border violations in workbench_m5.js: {border_violations}")
-        self.assertIn("FLOOR_Y = 236", content, "workbench_m5.js must define FLOOR_Y = 236")
-
-    def test_workbench_m5_slug_alignment_with_migrated_packs(self):
-        """Verifies that all active Tier B slugs in workbench_m5.js match the distributed catalog and miniature previews."""
-        m5_js = REPO_ROOT / "apps" / "desktop" / "shell_ui_rig" / "public" / "workbench_m5.js"
-        self.assertTrue(m5_js.is_file(), "workbench_m5.js must exist")
-        content = m5_js.read_text(encoding="utf-8")
-
-        # Extract TIER_B_CANONICAL_SHELLS slug entries
-        tier_b = content.split("export const TIER_B_CANONICAL_SHELLS =", 1)[1].split("].map", 1)[0]
-        tier_b_slugs = re.findall(r"slug:\s*'([^']+)'", tier_b)
-        self.assertEqual(len(tier_b_slugs), 68)
-        self.assertEqual(set(tier_b_slugs), {row["slug"] for row in json.loads(
-            (REPO_ROOT / "packs" / "registry.json").read_text())["shells"]})
-
-        previews = REPO_ROOT / "assets" / "store_previews"
-        self.assertEqual(set(tier_b_slugs), {p.name for p in previews.iterdir() if p.is_dir()})
 
 
 if __name__ == "__main__":

@@ -8,19 +8,6 @@ async function checkIconMotion({ check }) {
     ...Object.keys(FILLED_TRAY_PATHS).filter(n => !['notifBubbleFill', 'snoozeZzzWave'].includes(n))
       .map(name => renderFilledTrayIcon(name))
   ];
-  for (const file of ['alternate/renderer/js/icons.js', 'shell_ui_rig/public/js/icons.js']) {
-    const lib = await import(new URL('../../apps/desktop/' + file, document.baseURI).href);
-    // Navigation, composer and tray have different control names but share artwork.
-    for (const [control, artwork] of Object.entries({
-      shells: 'shells', shelldex: 'shelldex', settings: 'settings', chat: 'chat', labs: 'labs',
-      mic: 'mic', camera: 'camera', monitor: 'monitor', send: 'arrowUp', stop: 'stop',
-      rocket: 'deploy', power: 'recall'
-    })) {
-      check(lib.icon(control).includes(HUD_ICON_PATHS[artwork]), file + ' mismatched ' + control);
-    }
-    icons.push(...Object.keys(lib.LUCIDE_PATHS).map(name => lib.icon(name)),
-      ...Object.keys(lib.FILLED_TRAY_PATHS).map(name => lib.filledIcon(name)));
-  }
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;inset:0;z-index:999999;pointer-events:auto';
   host.innerHTML = icons.map(svg => '<button style="width:36px;height:36px">' + svg + '</button>').join('');
@@ -50,6 +37,15 @@ async function checkIconMotion({ check }) {
     }
     hover(button);
     check(animations(button).length === tracks.length, 'stacked animations for ' + name);
+    if (name === 'recall') {
+      const [ghost, tray] = svg.querySelectorAll('path');
+      check(tray && tracks.some(a => a.effect.target === ghost), 'Recall animates the ghost separately');
+      const start = ghost.getBoundingClientRect().top;
+      const base = tray.getBoundingClientRect().top;
+      tracks.forEach(a => { a.currentTime = a.effect.getTiming().duration * 2 / 3; });
+      check(ghost.getBoundingClientRect().top > start && tray.getBoundingClientRect().top === base,
+        'Recall lowers the ghost into a stationary tray');
+    }
     if (name === 'trayTalk' || name === 'trayVision') {
       const path = svg.querySelector('path');
       const sample = getComputedStyle(path).d;
@@ -143,8 +139,6 @@ async function checkIconEntrances({ check, settle }) {
 }
 
 async function checkIconBehaviors({ check, settle }) {
-  const { syncMediaIcon } = await import(new URL(
-    '../../apps/desktop/shell_ui_rig/public/js/media_icon.js', document.baseURI).href);
   const host = document.createElement('div');
   host.id = 'motionInteraction';
   host.style.cssText = 'position:fixed;top:20px;left:20px;z-index:999999';
@@ -230,6 +224,12 @@ async function checkIconBehaviors({ check, settle }) {
   check(tracks(eye).length, 'a new hover can blink again');
   tracks(eye).forEach(a => a.finish());
   await settle(() => !tracks(eye).length && svg.innerHTML === original);
+  // Exercise the renderer's live indicator with the attributes supplied by capture controls.
+  function syncMediaIcon(button, activity, active) {
+    button.setAttribute(activity === 'recording' ? 'aria-busy' : 'aria-pressed', String(active));
+    if (active) button.dataset.shellLive = activity;
+    else delete button.dataset.shellLive;
+  }
   const activities = ['listening', 'sharing', 'recording'];
   const live = button => tracks(button).filter(a => a.effect.getTiming().iterations === Infinity);
   media.forEach((button, i) => syncMediaIcon(button, activities[i], true));

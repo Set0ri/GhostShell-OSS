@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Unified Sequential Test Runner for GhostShell Desktop 1.0 (`desktop_electron/tests/run_all.js`)
+ * Unified Sequential Test Runner for GhostShell Desktop (`desktop_electron/tests/run_all.js`)
  *
  * Discovers every `test_*.js` suite in `desktop_electron/tests/`, executes each in a clean
  * isolated Node subprocess with high-resolution timing, and exits non-zero on any failure.
@@ -24,7 +24,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log(`=== GhostShell Desktop 1.0 Test Runner (${suites.length} suites) ===`);
+  console.log(`=== GhostShell Desktop Test Runner (${suites.length} suites) ===`);
   const overallStart = performance.now();
   const failures = [];
 
@@ -34,6 +34,9 @@ function main() {
     const t0 = performance.now();
     const res = spawnSync(process.execPath, [suitePath], {
       cwd: projectDir,
+      // The host lives in apps/desktop. Node tests mock Electron from the renderer's install.
+      env: { ...process.env, NODE_PATH: [path.join(projectDir, 'node_modules'), process.env.NODE_PATH]
+        .filter(Boolean).join(path.delimiter) },
       encoding: 'utf8',
       maxBuffer: 32 * 1024 * 1024,
     });
@@ -57,7 +60,7 @@ function main() {
     console.error(`FAILED: ${failures.length}/${suites.length} suite(s) failed in ${totalSec}s: ${failures.join(', ')}`);
     process.exit(1);
   }
-  console.log(`ALL ${suites.length}/${suites.length} DESKTOP 1.0 SUITES PASSED in ${totalSec}s`);
+  console.log(`ALL ${suites.length}/${suites.length} DESKTOP SUITES PASSED in ${totalSec}s`);
 }
 
 main();

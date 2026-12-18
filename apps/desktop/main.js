@@ -54,7 +54,7 @@ if (app && !isSingleShotUtility && typeof app.requestSingleInstanceLock === 'fun
 }
 const settingsPath = process.env.GHOSTSHELL_SETTINGS_PATH || (app ? path.join(app.getPath('userData'), 'desktop_settings.json') : path.join(desktopDir, 'desktop_settings.json'));
 
-const { ShellDex, mergeCatalog, cardMetadata, previewAction, install: installPack } = require('../../desktop_electron/shelldex_registry');
+const { ShellDex, mergeCatalog, cardMetadata, downloadStats, previewAction, install: installPack } = require('../../desktop_electron/shelldex_registry');
 const shellDex = new ShellDex(path.dirname(settingsPath));
 // The signed application bundle is read-only. Source checkouts retain their
 // existing local pack paths for Atelier and production review.
@@ -2014,6 +2014,9 @@ ipcMain.handle('get-available-characters', async (event) => {
 function shellModuleSnapshot() {
   const repoRoot = path.join(desktopDir, '..');
   const reg = readModularStoreRegistry();
+  // Local artwork takes precedence, but its public download count belongs to
+  // the matching ShellDex listing. Never copy its install URL into a local pack.
+  const published = new Map(shellDex.current()?.shells.map(row => [row.slug, row]));
   const strictInstalledPackDirs = listStrictlyInstalledPackDirs();
   const localImportedPackDirs = listLocalImportedPackDirs();
   const strictSet = new Set(strictInstalledPackDirs);
@@ -2028,6 +2031,7 @@ function shellModuleSnapshot() {
         const slug = String(s.slug || '').trim().toLowerCase();
         const isStrict = slug && strictSet.has(slug);
         const isLocal = slug && localSet.has(slug);
+        const listing = published.get(slug);
         const packSource = isStrict ? 'installed' : (isLocal ? 'local_imported' : null);
         const physDir = packSource === 'installed'
           ? path.join(installedRoot, slug)
@@ -2039,6 +2043,7 @@ function shellModuleSnapshot() {
             : `../../assets/store_previews/${slug}`);
         return {
           ...s,
+          catalogDownloads: listing && downloadStats(listing, shellDex.downloads).downloads,
           installed: Boolean(packSource || installedSet.has(slug)),
           packSource,
           assetBasePath,

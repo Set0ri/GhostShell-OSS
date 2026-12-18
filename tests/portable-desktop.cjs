@@ -10,6 +10,7 @@ const load = name => require(path.join(root, 'desktop_electron', name));
 const entry = require(path.join(root, 'package.json')).main;
 assert.equal(entry, 'apps/desktop/main.js');
 fs.accessSync(path.join(root, entry));
+fs.accessSync(path.join(root, 'shared/desktop/icon_motion.js'));
 assert.equal(typeof load('target/ghostshell.node').CompanionSession, 'function');
 assert.equal(typeof load('target/kinematics.js').group, 'function');
 for (const name of ['component_surfaces', 'display_panels', 'window_geometry', 'typing_activity', 'media_permissions', 'window_play']) {
@@ -34,7 +35,7 @@ assert.equal(typeof load('pack_clips').readPackClips, 'function');
 assert.equal(typeof load('agent.cjs').rpc, 'function');
 assert.deepEqual([...library.keys()].sort(), catalog.included.map(row => row.slug).sort());
 for (const entry of catalog.shells) registry.cardMetadata(entry);
-for (const folder of ['packs', 'output', 'archive', 'tests', 'tools/atelier']) {
+for (const folder of ['packs', 'output', 'archive', 'tests', 'tools/atelier', 'apps/desktop/alternate']) {
   assert.ok(!fs.existsSync(path.join(root, folder)), 'Unexpected studio content in app: ' + folder);
 }
 console.log('Verified portable desktop with', library.size, 'included shells and', catalog.count, 'public packs.');

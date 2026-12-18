@@ -1,4 +1,4 @@
-/* Both desktop renderers use these palettes. Theme IDs differ only in case. */
+/* Desktop theme palettes. Theme IDs differ only in case. */
 :root[data-theme="porcelain" i] {
   --control-scheme: light;
   --theme-name: "Porcelain";

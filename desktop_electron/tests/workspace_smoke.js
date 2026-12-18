@@ -28,6 +28,7 @@ for (const slug of ['nightlight_pastoral_hd', 'milk_pastoral_hd']) {
   const clips = readPackClips(dir, manifest);
   extra.push({ slug, id: slug + '_shimeji', name: manifest.name, shortName: manifest.name,
     packSource: 'local_imported', installed: true, assetBasePath: '../../packs/local_imported/' + slug,
+    catalogDownloads: slug === 'milk_pastoral_hd' ? 0 : 1234,
     capabilities: { clips, motion: readPackMotion(dir, manifest, clips) } });
 }
 const id = 'ghostshell_shimeji';
@@ -91,12 +92,31 @@ async function checkCollectionSizes({ check, byId, checkWidth, checkStage }) {
   const large = group.querySelector('[data-size="large"]');
   const grid = byId('wardrobeGrid');
   const card = grid.querySelector('.pastel-shell-card');
+  function checkFooters() {
+    const offsets = new Set();
+    for (const tile of grid.querySelectorAll('.pastel-shell-card')) {
+      const bounds = tile.getBoundingClientRect();
+      const info = tile.querySelector('.card-info-btn').getBoundingClientRect();
+      offsets.add([bounds.right - info.right, bounds.bottom - info.bottom].map(px => px.toFixed(1)).join());
+      if (!tile.querySelector('.growth-badge')) continue;
+      const stat = tile.querySelector('.card-shell-stat');
+      const shell = hub.companions.find(s => s.id === tile.dataset.shellId);
+      check(stat.offsetWidth && stat.scrollWidth <= stat.clientWidth && tile.querySelector('.growth-track').offsetWidth,
+        'evolving cards fit downloads and progress together');
+      if (shell.catalogDownloads != null) {
+        check(stat.textContent.trim() === getShellFeedMeta(shell).downloadsCompact, 'evolving cards show published downloads');
+      }
+    }
+    check(offsets.size === 1, 'About must have one bottom-right position per grid size, got ' + [...offsets].join(' / '));
+  }
   const columns = () => getComputedStyle(grid).gridTemplateColumns.split(' ').length;
   const size = el => parseFloat(getComputedStyle(el).width);
   const sprite = card.querySelector('.card-static-img');
   const compact = size(sprite), count = columns();
   check(small.getAttribute('aria-pressed') === 'true' && compact === 68, 'original collection is the default');
+  checkFooters();
   large.click();
+  checkFooters();
   check(large.getAttribute('aria-pressed') === 'true' && small.getAttribute('aria-pressed') === 'false',
     'large preview button shows selection');
   check(columns() < count && size(sprite) > compact * 2, 'large view enlarges the artwork and reduces columns');
@@ -161,6 +181,10 @@ async function checkHub({ check, byId, settle, checkStage }) {
       findCompanion('Yor Plugsuit')?.id === 'yor_plugsuit_hd_shimeji', 'Yor searches identify both HD outfits');
   }
   const info = card.closest('.pastel-shell-card').querySelector('.card-info-btn');
+  if (matchMedia('(hover: hover)').matches && !info.closest('.pastel-shell-card').matches(':hover')) {
+    check(getComputedStyle(info).opacity === '0' && getComputedStyle(info).pointerEvents === 'none',
+      'About stays hidden until the card is hovered or focused');
+  }
   const original = hub.currentShellId;
   info.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
   check(byId('shellCredits')?.matches(':popover-open'), 'hover reveals shell credits');
@@ -170,7 +194,8 @@ async function checkHub({ check, byId, settle, checkStage }) {
   info.focus({ preventScroll: true });
   // Chromium updates activeElement in hidden windows without sending a native focus event.
   if (!document.hasFocus()) info.dispatchEvent(new FocusEvent('focus'));
-  check(info.getAttribute('aria-expanded') === 'true', 'keyboard opens shell credits');
+  check(info.getAttribute('aria-expanded') === 'true' && getComputedStyle(info).pointerEvents === 'auto',
+    'keyboard reveals About and opens shell credits');
   info.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   check(!byId('shellCredits') && document.activeElement === info, 'escape dismisses without losing focus');
   info.click();
@@ -403,13 +428,38 @@ async function checkCompact({ check, byId, fits, settle, checkStage }) {
   check(fits(document.querySelector('#wardrobeGrid .card-avatar-circle')), 'first shell visible');
   const pill = byId('stageStatePill');
   pill.click();
-  const option = document.querySelector('#stageCustomDropdown button:nth-of-type(4)');
+  const actions = byId('stageCustomDropdown');
+  const filter = actions.querySelector('[role=combobox]');
+  const option = actions.querySelector('[role=option]:nth-child(4)');
+  check(filter === document.activeElement && actions.offsetWidth <= 198, 'hero opens the compact action search');
+  check(actions.querySelector('[aria-selected=true]')?.dataset.action === hub.stage.currentState,
+    'hero marks the playing action');
   const box = option.getBoundingClientRect();
   check(option.contains(document.elementFromPoint(box.x + 12, box.y + 10)), 'action picker extends beyond the stage');
-  check(byId('stageCustomDropdown').getBoundingClientRect().left > byId('stageMascotImg').getBoundingClientRect().right,
+  check(actions.getBoundingClientRect().left > byId('stageMascotImg').getBoundingClientRect().right,
     'action picker leaves the shell visible');
   document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   check(pill === document.activeElement && pill.getAttribute('aria-expanded') === 'false', 'picker restores focus');
+  const before = hub.stage.currentState;
+  const press = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  press('ArrowDown');
+  const empty = actions.querySelector('[role=status]');
+  filter.value = 'no such action';
+  filter.dispatchEvent(new Event('input'));
+  check(!empty.hidden && !filter.hasAttribute('aria-activedescendant'), 'empty search has no active action');
+  filter.value = 'sitandlook';
+  filter.dispatchEvent(new Event('input'));
+  press('ArrowDown');
+  check(empty.hidden && hub.stage.currentState === before && actions.querySelectorAll('[role=option]:not([hidden])').length === 2,
+    'search and keyboard navigation leave playback alone');
+  press('Enter');
+  check(hub.stage.currentState === 'SitAndLookAtMouse' && actions.hidden && document.activeElement === pill,
+    'the selected XML action plays and restores focus to the hero');
+  pill.click();
+  check(!filter.value && actions.querySelector('[aria-selected=true]').dataset.action === 'SitAndLookAtMouse',
+    'reopening clears the query and follows the new selection');
+  actions.querySelector('[data-collapse-action]').click();
+  hub.stage.setState(before);
   let lightSurface;
   for (const theme of ['GOOGLE_LIGHT', 'GOOGLE_DARK', 'NEON', 'DARK_GLASS', 'CATPPUCCIN', 'PORCELAIN', 'CATPPUCCIN_DUSK']) {
     hub.applyTheme(theme);
@@ -429,7 +479,8 @@ async function checkCompact({ check, byId, fits, settle, checkStage }) {
   check(hub.shelldex.selectedShellId === hub.currentShellId, 'collection follows selection');
   hub.switchTab('tab-stage');
   hub.handleOverlayMessage({ type: 'shell-deployed', shellId: hub.currentShellId });
-  check(fits(byId('stageDepartedPill')), 'recall remains accessible');
+  check(!byId('stageDepartedPill') && fits(byId('btnDeployTop')) &&
+    byId('btnDeployTop').querySelector('[data-shell-icon="recall"]'), 'recall is available once in the hero header');
   hub.handleOverlayMessage({ type: 'shell-recalled', shellId: hub.currentShellId });
   hub.setSwarmMode(true);
   check(fits(byId('btnSwarmCheer')), 'swarm controls');
@@ -1081,6 +1132,10 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   const atelier = () => byId('studioFrame').contentDocument?.getElementById('browseCommunity');
   await settle(() => atelier() && !atelier().hidden);
   check(atelier().textContent.trim() === 'Browse community shells', 'Atelier offers the community catalog');
+  const more = atelier().ownerDocument.getElementById('moreActions');
+  const trigger = more?.offsetWidth ? more : atelier();
+  if (trigger === more) more.click();
+  check(atelier().offsetWidth > 0, 'community command is visible before opening');
   atelier().click();
   const browser = document.querySelector('.dex-packs');
   const cards = () => browser.querySelectorAll('#packGrid .pastel-shell-card');
@@ -1116,6 +1171,8 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
     !view('.pack-more').open, 'Panorama opens with the summary collapsed');
   const playingIdle = () => view('.pack-stage .is-playing .dex-actor img')?.src.endsWith('/idle.gif');
   await settle(playingIdle);
+  check(view('.pack-index #packName') && !view('[data-next-action],[data-prev-action]'),
+    'details pair the name and number with a single action picker');
   const panorama = view('.pack-meta');
   // Measure the tray in the card plane, after the perspective turn finishes.
   await Promise.all(panorama.getAnimations().map(animation => animation.finished));
@@ -1169,16 +1226,33 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   view('.pack-more summary').click();
   check(view('.pack-facts:not([hidden])').ariaLabel === 'Edition', 'reopening facts keeps the selected tab');
   view('.pack-more summary').click();
-  view('[data-next-action]').click();
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   await settle(() => view('.pack-stage .is-playing'));
-  view('[data-next-action]').click();
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   await settle(() => view('.pack-stage .is-playing'));
   check(view('.pack-action-name').textContent === 'Walk' && detail.dataset.side === '1',
     'choosing a clip leaves the player and metadata on the same face');
-  view('[data-next-action]').click();
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   await settle(playingIdle);
-  check(view('.pack-action-name').textContent === 'Idle', 'stepper wraps to animated Idle');
-  view('[data-next-action]').click();
+  check(view('.pack-action-name').textContent === 'Idle', 'keyboard navigation wraps to animated Idle');
+  const choose = view('[data-choose-action]');
+  choose.click();
+  const query = view('.pack-action-menu input');
+  const press = key => query.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles:true, cancelable:true}));
+  check(choose.ariaExpanded === 'true' && document.activeElement === query, 'action menu opens on the filter');
+  query.value = 'walk';
+  query.dispatchEvent(new Event('input'));
+  check(view('[role=option]:not([hidden])')?.textContent === 'Walk', 'search narrows the actions');
+  press('Enter');
+  await settle(() => view('.pack-stage .is-playing'));
+  check(view('.pack-action-name').textContent === 'Walk' && document.activeElement === choose, 'Enter plays the choice and returns focus');
+  choose.click();
+  press('Escape');
+  check(detail.open && choose.ariaExpanded === 'false' && detail.dataset.side === '1', 'Escape closes only the action menu');
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
+  await settle(playingIdle);
+
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   view('#packName').click();
   check(detail.dataset.side === '2' && !view('.pack-back').inert && view('.pack-back').dataset.plate &&
     !view('.dex-actor'), 'the engraved back stops playback');
@@ -1186,7 +1260,7 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   check(detail.dataset.side === '0' && !view('.pack-face').inert && hub.currentShellId === original,
     'rapid turns return to the print without deploying');
   sides[1].click();
-  view('[data-next-action]').click();
+  view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   await settle(() => view('.pack-stage .is-playing'));
   sides[0].click();
   check(!view('.dex-actor') && view('.pack-meta').inert, 'jumping to the front also stops playback');
@@ -1198,7 +1272,7 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
     hub.currentShellId === original && hub.currentTab === 'tab-studio', 'installation preserves Atelier and active shell');
   browser.close();
   await settle(() => !browser.isConnected);
-  check(atelier().ownerDocument.activeElement === atelier(), 'closing restores the Atelier trigger');
+  check(trigger.offsetWidth > 0 && trigger.ownerDocument.activeElement === trigger, 'closing restores the visible Atelier trigger');
   hub.switchTab('tab-shelldex');
   check(byId('browseShellDex').textContent.trim() === 'Browse community shells', 'collection uses the same browser');
 }
@@ -1248,7 +1322,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(level.right < xp.left && level.bottom <= track.top + 1 && xp.bottom <= track.top + 1 &&
       Math.abs(level.left - track.left) < 2 && Math.abs(xp.right - track.right) < 2,
       'level and XP sit above opposite ends of the same bar');
-    details.querySelector('[data-next-action]').click();
+    details.querySelector('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
     await settle(() => activeClip()?.startsWith('baby--') && !activeClip().includes('idle'));
     const action = details.querySelector('.pack-action-name').textContent;
     const summary = details.querySelector('summary');
@@ -1290,7 +1364,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(Math.abs(trackReady.right - glow.left) < 6 &&
       Math.abs(trackReady.top + trackReady.height / 2 - (glow.top + glow.height / 2)) < 2,
       'the meter leads directly into the evolution icon');
-    details.querySelector('[data-next-action]').click();
+    details.querySelector('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
     check(accept?.dataset.evolve === id && locked().length === 4 && !document.querySelector('.growth-reveal'),
       'reaching a milestone waits for the player');
     evolve.click();

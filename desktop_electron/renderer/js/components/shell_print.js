@@ -1,7 +1,6 @@
 'use strict';
 
 // Shared by both desktop hosts. Each host resolves its own catalog, sprite URLs and actions.
-const printIcons = globalThis.HudIcons || require('./hud_icons.js');
 class ShellPrintView {
   static backDesigns = ['Eclipse', 'Riemann', 'Pearl'];
 
@@ -48,6 +47,11 @@ class ShellPrintView {
       .replace(/"/g, '&quot;');
   }
 
+  // Preserve multiword names, but keep edition suffixes in the catalog.
+  static cardName(title) {
+    return title.split(/\s+[·–—|]\s+|\s+[(\[]/u, 1)[0].trim();
+  }
+
   static drawCollectionFrame(img, canvas) {
     if (!img.naturalWidth || !img.naturalHeight || !canvas?.getContext) return false;
     canvas.width = img.naturalWidth;
@@ -65,14 +69,13 @@ class ShellPrintView {
 
   _renderPrint(shell, number, island, edition, rest, title = shell.shortName || shell.name, fallback = rest.url) {
     const escapeHtml = ShellPrintView.escapeHtml;
-    const name = escapeHtml(title);
+    const name = ShellPrintView.cardName(title);
+    const rarity = edition?.rarity || shell.rarity || 'Classic';
     const scene = edition ? this._artUrl(edition.art, true) : '../' + island.scapeUrl;
     const layer = edition ? `--isle: url('${this._artUrl('islands/' + edition.art, true)}'); --light: ${edition.glow};` : '';
     const finish = edition && edition.slot == null ? edition.rarity : '';
-    const icon = edition?.icon ? printIcons.renderHudIcon(edition.icon, 13) : '';
-    const showRank = edition?.growth || edition?.icon || (finish && !['Mythic', 'Masterpiece'].includes(finish));
     return `
-      <span class="dex-print"${edition?.growth ? ' data-growth="' + edition.growth.index + '"' : ''} data-art="${edition?.art || 'classic'}"
+      <span class="dex-print" data-print${edition?.growth ? ' data-growth="' + edition.growth.index + '"' : ''} data-art="${edition?.art || 'classic'}"
             ${edition ? `data-motion="${edition.motion}"` : ''} ${finish ? `data-finish="${finish}"` : ''}
             style="--scene: url('${scene}'); ${layer} --tint: ${island.accent}; --floor: ${edition?.floor || island.stageFloor}%">
         <span class="dex-sky"></span>
@@ -89,13 +92,10 @@ class ShellPrintView {
         </span>
         <span class="dex-card-num"><span>#</span>${number}</span>
         <span class="dex-card-foot">
-          ${showRank ? `<span class="dex-rank">${icon}${edition.rarity}</span>` : ''}
-          <span class="dex-card-name">${name}</span>
-          ${edition?.art === 'ink' ? '<span class="dex-seal" lang="ja">神話</span>' : ''}
-          ${edition?.growth ? globalThis.Growth.face(shell) : !edition || ['Rare', 'Epic'].includes(edition.rarity)
-            ? `<span class="dex-caption">${edition?.title || island.name}</span>` : ''}
+          <span class="dex-rank">${escapeHtml(rarity)}</span>
+          <span class="dex-card-name" style="--name-size:${Math.min(10, 153 / name.length)}cqw">${escapeHtml(name)}</span>
+          ${edition?.growth ? globalThis.Growth.face(shell) : ''}
         </span>
-        ${edition?.art === 'tide' ? '<span class="dex-series">SW · 01</span>' : ''}
       </span>`;
   }
 

@@ -96,7 +96,7 @@ test('the engine and app roots work without checkout-specific aliases', () => {
     assert.doesNotMatch(manifest, /v2\/|(?:\.\.\/)+engine\//);
     fs.accessSync(path.join(root, 'engine', member, 'src/lib.rs'));
   }
-  for (const app of ['desktop', 'desktop/alternate', 'desktop/shell_ui_rig']) {
+  for (const app of ['desktop']) {
     const entry = JSON.parse(source('apps/' + app + '/package.json')).main;
     fs.accessSync(path.join(root, 'apps', app, entry));
   }
@@ -116,10 +116,12 @@ test('the reviewed ShellLoom implementation is available outside a studio checko
   const release = require(released);
   assert.equal(release.pipeline, 'ShellLoom');
   assert.equal(release.standingIdle, 'steady-idle-4');
+  assert.equal(release.outputSize, 1440);
+  assert.equal(release.walk, 'walk-keys-1');
   for (const file of ['scripts/atelier-build.cjs', 'tools/atelier/hd24/loom.cjs', 'tools/atelier/hd24/extract.py']) {
     assert.match(release.sha256[file], /^[a-f0-9]{64}$/);
   }
-  assert.equal(verify(released), 43);
+  assert.equal(verify(released), 60);
 });
 
 test('every edition uses the same verified card-back files on all clients', () => {

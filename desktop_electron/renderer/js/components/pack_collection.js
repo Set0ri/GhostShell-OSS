@@ -81,7 +81,10 @@ async function openPackCollection(app, opener = document.activeElement) {
     details.remove();
     dialog.remove();
     // Installing can redraw the Shelldex header while the dialog is open.
-    const trigger = opener?.isConnected ? opener : document.getElementById('browseShellDex');
+    // Compact Atelier collapses its tools menu as soon as a command is chosen.
+    const trigger = opener?.id === 'browseCommunity' && !opener.getClientRects().length
+      ? opener.ownerDocument.getElementById('moreActions')
+      : opener?.isConnected ? opener : document.getElementById('browseShellDex');
     trigger?.focus({preventScroll:true});
   }, {once:true});
   find('[data-close]').onclick = () => dialog.close();

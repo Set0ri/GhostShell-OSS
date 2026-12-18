@@ -738,28 +738,14 @@ class ReleaseTestRunner:
         res.elapsed = time.time() - t0
         self.record(res)
 
-        # T3-ELEC-02: Desktop 2.0 Asset Resolution & Sandbox
-        res = TestResult("T3-ELEC-02", "Desktop 2.0 Asset Resolution & Security Sandbox", 3)
+        res = TestResult("T3-ELEC-02", "Single desktop entry point", 3)
         t0 = time.time()
-        hal_js = self.target / "apps" / "desktop" / "alternate" / "platform_hal.js"
-        if hal_js.exists():
-            content = hal_js.read_text(encoding="utf-8", errors="ignore")
-            if "desktop_electron/assets/characters" in content:
-                res.fail("apps/desktop/alternate/platform_hal.js still references deleted desktop_electron assets")
-            if "assets/characters" not in content:
-                res.fail("apps/desktop/alternate/platform_hal.js missing reference to canonical assets/characters")
-        else:
-            res.fail("Missing apps/desktop/alternate/platform_hal.js")
-
-        main_v2 = self.target / "apps" / "desktop" / "alternate" / "main.js"
-        if main_v2.exists():
-            content = main_v2.read_text(encoding="utf-8", errors="ignore")
-            if "contextIsolation: true" not in content:
-                res.fail("apps/desktop/alternate/main.js contextIsolation is not true")
-            if "sandbox: true" not in content:
-                res.fail("apps/desktop/alternate/main.js sandbox is not true")
-        else:
-            res.fail("Missing apps/desktop/alternate/main.js")
+        for old in ("apps/desktop/alternate", "v2/apps/desktop", "v2/Launch-GhostNShell-2.0.bat"):
+            if (self.target / old).exists() or (self.target / old).is_symlink():
+                res.fail(f"Retired desktop path still present: {old}")
+        shim = self.target / "desktop_electron" / "main.js"
+        if not shim.is_file() or "../apps/desktop/main.js" not in shim.read_text(encoding="utf-8"):
+            res.fail("Desktop shortcuts must delegate to apps/desktop/main.js")
         res.elapsed = time.time() - t0
         self.record(res)
 
@@ -942,10 +928,11 @@ class ReleaseTestRunner:
             (".", ["node", "scripts/build-runtime.cjs"]),
             ("desktop_electron", ["node", "tests/test_electron_parity.js"]),
         ])
-        check(3, "Host bridge and alternate desktop", [
+        check(3, "Host bridge and desktop entry point", [
             (".", ["cargo", "build", "--locked", "--manifest-path", "engine/Cargo.toml",
                    "--target-dir", "engine/target", "--release", "--bin", "host_bridge"]),
-            ("apps/desktop/alternate", ["node", "smoke_test.js"]),
+            (".", [sys.executable, "-m", "unittest", "discover", "-s", "v2/tests", "-p", "test_adversarial_m2_challenger_2.py"]),
+            (".", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_desktop_launch.py"]),
         ])
         check(4, "Python UAP", [
             (".", [sys.executable, "-m", "pytest", "tools/uap"]),

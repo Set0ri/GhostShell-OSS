@@ -15,7 +15,7 @@
     "test:workspace": "electron tests/workspace_smoke.js",
     "test:parity": "node tests/test_electron_parity.js",
     "test-run": "electron ../apps/desktop --test-run",
-    "screenshots": "electron ../scripts/visual/electron_capture_runner.js --stack=v1"
+    "screenshots": "electron ../scripts/visual/electron_capture_runner.js --stack=desktop"
   },
   "keywords": [
     "ghostshell",

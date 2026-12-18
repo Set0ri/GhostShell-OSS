@@ -77,6 +77,19 @@ global.window = {};
 const fs = require('node:fs');
 const path = require('node:path');
 const data = require('../renderer/js/data');
+// Test both gown menus even on checkouts without the private artwork.
+for (const [slug, gown] of [['boa_hancock_ink_pond', 'Ink Pond'], ['boa_hancock_amber_dream', 'Amber Dream']]) {
+  const capabilities = fixture(firstRelease.find(row => row.profile === 'adult_stage_hd' && row.required === 114));
+  const shell = { assetDir: slug, capabilities };
+  const keys = data.getPackActionNames(shell);
+  assert.equal(keys.length, 114);
+  assert.deepEqual(keys.slice(0, 2), ['idle', 'theme_attack']);
+  assert.equal(data.resolvePackClip(shell, 'signature'), 'theme_attack.webp');
+  assert.equal(data.packActionLabel('outfit_change', shell), gown + ' to white');
+  assert.equal(data.packActionLabel('dress_again', shell), 'White to ' + gown);
+  assert.equal(data.packActionLabel('alternate_idle', shell), 'Catch her breath');
+  assert.deepEqual(data.getPackActionNames({ ...shell, capabilities: { clips: { idle: 'idle.gif' } } }), ['idle']);
+}
 const library = require('../renderer/js/shell_library');
 const { readPackClips, readPackManifest, readPackMotion } = require('../pack_clips');
 const { StageComponent } = require('../renderer/js/components/stage');
@@ -202,6 +215,19 @@ for (const entry of hd) {
       assert.equal(clips[action], action + '.gif');
       assert.equal(stage._getAvatarForState(shell, action), '../../packs/installed/' + slug + '/' + action + '.webp');
       assert(manifest.motion.durations[action] > 0);
+    }
+  } else if (slug === 'kaajal') {
+    const elements = ['earthbending', 'waterbending', 'firebending', 'airbending'];
+    assert.equal(entry.required, 114);
+    assert.equal(entry.physical, 118);
+    assert.deepEqual(new Set(actions), new Set([...entry.actions, ...elements]));
+    assert.deepEqual(actions.slice(0, 7), ['idle', 'theme_transform', 'theme_ultimate', ...elements]);
+    assert.equal(shell.special_action_id, 'theme_transform');
+    assert.equal(data.packActionLabel(shell.special_action_id, shell), 'Avatar State');
+    assert.equal(stage._getAvatarForState(shell, 'special'), '../../packs/installed/kaajal/theme_transform.webp');
+    for (const action of elements) {
+      assert.equal(manifest.motion.durations[action], 2000);
+      assert.equal(stage._getAvatarForState(shell, action), '../../packs/installed/kaajal/' + action + '.webp');
     }
   } else assert.deepEqual(new Set(actions), new Set(entry.actions));
   for (const action of entry.actions) {

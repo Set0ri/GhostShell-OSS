@@ -3,17 +3,14 @@
 GhostNShell 2.0 — Live E2E Suite 5: UI Interaction State Machine, <5px Click vs >=5px Grab,
 3-Case Tray/Chat/Bubble Transitions, Exponential Snooze Backoff, Settings Cascade & Multimodal Ports.
 
-Exercises the real compiled Rust `host_bridge` binary and Desktop ES modules (zero mock classes).
+Exercises the real compiled Rust `host_bridge` binary (zero mock classes).
 """
 
 from __future__ import annotations
 
-import json
-import subprocess
 import unittest
-from urllib.parse import quote
 
-from live_harness import DESKTOP_DIR, NODE_BIN, LiveHostBridge
+from live_harness import LiveHostBridge
 
 
 class TestLiveUiInteractionAndCascade(unittest.TestCase):
@@ -176,7 +173,7 @@ class TestLiveUiInteractionAndCascade(unittest.TestCase):
             self.assertEqual(casc["resolved_preview"]["other_shell"]["physical_behavior"], "Active")
             self.assertEqual(casc["cascade"]["main_shell"]["speech_cadence"], "Chill")
 
-    def test_multimodal_sensory_channels_and_desktop_es_module_parity(self) -> None:
+    def test_multimodal_sensory_channels(self) -> None:
         with LiveHostBridge(no_default_spawn=True) as bridge:
             cid = bridge.call("engine.spawn_companion", {"shell_id": "aria", "x": 400.0, "y": 500.0})["companion_id"]
             bridge.call("ui.multimodal", {"action": "mic_toggle", "listening": True})
@@ -190,26 +187,6 @@ class TestLiveUiInteractionAndCascade(unittest.TestCase):
             self.assertGreaterEqual(int(st["screenshots_count"]), 1)
             self.assertGreaterEqual(int(st["recordings_count"]), 1)
             self.assertEqual(st["mic_state"]["Transcribed"]["text"], "sit calmly")
-
-        # Execute real Desktop ES modules (`shimeji_catalog.js` & `multimodal_ooda.js`) via Node
-        shimeji_url = "file:///" + quote(str((DESKTOP_DIR / "renderer" / "js" / "shimeji_catalog.js").resolve()).replace("\\", "/"), safe=":/")
-        ooda_url = "file:///" + quote(str((DESKTOP_DIR / "renderer" / "js" / "multimodal_ooda.js").resolve()).replace("\\", "/"), safe=":/")
-        node_code = (
-            f"const s = await import('{shimeji_url}');"
-            f"const o = await import('{ooda_url}');"
-            "console.log(JSON.stringify({"
-            "themes: s.LIQUID_THEMES.length,"
-            "actions: s.SHIMEJI_35_ACTIONS.length,"
-            "jitterIgnored: !o.comparePerceptualHashes('aaaa0000bbbb1111', 'aaaa0000bbbb1110', 4).changed,"
-            "sceneChanged: o.comparePerceptualHashes('aaaa0000bbbb1111', 'ffff999900001111', 4).changed"
-            "}));"
-        )
-        proc = subprocess.run([NODE_BIN, "--input-type=module", "-e", node_code], capture_output=True, text=True, check=True, timeout=5.0)
-        js_out = json.loads(proc.stdout.strip())
-        self.assertGreaterEqual(js_out["themes"], 5)
-        self.assertGreaterEqual(js_out["actions"], 35)
-        self.assertTrue(js_out["jitterIgnored"])
-        self.assertTrue(js_out["sceneChanged"])
 
 
 if __name__ == "__main__":

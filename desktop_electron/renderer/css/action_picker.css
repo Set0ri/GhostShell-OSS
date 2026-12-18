@@ -1,0 +1,87 @@
+/* The card and hero supply the anchor, paper and ink for one compact menu. */
+.pack-action-menu {
+  --row: clamp(26px, 6.5cqw, 28px);
+  position: absolute;
+  box-sizing: border-box;
+  padding: 4px 5px 5px;
+  border-radius: 16px;
+  background: var(--picker-surface);
+  backdrop-filter: blur(24px) saturate(130%);
+  box-shadow: 0 8px 28px #03051040;
+  text-align: left;
+  font-weight: 450;
+  cursor: default;
+}
+.pack-action-filter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 9px;
+  color: var(--picker-muted);
+}
+.pack-action-filter > svg { flex: none; }
+.pack-action-filter:focus-within > svg { color: var(--picker-ink); }
+.pack-action-filter input {
+  flex: 1;
+  min-width: 0;
+  height: var(--step);
+  padding: 0;
+  font: inherit;
+  color: var(--text-primary);
+  caret-color: var(--picker-ink);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.pack-action-filter input::placeholder { color: var(--picker-muted); }
+:is(#windowFrame, body) .pack-action-filter input:focus-visible { outline: none !important; }
+.pack-action-filter button {
+  display: grid;
+  place-items: center;
+  width: var(--step);
+  height: var(--step);
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 50%;
+}
+.pack-action-filter button:hover { background: var(--picker-highlight); color: var(--text-primary); }
+.pack-action-filter button svg { width: 13px; height: 13px; transform: rotate(180deg); }
+.pack-action-menu [role=listbox] {
+  max-height: min(calc(5 * var(--row)), calc(48cqw - var(--step) - 9px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 22%, transparent) transparent;
+}
+.pack-action-menu [role=option]:not([hidden]), .pack-action-menu [role=status]:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  box-sizing: border-box;
+  min-height: var(--row);
+  padding: 4px 9px;
+  line-height: 1.32;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.pack-action-menu [role=option] { cursor: pointer; }
+.pack-action-menu [role=option] svg { display: block; flex: none; }
+.pack-action-menu [role=option] small { margin-left: auto; font-size: 10px; color: var(--picker-muted); }
+.pack-action-menu [aria-haspopup="dialog"] svg { opacity: .55; }
+.pack-action-menu [aria-selected=true], .pack-action-menu [aria-current=true] {
+  color: var(--picker-ink);
+  font-weight: 550;
+}
+.pack-action-menu .active { background: var(--picker-highlight); }
+.pack-action-menu [role=status] { color: var(--picker-muted); }
+@container (max-width: 354px) {
+  .pack-action-menu [role=listbox] { max-height: min(calc(4 * var(--row)), calc(48cqw - var(--step) - 9px)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pack-action-menu:not([hidden]) { animation: pack-menu-in 160ms cubic-bezier(.2,.75,.25,1); }
+  @keyframes pack-menu-in { from { opacity: 0; transform: scale(.94) translateY(-3px); } }
+}

@@ -1,6 +1,6 @@
 'use strict';
 
-// Both Electron hosts use this at the point of use. No permission is requested
+// The Electron host uses this at the point of use. No permission is requested
 // by construction, and an operating-system grant never replaces the app's gate.
 function mediaPermissions({ systemPreferences, dialog, shell, desktopCapturer }, platform = process.platform) {
   const mac = platform === 'darwin';

@@ -28,7 +28,52 @@ const ShellPanorama = (() => {
     return [...new Set([...layout.preview, ...available])].filter(key => key === 'idle' || available.has(key));
   }
 
-  return {layout, highlights, previews};
+  // Keep stable clip IDs in the pack. The hero and card share names and ordering.
+  function boaPerformance(gown) {
+    return {
+      signature: 'theme_attack',
+      featured: ['theme_attack', 'theme_ultimate', 'theme_transform', 'theme_power', 'theme_combo',
+        'theme_interact', 'theme_move', 'alternate_idle', 'outfit_change', 'dress_again'],
+      labels: {
+        theme_attack: 'Perfume Femur', theme_ultimate: 'Slave Arrow', theme_power: 'Love beam',
+        theme_transform: 'Petrify petals', theme_combo: 'Double kick', theme_move: 'Ride Salome',
+        theme_interact: 'Greet Salome', theme_habit: 'Imperial dismissal', theme_eat: 'Tropical fruit',
+        theme_feast: 'Feast with Salome', alternate_idle: 'Catch her breath',
+        outfit_change: gown + ' to white', dress_again: 'White to ' + gown
+      }
+    };
+  }
+
+  const packPerformances = new Map([
+    ['boa_hancock_ink_pond', boaPerformance('Ink Pond')],
+    ['boa_hancock_amber_dream', boaPerformance('Amber Dream')],
+    ['kaajal', {
+      signature: 'theme_transform',
+      opening: { key: 'avatar_opening', title: 'Avatar Opening', file: 'kaajal.mp4' },
+      featured: ['theme_transform', 'theme_ultimate', 'earthbending', 'waterbending', 'firebending', 'airbending',
+        'theme_attack', 'theme_combo', 'theme_power', 'theme_move', 'typing', 'typing_3', 'typing_4'],
+      labels: {
+        theme_transform: 'Avatar State', theme_ultimate: 'Four Elements',
+        theme_attack: 'Earth · Stone fist', theme_combo: 'Earth · Stone kick',
+        theme_power: 'Earth · Stone bracers', theme_move: 'Earth · Rock surfing',
+        theme_interact: 'Earth · Pebble', theme_habit: 'Caught!',
+        typing: 'Typing · Jade keys', typing_3: 'Typing · Focus', typing_4: 'Typing · Chords'
+      }
+    }]
+  ]);
+
+  function packPerformance(shell) {
+    return packPerformances.get(shell?.assetDir || shell?.slug || shell?.id?.replace(/_shimeji$/, ''));
+  }
+
+  function featuredPackActions(actions, shell) {
+    const first = packPerformance(shell)?.featured;
+    if (!first) return actions;
+    const available = new Set(actions);
+    return [...new Set(['idle', ...first, ...actions])].filter(key => available.has(key));
+  }
+
+  return {layout, highlights, previews, packPerformance, featuredPackActions};
 })();
 
 if (typeof module !== 'undefined') module.exports = ShellPanorama;

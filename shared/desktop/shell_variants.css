@@ -41,11 +41,10 @@
   color:#f8faff; background:#101728be; box-shadow:0 2px 9px #10162c24; backdrop-filter:blur(12px);
 }
 #wardrobeGrid .card-footer-meta:has(.shell-styles) { overflow:visible; z-index:5; }
-#wardrobeGrid .shell-styles { flex:0 1 auto; margin-right:auto; }
+#wardrobeGrid .shell-styles { flex:0 1 auto; }
 #wardrobeGrid .shell-styles ~ .card-shell-stat { display:none; }
 #wardrobeGrid .shell-styles ~ .card-form-toggle { font-size:0; gap:0; padding:0; flex-shrink:0; }
 #wardrobeGrid .shell-styles ~ .card-form-toggle span { font-size:16px; }
-#wardrobeGrid .shell-styles ~ .card-edit-btn { margin-left:0; }
 .dex-style-picker:not([hidden]) {
   display:flex; align-items:center; gap:12px; margin:0 0 12px 4px; color:white;
   font-size:19px; letter-spacing:-.03em; text-shadow:0 1px 5px #090f2830;

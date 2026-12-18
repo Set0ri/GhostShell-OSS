@@ -1,5 +1,35 @@
 'use strict';
 
+const packFilmBase = new URL('../../../../packs/openings/', document.currentScript.src);
+
+// The film is a local companion to the sprite pack. Keep its sound and
+// landscape framing intact, and play it only on an explicit request.
+function openPackFilm(film) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'pack-opening';
+  dialog.setAttribute('aria-label', film.title);
+  dialog.innerHTML = `<video controls playsinline></video>
+    <button type="button" aria-label="Close opening">${globalThis.HudIcons.renderHudIcon('close', 18)}</button>`;
+  const player = dialog.querySelector('video');
+  dialog.querySelector('button').onclick = () => dialog.close();
+  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+  dialog.onclose = () => {
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+    dialog.remove();
+  };
+  player.onerror = () => {
+    const error = document.createElement('p');
+    error.textContent = 'This opening is unavailable in this installation.';
+    player.replaceWith(error);
+  };
+  document.body.append(dialog);
+  player.src = new URL(film.file, packFilmBase).href;
+  dialog.showModal();
+  player.play().catch(() => {}); // Native play control remains available.
+}
+
 function panoramaFace() {
   return `<section class="pack-meta" tabindex="0" aria-label="Shell details. Press Enter to show card back." inert>
           <div class="pack-stage"></div>
@@ -175,14 +205,13 @@ function renderPackInfo(info, pack, shell, island, edition, local, review, evolv
   const terms = pack.license || (pack.included ? 'CC-BY-4.0' : 'Unspecified');
   const size = formatPackSize(pack).replace('.0 MB', ' MB');
   const actions = pack.actionCount || keys.length;
-  const signature = pack.specialActionName || shell.special_action_name;
+  const performance = ShellPanorama.packPerformance(shell);
+  const signature = performance?.labels[performance.signature] || pack.specialActionName || shell.special_action_name;
   const tags = [pack.category || shell.category, edition?.rarity,
     pack.archetype || shell.archetype, ...(pack.tags || [])].filter(Boolean).map(tag =>
       /^[a-z0-9_]+$/i.test(tag) ? panoramaActionLabel(tag.toLowerCase()) : tag);
   // Use the printed name. The installed family may have a different alias.
-  const title = typeof ShellLibrary === 'undefined'
-    ? shell.shortName || pack.name.split(' · ')[0]
-    : ShellLibrary.shortTitle({name:pack.name});
+  const title = ShellPrintView.cardName(pack.name);
   const date = credits.generated_on || (pack.date !== '2026-01-01' && pack.date);
   const calendar = /^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(date + 'T00:00:00Z');
   const shortDate = calendar && Number.isFinite(calendar.getTime())
@@ -248,9 +277,8 @@ function renderPackInfo(info, pack, shell, island, edition, local, review, evolv
     </span>`;
   };
   const start = evolving || !pages[0].rows.length ? 2 : 0;
-  info.parentElement.querySelector('.pack-identity').innerHTML = `
-    <h2 id="packName" data-length="${title.length > 11 ? 'long' : title.length > 7 ? 'medium' : 'short'}"
-        title="${escape(pack.name)}">${escape(title)}</h2>`;
+  info.parentElement.querySelector('.pack-index').insertAdjacentHTML('afterbegin',
+    `<h2 id="packName" title="${escape(pack.name)}">${escape(title)}</h2>`);
   info.innerHTML = `
     <details class="pack-more">
       <summary aria-label="${escape(caption ? caption + ' · ' : '')}Credits and specifications">
@@ -334,6 +362,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   const info = find('.pack-info');
   const meta = find('.pack-meta');
   const identity = find('.pack-identity');
+  identity.replaceChildren();
   const growth = local && globalThis.Growth?.get(shell);
   const catalog = !growth && hasEvolutionPrint(shell.id);
   meta.classList.toggle('is-growing', !!growth);
@@ -345,8 +374,9 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   meta.style.setProperty('--scene', print.style.getPropertyValue('--scene'));
   stage.style.setProperty('--horizon', edition?.floor || island.stageFloor);
   stage.innerHTML = `
-    <span class="pack-index">#${number}</span>
-    <span class="pack-review" role="img" aria-label="Review stage · ${escapeHtml(review)}" title="${escapeHtml(review)}">${icon(stamp,18)}</span>`;
+    <header class="pack-index"><span>#${number}</span></header>
+    ${!growth && !catalog && review !== 'Unspecified' ? `<span class="pack-review" role="img"
+      aria-label="Review stage · ${escapeHtml(review)}" title="${escapeHtml(review)}">${icon(stamp,18)}</span>` : ''}`;
   stage.append(print.querySelector('.dex-card-sprite-box').cloneNode(true));
   preparePortrait(dex, stage, pack, true);
   // Keep the full pack counts, but never preview a later age's idle, hatch
@@ -366,8 +396,6 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
     const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
     const baby = firstFormPortrait(dex, shell.id);
     identity.insertAdjacentHTML('beforeend', `
-      <span class="pack-evolving">Evolving</span>
-      <span class="pack-subtitle">${escapeHtml(edition.title)}</span>
       <ol class="pack-levels" aria-label="Evolution milestones">
         <li><span><img alt="" src="${dex.assetRoot || 'assets'}/shelldex/hatch/${egg.art}.png"></span>Egg</li>
         ${ShellGrowth.stages.map(({level}, i) => `<li>
@@ -377,7 +405,6 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   if (growth) {
     identity.insertAdjacentHTML('beforeend', Growth.lineage(shell));
     Growth.paintLineage(identity, shell, dex.app);
-    stage.querySelector('.pack-review').remove();
   }
   function updateForm() {
     const rest = dex._resolveRestSprite(shell);
@@ -542,9 +569,9 @@ function localCardPack(shell, packs) {
   const entry = packs.find(p => p.id === shell.id) || packs.find(p => p.slug === slug);
   const installed = WardrobeDataModule.isCompanionAssetAvailable?.(shell) ?? entry?.installed ?? true;
   const files = shell.capabilities?.clips || ShellLibrary.record(shell)?.files || {};
-  const localActions = entry?.localActions?.length ? entry.localActions : [...new Set(Object.values(files)
+  const localActions = [...new Set([...(entry?.localActions || []), ...Object.values(files)
     .filter(file => typeof file === 'string' && /^[a-z0-9][a-z0-9_-]{0,79}\.gif$/.test(file))
-    .map(file => file.slice(0, -4)))];
+    .map(file => file.slice(0, -4))])];
   return {
     slug, included: !shell.isModularPack, localOnly: !!shell.isModularPack,
     ...entry, id:shell.id, shell, installed, localActions, name:entry?.name || shell.name.split(' (')[0],
@@ -623,15 +650,28 @@ function bindPackActions(root, stage, pack, local, portrait) {
       idleSample = portrait.replace(/preview\.png$/, 'idle.gif');
     } else if (/\/idle\.gif$/.test(portrait)) idleSample = portrait;
   }
-  const actions = ShellPanorama.previews(clips);
+  const shell = pack.shell || pack;
+  const performance = ShellPanorama.packPerformance(shell);
+  const actions = ShellPanorama.featuredPackActions(ShellPanorama.previews(clips), shell);
+  const labels = actions.map(key => typeof packActionLabel === 'function'
+    ? packActionLabel(key, shell) : performance?.labels[key] || panoramaActionLabel(key));
   const box = stage.querySelector('.dex-card-sprite-box');
   root.hidden = actions.length < 2;
   root.innerHTML = `
-    <button data-prev-action title="Previous action" aria-label="Previous action">${icon('chevronLeft',18)}</button>
-    <span class="pack-action-name" aria-live="polite"></span>
-    <button data-next-action title="Next action" aria-label="Next action">${icon('chevronRight',18)}</button>`;
+    <button type="button" data-choose-action aria-expanded="false" aria-haspopup="listbox" title="Choose action">
+      <span class="pack-action-name" aria-live="polite"></span>${icon('chevronDown',14)}
+    </button>
+    <div class="pack-action-menu" hidden></div>`;
   const name = find('.pack-action-name');
   let index = 0, actor, visible;
+  const film = local && clips.has(performance?.signature) && performance.opening;
+  const trigger = find('[data-choose-action]');
+  const picker = bindActionPicker(trigger, () => {
+    const items = actions.map((key, i) => ({key, label: labels[i], index: i}));
+    // Keep the film out of automatic playback and keyboard stepping.
+    if (film) items.splice(2, 0, {key: film.key, label: film.title, film});
+    return items;
+  }, () => actions[index], item => show(item.index));
   let prefix = '', lastKey = 0;
   function clear() {
     actor?.remove();
@@ -639,12 +679,14 @@ function bindPackActions(root, stage, pack, local, portrait) {
     box.classList.remove('is-playing');
   }
   async function show(at) {
+    picker.close(false);
     clear();
     index = (at + actions.length) % actions.length;
     const key = actions[index];
-    const label = panoramaActionLabel(key);
+    const label = labels[index];
     name.textContent = label;
     name.title = label;
+    trigger.setAttribute('aria-label', 'Choose action, ' + label);
     name.removeAttribute('aria-busy');
     const idle = key === 'idle';
     if (!visible || (idle && preference.matches)) return;
@@ -663,7 +705,11 @@ function bindPackActions(root, stage, pack, local, portrait) {
         url = await pending.get(key);
         if (actor !== current) return;
       } else if (sample) url = sample;
-      else url = typeof base === 'function' ? base(key) : base + '/' + key + '.gif';
+      else if (typeof base === 'function') url = base(key);
+      else {
+        const gif = key + '.gif';
+        url = base + '/' + (local && typeof packArtwork === 'function' ? packArtwork(shell, gif) : gif);
+      }
       if (!url) throw Error('Preview unavailable');
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
@@ -689,11 +735,12 @@ function bindPackActions(root, stage, pack, local, portrait) {
       name.title = label + ' unavailable. Step away and back to retry.';
     }
   }
-  find('[data-prev-action]').onclick = () => show(index - 1);
-  find('[data-next-action]').onclick = () => show(index + 1);
   root.onkeydown = event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      picker.open();
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
       show(index + (event.key === 'ArrowLeft' ? -1 : 1));
     } else if (event.key === 'Home' || event.key === 'End') {
@@ -702,7 +749,7 @@ function bindPackActions(root, stage, pack, local, portrait) {
     } else if (local && /^[a-z]$/i.test(event.key)) {
       prefix = (event.timeStamp - lastKey < 750 ? prefix : '') + event.key.toLowerCase();
       lastKey = event.timeStamp;
-      const match = actions.findIndex(key => key.startsWith(prefix));
+      const match = actions.findIndex((key, i) => key.startsWith(prefix) || labels[i].toLowerCase().startsWith(prefix));
       if (match >= 0) show(match);
     }
   };
@@ -718,6 +765,7 @@ function bindPackActions(root, stage, pack, local, portrait) {
     setVisible,
     refresh() { if (visible) show(index); },
     dispose() {
+      picker.close(false);
       root.onkeydown = null;
       preference.removeEventListener('change', motionChanged);
       setVisible(false);

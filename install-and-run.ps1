@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $false)]
-    [ValidateSet('', 'desktop', 'v2', 'v1', 'rig', 'serve', 'android-v2', 'android-v1', 'doctor', 'test')]
+    [ValidateSet('', 'desktop', 'v1', 'android-v2', 'doctor', 'test')]
     [string]$Mode = '',
 
     [Parameter(Mandatory = $false)]
@@ -21,7 +21,7 @@ function Write-GhostBanner {
     Write-Host ''
     Write-Host '  ========================================================================================' -ForegroundColor Cyan
     Write-Host "   GhostShell $emDash Embodied Desktop & Mobile AI Companions" -ForegroundColor White
-    Write-Host '   Supported Today: Windows 10/11 & Android 8.0+ | Coming Soon: macOS & iOS' -ForegroundColor DarkCyan
+    Write-Host '   Supported Today: Windows and Android | macOS available separately | iOS preview' -ForegroundColor DarkCyan
     Write-Host '  ========================================================================================' -ForegroundColor Cyan
     Write-Host ''
 }
@@ -108,80 +108,6 @@ function Start-DesktopApp {
     }
 }
 
-function Ensure-V2HostBridgeOrFallback {
-    $releaseBin = Join-Path $RepoRoot 'engine\target\release\host_bridge.exe'
-    if (Test-Path $releaseBin) {
-        Write-Host '  [OK] Native Rust host_bridge.exe found (engine\target\release\host_bridge.exe).' -ForegroundColor Green
-        return $true
-    }
-
-    if ($SkipInstall) {
-        $debugBin = Join-Path $RepoRoot 'engine\target\debug\host_bridge.exe'
-        if (Test-Path $debugBin) {
-            Write-Host '  [OK] Using debug host_bridge.exe (-SkipInstall).' -ForegroundColor Yellow
-            return $true
-        }
-        throw "engine\target\release\host_bridge.exe is missing and -SkipInstall was specified."
-    }
-
-    $cargoCmd = Resolve-ToolPath @('cargo.exe', 'cargo')
-    if (-not $cargoCmd) {
-        $cargoHomeBin = Join-Path $HOME '.cargo\bin\cargo.exe'
-        if (Test-Path $cargoHomeBin) {
-            $env:PATH = "$(Split-Path -Parent $cargoHomeBin);$env:PATH"
-            $cargoCmd = $cargoHomeBin
-        }
-    }
-
-    if (-not $cargoCmd) {
-        Write-Host ''
-        Write-Host '  [TIP] Rust (Cargo) is not installed on this machine yet.' -ForegroundColor Yellow
-        Write-Host '        GhostShell 2.0 Desktop uses a native Rust physics & FFI host (host_bridge.exe).' -ForegroundColor Gray
-        Write-Host '        To install Rust in ~60 seconds, run:  winget install Rustlang.Rustup' -ForegroundColor Gray
-        Write-Host '        Or visit:                             https://rustup.rs' -ForegroundColor Gray
-        Write-Host ''
-        Write-Host '        Zero-Rust Instant Alternatives Available Right Now:' -ForegroundColor Cyan
-        Write-Host '          [1] Launch GhostShell 1.0 Desktop (Zero Rust required)' -ForegroundColor White
-        Write-Host '          [2] Launch GhostShell 2.0 Interactive Shell UI Rig (Zero Rust required)' -ForegroundColor White
-        Write-Host '          [Q] Exit' -ForegroundColor DarkGray
-        Write-Host ''
-
-        if (-not [Environment]::UserInteractive) {
-            throw "Cargo is not installed; cannot compile host_bridge.exe in non-interactive mode."
-        }
-
-        $choice = Read-Host '  Press 1, 2, or Q'
-        switch ($choice.Trim().ToUpperInvariant()) {
-            '1' {
-                Invoke-GhostMode -SelectedMode 'v1'
-                return $false
-            }
-            '2' {
-                Invoke-GhostMode -SelectedMode 'rig'
-                return $false
-            }
-            default {
-                Write-Host '  Exiting launcher.' -ForegroundColor DarkGray
-                return $false
-            }
-        }
-    }
-
-    $pyCmd = Resolve-ToolPath @('python.exe', 'python', 'py.exe')
-    Write-Host '  [BUILD] Compiling native Rust host_bridge.exe (first-run release build)...' -ForegroundColor Yellow
-    if ($pyCmd) {
-        & $pyCmd (Join-Path $RepoRoot 'scripts\oss\cargo_reproducible.py') --manifest-path (Join-Path $RepoRoot 'engine\Cargo.toml') --build-release-bin host_bridge
-    }
-    else {
-        & $cargoCmd build --manifest-path (Join-Path $RepoRoot 'engine\Cargo.toml') --release --bin host_bridge
-    }
-    if ($LASTEXITCODE -ne 0) {
-        throw "Failed to compile host_bridge.exe (exit code $LASTEXITCODE)."
-    }
-    Write-Host '  [OK] Built engine\target\release\host_bridge.exe cleanly.' -ForegroundColor Green
-    return $true
-}
-
 function Invoke-AndroidInstall {
     param(
         [Parameter(Mandatory = $true)][string]$ProjectDir,
@@ -263,43 +189,13 @@ function Invoke-DoctorOrTest {
 function Invoke-GhostMode {
     param([Parameter(Mandatory = $true)][string]$SelectedMode)
 
+    if ($SelectedMode -eq 'v1') { $SelectedMode = 'desktop' }
     switch ($SelectedMode) {
         'desktop' {
             Start-DesktopApp -AppDir (Join-Path $RepoRoot 'desktop_electron') -NpmScript 'start' -Label 'GhostShell-OSS Desktop'
         }
-        'v2' {
-            $ready = Ensure-V2HostBridgeOrFallback
-            if ($ready) {
-                Start-DesktopApp -AppDir (Join-Path $RepoRoot 'apps\desktop\alternate') -NpmScript 'start' -Label 'GhostShell 2.0 Rust Engine Desktop'
-            }
-        }
-        'v1' {
-            Start-DesktopApp -AppDir (Join-Path $RepoRoot 'desktop_electron') -NpmScript 'start' -Label 'GhostShell-OSS Desktop'
-        }
-        'rig' {
-            Start-DesktopApp -AppDir (Join-Path $RepoRoot 'apps\desktop\shell_ui_rig') -NpmScript 'electron' -Label 'GhostShell 2.0 Interactive Shell UI Rig'
-        }
-        'serve' {
-            $pyBin = Resolve-ToolPath -Candidates @('python', 'py')
-            if ($null -ne $pyBin) {
-                $serveArgs = @((Join-Path $RepoRoot 'scripts\dev.py'), 'serve', '--port', '4173')
-                if ($SkipInstall) {
-                    $serveArgs += '--skip-install'
-                }
-                Write-Host '  Starting Live Workbench & Component Test Server at http://127.0.0.1:4173/?workbench=1 ...' -ForegroundColor Cyan
-                & $pyBin @serveArgs
-                if ($LASTEXITCODE -ne 0) {
-                    throw "Workbench server exited with code $LASTEXITCODE."
-                }
-            } else {
-                Start-DesktopApp -AppDir (Join-Path $RepoRoot 'apps\desktop\shell_ui_rig') -NpmScript 'start' -Label 'GhostShell 2.0 Live Workbench Server'
-            }
-        }
         'android-v2' {
-            Invoke-AndroidInstall -ProjectDir (Join-Path $RepoRoot 'apps\android\runtime') -StackLabel 'GhostShell 2.0 Android'
-        }
-        'android-v1' {
-            Invoke-GhostMode -SelectedMode 'android-v2'
+            Invoke-AndroidInstall -ProjectDir (Join-Path $RepoRoot 'apps\android\runtime') -StackLabel 'GhostShell Android'
         }
         'doctor' {
             Invoke-DoctorOrTest -Action 'doctor'
@@ -321,30 +217,21 @@ if (-not [string]::IsNullOrWhiteSpace($Mode)) {
 }
 
 Write-Host '  Choose an action:' -ForegroundColor White
-Write-Host '    [1] Launch GhostShell-OSS Desktop (Recommended - Matches Installed UI)' -ForegroundColor Green
-Write-Host '    [2] Launch GhostShell 2.0 Rust Engine Desktop' -ForegroundColor White
-Write-Host '    [3] Launch Interactive Shell UI Rig (Desktop + Mobile Preview)' -ForegroundColor White
-Write-Host '    [4] Launch Live Workbench & Component Test Server (http://127.0.0.1:4173)' -ForegroundColor Cyan
-Write-Host '    [5] Build & Install Android 2.0 App to Connected Phone/Emulator' -ForegroundColor White
-Write-Host '    [6] Run Android Unit Tests' -ForegroundColor White
-Write-Host '    [7] Run Toolchain Doctor & Test Suite' -ForegroundColor Cyan
+Write-Host '    [1] Launch GhostShell Desktop' -ForegroundColor Green
+Write-Host '    [2] Build & Install Android App to Connected Phone/Emulator' -ForegroundColor White
+Write-Host '    [3] Run Toolchain Doctor & Test Suite' -ForegroundColor Cyan
 Write-Host '    [Q] Quit' -ForegroundColor DarkGray
 Write-Host ''
 
-$selection = Read-Host '  Select [1-7 or Q] (Default: 1)'
+$selection = Read-Host '  Select [1-3 or Q] (Default: 1)'
 if ([string]::IsNullOrWhiteSpace($selection)) {
     $selection = '1'
 }
 
 switch ($selection.Trim().ToUpperInvariant()) {
     '1' { Invoke-GhostMode -SelectedMode 'desktop' }
-    '2' { Invoke-GhostMode -SelectedMode 'v2' }
-    '3' { Invoke-GhostMode -SelectedMode 'rig' }
-    '4' { Invoke-GhostMode -SelectedMode 'serve' }
-    '5' { Invoke-GhostMode -SelectedMode 'android-v2' }
-    '6' { Push-Location (Join-Path $RepoRoot 'apps\android\runtime')
-          try { & .\gradlew.bat :app:testDebugUnitTest } finally { Pop-Location } }
-    '7' { Invoke-DoctorOrTest -Action 'both' }
+    '2' { Invoke-GhostMode -SelectedMode 'android-v2' }
+    '3' { Invoke-DoctorOrTest -Action 'both' }
     'Q' { Write-Host '  Goodbye!' -ForegroundColor DarkGray; exit 0 }
     default {
         Write-Host "  [ERROR] Unrecognized menu selection '$selection'." -ForegroundColor Red
