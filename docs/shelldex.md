@@ -21,6 +21,8 @@ For new desktop portraits, add a reviewed PNG at `previews/<slug>.png` in the pa
 
 ## Maintain the app snapshot
 
+The original version 1 registry uses the former repository name, `Set0ri/GhostShell-shell-packs`. Keep the public feed compatible with shipped clients. The sync command accepts either exact repository name and writes canonical `Set0ri/Shelldex` URLs to the bundled snapshot. It preserves file sizes, hashes and pinned revisions.
+
 Run these commands from GhostShell OSS. The pull reads the public registry and writes [the shared snapshot](../shared/shelldex/registry.json). It never uploads artwork, changes the installed collection or copies Atelier into ShellDex. To check a public registry export offline, pass the path to the JSON file before `--check`.
 
 ```sh

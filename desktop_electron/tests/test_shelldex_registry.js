@@ -19,6 +19,19 @@ function registry(...shells) {
   return {...catalog, shells, count:shells.length};
 }
 
+test('both GitHub names resolve to the same canonical, verified archive URLs', () => {
+  assert.equal(source, 'https://raw.githubusercontent.com/Set0ri/Shelldex/main/registry.json');
+  assert.equal(catalog.repository, 'https://github.com/Set0ri/Shelldex');
+  const prior = JSON.parse(JSON.stringify(catalog).replaceAll('Set0ri/Shelldex', 'Set0ri/GhostShell-shell-packs'));
+  assert.deepEqual(validate(prior), catalog);
+  assert.throws(() => validate({...prior, repository:prior.repository + '-copy'}));
+  for (const row of [prior.shells.find(x => x.downloadUrl.includes('/zips/')),
+                     prior.shells.find(x => x.downloadUrl.includes('/releases/'))]) {
+    const downloadUrl = row.downloadUrl.replace('Set0ri/', 'another-owner/');
+    assert.throws(() => validate(registry({...row, downloadUrl})), /location/);
+  }
+});
+
 test('the public snapshot has no private rows, executable metadata or default lineup', () => {
   assert.deepEqual(require(snapshot), catalog);
   const local = { ...entry, localOnly:true, downloadUrl:'' };
@@ -115,14 +128,4 @@ test('upgrading a portable library keeps downloaded and authored paths separate'
   assert.equal(data.getShellAssetBasePath(slug), packBase + '/local_imported/' + slug);
   data.registerModularShellCatalog([{...module, packSource:'installed'}]);
   assert.equal(data.getShellAssetBasePath(slug), packBase + '/installed/' + slug);
-});
-
-test('renamed ShellDex reads old caches and canonicalizes only the trusted source', () => {
-  assert.equal(source, 'https://raw.githubusercontent.com/Set0ri/Shelldex/main/registry.json');
-  const old = url => url.replace('Set0ri/Shelldex','Set0ri/GhostShell-shell-packs');
-  const oldCatalog = {...catalog, repository:old(catalog.repository),
-    shells:catalog.shells.map(row => ({...row,downloadUrl:old(row.downloadUrl)}))};
-  assert.deepEqual(validate(oldCatalog), catalog);
-  assert.throws(() => validate({...oldCatalog, repository:oldCatalog.repository + '/other'}));
-  assert.throws(() => validate(registry({...entry,downloadUrl:old(entry.downloadUrl).replace('Set0ri/','Another/')})));
 });

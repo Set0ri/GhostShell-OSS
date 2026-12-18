@@ -1,6 +1,6 @@
 # Shelldex packs
 
-The desktop apps ship previews and the catalog. Download a pack through the store, or place the verified ZIP next to the app repository under `Shelldex/zips/<slug>.zip` and use the same install control. A sibling checkout named Shelldex remains supported. Set `GHOSTSHELL_PACK_BASE_URL` to use a mirror containing a `zips/` directory. Mirrors must serve identical bytes.
+The desktop apps ship previews and the catalog. Download a pack through the store, or place the verified ZIP next to the app repository under `Shelldex/zips/<slug>.zip` and use the same install control. Older checkouts named `GhostShell-shell-packs` remain supported. Set `GHOSTSHELL_PACK_BASE_URL` to use a mirror containing a `zips/` directory. Mirrors must serve identical bytes.
 
 The [catalog](registry.json) and [preview registry](../assets/store_previews/registry.json) must match. The app verifies every ZIP before unpacking it. It keeps the installed version when a duplicate or an invalid download is encountered.
 

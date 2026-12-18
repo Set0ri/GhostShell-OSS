@@ -34,8 +34,8 @@ function validate(registry) {
         zipFile !== 'zips/' + slug + '.zip' || typeof downloadUrl !== 'string') {
       throw Error('Invalid or duplicate ShellDex pack.');
     }
-    // Old signed archive references still resolve at the canonical repository.
-    // Validate the complete normalized URL against the same allowlist.
+    // The original version 1 feed and cached snapshots use the former repo name.
+    // Check the entire canonical URL before returning it to the installer.
     const canonical = downloadUrl.replace('/' + previousRepo + '/', '/' + repo + '/');
     const tag = canonical.split('/').at(-2);
     const ref = canonical.split('/').at(-3);
