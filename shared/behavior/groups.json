@@ -1,0 +1,277 @@
+{
+  "common": {
+    "duo_pizza": "Share pizza",
+    "duo_knight_oath": "Knight’s oath",
+    "duo_sortie": "Team sortie"
+  },
+  "couples": {
+    "couple_bump": "Meet cute",
+    "couple_flirt": "Flirt",
+    "couple_scarf": "Share a scarf",
+    "couple_ask_ball": "Invite to the ball",
+    "couple_dance": "Dance together",
+    "couple_sit_together": "Sit together",
+    "couple_cuddle": "Cuddle",
+    "couple_kiss": "Kiss"
+  },
+  "scenes": {
+    "crimson_ace+masked_tactician": {
+      "duo_knight_oath": "duo_kallen_zero_knight_oath",
+      "duo_sortie": "duo_kallen_zero_tactical_sortie"
+    },
+    "emerald_empress+masked_tactician": {
+      "duo_pizza": "duo_cc_zero_pizza_banter"
+    },
+    "crimson_ace+emerald_empress": {
+      "duo_pizza": "duo_kallen_cc_pizza_tussle",
+      "duo_sortie": "duo_kallen_cc_crimson_witch_sortie"
+    }
+  },
+  "poses": {
+    "ready": [
+      "ready",
+      "salute",
+      "wave",
+      "cheer",
+      "idle"
+    ],
+    "food": [
+      "pizza_hut_feast_box",
+      "sit",
+      "cheer",
+      "idle"
+    ],
+    "seat": [
+      "sit",
+      "idle"
+    ],
+    "salute": [
+      "salute",
+      "black_knights_salute",
+      "glory_to_mankind_salute",
+      "kneel",
+      "sit",
+      "idle"
+    ],
+    "joy": [
+      "cheer",
+      "wave",
+      "blush",
+      "idle"
+    ],
+    "launch": [
+      "dash",
+      "run",
+      "walk",
+      "idle"
+    ],
+    "spin": [
+      "dance",
+      "twirl",
+      "cheer",
+      "walk",
+      "idle"
+    ]
+  },
+  "beats": {
+    "duo_pizza": [
+      [
+        0.65,
+        "ready",
+        "seat"
+      ],
+      [
+        1.65,
+        "food",
+        "food"
+      ],
+      [
+        0.8,
+        "joy",
+        "joy"
+      ]
+    ],
+    "duo_knight_oath": [
+      [
+        0.65,
+        "ready",
+        "ready"
+      ],
+      [
+        1.4,
+        "salute",
+        "salute"
+      ],
+      [
+        0.8,
+        "joy",
+        "joy"
+      ]
+    ],
+    "duo_sortie": [
+      [
+        0.55,
+        "ready",
+        "ready"
+      ],
+      [
+        1.35,
+        "launch",
+        "launch"
+      ],
+      [
+        0.7,
+        "joy",
+        "joy"
+      ]
+    ],
+    "couple_sit_together": [
+      [
+        0.7,
+        "joy",
+        "joy"
+      ],
+      [
+        3,
+        "seat",
+        "seat"
+      ]
+    ],
+    "couple_dance": [
+      [
+        0.6,
+        "ready",
+        "ready"
+      ],
+      [
+        2.4,
+        "spin",
+        "spin"
+      ],
+      [
+        0.8,
+        "joy",
+        "joy"
+      ]
+    ]
+  },
+  "matched": [
+    "scarlet_duelist+serpent_duelist",
+    "scarlet_duelist+serpent_heiress"
+  ],
+  "stages": {
+    "kallen+zero": [
+      {
+        "action": "duo_kallen_zero_knight_oath",
+        "mood": "Black Knights Oath",
+        "title": "Zero & Q-1 Knight Oath",
+        "line": "Zero: \"Stand with me, Kallen—for a gentler world!\" · Kallen: \"Yes, Zero! As your Q-1 Ace, my Guren is yours to command!\""
+      },
+      {
+        "action": "duo_kallen_zero_tactical_sortie",
+        "mood": "Tactical Checkmate",
+        "title": "Shinkiro x Guren Sortie",
+        "line": "Lelouch: \"Shinkiro prism locked—strike now, Kallen!\" · Kallen: \"Radiant Wave Surger at maximum output—crushing their line!!\""
+      }
+    ],
+    "cc+zero": [
+      {
+        "action": "duo_cc_zero_geass_contract",
+        "mood": "Eternal Accomplice",
+        "title": "Geass Contract Pact",
+        "line": "C.C.: \"Remember the terms of our Geass contract, accomplice~\" · Lelouch: \"Until the very end, C.C.—the power of kings is ours!\""
+      },
+      {
+        "action": "duo_cc_zero_pizza_banter",
+        "mood": "Pizza & Tea Banter",
+        "title": "Ashford Pizza & Tea Break",
+        "line": "C.C.: \"Cheese-kun demands another extra-cheese slice~\" · Lelouch: \"Must you drain my Student Council tea budget on Pizza Hut again?!\""
+      }
+    ],
+    "cc+kallen": [
+      {
+        "action": "duo_kallen_cc_pizza_tussle",
+        "mood": "Accomplice Teasing",
+        "title": "Cheese-kun & Pizza Tussle",
+        "line": "C.C.: \"Cheese-kun says you're blushing in that plugsuit, Kallen~\" · Kallen: \"S-shut up, C.C.! Stop waving pizza before sortie!\""
+      },
+      {
+        "action": "duo_kallen_cc_crimson_witch_sortie",
+        "mood": "Crimson & Witch Sky",
+        "title": "SEITEN x C's World Sortie",
+        "line": "Kallen: \"Guren SEITEN Energy Wings synchronized!\" · C.C.: \"C's World resonance locked—rule the skies, Crimson Lotus!\""
+      }
+    ],
+    "trio": [
+      {
+        "action": "trio_black_knights_command",
+        "mood": "Black Knights Command",
+        "title": "Trio Stage 1: Black Knights V-Formation",
+        "line": "Zero: \"Black Knights—move out!\" · Kallen: \"Q-1 Guren leading the vanguard!\" · C.C.: \"Try not to bore me, my accomplices~\""
+      },
+      {
+        "action": "trio_ashford_pizza_party",
+        "mood": "Ashford Pizza Party",
+        "title": "Trio Stage 2: Student Council Pizza & Tea",
+        "line": "C.C.: \"Unlimited Pizza Hut party!\" · Lelouch: \"At least let me enjoy my Earl Grey...\" · Kallen: \"Save a yakisoba bun for me too!\""
+      },
+      {
+        "action": "trio_geass_miracle_finale",
+        "mood": "Geass Miracle Finale",
+        "title": "Trio Stage 3: Airborne Miracle Finale",
+        "line": "Zero, Kallen & C.C.: \"BEHOLD THE MIRACLE OF GEASS—CHECKMATE AT 24 FRAMES PER SECOND!!\""
+      }
+    ],
+    "orbi": [
+      {
+        "action": "orbi_snow_day_play",
+        "mood": "Snow Day Twins",
+        "title": "Snow Day Flurry",
+        "line": "Orbi Pink: \"Catching digital snowflakes with you!\" · Orbi Navy: \"Snow telemetry calibrated—flurry mode active!\""
+      },
+      {
+        "action": "orbi_binary_orbit",
+        "mood": "Binary Orbit",
+        "title": "Binary Orbit Dance",
+        "line": "Orbi Pink & Orbi Navy: \"Launching synchronous binary orbit—two satellites in zero-G harmony!\""
+      },
+      {
+        "action": "orbi_confetti_cheer",
+        "mood": "Confetti Duo",
+        "title": "Confetti Sync Cheer",
+        "line": "Orbi Pink: \"Pip-pop confetti blast for a great workspace streak!\" · Orbi Navy: \"Productivity metrics: peak morale!\""
+      },
+      {
+        "action": "orbi_raincloud_comfort",
+        "mood": "Sweet Comfort",
+        "title": "Raincloud Comfort",
+        "line": "Orbi Pink: \"Tiny drizzle overhead...\" · Orbi Navy: \"Right beside you, twin—waving that cloud away!\""
+      },
+      {
+        "action": "orbi_sync_dash",
+        "mood": "Twin Zoomies",
+        "title": "Twin Turbo Dash",
+        "line": "Orbi Pink & Orbi Navy: \"Twin orbital thrusters engaged—zooming across the taskbar side-by-side!\""
+      },
+      {
+        "action": "orbi_cozy_nap",
+        "mood": "Cozy Orbit",
+        "title": "Twin Stargaze Nap",
+        "line": "Orbi Pink & Orbi Navy: \"Nestling together for a synchronized planetary power nap...\""
+      }
+    ]
+  },
+  "order": [
+    "duo_pizza",
+    "duo_knight_oath",
+    "duo_sortie",
+    "couple_bump",
+    "couple_flirt",
+    "couple_scarf",
+    "couple_ask_ball",
+    "couple_dance",
+    "couple_sit_together",
+    "couple_cuddle",
+    "couple_kiss"
+  ]
+}

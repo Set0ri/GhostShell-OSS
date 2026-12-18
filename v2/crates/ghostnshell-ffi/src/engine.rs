@@ -7,6 +7,7 @@ use ghostnshell_anim::{
     HookEventType, MoteEmitter,
 };
 use ghostnshell_catalog::{ComposableStore, ShellManifest, ShellRegistry, SortField, SortOrder};
+use ghostnshell_core::group;
 use ghostnshell_core::kinematics::{KinematicIntegrator, ScreenBoundaries};
 use ghostnshell_core::performance::PerformanceMode;
 use ghostnshell_core::snapshot::CompanionStateSnapshot;
@@ -3028,7 +3029,7 @@ impl SharedGhostEngine {
                     && !self.snoozed_companions.contains(&c.companion_id)
                     && !self.pinned_companions.contains(&c.companion_id)
             })
-            .take(4)
+            .take(group::MAX_MEMBERS)
             .map(|c| c.companion_id)
             .collect();
         if participant_ids.len() < 2 {
@@ -3070,11 +3071,7 @@ impl SharedGhostEngine {
                 .clamp(100.0, (self.width as f32 - 100.0).max(120.0))
         };
         let ground_y = self.bounds.max_y;
-        let dir = if mid_x < (self.width as f32 * 0.5) {
-            1.0
-        } else {
-            -1.0
-        };
+        let dir = group::heading(mid_x as f64, self.width as f64) as f32;
         let mut names = Vec::with_capacity(participant_ids.len());
         for cid in &participant_ids {
             let raw_id = self
@@ -3103,7 +3100,8 @@ impl SharedGhostEngine {
                         if tier == 0 {
                             snap.set_grounded(true);
                             snap.set_locomotion_state(LocomotionState::Walk);
-                            self.active_actions.insert(cid, ("Walk".to_string(), 5.2));
+                            self.active_actions
+                                .insert(cid, ("Walk".to_string(), group::STACK_SECONDS));
                         } else {
                             snap.set_grounded(false);
                             let is_top = tier + 1 == participant_ids.len();
@@ -3113,9 +3111,10 @@ impl SharedGhostEngine {
                                 LocomotionState::Sitting
                             });
                             let carrier = participant_ids[tier - 1];
-                            self.stack_links.insert(cid, (carrier, 58.0, 5.2));
+                            self.stack_links
+                                .insert(cid, (carrier, 58.0, group::STACK_SECONDS));
                             self.active_actions
-                                .insert(cid, ("StackRide".to_string(), 5.2));
+                                .insert(cid, ("StackRide".to_string(), group::STACK_SECONDS));
                         }
                     }
                 }

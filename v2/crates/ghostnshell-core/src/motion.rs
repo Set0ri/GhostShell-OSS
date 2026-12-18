@@ -281,6 +281,73 @@ mod renderer {
         );
     }
     #[no_mangle]
+    pub extern "C" fn follow_pace(
+        lead: f64,
+        tail: f64,
+        right: bool,
+        width: f64,
+        left_wall: f64,
+        right_wall: f64,
+    ) -> i32 {
+        let distance = (lead - tail) * if right { 1.0 } else { -1.0 };
+        let space = if right {
+            right_wall - lead
+        } else {
+            lead - left_wall
+        };
+        if distance > width * 3.8 || space < width * 0.5 {
+            -1
+        } else if distance > width * 1.6 {
+            2
+        } else if distance < width * 0.85 {
+            0
+        } else {
+            1
+        }
+    }
+    #[no_mangle]
+    pub extern "C" fn pair_delta(
+        mode: u32,
+        dir: f64,
+        u: f64,
+        width: f64,
+        left: f64,
+        right: f64,
+    ) -> f64 {
+        let progress = u.clamp(0.0, 1.0);
+        let offset = match mode {
+            1 => dir * 1.9 * progress,
+            2 => 0.26 * (4.0 * std::f64::consts::PI * progress).sin(),
+            _ => 0.0,
+        };
+        (width * offset).min(right).max(left)
+    }
+    #[no_mangle]
+    pub extern "C" fn stack_offset(height: f64) -> f64 {
+        (height * 0.72).round().max(24.0)
+    }
+    #[no_mangle]
+    pub extern "C" fn ride(
+        x: f64,
+        y: f64,
+        offset: f64,
+        t: f64,
+        tier: f64,
+        left: f64,
+        right: f64,
+        ceiling: f64,
+    ) {
+        let sway = (t * 0.005 + tier * 1.1).sin() * (1.8 * tier);
+        emit(
+            (x + sway).min(right).max(left),
+            (y - offset).max(ceiling),
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+        );
+    }
+    #[no_mangle]
     pub extern "C" fn ground(x: f64, vx: f64, friction: f64) {
         let vx = vx * friction;
         emit(x + vx, 0.0, vx, 0.0, 0.0, 0.0);

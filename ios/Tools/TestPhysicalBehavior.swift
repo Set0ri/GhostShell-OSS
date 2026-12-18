@@ -30,6 +30,11 @@ struct TestPhysicalBehavior {
         }
         let decoder = JSONDecoder()
         guard let policy = GhostRuntime(width: 390, height: 844) else { fatalError("Missing Rust runtime") }
+        let greeting = policy.greeting(x: 100, width: 80, peers: [
+            ["x": 120, "roles": ["walk"]], ["x": 153, "roles": ["sit", "wave"]]
+        ], frequent: true)
+        precondition(greeting?.index == 2 && greeting?.gesture == "wave")
+        precondition(greeting?.right == false && greeting?.cooldown == 25)
         let path = ghostshell_travel(GSPoint(x: 50, y: 500), 390, 844, 80, GSPoint(x: 90, y: 300), 2, 4, false)
         precondition(ghostshell_position(path, 4).y == 500 && ghostshell_position(path, 6).x == 90)
         let plan = policy.chat("Jump!", name: "Shell", role: "pilot", actions: ["jump"], enabled: true, available: true)

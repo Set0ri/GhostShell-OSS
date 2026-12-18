@@ -205,14 +205,17 @@ struct FloatingStage: View {
                     r.width >= side && r.minY > side * 1.6 && r.maxX <= size.width && r.minX >= 0 &&
                     r.minY < size.height - 105 && abs(r.midX - point.x) < side * 2.8
                 }.randomElement()
-                let peer = candidates.first { other in
+                let available = candidates.filter { other in
                     other != shell && paths[other.id] == nil && anchors[other.id] == nil &&
-                    automatic[other.id] == nil && memories[other.id] != nil &&
-                    abs(center(other, size).x - point.x) < side * 2.5 &&
-                    !(clips[other.id] ?? []).isDisjoint(with: ["wave", "cheer", "sit"])
+                    automatic[other.id] == nil && memories[other.id] != nil
                 }
+                let greeting = now >= nextSocial && encounters != "off" && !available.isEmpty
+                    ? policy.greeting(x: Double(point.x), width: Double(side),
+                        peers: available.map { other in
+                            ["x": Double(center(other, size).x), "roles": Array(clips[other.id] ?? [])] as [String: Any]
+                        }, frequent: encounters == "frequent") : nil
                 let surfaces = edge != nil && now - changed >= 4 && exploration != "edges" && anchors.isEmpty
-                let peers = peer != nil && now >= nextSocial && encounters != "off"
+                let peers = greeting != nil
                 let profile = movement == "character" ? (["orbi_pink", "viper"].contains(id) ? "active" :
                     ["vesper", "cyra"].contains(id) ? "chill" : "balanced") : movement
                 guard let choice = policy.choose(clips: clips[id] ?? [], profile: profile, memory: memory,
@@ -222,12 +225,13 @@ struct FloatingStage: View {
                 memory.history = choice.memory
                 memory.remaining = choice.sequence
                 if choice.family == "perch", let edge { anchors[id] = edge.key }
-                if choice.family == "social", let peer {
-                    automatic[peer.id] = ["wave", "cheer", "sit"].first { clips[peer.id]?.contains($0) == true }
-                    facesLeft[peer.id] = center(peer, size).x > point.x
-                    facesLeft[id] = !(facesLeft[peer.id] ?? false)
+                if choice.family == "social", let greeting {
+                    let peer = available[greeting.index - 1]
+                    automatic[peer.id] = greeting.gesture
+                    facesLeft[peer.id] = !greeting.right
+                    facesLeft[id] = greeting.right
                     memories[peer.id]?.next = now + duration
-                    nextSocial = now + (encounters == "frequent" ? 25 : 55)
+                    nextSocial = now + greeting.cooldown
                 }
             }
             let action = memory.remaining.removeFirst()

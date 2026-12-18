@@ -24,6 +24,14 @@ class BodyPolicyTest {
         try {
             assertTrue(handle != 0L)
             val body = BodyPolicy(handle)
+            val greeting = NativeEngine.executeRpcMap(handle, "runtime.group", mapOf(
+                "kind" to "greet", "reach" to 200, "frequent" to true,
+                "actors" to listOf(mapOf("x" to 100), mapOf("x" to 120, "roles" to listOf("walk")),
+                    mapOf("x" to 153, "roles" to listOf("sit", "wave"))),
+            ))
+            assertEquals("wave", greeting["gesture"])
+            assertEquals(2, (greeting["index"] as Number).toInt())
+            assertEquals(25, (greeting["cooldown"] as Number).toInt())
             val source = File("../../../../shared/behavior/fixtures.json").readText()
             val rows = JsonCodec.parseObject("""{"rows":$source}""")["rows"] as List<*>
             for ((i, row) in rows.withIndex()) {

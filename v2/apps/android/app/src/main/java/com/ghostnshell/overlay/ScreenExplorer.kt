@@ -121,27 +121,31 @@ internal class ScreenExplorer(private val engine: Long) {
                         "Chill" -> "chill"
                         else -> "balanced"
                     }
-                    val peer = current.firstOrNull { other ->
-                        other.companionId != id && now >= socialAfter && social != "Off" &&
-                            other.isGrounded && !other.isDragging && abs(other.x - snap.x) < half * 6 && abs(other.y - snap.y) < half &&
-                            view.companionMetaFor(other.companionId)?.let { FirstWeek.available(it) &&
-                                it.str("movement") !in listOf("Idle", "Zen") } == true
-                    }
+                    val peers = if (actor.pending.isEmpty() && now >= socialAfter && social != "Off") {
+                        current.filter { other ->
+                            other.companionId != id && other.isGrounded && !other.isDragging &&
+                                view.companionMetaFor(other.companionId)?.let {
+                                    FirstWeek.available(it) && it.str("movement") !in listOf("Idle", "Zen") &&
+                                        body.actor(other.companionId, it.str("shell_id")).next <= now
+                                } == true
+                        }
+                    } else emptyList()
+                    val greeting = if (peers.isEmpty()) null else body.greeting(snap, half, peers.map { peer ->
+                        val shellId = view.companionMetaFor(peer.companionId)?.str("shell_id").orEmpty()
+                        mapOf("x" to peer.x, "y" to peer.y, "roles" to view.spriteRenderer.repertoire(shellId))
+                    }, social == "Frequent")
                     val choice = if (actor.pending.isEmpty()) body.choose(actor, clips, profile, now,
-                        trips.isEmpty(), peer != null, hint?.takeIf { it.first == id && it.third > now }?.second
+                        trips.isEmpty(), greeting != null, hint?.takeIf { it.first == id && it.third > now }?.second
                             ?: if (explore == "Adventurous") "perch" else null) else null
                     if (choice != null) {
-                        if (choice.family == "social" && peer != null) {
-                            val other = peer.companionId
+                        if (choice.family == "social" && greeting != null) {
+                            val other = peers[greeting.index - 1].companionId
                             val partnerShell = view.companionMetaFor(other)?.str("shell_id").orEmpty()
                             val partner = body.actor(other, partnerShell)
-                            val response = listOf("wave", "cheer", "sit").firstOrNull {
-                                it in view.spriteRenderer.repertoire(partnerShell)
-                            }
-                            if (response == null || partner.next > now || !step(other, response, 3.0)) continue
-                            partner.next = now + 3200
+                            if (partner.next > now || !step(other, greeting.gesture, choice.duration)) continue
+                            partner.next = now + (choice.duration * 1000).toLong() + 200
                             partner.pending = emptyList()
-                            socialAfter = now + if (social == "Frequent") 25000 else 55000
+                            socialAfter = now + (greeting.cooldown * 1000).toLong()
                         }
                         actor.memory = choice.memory
                         if (choice.family != "perch") actor.pending = choice.sequence

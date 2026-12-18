@@ -1,6 +1,8 @@
 package com.ghostnshell.overlay
 
+import com.ghostnshell.CompanionSnapshot
 import com.ghostnshell.NativeEngine
+import com.ghostnshell.engine.numInt
 import com.ghostnshell.engine.arr
 import com.ghostnshell.engine.numDouble
 import com.ghostnshell.engine.obj
@@ -21,6 +23,18 @@ internal class BodyPolicy(private val engine: Long) {
     fun prune(ids: Set<Int>) { actors.keys.retainAll(ids) }
     fun actor(id: Int, shell: String) = actors[id]?.takeIf { it.shell == shell }
         ?: Actor(shell).also { actors[id] = it }
+
+    data class Greeting(val index: Int, val gesture: String, val cooldown: Double)
+
+    fun greeting(anchor: CompanionSnapshot, half: Float, peers: List<Map<String, Any>>, frequent: Boolean): Greeting? {
+        val actors = listOf(mapOf("x" to anchor.x, "y" to anchor.y)) + peers
+        val result = NativeEngine.executeRpcMap(engine, "runtime.group", mapOf(
+            "kind" to "greet", "actors" to actors, "reach" to half * 6, "tolerance" to half, "frequent" to frequent,
+        ))
+        val index = result.numInt("index")
+        if (index !in 1..peers.size) return null
+        return Greeting(index, result.str("gesture"), result.numDouble("cooldown"))
+    }
 
     fun choose(a: Actor, clips: Set<String>, profile: String, now: Long, surfaces: Boolean,
                peers: Boolean, bias: String? = null, draw: Double = Random.nextDouble()): Choice? {

@@ -70,6 +70,21 @@ import Foundation
         return Data(bytes: reply, count: strlen(reply))
     }
 
+    struct Greeting: Decodable {
+        let index: Int
+        let gesture: String
+        let right: Bool
+        let cooldown: Double
+    }
+
+    func greeting(x: Double, width: Double, peers: [[String: Any]], frequent: Bool) -> Greeting? {
+        let actors: [[String: Any]] = [["x": x]] + peers
+        guard let result: Greeting = Self.request(session, "runtime.group", [
+            "kind": "greet", "actors": actors, "reach": width * 2.5, "frequent": frequent
+        ]), result.index > 0, result.index < actors.count else { return nil }
+        return result
+    }
+
     func choose(clips: Set<String>, profile: String, memory: Memory, time: Double,
                 surfaces: Bool, peers: Bool, perchBias: Double = 1,
                 draw: Double = Double.random(in: 0..<1)) -> Choice? {

@@ -557,6 +557,7 @@ pub(crate) fn route(
             id,
             ghostnshell_ai::companion::decode(params).unwrap_or(Value::Null),
         ),
+        "runtime.group" => rpc_ok(id, ghostnshell_core::group::plan(params)),
         "runtime.plan" => body::decide(id, params),
         _ => return Some(stateful(id, method, params)),
     };
