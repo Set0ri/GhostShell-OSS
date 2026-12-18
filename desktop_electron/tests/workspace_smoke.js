@@ -1277,12 +1277,19 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     await Promise.all(details.getAnimations().map(animation => animation.finished));
     const trackReady = lineage().querySelector('.growth-track.is-ready').getBoundingClientRect();
     const glow = evolve.getBoundingClientRect();
-    check(evolve.getAttribute('aria-label') === 'Evolve ' + ShellGrowth.names.get(id) && evolve.querySelector('svg') &&
+    check(evolve.getAttribute('aria-label') === 'Evolve ' + ShellGrowth.names.get(id) && evolve.querySelector('img.evolution-emblem') &&
       !lineage().textContent.match(/ready|evolve/i) && glow.height >= 40 && glow.bottom < summary.getBoundingClientRect().top,
       'only the accessible evolution icon is visible on the full meter');
-    check(Math.abs(trackReady.right - (glow.left + glow.width / 2)) < 2 &&
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mark = evolve.querySelector('.evolution-emblem');
+    await mark.decode();
+    check(mark.currentSrc.endsWith('/icons/adolescent.svg' + (reduced ? '#still' : '')) &&
+      mark.naturalWidth === 64 &&
+      getComputedStyle(lineage().querySelector('.growth-track i'), '::before').animationName ===
+        (reduced ? 'none' : 'evolution-sweep'), 'the sprout loads and the meter respects reduced motion');
+    check(Math.abs(trackReady.right - glow.left) < 6 &&
       Math.abs(trackReady.top + trackReady.height / 2 - (glow.top + glow.height / 2)) < 2,
-      'the meter ends in the evolution icon');
+      'the meter leads directly into the evolution icon');
     details.querySelector('[data-next-action]').click();
     check(accept?.dataset.evolve === id && locked().length === 4 && !document.querySelector('.growth-reveal'),
       'reaching a milestone waits for the player');
@@ -1291,6 +1298,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
       grant: { id, entry: { xp: 44, form: 'adolescent' }, gain: 0, evolved: true, token: 1 } });
     const reveal = document.querySelector('dialog.growth-reveal[open]');
     check(reveal?.querySelector('canvas') && reveal.querySelector('#btnHatchSound') &&
+      reveal.querySelector('.growth-result .evolution-emblem')?.src === mark.src &&
       reveal.querySelector('.growth-charge').textContent.includes('Level 4'), 'evolution uses the hatch scene');
     reveal.querySelector('.growth-skip').click();
     check(!reveal.isConnected && !details.inert && !byId('dexDetailHabitat').querySelector('.growth-front') &&
@@ -1306,11 +1314,13 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(!lineage().querySelector('[data-age-state="future"] button'), 'future forms cannot replay');
     lineage().querySelector('button[data-replay-age="1"]').click();
     const repeat = document.querySelector('dialog.growth-reveal[open]');
-    check(repeat?.querySelector('.growth-charge').textContent.includes('Level 4'), 'unlocked portrait replays its evolution');
+    check(repeat?.querySelector('.growth-result .evolution-emblem')?.src === mark.src &&
+      repeat.querySelector('.growth-charge').textContent.includes('Level 4'), 'unlocked portrait replays its evolution');
     repeat.querySelector('.growth-skip').click();
     lineage().querySelector('.growth-replay').click();
     const hatch = document.querySelector('#shelldexRevealOverlay[open]');
-    check(hatch?.querySelector('.hatch-idle').src.includes('baby--'), 'the egg replays the first hatch');
+    check(hatch?.querySelector('.hatch-idle').src.includes('baby--') &&
+      hatch.querySelector('.hatch-place .evolution-emblem')?.src.endsWith('/icons/baby.svg'), 'the egg replays the first hatch');
     hatch.querySelector('#btnRevealSkip').click();
     hatch.querySelector('#btnRevealContinue').click();
     check(!hatch.isConnected && dialog.dataset.side === '1' && snapshot() === beforeReplay,
@@ -1615,7 +1625,7 @@ async function checkEvolutionOverlay({ check, settle }) {
     return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('.growth-evolve');
   };
   await settle(() => clickable() === button());
-  check(!actor.isHoverCardVisible(), 'the ready star is clickable without opening the hover pill');
+  check(!actor.isHoverCardVisible(), 'the evolution button is clickable without opening the hover pill');
   actor.showHoverCard();
   await settle(() => button().querySelector('.growth-track').offsetWidth > 0);
   check(button().querySelector('i').style.width === '100%', 'a ready meter stays full');
@@ -1627,7 +1637,7 @@ async function checkEvolutionOverlay({ check, settle }) {
   check(!p.isRunning, 'a stale dismissal cannot end a different reveal');
   app.handleDashboardMessage({type:'shell-evolution-ended',id,token:9});
   check(p.isRunning && !actor.mascotEl.inert && !button() && start.join() === [p.x,p.y,p.state].join(),
-    'same actor, coordinates and action return with no ready star');
+    'same actor, coordinates and action return with no evolution button');
 }
 
 async function checkOverlay({ check, byId, settle }) {

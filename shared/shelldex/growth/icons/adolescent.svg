@@ -1,0 +1,36 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Sprouts · Seedling">
+<title>Sprouts · Seedling</title>
+<style>
+/* An embedding page can request the still pose independently of the OS. */
+:root:target * { animation: none !important }
+@media (prefers-reduced-motion:no-preference){
+@keyframes gsF2-pair{11%,74%{transform:rotate(0) scale(1)}
+23%{transform:rotate(28deg) scale(.63,.8)}
+36%{transform:rotate(-9deg) scale(1.008)}
+46%{transform:rotate(3deg) scale(.99)}
+56%{transform:rotate(-2deg)}}
+.gsF2-1{transform-origin:30px 39px;animation:gsF2-pair 3.2s cubic-bezier(.42,0,.23,1) 0s infinite}
+.gsF2-2{transform-origin:35px 32px;animation:gsF2-pair 3.2s cubic-bezier(.42,0,.23,1) 0.08s infinite}
+@keyframes gsF2-twig{8%,73%{transform:scaleY(1)}
+22%{transform:scaleY(.79)}
+37%{transform:scaleY(1.07)}
+46%{transform:scaleY(.985)}
+57%{transform:scaleY(1.025)}}
+.gsF2-3{transform-origin:32px 55px;animation:gsF2-twig 3.2s cubic-bezier(.42,0,.23,1) 0s infinite}
+}
+</style>
+<defs>
+<linearGradient id="gsF2G" x1="0.22" y1="0" x2="0.68" y2="1"><stop offset="0" stop-color="#daffed"/><stop offset="0.5" stop-color="#81fac3"/><stop offset="1" stop-color="#26d5ad"/></linearGradient>
+<linearGradient id="gsF2H" x1="0.22" y1="0" x2="0.68" y2="1"><stop offset="0" stop-color="#f5fdff"/><stop offset="0.5" stop-color="#daffed"/><stop offset="1" stop-color="#81fac3"/></linearGradient>
+<linearGradient id="gsF2I" x1="0.22" y1="0" x2="0.68" y2="1"><stop offset="0" stop-color="#81fac3"/><stop offset="0.5" stop-color="#26d5ad"/><stop offset="1" stop-color="#159ca3"/></linearGradient>
+</defs>
+<g class="gsF2-3">
+<path d="M32 55C30 47 31 36 34 28" fill="none" stroke="#81fac3" stroke-width="5.7" stroke-linejoin="round" stroke-linecap="round" />
+<g class="gsF2-1">
+<path d="M30 39C14 41 5 34 4 19C19 17 30 23 30 39Z" fill="url(#gsF2I)" />
+<path d="M4 19Q18 21 30 39C30 23 19 17 4 19Z" fill="url(#gsF2G)" /></g>
+<g transform="translate(64 0) scale(-1 1)">
+<g class="gsF2-2">
+<g transform="translate(64 0) scale(-1 1)">
+<path d="M29 32C30 14 42 6 59 7C59 23 48 34 29 32Z" fill="url(#gsF2G)" />
+<path d="M29 32C30 14 42 6 59 7Q42 12 29 32Z" fill="url(#gsF2H)" /></g></g></g></g></svg>

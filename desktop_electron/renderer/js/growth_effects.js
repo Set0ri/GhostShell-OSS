@@ -61,7 +61,7 @@ globalThis.GrowthEffects = (() => {
         const reach = easeOut(t) * (12 + i * 23 % 31);
         const x = wide ? w / 2 + Math.cos(a) * (w / 2 - 56 + reach) : 69 + (w - 136) * i / count;
         const y = wide ? h / 2 + Math.sin(a) * (h / 2 - 54 + reach) : h - 57 - reach;
-        spark(ctx, x, y, 1 + i % 3 * .75, i % 2 ? tint : '#ffcf75', smooth(0,.19,t) * (1 - smooth(.27,1,t)));
+        spark(ctx, x, y, 1 + i % 3 * .75, i % 2 ? tint : '#9ecbff', smooth(0,.19,t) * (1 - smooth(.27,1,t)));
       }
       requestAnimationFrame(draw);
     };
@@ -95,18 +95,21 @@ globalThis.GrowthEffects = (() => {
     host.style.setProperty('--scene', "url('../assets/shelldex/still-worlds/" + scene.art + ".webp')");
     host.style.setProperty('--shine', scene.color);
     const name = ShellGrowth.names.get(shell.id);
-    const caption = 'Level ' + p.level;
+    const destination = ShellGrowth.stages[p.index];
+    const mark = Growth.emblem(p.index);
+    const caption = 'Level ' + destination.level;
     host.innerHTML = '<div class="growth-sky"></div><div class="growth-stage">' +
       '<img alt=""><img alt=""></div><canvas aria-hidden="true"></canvas>' +
       '<div role="status" class="growth-result"><span>' + p.rarity + '</span>' +
-      '<strong>' + name + '</strong>' + caption + '</div>' +
-      '<div class="growth-charge">Level ' + p.level +
-      '<span class="growth-track is-ready"><i style="width:100%"></i></span></div>' +
+      '<strong>' + name + '</strong><div class="growth-level">' + mark + caption + '</div></div>' +
+      '<div class="growth-charge">' + caption +
+      '<span class="growth-track is-ready" data-target="' + destination.form +
+      '"><i style="width:100%"></i></span>' + mark + '</div>' +
       '<audio preload="none"></audio>' + SHELLDEX_HATCH.soundButton +
       '<button type="button" class="growth-skip" autofocus>Skip</button>';
     const base = getShellAssetBasePath(shell);
     const motion = shell.capabilities.motion;
-    const images = host.querySelectorAll('img');
+    const images = host.querySelectorAll('.growth-stage img');
     for (const [i, img] of images.entries()) {
       const form = ShellGrowth.stages[p.index - 1 + i].form;
       img.src = base + '/' + (motion.forms[form]?.['idle.gif'] || motion.alternates?.['idle.gif'] || shell.capabilities.clips.idle);

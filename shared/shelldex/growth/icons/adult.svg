@@ -1,0 +1,54 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Sapling">
+  <title>Sapling</title>
+  <style>
+    :root:target * { animation: none !important }
+    @media (prefers-reduced-motion:no-preference) {
+      @keyframes sapling-rise {
+        8%,72% { transform:scaleY(1) }
+        22% { transform:scaleY(.72) }
+        37% { transform:scaleY(1.055) }
+        48% { transform:scaleY(.97) }
+        58% { transform:scaleY(1.014) }
+      }
+      @keyframes sapling-open {
+        10%,66% { transform:rotate(0) scale(1) }
+        22% { transform:rotate(26deg) scale(.69,.8) }
+        35% { transform:rotate(-8deg) scale(1.03) }
+        45% { transform:rotate(4deg) scale(.98) }
+        55% { transform:rotate(-2deg) scale(1.01) }
+      }
+      .sapling { transform-origin:32px 57px; animation:sapling-rise 3.2s cubic-bezier(.42,0,.23,1) infinite }
+      .bough { animation:sapling-open 3.2s cubic-bezier(.42,0,.23,1) infinite }
+      .lower-right { animation-delay:.064s }
+      .upper-left { animation-delay:.192s }
+      .upper-right { animation-delay:.256s }
+    }
+  </style>
+  <defs>
+    <linearGradient id="sap-jade" x1=".22" y1="0" x2=".68" y2="1">
+      <stop stop-color="#70ffe0"/><stop offset=".5" stop-color="#2ddccc"/><stop offset="1" stop-color="#2194cc"/>
+    </linearGradient>
+    <linearGradient id="sap-mint" x1=".22" y1="0" x2=".68" y2="1">
+      <stop stop-color="#daffed"/><stop offset=".5" stop-color="#81fac3"/><stop offset="1" stop-color="#26d5ad"/>
+    </linearGradient>
+    <linearGradient id="sap-light" x1=".22" y1="0" x2=".68" y2="1">
+      <stop stop-color="#f5fdff"/><stop offset=".5" stop-color="#daffed"/><stop offset="1" stop-color="#81fac3"/>
+    </linearGradient>
+    <!-- Keep Seedling's original curves. The small upper pair opens last. -->
+    <g id="sap-left" transform="translate(-30 -39)">
+      <path d="M30 39C14 41 5 34 4 19C19 17 30 23 30 39Z" fill="url(#sap-jade)"/>
+      <path d="M4 19Q18 21 30 39C30 23 19 17 4 19Z" fill="url(#sap-mint)"/>
+    </g>
+    <g id="sap-right" transform="scale(-1 1) translate(-29 -32)">
+      <path d="M29 32C30 14 42 6 59 7C59 23 48 34 29 32Z" fill="url(#sap-mint)"/>
+      <path d="M29 32C30 14 42 6 59 7Q42 12 29 32Z" fill="url(#sap-light)"/>
+    </g>
+  </defs>
+  <g class="sapling">
+    <path d="M32 57C29 46 32 32 32 21" fill="none" stroke="#62f3d8" stroke-width="5.1" stroke-linecap="round"/>
+    <g transform="translate(31 47) scale(.98 .93)"><g class="bough"><use href="#sap-left"/></g></g>
+    <g transform="translate(32 44) scale(-.9 .74)"><g class="bough lower-right"><use href="#sap-right"/></g></g>
+    <g transform="translate(31 26) scale(.74)"><g class="bough upper-left"><use href="#sap-left"/></g></g>
+    <g transform="translate(32 22) scale(-.66 .68)"><g class="bough upper-right"><use href="#sap-right"/></g></g>
+  </g>
+</svg>

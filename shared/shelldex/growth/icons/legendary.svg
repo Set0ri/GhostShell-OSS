@@ -1,0 +1,44 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Crown · Sovereign">
+<title>Crown · Sovereign</title>
+<style>
+/* An embedding page can request the still pose independently of the OS. */
+:root:target * { animation: none !important }
+@media (prefers-reduced-motion:no-preference){
+@keyframes gsD1-lift{14%,66%{transform:translateY(0)}
+24%{transform:translateY(3px)}
+35%{transform:translateY(-2px)}
+48%{transform:translateY(.9px)}}
+.gsD1-1{transform-origin:32px 32px;animation:gsD1-lift 3.2s cubic-bezier(.42,0,.23,1) 0s infinite}
+@keyframes gsD1-pop{14%,64%{transform:scale(1)}
+24%{transform:scale(.76)}
+34%{transform:scale(1.13)}
+42%{transform:scale(.96)}
+50%{transform:scale(1.035)}}
+.gsD1-2{transform-origin:32px 9px;animation:gsD1-pop 3.2s cubic-bezier(.42,0,.23,1) 0.08s infinite}
+@keyframes gsD1-wake{14%,62%{transform:scale(1);opacity:1}
+24%{transform:scale(.83);opacity:.55}
+37%{transform:scale(1.06);opacity:1}
+47%{transform:scale(.97)}}
+.gsD1-3{transform-origin:32px 52px;animation:gsD1-wake 3.2s cubic-bezier(.42,0,.23,1) 0.07s infinite}
+@keyframes gsD1-cross{15%,68%{transform:scale(1)}
+25%{transform:scale(.55)}
+38%{transform:scale(1.16)}
+48%{transform:scale(.92)}
+56%{transform:scale(1.05)}}
+.gsD1-4{transform-origin:32px 35px;animation:gsD1-cross 3.2s cubic-bezier(.42,0,.23,1) 0.11s infinite}
+}
+</style>
+<defs>
+<linearGradient id="gsD1G" x1="0.22" y1="0" x2="0.68" y2="1"><stop offset="0" stop-color="#ffe4ff"/><stop offset="0.5" stop-color="#e4baff"/><stop offset="1" stop-color="#ab77ff"/></linearGradient>
+</defs>
+<g class="gsD1-1">
+<path d="M6 21Q26 44 32 13Q38 44 58 21L50 46Q32 41 14 46Z" fill="url(#gsD1G)" />
+<circle cx="6" cy="16" r="3.6" fill="#ffe4ff"/>
+<g transform="translate(64 0) scale(-1 1)">
+<circle cx="6" cy="16" r="3.6" fill="#ffe4ff"/></g></g>
+<g class="gsD1-2">
+<circle cx="32" cy="9" r="4.6" fill="#f5fdff"/></g>
+<g class="gsD1-3">
+<path d="M16 53Q32 49 48 53" fill="none" stroke="#e4baff" stroke-width="4.7" stroke-linejoin="round" stroke-linecap="round" /></g>
+<g class="gsD1-4">
+<path d="M32 30l3.3 5-3.3 5-3.3-5Z" fill="#f5fdff" /></g></svg>

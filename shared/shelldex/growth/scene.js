@@ -40,6 +40,9 @@
   };
   if (hatch) caption('Hatching',spec.egg[0].toUpperCase()+spec.egg.slice(1),'');
   else caption('Level '+stage.level, spec.name, '');
+  const mark = $('#mark');
+  mark.src = 'icons/' + stage.form + '.svg' + (reduced ? '#still' : '');
+  $('#meter').dataset.form = stage.form;
   $('#meter').hidden = hatch;
   audio.src = spec.scene + '.m4a';
   audio.loop = false;
@@ -102,6 +105,10 @@
       document.body.classList.add('revealed');
       $('#meter').hidden = true;
       caption(hatch ? 'Welcome' : stage.rarity, spec.name, hatch ? spec.greeting : 'Level ' + stage.level);
+      if (hatch) {
+        mark.alt = 'Welcome';
+        $('small').replaceChildren(mark);
+      } else $('p').prepend(mark);
     }
     if (t > 3 && !hatch) audio.pause();
     if (t >= 3) {

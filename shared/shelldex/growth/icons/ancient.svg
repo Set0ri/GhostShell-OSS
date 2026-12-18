@@ -1,0 +1,52 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Wildfire">
+  <title>Wildfire</title>
+  <style>
+    :root:target * { animation: none !important }
+    @media (prefers-reduced-motion:no-preference) {
+      @keyframes flame-sway {
+        0%,50%,100% { d:path("M33 59C8 59 4 36 20 20Q16 33 24 34C18 18 36 17 32 4Q53 20 42 34Q50 32 51 23C62 43 49 59 33 59Z") }
+        25% { d:path("M33 59C8 59 4 36 23 24Q17 33 25 36C15 20 42 17 37 6Q51 19 42 31Q49 30 49 18C62 43 49 59 33 59Z") }
+        75% { d:path("M33 59C8 59 4 36 17 16Q15 33 23 32C21 16 30 17 27 2Q55 21 42 37Q51 34 53 28C62 43 49 59 33 59Z") }
+      }
+      @keyframes flame-flare {
+        6%,72% { transform:scale(1) }
+        22% { transform:scale(1.08,.79) }
+        35% { transform:scale(.94,1.04) }
+        46% { transform:scale(1.02,.95) }
+        56% { transform:scale(.98,1.02) }
+      }
+      @keyframes flame-heart {
+        0%,100% { transform:rotate(-3deg) scaleY(.92) }
+        50% { transform:rotate(6deg) scaleY(1.08) }
+      }
+      @keyframes flame-ember {
+        0%,25% { opacity:0;transform:translateY(5px) scale(.3) }
+        36% { opacity:1;transform:translateY(-2px) scale(1) }
+        60%,100% { opacity:0;transform:translateY(-15px) scale(.28) }
+      }
+      .fire { transform-origin:32px 59px;animation:flame-flare 3.2s cubic-bezier(.42,0,.23,1) infinite }
+      .mantle { animation:flame-sway 1.6s ease-in-out infinite }
+      .core { transform-origin:32px 58px;animation:flame-heart 1.6s ease-in-out infinite }
+      .cinder { animation:flame-ember 3.2s ease-out infinite }
+      .late { animation-delay:.24s }
+    }
+  </style>
+  <defs>
+    <linearGradient id="violet-fire" x2="0" y2="1">
+      <stop stop-color="#ffadae"/><stop offset=".44" stop-color="#ff648f"/><stop offset="1" stop-color="#ac5aff"/>
+    </linearGradient>
+    <linearGradient id="rose-fire" x2="0" y2="1">
+      <stop stop-color="#fff9ee"/><stop offset="1" stop-color="#ffabd9"/>
+    </linearGradient>
+    <path id="ember" d="M0 -3.5 2.4 0 0 3.5 -2.4 0Z"/>
+  </defs>
+  <g class="fire">
+    <path class="mantle" fill="url(#violet-fire)" d="M33 59C8 59 4 36 20 20Q16 33 24 34C18 18 36 17 32 4Q53 20 42 34Q50 32 51 23C62 43 49 59 33 59Z"/>
+    <g class="core">
+      <path fill="url(#rose-fire)" d="M32 58C18 57 18 46 26 38Q25 44 30 42Q37 35 34 25C52 42 45 57 32 58Z"/>
+      <path fill="#fff" d="M32 58Q22 53 33 43Q42 55 32 58Z"/>
+    </g>
+  </g>
+  <g transform="translate(12 18)"><use href="#ember" class="cinder" opacity="0" fill="#ff8ba4"/></g>
+  <g transform="translate(52 17)"><use href="#ember" class="cinder late" opacity="0" fill="#ffe1ef"/></g>
+</svg>

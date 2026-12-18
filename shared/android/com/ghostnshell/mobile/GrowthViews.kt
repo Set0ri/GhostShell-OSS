@@ -104,41 +104,54 @@ private fun AwardPill(event: GrowthEvent, modifier: Modifier) {
 }
 
 @Composable
-private fun EvolutionMeter(level: Int, title: String, u: Dp, fill: Animatable<Float, AnimationVector1D>,
+private fun EvolutionMeter(p: Progress, title: String, u: Dp, fill: Animatable<Float, AnimationVector1D>,
                            motion: Boolean, evolve: () -> Unit) {
-    val gold = Color(0xffffbd56)
-    val pulse = if (motion) rememberInfiniteTransition(label = "Evolution glow").animateFloat(
-        .4f, 1f, infiniteRepeatable(tween(1550, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "Glow strength") else null
+    val form = p.next?.form ?: return
+    val glow = Color(0xff758aff)
+    val (middle, tip) = when (form) {
+        "adolescent" -> Color(0xff32c8c9) to Color(0xff81fac3)
+        "adult" -> Color(0xff2ccbd5) to Color(0xffb0ffdf)
+        "ancient" -> Color(0xffe174bd) to Color(0xffffa6ae)
+        "legendary" -> Color(0xffc497ff) to Color(0xffffe4ff)
+        else -> Color(0xff73c2ff) to Color(0xff8df8ff)
+    }
+    val clock = if (motion) rememberInfiniteTransition(label = "Evolution").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "Stage and light") else null
     val density = LocalDensity.current
     val diameter = (u * 10.4f).coerceIn(30.dp, 40.dp)
     Row(Modifier.fillMaxWidth(.83f), verticalAlignment = Alignment.CenterVertically) {
-        Text("Lv $level", color = Color(0xffffe4a4), fontSize = with(density) { (u * 3.9f).toSp() },
+        Text("Lv ${p.level}", color = Color(0xffdfebff), fontSize = with(density) { (u * 3.9f).toSp() },
             fontWeight = FontWeight.SemiBold)
         Box(Modifier.weight(1f).padding(start = u * 3), contentAlignment = Alignment.CenterEnd) {
-            Canvas(Modifier.fillMaxWidth().padding(end = 24.dp).height(u * 1.45f)) {
-                val intensity = pulse?.value ?: .72f
+            Canvas(Modifier.fillMaxWidth().padding(end = 45.dp).height(u * 1.25f)) {
+                val phase = clock?.value ?: 0f
+                val intensity = .6f + .4f * evolutionPulse(phase, .26f, .37f, .54f)
                 val h = size.height
                 val start = Offset(h / 2, center.y)
                 val end = Offset(size.width * fill.value, center.y)
-                drawLine(gold.copy(.2f), start, Offset(size.width, center.y), h, StrokeCap.Round)
+                drawLine(glow.copy(.2f), start, Offset(size.width, center.y), h, StrokeCap.Round)
                 if (end.x > start.x) {
                     for (i in 1..5) {
-                        drawLine(gold.copy(.045f * intensity), start, end, h * (1 + i), StrokeCap.Round)
+                        drawLine(glow.copy(.045f * intensity), start, end, h * (1 + i), StrokeCap.Round)
                     }
-                    drawLine(Brush.horizontalGradient(listOf(gold, Color(0xffffe39c), Color(0xfffff9e6))),
+                    drawLine(Brush.horizontalGradient(0f to Color(0xffae87ff), .42f to Color(0xff8094ff),
+                        .76f to middle, 1f to tip),
                         start, end, h, StrokeCap.Round)
                 }
+                if (phase >= .08f && phase <= .32f && end.x > start.x) {
+                    val x = size.width * (phase - .08f) / .24f * 1.5f
+                    val light = Brush.horizontalGradient(0f to Color.Transparent, .72f to Color(0xffcefcff),
+                        .84f to Color.White, 1f to Color.Transparent, startX = x - size.width * .5f, endX = x)
+                    drawLine(light, start, end, h, StrokeCap.Round)
+                }
                 val radius = diameter.toPx() * 1.1f
-                val hub = Offset(size.width, center.y)
-                drawCircle(Brush.radialGradient(listOf(gold.copy(.6f * intensity), gold.copy(0f)), hub, radius), radius, hub)
+                val hub = Offset(size.width + 21.dp.toPx(), center.y)
+                drawCircle(Brush.radialGradient(listOf(glow.copy(.6f * intensity), glow.copy(0f)), hub, radius), radius, hub)
             }
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = evolve)
-                .semantics { contentDescription = "Evolve $title" }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.AutoAwesome, null,
-                    Modifier.size(diameter).background(Brush.linearGradient(listOf(Color(0xfffffae2),
-                        Color(0xffffdd86), gold)), CircleShape).padding(diameter * .2f),
-                    tint = Color(0xff442700))
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                EvolutionEmblem(form, diameter, clock)
+                Box(Modifier.matchParentSize().clip(CircleShape).clickable(role = Role.Button, onClick = evolve)
+                    .semantics { contentDescription = "Evolve $title" })
             }
         }
     }
@@ -174,7 +187,7 @@ internal fun GrowthPanel(slug: String, title: String, p: Progress, u: Dp, glow: 
         Text(p.age.rarity.uppercase(), color = glow, fontSize = size(3f), letterSpacing = size(.65f), fontWeight = FontWeight.Bold)
         Text(title, color = Color.White, fontFamily = FontFamily.Serif, fontSize = size(9.2f), lineHeight = size(10f))
         if (p.ready) {
-            EvolutionMeter(p.level, title, u, fill, motion) {
+            EvolutionMeter(p, title, u, fill, motion) {
                 store.evolve(slug)?.let { reveal(it.index) }
             }
         } else Column(Modifier.fillMaxWidth(.83f), verticalArrangement = Arrangement.spacedBy(u*2.1f)) {
@@ -286,6 +299,7 @@ internal fun GrowthReveal(slug: String, mode: String, formIndex: Int? = null, di
             } else {
                 Column(Modifier.align(Alignment.Center),horizontalAlignment = Alignment.CenterHorizontally) {
                     growthPortrait(slug,index)?.let { Image(it,null,Modifier.fillMaxWidth(.6f).aspectRatio(1f)) }
+                    EvolutionEmblem(store.ages[index].form, 32.dp)
                     Text(if (mode == "hatch") "Welcome, " + store.name(slug) else store.name(slug) + " · Level " + store.ages[index].level,
                         color = Color.White, fontSize = 24.sp, fontFamily = FontFamily.Serif)
                 }

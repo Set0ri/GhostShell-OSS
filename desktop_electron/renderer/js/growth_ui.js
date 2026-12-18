@@ -41,27 +41,29 @@ globalThis.Growth = (() => {
     window.ghostShellApi?.shellActivity?.({ id: shell.id, kind, savedForm: p.form });
   }
 
-  // A faceted four-point star, shared by the crown, meter and lineage action.
-  const star = '<svg class="growth-star" viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
-    '<path d="M15 2Q16 0 17 2C19 11 21 13 29 15Q31 16 29 17C21 19 19 21 17 30Q16 32 15 30C13 21 11 19 3 17Q1 16 3 15C11 13 13 11 15 2Z" fill="currentColor" stroke="#fff4cc" stroke-width="1.5"/>' +
-    '<path d="M16 4V16H5Q14 14 16 4M16 28V16H27Q18 18 16 28" fill="#fff6bd"/>' +
-    '<path d="M16 9L19 16 16 23 13 16Z" fill="#fff"/><path d="M26 1L27.5 5 31 6.5 27.5 8 26 12 24.5 8 21 6.5 24.5 5Z" fill="#ffe6a1"/></svg>';
+  // The action anticipates the next form. A replay instead supplies the
+  // historical destination, even after the companion reaches max level.
+  function emblem(index) {
+    const form = stages[index].form;
+    const src = `../../shared/shelldex/growth/icons/${form}.svg`;
+    // A page's reduced-motion setting may differ from the SVG image document.
+    return `<picture class="evolution-art"><source media="(prefers-reduced-motion: reduce)" srcset="${src}#still">` +
+      `<img class="evolution-emblem" src="${src}" alt="" draggable="false"></picture>`;
+  }
   function request(id) {
     if (enabled && entries.get(id)?.ready) window.ghostShellApi?.evolveShell?.(id);
   }
   function bar(p) {
     return '<span class="growth-track' + (p.ready ? ' is-ready' : !p.percent ? ' is-empty' : '') +
-      '" aria-hidden="true"><i style="width:' + p.percent + '%"></i></span>';
+      '"' + (p.ready ? ' data-target="' + p.next.form + '"' : '') +
+      ' aria-hidden="true"><i style="width:' + p.percent + '%"></i></span>';
   }
   const amount = p => p.needed ? p.earned + ' / ' + p.needed + ' XP' : 'Max level';
   const summary = p => 'Level ' + p.level + (p.ready ? '' : ' · ' + amount(p));
-  function evolveButton(id) {
+  function evolveButton(id, p) {
     const label = 'Evolve ' + names.get(id);
     return `<button type="button" class="growth-accept" data-evolve="${id}" aria-label="${label}" title="${label}">
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M10 3Q11.5 11 19 12.5Q11.5 14 10 22Q8.5 14 1 12.5Q8.5 11 10 3Z"/>
-        <path d="M18 0Q19 4 23 5Q19 6 18 10Q17 6 13 5Q17 4 18 0Z M19 15Q20 18 23 19Q20 20 19 23Q18 20 15 19Q18 18 19 15Z"/>
-      </svg>
+      ${emblem(p.index + 1)}
     </button>`;
   }
   function meter(p, compact = false, action = '') {
@@ -77,7 +79,7 @@ globalThis.Growth = (() => {
     if (p?.ready) {
       const label = 'Evolve ' + names.get(shell.id) + ' · Level ' + p.level;
       return '<button type="button" class="growth-evolve" title="' + label + '" aria-label="' + label + '">' +
-        '<span class="growth-hover">Lv ' + p.level + bar(p) + '</span>' + star + '</button>';
+        '<span class="growth-hover">Lv ' + p.level + bar(p) + '</span>' + emblem(p.index + 1) + '</button>';
     }
     return p ? '<span class="growth-hover" aria-label="' + summary(p) + '">' + meter(p) + '</span>' : '';
   }
@@ -87,7 +89,7 @@ globalThis.Growth = (() => {
     const title = names.get(shell.id) + ' · ' + summary(p) + ' · View lineage';
     return `<span class="growth-badge" data-progress="${shell.id}">
       <button type="button" class="growth-open" title="${title}" aria-label="${title}">${meter(p,true)}</button>
-      ${p.ready ? evolveButton(shell.id) : ''}
+      ${p.ready ? evolveButton(shell.id, p) : ''}
     </span>`;
   }
   function face(shell) {
@@ -154,7 +156,7 @@ globalThis.Growth = (() => {
     }).join('');
     return '<section class="growth-lineage" data-progress="' + shell.id + '" data-age="' + p.index +
       '" data-rarity="' + p.rarity + '" aria-label="' + summary(p) + '">' +
-      meter(p, false, p.ready ? evolveButton(shell.id) : '') +
+      meter(p, false, p.ready ? evolveButton(shell.id, p) : '') +
       '<ol aria-label="Evolution lineage" style="--reached:' + (100 * (p.index + 1) / stages.length) + '%">' +
         origin + path + '</ol></section>';
   }
@@ -304,5 +306,5 @@ globalThis.Growth = (() => {
     if (!msg.feedback || app.doNotDisturb || app.settings?.settings?.zen_sanctuary_mode) return;
     feedback(msg.grant);
   }
-  return { get enabled() { return enabled; }, configure, eligible, get, earn, toggle, hover, badge, face, lineage, paintLineage, dashboard, overlay, request, resume };
+  return { get enabled() { return enabled; }, configure, eligible, get, earn, toggle, emblem, hover, badge, face, lineage, paintLineage, dashboard, overlay, request, resume };
 })();

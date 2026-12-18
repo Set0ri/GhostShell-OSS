@@ -142,7 +142,12 @@ async function run() {
   assert.equal(Growth.get(shell('other')), null);
   Growth.configure({shell_growth:{[milk]:{xp:44,form:'baby'}}});
   const milkShell = shell(milk);
-  assert.match(Growth.hover(milkShell), /growth-evolve.*100%.*growth-star/);
+  assert.match(Growth.hover(milkShell), /growth-evolve.*100%.*evolution-emblem/);
+  for (const render of [Growth.hover, Growth.lineage, Growth.badge]) {
+    const ready = render(milkShell);
+    assert.match(ready, /class="evolution-emblem".*icons\/adolescent\.svg/);
+    assert.match(ready, /aria-label="Evolve Milk/);
+  }
   assert.match(Growth.lineage(milkShell), /is-full.*is-ready.*aria-label="Evolve Milk"/);
   for (const render of [Growth.lineage, Growth.badge, Growth.face]) {
     assert.doesNotMatch(render(milkShell).replace(/<[^>]*>/g, ''), /ready|evolve/i);
@@ -155,6 +160,30 @@ async function run() {
   assert.equal(requested, undefined);
   Growth.request(milk);
   assert.equal(requested, milk);
+
+  const icons = [];
+  for (const [index, {form}] of stages.entries()) {
+    const svg = fs.readFileSync(path.resolve(__dirname, '../../shared/shelldex/growth/icons', form + '.svg'), 'utf8');
+    assert.match(svg, /prefers-reduced-motion:\s*no-preference/);
+    assert.match(svg, /@keyframes/);
+    assert.match(svg, /<svg id="still"/);
+    assert.match(svg, /:root:target \* \{ animation: none !important/);
+    icons.push(svg.match(/<title>(.+)<\/title>/)[1].split(' · ').pop());
+    assert.ok(Growth.emblem(index).includes('icons/' + form + '.svg'));
+    // A restored save can have enough XP for several subsequent forms.
+    // Only the immediately following milestone should be offered.
+    for (const id of [milk, oden]) {
+      Growth.configure({ shell_growth: { [id]: { xp: 3850, form } } });
+      for (const render of [Growth.hover, Growth.lineage, Growth.badge]) {
+        const markup = render(shell(id));
+        if (stages[index + 1]) {
+          assert.ok(markup.includes(Growth.emblem(index + 1)));
+          assert.ok(markup.includes('data-target="' + stages[index + 1].form + '"'));
+        } else assert.doesNotMatch(markup, /evolution-emblem|is-ready/);
+      }
+    }
+  }
+  assert.deepEqual(icons, ['Genome', 'Seedling', 'Sapling', 'Wildfire', 'Sovereign']);
 }
 run().finally(() => {
   fs.unlinkSync(file);

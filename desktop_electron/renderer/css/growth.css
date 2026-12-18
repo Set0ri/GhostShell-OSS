@@ -46,21 +46,47 @@
   #categoryChips:has([data-cat="Evolving"]) .category-chip { padding-inline: clamp(5px, 1.25cqw, 10px); }
 }
 
-/* One button travels from the crown into the level meter. It stays in the
-   existing hover card so ceiling flips and monitor-edge clamping still apply. */
-.growth-star {
+/* The stage mark stands alone on the card. Compact controls keep an ink
+   backing for contrast against arbitrary desktops and light themes. */
+.evolution-art { display: contents; }
+.evolution-emblem {
+  display: block;
   flex: none;
-  width: 17px;
-  height: 17px;
-  color: #ed982f;
-  filter: drop-shadow(0 1px 1px #83411885) drop-shadow(0 0 4px #ffc0487d);
+  width: 90%;
+  height: 90%;
+  overflow: visible;
   pointer-events: none;
+  border-radius: 50%;
+  padding: 7%;
+  box-sizing: border-box;
+  background: #171c3b;
+  box-shadow: 0 0 12px #707cff60;
 }
+.pack-meta .evolution-emblem {
+  background: none;
+  padding: 0;
+  box-shadow: none;
+}
+.pack-meta button.growth-accept::before {
+  content: "";
+  position: absolute;
+  inset: -35%;
+  pointer-events: none;
+  background: radial-gradient(circle, #758aff52, #7869ff1c 45%, transparent 70%);
+}
+.pack-meta button.growth-accept .evolution-emblem { position: relative; }
+.growth-track[data-target="adolescent"] { --tip: #81fac3; --middle: #32c8c9; }
+.growth-track[data-target="adult"] { --tip: #b0ffdf; --middle: #2ccbd5; }
+.growth-track[data-target="ancient"] { --tip: #ffa6ae; --middle: #e174bd; }
+.growth-track[data-target="legendary"] { --tip: #ffe4ff; --middle: #c497ff; }
 .growth-track.is-ready {
-  --growth-ink: #ffca62;
-  box-shadow: 0 0 6px #ffbd4c80, 0 0 16px #ffae3138;
+  --growth-ink: #88aaff;
+  box-shadow: 0 0 6px #7b9aff52, 0 0 13px #755aff29;
 }
-.growth-track.is-ready i { background: linear-gradient(90deg,#ffba52,#ffdf95 56%,#fff8d9); }
+.growth-track.is-ready i {
+  background: linear-gradient(90deg, #ae87ff, #8094ff 42%, var(--middle, #73c2ff) 76%, var(--tip, #8df8ff));
+  box-shadow: none;
+}
 .growth-amount.is-full {
   display: flex;
   align-items: center;
@@ -68,44 +94,51 @@
 }
 .growth-amount.is-full .growth-track { margin-left: .45em; }
 .growth-lineage .growth-amount.is-full .growth-track {
-  margin-right: calc(var(--evolve-hit) / -2 - 2cqw);
+  margin-right: calc(-2cqw - var(--evolve-hit) * .07);
 }
 .growth-lineage .growth-amount.is-full .growth-track i::after { display: none; }
-.pack-meta.is-growing .growth-amount.is-full strong { color: #ffe5ac; }
+.pack-meta.is-growing .growth-amount.is-full strong { color: #dfebff; }
 button.growth-accept, #dexDetails button.growth-accept {
   display: grid;
   place-items: center;
   flex: none;
   position: relative;
-  isolation: isolate;
   width: var(--evolve-hit);
   height: var(--evolve-hit);
   padding: 0;
   border: 0;
   border-radius: 50%;
-  color: #442700;
   background: transparent;
   cursor: pointer;
 }
-button.growth-accept::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 9%;
-  border-radius: 50%;
-  background: linear-gradient(140deg, #fffbe4, #ffdf8f 52%, #ffb84d);
-  box-shadow: 0 0 10px #ffc66473, 0 0 26px #ffad354d;
+button.growth-accept:focus-visible { outline: 2px solid #839bff; outline-offset: 1px; }
+:is(.growth-accept,.growth-evolve):is(:hover,:focus-visible) .evolution-emblem {
+  box-shadow: 0 0 15px #7cb7ff91;
 }
-.growth-accept svg { display: block; width: 49%; height: 49%; }
-button.growth-accept:is(:focus-visible,:hover)::before { background: #fff2c5; }
-button.growth-accept:focus-visible { outline: 2px solid #ffda87; outline-offset: 1px; }
+.pack-meta button.growth-accept:is(:hover,:focus-visible) .evolution-emblem {
+  box-shadow: none;
+}
+.pack-meta button.growth-accept:is(:hover,:focus-visible)::before {
+  background: radial-gradient(circle, #67dfff75, #6a6eff36 46%, transparent 70%);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .growth-lineage .growth-accept::before { animation: evolution-glow 3.1s ease-in-out infinite; }
-  .growth-accept:hover svg { animation: growth-twinkle .52s ease-out; }
-  .growth-accept:active { transform: scale(.94); }
+  /* The highlight reaches the button as the mark opens. */
+  .growth-lineage .is-ready i { overflow: hidden; }
+  .growth-lineage .is-ready i::before {
+    content: '';
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, transparent 18%, #cefcff 54%, white 60%, transparent 68%);
+    animation: evolution-sweep 3.2s linear infinite;
+  }
+  .growth-lineage .is-ready.has-glint i::before { visibility: hidden; }
+  .evolution-emblem { transition: scale .2s cubic-bezier(.2,.8,.2,1.3), box-shadow .2s; }
+  :is(.growth-accept,.growth-evolve):is(:hover,:focus-visible) .evolution-emblem { scale: 1.09; }
+  :is(.growth-accept,.growth-evolve):active .evolution-emblem { scale: .93; }
 }
-@keyframes evolution-glow {
-  50% { box-shadow: 0 0 14px #ffd47b9c, 0 0 31px #ffad355c; }
+@keyframes evolution-sweep {
+  0%, 8% { transform: translateX(-68%); }
+  32%, 100% { transform: translateX(82%); }
 }
 .shimeji-hover-card .growth-evolve {
   appearance: none;
@@ -122,11 +155,12 @@ button.growth-accept:focus-visible { outline: 2px solid #ffda87; outline-offset:
   border-radius: 9px;
   cursor: pointer;
 }
-.shimeji-hover-card .growth-evolve:hover { background: #ffb33824; }
-.shimeji-hover-card .growth-evolve:focus-visible { outline: 2px solid #ffbc56; }
-.shimeji-hover-card .growth-evolve .growth-star {
-  width: calc(17px * var(--ui-scale-live, 1));
+.shimeji-hover-card .growth-evolve:hover { background: #879cff26; }
+.shimeji-hover-card .growth-evolve:focus-visible { outline: 2px solid #839bff; }
+.shimeji-hover-card .growth-evolve .evolution-emblem {
+  width: calc(19px * var(--ui-scale-live, 1));
   height: auto;
+  padding: calc(2px * var(--ui-scale-live, 1));
 }
 .shimeji-hover-card:has(.growth-evolve):not(.visible) {
   opacity: 1;
@@ -147,9 +181,9 @@ button.growth-accept:focus-visible { outline: 2px solid #ffda87; outline-offset:
   margin: 0;
   background: transparent;
 }
-.shimeji-hover-card:not(.visible) .growth-evolve .growth-star {
+.shimeji-hover-card:not(.visible) .growth-evolve .evolution-emblem {
   width: calc(23px * var(--ui-scale-live, 1));
-  filter: drop-shadow(0 1px 1px #7e3900c9) drop-shadow(0 0 5px #ffbd409e);
+  box-shadow: 0 1px 2px #10153085, 0 0 6px #799fff86;
 }
 .shimeji-mascot-container.is-evolving, .shimeji-mascot-container.is-evolving * { visibility: hidden !important; }
 .shimeji-mascot-container.is-evolving * { pointer-events: none !important; }
@@ -158,7 +192,7 @@ button.growth-accept:focus-visible { outline: 2px solid #ffda87; outline-offset:
   inset: 5%;
   pointer-events: none;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px #fff9df, 0 0 8px currentColor, inset 0 0 10px currentColor;
+  box-shadow: inset 0 0 0 1.5px #edfaff, 0 0 8px currentColor, inset 0 0 10px currentColor;
 }
 /* Respect the message's normal visibility timer. When both are present the
    two targets share one clamped row, with the chat count on the right. */
@@ -180,13 +214,6 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
   visibility: hidden;
   pointer-events: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .shimeji-hover-card:not(.visible) .growth-star { animation: growth-hover-star 3.6s ease-in-out infinite; }
-  .growth-evolve:hover .growth-star { animation: growth-twinkle .52s ease-out; }
-}
-@keyframes growth-hover-star { 50% { translate: 0 -2px; scale: 1.07; } }
-@keyframes growth-twinkle { 45% { rotate: 14deg; scale: 1.15; } }
-
 /* The finish warms and gains light as each age is reached. */
 .dex-print[data-growth] { --foil: #b1e6d2; --bloom: .08; }
 .dex-print[data-growth="1"] { --foil: #afdfff; --bloom: .15; }
@@ -559,7 +586,7 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
   background: linear-gradient(116deg, var(--menu-selected), var(--menu-paper) 80%);
 }
 .growth-toast small { display: block; font-size: 11px; color: var(--menu-muted); margin-top: 2px; }
-.growth-toast.is-level svg { color: var(--accent-amber, var(--accent)); }
+.growth-toast.is-level svg { color: var(--menu-highlight); }
 @media (prefers-reduced-motion: no-preference) {
   .growth-toast { animation: xp-rise 1.5s both; }
   .growth-toast.is-level { animation: xp-rise 2.9s both; }
@@ -735,14 +762,27 @@ dialog.growth-reveal {
   left: 50%;
   translate: -50% 0;
   width: min(34vmin, 270px);
-  display: grid;
-  gap: 12px;
   text-align: center;
   font: 610 max(15px, 2.6vmin)/1.2 system-ui, sans-serif;
   transition: opacity .17s;
 }
 .growth-reveal.is-revealed .growth-charge { opacity: 0; }
 .growth-charge .growth-track { height: 6px; }
+.growth-reveal .evolution-emblem, .hatch-place .evolution-emblem {
+  width: clamp(24px, 4.5vmin, 42px);
+  height: auto;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.hatch-place .evolution-emblem { width: clamp(20px, 3.4vh, 32px); }
+.growth-charge, .growth-result .growth-level {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5vmin;
+}
 #dexDetailHabitat .growth-front {
   display: grid;
   width: 74%;

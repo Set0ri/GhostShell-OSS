@@ -23,18 +23,24 @@ private struct XPTrack: View {
     @State private var fill = 0.0
     @State private var pulse = false
 
+    private var colors: [Color] {
+        guard p.ready else { return [light.opacity(0.68), light, .white] }
+        return EvolutionEmblem.colors(for: p.next?.form)
+    }
+
     var body: some View {
         GeometryReader { proxy in
             Capsule().fill(light.opacity(0.19))
                 .overlay(alignment: .leading) {
                     let h = proxy.size.height
-                    Capsule().fill(LinearGradient(colors: [light.opacity(0.68), light, .white],
+                    Capsule().fill(LinearGradient(colors: colors,
                                                   startPoint: .leading, endPoint: .trailing))
                         .frame(width: h + (proxy.size.width - h) * CGFloat(fill))
                         .overlay(alignment: .trailing) {
                             Circle().fill(.white).frame(width: h, height: h)
                                 .shadow(color: light, radius: h).shadow(color: light, radius: h * 0.5)
                                 .scaleEffect(pulse ? 1.46 : 1)
+                                .opacity(p.ready ? 0 : 1)
                         }
                         .opacity(fill > 0 ? 1 : 0)
                 }
@@ -72,41 +78,47 @@ struct LevelMeter: View {
     let unit: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.colorScheme) private var scheme
-    @State private var bright = false
+    @State private var readySince = Date()
 
     private var level: some View {
         Text("Lv \(p.level)").font(.system(size: unit * 3.9, weight: .semibold))
     }
 
     private var evolution: some View {
-        let gold = Color(red: 1, green: 0.74, blue: 0.34)
-        let warm = Color(red: 1, green: 0.89, blue: 0.64)
-        let ink = Color(red: 0.27, green: 0.15, blue: 0)
+        let glow = Color(red: 0.46, green: 0.54, blue: 1)
+        let ink = scheme == .dark ? Color(red: 0.87, green: 0.92, blue: 1) : Color(red: 0.16, green: 0.20, blue: 0.43)
         let diameter = min(40, max(30, unit * 10.4))
-        let glow = reduced ? 0.6 : (bright ? 0.83 : 0.42)
+        let track = XPTrack(p: p, award: award, light: glow).frame(height: unit * 1.25)
         return HStack(spacing: unit * 3) {
-            level.foregroundStyle(scheme == .dark ? warm : ink)
-            ZStack(alignment: .trailing) {
-                XPTrack(p: p, award: award, light: gold)
-                    .frame(height: unit * 1.45).padding(.trailing, 22)
-                    .shadow(color: gold.opacity(glow), radius: unit * 1.6)
-                Button { MobileGrowth.shared.evolve(shell.id) } label: {
-                    Image(systemName: "sparkles").font(.system(size: diameter * 0.54, weight: .bold))
-                        .foregroundStyle(ink).frame(width: diameter, height: diameter)
-                        .background(LinearGradient(colors: [Color(red: 1, green: 0.98, blue: 0.89), warm, gold],
-                            startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
-                        .shadow(color: gold.opacity(glow), radius: unit * 3)
-                        .frame(width: 44, height: 44).contentShape(Circle())
+            level.foregroundStyle(ink)
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduced)) { tick in
+                let elapsed = tick.date.timeIntervalSince(readySince)
+                let phase = reduced ? 0 : elapsed.truncatingRemainder(dividingBy: 3.2) / 3.2
+                ZStack(alignment: .trailing) {
+                    track.overlay {
+                        if phase >= 0.08 && phase <= 0.32 {
+                            let x = (phase - 0.08) / 0.24 * 1.5
+                            Capsule().fill(LinearGradient(stops: [
+                                .init(color: .clear, location: 0), .init(color: .white, location: 0.84),
+                                .init(color: .clear, location: 1)
+                            ], startPoint: UnitPoint(x: x - 0.5, y: 0.5), endPoint: UnitPoint(x: x, y: 0.5)))
+                        }
+                    }
+                    .padding(.trailing, 44)
+                    .shadow(color: glow.opacity(0.45), radius: unit * 1.5)
+                    Button { MobileGrowth.shared.evolve(shell.id) } label: {
+                        EvolutionEmblem(form: p.next?.form ?? "baby", phase: phase)
+                            .padding(scheme == .dark ? 0 : diameter * 0.11)
+                            .frame(width: diameter, height: diameter)
+                            .background(scheme == .dark ? Color.clear : Color(red: 0.09, green: 0.11, blue: 0.23), in: Circle())
+                            .shadow(color: glow.opacity(0.5), radius: unit * 3)
+                            .frame(width: 44, height: 44).contentShape(Circle())
+                    }
+                    .buttonStyle(Touch())
+                    .accessibilityLabel("Evolve " + shell.name)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Evolve " + shell.name)
             }
-        }
-        .task(id: reduced) {
-            bright = false
-            if !reduced {
-                withAnimation(.easeInOut(duration: 1.55).repeatForever(autoreverses: true)) { bright = true }
-            }
+            .onAppear { readySince = Date() }
         }
     }
 
@@ -156,7 +168,7 @@ private struct AwardSparks: View {
                     star.addQuadCurve(to: CGPoint(x: x, y: y-r*1.4), control: center)
                     star.closeSubpath()
                     context.opacity = min(1, t*6, (1-t)*1.5)
-                    context.fill(star, with: .color(i.isMultiple(of: 2) ? .yellow : tint))
+                    context.fill(star, with: .color(i.isMultiple(of: 2) ? Color(red: 0.62, green: 0.8, blue: 1) : tint))
                 }
             }
         }
@@ -171,7 +183,7 @@ struct AwardPill: View {
     var body: some View {
         let level = award.levelUp ? " · Level \(award.progress.level)" : ""
         let tint = award.slug == "milk_pastoral_hd" ? Color(red: 1, green: 0.68, blue: 0.85) : Color.mint
-        let light = award.levelUp ? Color(red: 1, green: 0.83, blue: 0.52) : tint
+        let light = award.levelUp ? Color(red: 0.64, green: 0.87, blue: 1) : tint
         VStack(spacing: 4) {
             Text((award.levelUp ? "✦  " : "") + award.name + level + "  +\(award.gain) XP")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(award.levelUp ? light : .white)
@@ -332,6 +344,9 @@ struct GrowthScene: View {
                 VStack {
                     if let clip = shell.growthClip("idle", index: reveal.index), let image = UIImage(contentsOfFile: clip.path) {
                         Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: 260)
+                    }
+                    if let stage = GrowthRules.bundled?.stages[reveal.index] {
+                        EvolutionEmblem(form: stage.form, phase: 0).frame(width: 32, height: 32)
                     }
                     Text(heading)
                         .font(.system(.title, design: .serif)).foregroundStyle(.white)

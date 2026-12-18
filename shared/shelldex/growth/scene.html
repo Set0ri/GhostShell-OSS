@@ -26,7 +26,15 @@ p{margin:5px 18px;line-height:1.45;font-size:clamp(13px,3.8vw,17px);color:#edf2f
 #sound:active{transform:scale(.93)}
 #sound[aria-pressed="false"] .on,#sound[aria-pressed="true"] .off{display:none}
 #stone{position:absolute;visibility:hidden}
-#meter{position:relative;margin:16px auto 0;width:52%;height:3px;border-radius:8px;background:linear-gradient(90deg,#f4ae48,#fffed3);box-shadow:0 0 15px #ffdc92}
+#mark{height:clamp(24px,4.4vmin,36px);width:auto;vertical-align:middle}
+#caption p:has(#mark){display:flex;align-items:center;justify-content:center;gap:8px}
+#meter[data-form="adolescent"]{--mid:#32c8c9;--tip:#81fac3}
+#meter[data-form="adult"]{--mid:#2ccbd5;--tip:#b0ffdf}
+#meter[data-form="ancient"]{--mid:#e174bd;--tip:#ffa6ae}
+#meter[data-form="legendary"]{--mid:#c497ff;--tip:#ffe4ff}
+#meter{position:relative;margin:16px auto 0;width:52%;height:3px;border-radius:8px;background:linear-gradient(90deg,#ae87ff,#8094ff 42%,var(--mid,#73c2ff) 76%,var(--tip,#8df8ff));box-shadow:0 0 12px #8094ff88}
+#meter #mark{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%)}
+#meter:not([hidden]){left:-14px}
 @media (max-aspect-ratio:1/2){#caption{top:61%}}
 @media (orientation:landscape){#caption{top:64%}#meter{margin-top:6px}strong{font-size:7vh}p{font-size:13px}}
 @media (prefers-reduced-motion:reduce){#caption{transition:none}}
@@ -35,7 +43,7 @@ p{margin:5px 18px;line-height:1.45;font-size:clamp(13px,3.8vw,17px);color:#edf2f
 <div id="stone"></div><img id="before" alt=""><img id="after" alt="">
 <img id="birth" hidden alt="">
 <canvas></canvas>
-<div id="caption" role="status"><small></small><strong></strong><p></p><div id="meter"></div></div>
+<div id="caption" role="status"><small></small><strong></strong><p></p><div id="meter"><img id="mark" alt=""></div></div>
 <audio preload="auto" muted></audio>
 <button id="sound" aria-pressed="false" aria-label="Hatch and evolution sound">
   <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">

@@ -1710,6 +1710,12 @@ class ShelldexComponent extends DexPrintView {
       dialog.querySelector('.hatch-place').textContent = 'First hatch';
       dialog.querySelector('.hatch-actions').remove();
     }
+    if (globalThis.Growth?.get(shell)) {
+      const place = dialog.querySelector('.hatch-place');
+      place.setAttribute('role', 'img');
+      place.setAttribute('aria-label', place.textContent);
+      place.innerHTML = Growth.emblem(0);
+    }
     dialog.querySelector('#btnRevealContinue').addEventListener('click', () => {
       if (replay || this.viewMode !== 'island' || dialog.classList.contains('is-instant') || this.motionPreference?.matches) return dismiss();
       const from = dialog.querySelector('.hatch-friend').getBoundingClientRect();

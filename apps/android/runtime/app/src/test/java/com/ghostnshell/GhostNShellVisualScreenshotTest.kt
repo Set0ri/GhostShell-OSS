@@ -648,6 +648,26 @@ class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
         stat("Replay level 9 evolution").assertDoesNotExist()
         text("Lv 9").assertExists()
         captureAndAssertRoborazziPng("phone_v2_evolution_advanced.png")
+
+        // Exercise the later marks on the same card, with the clock and XP
+        // moving through the actual ledger. Stop offering evolution at max.
+        var now = 500_000L
+        for (index in 2..growth.ages.lastIndex) {
+            val age = growth.ages[index]
+            while (growth.current(oden)?.ready == false) {
+                checkNotNull(growth.earn(oden, "tap", now, .7))
+                now += 36_000L
+            }
+            check(growth.current(oden)?.next == age)
+            text("Lv ${age.level}").assertExists()
+            check(bounds("Evolve Oden").bottom <= bounds("Hatch Oden").top)
+            captureAndAssertRoborazziPng("phone_v2_evolution_ready_${age.level}.png")
+            stat("Evolve Oden").performClick()
+            composeTestRule.onNodeWithText("Skip").performClick()
+            check(growth.current(oden)?.index == index)
+        }
+        stat("Evolve Oden").assertDoesNotExist()
+        text("Max level").assertExists()
         showMilk.value = true
         awaitCard("Milk")
         text("Lv 1").assertExists()
