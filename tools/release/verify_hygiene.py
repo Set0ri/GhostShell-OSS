@@ -360,7 +360,8 @@ class HygieneScanner:
                 text=True,
                 encoding="utf-8",
                 errors="ignore",
-                timeout=30,
+                # Keep the full patch audit on busy build machines.
+                timeout=120,
                 check=False,
             )
             if patch_proc.returncode:

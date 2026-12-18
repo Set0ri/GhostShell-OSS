@@ -24,7 +24,30 @@ jobs:
           # Check every real contributor commit. PR merge refs are synthetic
           # commits authored by the hosting service and never shipped.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
+
+      - name: Fetch the audited commit's complete history
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Resume at the last complete batch if a large transfer drops.
+          head=$(git rev-parse HEAD)
+          while [[ $(git rev-parse --is-shallow-repository) == true ]]; do
+            before=$(git rev-list --count HEAD)
+            for attempt in 1 2 3 4; do
+              if git -c http.version=HTTP/1.1 fetch --no-tags --deepen=20 origin "$head"; then
+                break
+              fi
+              if [[ $attempt == 4 ]]; then exit 1; fi
+              sleep $((attempt * 5))
+            done
+            if [[ $(git rev-list --count HEAD) == "$before" && $(git rev-parse --is-shallow-repository) == true ]]; then
+              echo "History fetch made no progress" >&2
+              exit 1
+            fi
+          done
+          test "$(git rev-parse --is-shallow-repository)" = false
+          test "$(git rev-parse HEAD)" = "$head"
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
