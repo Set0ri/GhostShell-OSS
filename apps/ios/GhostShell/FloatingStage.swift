@@ -60,38 +60,48 @@ struct FloatingStage: View {
                             .position(x: point.x, y: point.y + side * 0.38)
                             .allowsHitTesting(false)
                     }
-                    ShellActor(shell: shell, action: held && shell.url("dragged") != nil ? "dragged" : action)
-                        .frame(width: side, height: side)
-                        .background { ArrivalHalo(shell: shell) }
-                        .shadow(color: .black.opacity(0.22), radius: held ? 12 : 4, y: held ? 10 : 3)
-                        .scaleEffect(x: (manual ?? "idle") == "idle" && facesLeft[shell.id] == true && !held ? -1 : 1, y: 1)
-                        .scaleEffect(held && !reduced ? 1.08 : 1)
-                        .contentShape(Rectangle())
-                        .gesture(shellPress(shell))
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityIdentifier("floating." + shell.id)
-                        .accessibilityLabel("Chat with " + shell.name)
-                        .accessibilityHint("Hold for tools")
-                        .accessibilityAction { stage.talk(to: shell) }
-                        .accessibilityAction(named: "Tools") { toggle(shell) }
-                        .accessibilityAction(named: "Recall") { stage.recall(shell) }
-                        .simultaneousGesture(DragGesture(minimumDistance: 7, coordinateSpace: .named("flight"))
-                            .onChanged { value in
-                                guard !isFixed else { return }
-                                cancel(shell.id)
-                                drag = shell
-                                stage.openTray = nil
-                                let point = value.location
-                                nearRecall = hypot(target.x - point.x, target.y - point.y) < 63
-                                locations[shell.id] = CGPoint(x: point.x / max(1, box.width), y: point.y / max(1, box.height))
-                            }.onEnded { _ in
-                                if drag == shell && nearRecall { stage.recall(shell) }
-                                else if drag == shell { MobileGrowth.shared.earn(shell.id, "play") }
-                                drag = nil
-                                nearRecall = false
-                            })
-                        .position(held && nearRecall ? target : point)
-                        .transition(.scale(scale: 0.55).combined(with: .opacity))
+                    ZStack {
+                        ShellActor(shell: shell, action: held && shell.url("dragged") != nil ? "dragged" : action)
+                            .frame(width: side, height: side)
+                            .background { ArrivalHalo(shell: shell) }
+                            .shadow(color: .black.opacity(0.22), radius: held ? 12 : 4, y: held ? 10 : 3)
+                            .scaleEffect(x: (manual ?? "idle") == "idle" && facesLeft[shell.id] == true && !held ? -1 : 1, y: 1)
+                            .scaleEffect(held && !reduced ? 1.08 : 1)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+
+                        // Keep a single square target as the artwork changes frames,
+                        // turns, or plays its landing halo.
+                        Color.clear
+                            .frame(width: side, height: side)
+                            .contentShape(Rectangle())
+                            .gesture(shellPress(shell))
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityIdentifier("floating." + shell.id)
+                            .accessibilityLabel("Chat with " + shell.name)
+                            .accessibilityHint("Hold for tools")
+                            .accessibilityAction { stage.talk(to: shell) }
+                            .accessibilityAction(named: "Tools") { toggle(shell) }
+                            .accessibilityAction(named: "Recall") { stage.recall(shell) }
+                            .simultaneousGesture(DragGesture(minimumDistance: 7, coordinateSpace: .named("flight"))
+                                .onChanged { value in
+                                    guard !isFixed else { return }
+                                    cancel(shell.id)
+                                    drag = shell
+                                    stage.openTray = nil
+                                    let point = value.location
+                                    nearRecall = hypot(target.x - point.x, target.y - point.y) < 63
+                                    locations[shell.id] = CGPoint(x: point.x / max(1, box.width), y: point.y / max(1, box.height))
+                                }.onEnded { _ in
+                                    if drag == shell && nearRecall { stage.recall(shell) }
+                                    else if drag == shell { MobileGrowth.shared.earn(shell.id, "play") }
+                                    drag = nil
+                                    nearRecall = false
+                                })
+                    }
+                    .position(held && nearRecall ? target : point)
+                    .transition(.scale(scale: 0.55).combined(with: .opacity))
                 }
                 if drag != nil {
                     Image(systemName: "xmark").font(.headline.bold()).foregroundStyle(.white)

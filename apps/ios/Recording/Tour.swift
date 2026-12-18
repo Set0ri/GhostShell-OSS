@@ -9,6 +9,10 @@ final class Tour: XCTestCase {
         if !name.contains("testPictureInPicture") {
             app.launchArguments += ["-floatOnDeploy", "NO"]
         }
+        if name.contains("testSwarmAndLab") || name.contains("testDragRecall") {
+            // Keep the touch targets stationary during scripted touches.
+            app.launchArguments += ["-physical_behavior", "still"]
+        }
         app.launch()
         pause(1.4)
     }
@@ -357,7 +361,14 @@ final class Tour: XCTestCase {
     func testSwarmAndLab() {
         tap("swarm", 1.2)
         tap("deploy", 2.2)
-        for name in ["ghostshell", "orbi_pink", "ignis"] { XCTAssertTrue(item("floating." + name).exists) }
+        for name in ["ghostshell", "orbi_pink", "ignis"] {
+            let actor = item("floating." + name)
+            XCTAssertTrue(actor.exists, name)
+            let bounds = actor.frame
+            XCTAssertGreaterThanOrEqual(bounds.height, 44, name)
+            XCTAssertEqual(bounds.width, bounds.height, accuracy: 1, name)
+            XCTAssertTrue(actor.isHittable, name)
+        }
         tap("floating.ignis")
         XCTAssertEqual(item("chatShell").label, "Ignis")
         tap("tab.Shells")
