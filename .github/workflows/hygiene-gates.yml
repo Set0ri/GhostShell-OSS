@@ -48,6 +48,10 @@ jobs:
           done
           test "$(git rev-parse --is-shallow-repository)" = false
           test "$(git rev-parse HEAD)" = "$head"
+          # Incremental fetches can store the same objects in multiple packs.
+          # Consolidate the full history before measuring the CI checkout.
+          git repack -adf --threads=2
+          git fsck --connectivity-only
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
