@@ -236,12 +236,12 @@ class TestWave4ParityLiveE2E(unittest.TestCase):
         with LiveHostBridge(no_default_spawn=True) as bridge:
             catalog = bridge.call("catalog.list_shells", {})
             shells = catalog["shells"]
-            self.assertEqual(len(shells), 46, "Catalog must expose all 46 canonical shells")
+            self.assertEqual(len(shells), 48, "Catalog must expose all 48 canonical shells")
 
             init_cascade = bridge.call("settings.get_cascade", {})["cascade"]
             self.assertEqual(init_cascade["main_shell"]["speech_cadence"], "Default")
             self.assertEqual(init_cascade["other_shells_default"]["speech_cadence"], "Default")
-            self.assertEqual(len(init_cascade["character_defaults"]), 46)
+            self.assertEqual(len(init_cascade["character_defaults"]), 48)
 
             speech_profiles = set()
             physical_profiles = set()

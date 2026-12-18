@@ -2372,7 +2372,7 @@ impl SharedGhostEngine {
                     SpeechCadence::None => None,
                     SpeechCadence::Idle => Some(95.0_f32),
                     SpeechCadence::Zen => Some(72.0_f32),
-                    SpeechCadence::Chill | SpeechCadence::Default => Some(46.0_f32),
+                    SpeechCadence::Chill | SpeechCadence::Default => Some(48.0_f32),
                     SpeechCadence::Active => Some(28.0_f32),
                     SpeechCadence::Emotional => Some(20.0_f32),
                 };
@@ -3925,7 +3925,7 @@ mod tests {
         let engine = SharedGhostEngine::new(1920, 1080);
         let catalog_len = engine.catalog.len();
         assert_eq!(
-            catalog_len, 46,
+            catalog_len, 48,
             "Catalog must contain all active canonical shells"
         );
         assert_eq!(

@@ -40,8 +40,8 @@ fn test_adversarial_catalog_sorting_stability() {
         let asc = registry.sort_by(field, SortOrder::Ascending);
         let desc = registry.sort_by(field, SortOrder::Descending);
 
-        assert_eq!(asc.len(), 46);
-        assert_eq!(desc.len(), 46);
+        assert_eq!(asc.len(), 48);
+        assert_eq!(desc.len(), 48);
 
         // First of asc and last of desc should match on primary sort criteria
         match field {

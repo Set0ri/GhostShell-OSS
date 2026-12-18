@@ -309,7 +309,7 @@ class Round1AuditFixesTest : EngineFixtureTest() {
             val asyncRes = kotlinx.coroutines.runBlocking {
                 NativeEngine.executeRpcAsync(h, "catalog.list_shells")
             }
-            assertEquals(48, asyncRes.numInt("total_catalog_count"))
+            assertEquals(50, asyncRes.numInt("total_catalog_count"))
 
             val latch = CountDownLatch(1)
             var bgShellCount = 0
@@ -324,7 +324,7 @@ class Round1AuditFixesTest : EngineFixtureTest() {
             }
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             assertEquals(0L, latch.count)
-            assertEquals(48, bgShellCount)
+            assertEquals(50, bgShellCount)
 
             // [P0-4]: verify_file fails honestly when file is missing
             val missingVerify = NativeEngine.executeRpcMap(

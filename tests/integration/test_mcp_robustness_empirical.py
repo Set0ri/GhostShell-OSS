@@ -76,7 +76,7 @@ class TestEmpiricalMcpJsonRpcRobustness(unittest.TestCase):
 
             # Process remains 100% healthy after malformed & invalid requests
             st = bridge.call("engine.status", {})
-            self.assertEqual(st["catalog_count"], 46)
+            self.assertEqual(st["catalog_count"], 48)
 
 
 if __name__ == "__main__":

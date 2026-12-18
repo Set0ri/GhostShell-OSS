@@ -8,7 +8,7 @@ and Android Kotlin (`app/src/main/java/com/ghostnshell/`) for:
 2. 64-byte cache-line-aligned CompanionStateSnapshot POD contract.
 3. Radians rotation representation, half-life framerate-independent damping,
    radian-to-degree Canvas rotation conversion, and filename-aware strip FPS.
-4. Deterministic 46-shell catalog isolation under LiveHostBridge.
+4. Deterministic 48-shell catalog isolation under LiveHostBridge.
 """
 
 from __future__ import annotations
@@ -87,8 +87,8 @@ class TestCrossStackContractParity(unittest.TestCase):
     def test_live_isolated_catalog_count_is_exactly_46(self) -> None:
         with LiveHostBridge(no_default_spawn=True) as bridge:
             cat = bridge.call("catalog.list_shells", {})
-            self.assertEqual(int(cat["total_catalog_count"]), 46)
-            self.assertEqual(len(cat["shells"]), 46)
+            self.assertEqual(int(cat["total_catalog_count"]), 48)
+            self.assertEqual(len(cat["shells"]), 48)
 
 
 if __name__ == "__main__":

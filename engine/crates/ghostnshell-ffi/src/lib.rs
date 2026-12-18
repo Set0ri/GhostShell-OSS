@@ -95,7 +95,7 @@ mod tests {
     fn test_catalog_and_living_light_hooks_via_ffi() {
         unsafe {
             let engine = ghostnshell_engine_create(1920, 1080);
-            assert_eq!(ghostnshell_catalog_get_shell_count(engine), 46);
+            assert_eq!(ghostnshell_catalog_get_shell_count(engine), 48);
 
             ghostnshell_engine_spawn_companion(engine, 1, 960.0, 500.0);
 
@@ -402,7 +402,7 @@ mod tests {
     #[test]
     fn test_active_shells_core_sprites_and_vanguard_squad_assembly() {
         let mut engine = SharedGhostEngine::new(1920, 1080);
-        assert_eq!(engine.catalog.len(), 46);
+        assert_eq!(engine.catalog.len(), 48);
 
         for required_id in [
             "ghostshell",
@@ -781,7 +781,7 @@ mod tests {
                 "Starlight Heiress"
             );
             assert_eq!(rt2.engine.custom_behavior_engine.rules.len(), 1);
-            assert_eq!(rt2.engine.catalog.len(), 47); // 46 built-ins + 1 persisted custom Studio shell!
+            assert_eq!(rt2.engine.catalog.len(), 49); // 48 built-ins + 1 persisted custom Studio shell!
             assert!(rt2.engine.catalog.get("nebula_fox_shimeji").is_some());
         }
 
