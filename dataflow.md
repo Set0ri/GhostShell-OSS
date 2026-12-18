@@ -1,13 +1,6 @@
-# GhostShell — Dual-Stack Architecture & Working Dataflow Reference
+# GhostShell dataflow
 
-This authoritative architecture document specifies the end-to-end dataflow, state machines, dual-stack host topologies, memory layouts, JSON-RPC 2.0 contracts, multimodal sensory hooks, animation pipelines, and shared canonical asset hierarchies across the GhostShell dual-stack repository:
-- **GhostShell 1.0 Stack**: Production-hardened Electron desktop (`apps/desktop/`) and native Android (`app/`) hosts powered by 5 bespoke casings, dual materiality maps, 4-view custom Build Studio, zero-loss GIF89a action synthesis, ML Kit on-device screen analytics, and a tight 60dp overlay footprint.
-- **GhostShell 2.0 Stack**: High-concurrency Rust workspace (`v2/crates/`), 16-state kinematics, foveated spatial hash grid, Nano-USD AI model hub, live OODA sensory loop, official `/agy-customizations` MCP bridge (`integrations/mcp/plugins/ghostnshell-agy-bridge/`), and synchronized 2.0 Electron (`v2/apps/desktop/`) and Android (`v2/apps/android/`) hosts.
-- **Shared Canonical Asset Hierarchy**: Unified `/assets/` tree (`characters/`, `textures/`, `brand/`, `recipes/`) with CC-BY-4.0 provenance metadata and secure BYO character pack validation.
-
----
-
----
+See the [current architecture](docs/ARCHITECTURE.md) for the Rust runtime, clients and production pipeline. The chapters below document earlier implementations and their original paths.
 
 ## Modular Reference Chapters
 

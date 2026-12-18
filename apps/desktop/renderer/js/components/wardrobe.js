@@ -14,7 +14,7 @@ const WardrobeLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
  *  - Shell cards (`.pastel-shell-card`):
  *      - Static character sprite at rest (`.card-static-img` / frozen first-frame canvas for GIFs)
  *      - Unobstructed `idle` animation on `:hover` (`.card-hover-idle-img`)
- *      - Crisp `● Deployed` emerald status pill top-left when deployed
+ *      - Green ghost in its shell at the top right of deployed cards
  *      - Hover-reveal `✎` Character Card button top-right
  *      - Non-blocking centered `Deploy` / `Recall` pill docked beneath the shell's feet on `:hover`
  *      - Minimal stats footer: `shortName` on left + `[⬇ SVG] 28.9K · 2w ago` on right
@@ -1102,9 +1102,10 @@ class WardrobeComponent {
         classes: `${isActive ? 'active-card' : ''} ${isCardDeployed ? 'is-deployed-card' : ''}${isInstalled ? '' : ' is-uninstalled-pack'}${isShellLit ? '' : ' shell-lighting-off'}`,
         title: `<button type="button" class="card-shell-name" title="${variant ? WardrobeVariants.keywords(shell.id) : shell.name}" aria-pressed="${isActive}">
               <span>${cardTitleName.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>
-            </button>`,
+            </button>
+            ${globalThis.Growth?.badge(shell) || ''}`,
         badge: isCardDeployed
-              ? `<span class="card-deployed-pill" title="Deployed"><span class="card-deployed-dot"></span>Deployed</span>`
+              ? `<span class="card-deployed-pill" role="img" aria-label="Deployed" title="Deployed">${WardrobeIcons.DEPLOYED_MARK_SVG}</span>`
               : (!isInstalled
                 ? `<span class="card-pack-pill" title="Downloadable modular pack">${isDownloading ? 'Installing' : 'Pack'}</span>`
                 : `<span class="card-deployed-spacer"></span>`),
@@ -1136,7 +1137,6 @@ class WardrobeComponent {
                 })}
               </button>`,
         footer: `${WardrobeVariants.controls(group)}
-            ${globalThis.Growth?.badge(shell) || ''}
             ${form ? `<button type="button" class="card-form-toggle" title="Switch to ${form.labels[form.next]}"
               aria-label="Switch to ${form.labels[form.next]}"><span aria-hidden="true">⇄</span>${form.labels[form.next]}</button>` : ''}
             <span

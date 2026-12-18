@@ -1,110 +1,76 @@
-# GhostShell OSS Architecture Map
+# GhostShell architecture
 
-> Windows and macOS run `apps/desktop/`. Android runs `v2/apps/android/` and the iOS preview lives in `ios/`. All three use the shared Rust runtime. See [runtime ownership](shared-runtime-plan.md#runtime-ownership) for the motion, AI and storage boundaries. The Electron target in `v2/apps/desktop/` is a development harness.
+Use this map to decide where a change belongs. See the [migration guide](repository-migration.md)
+for commands, recovery and release checks.
 
-## 1. Repository Topology
-
-```
-GhostShell-OSS/
-|-- v2/                                # Rust workspace and Android client
-|   |-- Cargo.toml                     # Workspace root (10 crates, warnings = "deny")
-|   |-- crates/
-|   |   |-- ghostnshell-ai/            # Live HTTPS provider hub, BYOK routing, budget tracking, slash commands
-|   |   |-- ghostnshell-anim/          # 5 asset formats, 18-joint Chamfer EDT PoseMapper, MLS + C1 smoothstep 5-zone motion, DualTrackShowcase
-|   |   |-- ghostnshell-catalog/       # Canonical 50+ shell catalog, archetypes, recipes, Studio metadata
-|   |   |-- ghostnshell-core/          # 64-byte POD CompanionStateSnapshot, 17-state LocomotionState (0..16), SpringDynamics, KinematicIntegrator, FeatureEligibilityGovernor
-|   |   |-- ghostnshell-ffi/           # SharedGhostEngine, HostRuntime, Node-API, C and JNI bindings, anti-moonwalk & RPC contracts
-|   |   |-- ghostnshell-lab/           # Telemetry HUD, 4-tier settings cascade, <0.2ms GenUI lookup, MCP client bridge, Character Studio wizard
-|   |   |-- ghostnshell-persistence/   # Durable local state persistence & checkpoint recovery
-|   |   |-- ghostnshell-spatial/       # World items (coins/meat/food), foraging & spatial collision geometry
-|   |   |-- ghostnshell-swarm/         # Multi-agent coordination, 4-tier foveated perception (48/160/320/640px), social/duel/scuffle behavior rules
-|   |   `-- ghostnshell-ui/            # <5.0px click-vs-drag FSM, exponential bubble snooze (min(300s, 5s * 2^k)), tray chrome & sensory ports
-|   |-- apps/
-|   |   |-- desktop/                   # Compatibility tests and native integration harness
-|   |   `-- android/                   # Android release, Compose + Rust via JNI with Kotlin fallback
-|   `-- tests/                         # Python integration & UI parity tests (run_all_tests.py)
-|-- scripts/oss/                       # OSS release verification & hygiene gates (verify_hygiene.py, test_oss_release.py)
-|-- tools/uap/                         # Unified Asset Pipeline (UAP) character validation & packing
-|-- apps/desktop/                  # Windows and macOS app, embedded Rust session, Shell Atelier
-|-- ios/                               # SwiftUI preview and local Swift stage
-|-- shared/shelldex/                   # Generated public registry snapshot for all clients
-|-- assets/characters/                 # Bundled offline artwork
-|-- app/                               # Legacy v1 Android module reference
-`-- dataflow.md                        # Live engineering ledger & protocol reference
+```text
+apps/
+  desktop/           Electron host, renderer and platform adapters for macOS and Windows
+  android/           Android app, Gradle build and JNI bindings
+  ios/               SwiftUI app, widget and Swift bindings
+atelier/
+  design/            Approved turnaround identity and project setup
+  shellloom/         Action plans, automated gates and the HD24 renderer
+  review/            Playback evidence, signoff and approval invalidation
+  binder/            Approved pack and single-action export
+engine/              Rust workspace, native bridges and runtime policy
+shared/
+  behavior/          Behavior policy and shared test cases
+  pack-format/       Manifest, motion and clip readers
+  shelldex/          Catalog, card artwork map, serials and Panorama
+  desktop/           Desktop controls, visual styles and download options
+  android/           Shared Android components and generated card data
+integrations/
+  mcp/               Agent protocol and optional Antigravity bridge
+  chrome/            Opt-in page geometry extension and native host
+assets/              Shipped artwork, 13 starters in characters/ and asset provenance
+packs/               Registry, schema and local installation locations
+tools/               Build, catalog, import, development, test and release utilities
+tests/               Cross-client contracts, integration and distribution checks
+docs/                Setup, architecture, production guides and history
 ```
 
----
+## From design to an installed shell
 
-## 2. Canonical `LocomotionState` Contract (`0..16`)
+**Atelier** is the creation interface. Its [desktop view](../apps/desktop/renderer/studio.html)
+loads the same production modules as the [command-line builder](../scripts/atelier-build.cjs).
+The editor and its platform permissions belong to the client. The modules below own the rules.
 
-All layers—Rust `ghostnshell-core`, `ghostnshell-ffi` JSON-RPC, Desktop 2.0 (`LOCOMOTION_STATE`), and Android 2.0 (`SwarmSimEngine` / `ShellOverlayView` / `SpriteAssetRenderer`)—share the exact 17-state ordinal mapping serialized inside the 64-byte `#[repr(C, align(64))]` `CompanionStateSnapshot`:
+| Decision | Code to change | Evidence |
+| --- | --- | --- |
+| Which drawing is approved? | [Design](../atelier/design/turnaround.js) | Exact revision ID and SHA-256 of the approved turnaround for this form |
+| What should be drawn? | [Action catalog](../apps/desktop/renderer/js/shell_loom_catalog.js), [sheet planner](../apps/desktop/renderer/js/shell_loom_studio.js) and [ShellLoom](../atelier/shellloom/gates.js) | Action profile, drawing budget, overrides, source sheets, finish and timing |
+| Is this a valid take? | [Action gates](../atelier/shellloom/gates.js) and [HD24 renderer](../atelier/shellloom/hd24/) | Drawing identity, timing, resolution, decoded frames and finish-specific checks. Walk and run have different contact and flight rules |
+| Does it look right? | [Review](../atelier/review/approval.js) | A person watches both directions and the loop. Walk and run need the observed heading and alternating foot contacts. A changed take or changed pack metadata invalidates the corresponding approval |
+| What may be exported? | [Binder](../atelier/binder/export.js) | Recheck the approved scope, report, file digests and repeated drawings. One action produces a patch. Merge and review it before publishing a complete edition |
 
-| Ordinal | Enum Variant (`ghostnshell-core`) | Wire Name (`state_name`) | Asset Action Key | Notes |
-| :---: | :--- | :--- | :--- | :--- |
-| `0` | `Idle` | `IDLE` | `stand` | Grounded rest dwell (`4.0..15.0s` pacing) |
-| `1` | `Walk` | `WALK` | `walk` | Grounded steady patrol |
-| `2` | `Run` | `RUN` | `run` | Fast dash / patrol |
-| `3` | `Jump` | `JUMP` | `jump` | Airborne ballistic impulse (`safe_dt` integrated) |
-| `4` | `Fall` | `FALL` | `fall` | Gravity descent -> `Land` on floor contact |
-| `5` | `Land` | `LAND` | `land` | Ground impact recovery (`>= 1.50s` settle) |
-| `6` | `ClimbingWall` | `CLIMBING_WALL` | `climb` | Snapped flush to `min_x` or `max_x`; facing matches wall side |
-| `7` | `CeilingCrawl` | `CEILING_CRAWL` | `ceiling_crawl` | Clinging to `min_y` (`is_climbing = true`) |
-| `8` | `Sitting` | `SITTING` | `sit` | Grounded seated posture |
-| `9` | `Sleeping` | `SLEEPING` | `sleep` | Snooze / rest posture (`Zzz` indicator) |
-| `10` | `Balloon` | `BALLOON` | `balloon` | Buoyant parachute float down (`is_climbing = false`) |
-| `11` | `MeatFeast` | `MEAT_FEAST` | `cheer` / `meat_feast` | Recovery / feast animation |
-| `12` | `Cheer` | `CHEER` | `cheer` | Celebratory jump/cheer |
-| `13` | `DuelCasting` | `DUEL_CASTING` | `attack` / `cast` | Autonomous duel stance |
-| `14` | `CoupleConverge` | `COUPLE_CONVERGE` | `walk` | Social convergence toward partner |
-| `15` | `ForagingDash` | `FORAGING_DASH` | `run` | High-speed foraging dash toward cursor/target |
-| `16` | `FloorCrawl` | `FLOOR_CRAWL` | `floor_crawl` | Grounded low-profile crawl across floor |
+When adding an action, change its plan and automated checks together. Add a failing example and a passing example under [ShellLoom tests](../tools/atelier/tests/). Only change Review when a person needs to record new evidence. A machine check cannot grant playback approval. See the [full workflow](shellloom.md).
 
-### Sprite Facing & Anti-Moonwalk Convention
+## Workspace and distribution
 
-All bundled Shimeji/24fps sprite sheets are authored facing **LEFT** (`dx < 0`).
-- Moving left (`vx < 0`) or clinging to the left wall (`x == min_x`) sets `facing_left = true` -> rendered **unflipped** (`scaleX(+1)`).
-- Moving right (`vx > 0`) or clinging to the right wall (`x == max_x`) sets `facing_left = false` -> rendered **horizontally mirrored** (`scaleX(-1)`).
-- `rotation` in `CompanionStateSnapshot` is stored in **radians** (e.g. slight flight/fall banking) and converted to **degrees** (`rad * 180 / Math.PI`) in Desktop `overlay_runtime.js`.
+* **GhostShell OSS** contains the apps, engine, shared contracts, original starters and the tools that implement Atelier. Existing packs and clients resolve the 13 bundled starters under `assets/characters/`. Keep that path stable.
+* **[ShellDex](https://github.com/Set0ri/Shelldex)** publishes the optional catalog, previews and ZIPs. The app checks each selected archive before it installs. The [snapshot](../shared/shelldex/registry.json) lets the clients browse offline.
+* **Shell Studio** is the private production workspace. Keep it outside the open source checkout. A separate private Git repository can hold project records and approval history. Store large, versioned artwork separately and keep hashes in the records. Keep credentials in the local credential store.
 
----
+A proposed Studio layout follows. Existing project directories can stay in place. The builder accepts a work folder, and previously recorded plans still need their original paths and matching source version.
 
-## 3. Animation & Behavior Pipeline (`end-to-end`)
-
-```mermaid
-flowchart LR
-    subgraph Physics["ghostnshell-core (120Hz / 60Hz Fixed Step)"]
-        K["KinematicIntegrator"] --> S["CompanionStateSnapshot (64B POD)"]
-        S -->|floor/wall/ceiling bounds| K
-    end
-    subgraph Anim["ghostnshell-anim (Studio / Dual-Track)"]
-        F["AssetFormat Detector (Gif, Strip1xN, Cel24fps, Atlas6x6, VectorRig)"]
-        F --> PM["PoseMapper (18-joint Chamfer EDT + Sole Centroid + Prop Mask)"]
-        PM --> SM["SecondaryMotion (MLS Prior + C1 Smoothstep 5-Zone + Zero Sole Drift)"]
-        F -->|Unmodified Base Frames| DT["DualTrackShowcase (Raw Base + Motion Overlay + SHA-256)"]
-        SM --> DT
-    end
-    subgraph Runtime["ghostnshell-ffi (HostBridge JSON-RPC)"]
-        E["SharedGhostEngine::tick() + Anti-Moonwalk Reconcile + Frame Stepper"]
-        R["rpc_overlay_ui (serialize_companions + ui.companion_control set_action)"]
-        K --> E --> R
-    end
-    subgraph Clients["1:1 Cross-Platform Clients"]
-        D["Desktop 2.0 (Electron + sprite_strip_stepper.js + QA Lab)"]
-        A["Android 2.0 (SwarmSimEngine + ShellOverlayView + SpriteAssetRenderer)"]
-        R -->|JSON-RPC| D
-        R -->|JNI / Mirror State| A
-    end
+```text
+Shell Studio/
+  projects/<slug>/<form>/
+    references/   turnarounds/   drawings/   renders/   approvals/
+  roster/
+  archive/
 ```
 
-### Mandatory Dual-Track Base-Animation Rule
+## Runtime and integrations
 
-Whenever animations are previewed or compared (in Rust `DualTrackShowcase` or Desktop `lab_studio.js` QA Lab), the **Raw Base Animation** track (`scale(1,1)`, zero warps/transforms, exact SHA-256 verified source frames) is always rendered **side-by-side** alongside any live physics/secondary-motion transformed preview.
+[Desktop](../apps/desktop/) loads Rust sessions via Node and uses WebAssembly for motion. Android uses JNI. Swift calls the C interface. The [Rust workspace](../engine/Cargo.toml) owns shared behavior. Each app handles its own platform consent, windows and presentation. The native card layouts consume shared card data.
 
----
+* [MCP](../integrations/mcp/protocol.cjs) exposes seven tools. Agents can list installed shells, deploy one, check its status, play a clip, show a bubble, move the shell to a corner or recall it. Run `node scripts/setup-agent.cjs` to print the local configuration for the [desktop adapter](../apps/desktop/agent.cjs). The [Antigravity bridge](../integrations/mcp/plugins/ghostnshell-agy-bridge/) has a separate plugin manifest and hooks.
+* [Chrome](../integrations/chrome/extension/) sends temporary rectangles for page ledges when the user clicks the extension. The session lasts up to 90 seconds. [Native host registration](../integrations/chrome/register_chrome.js) currently targets macOS. The extension is optional and does not ship inside the desktop app.
 
-## 4. Verification & OSS Release Gates
+## Tools and tests
 
-1. **Rust Workspace**: `cargo test --workspace` across all 10 crates (`adversarial_kinematics`, `adversarial_pacing_dwell`, `anti_moonwalk`, `rpc_overlay_ui`, `ghostnshell-anim` unit tests).
-2. **Release Binary**: `cargo build --release --bin host_bridge` + `cargo build --bin host_bridge`.
-3. **Desktop 2.0 & Python Parity**: `node v2/apps/desktop/smoke_test.js` + `python tests/integration/run_all_tests.py` (or targeted `pytest tests/integration/`).
-4. **OSS Hygiene & Release Gates**: `python scripts/oss/verify_hygiene.py --strict` + `python scripts/oss/test_oss_release.py`.
+Keep code needed for normal playback in the engine, apps or shared libraries. `tools/` holds commands for building and verifying Atelier, generating catalogs, importing older formats, running development builds and preparing releases. Older importers do not define the production animation workflow. `scripts/` keeps familiar command paths working. `desktop_electron/` forwards existing launch, shell and agent commands.
+
+Keep unit tests beside their owners. For example, desktop contracts live in [the desktop suite](../apps/desktop/tests/), rendering tests sit next to the HD24 renderer and Rust uses Cargo. Use [tests/integration](../tests/integration/) for cross-process scenarios. Top-level [tests](../tests/) checks package contents, shared data, release identity and repository structure.

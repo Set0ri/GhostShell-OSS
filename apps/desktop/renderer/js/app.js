@@ -507,7 +507,7 @@ class GhostShellApp {
     await this.toggleShellDeployment(this.currentShellId);
   }
 
-  async downloadAndInstallShell(shellOrId) {
+  async downloadAndInstallShell(shellOrId, height = globalThis.ShellDownloads?.preferred()) {
     const shell = (shellOrId && typeof shellOrId === 'object')
       ? shellOrId
       : (this.companions.find((c) => c.id === shellOrId || c.assetDir === shellOrId) || null);
@@ -524,7 +524,7 @@ class GhostShellApp {
       if (!window.ghostShellApi || typeof window.ghostShellApi.installShellModule !== 'function') {
         return { ok: false, error: 'Module installer IPC unavailable' };
       }
-      const res = await window.ghostShellApi.installShellModule(slug);
+      const res = await window.ghostShellApi.installShellModule(height ? {slug, height} : slug);
       if (res && (res.ok || res.success)) {
         AppDataModule.applyShellCatalog({ ...res, slug });
       }

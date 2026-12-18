@@ -186,10 +186,10 @@ test('install streams verified data, validates the extracted pack and preserves 
   const archive = path.join(profile, 'test.zip');
   function make(slug,extra = 'notes.txt') {
     execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', [
-      'import sys, zipfile, json',
+      'import sys, zipfile, json, base64',
       'with zipfile.ZipFile(sys.argv[1],"w") as z:',
       ' z.writestr("manifest.json", json.dumps(dict(slug=sys.argv[2], schema_version=1)))',
-      ' for key in ["idle","walk","run"]: z.writestr(key+".gif", b"GIF89a")',
+      ' for key in ["idle","walk","run"]: z.writestr(key+".gif", base64.b64decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="))',
       ' z.writestr(sys.argv[3],"note")'
     ].join('\n'), archive, slug, extra]);
     const bytes = fs.readFileSync(archive);
@@ -209,7 +209,19 @@ test('install streams verified data, validates the extracted pack and preserves 
   assert.deepEqual(fs.readdirSync(dest), [pack.slug]);
   await assert.rejects(install(pack, dest, archive), /already installed/);
   const file = path.join(dest,pack.slug,'manifest.json');
-  assert.equal(JSON.parse(fs.readFileSync(file)).slug, pack.slug);
+  const manifest = JSON.parse(fs.readFileSync(file));
+  assert.equal(manifest.slug, pack.slug);
+  assert.equal(manifest.resolution.height, 1440);
+  assert.equal(manifest.resolution.upscaled, true);
+  for (const action of ['idle','walk','run']) for (const ext of ['webp','gif']) {
+    const name = action + '.' + ext;
+    const bytes = fs.readFileSync(path.join(dest,pack.slug,name));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), manifest.checksums[name]);
+    const m = await require('sharp')(bytes).metadata();
+    assert.equal(m.width,1440);
+    assert.equal(m.height,1440);
+    assert.equal(m.format,ext);
+  }
 });
 
 test('signed app playback resolves an installed pack from the user profile', () => {

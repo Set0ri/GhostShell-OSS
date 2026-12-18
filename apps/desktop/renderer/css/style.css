@@ -6320,16 +6320,29 @@ textarea,
 .card-deployed-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.15);
-  color: #059669;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
   flex-shrink: 0;
   margin-left: auto;
+}
+
+#wardrobeGrid .card-deployed-pill {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  padding-bottom: 2px;
+  color-scheme: var(--control-scheme);
+  color: light-dark(#078457, #34D399);
+}
+
+#wardrobeGrid .card-deployed-pill::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: light-dark(#0AAA64, #43ED9E);
+  box-shadow: 0 0 0 2px rgb(16 185 129 / 18%);
 }
 
 .card-deployed-spacer {
@@ -6338,20 +6351,16 @@ textarea,
   flex-shrink: 0;
 }
 
-[data-theme="GOOGLE_DARK"] .card-deployed-pill,
-[data-theme="NEON"] .card-deployed-pill,
-[data-theme="CATPPUCCIN"] .card-deployed-pill,
-[data-theme="DARK_GLASS"] .card-deployed-pill {
-  background: rgba(55, 179, 150, 0.18);
-  color: #34D399;
+#packGrid .card-deployed-pill {
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.15);
+  color: #059669;
 }
 
-.card-deployed-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #10B981;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.65);
+:is([data-theme="GOOGLE_DARK"], [data-theme="NEON"], [data-theme="CATPPUCCIN"], [data-theme="DARK_GLASS"]) #packGrid .card-deployed-pill {
+  background: rgba(55, 179, 150, 0.18);
+  color: #34D399;
 }
 
 .card-edit-btn {

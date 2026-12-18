@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const families = {
+    'Boa Hancock': { boa_hancock_ink_pond: ['Ink Pond', 'pen'], boa_hancock_amber_dream: ['Amber Dream', 'sun'] },
     Nami: {
       nami_east_blue_3x: ['East Blue', 'wave'], nami_scarlet_3x: ['Scarlet', 'flower'],
       nami_sunwash_3x: ['Sunwash', 'sun'], weather_navigator: ['Weather Navigator', 'star'], nami: ['Classic', 'pixel']

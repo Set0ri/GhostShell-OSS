@@ -91,6 +91,82 @@
 .pack-card-controls nav button:hover { opacity: 1; background: #fff1; }
 .pack-card-controls nav [aria-pressed=true] { opacity: 1; background: #ffffff24; }
 .pack-install .card-deploy-btn:disabled { color: #fffd; }
+.dex-packs .pack-quality {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 0 9px 0 13px;
+  background: var(--bg-pill);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.dex-packs .pack-quality select {
+  font: inherit;
+  font-weight: 650;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  height: 32px;
+  cursor: pointer;
+}
+.dex-pack-detail.pack-download {
+  width: min(416px, 100vw - 130px, (100dvh - 185px) / 1.5);
+  bottom: 90px;
+}
+.pack-download .pack-card-controls {
+  width: min(394px, 100vw - 24px);
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+.pack-options {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+}
+.pack-options:empty { display:none; }
+.pack-options label {
+  display: flex;
+  align-items: center;
+  max-width: 56%;
+  padding: 0 8px 0 12px;
+  font-size: 11px;
+  color: #e2e5ee;
+  background: #101623db;
+  box-shadow: inset 0 0 0 1px #ffffff32;
+  border-radius: 22px;
+}
+.pack-options select {
+  padding-left: 4px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  color: white;
+  background: transparent;
+  border: 0;
+  min-width: 0;
+  height: 34px;
+  cursor: pointer;
+}
+.pack-options option { background: #202332; color: white; }
+.pack-options small {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  text-shadow: 0 1px 5px #000;
+}
+@container packs (max-width: 590px) {
+  .dex-packs .pack-quality span { display: none; }
+  .dex-packs .pack-quality { padding: 0 5px; }
+}
+@container packs (max-width: 420px) {
+  .dex-packs .wardrobe-header { flex-wrap: wrap; row-gap: 6px; }
+  .dex-packs .wardrobe-header-actions { margin-left: auto; }
+}
 /* The parent handles the turn and hit testing in the three-view viewer. */
 .dex-pack-detail .pack-back { pointer-events: auto; transform: none; }
 /* Tint the existing engraving and logo with the edition metal. Keep the
@@ -523,6 +599,10 @@
 }
 @media (max-width: 515px) {
   .dex-pack-detail { width: min(100vw - 36px, (100dvh - 154px) / 1.5); }
+  .dex-pack-detail.pack-download { width:min(100vw - 36px, (100dvh - 230px) / 1.5); bottom:72px; }
+  .pack-options label { max-width: 52%; padding: 0 6px; }
+  .pack-options label:last-of-type { max-width: 45%; }
+  .pack-download .pack-card-controls nav button { width:32px; }
   .dex-pack-detail .dex-round { width: 36px; height: 36px; top: -44px; translate: none; }
   .dex-pack-detail [data-close] { left: auto; right: 0; }
   .dex-pack-detail [data-previous] { left: 0; right: auto; }

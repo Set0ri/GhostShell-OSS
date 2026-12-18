@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const delivery = require('../desktop/shell_downloads');
 
 const repo = 'Set0ri/Shelldex';
 const previousRepo = 'Set0ri/GhostShell-shell-packs';
@@ -11,6 +12,23 @@ const raw = 'https://raw.githubusercontent.com/' + repo + '/';
 const source = raw + 'main/registry.json';
 const maxBytes = 4 * 1024 * 1024;
 const snapshot = path.join(__dirname, 'registry.json');
+
+function archive(value, filename) {
+  const {zipFile, downloadUrl, sha256, sizeBytes} = value;
+  if (zipFile !== 'zips/' + filename || typeof downloadUrl !== 'string' ||
+      typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256) ||
+      !Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > 2 ** 31) {
+    throw Error('Invalid ShellDex archive.');
+  }
+  const canonical = downloadUrl.replace('/' + previousRepo + '/', '/' + repo + '/');
+  const tag = canonical.split('/').at(-2);
+  const ref = canonical.split('/').at(-3);
+  const release = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(tag) &&
+    canonical === repository + '/releases/download/' + tag + '/' + filename;
+  const tracked = /^(main|[0-9a-f]{40})$/.test(ref) && canonical === raw + ref + '/' + zipFile;
+  if (!release && !tracked) throw Error('Unexpected ShellDex download location.');
+  return {zipFile, downloadUrl:canonical, sizeBytes, sha256};
+}
 
 // The public catalog is data. Never forward a contributor's paths, HTML,
 // installation flags, scripts or capability claims to a renderer.
@@ -22,26 +40,37 @@ function validate(registry) {
   }
   const seen = new Set();
   const shells = registry.shells.map(entry => {
-    const {slug, id, downloadUrl, sizeBytes, sha256, zipFile} = entry;
+    const {slug, id} = entry;
     if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_]{0,79}$/.test(slug) ||
         /^(con|prn|aux|nul|com\d|lpt\d|constructor|prototype)$/.test(slug) ||
-        id !== slug + '_shimeji' || seen.has(slug) || entry.localOnly ||
-        typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256) ||
-        !Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > 2 ** 31 ||
-        zipFile !== 'zips/' + slug + '.zip' || typeof downloadUrl !== 'string') {
+        id !== slug + '_shimeji' || seen.has(slug) || entry.localOnly) {
       throw Error('Invalid or duplicate ShellDex pack.');
     }
     // Old snapshots and the original public feed still use the former GitHub name.
     // Check the complete canonical URL before returning it to the installer.
-    const canonical = downloadUrl.replace('/' + previousRepo + '/', '/' + repo + '/');
-    const tag = canonical.split('/').at(-2);
-    const ref = canonical.split('/').at(-3);
-    const release = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(tag) &&
-      canonical === repository + '/releases/download/' + tag + '/' + slug + '.zip';
-    const tracked = /^(main|[0-9a-f]{40})$/.test(ref) && canonical === raw + ref + '/' + zipFile;
-    if (!release && !tracked) throw Error('Unexpected ShellDex download location.');
     seen.add(slug);
-    const row = {slug, id, zipFile, downloadUrl:canonical, sizeBytes, sha256};
+    const row = {slug, id, ...archive(entry, slug + '.zip')};
+    if (entry.resolutions !== undefined) {
+      if (!Array.isArray(entry.resolutions) || entry.resolutions.length > delivery.heights.length) {
+        throw Error('Invalid ShellDex resolutions.');
+      }
+      const sizes = new Set();
+      row.resolutions = entry.resolutions.map(item => {
+        const height = delivery.check(item.height);
+        if (sizes.has(height)) throw Error('Duplicate ShellDex resolution.');
+        sizes.add(height);
+        return {height, ...archive(item, slug + '-' + height + 'p.zip')};
+      });
+    }
+    if (entry.family !== undefined || entry.variation !== undefined) {
+      for (const key of ['family', 'variation']) {
+        const text = entry[key];
+        if (typeof text !== 'string' || !text.trim() || !/^[^<>"\x00-\x1f]{1,64}$/.test(text)) {
+          throw Error('Invalid ShellDex variation.');
+        }
+        row[key] = text.trim();
+      }
+    }
     // A publisher can add a portrait without changing the app. Never accept
     // an arbitrary image URL or a path from the remote registry.
     if (entry.previewRef != null) {

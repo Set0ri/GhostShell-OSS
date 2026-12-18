@@ -4,6 +4,9 @@
 async function openPackCollection(app, opener = document.activeElement) {
   if (document.querySelector('.dex-packs[open]')) return;
   const icon = WardrobeIcons.renderHudIcon;
+  const delivery = globalThis.ShellDownloads;
+  let height = delivery.preferred();
+  const sizes = delivery.heights.map(n => `<option value="${n}">${n}p</option>`).join('');
   const dialog = document.createElement('dialog');
   const size = app.wardrobe?.previewSize === 'large' ? 'large' : 'compact';
   const casings = [...CASING_VARIANTS, {id:'adaptive', label:'Adaptive', svg:icon('sparkles', 16)}];
@@ -17,6 +20,10 @@ async function openPackCollection(app, opener = document.activeElement) {
         <span class="wardrobe-count-badge" id="packCount" aria-live="polite"></span>
       </div>
       <div class="wardrobe-header-actions">
+        <label class="pack-quality" title="Default resolution for GIF and WebP downloads">
+          <span>Downloads</span>
+          <select data-default-resolution aria-label="Default download resolution">${sizes}</select>
+        </label>
         <button class="single-icon-sort-btn" data-refresh title="Refresh catalog" aria-label="Refresh catalog">${icon('refresh')}</button>
         <button class="single-icon-sort-btn" data-close title="Close (Esc)" aria-label="Close community shells">${icon('close')}</button>
       </div>
@@ -64,6 +71,8 @@ async function openPackCollection(app, opener = document.activeElement) {
   const sort = find('.pack-sort select');
   const status = find('[role=status]');
   const refresh = find('[data-refresh]');
+  const resolution = find('[data-default-resolution]');
+  resolution.value = String(height);
   const frame = find('[data-casing-button]');
   const chips = dialog.querySelectorAll('[data-filter]');
   let filter = 'All';
@@ -74,9 +83,15 @@ async function openPackCollection(app, opener = document.activeElement) {
   const installed = new Set();
   const cards = new WeakMap();
   const details = document.createElement('dialog');
-  details.className = 'dex-pack-detail';
+  details.className = 'dex-pack-detail pack-download';
   document.body.append(dialog, details);
+  const stopProgress = window.ghostShellApi.onDashboardMessage?.(msg => {
+    if (msg.type !== 'shell-resolution-progress' || !installing.has(msg.slug)) return;
+    const name = packs.find(p => p.slug === msg.slug)?.name || msg.slug;
+    status.textContent = `${name} · Preparing ${msg.height}p GIF + WebP · ${msg.done} of ${msg.total} actions`;
+  });
   dialog.addEventListener('close', () => {
+    stopProgress?.();
     inspector.dispose();
     details.remove();
     dialog.remove();
@@ -115,7 +130,7 @@ async function openPackCollection(app, opener = document.activeElement) {
     const raw = 'https://raw.githubusercontent.com/Set0ri/';
     const legacy = pack.localPreview ? '../../../assets/store_previews/' :
       raw + 'GhostShell-OSS/6e49f770d22c21f901739352cdc21de124e72af1/assets/store_previews/';
-    const remote = /^[a-f0-9]{40}$/.test(pack.previewRef)
+    const remote = !(offline && pack.localPreview) && /^[a-f0-9]{40}$/.test(pack.previewRef)
       ? raw + 'Shelldex/' + pack.previewRef + '/previews/' + pack.slug + '.png'
       : legacy + pack.slug + '/preview.png';
     const local = localArt(pack);
@@ -161,13 +176,26 @@ async function openPackCollection(app, opener = document.activeElement) {
     root.addEventListener('pointerenter', play);
     root.addEventListener('focusin', play);
   }
-  const formatSize = pack => pack.included ? 'Included' : pack.localOnly ? 'Local' : (pack.sizeBytes / 1e6).toFixed(1) + ' MB';
+  const bytes = (pack, h = height) => delivery.archiveFor(pack, h).sizeBytes || 0;
+  const formatSize = (pack, h = height) => pack.included ? 'Included' : pack.localOnly ? 'Local' :
+    (bytes(pack,h) / 1e6).toFixed(1) + ' MB';
   const shellId = pack => pack.id || pack.slug + '_shimeji';
+  const style = pack => globalThis.ShellVariants.lookup(pack.slug) ||
+    (pack.family && pack.variation ? {name:pack.family, style:pack.variation} : null);
+  const variations = pack => {
+    const family = style(pack)?.name;
+    return family ? packs.filter(p => !p.archived && style(p)?.name === family)
+      .sort((a,b) => (style(a).order ?? 100) - (style(b).order ?? 100)) : [];
+  };
   const aura = pack => resolveShellSignatureAura({id:shellId(pack), aura:pack.aura});
   const ready = pack => pack.installed || installed.has(pack.slug);
-  function action(pack) {
+  function action(pack, detail = false) {
     const busy = installing.has(pack.slug) || app.installingShells?.has(shellId(pack));
     if (pack.archived) return '<span class="card-shell-stat">Archived</span>';
+    if (detail && ready(pack) && window.ghostShellApi.saveShellCopy) {
+      return `<button type="button" class="card-deploy-btn" data-save="${pack.slug}" ${busy?'disabled':''}>
+        ${icon('download',13)}${busy ? 'Preparing…' : 'Save copy'}</button>`;
+    }
     const label = pack.included ? 'Included' : ready(pack) ? 'Installed' : busy ? 'Installing…' : 'Install shell';
     return `<button class="card-deploy-btn" data-install="${pack.slug}" aria-label="${label} ${escapeHtml(pack.name)}"
       ${busy || ready(pack) ? 'disabled' : ''}>${icon(ready(pack) ? 'check' : busy ? 'refresh' : 'download', 13)}${label}</button>`;
@@ -186,7 +214,7 @@ async function openPackCollection(app, opener = document.activeElement) {
       badge: ready(pack) ? `<span class="card-deployed-pill" title="Installed" aria-label="Installed">${icon('check',13)}</span>` : '',
       art: portrait(pack, index < 6 ? 'eager' : 'lazy'),
       action: ready(pack) ? '' : action(pack),
-      footer: `<span class="card-shell-stat">${DOWNLOAD_ICON_SVG} ${formatSize(pack)}</span>
+      footer: `<span class="card-shell-stat" title="Download size">${DOWNLOAD_ICON_SVG} ${formatSize(pack)}</span>
         <span class="pack-terms" title="${escapeHtml(pack.license || 'Terms unspecified')}">${license}</span>
         <button class="card-info-btn" aria-haspopup="dialog" aria-label="Details for ${name}">${COLLECTION_INFO_ICON}</button>`
     });
@@ -199,8 +227,8 @@ async function openPackCollection(app, opener = document.activeElement) {
     featured: (a,b) => WardrobeRoster.featuredFirst({id:shellId(a)}, {id:shellId(b)}) ||
       Number(b.status === 'Approved') - Number(a.status === 'Approved'),
     name: (a,b) => a.name.localeCompare(b.name),
-    small: (a,b) => (a.sizeBytes || 0) - (b.sizeBytes || 0),
-    big: (a,b) => (b.sizeBytes || 0) - (a.sizeBytes || 0)
+    small: (a,b) => bytes(a) - bytes(b),
+    big: (a,b) => bytes(b) - bytes(a)
   };
   function render(reset = false) {
     const focused = document.activeElement;
@@ -210,7 +238,7 @@ async function openPackCollection(app, opener = document.activeElement) {
     const matches = packs.filter(pack => {
       if (filter !== 'All' && (pack.archived || (filter === 'Installed') !== ready(pack))) return false;
       if (category.value && pack.category !== category.value) return false;
-      const text = [pack.slug, pack.name, pack.category, pack.author, pack.license, pack.status,
+      const text = [pack.slug, pack.name, style(pack)?.name, style(pack)?.style, pack.category, pack.author, pack.license, pack.status,
         pack.archetype, pack.specialActionName, ...(pack.tags || []), ...(pack.actions?.length ? pack.actions : pack.localActions || []),
         ...Object.values(pack.generation || {})].join(' ').toLowerCase();
       return terms.every(term => text.includes(term));
@@ -238,8 +266,9 @@ async function openPackCollection(app, opener = document.activeElement) {
       if (!dialog.open) return;
       if (!Array.isArray(response?.packs)) throw Error();
       const next = response.packs.filter(p => /^[a-z0-9_]+$/.test(p.slug));
+      const switched = offline !== response.offline;
       offline = response.offline;
-      if (!packs.length || JSON.stringify(packs) !== JSON.stringify(next)) {
+      if (switched || !packs.length || JSON.stringify(packs) !== JSON.stringify(next)) {
         packs = next;
         const chosen = category.value;
         const tags = [...new Set(packs.map(p => p.category).filter(Boolean))].sort();
@@ -254,17 +283,60 @@ async function openPackCollection(app, opener = document.activeElement) {
       refresh.disabled = false;
     }
   }
-  const inspector = createPackCard({app, dialog:details, shellId, action, localArt, portraitSource});
-  async function install(pack) {
-    if (pack.archived || ready(pack) || installing.has(pack.slug)) return;
+  resolution.onchange = () => {
+    height = delivery.check(Number(resolution.value));
+    delivery.remember(height);
+    for (const pack of packs) cards.delete(pack);
+    render();
+    status.textContent = `New downloads use ${height}p GIF and WebP. Installed shells stay unchanged.`;
+  };
+  let selectedHeight = height;
+  function configure(root, pack, selectPack) {
+    root.replaceChildren();
+    if (pack.archived) return;
+    const variants = variations(pack);
+    if (variants.length > 1) {
+      const label = document.createElement('label');
+      label.textContent = 'Variation';
+      const picker = document.createElement('select');
+      picker.dataset.variation = '';
+      for (const p of variants) picker.add(new Option(style(p).style,p.slug));
+      picker.value = pack.slug;
+      picker.onchange = () => selectPack(variants.find(p => p.slug === picker.value));
+      label.append(picker);
+      root.append(label);
+    }
+    const sizeLabel = document.createElement('label');
+    sizeLabel.innerHTML = `Resolution<select data-resolution>${sizes}</select>`;
+    const picker = sizeLabel.querySelector('select');
+    picker.value = String(selectedHeight);
+    const hint = document.createElement('small');
+    hint.setAttribute('aria-live','polite');
+    function describe() {
+      selectedHeight = delivery.check(Number(picker.value));
+      const exact = delivery.archiveFor(pack,selectedHeight) !== pack;
+      const source = ready(pack) ? (pack.installedHeight ? `${pack.installedHeight}p installed${pack.upscaled ? ' (upscaled)' : ''}` : 'Local artwork')
+        : formatSize(pack, selectedHeight) + ' download';
+      const note = !ready(pack) && exact ? 'Supplied size' : ready(pack) && pack.installedHeight === selectedHeight
+        ? 'Same size' : 'Resized locally if needed';
+      hint.textContent = `GIF + WebP · ${source} · ${note}`;
+    }
+    picker.onchange = describe;
+    root.append(sizeLabel, hint);
+    describe();
+  }
+  const inspector = createPackCard({app, dialog:details, shellId, action:p => action(p,true), localArt, portraitSource, configure});
+  async function install(pack, h = height, copy = false) {
+    if (pack.archived || ready(pack) !== copy || installing.has(pack.slug)) return;
     if (details.open) details.close();
     installing.add(pack.slug);
-    status.textContent = 'Installing ' + pack.name + '…';
+    status.textContent = `${copy ? 'Saving' : 'Installing'} ${pack.name} · ${h}p GIF + WebP…`;
     cards.delete(pack);
     render();
     let result;
     try {
-      result = await app.downloadAndInstallShell({id:shellId(pack), assetDir:pack.slug});
+      result = copy ? await window.ghostShellApi.saveShellCopy(pack.slug,h)
+        : await app.downloadAndInstallShell({id:shellId(pack), assetDir:pack.slug},h);
     } catch {
       result = {error:'Couldn’t install ' + pack.name + '. Please try again.'};
     } finally {
@@ -275,10 +347,15 @@ async function openPackCollection(app, opener = document.activeElement) {
     // Refresh can replace the catalog while a download is in flight.
     const current = packs.find(p => p.slug === pack.slug);
     if (current) cards.delete(current);
-    if (result?.ok || result?.success) {
-      installed.add(pack.slug);
-      await load(false); // The installed edition now has local preview clips.
-      status.textContent = pack.name + ' is ready in your collection.';
+    if (result?.canceled) {
+      status.textContent = note();
+    } else if (result?.ok || result?.success) {
+      if (!copy) {
+        installed.add(pack.slug);
+        await load(false);
+      }
+      const size = h + 'p GIF + WebP' + (result.resolution?.upscaled ? ' (upscaled)' : '');
+      status.textContent = copy ? `Saved ${pack.slug}-${h}p · ${size}` : `${pack.name} is ready · ${size}`;
     } else {
       status.textContent = result?.error || 'Installation is already in progress.';
     }
@@ -289,12 +366,17 @@ async function openPackCollection(app, opener = document.activeElement) {
     const pack = packs.find(p => shellId(p) === id);
     if (!pack) return;
     if (event.target.closest('[data-install]')) install(pack);
-    else inspector.open(pack, visible, packs);
+    else {
+      selectedHeight = height;
+      inspector.open(pack, visible, packs);
+    }
   };
   details.onclick = event => {
-    const slug = event.target.closest('[data-install]')?.dataset.install;
+    const button = event.target.closest('[data-install], [data-save]');
+    if (!button) return;
+    const slug = button.dataset.install || button.dataset.save;
     const pack = packs.find(p => p.slug === slug);
-    if (pack) install(pack);
+    if (pack) install(pack, selectedHeight, button.hasAttribute('data-save'));
   };
   for (const chip of chips) chip.onclick = () => { filter = chip.dataset.filter; render(true); };
   search.oninput = category.onchange = () => render(true);

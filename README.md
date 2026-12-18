@@ -95,7 +95,7 @@ python scripts/dev.py run                         # Launch GhostShell Desktop
 python scripts/dev.py run --target rig            # Launch Standalone 2.0 Shell UI Rig Workbench
 python scripts/dev.py serve --port 4173           # Launch Progressive Live Component Workbench (http://127.0.0.1:4173/?workbench=1)
 python scripts/dev.py check                       # Run strict OSS hygiene, Zero-Border lint & Cargo checks
-python scripts/dev.py test --scope all            # Run Rust + desktop and compatibility tests + Rig + Python UAP/v2 + Visual tests
+python scripts/dev.py test --scope all            # Run Rust, desktop, Python integration and visual tests
 python scripts/dev.py screenshots --update        # Re-capture Retina WebP & GIF gallery from live apps
 ```
 
@@ -228,8 +228,6 @@ rustup target add wasm32-unknown-unknown
 cargo build --manifest-path engine/Cargo.toml --release --bin host_bridge
 cargo test --manifest-path engine/Cargo.toml --workspace
 npm --prefix apps/desktop test
-npm --prefix apps/desktop/alternate test
-node apps/desktop/shell_ui_rig/test_rig.mjs
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 (cd apps/android/runtime && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 python -m pip install pytest numpy pillow pyyaml opencv-python-headless scipy jsonschema
@@ -254,43 +252,40 @@ The script verifies the packs and each extracted file. Later builds reuse the ve
 
 ## Repository Layout
 
+See [architecture](docs/ARCHITECTURE.md) for the production workflow and [migration notes](docs/repository-migration.md) for test commands and recovery.
+
 ```text
-Start-GhostShell.bat              1-click Windows & Android interactive launcher
-install-and-run.ps1               PowerShell auto-installer, Rust/Node bootstrapper & ADB phone installer
-scripts/
-  dev.py                          Unified cross-platform CLI (doctor, install, run, android, check, test, screenshots)
-  visual/                         Headless Electron Retina 2x capture runner & WebP/GIF gallery optimizer
-  oss/                            Strict hygiene scanner, reproducible Rust builder & 4-tier OSS release verifier
-assets/
-  characters/                     13 shipped original companion sprite & 24fps strip bundles
-  textures/                       Materiality maps (#1 Thermoptic Weave & #4 Satin Damascus)
-  brand/                          Canonical vector mark (ghostshell-mark.svg) & exo-hood SVGs
-  recipes/eat_popcorn/            Non-destructive prop overlay recipe assets
-  PROVENANCE.json                 Machine-readable SHA-256 & CC-BY-4.0 asset provenance
-packs/schema/                     JSON Schema for Bring-Your-Own (BYO) community character packs
 apps/
-  desktop/                        Electron host, alternate client and UI rig
-  android/runtime/                Shipping Gradle app and JNI integration
-  ios/                            SwiftUI preview, companion widgets and Apple bindings
-apps/desktop/                 Shared renderer, local development scripts and parity tests
-engine/                           Rust workspace, crates and host bridge
-packages/                         Shared card, pack, catalog and agent interfaces
-shared/                           Catalog snapshots, mobile data and behavior policies
-tools/                            Atelier, catalog, developer and release tools
-v2/
-  plugins/ghostnshell-agy-bridge/ Official 15-tool MCP server & <50ms lifecycle hooks
-  pipelines/                      Zero-dependency Python PNG/GIF89a/24fps/Atlas/VectorRig SDK
-  tests/                          Live end-to-end Rust/RPC/MCP & visual gallery verification suites
-tools/uap/                        37-action Universal Animation Pipeline & 16-invariant test suite
-tools/demo_video/                 Deterministic M6 compositor producing 1080p60 MP4 + preview GIF demos
-dataflow.md                       Authoritative dual-stack architecture & dataflow specification
+  desktop/           Electron host, renderer and platform adapters for macOS and Windows
+  android/           Android app, Gradle build and JNI bindings
+  ios/               SwiftUI app, widget and Swift bindings
+atelier/
+  design/            Approved turnaround identity and project setup
+  shellloom/         Action plans, automated gates and the HD24 renderer
+  review/            Playback evidence, signoff and approval invalidation
+  binder/            Approved pack and single-action export
+engine/              Rust workspace, native bridges and runtime policy
+shared/
+  behavior/          Behavior policy and shared test cases
+  pack-format/       Manifest, motion and clip readers
+  shelldex/          Catalog, card artwork map, serials and Panorama
+  desktop/           Desktop controls, visual styles and download options
+  android/           Shared Android components and generated card data
+integrations/
+  mcp/               Agent protocol and optional Antigravity bridge
+  chrome/            Opt-in page geometry extension and native host
+assets/              Shipped artwork, 13 starters in characters/ and asset provenance
+packs/               Registry, schema and local installation locations
+tools/               Build, catalog, import, development, test and release utilities
+tests/               Cross-client contracts, integration and distribution checks
+docs/                Setup, architecture, production guides and history
 ```
 
 ---
 
 ## Shells and optional downloads
 
-GhostShell includes 13 original shells. The desktop store reads a [catalog](packs/registry.json) of 68 optional downloads. The larger animations live in [Shelldex](https://github.com/Set0ri/Shelldex). Select a pack in the store to install it. Both desktop versions check its size, SHA-256 digest and shell ID before installation. Python 3 is required to unpack it. An existing installation is preserved.
+GhostShell includes 13 original shells. The desktop store reads a [catalog](packs/registry.json) of 68 optional downloads. The larger animations live in [Shelldex](https://github.com/Set0ri/Shelldex). Select a pack in the store to install it. The desktop app checks its size, SHA-256 digest and shell ID before installation. Python 3 is required to unpack it. An existing installation is preserved.
 
 For an offline install, put the matching ZIP in a sibling folder named `Shelldex/zips/`. Personal imports stay in `packs/local_imported/` and store downloads go to `packs/installed/`. Git ignores both directories. See the [pack guide](packs/README.md) for details.
 

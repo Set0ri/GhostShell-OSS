@@ -56,6 +56,7 @@ const settingsPath = process.env.GHOSTSHELL_SETTINGS_PATH || (app ? path.join(ap
 
 const { ShellDex, mergeCatalog, cardMetadata, downloadStats, previewAction, install: installPack } = require('./shelldex_registry');
 const shellDex = new ShellDex(path.dirname(settingsPath));
+const delivery = require('../../shared/desktop/shell_downloads');
 // The signed application bundle is read-only. Source checkouts retain their
 // existing local pack paths for Atelier and production review.
 // The local Mac launcher is packaged Electron but loads this file from a
@@ -2129,6 +2130,42 @@ ipcMain.handle('preview-shell-action', async (event, slug, sha256, key) => {
   catch { return null; } // Offline or no range support. Keep the card usable.
 });
 
+function shellDexDirectory(slug, included) {
+  if (included) return path.join(desktopDir, '..', '..', 'assets', 'characters', slug);
+  const installed = path.join(installedRoot, slug);
+  return fs.existsSync(installed) ? installed : path.join(desktopDir, '..', '..', 'packs', 'local_imported', slug);
+}
+
+function shellProgress(event, slug, height) {
+  return (done,total) => {
+    if (!event.sender.isDestroyed()) event.sender.send('dashboard-message', {
+      type:'shell-resolution-progress', slug, height, done, total
+    });
+  };
+}
+
+ipcMain.handle('save-shell-copy', async (event, slug, height) => {
+  validateSenderFrame(event);
+  try {
+    delivery.check(height);
+    if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_]{0,79}$/.test(slug)) throw Error('Unknown shell.');
+    const included = fs.existsSync(shellDexDirectory(slug, true));
+    if (!included && !listInstalledPackDirs().includes(slug)) throw Error('This shell is not installed.');
+    const source = shellDexDirectory(slug, included);
+    if (!fs.lstatSync(source).isDirectory()) throw Error('Unavailable shell folder.');
+    const choice = await require('electron').dialog.showOpenDialog(mainWindow, {
+      title:'Save ' + slug + ' · ' + height + 'p GIF + WebP', buttonLabel:'Save copy here',
+      properties:['openDirectory', 'createDirectory']
+    });
+    if (choice.canceled || !choice.filePaths.length) return {canceled:true};
+    const {saveCopy} = require('./shell_resolution');
+    const resolution = await saveCopy(source, choice.filePaths[0], slug, height, shellProgress(event, slug, height));
+    return {ok:true, resolution};
+  } catch (err) {
+    return {ok:false, error:err.message};
+  }
+});
+
 ipcMain.handle('browse-shelldex', async (event, refresh) => {
   validateSenderFrame(event);
   let offline = false;
@@ -2144,11 +2181,10 @@ ipcMain.handle('browse-shelldex', async (event, refresh) => {
     .map(entry => {
       const {slug, id, name, category, author, sizeBytes, license, status, previewRef, palette, bio, clipFiles, included, localOnly} = entry;
       const local = path.join(desktopDir, '..', '..', 'assets', 'store_previews', slug, 'preview.png');
-      const packDir = fs.existsSync(path.join(installedRoot, slug)) ? path.join(installedRoot, slug)
-        : path.join(desktopDir, '..', '..', 'packs', 'local_imported', slug);
+      const packDir = shellDexDirectory(slug, included);
       const localPreview = !portableDesktop && fs.existsSync(local);
-      const directory = included ? path.join(desktopDir, '..', '..', 'assets', 'characters', slug)
-        : available.has(slug) ? packDir : localPreview ? path.dirname(local) : null;
+      const directory = included || available.has(slug) ? packDir : localPreview ? path.dirname(local) : null;
+      const prepared = available.has(slug) && require('./pack_clips').readPackManifest(packDir).resolution;
       let localActions = [];
       if (directory) {
         try {
@@ -2159,6 +2195,8 @@ ipcMain.handle('browse-shelldex', async (event, refresh) => {
       }
       return {slug, id, name, category, author, sizeBytes, license, status, previewRef, included, localOnly,
         ...cardMetadata(entry, shellDex.downloads), localActions,
+        installedHeight:delivery.heights.includes(prepared?.height) ? prepared.height : undefined,
+        upscaled:prepared?.upscaled === true,
         installed: Boolean(included || available.has(slug)), archived: !included && roster.resolve(slug) !== slug,
         aura: palette?.accent, bio, clipFiles,
         installedPreview: available.has(slug) && fs.existsSync(path.join(packDir, 'preview.png')),
@@ -2186,9 +2224,11 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
     return {success:false, error:'This shell is already available locally.'};
   }
   try {
+    const height = delivery.check(slugArg?.height ?? delivery.defaultHeight);
+    const archive = delivery.archiveFor(entry,height);
     const siblingZip = ['Shelldex','GhostShell-shell-packs'].map(dir =>
-      path.join(repoRoot, '..', dir, 'zips', slug + '.zip')).find(file => fs.existsSync(file));
-    await installPack(entry, installedRoot, siblingZip);
+      path.join(repoRoot, '..', dir, archive.zipFile)).find(file => fs.existsSync(file));
+    const resolution = await installPack(entry, installedRoot, siblingZip, fetch, height, shellProgress(event,slug,height));
 
     const {shells} = shellModuleSnapshot();
     const installedPackDirs = listInstalledPackDirs();
@@ -2196,7 +2236,7 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
     const strictInstalledPackDirs = listStrictlyInstalledPackDirs();
     const availableDirs = listAvailableCharacterDirs();
     const payload = {
-      type: 'shell-module-installed',
+      type: 'shell-module-installed', resolution,
       shells: shells.filter(s => s.slug === slug),
       slug,
       installedPackDirs,

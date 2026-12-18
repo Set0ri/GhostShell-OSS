@@ -29,16 +29,35 @@
 .growth-hover .growth-amount { width: auto; min-width: 8.3em; gap: 2px 8px; }
 .growth-hover .growth-track { height: 3px; }
 .growth-evolve .growth-hover .growth-track { flex: none; width: calc(28px * var(--ui-scale-live, 1)); height: 3px; }
+#wardrobeGrid .card-top-bar:has(.growth-badge) {
+  justify-content: flex-start;
+  gap: 10px;
+}
+#wardrobeGrid .card-top-bar:has(.growth-badge) .card-shell-name {
+  flex: none;
+  max-width: 40%;
+}
+#wardrobeGrid .growth-badge + .card-deployed-spacer { display: none; }
 #wardrobeGrid .growth-badge {
   container: growth-slot / inline-size;
-  width: min(100px, 65%);
+  flex: 1;
+  max-width: 108px;
   min-width: 0;
-  margin-right: 4px;
+  height: 20px;
+  --evolve-hit: 26px;
+  gap: 0;
 }
 #wardrobeGrid .growth-badge + .card-shell-stat { display: none; }
 #wardrobeGrid .growth-badge .growth-amount { flex: 1; gap: 3px; width: auto; font-size: 10px; }
 #wardrobeGrid .growth-badge .growth-track { height: 3px; }
-@container growth-slot (max-width: 85px) {
+/* Large casings normally lift on hover. Leave the level and Evolve button clear. */
+#wardrobeUnifiedSheet[data-preview-size="large"] #wardrobeGrid .pastel-shell-card:has(.growth-badge) .card-avatar-circle {
+  transform-origin: top center;
+}
+#wardrobeUnifiedSheet[data-preview-size="large"] #wardrobeGrid .pastel-shell-card:has(.growth-badge):hover .card-avatar-circle {
+  transform: scale(1.015);
+}
+@container growth-slot (max-width: 90px) {
   .growth-badge .growth-amount .growth-count { display: none; }
 }
 @container workspace (max-width: 845px) {
@@ -491,9 +510,10 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
   --ink: #f9fbff;
   --paper: color-mix(in srgb, var(--pack-tint) 6%, var(--pack-paper));
 }
+.pack-meta.is-growing:not(:has(.pack-more[open])) .pack-index h2 { display: none; }
 .pack-meta.is-growing .pack-stage {
-  --feet: 59cqw;
-  height: 78cqw;
+  --feet: 68cqw;
+  height: 89cqw;
   mask-image: linear-gradient(black 58%,transparent 99%);
 }
 .pack-meta.is-growing .pack-stage::before {
@@ -534,7 +554,29 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
     linear-gradient(to right, transparent, currentColor) left center / 8cqw 1px no-repeat,
     linear-gradient(to left, transparent, currentColor) right center / 8cqw 1px no-repeat;
 }
-.pack-meta.is-growing .growth-amount { width: 84%; gap: 2cqw; }
+.pack-meta.is-growing .growth-amount { width: 84%; gap: 2.1cqw; }
+.pack-meta.is-growing .growth-card-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1.7cqw;
+  font-size: clamp(11px, 3.95cqw, 16px);
+  font-weight: 550;
+  line-height: 1;
+}
+.growth-card-name { font: 400 7.9cqw/1 Baskerville, Georgia, serif; letter-spacing: .01em; }
+.growth-card-name::after {
+  content: '';
+  display: inline-block;
+  margin-left: 1.7cqw;
+  vertical-align: .2em;
+  width: max(2px, .86cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .55;
+}
+.pack-meta:focus-visible .growth-card-name { text-decoration: underline var(--pack-ink) 1px; text-underline-offset: .12em; }
+.pack-meta.is-growing .growth-amount.is-full .growth-track { margin-left: 1cqw; }
 .pack-meta.is-growing .growth-track { height: max(4px, 1.45cqw); }
 .pack-meta.is-growing .growth-lineage ol { width: 96%; margin-top: 0; }
 #charCardScrollStack:has(.growth-lineage) .charcard-hero-left { flex-direction: column; text-align: center; gap: 4px; }
@@ -600,14 +642,13 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
 }
 @keyframes xp-spark { from { scale: .3; rotate: -50deg; } 70% { scale: 1.2; } }
 
-#wardrobeGrid .growth-badge { --evolve-hit: 26px; gap: 0; }
 #wardrobeGrid .growth-open {
   display: flex;
   flex: 1;
   min-width: 0;
   color: inherit;
   font: inherit;
-  padding: 5px 0;
+  padding: 3px 0;
   border: 0;
   background: none;
   cursor: pointer;

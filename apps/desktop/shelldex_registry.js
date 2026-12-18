@@ -7,6 +7,8 @@ const { pipeline } = require('node:stream/promises');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const inflateRaw = promisify(require('node:zlib').inflateRaw);
+const delivery = require('../../shared/desktop/shell_downloads');
+const {prepareInstall} = require('./shell_resolution');
 
 const {repository, source, snapshot, validate, read, save, pull, releaseAssets, releaseCount} =
   require('../../shared/shelldex');
@@ -34,6 +36,8 @@ function cardMetadata(entry, live) {
   const saved = require('../../shared/shelldex/stats.json').editions[entry.slug];
   return {
     ...downloadStats(entry, live),
+    family:entry.family, variation:entry.variation,
+    resolutions:entry.resolutions?.map(({height, sizeBytes}) => ({height, sizeBytes})),
     formCount: saved?.sha256 === entry.sha256 ? saved?.forms : undefined,
     generation: {...known?.generation, ...entry.generation},
     date: known?.date,
@@ -148,8 +152,10 @@ function mergeCatalog(catalog, local, protectedSlugs) {
   return {...catalog, shells:[...rows.values()], count:rows.size};
 }
 
-async function install(entry, root, localArchive, request = fetch) {
-  const {slug, sizeBytes, sha256, downloadUrl} = entry;
+async function install(entry, root, localArchive, request = fetch, height = delivery.defaultHeight, progress) {
+  const {slug} = entry;
+  const selected = delivery.archiveFor(entry, height);
+  const {sizeBytes, sha256, downloadUrl} = selected;
   if (!/^[a-z0-9][a-z0-9_]{0,79}$/.test(slug) || !Number.isSafeInteger(sizeBytes) ||
       sizeBytes < 1 || sizeBytes > 2 ** 31 || !/^[a-f0-9]{64}$/.test(sha256)) throw Error('Missing pack integrity data.');
   const dest = path.join(root, slug);
@@ -181,8 +187,10 @@ async function install(entry, root, localArchive, request = fetch) {
     const staging = path.join(work, 'pack');
     await promisify(execFile)(process.platform === 'win32' ? 'python' : 'python3',
       [path.join(__dirname, 'unpack_shell.py'), archive, staging, slug], {windowsHide:true});
+    const resolution = await prepareInstall(staging, height, {published:selected !== entry, progress});
     if (fs.existsSync(dest)) throw Error('This edition is already installed.');
     fs.renameSync(staging, dest);
+    return resolution;
   } finally {
     fs.rmSync(work, {recursive:true, force:true});
   }

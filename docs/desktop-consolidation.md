@@ -9,7 +9,7 @@ Updated 19 December 2026
 | Entry | What it actually opens |
 | --- | --- |
 | `npm --prefix apps/desktop start` or `python3 scripts/dev.py run` | [Electron host](../apps/desktop/main.js), [main window](../apps/desktop/renderer/index.html) and [floating overlay](../apps/desktop/renderer/overlay.html). Windows mode `desktop` and older `v1` launchers reach the same host. |
-| [apps/desktop](../apps/desktop/main.js) | The compatibility entry forwards to the host above. This folder still owns the renderer, preload, dependency lock, local agent window, tests and Studio code. The Mac launcher examined in this checkout uses that entry. |
+| [Legacy command](../desktop_electron/main.js) | Existing shortcuts forward to the same Electron host. |
 | [GhostShell Agent](../apps/desktop/agent.cjs) | A coding agent can own one companion in a separate window. Keep that small entry point independent of the user's app session. |
 
 The [desktop tests](../apps/desktop/tests/) exercise the same renderer. The [placement checks](../apps/desktop/tests/test_overlay_bounds.js) cover 108 combinations of viewport, scale and position. [Icon and media checks](../apps/desktop/tests/icon_motion.js) run in Electron. The [optional Chrome integration](action-direction.md#page-access) has its own directory.

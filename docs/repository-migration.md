@@ -1,17 +1,19 @@
 # Moving GhostShell in stages
 
-Existing app launchers and studio commands still work from their original paths.
+Use the commands below for the single desktop client. Older Electron shortcuts and the setup script still work.
 For new code, use the shared modules and tools below. Each row identifies the
 implementation to edit and the entry point that must keep working.
 
-## 1. Shared packages
+See [architecture](ARCHITECTURE.md) for ownership and the private production workspace.
+
+## 1. Shared contracts
 
 | Implementation | Existing entry point | Responsibility |
 | --- | --- | --- |
 | [pack-format](../shared/pack-format/index.js) | `apps/desktop/pack_clips.js` | Read manifests, local clips, poses and transitions. |
 | [shelldex](../shared/shelldex/index.js) | `apps/desktop/shelldex_registry.js` | Validate the public catalog, read and save snapshots, verify release counts. Installation, card enrichment and caching stay in the desktop adapter. |
 | [agent protocol](../integrations/mcp/protocol.cjs) | `apps/desktop/agent.cjs` | Validate MCP calls and handle JSON-RPC. Desktop owns the child process, session and local library. |
-| [shell-card](../shared/shelldex/card/) | `apps/desktop/renderer/js/components/shelldex_prints.js` for Node | Both desktop clients load the print data and Panorama directly. Android and iOS use the same generated print data and tray order. |
+| [shell-card](../shared/shelldex/card/) | `apps/desktop/renderer/js/components/shelldex_prints.js` for Node | The desktop client loads the print data and Panorama directly. Android and iOS use the same generated print data and tray order. |
 
 These modules load in Node without Electron. Keep their portable runtime files in
 [the desktop build list](../tools/release/package-desktop.py). The packager reads the
@@ -54,7 +56,6 @@ Running the checks above with `--check` leaves the snapshots untouched.
 | --- | --- | --- |
 | Rust | [Workspace](../engine/Cargo.toml) with all ten [crates](../engine/crates/) and [host bridge](../engine/bridges/host_bridge.rs) | Run Cargo from the repository root with `--manifest-path engine/Cargo.toml`. Shared fixtures stay under `shared/behavior/`. |
 | Desktop | [Electron main process](../apps/desktop/main.js) and [host modules](../apps/desktop/host/) | Run `npm --prefix apps/desktop run setup` once and `npm --prefix apps/desktop start` to build Rust and start Electron. The locked dependencies, preload, renderer and hash-pinned ShellLoom files stay together under `apps/desktop/`. The old main module forwards to the new entry. |
-| Alternate desktop | [Bridge client](../apps/desktop/alternate/) and [UI rig](../apps/desktop/shell_ui_rig/) | The compatibility client and workbench run separate suites against `engine/target/release/host_bridge`. The MCP plugin, pipelines and cross-client tests remain under `v2/`. |
 | Android | [Gradle application](../apps/android/runtime/) | Run `./gradlew :app:assembleDebug` from the root. The old Android client survives as [parity fixtures](../apps/desktop/tests/fixtures/android-v1/). |
 | iOS | [SwiftUI preview](../apps/ios/) | Run `bash apps/ios/build-simulator.sh` on a Mac with Xcode and XcodeGen. |
 
@@ -82,9 +83,9 @@ Edit `shared/desktop/shell_variants.js` for style catalog changes. Run
 
 ## 4. Regression checks
 
-Run the offline checks from the repository root. The alternate desktop needs a
+Run the offline checks from the repository root. The cross-process tests need a
 release build of the Rust host bridge. The legacy drawing fixtures in
-`tests/fixtures/` let the action routing tests run without a private archive.
+`apps/desktop/tests/fixtures/` let the action routing tests run without a private archive.
 
 ```sh
 node --test tests/repository-layout.test.cjs
@@ -93,8 +94,6 @@ node scripts/sync-shell-icons.cjs --check
 rustup target add wasm32-unknown-unknown
 npm --prefix apps/desktop test
 cargo build --release --locked --bin host_bridge --manifest-path engine/Cargo.toml
-npm --prefix apps/desktop/alternate test
-npm --prefix apps/desktop/shell_ui_rig test
 cargo test --locked --workspace --manifest-path engine/Cargo.toml
 ```
 
@@ -122,13 +121,13 @@ NODE_PATH="$PWD/apps/desktop/node_modules" node --test \
 ## 5. ShellLoom and card assets
 
 Use [the checked build entry](../tools/atelier/build.cjs) for a new take from
-an approved kit. The [public source record](../tools/atelier/releases/steady-idle-4-variants.json)
-covers optional idle variants and the relocated build under `atelier/shellloom/hd24/`. The original studio record
+an approved kit. The [public source record](../tools/atelier/releases/atelier-structure-3.json)
+covers the Atelier editor, action gates, Review, Binder and the relocated build under `atelier/shellloom/hd24/`. The original studio record
 stays intact for replay with its recorded paths. Never refresh a historical digest
 to make a changed build pass. Approval and installation are separate from verification.
 
 ```sh
-node tools/atelier/verify-source.cjs tools/atelier/releases/steady-idle-4-variants.json
+node tools/atelier/verify-source.cjs tools/atelier/releases/atelier-structure-3.json
 NODE_PATH="$PWD/apps/desktop/node_modules" node tools/atelier/build.cjs "$KIT"
 ```
 

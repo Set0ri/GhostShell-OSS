@@ -66,6 +66,9 @@ ipcMain.on('shell-evolution', (_, request) => {
 });
 const appearanceWrites = [];
 for (const channel of Object.keys(replies)) ipcMain.handle(channel, (_, arg) => {
+  if (channel === 'install-shell-module' && (arg?.slug !== 'automata_blade' || arg.height !== 720)) {
+    throw Error('The pack and its selected resolution must reach the installer');
+  }
   if (channel === 'deploy-shell' || channel === 'recall-shell') swarmRequests.push([channel, arg]);
   if (channel === 'save-settings' && (arg?.theme || arg?.lighting_enabled !== undefined)) appearanceWrites.push(arg);
   return replies[channel];
@@ -92,17 +95,23 @@ async function checkCollectionSizes({ check, byId, checkWidth, checkStage }) {
   const large = group.querySelector('[data-size="large"]');
   const grid = byId('wardrobeGrid');
   const card = grid.querySelector('.pastel-shell-card');
-  function checkFooters() {
+  function checkCardLayout() {
     const offsets = new Set();
     for (const tile of grid.querySelectorAll('.pastel-shell-card')) {
       const bounds = tile.getBoundingClientRect();
       const info = tile.querySelector('.card-info-btn').getBoundingClientRect();
       offsets.add([bounds.right - info.right, bounds.bottom - info.bottom].map(px => px.toFixed(1)).join());
-      if (!tile.querySelector('.growth-badge')) continue;
-      const stat = tile.querySelector('.card-shell-stat');
+      const badge = tile.querySelector('.growth-badge');
+      if (!badge) continue;
+      const name = tile.querySelector('.card-top-bar .card-shell-name');
+      const title = name.getBoundingClientRect();
+      const meter = badge.getBoundingClientRect();
+      check(name.nextElementSibling === badge && meter.left >= title.right && meter.top < title.bottom &&
+        meter.bottom > title.top && meter.right <= bounds.right && badge.querySelector('.growth-track').offsetWidth,
+        'the level and XP bar sit beside the shell name');
+      const stat = tile.querySelector('.card-footer-meta .card-shell-stat');
       const shell = hub.companions.find(s => s.id === tile.dataset.shellId);
-      check(stat.offsetWidth && stat.scrollWidth <= stat.clientWidth && tile.querySelector('.growth-track').offsetWidth,
-        'evolving cards fit downloads and progress together');
+      check(stat.offsetWidth && stat.scrollWidth <= stat.clientWidth, 'evolving cards keep downloads in the footer');
       if (shell.catalogDownloads != null) {
         check(stat.textContent.trim() === getShellFeedMeta(shell).downloadsCompact, 'evolving cards show published downloads');
       }
@@ -114,9 +123,9 @@ async function checkCollectionSizes({ check, byId, checkWidth, checkStage }) {
   const sprite = card.querySelector('.card-static-img');
   const compact = size(sprite), count = columns();
   check(small.getAttribute('aria-pressed') === 'true' && compact === 68, 'original collection is the default');
-  checkFooters();
+  checkCardLayout();
   large.click();
-  checkFooters();
+  checkCardLayout();
   check(large.getAttribute('aria-pressed') === 'true' && small.getAttribute('aria-pressed') === 'false',
     'large preview button shows selection');
   check(columns() < count && size(sprite) > compact * 2, 'large view enlarges the artwork and reduces columns');
@@ -1266,8 +1275,12 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   check(!view('.dex-actor') && view('.pack-meta').inert, 'jumping to the front also stops playback');
   const install = detail.querySelector('[data-install]');
   check(install.textContent.trim() === 'Install shell', 'installation has an explicit action');
+  const resolution = detail.querySelector('[data-resolution]');
+  check(resolution?.value === '1440', 'default pack size is 1440p');
+  resolution.value = '720';
+  resolution.dispatchEvent(new Event('change', {bubbles:true}));
   install.click();
-  await settle(() => browser.querySelector('[role=status]').textContent.includes('ready in your collection'));
+  await settle(() => browser.querySelector('[role=status]').textContent.includes('Daybreak is ready · 720p GIF + WebP'));
   check(!detail.open && !cards()[0].querySelector('[data-install]') &&
     hub.currentShellId === original && hub.currentTab === 'tab-studio', 'installation preserves Atelier and active shell');
   browser.close();
@@ -1319,6 +1332,11 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(egg.right < baby.left && baby.right < next.left &&
       Math.abs(egg.top + egg.height / 2 - baby.top - baby.height / 2) < 2, 'egg and portraits share a row');
     const [level, xp, track] = [...lineage().querySelector('.growth-amount').children].map(el => el.getBoundingClientRect());
+    const cardName = details.querySelector('.pack-index h2');
+    const meterTitle = () => lineage().querySelector('.growth-card-title')?.textContent;
+    check(!cardName.getClientRects().length && details.querySelector('.pack-index > span').getClientRects().length &&
+      meterTitle() === cardName.textContent + ' Lvl 1' && details.querySelector('.pack-actions').getBoundingClientRect().bottom < level.top,
+      'evolution details pairs the name and level below the action picker and keeps the number in the corner');
     check(level.right < xp.left && level.bottom <= track.top + 1 && xp.bottom <= track.top + 1 &&
       Math.abs(level.left - track.left) < 2 && Math.abs(xp.right - track.right) < 2,
       'level and XP sit above opposite ends of the same bar');
@@ -1327,8 +1345,8 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     const action = details.querySelector('.pack-action-name').textContent;
     const summary = details.querySelector('summary');
     summary.click();
-    check(!lineage().querySelector('ol').getClientRects().length && details.querySelector('.pack-pages').offsetWidth,
-      'expanded metadata replaces the lineage');
+    check(!lineage().querySelector('ol').getClientRects().length && details.querySelector('.pack-pages').offsetWidth &&
+      cardName.getClientRects().length, 'expanded metadata replaces the lineage and restores the name in the header');
     const editionFacts = details.querySelector('.pack-facts:not([hidden])');
     check(editionFacts.querySelector('[aria-label="Story"]') && editionFacts.querySelector('[aria-label="Nature"]'),
       'an evolving shell opens on its own story and traits');
@@ -1351,6 +1369,9 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     await Promise.all(details.getAnimations().map(animation => animation.finished));
     const trackReady = lineage().querySelector('.growth-track.is-ready').getBoundingClientRect();
     const glow = evolve.getBoundingClientRect();
+    check(meterTitle() === cardName.textContent + ' Lvl 4' && trackReady.width > 0 &&
+      lineage().querySelector('.growth-card-title').getBoundingClientRect().right < trackReady.left,
+      'the full meter keeps the name before the level and leaves room for the track');
     check(evolve.getAttribute('aria-label') === 'Evolve ' + ShellGrowth.names.get(id) && evolve.querySelector('img.evolution-emblem') &&
       !lineage().textContent.match(/ready|evolve/i) && glow.height >= 40 && glow.bottom < summary.getBoundingClientRect().top,
       'only the accessible evolution icon is visible on the full meter');
@@ -1380,7 +1401,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
       'skipping preserves the open card and reveals exactly one new form');
     await settle(() => activeClip() && !activeClip().includes('baby--'));
     check(details.querySelector('.pack-action-name').textContent === action &&
-      lineage().dataset.rarity === 'Rare' && lineage().querySelector('strong').textContent === 'Lv 4' && !lineage().textContent.includes('Adolescent') &&
+      lineage().dataset.rarity === 'Rare' && meterTitle() === cardName.textContent + ' Lvl 4' && !lineage().textContent.includes('Adolescent') &&
       lineage().querySelectorAll('[data-age-state="future"]').length === 3,
       'a live evolution advances the visible form, rarity and lineage without changing actions');
     const snapshot = () => JSON.stringify([hub.shelldex.state, Growth.get(hub.companions.find(s => s.id === id))]);

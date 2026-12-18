@@ -124,19 +124,25 @@ const DECK_FACE = 'M10.1 3.5H17.9Q21.5 3.5 21.5 7.1V17.9Q21.5 21.5 17.9 21.5H10.
   'M9.5 15.5V11C9.5 5.3 18.5 5.3 18.5 11V15.5Q18 17 16.2 15.4Q14 18 11.8 15.4Q10 17 9.5 15.5Z' +
   'M11.7 10.7a.7.7 0 0 1 1.4 0v1.1a.7.7 0 0 1-1.4 0ZM14.9 10.7a.7.7 0 0 1 1.4 0v1.1a.7.7 0 0 1-1.4 0Z';
 
+// Shared 20px shell silhouette. The rail reveals the pilot on hover.
+const SHELL_STAMP = '<path d="M8.6 3.2Q5.7 4.2 5.4 6.3L4.6 11.8C4.1 15.7 7.6 19 12 19S19.9 15.7 19.4 11.8L18.6 6.3Q18.3 4.2 15.4 3.2Q17.8 6.9 14.5 7.7V8.4a2.5 2.5 0 0 1-5 0V7.7Q6.2 6.9 8.6 3.2Z"/>' +
+  '<path d="M4.2 6.7a1.8 1.8 0 0 0-.55 3.6ZM19.8 6.7a1.8 1.8 0 0 1 .55 3.6Z' +
+  'M2.1 10.5Q.8 13 .6 16a1.25 1.25 0 0 0 2.5.3L3.7 11.6Q2.6 11.3 2.1 10.5ZM21.9 10.5Q23.2 13 23.4 16a1.25 1.25 0 0 1-2.5.3L20.3 11.6Q21.4 11.3 21.9 10.5Z' +
+  'M6.8 18.6L7.4 20.7a1.2 1.2 0 0 0 2.3 0L10 20ZM17.2 18.6L16.6 20.7a1.2 1.2 0 0 1-2.3 0L14 20Z"/>';
+const PILOT_FACE = 'M8.8 5.6V1.8a3.2 3.2 0 0 1 6.4 0V5.6Q15.2 7 13.6 6Q12 8.5 10.4 6Q8.8 7 8.8 5.6Z' +
+  'M10 1.8a.7.7 0 0 1 1.4 0V3a.7.7 0 0 1-1.4 0ZM12.6 1.8a.7.7 0 0 1 1.4 0V3a.7.7 0 0 1-1.4 0Z';
+
+// The collection status stays still. Leave room above the collar for the pilot.
+const DEPLOYED_MARK_SVG = '<svg class="deployed-mark" width="16" height="16" viewBox="-0.5 -2.5 25 25" fill="currentColor" aria-hidden="true">' +
+  `${SHELL_STAMP}<path fill-rule="evenodd" d="${PILOT_FACE}"/></svg>`;
+
 const HUD_ICON_PATHS = {
   // Palm, sun and the floating rock, drawn for the 20px stage tray.
   island: '<circle cx="18.4" cy="5.2" r="2.3"/>' +
     '<path d="M9.2 6.1Q5.5 2.7 2 7.6Q5 6.6 7.5 7.5Q4.6 8.1 4.4 12Q6.3 9.7 8.6 9Q10 11.5 9.8 14H12Q12 10.7 10.3 8.1Q13.1 8.6 15.2 10.8Q15 7.5 11.9 6.5Q13.1 5 15.6 4.2Q12.1 2.8 10.4 5.1Q10.3 2 6.4 1.6Q8.8 3.7 9.2 6.1Z"/>' +
     '<path d="M1.5 15Q2.5 12.5 12 12.5T22.5 15Q21 16.7 12 16.7T1.5 15ZM3 17.2Q11.5 19.5 21 17.2L17 20.5L15.2 20L12 23L8.8 20L7 20.5Z"/>',
   shells: `<g transform="translate(.575 1) scale(.022)">${SHELL_PILOT}</g>`,
-  // Empty shell stamp with a wider collar and shoulder gaps for the 20px rail.
-  emptyShell: '<path d="M8.6 3.2Q5.7 4.2 5.4 6.3L4.6 11.8C4.1 15.7 7.6 19 12 19S19.9 15.7 19.4 11.8L18.6 6.3Q18.3 4.2 15.4 3.2Q17.8 6.9 14.5 7.7V8.4a2.5 2.5 0 0 1-5 0V7.7Q6.2 6.9 8.6 3.2Z"/>' +
-    '<path d="M4.2 6.7a1.8 1.8 0 0 0-.55 3.6ZM19.8 6.7a1.8 1.8 0 0 1 .55 3.6Z' +
-    'M2.1 10.5Q.8 13 .6 16a1.25 1.25 0 0 0 2.5.3L3.7 11.6Q2.6 11.3 2.1 10.5ZM21.9 10.5Q23.2 13 23.4 16a1.25 1.25 0 0 1-2.5.3L20.3 11.6Q21.4 11.3 21.9 10.5Z' +
-    'M6.8 18.6L7.4 20.7a1.2 1.2 0 0 0 2.3 0L10 20ZM17.2 18.6L16.6 20.7a1.2 1.2 0 0 1-2.3 0L14 20Z"/>' +
-    '<path class="shell-pilot" opacity="0" fill-rule="evenodd" d="M8.8 5.6V1.8a3.2 3.2 0 0 1 6.4 0V5.6Q15.2 7 13.6 6Q12 8.5 10.4 6Q8.8 7 8.8 5.6Z' +
-    'M10 1.8a.7.7 0 0 1 1.4 0V3a.7.7 0 0 1-1.4 0ZM12.6 1.8a.7.7 0 0 1 1.4 0V3a.7.7 0 0 1-1.4 0Z"/>',
+  emptyShell: `${SHELL_STAMP}<path class="shell-pilot" opacity="0" fill-rule="evenodd" d="${PILOT_FACE}"/>`,
   shelldex: `<g><path opacity=".45" transform="rotate(-9 12 18)" d="${DECK_BACK}"/></g>` +
     `<g><path fill-rule="evenodd" transform="rotate(5 14 14)" d="${DECK_FACE}"/></g>`,
   // --- Navigation & Workspace Chrome ---
@@ -283,6 +289,7 @@ if (typeof window !== 'undefined') {
     FILLED_TRAY_PATHS,
     COLLECTIBLE_SVGS,
     GHOSTSHELL_2_LOGO_SVG,
+    DEPLOYED_MARK_SVG,
     renderHudIcon,
     renderDeployLabel,
     renderFilledTrayIcon,
@@ -299,6 +306,7 @@ if (typeof module !== 'undefined') {
     FILLED_TRAY_PATHS,
     COLLECTIBLE_SVGS,
     GHOSTSHELL_2_LOGO_SVG,
+    DEPLOYED_MARK_SVG,
     renderHudIcon,
     renderDeployLabel,
     renderFilledTrayIcon,

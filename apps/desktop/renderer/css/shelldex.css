@@ -1491,7 +1491,6 @@
   #packGrid .pastel-shell-card:is(:hover, :focus-within) .pack-idle { display: block; }
   #packGrid .pastel-shell-card:is(:hover, :focus-within) :is(.pack-portrait, .pack-fallback):has(~ .pack-idle) { display: none; }
 }
-#packGrid .card-deployed-pill { padding: 2px; }
 #packGrid .card-shell-stat { flex-shrink: 0; }
 #packGrid .pack-terms {
   margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

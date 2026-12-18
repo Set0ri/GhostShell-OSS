@@ -14613,8 +14613,14 @@ runTest('System 80: GhostShell 2.0 Shell Card top-left name + top-right Deployed
   const editBtnIdx = cardSlice.indexOf('card-edit-btn');
 
   assert.ok(topBarIdx >= 0 && nameIdx > topBarIdx, 'Shell name must live inside .card-top-bar at the top of the card');
-  assert.ok(nameIdx < deployedIdx, 'Shell name (top-left) must precede Deployed pill (top-right)');
+  assert.ok(nameIdx < deployedIdx, 'Shell name (top-left) must precede Deployed icon (top-right)');
   assert.ok(deployedIdx < spriteIdx, 'Top bar (name + Deployed state) must appear above .card-sprite-stage');
+  const deployedStatus = cardSlice.slice(deployedIdx, cardSlice.indexOf('</span>', deployedIdx) + '</span>'.length);
+  assert.ok(deployedStatus.includes('class="deployed-mark"') && deployedStatus.includes('aria-label="Deployed"') &&
+    deployedStatus.includes('title="Deployed"') && !deployedStatus.includes('>Deployed<'),
+    'Deployed status has a tooltip and accessible name without visible text');
+  assert.ok(deployedStatus.includes('fill="currentColor"') && deployedStatus.includes('fill-rule="evenodd"') &&
+    !/<rect|fill="#|opacity="0"/.test(deployedStatus), 'The ghost and shell share one color with no background tile');
   assert.ok(spriteIdx < deployBtnIdx && deployBtnIdx < statIdx, 'Centered hover Deploy/Recall button must precede bottom footer stats');
   assert.ok(statIdx < editBtnIdx, 'Download stat (bottom-left) must precede Edit Character Card button (bottom-right)');
 

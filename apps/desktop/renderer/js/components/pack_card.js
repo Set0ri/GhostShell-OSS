@@ -403,7 +403,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
       </ol>`);
   }
   if (growth) {
-    identity.insertAdjacentHTML('beforeend', Growth.lineage(shell));
+    identity.insertAdjacentHTML('beforeend', Growth.lineage(shell, find('.pack-index h2').textContent));
     Growth.paintLineage(identity, shell, dex.app);
   }
   function updateForm() {
@@ -459,7 +459,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
 
 // Use the collection's print and tilt without changing the user's selection,
 // form, or deployed companion. Exactly one surface is interactive at a time.
-function createPackCard({app, dialog, shellId, action, localArt, portraitSource}) {
+function createPackCard({app, dialog, shellId, action, localArt, portraitSource, configure}) {
   const dex = app.shelldex;
   const icon = globalThis.HudIcons.renderHudIcon;
   const find = selector => dialog.querySelector(selector);
@@ -475,6 +475,7 @@ function createPackCard({app, dialog, shellId, action, localArt, portraitSource}
       <button class="dex-round" data-next aria-label="Next shell" title="Next shell (→)">${icon('chevronRight',19)}</button>
     </div>
     <footer class="pack-card-controls">
+      ${configure ? '<div class="pack-options"></div>' : ''}
       ${shellCardViews()}
       <div class="pack-install"></div>
     </footer>`;
@@ -523,12 +524,20 @@ function createPackCard({app, dialog, shellId, action, localArt, portraitSource}
     preparePortrait(dex, print, pack, false);
     dex._preparePrintScene(print, edition);
     dialog.dataset.art = print.dataset.art;
-    dialog.setAttribute('aria-label', `${pack.name}, ${index + 1} of ${matches.length}`);
+    dialog.setAttribute('aria-label', matches[index] === pack ? `${pack.name}, ${index + 1} of ${matches.length}` : pack.name);
     back.dataset.plate = edition?.rarity || 'Classic';
     back.setAttribute('aria-label', 'Show card front');
     back.textContent = '';
     find('[data-previous]').hidden = find('[data-next]').hidden = matches.length === 1;
     find('.pack-install').innerHTML = action(pack);
+    configure?.(find('.pack-options'), pack, next => {
+      // Other editions can be outside the current search. Keep arrows in the
+      // result set and never change a deployment when comparing designs.
+      const position = matches.indexOf(next);
+      if (position >= 0) index = position;
+      show(next, Number(dialog.dataset.side));
+      find('[data-variation]')?.focus({preventScroll:true});
+    });
   }
   function dispose() {
     player?.dispose();
