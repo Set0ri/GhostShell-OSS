@@ -387,12 +387,14 @@ class ReleaseTestRunner:
         self.record(res)
 
         # T1-TOPO-01: Staging Monorepo Topology
-        res = TestResult("T1-TOPO-01", "Dual-Stack Monorepo Topology & Directory Structure", 1)
+        res = TestResult("T1-TOPO-01", "Shared runtime and shipping client directories", 1)
         t0 = time.time()
         required_dirs = [
             self.target / "desktop_electron",
-            self.target / "app",
-            self.target / "v2",
+            self.target / "v2" / "apps" / "android" / "app",
+            self.target / "ios" / "GhostShell",
+            self.target / "v2" / "crates" / "ghostnshell-ffi",
+            self.target / "shared" / "behavior",
             self.target / "assets",
             self.target / "tools" / "uap",
             self.target / ".github" / "workflows",
