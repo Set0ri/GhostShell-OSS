@@ -33,7 +33,7 @@ jobs:
 
       - name: Run Strict Hygiene Verification
         run: |
-          python -m unittest discover -s tests -p test_release_limits.py
+          python -B -m unittest discover -s tests -p 'test_release_*.py'
           python scripts/oss/verify_hygiene.py --strict
           python scripts/oss/check_shelldex.py
 

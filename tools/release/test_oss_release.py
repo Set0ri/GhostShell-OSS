@@ -29,6 +29,11 @@ import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.release.git_identity import audit, redact
+
+
 # Terminal color formatting
 USE_COLOR = sys.stdout.isatty() and os.name != "nt" or "WT_SESSION" in os.environ or "COLORTERM" in os.environ
 
@@ -165,10 +170,10 @@ class TestResult:
 
     def fail(self, msg: str):
         self.passed = False
-        self.errors.append(msg)
+        self.errors.append(redact(msg))
 
     def warn(self, msg: str):
-        self.warnings.append(msg)
+        self.warnings.append(redact(msg))
 
     def skip(self, reason: str):
         self.skipped = True
@@ -309,7 +314,7 @@ class ReleaseTestRunner:
                     for reg, desc in compiled_pii:
                         m = reg.search(line)
                         if m:
-                            self.pii_matches.append({"file": rel_str, "line": idx, "desc": desc, "matched": m.group(0)})
+                            self.pii_matches.append({"file": redact(rel_str), "line": idx, "desc": desc, "matched": "[redacted]"})
                     for reg, desc in compiled_path:
                         m = reg.search(line)
                         if m:
@@ -364,28 +369,11 @@ class ReleaseTestRunner:
         if not git_dir.exists():
             res.fail(f"Missing .git directory in staged repository at {self.target}")
         else:
-            try:
-                proc = subprocess.run(
-                    ["git", "log", "--format=%H|%an <%ae>|%cn <%ce>"],
-                    cwd=str(self.target),
-                    capture_output=True,
-                    text=True,
-                    check=False
-                )
-                if proc.returncode == 0:
-                    lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
-                    if not lines:
-                        res.fail("git log returned 0 commits")
-                    for ln in lines:
-                        parts = ln.split("|")
-                        if len(parts) == 3:
-                            sha, author_line, committer_line = parts
-                            if "Set0ri" not in author_line or "Set0ri" not in committer_line:
-                                res.fail(f"Commit {sha[:10]} actor '{author_line}' / '{committer_line}' is not 'Set0ri'")
-                else:
-                    res.warn(f"git log returned code {proc.returncode}: {proc.stderr.strip() or 'no commits yet'}")
-            except Exception as e:
-                res.warn(f"Could not execute git command: {e}")
+            issues, known = audit(self.target, {"Set0ri"})
+            for oid in known:
+                self.log(f"Historical identity retained in {oid[:12]} (address withheld)")
+            for _, description in issues:
+                res.fail(description)
         res.elapsed = time.time() - t0
         self.record(res)
 
@@ -396,7 +384,7 @@ class ReleaseTestRunner:
             self.target / "desktop_electron",
             self.target / "apps" / "desktop",
             self.target / "apps" / "android" / "runtime",
-            self.target / "apps" / "android" / "runtime",
+            self.target / "apps" / "android" / "src",
             self.target / "apps" / "ios",
             self.target / "engine" / "crates",
             self.target / "engine" / "bridges",
