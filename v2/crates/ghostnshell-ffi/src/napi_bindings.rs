@@ -422,3 +422,27 @@ impl NodeGhostEngine {
         serde_json::to_string(&eff).map_err(|e| napi::Error::from_reason(e.to_string()))
     }
 }
+
+#[cfg(feature = "node_bindings")]
+#[napi]
+pub struct CompanionSession {
+    session: crate::session::Session,
+}
+
+#[cfg(feature = "node_bindings")]
+#[napi]
+impl CompanionSession {
+    #[napi(constructor)]
+    pub fn new() -> Self {
+        Self {
+            session: crate::session::Session::new(1, 1),
+        }
+    }
+
+    #[napi]
+    pub fn call(&mut self, request: String) -> Result<String> {
+        self.session
+            .call(&request)
+            .ok_or_else(|| Error::from_reason("Missing runtime reply"))
+    }
+}

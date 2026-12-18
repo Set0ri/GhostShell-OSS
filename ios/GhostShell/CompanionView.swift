@@ -26,7 +26,7 @@ struct CompanionView: View {
     @StateObject private var stage = Stage()
     @State private var ledges: [String: CGRect] = [:]
     @Environment(\.scenePhase) private var phase
-    @AppStorage("nightMode") private var dark = false
+    @RuntimeSetting("nightMode") private var dark = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         ZStack {
@@ -119,7 +119,7 @@ struct NavigationDock: View {
 struct ShellCollection: View {
     @EnvironmentObject private var stage: Stage
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @AppStorage("singleCard") private var single = false
+    @RuntimeSetting("singleCard") private var single = false
     @State private var searching = false
     @State private var search = ""
     private var results: [StyleSlot] { stage.slots(search: search) }
@@ -352,8 +352,8 @@ struct SwarmBanner: View {
 struct DeployButton: View {
     @EnvironmentObject private var stage: Stage
     @Environment(\.scenePhase) private var phase
-    @AppStorage("floatOnDeploy") private var floatOnDeploy = true
-    @AppStorage("live") private var live = true
+    @RuntimeSetting("floatOnDeploy") private var floatOnDeploy = true
+    @RuntimeSetting("live") private var live = true
     @State private var showWidgetHelp = false
     var onCard = false
 

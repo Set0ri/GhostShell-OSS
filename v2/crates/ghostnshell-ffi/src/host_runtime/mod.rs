@@ -521,7 +521,10 @@ impl HostRuntime {
 
 // Parse once. Pure decisions never acquire the simulation lock or initialize a
 // world, so an overlay can ask for a plan while the host is waiting on I/O.
-fn route(request: Value, stateful: impl FnOnce(Value, &str, &Value) -> String) -> Option<String> {
+pub(crate) fn route(
+    request: Value,
+    stateful: impl FnOnce(Value, &str, &Value) -> String,
+) -> Option<String> {
     let Some(obj) = request.as_object() else {
         return Some(
             rpc_typed_err(Value::Null, RpcErrorCode::InvalidRequest, "Invalid Request").to_string(),
@@ -545,13 +548,21 @@ fn route(request: Value, stateful: impl FnOnce(Value, &str, &Value) -> String) -
     let params = obj.get("params").unwrap_or(&empty);
     let response = match method {
         "runtime.info" => body::info(id),
+        "runtime.provider.live" => {
+            rpc_ok(id, json!(ghostnshell_ai::companion::live_provider(params)))
+        }
+        "runtime.provider.prepare" => rpc_ok(id, ghostnshell_ai::companion::prepare(params)),
+        "runtime.provider.decode" => rpc_ok(
+            id,
+            ghostnshell_ai::companion::decode(params).unwrap_or(Value::Null),
+        ),
         "runtime.plan" => body::decide(id, params),
         _ => return Some(stateful(id, method, params)),
     };
     Some(response.to_string())
 }
 
-fn parse(raw: &str) -> Result<Value, String> {
+pub(crate) fn parse(raw: &str) -> Result<Value, String> {
     serde_json::from_str(raw).map_err(|_| {
         rpc_typed_err(Value::Null, RpcErrorCode::ParseError, "Parse error").to_string()
     })
@@ -610,7 +621,12 @@ pub(crate) fn dispatch_serial<'a>(
 
 // The check, step and receipt belong to one session lock for stdio, JNI and C.
 // Keep exact serialized bytes including hooks. Re-parsing a float can round it differently.
-fn session_reply(id: Value, method: &str, params: &Value, rt: &mut HostRuntime) -> String {
+pub(crate) fn session_reply(
+    id: Value,
+    method: &str,
+    params: &Value,
+    rt: &mut HostRuntime,
+) -> String {
     if method == "bridge.recover_stage_tick" {
         return match &rt.last_step {
             Some((n, raw)) if params["stage_receipt"].as_u64() == Some(*n) && !raw.is_empty() => {

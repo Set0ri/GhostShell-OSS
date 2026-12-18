@@ -164,13 +164,12 @@ final class Stage: ObservableObject {
     private var deploymentTarget: DeploymentTarget = .inApp
     @Published var page: Page = .shells
     @Published private var styleChoices: [String: String] = [:]
-    @Published var selected = Shell.find(UserDefaults.standard.string(forKey: "shell") ?? "ghostshell") {
+    @Published var selected = Shell.find(RuntimeProfile.shared.values["shell"] as? String ?? "ghostshell") {
         didSet {
             if let family = shellStyles[selected.id]?.name {
                 styleChoices[family] = selected.id
             }
-            UserDefaults.standard.set(selected.id, forKey: "shell")
-            UserDefaults.standard.set(selected.name, forKey: "shellName")
+            RuntimeProfile.shared.set(["shell": selected.id, "shellName": selected.name])
         }
     }
     @Published var swarm = false
@@ -303,7 +302,7 @@ final class Stage: ObservableObject {
                 liveStatus = "Deployed in GhostShell only"
                 return
             }
-            guard UserDefaults.standard.object(forKey: "live") == nil || UserDefaults.standard.bool(forKey: "live") else { return }
+            guard RuntimeProfile.shared.values["live"] as? Bool != false else { return }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
                 liveStatus = "Live Activities are off. Your shell is here in the app."
                 return

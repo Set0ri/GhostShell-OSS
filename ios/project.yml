@@ -109,6 +109,7 @@ targets:
       - target: GhostShell
     settings:
       base:
+        SWIFT_OBJC_BRIDGING_HEADER: GhostShellRuntime.h
         PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.runtime-tests
         GENERATE_INFOPLIST_FILE: YES
   Tour:

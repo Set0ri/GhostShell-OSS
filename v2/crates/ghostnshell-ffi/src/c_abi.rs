@@ -701,3 +701,24 @@ pub unsafe extern "C" fn ghostnshell_lab_inbound_mcp_execute(
     }
     0
 }
+
+use ghostnshell_core::motion::{Path as TravelPath, Point as StagePoint};
+
+#[no_mangle]
+pub extern "C" fn ghostshell_travel(
+    start: StagePoint,
+    width: f64,
+    height: f64,
+    side: f64,
+    ledge: StagePoint,
+    kind: u32,
+    began: f64,
+    turn: bool,
+) -> TravelPath {
+    TravelPath::stage(start, [width, height, side], ledge, kind, began, turn)
+}
+
+#[no_mangle]
+pub extern "C" fn ghostshell_position(path: TravelPath, now: f64) -> StagePoint {
+    path.sample(now)
+}

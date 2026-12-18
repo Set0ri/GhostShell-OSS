@@ -8,28 +8,16 @@ struct StageLedges: PreferenceKey {
     }
 }
 
-private struct Travel {
-    let start, end: CGPoint
-    let began, seconds: Double
-    let height: CGFloat
-    func point(_ now: Double) -> CGPoint {
-        let t = CGFloat(min(1, max(0, (now - began) / seconds)))
-        return CGPoint(x: start.x + (end.x - start.x) * t,
-                       y: start.y + (end.y - start.y) * t - height * 4 * t * (1 - t))
-    }
-}
-
 struct FloatingStage: View {
     @Binding var ledges: [String: CGRect]
     @Environment(\.scenePhase) private var phase
-    @AppStorage("physical_behavior") private var movement = "character"
-    @AppStorage("window_exploration") private var exploration = "balanced"
-    @AppStorage("social_encounters") private var encounters = "natural"
-    @State private var session: PhysicalBehavior?
-    @State private var memories: [String: PhysicalBehavior.Memory] = [:]
+    @RuntimeSetting("physical_behavior") private var movement = "character"
+    @RuntimeSetting("window_exploration") private var exploration = "balanced"
+    @RuntimeSetting("social_encounters") private var encounters = "natural"
+    @State private var memories: [String: GhostRuntime.Memory] = [:]
     @State private var clips: [String: Set<String>] = [:]
     @State private var automatic: [String: String] = [:]
-    @State private var paths: [String: Travel] = [:]
+    @State private var paths: [String: GSTravel] = [:]
     @State private var anchors: [String: String] = [:]
     @State private var facesLeft: [String: Bool] = [:]
     @State private var nextSocial = 0.0
@@ -162,10 +150,8 @@ struct FloatingStage: View {
 
     private func update(_ size: CGSize) {
         guard size.width >= 1, size.height >= 1 else { return }
-        if session == nil, UserDefaults.standard.object(forKey: "physical_engine") as? Bool != false {
-            session = PhysicalBehavior(width: UInt32(size.width), height: UInt32(size.height))
-        }
-        guard let policy = session else { return }
+        guard RuntimeProfile.shared.values["physical_engine"] as? Bool != false,
+              let policy = GhostRuntime.shared else { return }
         guard !reduced, movement != "still", stage.openTray == nil, stage.sceneShell == nil,
               stage.page != .chat, stage.page != .settings else {
             if !memories.isEmpty { resetMotion() }
@@ -180,14 +166,14 @@ struct FloatingStage: View {
                 continue
             }
             if let travel = paths[id] {
-                let pos = travel.point(now)
+                let pos = ghostshell_position(travel, now)
                 locations[id] = CGPoint(x: pos.x / size.width, y: pos.y / size.height)
                 if now < travel.began + travel.seconds { continue }
                 paths[id] = nil
                 automatic[id] = nil
             }
             guard var memory = memories[id] else {
-                var initial = PhysicalBehavior.Memory()
+                var initial = GhostRuntime.Memory()
                 initial.next = now + Double.random(in: 3...7)
                 memories[id] = initial
                 if clips[id] == nil {
@@ -208,8 +194,8 @@ struct FloatingStage: View {
                 if anchors[id] != nil {
                     // Return from the card with an authored jump before roaming again.
                     anchors[id] = nil
-                    let floor = CGPoint(x: point.x, y: size.height - 85 - side / 2)
-                    paths[id] = Travel(start: point, end: floor, began: now, seconds: 0.9, height: side * 0.4)
+                    paths[id] = ghostshell_travel(GSPoint(x: point.x, y: point.y), size.width,
+                        size.height, side, GSPoint(x: 0, y: -1), 3, now, false)
                     automatic[id] = "jump"
                     memory.next = now + 1.4
                     memories[id] = memory
@@ -248,14 +234,13 @@ struct FloatingStage: View {
             memory.next = now + duration
             automatic[id] = action
             if action == "walk" || action == "run" || action == "jump" {
-                let jumping = action == "jump"
-                let left = point.x > size.width * 0.65 || (point.x > size.width * 0.35 && Bool.random())
-                var end = CGPoint(x: min(size.width - side / 2, max(side / 2, point.x + (left ? -1 : 1) * side * 1.2)), y: point.y)
-                if let key = anchors[id], let edge = ledges[key] { end = CGPoint(x: edge.midX, y: edge.minY - side * 0.34) }
-                let seconds = jumping ? 0.9 : (action == "run" ? 1.2 : 2.7)
-                facesLeft[id] = end.x < point.x
-                paths[id] = Travel(start: point, end: end, began: now, seconds: seconds, height: jumping ? side * 0.65 : 0)
-                memory.next = now + seconds
+                let edge = anchors[id].flatMap { ledges[$0] }
+                let target = GSPoint(x: edge?.midX ?? 0, y: edge?.minY ?? -1)
+                let path = ghostshell_travel(GSPoint(x: point.x, y: point.y), size.width, size.height,
+                    side, target, action == "jump" ? 2 : action == "run" ? 1 : 0, now, Bool.random())
+                facesLeft[id] = path.toX < point.x
+                paths[id] = path
+                memory.next = now + path.seconds
             }
             memories[id] = memory
         }

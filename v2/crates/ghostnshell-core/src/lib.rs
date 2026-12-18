@@ -1,6 +1,7 @@
 pub mod archetypes;
 pub mod governor;
 pub mod kinematics;
+pub mod motion;
 pub mod performance;
 pub mod snapshot;
 pub mod state;

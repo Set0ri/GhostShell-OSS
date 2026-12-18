@@ -720,11 +720,11 @@ impl KinematicIntegrator {
 
             LocomotionState::Jump | LocomotionState::Fall => {
                 // Semi-implicit Euler integration: v(t+dt) = v(t) + a*dt; x(t+dt) = x(t) + v(t+dt)*dt
-                snapshot.vy += eff_gravity * safe_dt;
+                snapshot.vy = crate::motion::advance(snapshot.vy, eff_gravity, safe_dt);
                 snapshot.vx -= snapshot.vx * self.air_resistance * safe_dt;
 
-                snapshot.x += snapshot.vx * safe_dt;
-                snapshot.y += snapshot.vy * safe_dt;
+                snapshot.x = crate::motion::advance(snapshot.x, snapshot.vx, safe_dt);
+                snapshot.y = crate::motion::advance(snapshot.y, snapshot.vy, safe_dt);
                 snapshot.set_grounded(false);
                 snapshot.set_climbing(false);
 

@@ -104,7 +104,17 @@ impl Route {
                 };
                 let ceiling = p.clearance.clamp(18.0, 300.0);
                 let rise = rise.min((sy.min(y) - ceiling).max(0.0));
-                let h = sy + (y - sy) * t - 4.0 * rise * t * (1.0 - t);
+                let pos = ghostnshell_core::motion::Path {
+                    x: sx.into(),
+                    y: sy.into(),
+                    to_x: x.into(),
+                    to_y: y.into(),
+                    height: rise.into(),
+                    began: 0.0,
+                    seconds: 1.0,
+                }
+                .sample(t.into());
+                let h = pos.y as f32;
                 let (state, key) = if h > c.y {
                     (State::Fall, "Fall")
                 } else {
@@ -115,7 +125,7 @@ impl Route {
                 } else {
                     Phase::Sit
                 };
-                (sx + (x - sx) * t, h, state, key, next)
+                (pos.x as f32, h, state, key, next)
             }
             Phase::Climb => {
                 c.set_facing_left(if p.ceiling {
