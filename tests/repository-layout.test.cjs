@@ -49,10 +49,27 @@ test('all bundled shells have a mobile print and a playable idle', () => {
   const prints = require('../shared/android/prints/index.json');
   const community = require('../shared/android/prints/community.json');
   const installed = require('../apps/desktop/agent.cjs').library();
-  // A local folder can have a different ID in the public catalog (aria is toko_shimeji).
-  assert.deepEqual(Object.keys(prints).sort(), catalog.included.map(row => row.slug).sort());
-  assert.deepEqual(Object.keys(community).sort(), catalog.shells.map(row => row.slug).sort());
+  // An offline starter with a downloadable HD edition has one card in index.
+  const {editionForPack} = require('../apps/desktop/renderer/js/shell_roster');
+  const upgrades = catalog.shells.filter(row => editionForPack(row.slug)?.bundled);
+  const bundled = [...catalog.included, ...upgrades].map(row => row.slug);
+  assert.deepEqual(Object.keys(prints).sort(), bundled.sort());
+  assert.deepEqual(Object.keys(community).sort(), catalog.shells.map(row => row.slug)
+    .filter(slug => !bundled.includes(slug)).sort());
   for (const {slug} of catalog.included) assert.ok(installed.get(slug)?.clips.includes('idle'), slug);
+  assert.deepEqual(upgrades.map(row => row.slug).sort(), ['kaajal', 'mother']);
+  for (const {slug, actions} of upgrades) {
+    const base = path.resolve(__dirname, '../assets/characters', slug);
+    const manifest = JSON.parse(fs.readFileSync(path.join(base, 'manifest.json'), 'utf8'));
+    assert.deepEqual(Object.keys(manifest.sprites).sort(), [...actions].sort());
+    assert.equal(manifest.sprites.idle, 'idle.gif');
+    // Clean checkouts have a preview. Prepared builds must have the entire pack.
+    const preview = path.resolve(__dirname, '../assets/store_previews', slug, 'idle.gif');
+    assert.match(fs.readFileSync(preview).toString('ascii', 0, 6), /^GIF8[79]a$/);
+    if (fs.readdirSync(base).some(name => name.endsWith('.gif'))) {
+      assert.deepEqual(installed.get(slug)?.clips, [...actions].sort(), slug);
+    }
+  }
 });
 
 test('only matching release bytes can supply an offline download count', () => {
