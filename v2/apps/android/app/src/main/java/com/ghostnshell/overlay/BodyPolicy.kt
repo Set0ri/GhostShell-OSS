@@ -1,18 +1,21 @@
 package com.ghostnshell.overlay
 
-import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
-import kotlin.math.pow
+import com.ghostnshell.CompanionSnapshot
+import com.ghostnshell.NativeEngine
+import com.ghostnshell.engine.numInt
+import com.ghostnshell.engine.arr
+import com.ghostnshell.engine.numDouble
+import com.ghostnshell.engine.obj
+import com.ghostnshell.engine.str
 import kotlin.random.Random
 
-/** Policy decisions run only at beat boundaries. The native integrator owns all motion. */
-internal class BodyPolicy(private val spec: JSONObject, private val random: Random = Random.Default) {
-    data class Choice(val family: String, val sequence: List<String>, val duration: Double, val cooldown: Long)
+/** JNI uses the very same HostRuntime as physics. Time on the wire is monotonic seconds. */
+internal class BodyPolicy(private val engine: Long) {
+    data class Choice(val family: String, val sequence: List<String>, val duration: Double,
+                      val memory: Map<String, Any?>)
     class Actor(val shell: String) {
-        val ready = mutableMapOf<String, Long>()
+        var memory: Map<String, Any?> = emptyMap()
         var pending = emptyList<String>()
-        var recent = emptyList<List<String>>()
         var next = 0L
     }
 
@@ -21,39 +24,29 @@ internal class BodyPolicy(private val spec: JSONObject, private val random: Rand
     fun actor(id: Int, shell: String) = actors[id]?.takeIf { it.shell == shell }
         ?: Actor(shell).also { actors[id] = it }
 
-    private fun JSONArray.rows() = (0 until length()).map { getJSONArray(it) }
-    fun choose(a: Actor, clips: Set<String>, profile: String, now: Long, surfaces: Boolean,
-               peers: Boolean, bias: String? = null, draw: Double? = null): Choice? {
-        val weights = spec.getJSONObject("profiles").optJSONArray(profile)
-            ?: spec.getJSONObject("profiles").getJSONArray("balanced")
-        val families = spec.getJSONArray("families")
-        val pool = mutableListOf<Pair<Double, Choice>>()
-        var sum = 0.0
-        for (i in 0 until families.length()) {
-            val f = families.getJSONObject(i)
-            val id = f.getString("id")
-            if (id == "curious" || (id == "perch" && !surfaces) || (id == "social" && !peers) ||
-                now < (a.ready[id] ?: 0L) || weights.getDouble(i) == 0.0) continue
-            val options = f.getJSONArray("variants").rows().map { row ->
-                (0 until row.length()).map { row.getString(it) }
-            }.filter { seq -> clips.containsAll(seq) }
-            if (options.isEmpty()) continue
-            val seq = (options - a.recent.toSet()).ifEmpty { options }.random(random)
-            val bounds = f.getJSONArray("seconds")
-            val duration = random.nextDouble(bounds.getDouble(0), bounds.getDouble(1))
-            val score = f.getDouble("weight") * weights.getDouble(i) * (if (id == bias) 1.7 else 1.0)
-            sum += score.pow(1.0 / spec.getDouble("temperature"))
-            pool += sum to Choice(id, seq, duration, f.getLong("cooldown") * 1000)
-        }
-        if (sum == 0.0) return null
-        val roll = (draw ?: random.nextDouble()) * sum
-        return pool.first { it.first > roll }.second
+    data class Greeting(val index: Int, val gesture: String, val cooldown: Double)
+
+    fun greeting(anchor: CompanionSnapshot, half: Float, peers: List<Map<String, Any>>, frequent: Boolean): Greeting? {
+        val actors = listOf(mapOf("x" to anchor.x, "y" to anchor.y)) + peers
+        val result = NativeEngine.executeRpcMap(engine, "runtime.group", mapOf(
+            "kind" to "greet", "actors" to actors, "reach" to half * 6, "tolerance" to half, "frequent" to frequent,
+        ))
+        val index = result.numInt("index")
+        if (index !in 1..peers.size) return null
+        return Greeting(index, result.str("gesture"), result.numDouble("cooldown"))
     }
 
-    companion object {
-        fun load(context: Context) = runCatching {
-            val source = context.assets.open("behavior/policy.json").bufferedReader().use { it.readText() }
-            BodyPolicy(JSONObject(source).also { require(it.getInt("version") == 1) })
-        }.getOrNull()
+    fun choose(a: Actor, clips: Set<String>, profile: String, now: Long, surfaces: Boolean,
+               peers: Boolean, bias: String? = null, draw: Double = Random.nextDouble()): Choice? {
+        val result = NativeEngine.executeRpcMap(engine, "runtime.plan", mapOf(
+            "version" to 1, "profile" to profile, "now" to now / 1000.0, "clips" to clips,
+            "surfaces" to surfaces, "peers" to peers, "memory" to a.memory,
+            "hint" to bias, "perchBias" to if (bias == "perch") 1.7 else 1.0,
+            "draws" to listOf(draw, Random.nextDouble(), Random.nextDouble(), Random.nextDouble()),
+        ))
+        val memory = result.obj("memory") ?: return null
+        val steps = result.arr("sequence")?.map { it as? String ?: return null } ?: return null
+        if (steps.isEmpty() || !clips.containsAll(steps)) return null
+        return Choice(result.str("family"), steps, result.numDouble("duration"), memory)
     }
 }

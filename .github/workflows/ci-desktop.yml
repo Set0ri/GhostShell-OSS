@@ -1,33 +1,35 @@
-name: CI Desktop (1.0 & 2.0)
+name: CI Desktop
 
 on:
   push:
     branches: [main, master, "release/**"]
     paths:
+      - "shared/behavior/**"
       - "desktop_electron/**"
       - "shared/shelldex.cjs"
       - "packs/registry.json"
       - "v2/apps/desktop/**"
       - "v2/apps/shell_ui_rig/**"
+      - "scripts/build-runtime.cjs"
       - "v2/crates/**"
       - "v2/plugins/**"
       - "assets/**"
-      - "app/src/main/java/**"
       - "scripts/oss/cargo_reproducible.py"
       - "dataflow.md"
       - ".github/workflows/ci-desktop.yml"
   pull_request:
     branches: [main, master]
     paths:
+      - "shared/behavior/**"
       - "desktop_electron/**"
       - "shared/shelldex.cjs"
       - "packs/registry.json"
       - "v2/apps/desktop/**"
       - "v2/apps/shell_ui_rig/**"
+      - "scripts/build-runtime.cjs"
       - "v2/crates/**"
       - "v2/plugins/**"
       - "assets/**"
-      - "app/src/main/java/**"
       - "scripts/oss/cargo_reproducible.py"
       - "dataflow.md"
       - ".github/workflows/ci-desktop.yml"
@@ -41,7 +43,7 @@ concurrency:
 
 jobs:
   desktop-test:
-    name: Desktop 1.0 Parity & 2.0 Smoke
+    name: Desktop parity and compatibility harness
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -57,13 +59,9 @@ jobs:
             v2/apps/desktop/package-lock.json
             v2/apps/shell_ui_rig/package-lock.json
 
-      - name: Install Dependencies (Desktop 1.0)
+      - name: Install desktop dependencies
         working-directory: desktop_electron
         run: npm ci --no-audit
-
-      - name: Run Desktop 1.0 Automated Parity & Contract Suites
-        working-directory: desktop_electron
-        run: npm test
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -72,15 +70,21 @@ jobs:
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
 
       - name: Build Rust Host Bridge
         run: python scripts/oss/cargo_reproducible.py --manifest-path v2/Cargo.toml --build-release-bin host_bridge --verify-binaries v2/target/release
 
-      - name: Install Dependencies (Desktop 2.0)
+      - name: Test desktop behavior and the native bridge
+        working-directory: desktop_electron
+        run: npm test
+
+      - name: Install compatibility harness dependencies
         working-directory: v2/apps/desktop
         run: npm ci --no-audit
 
-      - name: Run Desktop 2.0 RPC Contract & Smoke Tests
+      - name: Check native RPC compatibility
         working-directory: v2/apps/desktop
         run: npm test
 

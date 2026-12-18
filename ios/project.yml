@@ -38,6 +38,9 @@ targets:
         buildPhase: resources
     settings:
       base:
+        SWIFT_OBJC_BRIDGING_HEADER: GhostShellRuntime.h
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(DERIVED_FILE_DIR)"
+        OTHER_LDFLAGS: "$(inherited) -lghostnshell_ffi -framework Security -liconv"
         PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.companion
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -53,6 +56,12 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.ghostshell.oss.companion
             CFBundleURLSchemes: [ghostshell]
+    preBuildScripts:
+      - name: Build shared Rust runtime
+        script: bash "$SRCROOT/build-runtime.sh"
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/libghostnshell_ffi.a"
     postBuildScripts:
       - name: Prepare Picture in Picture scenes
         script: |
@@ -95,6 +104,17 @@ targets:
               sips -Z 144 "$sleepImage" --out "$out/resting/$name.png" >/dev/null
             fi
           done
+  RuntimeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tools/TestPhysicalBehavior.swift]
+    dependencies:
+      - target: GhostShell
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: GhostShellRuntime.h
+        PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.runtime-tests
+        GENERATE_INFOPLIST_FILE: YES
   Tour:
     type: bundle.ui-testing
     platform: iOS
@@ -112,4 +132,4 @@ schemes:
       targets:
         GhostShell: all
     test:
-      targets: [Tour]
+      targets: [RuntimeTests, Tour]

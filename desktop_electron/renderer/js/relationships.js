@@ -1,8 +1,9 @@
 'use strict';
 
 const StoryNeighbors = typeof Encounters !== 'undefined' ? Encounters : require('./encounters.js').Encounters;
-const pairStory = ['glances','hands','kiss','embrace'];
-const trioStory = ['invitation','together'];
+const StoryMotion = typeof GhostMotion !== 'undefined' ? GhostMotion : require('../../target/kinematics.js');
+const storyPlan = (progress, complete) => StoryMotion.group({kind:'story', ...progress, complete});
+const {pair:pairStory,trio:trioStory} = StoryMotion.group({kind:'paths'});
 const storyNames = {
   glances:'First glance', hands:'Take hands', kiss:'First kiss', embrace:'Fall in love',
   waist:'Hold me close', recline:'Reclining kiss', surprise:'Surprise from Zero Two',
@@ -135,34 +136,25 @@ class ShellStories {
     if (settings.shared_story_enabled !== undefined) this.enabled = !!settings.shared_story_enabled;
     const saved = settings.shell_story;
     if (saved && !this.session) {
-      for (const [kind,path] of [['pair',pairStory],['trio',trioStory]]) {
-        if (Number.isInteger(saved[kind])) this.progress[kind] = Math.min(path.length,Math.max(0,saved[kind]));
-      }
+      const {pair,trio} = storyPlan({
+        pair:Number.isInteger(saved.pair) ? saved.pair : this.progress.pair,
+        trio:Number.isInteger(saved.trio) ? saved.trio : this.progress.trio
+      });
+      this.progress = {pair,trio};
     }
     if ((!this.enabled || settings.proximity_interactions_enabled === false) && this.session?.automatic) this.finish(false);
   }
 
   cast(origin, requested = 'zl', automatic = false) {
-    const roles = {};
-    for (const member of this.manager.companions.values()) {
-      const role = roleFor(member);
-      if (!role || !requested.includes(role)) continue;
-      if (role===roleFor(origin) && member!==origin) continue;
-      // A busy duplicate of a character must not block an available partner.
-      if (automatic && (!StoryNeighbors.free(member) || member.physics.isPinned ||
-          this.manager.encounters?.cooling(member))) continue;
-      const base=origin?.physics;
-      const rank=c=>{
-        const p=c.physics;
-        if (!base) return 0;
-        if (!StoryNeighbors.sameFloor(base,p)) return Infinity;
-        return Math.abs(StoryNeighbors.center(base)-StoryNeighbors.center(p))+
-          (StoryNeighbors.free(c,true) && !p.isPinned ? 0 : 1e6);
-      };
-      if (!roles[role] || rank(member)<rank(roles[role])) roles[role]=member;
-    }
-    const actors = Array.from(requested,role => roles[role]);
-    return actors.every(Boolean) ? actors : [];
+    const members = Array.from(this.manager.companions.values()).filter(c => c.physics);
+    const actors = members.map(c => ({
+      role:roleFor(c), origin:c === origin, x:StoryNeighbors.center(c.physics),
+      busy:!StoryNeighbors.free(c,true) || c.physics.isPinned,
+      unavailable:!StoryNeighbors.free(c) || c.physics.isPinned || !!this.manager.encounters?.cooling(c),
+      sameFloor:!origin || StoryNeighbors.sameFloor(origin.physics,c.physics)
+    }));
+    const indices = StoryMotion.group({kind:'cast', actors, requested, auto:automatic});
+    return (indices || []).map(i => members[i]);
   }
 
   menu(c) {
@@ -173,8 +165,7 @@ class ShellStories {
     const list = [];
     if (role!=='y' && this.cast(c).length) list.push(...pairScenes);
     if (this.cast(c,'zly').length) list.push(...groupScenes);
-    const {pair,trio} = this.progress;
-    const next = pairStory[pair] || trioStory[trio];
+    const {next} = storyPlan(this.progress);
     const entries=list.filter(id=>this.clips[id]).map(id => ({
       id:'story_'+id, label:(id===next ? 'Next · ' : '')+storyNames[id],
       category:groupScenes.includes(id) ? 'ALL THREE' : 'WITH '+players[role==='z'?'l':'z'].toUpperCase(),
@@ -198,7 +189,7 @@ class ShellStories {
     const m = this.manager;
     if (!this.enabled || m.isZenMode || this.session || !m.proximityInteractionsEnabled ||
         performance.now()<this.nextAt || m.overlayApp?.doNotDisturb || m.overlayApp?.isTalkBarVisible) return false;
-    const id = pairStory[this.progress.pair] || trioStory[this.progress.trio];
+    const id = storyPlan(this.progress).next;
     if (!id) return false;
     const zero = this.cast(null, 'z', true)[0];
     return !!zero && this.play(zero,id,true);
@@ -215,7 +206,7 @@ class ShellStories {
     if (this.session || (!duet && !Object.hasOwn(storyNames,id)) || !this.clips[id]) return false;
     if (automatic && (!this.enabled || !m.proximityInteractionsEnabled || m.isZenMode ||
         m.overlayApp?.doNotDisturb || m.overlayApp?.isTalkBarVisible || performance.now()<this.nextAt ||
-        id!==(pairStory[this.progress.pair] || trioStory[this.progress.trio]))) return false;
+        id!==(storyPlan(this.progress).next))) return false;
     const roles = duet?.roles || (groupScenes.includes(id) ? 'zly' : 'zl');
     const actors = this.cast(origin,roles,automatic);
     if (!actors.includes(origin)) return false;
@@ -333,7 +324,8 @@ class ShellStories {
     for (const {el,visibility} of s.lights) el.style.visibility=visibility;
     this.manager.overlayApp?.restorePassThroughAfterMenuClose?.();
     const now=performance.now();
-    this.nextAt=now+(completed?24000:10000);
+    const result = storyPlan(this.progress, completed ? s.id : null);
+    this.nextAt = now + result.wait;
     s.actors.forEach((c,i)=>{
       delete c._scene;
       if(c.mascotEl) Object.assign(c.mascotEl.style,{opacity:s.previous[i].opacity,pointerEvents:s.previous[i].pointer});
@@ -352,11 +344,9 @@ class ShellStories {
       c.syncAttentiveHold?.();
       c.lastBanterTime=now;
     });
-    if (!completed) return;
-    const {pair,trio}=this.progress;
-    if (s.id===pairStory[pair]) this.progress.pair++;
-    else if (pair===pairStory.length && s.id===trioStory[trio]) this.progress.trio++;
-    else return;
+    const {pair,trio}=result;
+    if (!completed || (pair===this.progress.pair && trio===this.progress.trio)) return;
+    this.progress={pair,trio};
     globalThis.window?.ghostShellApi?.saveSettings?.({shell_story:{...this.progress}});
   }
 }

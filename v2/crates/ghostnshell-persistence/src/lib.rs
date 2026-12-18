@@ -1,3 +1,4 @@
+pub mod profile;
 pub mod ring_buffer;
 pub mod settings_cascade;
 pub mod stats;

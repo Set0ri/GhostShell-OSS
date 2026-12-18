@@ -1,6 +1,6 @@
 # GhostShell OSS Architecture Map
 
-> [The shared runtime plan](shared-runtime-plan.md) maps the current clients and the proposed migration. The Mac and Windows releases use `desktop_electron/`. Android prefers the Rust runtime. The Rust-backed Electron app described below is a separate development client.
+> Windows and macOS run `desktop_electron/`. Android runs `v2/apps/android/` and the iOS preview lives in `ios/`. All three use the shared Rust runtime. See [runtime ownership](shared-runtime-plan.md#runtime-ownership) for the motion, AI and storage boundaries. The Electron target in `v2/apps/desktop/` is a development harness.
 
 ## 1. Repository Topology
 
@@ -13,19 +13,19 @@ GhostShell-OSS/
 |   |   |-- ghostnshell-anim/          # 5 asset formats, 18-joint Chamfer EDT PoseMapper, MLS + C1 smoothstep 5-zone motion, DualTrackShowcase
 |   |   |-- ghostnshell-catalog/       # Canonical 50+ shell catalog, archetypes, recipes, Studio metadata
 |   |   |-- ghostnshell-core/          # 64-byte POD CompanionStateSnapshot, 17-state LocomotionState (0..16), SpringDynamics, KinematicIntegrator, FeatureEligibilityGovernor
-|   |   |-- ghostnshell-ffi/           # SharedGhostEngine, JSON-RPC HostRuntime (host_bridge), JNI bindings, anti-moonwalk & RPC contracts
+|   |   |-- ghostnshell-ffi/           # SharedGhostEngine, HostRuntime, Node-API, C and JNI bindings, anti-moonwalk & RPC contracts
 |   |   |-- ghostnshell-lab/           # Telemetry HUD, 4-tier settings cascade, <0.2ms GenUI lookup, MCP client bridge, Character Studio wizard
 |   |   |-- ghostnshell-persistence/   # Durable local state persistence & checkpoint recovery
 |   |   |-- ghostnshell-spatial/       # World items (coins/meat/food), foraging & spatial collision geometry
 |   |   |-- ghostnshell-swarm/         # Multi-agent coordination, 4-tier foveated perception (48/160/320/640px), social/duel/scuffle behavior rules
 |   |   `-- ghostnshell-ui/            # <5.0px click-vs-drag FSM, exponential bubble snooze (min(300s, 5s * 2^k)), tray chrome & sensory ports
 |   |-- apps/
-|   |   |-- desktop/                   # Alternate Electron client with a Rust child process
+|   |   |-- desktop/                   # Compatibility tests and native integration harness
 |   |   `-- android/                   # Android release, Compose + Rust via JNI with Kotlin fallback
 |   `-- tests/                         # Python integration & UI parity tests (run_all_tests.py)
 |-- scripts/oss/                       # OSS release verification & hygiene gates (verify_hygiene.py, test_oss_release.py)
 |-- tools/uap/                         # Unified Asset Pipeline (UAP) character validation & packing
-|-- desktop_electron/                  # Windows and macOS release, Electron + JavaScript, Shell Atelier
+|-- desktop_electron/                  # Windows and macOS app, embedded Rust session, Shell Atelier
 |-- ios/                               # SwiftUI preview and local Swift stage
 |-- shared/shelldex/                   # Generated public registry snapshot for all clients
 |-- assets/characters/                 # Bundled offline artwork

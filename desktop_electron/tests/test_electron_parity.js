@@ -11,6 +11,7 @@
 const assert = require('assert');
 const path = require('path');
 const fs = require('fs');
+const dialogue = require('../../v2/crates/ghostnshell-ai/src/dialogue.json');
 
 // 1. Data and Constants
 const { PASTEL_CARD_THEMES, COMPANIONS, EXTENDED_COMPANIONS, ALL_COMPANIONS, findCompanion, THEMES, hasShimeFrames, usesLocomotionGif, SHIME_FRAME_ASSET_DIRS } = require('../renderer/js/data.js');
@@ -7381,7 +7382,7 @@ runTest('Verify CSS left-justification, glassmorphic card surface, and zero-bord
 
 runTest('Verify Android OverlaySpeechBubble parity with author badge and left-justified layout', () => {
   const androidBubbleKt = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay', 'OverlaySpeechBubble.kt'),
+    path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay', 'OverlaySpeechBubble.kt'),
     'utf-8'
   );
 
@@ -7574,12 +7575,12 @@ runTest('Verify walk/run GIF + 1xN strip exist 1:1 on Android and Electron with 
 });
 
 runTest('Verify Android AvatarSprite plays walk strips for the same four shells', () => {
-  const kt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'AvatarSprite.kt'), 'utf-8');
+  const kt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'AvatarSprite.kt'), 'utf-8');
   ['lisa_shimeji', 'nami_shimeji', 'jennie_shimeji', 'jinx_shimeji'].forEach(id => {
     assert.ok(kt.includes(`"${id}"`), `LOCOMOTION_STRIP_SHELLS must include ${id}`);
   });
   assert.ok(kt.includes('getLocomotionStrip(context'), 'AvatarSprite must load strips via SpriteAtlasCache.getLocomotionStrip');
-  const cache = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'SpriteAtlasCache.kt'), 'utf-8');
+  const cache = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'SpriteAtlasCache.kt'), 'utf-8');
   assert.ok(cache.includes('missingStrips'), 'strip loader must negative-cache missing strips (no Aria fallback)');
 });
 
@@ -8522,10 +8523,10 @@ runTest('Verify OverlayApp, MultiCompanionManager, SettingsComponent, ActionDock
     assert.ok(mockDockContainer.innerHTML.includes('id="dockQuickLighting"'), 'ActionDockWingComponent must render #dockQuickLighting quick toggle');
 
     // 4. Verify Android 1:1 parity across ShellUiRenderer.kt, MascotAvatarBox.kt, TinyAvatar.kt, and FullScreenGhostShellSettingsPage.kt
-    const shellRendererKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay', 'ShellUiRenderer.kt'), 'utf-8');
-    const mascotBoxKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay', 'MascotAvatarBox.kt'), 'utf-8');
-    const tinyAvatarKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'TinyAvatar.kt'), 'utf-8');
-    const settingsPageKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'FullScreenGhostShellSettingsPage.kt'), 'utf-8');
+    const shellRendererKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay', 'ShellUiRenderer.kt'), 'utf-8');
+    const mascotBoxKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay', 'MascotAvatarBox.kt'), 'utf-8');
+    const tinyAvatarKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'TinyAvatar.kt'), 'utf-8');
+    const settingsPageKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'FullScreenGhostShellSettingsPage.kt'), 'utf-8');
 
     assert.ok(shellRendererKt.includes('val isLightingEnabled: Boolean = true'), 'ShellRenderState must include isLightingEnabled');
     assert.ok(mascotBoxKt.includes('if (state.isLightingEnabled)'), 'MascotAvatarBox must guard MascotLightBackdrop and MascotLightMotes with state.isLightingEnabled');
@@ -8606,9 +8607,9 @@ runTest('System 59: Verify CompanionLightRig resets airborne state on disable (n
     assert.ok(mockSettingsContainer.innerHTML.includes('settings-scale-preview-stage lighting-disabled'), 'SettingsComponent must apply lighting-disabled class to #settingsScalePreviewStage when disabled');
 
     // 3. Verify Android CompanionIcons "sparkle" branch, ShellUiRenderer Tray quick toggle, and MultiShellCoordinator Duo Mode lighting parity
-    const iconsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'icons', 'CompanionIcons.kt'), 'utf-8');
-    const shellRendererKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay', 'ShellUiRenderer.kt'), 'utf-8');
-    const multiShellKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf-8');
+    const iconsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'icons', 'CompanionIcons.kt'), 'utf-8');
+    const shellRendererKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay', 'ShellUiRenderer.kt'), 'utf-8');
+    const multiShellKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf-8');
 
     assert.ok(iconsKt.includes('"sparkle", "lighting", "living_light"'), 'CompanionIcons.kt must define custom vector icon for sparkle/lighting');
     assert.ok(shellRendererKt.includes('fun onLightingToggle()'), 'ShellRenderCallbacks must declare onLightingToggle()');
@@ -9540,7 +9541,7 @@ runTest('Verify Kaori runtime deployment sky-drop, landing.gif touchdown, walk/r
     app.companionManager.destroy();
 
     // 5. Android 1:1 Source Parity Checks
-    const rootJava = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+    const rootJava = path.join(__dirname, 'fixtures', 'android-v1');
     const shellsKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
     const regKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
     const mapperKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'KaoriFrameMapper.kt'), 'utf8');
@@ -9685,7 +9686,7 @@ runTest('Verify Avatar Korra runtime deployment sky-drop, landing.gif touchdown,
     app.companionManager.destroy();
 
     // 5. Android 1:1 Source Parity Checks
-    const rootJava = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+    const rootJava = path.join(__dirname, 'fixtures', 'android-v1');
     const shellsKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
     const regKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
     const mapperKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'KorraFrameMapper.kt'), 'utf8');
@@ -10175,7 +10176,7 @@ runTest('Verify DashboardContextMenu, GhostShellApp, StageComponent, SettingsCom
 });
 
 runTest('Verify Android 1:1 parity for CompanionLighting overrides, TinyAvatar, MultiShellCoordinator & DashboardScreen long-press shell lighting', () => {
-  const rootJava = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+  const rootJava = path.join(__dirname, 'fixtures', 'android-v1');
   const lightKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'overlay', 'CompanionLighting.kt'), 'utf8');
   const avatarKt = fs.readFileSync(path.join(rootJava, 'tinyavatar', 'TinyAvatar.kt'), 'utf8');
   const coordKt = fs.readFileSync(path.join(rootJava, 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
@@ -10458,11 +10459,11 @@ runTest('Verify draco_24fps_shimeji plays 24fps GIFs across all base/stage state
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   assert.ok(
-    mainSrc.includes('draco_24fps_shimeji:') && mainSrc.includes("normalizedShell.includes('draco_24fps')"),
-    'main.js must include draco_24fps_shimeji chat fallback & true-ai-query persona handling'
+    dialogue.chat.draco_24fps_shimeji && dialogue.personas.some(p => p.contains.includes('draco_24fps')),
+    'Rust dialogue catalog must include draco_24fps_shimeji chat fallback & true-ai-query persona handling'
   );
   for (const act of ['protego_shield', 'lumos_maxima', 'wingardium_leviosa', 'incendio_dragonfire', 'white_ferret_bounce']) {
-    assert.ok(mainSrc.includes(`'${act}'`), `main.js validActions must include '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include '${act}'`);
   }
 });
 
@@ -10804,10 +10805,10 @@ runTest('Verify CSS 24fps strip stepping, Overlay/Stage runtime routing, TrueAI 
   assert.strictEqual(ai._generateLocalDecision('antigravity_ta_24fps_shimeji', { currentActivity: 'idle' }).companion_action, 'cyber_collar_whisper');
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-  assert.ok(mainJsSrc.includes("antigravity_ta_24fps: 'antigravity_ta_24fps_shimeji'"), 'main.js send-chat-message must map short alias antigravity_ta_24fps to antigravity_ta_24fps_shimeji');
+  assert.ok(dialogue.aliases.antigravity_ta_24fps === 'antigravity_ta_24fps_shimeji', 'main.js send-chat-message must map short alias antigravity_ta_24fps to antigravity_ta_24fps_shimeji');
 
   // Verify Android Kotlin 1:1 parity
-  const rootJava = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+  const rootJava = path.join(__dirname, 'fixtures', 'android-v1');
   const regKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
   const shellsKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const actRegKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionActionRegistry.kt'), 'utf8');
@@ -11193,7 +11194,7 @@ runTest('Verify Luffy 24fps <-> Gear 5 24fps live Overlay & Stage transformation
   assert.strictEqual(ai._generateLocalDecision('luffy_shimeji', { currentActivity: 'reading' }).companion_action, 'sit');
 
   // Android Kotlin 1:1 parity (including live overlay & duo-mode onShellTransformed wiring!)
-  const rootJava = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+  const rootJava = path.join(__dirname, 'fixtures', 'android-v1');
   const regKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
   const shellsKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const actRegKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionActionRegistry.kt'), 'utf8');
@@ -11627,7 +11628,7 @@ runTest('System 70: Chibi Rei Ayanami 24fps Evangelion strips, runtime actions, 
     else delete global.document;
   }
 
-  // TrueAiEngine Evangelion persona decisions + main.js validActions schema parity
+  // TrueAiEngine Evangelion persona decisions + Rust dialogue catalog schema parity
   const ai = new TrueAiEngine(null);
   assert.strictEqual(ai._generateLocalDecision('rei_ayanami_24fps_shimeji', { currentActivity: 'browsing' }).companion_action, 'eva_entry_plug_boarding');
   assert.strictEqual(ai._generateLocalDecision('rei_ayanami_24fps_shimeji', { currentActivity: 'gaming' }).companion_action, 'eva_unit00_launch');
@@ -11637,11 +11638,11 @@ runTest('System 70: Chibi Rei Ayanami 24fps Evangelion strips, runtime actions, 
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const act of evangelionSoloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js true-ai-query validActions must include Evangelion action '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Evangelion action '${act}'`);
   }
 
   // Android Kotlin 1:1 parity
-  const rootJava = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+  const rootJava = path.join(__dirname, 'fixtures', 'android-v1');
   const regKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
   const shellsKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const actRegKt = fs.readFileSync(path.join(rootJava, 'ui', 'components', 'CompanionActionRegistry.kt'), 'utf8');
@@ -11912,7 +11913,7 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const act of witchSoloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js true-ai-query validActions must include Witch action '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Witch action '${act}'`);
   }
 });
 
@@ -12639,7 +12640,8 @@ runTest('System 74.5: Browser <script> VM boot of overlay.html (contextIsolation
       TypeError,
       parseInt,
       parseFloat,
-      isNaN
+      isNaN,
+      atob, TextEncoder, TextDecoder
     };
     // Explicitly omit require/module/exports to mirror Electron contextIsolation renderer
     vm.createContext(sandbox);
@@ -12771,8 +12773,8 @@ runTest('System 75.3: Canonical L1a Notification Bubble (zero text preview), Mes
 });
 
 runTest('System 75.4: Android Compose Spatial Sanctuary HUD v2 1:1 parity & zero raw chrome emojis', () => {
-  const androidOverlayDir = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay');
-  const iconsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'icons', 'CompanionIcons.kt'), 'utf8');
+  const androidOverlayDir = path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay');
+  const iconsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'icons', 'CompanionIcons.kt'), 'utf8');
   const headBadgeKt = fs.readFileSync(path.join(androidOverlayDir, 'MascotHeadBadge.kt'), 'utf8');
   const snoozePillKt = fs.readFileSync(path.join(androidOverlayDir, 'MascotSnoozePill.kt'), 'utf8');
   const speechBubbleKt = fs.readFileSync(path.join(androidOverlayDir, 'OverlaySpeechBubble.kt'), 'utf8');
@@ -13013,7 +13015,7 @@ runTest('Verify DC Raven 24fps (raven_24fps_shimeji) 31-action parity, aliases, 
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const act of ravenSoloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js true-ai-query validActions must include Raven action '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Raven action '${act}'`);
   }
 });
 
@@ -13224,11 +13226,11 @@ runTest('Verify Yor Forger 24fps (yor_forger_24fps_shimeji) 31-action parity, al
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const act of yorSoloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js true-ai-query validActions must include Yor action '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Yor action '${act}'`);
   }
 
   // Verify Android Kotlin 1:1 parity across all Yor Forger touchpoints
-  const androidJavaRoot = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+  const androidJavaRoot = path.join(__dirname, 'fixtures', 'android-v1');
   const shellsKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const shellRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
   const actionRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionActionRegistry.kt'), 'utf8');
@@ -13448,11 +13450,11 @@ runTest('Verify Lucy (Cyberpunk 2077 / Edgerunners Netrunner 24fps) 31-action pa
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const act of lucySoloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js true-ai-query validActions must include Lucy action '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Lucy action '${act}'`);
   }
 
   // Verify Android Kotlin 1:1 parity across all Lucy touchpoints
-  const androidJavaRoot = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+  const androidJavaRoot = path.join(__dirname, 'fixtures', 'android-v1');
   const shellsKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const shellRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
   const actionRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionActionRegistry.kt'), 'utf8');
@@ -13611,7 +13613,7 @@ runTest('Verify Code Geass 24fps Trio (Kallen Kozuki, C.C., Zero / Lelouch) 29-a
 
   const ai = new TrueAiEngine(null);
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-  const androidJavaRoot = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+  const androidJavaRoot = path.join(__dirname, 'fixtures', 'android-v1');
   const shellsKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const shellRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
   const actionRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionActionRegistry.kt'), 'utf8');
@@ -13791,7 +13793,7 @@ runTest('Verify Code Geass 24fps Trio (Kallen Kozuki, C.C., Zero / Lelouch) 29-a
     const codingDec = ai._generateLocalDecision(spec.shellId, { currentActivity: 'coding' });
     assert.ok(spec.soloActions.includes(codingDec.companion_action));
     for (const act of allCustom) {
-      assert.ok(mainJsSrc.includes(`'${act}'`), `main.js validActions missing ${act}`);
+      assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog missing ${act}`);
       assert.ok(actionRegKt.includes(`"${act}"`), `CompanionActionRegistry.kt missing ${act}`);
       assert.ok(pipelineKt.includes(`"${act}"`), `TinyAvatarAnimationPipeline.kt missing ${act}`);
       assert.ok(behaviorKt.includes(`"${act}"`), `TinyAvatarBehaviorEngine.kt missing ${act}`);
@@ -14096,7 +14098,7 @@ runTest('Verify Yoruichi Shihoin 24fps (yoruichi_24fps_shimeji) 31-action parity
   assert.ok(soloActions.includes(codingDec.companion_action));
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-  const androidJavaRoot = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+  const androidJavaRoot = path.join(__dirname, 'fixtures', 'android-v1');
   const shellsKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const shellRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
   const actionRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionActionRegistry.kt'), 'utf8');
@@ -14108,7 +14110,7 @@ runTest('Verify Yoruichi Shihoin 24fps (yoruichi_24fps_shimeji) 31-action parity
   const voiceKt = fs.readFileSync(path.join(androidJavaRoot, 'tinyavatar', 'VoiceCommandEngine.kt'), 'utf8');
 
   for (const act of soloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js validActions missing ${act}`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog missing ${act}`);
     assert.ok(actionRegKt.includes(`"${act}"`), `CompanionActionRegistry.kt missing ${act}`);
     assert.ok(pipelineKt.includes(`"${act}"`), `TinyAvatarAnimationPipeline.kt missing ${act}`);
     assert.ok(behaviorKt.includes(`"${act}"`), `TinyAvatarBehaviorEngine.kt missing ${act}`);
@@ -14289,7 +14291,7 @@ runTest('Lucy (Night City Lounge 12fps): 12.00 FPS CSS strips, non-destructive c
   }
 
   // Verify Android Kotlin 1:1 parity across all 12fps touchpoints
-  const androidJavaRoot = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+  const androidJavaRoot = path.join(__dirname, 'fixtures', 'android-v1');
   const shellsKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const shellRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
   const actionRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionActionRegistry.kt'), 'utf8');
@@ -14576,8 +14578,8 @@ runTest('System 79: Unified Filled Minimal Vector Icon System (Heroicons 24/soli
   assert.strictEqual(mockWardrobeEl.innerHTML.includes('fill="none"'), false, 'Wardrobe HTML must contain zero fill="none" wireframe icons');
 
   // 5. Android GhostShellFilledIcons.kt & CompanionIcons.kt 1:1 parity
-  const filledKtPath = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'icons', 'GhostShellFilledIcons.kt');
-  const compKtPath = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'icons', 'CompanionIcons.kt');
+  const filledKtPath = path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'icons', 'GhostShellFilledIcons.kt');
+  const compKtPath = path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'icons', 'CompanionIcons.kt');
   assert.ok(fs.existsSync(filledKtPath), 'Android GhostShellFilledIcons.kt must exist');
   const filledKtSrc = fs.readFileSync(filledKtPath, 'utf8');
   const compKtSrc = fs.readFileSync(compKtPath, 'utf8');
@@ -14710,7 +14712,7 @@ runTest('System 80: GhostShell 2.0 Shell Card top-left name + top-right Deployed
   // 5. VisionOS tokens in style.css & Android DashboardScreen.kt top-bar card parity
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
   assert.ok(styleCss.includes('#4F46E5'), 'style.css must define VisionOS Electric Indigo #4F46E5 token');
-  const dashKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
+  const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
   const chooseSectionIdx = dashKt.indexOf('Choose your shell');
   const ktShortNameIdx = dashKt.indexOf('text = shortName,', chooseSectionIdx);
   const ktDeployedIdx = dashKt.indexOf('Deployed"', ktShortNameIdx);
@@ -14735,7 +14737,8 @@ runTest('System 81.1: Canonical 0.50 (60px, 100%) default scale, migration flag,
   assert.strictEqual(desktopSettings.hover_modal_enabled, true, 'desktop_settings.json hover_modal_enabled must default to true');
   assert.strictEqual(desktopSettings.chat_display_mode, 'show chat notification bubble', 'desktop_settings.json chat_display_mode must default to notification bubble');
   assert.strictEqual(desktopSettings.shell_ui_rig_v2_migrated, true, 'desktop_settings.json must set shell_ui_rig_v2_migrated: true');
-  assert.ok(mainJs.includes('migrateShellUiRigV2Settings') && mainJs.includes('shell_ui_rig_v2_migrated: true'), 'main.js must implement one-time shell_ui_rig_v2_migrated scale/mode migration');
+  assert.ok(mainJs.includes("runtime.profile.open") && mainJs.includes("runtime.profile.patch"),
+    'Settings loads and updates must use the shared Rust session');
 
   assert.strictEqual(CANONICAL_SIZE_PRESETS.length, 3, 'Must expose 3 canonical size presets');
   assert.deepStrictEqual(
@@ -14968,7 +14971,7 @@ runTest('System 85: GhostShell 2.0 Official Brand Mark (no 2.0 badge), Hover-Onl
   assert.ok(cssSrc.includes('#stageHeroBox.stage-hero-box.swarm-mode-active'), 'style.css must style dark #stageHeroBox.stage-hero-box.swarm-mode-active across all themes');
   assert.strictEqual(cssSrc.includes('.rail-brand-version'), false, 'style.css must remove .rail-brand-version');
 
-  const panelsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
+  const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
   assert.ok(panelsKt.includes('"logo_mark"'), 'Android GhostShellLeftRail must render official logo_mark');
   assert.ok(panelsKt.includes('swarmDarkBrush'), 'Android SwarmStageSandboxCard must use dark cosmic brush across all themes');
 });
@@ -15031,8 +15034,8 @@ runTest('System 86.1: Notification bubble, combined hover pill, snooze Zzz, and 
   assert.ok(overlayCss.includes('bottom: calc(100% - var(--head-crown-y, 0px) + 5px);'), 'overlay.css L3 hover/combined pill must anchor to --head-crown-y');
   assert.ok(overlayCss.includes('top: calc(var(--head-crown-y, 0px) - 30px);'), 'overlay.css L1b snooze Zzz wave must anchor to --head-crown-y');
 
-  const overlayGeomKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay', 'OverlayGeometry.kt'), 'utf8');
-  const headBadgeKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay', 'MascotHeadBadge.kt'), 'utf8');
+  const overlayGeomKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay', 'OverlayGeometry.kt'), 'utf8');
+  const headBadgeKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay', 'MascotHeadBadge.kt'), 'utf8');
   assert.ok(overlayGeomKt.includes('fun headCrownOffsetDp(') && overlayGeomKt.includes('"yoruichi_24fps" to 0.25f'), 'Android OverlayGeometry.kt must define headCrownOffsetDp and character head top ratios');
   assert.ok(headBadgeKt.includes('val crownTopDp = mascotTopDp + headCrownOffsetDp'), 'Android MascotHeadBadge.kt must anchor to crownTopDp');
 });
@@ -15238,7 +15241,7 @@ runTest('System 87.1: Zero Two Combat Suit (zero_two_plugsuit_12fps_shimeji) coe
     }
   }
 
-  const androidJavaRoot = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
+  const androidJavaRoot = path.join(__dirname, 'fixtures', 'android-v1');
   const shellsKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const shellRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
   const actionRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionActionRegistry.kt'), 'utf8');
@@ -15300,7 +15303,7 @@ runTest('System 88.1: Hover nameplate strips technical FPS suffixes (Lucy 24f ->
   assert.ok(overlayCss.includes('.shimeji-hover-card.is-combined-notif:hover .hover-notif-group'), 'Inner unread chip must illuminate on hover');
 
   const hoverPillKt = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay', 'MascotHoverPill.kt'),
+    path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay', 'MascotHoverPill.kt'),
     'utf8'
   );
   assert.ok(hoverPillKt.includes('formatHoverPersonaName'), 'Android MascotHoverPill.kt must strip FPS suffixes via formatHoverPersonaName');
@@ -15368,8 +15371,8 @@ runTest('System 89.1: Chat bubble silhouette, 3 interior dots, green badge dot, 
   assert.ok(overlayCss.includes('font-size: calc(9.5px * var(--notif-scale-live, 1));'), 'Unread count number must scale with --notif-scale-live');
   assert.ok(overlayCss.includes('width: calc(17.5px * var(--notif-scale-live, 1));'), '9+ green badge pill width must scale with --notif-scale-live');
 
-  const overlayGeomKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay', 'OverlayGeometry.kt'), 'utf8');
-  const headBadgeKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay', 'MascotHeadBadge.kt'), 'utf8');
+  const overlayGeomKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay', 'OverlayGeometry.kt'), 'utf8');
+  const headBadgeKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay', 'MascotHeadBadge.kt'), 'utf8');
   assert.ok(overlayGeomKt.includes('fun notifBubbleScale(mascotSizeDp: Dp): Float') && overlayGeomKt.includes('.pow(0.38f).coerceIn(0.86f, 1.44f)'), 'Android OverlayGeometry.kt must implement matching damped notifBubbleScale');
   assert.ok(headBadgeKt.includes('OverlayGeometry.notifBubbleScale(mascotSizeDp)') && headBadgeKt.includes('val badgeWidthDp ='), 'Android MascotHeadBadge.kt must scale bubble, green dot, and count number via notifScale');
 });
@@ -15472,9 +15475,9 @@ runTest('System 90.1: Unread messages never stack above 2 per shell, and ignorin
   }
 
   // Verify Android Kotlin 1:1 parity
-  const overlayGeomKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'components', 'overlay', 'OverlayGeometry.kt'), 'utf8');
-  const directorKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'WorldAiDirector.kt'), 'utf8');
-  const speechMgrKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'TinyAvatarSpeechManager.kt'), 'utf8');
+  const overlayGeomKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'components', 'overlay', 'OverlayGeometry.kt'), 'utf8');
+  const directorKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'WorldAiDirector.kt'), 'utf8');
+  const speechMgrKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'TinyAvatarSpeechManager.kt'), 'utf8');
   assert.ok(overlayGeomKt.includes('const val MAX_UNREAD_PER_SHELL: Int = 2') && overlayGeomKt.includes('fun computeIgnoredShellCooldownMs'), 'Android OverlayGeometry.kt must define MAX_UNREAD_PER_SHELL = 2 and computeIgnoredShellCooldownMs');
   assert.ok(directorKt.includes('SHELL_IGNORED_BACKOFF') && directorKt.includes('fun acknowledgeShellSpeech'), 'Android WorldAiDirector.kt must enforce per-shell ignored backoff and reset on acknowledgeShellSpeech');
   assert.ok(speechMgrKt.includes('coerceAtMost(OverlayGeometry.MAX_UNREAD_PER_SHELL)'), 'Android TinyAvatarSpeechManager.kt must cap unreadCountFlow at MAX_UNREAD_PER_SHELL (2)');
@@ -15551,9 +15554,9 @@ runTest('System 91: Settings UI renders Hide Chat Bubble option + switch and Ove
   }
 
   // 3. Verify 5-platform parity across Android & v2 Rust/Desktop
-  const speechModelsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'SpeechSettingsModels.kt'), 'utf8');
-  const settingsPageKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'FullScreenGhostShellSettingsPage.kt'), 'utf8');
-  const speechMgrKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'TinyAvatarSpeechManager.kt'), 'utf8');
+  const speechModelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'SpeechSettingsModels.kt'), 'utf8');
+  const settingsPageKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'FullScreenGhostShellSettingsPage.kt'), 'utf8');
+  const speechMgrKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'TinyAvatarSpeechManager.kt'), 'utf8');
   const cascadeRs = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'crates', 'ghostnshell-persistence', 'src', 'settings_cascade.rs'), 'utf8');
   const cascadeJs = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'js', 'views', 'settings_cascade.js'), 'utf8');
 
@@ -15571,8 +15574,8 @@ runTest('System 92.1: Swarm Stage uses pure solid theme-adaptive well + recessed
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
   const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'tokens.css'), 'utf8');
   const views2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'views.css'), 'utf8');
-  const panelsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
-  const dashKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
+  const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
+  const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
   const liquidThemeKt = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'LiquidGlassTheme.kt'), 'utf8');
   const stageObsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'StageObserverScreen.kt'), 'utf8');
 
@@ -15662,8 +15665,8 @@ runTest('System 93: Left side panel is flush part of window frame and Deploy/The
   const layout2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'layout.css'), 'utf8');
   const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'tokens.css'), 'utf8');
   const app2Js = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'js', 'app.js'), 'utf8');
-  const panelsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
-  const dashKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
+  const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
+  const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
 
   // 1. GhostShell 1.0 Desktop: Flush left rail + right #workspaceFrameMain column containing stationary #headerBar above #viewportStack
   const navPos = indexHtml.indexOf('id="bottomNavBar"');
@@ -15725,7 +15728,7 @@ runTest('System 94: Desktop 1.0 #headerBar is stationary with darker translucent
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
   const layout2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'layout.css'), 'utf8');
   const app2Js = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'js', 'app.js'), 'utf8');
-  const dashKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
+  const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
 
   // 1. GhostShell 1.0 Desktop: #headerBar sits inside #workspaceFrameMain right before #viewportStack, pinned at top with frosted blur & .is-scrolled elevation
   const wsMainIdx = indexHtml.indexOf('<div class="workspace-frame-main" id="workspaceFrameMain">');
@@ -15838,8 +15841,8 @@ runTest('System 95: Production #1+#4 textures, darker Left Nav luminance across 
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
   const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'tokens.css'), 'utf8');
-  const panelsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
-  const dashKt = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
+  const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
+  const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
   const { resolveShellSignatureAura } = require('../renderer/js/components/wardrobe.js');
   const dataMod = require('../renderer/js/data.js');
 
@@ -16082,10 +16085,10 @@ runTest('Verify Orbi Twins solo/group action registration, 6 synchronized choreo
   assert.ok(stg._getAvatarForState(pinkShell, 'orbi_snow_day_play').endsWith('snow_day_custom.gif'));
 
   // Android 1.0 & 2.0 1:1 parity
-  const coordKt = fs.readFileSync(path.join(ossRoot, 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
-  const sim2Kt = fs.readFileSync(path.join(ossRoot, 'v2', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'engine', 'SwarmSimEngine.kt'), 'utf8');
+  const coordKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
+  const simulation = fs.readFileSync(path.join(ossRoot, 'v2', 'crates', 'ghostnshell-ffi', 'src', 'engine.rs'), 'utf8');
   assert.ok(coordKt.includes('triggerOrbiTwinsGroupStage(') && coordKt.includes('orbi_raincloud_comfort'), 'Android 1.0 MultiShellCoordinator must implement triggerOrbiTwinsGroupStage');
-  assert.ok(sim2Kt.includes('triggerOrbiGroupStage(') && sim2Kt.includes('orbi_binary_orbit'), 'Android 2.0 SwarmSimEngine must implement triggerOrbiGroupStage');
+  assert.ok(simulation.includes('trigger_orbi_group_interaction(') && simulation.includes('orbi_binary_orbit'), 'Android Rust engine must implement triggerOrbiGroupStage');
 
   mgr.recallCompanion(pink.id);
   mgr.recallCompanion(navy.id);
@@ -16136,6 +16139,9 @@ runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0,
   b.physics.endDrag();
 
   // 2. Multi-Shell Sprint Race
+  const timers = [];
+  const realTimer = mgr._trackGroupTimer;
+  mgr._trackGroupTimer = fn => timers.push(fn);
   const raced = mgr.triggerGroupBehavior('group_race', a);
   assert.ok(Array.isArray(raced) && raced.length >= 2);
   assert.strictEqual(mgr.activeInteraction, 'RACE');
@@ -16151,6 +16157,18 @@ runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0,
   const crouchingPeer = leaped.find(comp => comp !== airborneLeaper);
   assert.ok(airborneLeaper, 'Leapfrog must launch the rear companion upward');
   assert.strictEqual(crouchingPeer.physics.state, ShimejiState.SITTING, 'Non-leaping companion must crouch for vault');
+
+  // Finishing an old race must not touch a new relay. A grab and release between
+  // scheduled beats also has to cancel the relay's later hops and celebration.
+  mgr._trackGroupTimer = realTimer;
+  assert.strictEqual(timers.length, 4);
+  timers.shift()();
+  assert.strictEqual(crouchingPeer.physics.state, ShimejiState.SITTING);
+  airborneLeaper.physics.startDrag(260, 310);
+  airborneLeaper.physics.endDrag();
+  const before = leaped.map(m => [m.physics.state,m.physics.vx,m.physics.vy,m.physics.currentActionName]);
+  timers.forEach(fn => fn());
+  assert.deepStrictEqual(leaped.map(m => [m.physics.state,m.physics.vx,m.physics.vy,m.physics.currentActionName]), before);
 
   // 4. Context menu (strict 17 default + GROUP PLAY opt-in) & slash commands
   const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu.js');
@@ -16172,15 +16190,15 @@ runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0,
   assert.ok(dialogues.some(d => d.text.includes('Tower') || d.text.includes('Leapfrog')), 'Group behaviors must emit dialogue');
 
   // 5. Android 1.0 & 2.0 1:1 parity checks
-  const coordKt = fs.readFileSync(path.join(ossRoot, 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
-  const sim2Kt = fs.readFileSync(path.join(ossRoot, 'v2', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'engine', 'SwarmSimEngine.kt'), 'utf8');
+  const coordKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
+  const simulation = fs.readFileSync(path.join(ossRoot, 'v2', 'crates', 'ghostnshell-ffi', 'src', 'engine.rs'), 'utf8');
   assert.ok(
     coordKt.includes('triggerCompanionStack(') && coordKt.includes('triggerSprintRace(') && coordKt.includes('triggerLeapfrogGame('),
     'Android 1.0 MultiShellCoordinator must implement Stack, Sprint Race, and Leapfrog'
   );
   assert.ok(
-    sim2Kt.includes('triggerGenericGroupBehavior(') && sim2Kt.includes('stepGenericGroupBehaviors('),
-    'Android 2.0 SwarmSimEngine must implement Stack, Sprint Race, and Leapfrog'
+    simulation.includes('trigger_generic_group_behavior(') && simulation.includes('step_generic_group_behaviors('),
+    'Android Rust engine must implement Stack, Sprint Race, and Leapfrog'
   );
 
   mgr.destroy();

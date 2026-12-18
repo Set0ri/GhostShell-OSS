@@ -40,7 +40,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class Milestone4AdversarialOverlayStressTest {
+class Milestone4AdversarialOverlayStressTest : EngineFixtureTest() {
 
     @Before
     fun setUp() {

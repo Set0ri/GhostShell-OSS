@@ -3,6 +3,11 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "scripts/build-runtime.cjs"
+      - "v2/crates/**"
+      - "v2/Cargo.toml"
+      - "v2/Cargo.lock"
+      - "shared/behavior/**"
       - 'desktop_electron/**'
       - 'scripts/package-desktop.py'
       - 'scripts/pull-shelldex.cjs'
@@ -19,6 +24,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@v4
         with:
           node-version: 22

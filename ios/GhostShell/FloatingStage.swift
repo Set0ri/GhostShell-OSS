@@ -8,27 +8,16 @@ struct StageLedges: PreferenceKey {
     }
 }
 
-private struct Travel {
-    let start, end: CGPoint
-    let began, seconds: Double
-    let height: CGFloat
-    func point(_ now: Double) -> CGPoint {
-        let t = CGFloat(min(1, max(0, (now - began) / seconds)))
-        return CGPoint(x: start.x + (end.x - start.x) * t,
-                       y: start.y + (end.y - start.y) * t - height * 4 * t * (1 - t))
-    }
-}
-
 struct FloatingStage: View {
     @Binding var ledges: [String: CGRect]
     @Environment(\.scenePhase) private var phase
-    @AppStorage("physical_behavior") private var movement = "character"
-    @AppStorage("window_exploration") private var exploration = "balanced"
-    @AppStorage("social_encounters") private var encounters = "natural"
-    @State private var memories: [String: PhysicalBehavior.Memory] = [:]
+    @RuntimeSetting("physical_behavior") private var movement = "character"
+    @RuntimeSetting("window_exploration") private var exploration = "balanced"
+    @RuntimeSetting("social_encounters") private var encounters = "natural"
+    @State private var memories: [String: GhostRuntime.Memory] = [:]
     @State private var clips: [String: Set<String>] = [:]
     @State private var automatic: [String: String] = [:]
-    @State private var paths: [String: Travel] = [:]
+    @State private var paths: [String: GSTravel] = [:]
     @State private var anchors: [String: String] = [:]
     @State private var facesLeft: [String: Bool] = [:]
     @State private var nextSocial = 0.0
@@ -160,7 +149,9 @@ struct FloatingStage: View {
     }
 
     private func update(_ size: CGSize) {
-        guard let policy = PhysicalBehavior.shared, size.width > 0, size.height > 0 else { return }
+        guard size.width >= 1, size.height >= 1 else { return }
+        guard RuntimeProfile.shared.values["physical_engine"] as? Bool != false,
+              let policy = GhostRuntime.shared else { return }
         guard !reduced, movement != "still", stage.openTray == nil, stage.sceneShell == nil,
               stage.page != .chat, stage.page != .settings else {
             if !memories.isEmpty { resetMotion() }
@@ -175,19 +166,18 @@ struct FloatingStage: View {
                 continue
             }
             if let travel = paths[id] {
-                let pos = travel.point(now)
+                let pos = ghostshell_position(travel, now)
                 locations[id] = CGPoint(x: pos.x / size.width, y: pos.y / size.height)
                 if now < travel.began + travel.seconds { continue }
                 paths[id] = nil
                 automatic[id] = nil
             }
             guard var memory = memories[id] else {
-                var initial = PhysicalBehavior.Memory()
+                var initial = GhostRuntime.Memory()
                 initial.next = now + Double.random(in: 3...7)
                 memories[id] = initial
                 if clips[id] == nil {
-                    let roles = Set(policy.families.flatMap { $0.variants.flatMap { $0 } })
-                    clips[id] = Set(roles.filter { role in
+                    clips[id] = Set(policy.roles.filter { role in
                         guard let url = shell.url(role), url.deletingPathExtension().lastPathComponent == role,
                               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return false }
                         return CGImageSourceGetCount(source) > 1
@@ -204,8 +194,8 @@ struct FloatingStage: View {
                 if anchors[id] != nil {
                     // Return from the card with an authored jump before roaming again.
                     anchors[id] = nil
-                    let floor = CGPoint(x: point.x, y: size.height - 85 - side / 2)
-                    paths[id] = Travel(start: point, end: floor, began: now, seconds: 0.9, height: side * 0.4)
+                    paths[id] = ghostshell_travel(GSPoint(x: point.x, y: point.y), size.width,
+                        size.height, side, GSPoint(x: 0, y: -1), 3, now, false)
                     automatic[id] = "jump"
                     memory.next = now + 1.4
                     memories[id] = memory
@@ -215,47 +205,46 @@ struct FloatingStage: View {
                     r.width >= side && r.minY > side * 1.6 && r.maxX <= size.width && r.minX >= 0 &&
                     r.minY < size.height - 105 && abs(r.midX - point.x) < side * 2.8
                 }.randomElement()
-                let peer = candidates.first { other in
+                let available = candidates.filter { other in
                     other != shell && paths[other.id] == nil && anchors[other.id] == nil &&
-                    automatic[other.id] == nil && memories[other.id] != nil &&
-                    abs(center(other, size).x - point.x) < side * 2.5 &&
-                    !(clips[other.id] ?? []).isDisjoint(with: ["wave", "cheer", "sit"])
+                    automatic[other.id] == nil && memories[other.id] != nil
                 }
-                var blocked: Set<String> = ["curious"]
-                if edge == nil || now - changed < 4 || exploration == "edges" || !anchors.isEmpty { blocked.insert("perch") }
-                if peer == nil || now < nextSocial || encounters == "off" { blocked.insert("social") }
+                let greeting = now >= nextSocial && encounters != "off" && !available.isEmpty
+                    ? policy.greeting(x: Double(point.x), width: Double(side),
+                        peers: available.map { other in
+                            ["x": Double(center(other, size).x), "roles": Array(clips[other.id] ?? [])] as [String: Any]
+                        }, frequent: encounters == "frequent") : nil
+                let surfaces = edge != nil && now - changed >= 4 && exploration != "edges" && anchors.isEmpty
+                let peers = greeting != nil
                 let profile = movement == "character" ? (["orbi_pink", "viper"].contains(id) ? "active" :
                     ["vesper", "cyra"].contains(id) ? "chill" : "balanced") : movement
-                let rows = policy.choices(clips: clips[id] ?? [], profile: profile, memory: memory, time: now,
-                                          blocked: blocked, bias: ["perch": exploration == "adventurous" ? 1.4 : 0.45])
-                guard let choice = policy.choose(rows, roll: Double.random(in: 0..<1)),
-                      let seq = choice.variants.randomElement() else { continue }
-                let family = choice.family
-                duration = Double.random(in: family.seconds[0]...family.seconds[1])
-                memory.ready[family.id] = now + family.cooldown
-                memory.remaining = seq
-                memory.recent = Array(([seq] + memory.recent).prefix(3))
-                if family.id == "perch", let edge { anchors[id] = edge.key }
-                if family.id == "social", let peer {
-                    automatic[peer.id] = ["wave", "cheer", "sit"].first { clips[peer.id]?.contains($0) == true }
-                    facesLeft[peer.id] = center(peer, size).x > point.x
-                    facesLeft[id] = !(facesLeft[peer.id] ?? false)
+                guard let choice = policy.choose(clips: clips[id] ?? [], profile: profile, memory: memory,
+                        time: now, surfaces: surfaces, peers: peers, perchBias: exploration == "adventurous" ? 1.4 : 0.45),
+                      !choice.sequence.isEmpty else { continue }
+                duration = choice.duration
+                memory.history = choice.memory
+                memory.remaining = choice.sequence
+                if choice.family == "perch", let edge { anchors[id] = edge.key }
+                if choice.family == "social", let greeting {
+                    let peer = available[greeting.index - 1]
+                    automatic[peer.id] = greeting.gesture
+                    facesLeft[peer.id] = !greeting.right
+                    facesLeft[id] = greeting.right
                     memories[peer.id]?.next = now + duration
-                    nextSocial = now + (encounters == "frequent" ? 25 : 55)
+                    nextSocial = now + greeting.cooldown
                 }
             }
             let action = memory.remaining.removeFirst()
             memory.next = now + duration
             automatic[id] = action
             if action == "walk" || action == "run" || action == "jump" {
-                let jumping = action == "jump"
-                let left = point.x > size.width * 0.65 || (point.x > size.width * 0.35 && Bool.random())
-                var end = CGPoint(x: min(size.width - side / 2, max(side / 2, point.x + (left ? -1 : 1) * side * 1.2)), y: point.y)
-                if let key = anchors[id], let edge = ledges[key] { end = CGPoint(x: edge.midX, y: edge.minY - side * 0.34) }
-                let seconds = jumping ? 0.9 : (action == "run" ? 1.2 : 2.7)
-                facesLeft[id] = end.x < point.x
-                paths[id] = Travel(start: point, end: end, began: now, seconds: seconds, height: jumping ? side * 0.65 : 0)
-                memory.next = now + seconds
+                let edge = anchors[id].flatMap { ledges[$0] }
+                let target = GSPoint(x: Double(edge?.midX ?? 0), y: Double(edge?.minY ?? -1))
+                let path = ghostshell_travel(GSPoint(x: point.x, y: point.y), size.width, size.height,
+                    side, target, action == "jump" ? 2 : action == "run" ? 1 : 0, now, Bool.random())
+                facesLeft[id] = path.toX < point.x
+                paths[id] = path
+                memory.next = now + path.seconds
             }
             memories[id] = memory
         }

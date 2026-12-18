@@ -16,7 +16,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use ghostnshell_ffi::host_runtime::{
-    dispatch_rpc, resolve_character_asset_file, resolve_character_preview_sprite, HostRuntime,
+    dispatch_request, dispatch_rpc, resolve_character_asset_file, resolve_character_preview_sprite,
+    HostRuntime,
 };
 
 const MAX_CONCURRENT_HTTP: usize = 8;
@@ -961,13 +962,18 @@ fn main() {
             })
     };
 
-    let runtime = Arc::new(Mutex::new(HostRuntime::with_data_dir(
-        width,
-        height,
-        spawn_default,
-        effective_data_dir,
-        cli_settings_path,
-    )));
+    let runtime = std::sync::LazyLock::new(|| {
+        Arc::new(Mutex::new(HostRuntime::with_data_dir(
+            width,
+            height,
+            spawn_default,
+            effective_data_dir,
+            cli_settings_path,
+        )))
+    });
+    if !ephemeral || spawn_default {
+        std::sync::LazyLock::force(&runtime);
+    }
 
     let bridge_token: Option<Arc<str>> = cli_bridge_token
         .or_else(|| {
@@ -1016,9 +1022,6 @@ fn main() {
         let stdin = std::io::stdin();
         let stdout_writer = Arc::new(Mutex::new(std::io::stdout()));
         let mut active_workers: Vec<std::thread::JoinHandle<()>> = Vec::new();
-        // One desktop stage can advance at a time. Keep its serialized reply
-        // on this stdio connection only, including already-drained hooks.
-        let mut last_step: Option<(u64, String)> = None;
         for line in stdin.lock().lines() {
             let Ok(line) = line else {
                 break;
@@ -1028,32 +1031,23 @@ fn main() {
                 continue;
             }
             active_workers.retain(|h| !h.is_finished());
-            let request = serde_json::from_str::<Value>(trimmed).unwrap_or_default();
-            let method = request.get("method").and_then(Value::as_str).unwrap_or("");
-            let ticket = request["params"]["stage_receipt"].as_u64();
-            if method == "bridge.recover_stage_tick" {
-                // No dispatch on this path. A miss must never re-execute the tick.
-                // Keep the original number spellings. A second parse in Rust
-                // can round an f64 differently from the renderer's JSON parser.
-                let reply = match &last_step {
-                    Some((saved, raw)) if Some(*saved) == ticket => json!({
-                        "jsonrpc": "2.0", "id": request["id"], "result": raw
-                    }),
-                    _ => json!({
-                        "jsonrpc": "2.0", "id": request["id"],
-                        "error": {"code": -32004, "message": "Stage reply unavailable"}
-                    }),
-                };
+            let Ok(request) = serde_json::from_str::<Value>(trimmed) else {
                 let mut out = stdout_writer.lock();
-                let _ = writeln!(out, "{}", reply);
+                let _ = writeln!(
+                    out,
+                    "{}",
+                    json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}})
+                );
                 let _ = out.flush();
                 continue;
-            }
+            };
+            let method = request.get("method").and_then(Value::as_str).unwrap_or("");
             let should_offload = matches!(
                 method,
                 "talk_bar.send"
                     | "ai.chat"
                     | "ai.vision_ooda"
+                    | "ai.body_observation"
                     | "budget.execute_query"
                     | "budget.query_provider_usage"
                     | "ai.sync_provider_usage"
@@ -1065,23 +1059,19 @@ fn main() {
                     | "onboarding.update"
             );
             if should_offload {
-                let raw_owned = trimmed.to_string();
                 let rt_bg = Arc::clone(&runtime);
                 let out_bg = Arc::clone(&stdout_writer);
                 active_workers.push(std::thread::spawn(move || {
-                    if let Some(resp) = dispatch_rpc(&raw_owned, &rt_bg) {
+                    if let Some(resp) = dispatch_request(request, || &rt_bg) {
                         let mut out = out_bg.lock();
                         let _ = writeln!(out, "{}", resp);
                         let _ = out.flush();
                     }
                 }));
-            } else if let Some(resp) = dispatch_rpc(trimmed, &runtime) {
+            } else if let Some(resp) = dispatch_request(request, || &runtime) {
                 let mut out = stdout_writer.lock();
                 let _ = writeln!(out, "{}", resp);
                 let _ = out.flush();
-                if method == "engine.tick" {
-                    last_step = ticket.map(|id| (id, resp));
-                }
             }
         }
         for handle in active_workers {

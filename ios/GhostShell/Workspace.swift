@@ -17,7 +17,7 @@ private struct PageHeading: View {
 
 struct MotionLab: View {
     @EnvironmentObject var stage: Stage
-    @AppStorage("roofs") private var roofs = false
+    @RuntimeSetting("roofs") private var roofs = false
     @State private var action = "idle"
     @State private var paused = false
     var body: some View {
@@ -60,14 +60,14 @@ struct MotionLab: View {
 }
 
 struct Preferences: View {
-    @AppStorage("floatOnDeploy") private var floatOnDeploy = true
+    @RuntimeSetting("floatOnDeploy") private var floatOnDeploy = true
     @EnvironmentObject var stage: Stage
-    @AppStorage("physical_behavior") private var movement = "character"
-    @AppStorage("window_exploration") private var exploration = "balanced"
-    @AppStorage("social_encounters") private var encounters = "natural"
-    @AppStorage("nightMode") private var dark = false
-    @AppStorage("live") private var live = true
-    @AppStorage("localAI") private var localAI = false
+    @RuntimeSetting("physical_behavior") private var movement = "character"
+    @RuntimeSetting("window_exploration") private var exploration = "balanced"
+    @RuntimeSetting("social_encounters") private var encounters = "natural"
+    @RuntimeSetting("nightMode") private var dark = false
+    @RuntimeSetting("live") private var live = true
+    @RuntimeSetting("localAI") private var localAI = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 21) {
@@ -136,7 +136,7 @@ private var deviceChatAvailable: Bool {
 
 struct Conversation: View {
     @EnvironmentObject var stage: Stage
-    @AppStorage("localAI") private var localAI = false
+    @RuntimeSetting("localAI") private var localAI = false
     @State private var draft = ""
     @State private var waiting = false
     @FocusState private var focused: Bool
@@ -201,23 +201,22 @@ struct Conversation: View {
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty else { return }
         let partner = shell
-        let words = input.lowercased().components(separatedBy: CharacterSet.letters.inverted)
-        let action = words.contains("wake") ? "idle" : partner.actions.first(where: words.contains)
+        guard let plan = GhostRuntime.shared?.chat(input, name: partner.name, role: partner.role,
+            actions: partner.actions, enabled: localAI, available: deviceChatAvailable) else { return }
         if text == draft { draft = "" }
         focused = false
         stage.messages[partner.id, default: []].append(Message(text: input == "idle" ? "Wake" : input, mine: true))
-        if let action { stage.play(partner, action) }
+        if let action = plan.action { stage.play(partner, action) }
         Task { @MainActor in
-            let answers = ["idle": "Wide awake!", "cheer": "We’ve got this!", "sleep": "Five more minutes…", "jump": "Up we go!"]
-            var answer = action.map { answers[$0] ?? "Let’s try \($0)." } ?? "I can follow action cues offline. Try “jump” or “cheer”."
+            var answer = plan.answer
             #if canImport(FoundationModels)
-            if #available(iOS 26, *), action == nil, deviceChatAvailable, localAI {
+            if #available(iOS 26, *), let instructions = plan.instructions, localAI {
                 waiting = true
                 defer { waiting = false }
                 do {
-                    let model = LanguageModelSession(instructions: "You are \(partner.name), a \(partner.role). Reply warmly in one short sentence. You cannot see or control the screen.")
+                    let model = LanguageModelSession(instructions: instructions)
                     answer = try await model.respond(to: input).content
-                } catch { answer = "I couldn’t answer that on device. Action cues are still available." }
+                } catch { answer = plan.failure }
             }
             #endif
             try? await Task.sleep(nanoseconds: 390_000_000)

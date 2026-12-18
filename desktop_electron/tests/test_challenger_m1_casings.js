@@ -254,7 +254,7 @@ runCheck('Stage Mascot pedestal reflections enforce border: none !important', ()
 });
 
 runCheck('Android Kotlin casing composable has 0 .border( modifier calls', () => {
-  const kotlinPath = path.join(PROJECT_ROOT, 'app/src/main/java/com/example/ui/screens/GhostShellProfileAndCardPanels.kt');
+  const kotlinPath = path.join(PROJECT_ROOT, 'desktop_electron/tests/fixtures/android-v1/ui/screens/GhostShellProfileAndCardPanels.kt');
   const kotlinCode = fs.readFileSync(kotlinPath, 'utf8');
 
   // Search for any active .border( in the file
@@ -270,7 +270,7 @@ runCheck('Android Kotlin casing composable has 0 .border( modifier calls', () =>
 });
 
 runCheck('Android DashboardScreen.kt has 0 .border( modifier calls in casing selector section', () => {
-  const dashboardPath = path.join(PROJECT_ROOT, 'app/src/main/java/com/example/ui/screens/DashboardScreen.kt');
+  const dashboardPath = path.join(PROJECT_ROOT, 'desktop_electron/tests/fixtures/android-v1/ui/screens/DashboardScreen.kt');
   const dashboardCode = fs.readFileSync(dashboardPath, 'utf8');
 
   const lines = dashboardCode.split('\n');
@@ -346,7 +346,7 @@ for (const theme of THEMES) {
 // -----------------------------------------------------------------------------
 console.log('\n--- 4. Android Compose ShellCasingVariant & Theme Resolution ---');
 
-const kotlinPath = path.join(PROJECT_ROOT, 'app/src/main/java/com/example/ui/screens/GhostShellProfileAndCardPanels.kt');
+const kotlinPath = path.join(PROJECT_ROOT, 'desktop_electron/tests/fixtures/android-v1/ui/screens/GhostShellProfileAndCardPanels.kt');
 const kotlinCode = fs.readFileSync(kotlinPath, 'utf8');
 
 runCheck('Android ShellCasingVariant enum defines all 5 primary variants + HOLO alias + THEME_ADAPTIVE', () => {

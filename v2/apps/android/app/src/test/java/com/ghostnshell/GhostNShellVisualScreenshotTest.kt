@@ -114,7 +114,7 @@ import org.robolectric.shadows.ShadowTrace
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel8, sdk = [34])
-class GhostNShellVisualScreenshotTest {
+class GhostNShellVisualScreenshotTest : EngineFixtureTest() {
 
     @get:Rule
     val composeTestRule = createComposeRule()

@@ -1,7 +1,7 @@
 //! A group owns its participants until a new action or a manual grab.
 use super::{ActiveLeapfrog, LocomotionState as State, SharedGhostEngine};
 
-const BEAT: f32 = 1.05;
+use ghostnshell_core::group::RELAY_BEAT as BEAT;
 const AIRTIME: f32 = 0.9;
 
 impl SharedGhostEngine {

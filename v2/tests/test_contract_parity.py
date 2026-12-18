@@ -42,8 +42,8 @@ class TestCrossStackContractParity(unittest.TestCase):
         self.assertIn("FLOOR_CRAWL: 16", catalog_js)
         self.assertIn("'floor_crawl'", catalog_js)
 
-        sim_kt = (ANDROID_MAIN_DIR / "java" / "com" / "ghostnshell" / "engine" / "SwarmSimEngine.kt").read_text(encoding="utf-8")
-        self.assertIn("FloorCrawl", sim_kt)
+        native_kt = (ANDROID_MAIN_DIR / "java" / "com" / "ghostnshell" / "NativeEngine.kt").read_text(encoding="utf-8")
+        self.assertIn("locomotionState = buf.get(base + 36).toInt() and 0xFF", native_kt)
 
         renderer_kt = (ANDROID_MAIN_DIR / "java" / "com" / "ghostnshell" / "overlay" / "SpriteAssetRenderer.kt").read_text(encoding="utf-8")
         self.assertRegex(renderer_kt, r'loco\s*==\s*16\s*->\s*"crawl"')
@@ -66,11 +66,12 @@ class TestCrossStackContractParity(unittest.TestCase):
         self.assertIn("0.03517", kinematics_rs)
         self.assertIn("0.5_f32.powf", kinematics_rs)
 
-        sim_kt = (ANDROID_MAIN_DIR / "java" / "com" / "ghostnshell" / "engine" / "SwarmSimEngine.kt").read_text(encoding="utf-8")
-        self.assertIn("0.03517", sim_kt)
-        self.assertIn("0.5.pow(", sim_kt)
-        self.assertIn("0.314f", sim_kt)
-        self.assertIn("0.18f", sim_kt)
+        # The single production simulation computes banking in Rust. JNI passes
+        # radians through the snapshot, and only the Android canvas uses degrees.
+        self.assertIn("clamp(-0.18, 0.18)", kinematics_rs)
+        native_kt = (ANDROID_MAIN_DIR / "java" / "com" / "ghostnshell" / "NativeEngine.kt").read_text(encoding="utf-8")
+        self.assertIn("NativeEngine.nativeTick(handle, dt)", native_kt)
+        self.assertIn("rotation = buf.getFloat(base + 28)", native_kt)
 
         overlay_kt = (ANDROID_MAIN_DIR / "java" / "com" / "ghostnshell" / "overlay" / "ShellOverlayView.kt").read_text(encoding="utf-8")
         self.assertIn("180f / Math.PI.toFloat()", overlay_kt)

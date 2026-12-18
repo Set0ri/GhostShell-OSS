@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:; font-src 'self' data:; connect-src 'self' ws: http://127.0.0.1:* http://localhost:* https:; media-src 'self' file: data:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:; font-src 'self' data:; connect-src 'self' ws: http://127.0.0.1:* http://localhost:* https:; media-src 'self' file: data:;">
   <title>GhostShell Shimeji Overlay</title>
   <link rel="icon" type="image/x-icon" href="../assets/ghostshell.ico">
   <link rel="stylesheet" href="css/style.css">
@@ -43,6 +43,7 @@
   <script src="js/shell_inventory.js"></script>
   <script src="js/shell_sizes.js"></script>
   <script src="js/shell_library.js"></script>
+  <script src="../target/kinematics.js"></script>
   <script src="js/encounters.js"></script>
   <script src="js/story_clips.js"></script>
   <script src="js/relationships.js"></script>

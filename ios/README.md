@@ -4,12 +4,17 @@ This is the 1.1.0 SwiftUI preview. The public iPhone installer is still coming s
 
 ## Try the preview
 
-Install full Xcode with an iOS Simulator runtime and [XcodeGen](https://github.com/yonaskolb/XcodeGen). From the repository root, run the following commands.
+Install Rust with rustup, full Xcode with an iOS Simulator runtime and [XcodeGen](https://github.com/yonaskolb/XcodeGen). From the repository root, run the following commands.
 
 ```sh
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
 xcodegen generate --spec ios/project.yml
 open ios/GhostShell.xcodeproj
 ```
+
+The app target builds the same Rust HostRuntime as Android and desktop. The first build fetches Cargo dependencies. Widget extensions only read snapshots.
+
+The foreground app uses Rust for action selection, travel paths, local model instructions and companion settings. The first save imports existing preferences into `Application Support/companion.json`. Live Activity preferences and pending intents remain available through UserDefaults. The RuntimeTests target checks the shared fixtures, movement, device chat and a temporary profile across a session restart.
 
 Choose the GhostShell scheme and an iPhone destination. Press ⌘R to run the app or ⌘U for the interaction tests. The app supports iOS 16 and later. For the command-line build and resource checks, run `bash ios/build-simulator.sh`.
 
@@ -43,4 +48,6 @@ With Live Activities enabled on iOS 16.2 or later, deploying requests a Lock Scr
 
 For a device check, start the video, go Home and open Settings. Watch for a complete walk in each direction. Test pause, play, moving the window, resizing and returning to the app. Repeat with Snooze, Wake and Recall from the expanded Island. A skipped Picture in Picture test only validates inline playback on that destination.
 
-The preview workflow selects the iPhone 18 Pro with iOS 27.2. It runs the app through XCTest, records the simulator display and uploads only a short-lived encrypted archive. To capture your own session locally, use Simulator’s Record Screen command. A Simulator capture cannot verify physical device performance, the on-device model, or every device-specific authorization prompt.
+The [preview workflow](../.github/workflows/ios-preview.yml) builds the app, checks all 13 companions and both scenes, and boots an available iPhone Simulator. It runs the shared behavior fixtures through the app’s linked Rust library and exercises drag, recall, swarm and Lab controls. To repeat these checks in Xcode, select an iPhone Simulator and run RuntimeTests and the two Tour tests named `testDragRecall` and `testSwarmAndLab`.
+
+Use Simulator’s Record Screen command to capture a local session. A Simulator run cannot verify physical device performance, the on-device model or every device authorization prompt.

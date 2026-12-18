@@ -608,8 +608,8 @@ const STAGE_JS_PATH = path.join(PROJECT_ROOT, 'desktop_electron/renderer/js/comp
 const BUILD_STUDIO_JS_PATH = path.join(PROJECT_ROOT, 'desktop_electron/renderer/js/components/build_studio.js');
 const GIF_ENCODER_JS_PATH = path.join(PROJECT_ROOT, 'desktop_electron/renderer/js/core/gif_encoder.js');
 const ACTION_GEN_JS_PATH = path.join(PROJECT_ROOT, 'desktop_electron/renderer/js/core/action_generator.js');
-const ANDROID_CASING_PATH = path.join(PROJECT_ROOT, 'app/src/main/java/com/example/ui/screens/GhostShellProfileAndCardPanels.kt');
-const ANDROID_STUDIO_PATH = path.join(PROJECT_ROOT, 'app/src/main/java/com/example/ui/screens/GhostShellBuildStudio.kt');
+const ANDROID_CASING_PATH = path.join(PROJECT_ROOT, 'desktop_electron/tests/fixtures/android-v1/ui/screens/GhostShellProfileAndCardPanels.kt');
+const ANDROID_STUDIO_PATH = path.join(PROJECT_ROOT, 'desktop_electron/tests/fixtures/android-v1/ui/screens/GhostShellBuildStudio.kt');
 const DATAFLOW_MD_PATH = path.join(PROJECT_ROOT, 'dataflow.md');
 
 // ===========================================================================

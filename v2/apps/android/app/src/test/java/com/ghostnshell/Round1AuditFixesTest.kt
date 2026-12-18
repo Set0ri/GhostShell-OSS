@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class Round1AuditFixesTest {
+class Round1AuditFixesTest : EngineFixtureTest() {
 
     private fun newTempDir(prefix: String): File =
         Files.createTempDirectory(prefix).toFile().apply { deleteOnExit() }

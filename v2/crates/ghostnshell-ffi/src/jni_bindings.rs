@@ -239,8 +239,7 @@ pub unsafe extern "C" fn Java_com_ghostnshell_NativeEngine_nativeTick(
 ) {
     if let Some(state) = lookup_handle(handle) {
         let mut rt = state.runtime.lock();
-        rt.engine.tick(dt);
-        rt.drain_ring_events_for_leaderboard();
+        rt.advance(dt, HostRuntime::now_secs());
     }
 }
 

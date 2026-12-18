@@ -46,9 +46,10 @@ Unzip the portable build for your platform in a user-writable directory. Open Gh
 
 The 13 built-ins work offline. ShellDex downloads require Python 3 on PATH (`python3` on macOS or `python` on Windows). Portable builds store new downloads and Lab creations under the app's user data folder. Source builds and the MCP server use the checkout's `packs/installed` and `packs/local_imported` folders. To use a custom shell with your agent, create it in that checkout.
 
-For a source install, use Git and Node.js 22 or 24 LTS with npm. Packaging also requires Python 3. From the repository root run
+For a source install, use Git, Node.js 22 or 24 LTS with npm and [Rust with Cargo](https://rustup.rs). The portable app already includes the native runtime. Packaging also requires Python 3. From the repository root run
 
 ```sh
+rustup target add wasm32-unknown-unknown
 npm ci --prefix desktop_electron
 npm start --prefix desktop_electron
 ```
@@ -60,7 +61,7 @@ npm test --prefix desktop_electron
 python3 scripts/package-desktop.py dist
 ```
 
-The macOS command needs Command Line Tools. The optional Windows launcher `Start-GhostShell.bat -Mode v1` uses the same desktop. The experimental Rust desktop is available separately with `python3 scripts/dev.py run --target v2`.
+On macOS, install Command Line Tools. On Windows, install the Visual C++ build tools. The Windows launcher `Start-GhostShell.bat -Mode desktop` and `python3 scripts/dev.py run` start the same desktop. Older `v1` and `v2` launch flags are aliases.
 
 ### Android
 
@@ -80,18 +81,17 @@ Verify the APK contains both native libraries before distribution. Build the old
 
 ### iPhone and iPad
 
-**iOS coming soon.** The [SwiftUI preview](https://github.com/Set0ri/GhostShell-OSS/tree/codex/ios-preview) runs inside the app on iOS and iPadOS 16 or later. It includes 13 offline companions, a searchable ShellDex and two scenes.
+**iOS coming soon.** The [SwiftUI preview](../ios/README.md) runs inside the app on iOS and iPadOS 16 or later. It includes 13 offline companions, a searchable ShellDex and two scenes.
 
-On a Mac with Xcode, an iOS Simulator runtime and [XcodeGen](https://github.com/yonaskolb/XcodeGen), start in a folder where you can create a separate checkout.
+Install Xcode, an iOS Simulator runtime, XcodeGen and Rust as described in the [iOS guide](../ios/README.md). From this checkout, run
 
 ```sh
-git clone --depth 1 --branch codex/ios-preview https://github.com/Set0ri/GhostShell-OSS.git GhostShell-iOS
-cd GhostShell-iOS
+rustup target add aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-ios
 bash ios/build-simulator.sh
 open ios/GhostShell.xcodeproj
 ```
 
-Select an iPhone or iPad simulator and press **⌘R**. The existing December Simulator ZIP works only in Simulator. For a physical device, follow the [signing and build guide](https://github.com/Set0ri/GhostShell-OSS/blob/codex/ios-preview/ios/README.md#run-on-your-own-iphone-or-ipad).
+Select an iPhone or iPad simulator and press **⌘R**. The existing December Simulator ZIP works only in Simulator. For a physical device, follow the [signing and build guide](../ios/README.md#run-on-your-own-iphone-or-ipad).
 
 ## Create, deploy and connect an AI
 

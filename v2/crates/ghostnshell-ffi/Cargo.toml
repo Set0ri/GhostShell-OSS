@@ -26,8 +26,7 @@ bytemuck = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 parking_lot = { workspace = true }
-jni = { version = "0.21", default-features = false }
-napi = { version = "2.16", default-features = false, features = ["napi4"], optional = true }
+napi = { version = "2.16", default-features = false, features = ["napi4", "dyn-symbols"], optional = true }
 napi-derive = { version = "2.16", optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -35,6 +34,9 @@ wasm-bindgen = { version = "0.2" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ureq = { workspace = true }
+
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+jni = { version = "0.21", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

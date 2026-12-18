@@ -190,7 +190,7 @@ class MockDocument {
 const wardrobePath = path.resolve(__dirname, '../renderer/js/components/wardrobe.js');
 const stagePath = path.resolve(__dirname, '../renderer/js/components/stage.js');
 const stylePath = path.resolve(__dirname, '../renderer/css/style.css');
-const kotlinPath = path.resolve(__dirname, '../../app/src/main/java/com/example/ui/screens/GhostShellProfileAndCardPanels.kt');
+const kotlinPath = path.resolve(__dirname, 'fixtures/android-v1/ui/screens/GhostShellProfileAndCardPanels.kt');
 
 // =============================================================================
 // TEST SUITE 1: RAPID CYCLING & SEQUENTIAL CONSISTENCY (10,000 CYCLES)
@@ -711,7 +711,7 @@ runEmpiricalTest('Zero Borders Audit: 0 illegal borders in Desktop casing CSS an
   assert.ok(!kotlinContent.includes('.border('), 'GhostShellProfileAndCardPanels.kt must have 0 .border( modifier calls');
 
   // Check DashboardScreen.kt
-  const dashboardPath = path.resolve(__dirname, '../../app/src/main/java/com/example/ui/screens/DashboardScreen.kt');
+  const dashboardPath = path.resolve(__dirname, 'fixtures/android-v1/ui/screens/DashboardScreen.kt');
   const dashboardContent = fs.readFileSync(dashboardPath, 'utf8');
   assert.ok(!dashboardContent.includes('.border('), 'DashboardScreen.kt must have 0 .border( modifier calls');
 });

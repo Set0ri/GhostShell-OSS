@@ -39,3 +39,8 @@ lto = "thin"
 codegen-units = 1
 strip = "symbols"
 
+
+# Node loads a shared library directly. Keep its export table intact on macOS.
+[profile.desktop]
+inherits = "release"
+strip = "none"

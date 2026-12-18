@@ -1,5 +1,7 @@
 'use strict';
 
+const EncounterMotion = typeof GhostMotion !== 'undefined' ? GhostMotion : require('../../target/kinematics.js');
+
 // Predict the next approach from the two walking speeds. Coordinates are in
 // overlay points, with the feet as the common reference for different sizes.
 class Encounters {
@@ -59,24 +61,21 @@ class Encounters {
         if (!Encounters.sameFloor(a,b) || this.cooling(right)) continue;
         const dx=Encounters.center(b)-Encounters.center(a);
         const va=Encounters.speed(a), vb=Encounters.speed(b);
-        const closing=va-vb;
-        // A smaller bounding box approximates the opaque body inside the sprite.
-        const edge=(a.width+b.width)*.24;
-        if (closing <= 1 || dx > edge + closing*.23) break;
-        // Give an eligible story its opening before assigning a collision cooldown.
-        if (m.stories?.check?.()) return;
-        const fast=Math.abs(va)>=Math.abs(vb) ? left : right;
-        const slow=fast===left ? right : left;
-        const headOn=va>0 && vb<0;
         const prior=this.approaches.get(left);
         const chance=prior?.peer===right && prior.until>this.clock ? prior.chance : this.random();
+        const outcome=EncounterMotion.neighbor(dx,va,vb,a.width+b.width,chance);
+        if (!outcome) break;
+        const fast=EncounterMotion.frame[4] ? left : right;
+        const slow=fast===left ? right : left;
+        const tryJump=!!EncounterMotion.frame[5];
+        if (m.stories?.check?.()) return;
         let kind='pass';
-        if (chance < .42 && this.jump(fast,slow)) kind='jump';
-        else if (headOn && chance < .74 && dx<=edge+closing*.08) {
+        if (tryJump && this.jump(fast,slow)) kind='jump';
+        else if (outcome===2) {
           a.isFacingRight=false;
           b.isFacingRight=true;
           kind='bump';
-        } else if (headOn && chance < .74) {
+        } else if (outcome===3) {
           this.approaches.set(left,{peer:right,chance,until:this.clock+.32});
           break;
         }
@@ -90,22 +89,18 @@ class Encounters {
   jump(c,other) {
     const p=c.physics, q=other.physics;
     const dir=p.isFacingRight ? 1 : -1;
-    const lift=q.height*1.15 + p.height*.26;
-    const target=Encounters.center(q) + dir*(p.width+q.width)*.43 - p.width/2;
-    const distance=dir*(target-p.x);
-    if (distance < p.width*.42 || target < p.leftWallX || target > p.rightWallX ||
-        p.y-lift < p.ceilingY || Math.abs(p.floorY-p.y)>3) return false;
+    if (!EncounterMotion.pass_jump(p.x,p.y,p.width,p.height,dir,Encounters.speed(p),Encounters.speed(q),
+        q.x,q.width,q.height,p.leftWallX,p.rightWallX,p.ceilingY,p.floorY)) return false;
+    const [target,lift,vx,,seconds]=EncounterMotion.frame;
     // Don't clear one neighbor just to land on a third.
     for (const peer of this.manager.companions.values()) {
       const k=peer.physics;
       if (peer!==c && peer!==other && k && Encounters.sameFloor(p,k) &&
           Math.abs(Encounters.center(k)-(target+p.width/2)) < .31*(p.width+k.width)) return false;
     }
-    const seconds=Math.min(.92,Math.max(.45,distance/(Math.abs(Encounters.speed(p))*1.4)));
-    if (dir*Encounters.speed(q)>0 && distance/seconds<=Math.abs(Encounters.speed(q))*1.25) return false;
     p.actionQueue=[];
     p.frontFlight=null;
-    p.vx=dir*distance/seconds/60;
+    p.vx=vx;
     p.vy=0;
     p.setState('jump');
     p.neighborArc={ start:p.x, end:target, lift, seconds, time:0, width:p.width, floor:p.floorY };

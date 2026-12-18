@@ -28,7 +28,7 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
 
-class GhostNShellStudioSensoryTest {
+class GhostNShellStudioSensoryTest : EngineFixtureTest() {
 
     private fun newTempDir(prefix: String): File =
         Files.createTempDirectory(prefix).toFile().apply { deleteOnExit() }

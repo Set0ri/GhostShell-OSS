@@ -1,45 +1,19 @@
 // Pair actions are optional. A joint sprite belongs only to the depicted partners.
 const PairPlay = (() => {
   const lib = typeof ShellLibrary !== 'undefined' ? ShellLibrary : require('./shell_library.js');
-  const common = {
-    duo_pizza: 'Share pizza', duo_knight_oath: 'Knight’s oath', duo_sortie: 'Team sortie'
-  };
-  const couples = {
-    couple_bump: 'Meet cute', couple_flirt: 'Flirt', couple_scarf: 'Share a scarf',
-    couple_ask_ball: 'Invite to the ball', couple_dance: 'Dance together',
-    couple_sit_together: 'Sit together', couple_cuddle: 'Cuddle', couple_kiss: 'Kiss'
-  };
-  const scenes = {
-    'crimson_ace+masked_tactician': {
-      duo_knight_oath: 'duo_kallen_zero_knight_oath', duo_sortie: 'duo_kallen_zero_tactical_sortie'
-    },
-    'emerald_empress+masked_tactician': { duo_pizza: 'duo_cc_zero_pizza_banter' },
-    'crimson_ace+emerald_empress': {
-      duo_pizza: 'duo_kallen_cc_pizza_tussle', duo_sortie: 'duo_kallen_cc_crimson_witch_sortie'
-    }
-  };
-  const matched = new Set(['scarlet_duelist+serpent_duelist', 'scarlet_duelist+serpent_heiress']);
-  const keyFor = (a, b) => [lib.id(a), lib.id(b)].sort().join('+');
-  const pairAction = id => Object.hasOwn(common, id) || Object.hasOwn(couples, id);
+  const motion = typeof GhostMotion !== 'undefined' ? GhostMotion : require('../../target/kinematics.js');
+  const pairAction = id => motion.group({ kind: 'pairAction', id });
+  function actor(shell, p = {}) {
+    const record = lib.record(shell);
+    return { name: lib.id(shell), roles: Object.keys(record?.files || {}).filter(key => record.files[key]),
+      x: p.x, width: p.width, left: p.leftWallX, right: p.rightWallX };
+  }
+  const permissions = manager => ({
+    couples: manager.dracoHarrySyncEnabled !== false, scenes: manager.codeGeassSyncEnabled !== false
+  });
   function options(a, b, manager = {}) {
     if (!a || !b || a === b || !lib.record(a) || !lib.record(b)) return [];
-    const pair = keyFor(a, b);
-    const choices = { ...common };
-    if (matched.has(pair) && manager.dracoHarrySyncEnabled !== false) {
-      for (const key of Object.keys(couples)) {
-        if (lib.file(a, key) && lib.file(b, key)) choices[key] = couples[key];
-      }
-    }
-    // These two have individual poses and no combined artwork.
-    if (pair === 'hex_sheriff+impact_brawler') {
-      choices.couple_sit_together = couples.couple_sit_together;
-      choices.couple_dance = couples.couple_dance;
-    }
-    return Object.entries(choices).map(([id, label]) => {
-      const candidate = id.startsWith('couple_') ? id : manager.codeGeassSyncEnabled === false ? null : scenes[pair]?.[id];
-      const joint = lib.file(a, candidate) && lib.file(b, candidate) ? candidate : null;
-      return { id, label, joint };
-    });
+    return motion.group({ kind: 'options', actors: [actor(a),actor(b)], ...permissions(manager) }) || [];
   }
 
   const free = c => c?.physics && !c.physics.isDragging && !c.physics.isSnoozed &&
@@ -47,26 +21,11 @@ const PairPlay = (() => {
     !c.physics.frontFlight && !c._scene && !c._typing && !c._hiddenForCoupleVignette && !c._pairSession;
   function partners(manager, anchor) {
     if (!free(anchor) || !manager?.companions) return [];
-    return [...manager.companions.values()].filter(c => c !== anchor && free(c) &&
-      options(anchor.shell, c.shell, manager).length > 0)
-      .sort((a,b) => Math.abs(a.physics.x - anchor.physics.x) - Math.abs(b.physics.x - anchor.physics.x));
+    const members = [anchor, ...Array.from(manager.companions.values()).filter(c => c !== anchor && c.shell !== anchor.shell)];
+    const actors = members.map(c => ({name:lib.record(c.shell) ? lib.id(c.shell) : '', x:c.physics?.x, busy:!free(c)}));
+    return (motion.group({kind:'partners', actors}) || []).map(i => members[i]);
   }
 
-  const poses = {
-    ready: ['ready', 'salute', 'wave', 'cheer', 'idle'],
-    food: ['pizza_hut_feast_box', 'sit', 'cheer', 'idle'],
-    seat: ['sit', 'idle'], salute: ['salute', 'black_knights_salute', 'glory_to_mankind_salute', 'kneel', 'sit', 'idle'],
-    joy: ['cheer', 'wave', 'blush', 'idle'], launch: ['dash', 'run', 'walk', 'idle'],
-    spin: ['dance', 'twirl', 'cheer', 'walk', 'idle']
-  };
-  // Each entry is a duration in seconds and one pose per participant.
-  const beats = {
-    duo_pizza: [[0.65, 'ready', 'seat'], [1.65, 'food', 'food'], [0.8, 'joy', 'joy']],
-    duo_knight_oath: [[0.65, 'ready', 'ready'], [1.4, 'salute', 'salute'], [0.8, 'joy', 'joy']],
-    duo_sortie: [[0.55, 'ready', 'ready'], [1.35, 'launch', 'launch'], [0.7, 'joy', 'joy']],
-    couple_sit_together: [[0.7, 'joy', 'joy'], [3, 'seat', 'seat']],
-    couple_dance: [[0.6, 'ready', 'ready'], [2.4, 'spin', 'spin'], [0.8, 'joy', 'joy']]
-  };
   const clamp = (p, x) => Math.max(p.leftWallX, Math.min(p.rightWallX, x));
   // A shared prop keeps the action legible on shells with just idle and walk.
   const props = {
@@ -101,13 +60,13 @@ const PairPlay = (() => {
   }
 
   function frame(s) {
-    const [duration, ...names] = s.beats[s.index];
+    const { duration, keys, right } = s.beats[s.index];
     s.duration = duration;
     s.members.forEach((c, i) => {
       const p = c.physics;
-      const key = s.joint || lib.pick(c.shell, ...poses[names[i]]);
+      const key = keys[i];
       p.triggerAction('clip_' + key, { soloOnly: true, qaHold: false });
-      p.isFacingRight = s.id === 'duo_sortie' && s.index === 1 ? s.heading > 0 : i === 0;
+      p.isFacingRight = right[i];
       p.y = p.floorY;
       p.customActionHoldRemainingMs = p.behaviorCountdown = duration * 1000 + 500;
       s.keys[i] = key;
@@ -135,23 +94,16 @@ const PairPlay = (() => {
   function start(manager, anchor, peer, id) {
     if (!manager?.companions || ![...manager.companions.values()].includes(anchor) ||
         !partners(manager, anchor).includes(peer)) return false;
-    const choice = options(anchor.shell, peer.shell, manager).find(x => x.id === id);
-    if (!choice) return false;
     const members = [anchor, peer].sort((a,b) => a.physics.x - b.physics.x);
-    const [a,b] = members.map(c => c.physics);
-    const width = (a.width + b.width) / 2;
-    const mid = (a.x + b.x) / 2;
-    const direction = mid < (a.leftWallX + a.rightWallX) / 2 ? 1 : -1;
-    const s = { manager, members, id, width, keys: [], joint: choice.joint, index: 0,
-      beats: choice.joint ? [[4]] : beats[id], heading: direction, elapsed: 0 };
-    const space = choice.joint ? 0 : width * (id === 'couple_sit_together' ? 0.27 : 0.45);
-    const center = Math.max(a.leftWallX + space, Math.min(b.rightWallX - space, mid));
-    s.origin = members.map((c, i) => {
+    const plan = motion.group({ kind: 'pair', actors: members.map(c => actor(c.shell,c.physics)),
+      id, ...permissions(manager) });
+    if (!plan) return false;
+    const s = { manager, members, id, keys: [], index: 0, elapsed: 0, ...plan };
+    members.forEach((c, i) => {
       c._pairSession = s;
-      c.physics.x = clamp(c.physics, center + (i ? space : -space));
-      return c.physics.x;
+      c.physics.x = s.origin[i];
     });
-    if (choice.joint && members[1].mascotEl) {
+    if (s.joint && members[1].mascotEl) {
       const style = members[1].mascotEl.style;
       s.opacity = style.opacity;
       s.pointerEvents = style.pointerEvents;
@@ -181,15 +133,10 @@ const PairPlay = (() => {
       }
       s.elapsed += dt;
       if (!s.joint && s.index === 1) {
-        const u = Math.min(1, s.elapsed / s.duration);
-        const sortie = s.id === 'duo_sortie';
-        const dance = s.id === 'couple_dance';
-        const motion = sortie ? s.heading * 1.9 * u : dance ? 0.26 * Math.sin(4 * Math.PI * u) : 0;
-        for (const [i,m] of s.members.entries()) {
-          const left = s.members[0].physics.leftWallX - s.origin[0];
-          const right = s.members[1].physics.rightWallX - s.origin[1];
-          m.physics.x = clamp(m.physics, s.origin[i] + Math.max(left, Math.min(right, s.width * motion)));
-        }
+        const [a,b] = s.members;
+        const dx = motion.pair_delta(s.motion, s.heading, s.elapsed / s.duration, s.width,
+          a.physics.leftWallX - s.origin[0], b.physics.rightWallX - s.origin[1]);
+        for (const [i,m] of s.members.entries()) m.physics.x = clamp(m.physics, s.origin[i] + dx);
       }
       moveProp(s);
       if (s.elapsed >= s.duration) {

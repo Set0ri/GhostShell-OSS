@@ -1,4 +1,6 @@
 pub mod budget;
+pub mod companion;
+pub mod dialogue;
 pub mod key_storage;
 pub mod local_gemma;
 pub mod model_hub;

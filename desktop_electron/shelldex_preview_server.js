@@ -13,7 +13,6 @@ const path = require('path');
 const ELECTRON_DIR = path.resolve(__dirname);
 const REPO_ROOT = path.resolve(ELECTRON_DIR, '..');
 const RENDERER_DIR = path.join(ELECTRON_DIR, 'renderer');
-const ANDROID_ASSETS_DIR = path.join(REPO_ROOT, 'app', 'src', 'main', 'assets');
 const DESKTOP_ASSETS_DIR = path.join(ELECTRON_DIR, 'assets');
 
 const MIME_TYPES = {
@@ -41,11 +40,22 @@ function safeResolve(baseDir, relPath) {
 }
 
 function resolveRequestFile(urlPath) {
+  // Serve only the sandboxed motion code. The native library stays private to Electron.
+  if (urlPath === '/target/kinematics.js') {
+    return path.join(ELECTRON_DIR, 'target', 'kinematics.js');
+  }
   if (urlPath === '/' || urlPath === '/index.html') {
     return path.join(RENDERER_DIR, 'index.html');
   }
   if (urlPath.startsWith('/app/src/main/assets/')) {
-    return safeResolve(ANDROID_ASSETS_DIR, urlPath.slice('/app/src/main/assets/'.length));
+    // Older preview URLs refer to the same eggs and scenery by the old Android path.
+    const asset = urlPath.slice('/app/src/main/assets/'.length);
+    if (asset === 'tiny_avatar_actions.json' || asset === 'tiny_avatar_behaviors.json') {
+      return safeResolve(path.join(REPO_ROOT, 'shared', 'android'), asset);
+    }
+    if (asset.startsWith('shelldex/eggs/')) return safeResolve(DESKTOP_ASSETS_DIR, asset);
+    if (asset.startsWith('shelldex/scapes/')) return safeResolve(path.join(RENDERER_DIR, 'assets'), asset);
+    return null;
   }
   if (urlPath.startsWith('/packs/installed/')) {
     const installedCandidate = safeResolve(REPO_ROOT, urlPath.slice(1));

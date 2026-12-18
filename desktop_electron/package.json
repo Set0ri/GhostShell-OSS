@@ -5,6 +5,10 @@
   "main": "main.js",
   "scripts": {
     "prepare": "node scripts/build_mascot_vectors.cjs",
+    "prestart": "npm run build:runtime",
+    "pretest": "npm run build:runtime",
+    "start:built": "electron .",
+    "build:runtime": "node ../scripts/build-runtime.cjs",
     "start": "electron .",
     "shell": "node shell.js",
     "test": "node tests/run_all.js",

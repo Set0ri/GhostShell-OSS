@@ -38,7 +38,7 @@ def release(dex=None, downloads=None):
     for row in catalog["shells"]:
         slug = row["slug"]
         check(re.fullmatch(r"[a-z0-9_]+", slug) and row["zipFile"] == "zips/" + slug + ".zip", slug)
-        check(re.fullmatch(r"https://(?:raw\.githubusercontent\.com/Set0ri/GhostShell-shell-packs/[0-9a-f]{40}/zips/|github\.com/Set0ri/GhostShell-shell-packs/releases/download/shells-[0-9.]+/)" +
+        check(re.fullmatch(r"https://(?:raw\.githubusercontent\.com/Set0ri/(?:Shelldex|GhostShell-shell-packs)/[0-9a-f]{40}/zips/|github\.com/Set0ri/(?:Shelldex|GhostShell-shell-packs)/releases/download/shells-[0-9.]+/)" +
                            re.escape(slug + ".zip"), row["downloadUrl"]), slug)
     print(f"Verified {len(names)} assets and {len(slugs)} optional entries")
     if dex is None:

@@ -41,17 +41,12 @@ impl NodeGhostEngine {
         self.inner.release_drag(id, vx as f32, vy as f32);
     }
 
-    /// Expose zero-copy typed buffer directly referencing Rust memory heap.
+    /// Return an owned copy so JS can retain a frame across subsequent ticks.
     #[napi]
-    pub unsafe fn get_snapshot_buffer(&self, _env: Env) -> Result<Uint8Array> {
-        let ptr = self.inner.get_snapshot_buffer_ptr() as *mut u8;
-        let len = self.inner.get_snapshot_buffer_len();
-        if ptr.is_null() || len == 0 {
-            Ok(Uint8Array::new(vec![]))
-        } else {
-            let slice = std::slice::from_raw_parts(ptr, len);
-            Ok(Uint8Array::new(slice.to_vec()))
-        }
+    pub fn get_snapshot_buffer(&self, _env: Env) -> Result<Uint8Array> {
+        Ok(Uint8Array::new(
+            bytemuck::cast_slice(self.inner.get_snapshots()).to_vec(),
+        ))
     }
 
     #[napi]
@@ -120,7 +115,7 @@ impl NodeGhostEngine {
         self.inner
             .apply_generic_action(&shell_id, &action_id)
             .map(|_| true)
-            .map_err(|e| napi::Error::from_reason(e))
+            .map_err(napi::Error::from_reason)
     }
 
     #[napi]
@@ -128,7 +123,7 @@ impl NodeGhostEngine {
         self.inner
             .set_api_key(&provider, &key)
             .map(|_| true)
-            .map_err(|e| napi::Error::from_reason(e))
+            .map_err(napi::Error::from_reason)
     }
 
     #[napi]
@@ -141,7 +136,7 @@ impl NodeGhostEngine {
         let ts = current_time_secs.max(0) as u64;
         self.inner
             .fetch_models_json(&provider, ts)
-            .map_err(|e| napi::Error::from_reason(e))
+            .map_err(napi::Error::from_reason)
     }
 
     #[napi]
@@ -181,7 +176,7 @@ impl NodeGhostEngine {
         self.inner
             .reserve_budget_spend(estimated_usd, &provider, &model, ts)
             .map(|id| id as i64)
-            .map_err(|e| napi::Error::from_reason(e))
+            .map_err(napi::Error::from_reason)
     }
 
     #[napi]
@@ -189,7 +184,7 @@ impl NodeGhostEngine {
         self.inner
             .commit_budget_spend(reservation_id as u64, actual_usd)
             .map(|_| true)
-            .map_err(|e| napi::Error::from_reason(e))
+            .map_err(napi::Error::from_reason)
     }
 
     #[napi]
@@ -420,5 +415,36 @@ impl NodeGhostEngine {
             .inner
             .resolve_companion_settings(&companion_id, is_main);
         serde_json::to_string(&eff).map_err(|e| napi::Error::from_reason(e.to_string()))
+    }
+}
+
+#[cfg(feature = "node_bindings")]
+#[napi]
+pub struct CompanionSession {
+    session: crate::session::Session,
+}
+
+#[cfg(feature = "node_bindings")]
+#[napi]
+impl CompanionSession {
+    #[napi(constructor)]
+    pub fn new() -> Self {
+        Self {
+            session: crate::session::Session::new(1, 1),
+        }
+    }
+
+    #[napi]
+    pub fn call(&mut self, request: String) -> Result<String> {
+        self.session
+            .call(&request)
+            .ok_or_else(|| Error::from_reason("Missing runtime reply"))
+    }
+}
+
+#[cfg(feature = "node_bindings")]
+impl Default for CompanionSession {
+    fn default() -> Self {
+        Self::new()
     }
 }

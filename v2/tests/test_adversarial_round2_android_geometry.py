@@ -2,7 +2,7 @@
 Adversarial Empirical Challenge Harness for Android Vector Geometry,
 Aspect Ratio Scaling, Zero-Allocation Caching, and 5-Beat Storyboard Kinematics.
 
-Run with: python "GhostNShell 2.0/tests/test_adversarial_round2_android_geometry.py"
+Run with: python "v2/tests/test_adversarial_round2_android_geometry.py"
 """
 
 import math
@@ -15,11 +15,8 @@ import xml.etree.ElementTree as ET
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 SVG_PATH = os.path.join(REPO_ROOT, "assets", "brand", "svg", "ghostshell-mark.svg")
-V1_PATHS_KT = os.path.join(REPO_ROOT, "app", "src", "main", "java", "com", "example", "ui", "components", "icons", "GhostShellVectorPaths.kt")
 V2_PATHS_KT = os.path.join(REPO_ROOT, "v2", "apps", "android", "app", "src", "main", "java", "com", "ghostnshell", "ui", "GhostShellVectorPaths.kt")
-V1_TUTORIAL_KT = os.path.join(REPO_ROOT, "app", "src", "main", "java", "com", "example", "ui", "components", "MinimalTutorialAnimatedSvg.kt")
 V2_TUTORIAL_KT = os.path.join(REPO_ROOT, "v2", "apps", "android", "app", "src", "main", "java", "com", "ghostnshell", "ui", "GhostShellIntroAnimatedSvg.kt")
-V1_ICONS_KT = os.path.join(REPO_ROOT, "app", "src", "main", "java", "com", "example", "ui", "components", "icons", "CompanionIcons.kt")
 V2_MAIN_KT = os.path.join(REPO_ROOT, "v2", "apps", "android", "app", "src", "main", "java", "com", "ghostnshell", "MainActivity.kt")
 V2_OVERLAY_KT = os.path.join(REPO_ROOT, "v2", "apps", "android", "app", "src", "main", "java", "com", "ghostnshell", "overlay", "OverlayVectorIcons.kt")
 
@@ -77,36 +74,36 @@ def run_tests(quiet=False):
     for eid in expected_ids:
         check(eid in svg_paths, f"SVG contains path id='{eid}'")
 
-    for label, kt_file in [("Android 1.0", V1_PATHS_KT), ("Android 2.0", V2_PATHS_KT)]:
-        check(os.path.exists(kt_file), f"{label} GhostShellVectorPaths.kt exists")
-        consts, content = extract_kotlin_consts(kt_file)
+    check(os.path.exists(V2_PATHS_KT), "Android GhostShellVectorPaths.kt exists")
+    consts, content = extract_kotlin_consts(V2_PATHS_KT)
 
-        check(consts.get("VB_WIDTH") == 1038.69, f"{label} VB_WIDTH == 1038.69")
-        check(consts.get("VB_HEIGHT") == 1000.0, f"{label} VB_HEIGHT == 1000.0")
-        check(consts.get("SHELL_CENTER_X") == 519.34, f"{label} SHELL_CENTER_X == 519.34")
-        check(consts.get("SHELL_CENTER_Y") == 592.6, f"{label} SHELL_CENTER_Y == 592.6")
-        check(consts.get("GHOST_CENTER_X") == 519.34, f"{label} GHOST_CENTER_X == 519.34")
-        check(consts.get("GHOST_CENTER_Y") == 187.16, f"{label} GHOST_CENTER_Y == 187.16")
-        check(abs(consts.get("GHOST_OFFSET_Y_FROM_SHELL") - 405.44) < 1e-4, f"{label} GHOST_OFFSET_Y_FROM_SHELL == 405.44")
+    check(consts.get("VB_WIDTH") == 1038.69, "Android VB_WIDTH == 1038.69")
+    check(consts.get("VB_HEIGHT") == 1000.0, "Android VB_HEIGHT == 1000.0")
+    check(consts.get("SHELL_CENTER_X") == 519.34, "Android SHELL_CENTER_X == 519.34")
+    check(consts.get("SHELL_CENTER_Y") == 592.6, "Android SHELL_CENTER_Y == 592.6")
+    check(consts.get("GHOST_CENTER_X") == 519.34, "Android GHOST_CENTER_X == 519.34")
+    check(consts.get("GHOST_CENTER_Y") == 187.16, "Android GHOST_CENTER_Y == 187.16")
+    check(abs(consts.get("GHOST_OFFSET_Y_FROM_SHELL") - 405.44) < 1e-4, "Android GHOST_OFFSET_Y_FROM_SHELL == 405.44")
 
-        # Compare exact verbatim paths
-        check(consts.get("COCKPIT_PATH") == svg_paths["cockpit"], f"{label} COCKPIT_PATH is verbatim match")
-        check(consts.get("BODY_BAND_PATH") == svg_paths["body-band"], f"{label} BODY_BAND_PATH is verbatim match")
-        check(consts.get("BODY_PATH") == svg_paths["body"], f"{label} BODY_PATH is verbatim match")
-        check(consts.get("SHOULDER_PADS_PATH") == svg_paths["shoulder-pads"], f"{label} SHOULDER_PADS_PATH is verbatim match")
-        check(consts.get("ARMS_PATH") == svg_paths["arms"], f"{label} ARMS_PATH is verbatim match")
-        check(consts.get("LEGS_PATH") == svg_paths["legs"], f"{label} LEGS_PATH is verbatim match")
-        check(consts.get("GHOST_BODY_PATH") == svg_paths["ghost-body"], f"{label} GHOST_BODY_PATH is verbatim match")
-        check(consts.get("GHOST_EYES_PATH") == svg_paths["ghost-eyes"], f"{label} GHOST_EYES_PATH is verbatim match")
+    # Check both live drawing paths against the canonical artwork. Each
+    # renderer must cache the correct path, even when two SVGs look similar.
+    for eid in expected_ids:
+        const = eid.upper().replace("-", "_") + "_PATH"
+        name = re.sub(r"-(.)", lambda m: m[1].upper(), eid)
+        check(consts.get(const) == svg_paths[eid], f"Android {const} matches SVG")
+        for suffix, kind in [("Path", "Path"), ("Native", "NativePath")]:
+            field = name + suffix
+            pattern = rf"val\s+{field}:\s*{kind}\s+by lazy\s*\{{\s*PathParser\.createPathFromPathData\({const}\)"
+            check(re.search(pattern, content), f"{field} caches {const}")
 
-        # Verify eye center coordinates and subpaths
-        left_eye_sub = consts.get("GHOST_LEFT_EYE_PATH")
-        right_eye_sub = consts.get("GHOST_RIGHT_EYE_PATH")
-        check(left_eye_sub + right_eye_sub == svg_paths["ghost-eyes"], f"{label} GHOST_LEFT_EYE_PATH + GHOST_RIGHT_EYE_PATH compose full ghost-eyes path")
-        check(consts.get("LEFT_EYE_X") == 465.59, f"{label} LEFT_EYE_X == 465.59")
-        check(consts.get("LEFT_EYE_Y") == 149.24, f"{label} LEFT_EYE_Y == 149.24")
-        check(consts.get("RIGHT_EYE_X") == 573.10, f"{label} RIGHT_EYE_X == 573.10")
-        check(consts.get("RIGHT_EYE_Y") == 149.24, f"{label} RIGHT_EYE_Y == 149.24")
+    # Verify eye center coordinates and subpaths
+    left_eye_sub = consts.get("GHOST_LEFT_EYE_PATH")
+    right_eye_sub = consts.get("GHOST_RIGHT_EYE_PATH")
+    check(left_eye_sub + right_eye_sub == svg_paths["ghost-eyes"], "Android GHOST_LEFT_EYE_PATH + GHOST_RIGHT_EYE_PATH compose full ghost-eyes path")
+    check(consts.get("LEFT_EYE_X") == 465.59, "Android LEFT_EYE_X == 465.59")
+    check(consts.get("LEFT_EYE_Y") == 149.24, "Android LEFT_EYE_Y == 149.24")
+    check(consts.get("RIGHT_EYE_X") == 573.10, "Android RIGHT_EYE_X == 573.10")
+    check(consts.get("RIGHT_EYE_Y") == 149.24, "Android RIGHT_EYE_Y == 149.24")
 
     if not quiet_mode:
         print("\n" + "=" * 80)
@@ -134,7 +131,7 @@ def run_tests(quiet=False):
     ]
 
     for w, h, desc in test_viewports:
-        # Algorithm 1: CompanionIcons & MainActivity brand badge
+        # MainActivity brand badge
         target = min(w, h) * 0.74
         scale = target / vb_w if target > 0 else 0.0
         scaled_w = vb_w * scale
@@ -274,20 +271,12 @@ def run_tests(quiet=False):
         print("CHALLENGE 4: ZERO ALLOCATION & STATIC MEMORY IN CANVASES")
         print("=" * 80)
 
-    for label, kt_file in [("Android 1.0", V1_PATHS_KT), ("Android 2.0", V2_PATHS_KT)]:
-        with open(kt_file, "r", encoding="utf-8") as f:
-            lines = f.readlines()
-
-        # Check that all cached paths and paints use 'by lazy'
-        lazy_props = [line.strip() for line in lines if " by lazy {" in line]
-        check(len(lazy_props) >= 12, f"{label} contains {len(lazy_props)} lazy singleton cached vector paths and paints")
-
-        # Check drawing functions inside GhostShellVectorPaths do not instantiate Path() or Paint()
-        fn_blocks = re.findall(r'fun\s+(\w+)\s*\([^)]*\)[^{]*\{([^}]+(?:\{[^}]*\}[^}]+)*)\}', "".join(lines))
-        for fn_name, fn_body in fn_blocks:
-            if "draw" in fn_name:
-                allocations = re.findall(r'(Path\(\)|Paint\(\)|NativePaint\(\)|NativePath\(\))', fn_body)
-                check(len(allocations) == 0, f"{label} GhostShellVectorPaths.{fn_name} has ZERO dynamic heap allocations ({allocations})")
+    # Check drawing functions inside GhostShellVectorPaths do not instantiate Path() or Paint()
+    fn_blocks = re.findall(r'fun\s+(\w+)\s*\([^)]*\)[^{]*\{([^}]+(?:\{[^}]*\}[^}]+)*)\}', content)
+    for fn_name, fn_body in fn_blocks:
+        if "draw" in fn_name:
+            allocations = re.findall(r'(Path\(\)|Paint\(\)|NativePaint\(\)|NativePath\(\))', fn_body)
+            check(len(allocations) == 0, f"Android GhostShellVectorPaths.{fn_name} has ZERO dynamic heap allocations ({allocations})")
 
     # In OverlayVectorIcons.kt, check Glyph.LOGO
     with open(V2_OVERLAY_KT, "r", encoding="utf-8") as f:
@@ -329,7 +318,7 @@ def run_tests(quiet=False):
         check("drawFullMark" in badge_body, "GhostShellBrandBadge draws full authentic mark")
 
     # Scan Compose files for border policy violations
-    compose_files = [V1_PATHS_KT, V2_PATHS_KT, V1_TUTORIAL_KT, V2_TUTORIAL_KT, V1_ICONS_KT, V2_MAIN_KT]
+    compose_files = [V2_PATHS_KT, V2_TUTORIAL_KT, V2_MAIN_KT, V2_OVERLAY_KT]
     for cf in compose_files:
         with open(cf, "r", encoding="utf-8") as f:
             ccontent = f.read()

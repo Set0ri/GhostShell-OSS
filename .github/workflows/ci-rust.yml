@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, master, "release/**"]
     paths:
+      - "shared/behavior/**"
       - "v2/**"
       - "assets/**"
       - "packs/**"
@@ -12,6 +13,7 @@ on:
   pull_request:
     branches: [main, master]
     paths:
+      - "shared/behavior/**"
       - "v2/**"
       - "assets/**"
       - "packs/**"
