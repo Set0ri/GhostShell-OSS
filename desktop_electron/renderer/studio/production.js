@@ -60,6 +60,9 @@ const AtelierProduction = (() => {
     }
     return rows;
   }
+  function packMotion(durations,idleVariants) {
+    return idleVariants?.length ? {durations,idleVariants} : {durations};
+  }
   function metadataError(p,plan){
     const m=p.metadata;
     if(!m.name.trim()||m.name.length>120)return 'Add a shell name.';
@@ -67,6 +70,13 @@ const AtelierProduction = (() => {
     if(!m.author.trim()||m.author.length>120)return 'Credit the creator.';
     if(!m.license.trim()||m.license.length>64)return 'Add the license or local use terms.';
     if(m.bio.length>2000)return 'Shorten the description.';
+    if(m.idleVariants!==undefined){
+      const variants=m.idleVariants;
+      const loops=new Set(plan.actions.filter(a=>!a.once).map(a=>a.key));
+      if(!Array.isArray(variants)||variants.length>16||new Set(variants).size!==variants.length||
+          variants.some(k=>k==='idle'||!loops.has('idle')||!loops.has(k)))
+        return 'Choose distinct looping idle variants from this action plan.';
+    }
     try{sequences(m.sequences,plan.actions);}catch(err){return err.message;}
     return '';
   }
@@ -212,7 +222,7 @@ const AtelierProduction = (() => {
   }
   async function bind(p,r,plan,store) {
     if(!status(p,r,plan).graduated)throw Error('Finish Shell Review first.');
-    const {sequences:raw,...meta}=p.metadata;
+    const {sequences:raw,idleVariants,...meta}=p.metadata;
     const clips={},checksums={},durations={},items=[],seen=new Set();
     const patch=plan.actions.length===1;
     const add=(file,value)=>items.push([file,new Blob([JSON.stringify(value,null,2)+'\n'])]);
@@ -239,7 +249,7 @@ const AtelierProduction = (() => {
         items.push([(ext==='json'?'review/':patch?'action/':'pack/')+file,blob,sha]);
       }
     }
-    const manifest={schema_version:1,pack:'local_atelier',...meta,sprites:clips,motion:{durations},checksums,
+    const manifest={schema_version:1,pack:'local_atelier',...meta,sprites:clips,motion:packMotion(durations,idleVariants),checksums,
       generation:{animation_pipeline:'ShellLoom',profile:plan.profile}};
     if(!patch&&!clips.idle)throw Error('A full pack needs idle.');
     add(patch?'action-update.json':'pack/manifest.json',manifest);
@@ -249,6 +259,6 @@ const AtelierProduction = (() => {
     return archive(items);
   }
   return {steadyVersion,keyedVersion,poisedVersion,validPoise,poisedBeats,idleBeats,setup,hdAction,canApprove,locked,buildPlan,sequences,metadataError,inspectRecord,matches,
-    contactError,gaitError,stride,reviewed,status,accept,bind,archive};
+    contactError,gaitError,stride,reviewed,status,accept,bind,archive,packMotion};
 })();
 if(typeof module!=='undefined')module.exports=AtelierProduction;

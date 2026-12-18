@@ -16,6 +16,12 @@ Start in [Shell Atelier](shell-studio.md). Review front and back for structure, 
 6. **Check the exported motion.** Save a map from each action to its source sheets, cel order, exposures and generated in-betweens. Report source drawings, distinct decoded images and timed frames separately. Inspect loops in motion at normal speed and frame by frame on light and dark backgrounds at desktop scale. Confirm both travel directions, hand contact, planted feet, stable head size, clean alpha, margins, timing, action coverage, checksums, fallback GIFs and actual app playback.
 7. **Replace safely.** Archive the original pack, sources and previews before replacing verified actions. Keep unrelated editions and selections intact. Keep private art and render caches outside public source commits.
 
+## Random idle playback
+
+To give a desktop pack more than one resting performance, set `metadata.idleVariants` to an array of additional looping action keys in the Atelier project before review. For example, `["alternate_idle"]` gives the original `idle` and `alternate_idle` equal chances. Shell Binder and the local installer save this list as `motion.idleVariants` alongside the clip durations in the manifest.
+
+The desktop chooses on entry to idle and at the end of each complete loop. A take can repeat. Explicit previews, held actions and fallback artwork keep their selected clip. Leaving out the list keeps the single idle. Check both loop seams and the handoff between takes at desktop size.
+
 ## Checking flicker and alignment
 
 Use the [shared finish checks](../tools/shellloom/build/finish.cjs) on registered, uncompressed drawings before approving a change. Compare both delivery formats against the existing export at desktop size. Keep deliberate lighting changes, stride timing and manually reviewed offsets. Keep costume-specific corrections tied to their source sheets. The comparison creates private candidates and leaves both installations intact.

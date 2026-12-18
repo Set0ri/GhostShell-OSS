@@ -20,6 +20,9 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -142,8 +145,7 @@ internal fun ShellPrint(
     }.background(Color(0xff101527))) {
         val width = maxWidth
         val height = maxHeight
-        val number = if (face == CardFace.Front && shown == CardFace.Front) 0
-            else remember(assets, id, catalog) { ShellPrints.number(assets, id, catalog) }
+        val number = remember(assets, id, catalog) { ShellPrints.number(assets, id, catalog) }
         if (shown == CardFace.Details) {
             ShellPanorama(id, title, number, edition, scene, portrait, glow)
             return@BoxWithConstraints
@@ -159,7 +161,7 @@ internal fun ShellPrint(
         }
         // Start decoding as the flip begins, while the front is still visible.
         if (face == CardFace.Back || back) {
-            ShellBack(title, description, edition, number, tilt, visible = back, rarity = progress?.age?.rarity)
+            ShellBack(title, description, edition, tilt, visible = back, rarity = progress?.age?.rarity)
             if (back) return@BoxWithConstraints
         }
         if (art != "ink" && art != "void") {
@@ -201,6 +203,22 @@ internal fun ShellPrint(
         fun type(fraction: Float, min: Float = 0f) = with(density) {
             (width.value * fraction).coerceAtLeast(min).dp.toSp()
         }
+        // Feather the corner into the art so the folio stays legible without a badge.
+        val corner = if (ink) Color.White else Color(0xff070916)
+        Canvas(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight).size(width * .46f)) {
+            drawRect(Brush.radialGradient(listOf(corner.copy(.62f), corner.copy(.42f), corner.copy(0f)),
+                center = Offset(size.width * .82f, size.height * .13f), radius = size.width * .79f))
+        }
+        Text(buildAnnotatedString {
+            withStyle(SpanStyle(fontSize = type(.038f, 8f))) { append("#") }
+            append(number.toString().padStart(3, '0'))
+        }, Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)
+            .absolutePadding(top = width * .048f, right = width * .062f),
+            color = if (ink) Color(0xff382e29) else Color(0xfffffbf2),
+            fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium,
+            fontSize = type(.052f, 10f), letterSpacing = type(.003f),
+            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum, lnum",
+                shadow = Shadow(corner.copy(.85f), Offset(0f, 1f), 4f)))
         val nameSize = type(when {
             fire -> .148f
             spaced -> .059f

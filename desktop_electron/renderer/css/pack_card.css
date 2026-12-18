@@ -225,7 +225,7 @@
   margin: 6cqw 0 0;
   padding: 0;
   width: 100%;
-  background: linear-gradient(#ffffff38,#ffffff38) center 6cqw / 80% 1px no-repeat;
+  background: linear-gradient(#ffffff38,#ffffff38) center 6cqw / 83.333% 1px no-repeat;
 }
 .pack-levels li { display: grid; flex: 1; gap: 1.7cqw; justify-items: center; }
 .pack-levels span {
@@ -237,7 +237,8 @@
   color: var(--pack-tint);
   background: color-mix(in srgb, var(--pack-tint) 10%, var(--pack-paper));
 }
-.pack-levels li:first-child span { background: color-mix(in srgb, var(--pack-tint) 25%, var(--pack-paper)); }
+.pack-levels li:first-child img { width: 9cqw; height: 9cqw; }
+.pack-levels li:nth-child(2) span { background: color-mix(in srgb, var(--pack-tint) 25%, var(--pack-paper)); }
 .pack-levels img { width: 11cqw; height: 11cqw; object-fit: contain; }
 .pack-levels svg { width: 4.6cqw; height: 4.6cqw; }
 .pack-meta .pack-action-name {

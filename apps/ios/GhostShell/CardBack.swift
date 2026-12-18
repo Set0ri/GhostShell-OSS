@@ -99,7 +99,6 @@ struct CardBack: View {
             let info = shell.printInfo
             let rank = (growth.visible(shell.id)?.age.rarity ?? info.rarity).lowercased()
             let finish = Self.finishes.contains(rank) ? rank : "classic"
-            let number = shell.cardNumber
             let metal = design.metal(finish)
             ZStack(alignment: .topLeading) {
                 stock(design.prefix + finish + ".webp")
@@ -125,11 +124,6 @@ struct CardBack: View {
                     .renderingMode(.template).resizable().frame(width: unit * 31, height: unit * 31)
                     .foregroundStyle(metal)
                     .padding(unit * 24).accessibilityHidden(true)
-                Text(String(format: "#%03d", number))
-                    .font(.system(size: 14 * unit, weight: .medium, design: .monospaced))
-                    .tracking(unit).foregroundStyle(design.ink)
-                    .padding(.leading, unit * 26).padding(.bottom, unit * 24)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
     }

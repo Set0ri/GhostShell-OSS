@@ -1224,6 +1224,7 @@ class WardrobeComponent {
             document.getElementById('wardrobeGrid')?.querySelector('[data-shell-id="' + shell.id + '"] .card-form-toggle')?.focus({ preventScroll: true });
             return;
           }
+          if (e.target.closest('.growth-badge [data-evolve]')) return globalThis.Growth.request(shell.id);
           if (e.target.closest('.growth-badge')) return this.app.shelldex.openLineage(shell.id);
           if (e.target.closest('.card-deploy-btn') || e.target.closest('.card-edit-btn')) return;
           this._inspectCard(shell, groups);

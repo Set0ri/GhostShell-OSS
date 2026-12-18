@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -248,8 +247,8 @@ internal fun ShellPanorama(id: String, title: String, number: Int, edition: JSON
     val growth = rememberGrowth()
     val progress = growth.visible(id)
     val evolving = progress != null
-    var reveal by remember(slug) { mutableStateOf<String?>(null) }
-    reveal?.let { GrowthReveal(slug,it) { reveal = null } }
+    var reveal by remember(slug) { mutableStateOf<Int?>(null) }
+    reveal?.let { GrowthReveal(slug, if (it == 0) "hatch" else "evolve", it) { reveal = null } }
     val facts by produceState(PrintFacts(), slug) {
         value = withContext(Dispatchers.IO) { printFacts(assets, slug, edition) }
     }
@@ -263,9 +262,9 @@ internal fun ShellPanorama(id: String, title: String, number: Int, edition: JSON
         val density = LocalDensity.current
         fun type(amount: Float) = with(density) { (u * amount).toSp() }
         val floor = (edition?.optDouble("floor", 54.0) ?: 54.0).toFloat() * 1.5f
-        val feet = minOf(floor, when { expanded -> 60f; evolving -> if (progress?.ready == true) 61f else 66f; else -> 77f })
+        val feet = minOf(floor, when { expanded -> 60f; evolving -> 66f; else -> 77f })
         val actor = when { expanded -> 37f; evolving -> 52f; else -> 43f }
-        val stage = when { expanded -> 94; evolving -> if (progress?.ready == true) 81 else 87; else -> 110 }
+        val stage = when { expanded -> 94; evolving -> 87; else -> 110 }
         if (scene != null) Image(scene, null, Modifier.fillMaxSize().offset(y = u * (feet - floor)), contentScale = ContentScale.Crop)
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(u * (150 - stage)).background(paper))
         Box(Modifier.fillMaxWidth().height(u * stage)) {
@@ -276,17 +275,7 @@ internal fun ShellPanorama(id: String, title: String, number: Int, edition: JSON
                 .then(if (evolving) Modifier.clickable(onClickLabel = "Pet $title") { growth.earn(slug,"tap") } else Modifier))
             Text("#" + number.toString().padStart(3, '0'), color = Color.White, fontFamily = FontFamily.Monospace,
                 fontSize = type(3.2f), modifier = Modifier.padding(u * 6))
-            if (progress != null && !expanded) {
-                Row(Modifier.align(Alignment.TopEnd).padding(top = u*2, end = u*2)) {
-                    if (progress.index > 0) IconButton(onClick = { reveal = "evolve" },modifier = Modifier.size(u*12)) {
-                        Icon(Icons.Rounded.PlayArrow,"Replay evolution",Modifier.size(u*8).background(Color.Black.copy(.45f),CircleShape).padding(u),tint = Color.White)
-                    }
-                    IconButton(onClick = { growth.hatch(slug); reveal = "hatch" },modifier = Modifier.size(u*12)) {
-                        HatchIcon(slug, if (progress.hatched) "Replay hatch" else "Hatch $title",
-                            Modifier.size(u*9).background(Color.Black.copy(.5f),CircleShape).padding(u*.75f))
-                    }
-                }
-            } else Icon(if (facts.review == "Approved") Icons.Rounded.CheckCircle else Icons.Rounded.Info, facts.review,
+            if (!evolving || expanded) Icon(if (facts.review == "Approved") Icons.Rounded.CheckCircle else Icons.Rounded.Info, facts.review,
                 Modifier.align(Alignment.TopEnd).padding(u * 5).size(u * 7).background(Color.Black.copy(.45f), CircleShape)
                     .padding(u * 1), tint = if (facts.review == "Approved") Color(0xffa4ffdf) else Color.White)
         }
@@ -308,7 +297,7 @@ internal fun ShellPanorama(id: String, title: String, number: Int, edition: JSON
                 arrow(1)
             }
         }
-        if (evolving) GrowthNotice(Modifier.align(Alignment.TopCenter).offset(y = u*16),slug)
+        if (evolving) GrowthNotice(Modifier.align(Alignment.TopCenter).offset(y = u*14),slug)
         Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = u * (if (evolving) 3.5f else 6f))
             .padding(bottom = u * (if (evolving) 2.3f else 4f)),
             horizontalAlignment = Alignment.CenterHorizontally) {

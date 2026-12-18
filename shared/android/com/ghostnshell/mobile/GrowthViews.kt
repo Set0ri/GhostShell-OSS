@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -26,6 +27,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -102,16 +104,63 @@ private fun AwardPill(event: GrowthEvent, modifier: Modifier) {
 }
 
 @Composable
+private fun EvolutionMeter(level: Int, title: String, u: Dp, fill: Animatable<Float, AnimationVector1D>,
+                           motion: Boolean, evolve: () -> Unit) {
+    val gold = Color(0xffffbd56)
+    val pulse = if (motion) rememberInfiniteTransition(label = "Evolution glow").animateFloat(
+        .4f, 1f, infiniteRepeatable(tween(1550, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "Glow strength") else null
+    val density = LocalDensity.current
+    val diameter = (u * 10.4f).coerceIn(30.dp, 40.dp)
+    Row(Modifier.fillMaxWidth(.83f), verticalAlignment = Alignment.CenterVertically) {
+        Text("Lv $level", color = Color(0xffffe4a4), fontSize = with(density) { (u * 3.9f).toSp() },
+            fontWeight = FontWeight.SemiBold)
+        Box(Modifier.weight(1f).padding(start = u * 3), contentAlignment = Alignment.CenterEnd) {
+            Canvas(Modifier.fillMaxWidth().padding(end = 24.dp).height(u * 1.45f)) {
+                val intensity = pulse?.value ?: .72f
+                val h = size.height
+                val start = Offset(h / 2, center.y)
+                val end = Offset(size.width * fill.value, center.y)
+                drawLine(gold.copy(.2f), start, Offset(size.width, center.y), h, StrokeCap.Round)
+                if (end.x > start.x) {
+                    for (i in 1..5) {
+                        drawLine(gold.copy(.045f * intensity), start, end, h * (1 + i), StrokeCap.Round)
+                    }
+                    drawLine(Brush.horizontalGradient(listOf(gold, Color(0xffffe39c), Color(0xfffff9e6))),
+                        start, end, h, StrokeCap.Round)
+                }
+                val radius = diameter.toPx() * 1.1f
+                val hub = Offset(size.width, center.y)
+                drawCircle(Brush.radialGradient(listOf(gold.copy(.6f * intensity), gold.copy(0f)), hub, radius), radius, hub)
+            }
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = evolve)
+                .semantics { contentDescription = "Evolve $title" }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.AutoAwesome, null,
+                    Modifier.size(diameter).background(Brush.linearGradient(listOf(Color(0xfffffae2),
+                        Color(0xffffdd86), gold)), CircleShape).padding(diameter * .2f),
+                    tint = Color(0xff442700))
+            }
+        }
+    }
+}
+
+@Composable
 internal fun GrowthPanel(slug: String, title: String, p: Progress, u: Dp, glow: Color,
-                         portrait: ImageBitmap?, reveal: (String) -> Unit) {
+                         portrait: ImageBitmap?, reveal: (Int) -> Unit) {
     val store = rememberGrowth()
     val density = LocalDensity.current
     fun size(n: Float) = with(density) { (u * n).toSp() }
     val motion = shellMotionEnabled()
     val fill = remember(slug) { Animatable(p.fraction) }
+    val flash = remember(slug) { Animatable(0f) }
     LaunchedEffect(p.total, p.index, motion) {
+        flash.snapTo(0f)
         val grant = store.event?.takeIf { it.slug == slug && it.progress == p && System.currentTimeMillis()-it.stamp in 0..1300 }
         if (!motion || grant == null) { fill.snapTo(p.fraction); return@LaunchedEffect }
+        launch {
+            flash.animateTo(1f, tween(240))
+            flash.animateTo(0f, tween(850))
+        }
         fill.snapTo(grant.before)
         if (grant.levelUp && !p.ready && p.needed > 0) {
             fill.animateTo(1f, tween(380))
@@ -120,28 +169,68 @@ internal fun GrowthPanel(slug: String, title: String, p: Progress, u: Dp, glow: 
         }
         fill.animateTo(p.fraction, tween(540))
     }
-    val light = if (p.ready) Color(0xffffd286) else glow
-    Column(Modifier.fillMaxWidth().height(u * (if (p.ready) 69 else 64)).padding(horizontal = u*2.5f), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(Modifier.fillMaxWidth().height(u * 64).padding(horizontal = u*2.5f), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceEvenly) {
         Text(p.age.rarity.uppercase(), color = glow, fontSize = size(3f), letterSpacing = size(.65f), fontWeight = FontWeight.Bold)
         Text(title, color = Color.White, fontFamily = FontFamily.Serif, fontSize = size(9.2f), lineHeight = size(10f))
-        Text("Lv ${p.level} · ${p.age.name}", color = Color.White, fontSize = size(3.7f))
-        Box(Modifier.fillMaxWidth(.69f).height(u * 1.15f).clip(CircleShape).background(Color.White.copy(.17f))) {
-            Box(Modifier.fillMaxWidth(fill.value).fillMaxHeight().background(Brush.horizontalGradient(listOf(light,Color.White)), CircleShape))
+        if (p.ready) {
+            EvolutionMeter(p.level, title, u, fill, motion) {
+                store.evolve(slug)?.let { reveal(it.index) }
+            }
+        } else Column(Modifier.fillMaxWidth(.83f), verticalArrangement = Arrangement.spacedBy(u*2.1f)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("Lv ${p.level}", color = Color.White, fontSize = size(3.9f), fontWeight = FontWeight.SemiBold)
+                Text(p.amount, color = lerp(Color.White.copy(.83f),glow,flash.value),
+                    fontWeight = FontWeight.Medium, fontSize = size(3.45f),
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+            }
+            Canvas(Modifier.fillMaxWidth().height(u*1.45f).semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(p.fraction, 0f..1f)
+            }) {
+                val h = size.height
+                val r = h / 2
+                val end = (size.width-h)*fill.value+r
+                val start = Offset(r,r)
+                val tip = Offset(end,r)
+                drawLine(Color.White.copy(.16f),start,Offset(size.width-r,r),h,StrokeCap.Round)
+                if (fill.value > 0) {
+                    drawLine(Brush.horizontalGradient(listOf(glow.copy(.68f), glow, Color.White),endX=end),
+                        start,tip,h,StrokeCap.Round)
+                    val radius = h*(2.3f + 2f*flash.value)
+                    drawCircle(Brush.radialGradient(listOf(glow.copy(.48f),glow.copy(0f)),tip,radius),radius,tip)
+                    drawCircle(Color.White,r*(1f+.48f*flash.value),tip)
+                }
+            }
         }
-        Text(p.amount, color = if (p.ready) light else Color.White.copy(.88f), fontSize = size(3.3f))
         Box(Modifier.fillMaxWidth().padding(top = u, bottom = if (p.ready) u else u * 4)) {
-            Box(Modifier.align(Alignment.Center).fillMaxWidth(.8f).height(1.dp).background(glow.copy(.28f)))
-            Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+            val pitch = 1f / (store.ages.size + 1)
+            val diameter = u * 11.7f
+            val slot = Modifier.height(u * 15)
+            Box(Modifier.align(Alignment.Center).fillMaxWidth(1f - pitch).height(1.dp).background(glow.copy(.28f)))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(slot.weight(1f).clickable(role = Role.Button) {
+                    store.hatch(slug)
+                    reveal(0)
+                }, contentAlignment = Alignment.Center) {
+                    HatchIcon(slug, if (p.hatched) "Replay hatch" else "Hatch $title",
+                        Modifier.size(diameter).background(Color(0xff131923), CircleShape)
+                            .background(glow.copy(.15f), CircleShape).padding(u * 1.35f))
+                }
                 store.ages.forEachIndexed { i, age ->
                     val reached = i <= p.index
                     val active = i == p.index
                     val next = i == p.index + 1 && !p.ready
-                    Box(Modifier.weight(1f),contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(u * if (active) 15 else 13).background(Color(0xff131923),CircleShape)
+                    Box(slot.weight(1f).then(if (reached) Modifier
+                        .clickable(role = Role.Button) {
+                            if (i == 0) store.hatch(slug)
+                            reveal(i)
+                        } else Modifier),contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(if (active) u * 13.6f else diameter).background(Color(0xff131923),CircleShape)
                             .background(glow.copy(if (active) .38f else if (next) .19f else .07f),CircleShape)
                             .semantics { contentDescription = when {
-                                reached -> "${age.name}, level ${age.level}"
+                                i == 0 -> if (p.hatched) "Replay first form" else "Hatch first form"
+                                reached -> "Replay level ${age.level} evolution"
                                 next -> "Next evolution at level ${age.level}"
                                 else -> "Locked form"
                             }
@@ -155,18 +244,15 @@ internal fun GrowthPanel(slug: String, title: String, p: Progress, u: Dp, glow: 
                             else Icon(Icons.Rounded.AutoAwesome,null,Modifier.size(u*4.2f),
                                 tint = glow.copy(if (next) .98f else .5f))
                         }
-                        if (next) Text("Lv ${age.level}", Modifier.align(Alignment.BottomCenter).offset(y = u*4)
+                        if (reached && i > 0) Icon(Icons.Rounded.PlayArrow,null,
+                            Modifier.align(Alignment.BottomEnd).padding(end = u * .25f, bottom = u * .5f).size(u*4.6f)
+                                .background(Color(0xff121722),CircleShape).padding(u*.65f), tint = glow)
+                        if (next) Text("Lv ${age.level}", Modifier.align(Alignment.BottomCenter).offset(y = u*3.1f)
                             .background(Color(0xff101521),CircleShape).padding(horizontal = u*1.3f),
                             color = glow, fontWeight = FontWeight.SemiBold, fontSize = size(3f), lineHeight = size(4f))
                     }
                 }
             }
-        }
-        if (p.ready) {
-            Text("✦  Evolve $title", Modifier.clip(CircleShape).background(light)
-                .clickable(role = Role.Button) { if (store.evolve(slug) != null) reveal("evolve") }
-                .padding(horizontal = u*5,vertical = u*2.3f), fontWeight = FontWeight.Bold,
-                color = Color(0xff352316), fontSize = size(3.6f))
         }
     }
 }
@@ -175,10 +261,10 @@ internal val LocalHatchDeploy = compositionLocalOf<(() -> Unit)?> { null }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun GrowthReveal(slug: String, mode: String, dismiss: () -> Unit) {
+internal fun GrowthReveal(slug: String, mode: String, formIndex: Int? = null, dismiss: () -> Unit) {
     val store = rememberGrowth()
     val p = store.visible(slug) ?: return
-    val index = if (mode == "hatch") 0 else p.index
+    val index = if (mode == "hatch") 0 else (formIndex ?: p.index).takeIf { it in 1..p.index } ?: return
     val motion = shellMotionEnabled()
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color(0xff070d18))) {
@@ -200,7 +286,7 @@ internal fun GrowthReveal(slug: String, mode: String, dismiss: () -> Unit) {
             } else {
                 Column(Modifier.align(Alignment.Center),horizontalAlignment = Alignment.CenterHorizontally) {
                     growthPortrait(slug,index)?.let { Image(it,null,Modifier.fillMaxWidth(.6f).aspectRatio(1f)) }
-                    Text(if (mode == "hatch") "Welcome, " + store.name(slug) else "${p.age.name} · Level ${p.level}",
+                    Text(if (mode == "hatch") "Welcome, " + store.name(slug) else store.name(slug) + " · Level " + store.ages[index].level,
                         color = Color.White, fontSize = 24.sp, fontFamily = FontFamily.Serif)
                 }
             }

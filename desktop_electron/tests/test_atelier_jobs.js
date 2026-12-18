@@ -85,6 +85,11 @@ function fixture(){
   p.design=ref;p.single=false;p.metadata.author='Local test';
   p.metadata.sequences='Morning = idle, walk';
   const plan=model.plan(p);
+  for(const invalid of [['missing'],['idle'],['alternate_idle','alternate_idle'],'alternate_idle']){
+    p.metadata.idleVariants=invalid;
+    assert.match(prod.metadataError(p,plan),/idle variants/);
+  }
+  p.metadata.idleVariants=['alternate_idle'];
   for(const a of plan.actions){
     const {key,ms,n,once,flip}=a;
     const gif=Buffer.from('GIF89a'+key),webp=Buffer.from('RIFF....WEBP'+key);
@@ -120,6 +125,7 @@ test('incomplete or corrupt packs remain hidden, full edition installs once and 
   const m=readPackManifest(dir),clips=readPackClips(dir,m),motion=readPackMotion(dir,m,clips);
   assert.equal(Object.keys(clips).length,114);
   assert.equal(Object.keys(motion.alternates).length,114);
+  assert.deepEqual(motion.idleVariants,['idle.gif','alternate_idle.gif']);
   assert.equal(JSON.parse(await io.readFile(path.join(dir,'sequences.json')))[0].name,'Morning');
   const starter=JSON.parse(await io.readFile(path.join(dir,'.atelier-starter.json')));
   const shell={id:'sprout_shimeji',packSource:'installed',capabilities:{clips,motion,atelierStarter:starter.profile}};

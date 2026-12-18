@@ -855,7 +855,7 @@
   pointer-events: none;
 }
 .shimeji-hover-card .growth-hover .growth-track {
-  width: calc(28px * var(--ui-scale-live, 1));
+  width: 100%;
   height: calc(2.5px * var(--ui-scale-live, 1));
 }
 

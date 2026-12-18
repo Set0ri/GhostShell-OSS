@@ -122,13 +122,13 @@ NODE_PATH="$PWD/desktop_electron/node_modules" node --test \
 ## 5. ShellLoom and card assets
 
 Use [the checked build entry](../tools/atelier/build.cjs) for a new take from
-an approved kit. The [public source record](../tools/atelier/releases/steady-idle-4-public.json)
-covers the relocated build under `tools/atelier/hd24/`. The original studio record
+an approved kit. The [public source record](../tools/atelier/releases/steady-idle-4-variants.json)
+covers optional idle variants and the relocated build under `tools/atelier/hd24/`. The original studio record
 stays intact for replay with its recorded paths. Never refresh a historical digest
 to make a changed build pass. Approval and installation are separate from verification.
 
 ```sh
-node tools/atelier/verify-source.cjs tools/atelier/releases/steady-idle-4-public.json
+node tools/atelier/verify-source.cjs tools/atelier/releases/steady-idle-4-variants.json
 NODE_PATH="$PWD/desktop_electron/node_modules" node tools/atelier/build.cjs "$KIT"
 ```
 

@@ -37,7 +37,7 @@
 .style-stack { position:relative; min-width:0; }
 .style-stack:has(> [hidden]) { display:none; }
 .style-stack > .shell-styles {
-  position:absolute; top:7px; right:7px; max-width:calc(100% - 52px);
+  position:absolute; top:7px; left:7px; max-width:calc(74% - 10px);
   color:#f8faff; background:#101728be; box-shadow:0 2px 9px #10162c24; backdrop-filter:blur(12px);
 }
 #wardrobeGrid .card-footer-meta:has(.shell-styles) { overflow:visible; z-index:5; }

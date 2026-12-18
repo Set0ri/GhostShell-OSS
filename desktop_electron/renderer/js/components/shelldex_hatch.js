@@ -645,7 +645,7 @@ const SHELLDEX_HATCH = (() => {
     };
   }
 
-  function open(dialog, egg, shell, opening, motion, dismiss, quiet, recipe) {
+  function open(dialog, egg, shell, opening, motion, dismiss, quiet, recipe, replayAnchor) {
     const yor = shell.id === 'yor_plugsuit_hd_shimeji' || shell.id === 'yor_thorn_dress_hd_shimeji';
     const program = yor ? [...scenes, roseScene] : scenes.map(scene =>
       scene.id === recipe?.scene && recipe.islandArt
@@ -662,7 +662,7 @@ const SHELLDEX_HATCH = (() => {
     const friend = find('.hatch-friend');
     const sprite = find('.hatch-idle');
     const restUrl = sprite.getAttribute('src');
-    const growing = globalThis.Growth?.get(shell);
+    const growing = replayAnchor ? { form: 'baby' } : globalThis.Growth?.get(shell);
     const nursery = ['nightbud', 'snowdrop'].includes(dialog.dataset.egg) &&
       shell.capabilities?.clips?.hatch && shell.capabilities?.clips?.evolve;
     // A growing shell settles at its saved age. Manual forms retain their original hatch.
@@ -700,7 +700,7 @@ const SHELLDEX_HATCH = (() => {
     portrait.replaceChildren();
     const done = find('#btnRevealContinue');
     if (egg && ctx) prepareRoute(egg);
-    const rect = (egg?.closest('.egg-stone') || egg)?.getBoundingClientRect();
+    const rect = (replayAnchor || egg?.closest('.egg-stone') || egg)?.getBoundingClientRect();
     let scene, origin, width, height, unit, start, frame;
     let elapsed = 0;
 
@@ -851,8 +851,7 @@ const SHELLDEX_HATCH = (() => {
     // Keep the button stationary and let CSS reverse an in-flight turn.
     function turn(back) {
       flip.setAttribute('aria-pressed', String(back));
-      if (back) flip.setAttribute('aria-describedby', 'hatchBack');
-      else flip.removeAttribute('aria-describedby');
+      flip.setAttribute('aria-label', back ? 'Show card front' : 'Show card back');
     }
     flip.addEventListener('click', () => turn(flip.getAttribute('aria-pressed') !== 'true'));
 

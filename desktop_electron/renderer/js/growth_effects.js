@@ -19,11 +19,14 @@ globalThis.GrowthEffects = (() => {
   function meter(fill, grant, p) {
     if (reduced()) return;
     const before = ShellGrowth.progress({ xp: p.total - grant.gain });
-    const widths = grant.levelUp && p.needed && !p.ready ? [before.percent, 100, 100, 0, p.percent] : [before.percent, p.percent];
+    const rollover = grant.levelUp && p.needed && !p.ready;
+    const points = rollover
+      ? [[0, before.percent], [.35, 100], [.51, 100], [.511, 0], [1, p.percent]]
+      : [[0, before.percent], [1, p.percent]];
     shine(fill, grant.levelUp);
-    fill.animate(widths.map(width => ({width: width + '%'})), {
-      duration: grant.levelUp ? 1050 : 570, easing: 'cubic-bezier(.22,.68,.3,1)'
-    });
+    fill.animate(points.map(([offset, value]) => ({
+      offset, width: value + '%', easing: 'cubic-bezier(.22,.68,.3,1)'
+    })), { duration: rollover ? 1100 : 540 });
   }
 
   function reward(toast, grant, p, bar) {
@@ -92,12 +95,12 @@ globalThis.GrowthEffects = (() => {
     host.style.setProperty('--scene', "url('../assets/shelldex/still-worlds/" + scene.art + ".webp')");
     host.style.setProperty('--shine', scene.color);
     const name = ShellGrowth.names.get(shell.id);
-    const caption = p.name + ' · Level ' + p.level;
+    const caption = 'Level ' + p.level;
     host.innerHTML = '<div class="growth-sky"></div><div class="growth-stage">' +
       '<img alt=""><img alt=""></div><canvas aria-hidden="true"></canvas>' +
       '<div role="status" class="growth-result"><span>' + p.rarity + '</span>' +
       '<strong>' + name + '</strong>' + caption + '</div>' +
-      '<div class="growth-charge">' + ShellGrowth.stages[p.index - 1].name + ' · Level ' + p.level +
+      '<div class="growth-charge">Level ' + p.level +
       '<span class="growth-track is-ready"><i style="width:100%"></i></span></div>' +
       '<audio preload="none"></audio>' + SHELLDEX_HATCH.soundButton +
       '<button type="button" class="growth-skip" autofocus>Skip</button>';

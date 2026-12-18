@@ -37,6 +37,22 @@ struct ShellCard: View {
                 .foregroundStyle(.white).padding(width * 0.08)
             }
             .frame(width: width, height: height)
+            .overlay(alignment: .topTrailing) {
+                ZStack(alignment: .topTrailing) {
+                    RadialGradient(colors: [.black.opacity(0.62), .black.opacity(0.42), .clear],
+                                   center: UnitPoint(x: 0.82, y: 0.13), startRadius: 0, endRadius: width * 0.36)
+                        .frame(width: width * 0.46, height: width * 0.46)
+                    HStack(alignment: .firstTextBaseline, spacing: width * 0.004) {
+                        Text("#").font(.system(size: max(8, width * 0.038), design: .serif))
+                        Text(String(format: "%03d", shell.cardNumber))
+                            .font(.system(size: max(10, width * 0.052), weight: .medium, design: .serif))
+                            .monospacedDigit().tracking(width * 0.003)
+                    }
+                    .foregroundStyle(Color(red: 1, green: 0.985, blue: 0.95))
+                    .shadow(color: .black.opacity(0.8), radius: 2, y: 1)
+                    .padding(.trailing, width * 0.062).padding(.top, width * 0.055)
+                }.allowsHitTesting(false).accessibilityHidden(true)
+            }
             .clipShape(RoundedRectangle(cornerRadius: width * 0.055))
             .overlay(RoundedRectangle(cornerRadius: width * 0.055).strokeBorder(.white.opacity(0.15)))
         }
@@ -106,7 +122,7 @@ struct CardButton: View {
         .accessibilityLabel("Open " + shell.name)
         .accessibilityIdentifier("card." + shell.id)
         .overlay(alignment: .top) {
-            StyleButton(slot: slot, select: large).padding(.horizontal, 8).padding(.top, large ? 54 : 0)
+            StyleButton(slot: slot, select: large).padding(.horizontal, 8).padding(.top, large ? 54 : 18)
         }
         .simultaneousGesture(DragGesture(minimumDistance: 22).onEnded { value in
             let dx = value.translation.width
@@ -198,7 +214,7 @@ struct CardViewer: View {
             ShellCard(shell: shell, large: true, tilt: tilt)
                 .contentShape(Rectangle()).onTapGesture { face = face.next }
                 .accessibilityElement(children: .ignore).accessibilityLabel(shell.name)
-                .accessibilityValue(shell.printInfo.title).accessibilityHint("Show details")
+                .accessibilityValue("\(shell.printInfo.title), number \(shell.cardNumber)").accessibilityHint("Show details")
                 .accessibilityAction { face = .details }
                 .overlay(alignment: .top) {
                     if let progress = growth.visible(shell.id), !progress.hatched {
@@ -218,7 +234,7 @@ struct CardViewer: View {
             CardBack(shell: shell, tilt: tilt)
                 .contentShape(Rectangle()).onTapGesture { face = face.next }
                 .accessibilityElement(children: .ignore).accessibilityLabel(shell.name + " card back")
-                .accessibilityValue("\(design.rawValue), number \(shell.cardNumber)")
+                .accessibilityValue(design.rawValue)
                 .accessibilityHint("Show front").accessibilityAction { face = .front }
         }
     }

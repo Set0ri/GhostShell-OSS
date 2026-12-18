@@ -460,8 +460,8 @@
 .dex-print[data-art="lunar"] .dex-card-sprite-box img { filter: drop-shadow(0 0 1cqw #faf0ffba); }
 .dex-live-dot {
   position: absolute;
-  top: 6%;
-  right: 8%;
+  top: 5%;
+  right: calc(8% + max(28px, 14%));
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -477,7 +477,7 @@
   gap: 1.45cqw;
   text-align: center;
 }
-.dex-rank, .dex-series, .dex-card-num {
+.dex-rank, .dex-series {
   font-size: clamp(10px, 3.15cqw, 12px);
   line-height: 1.15;
   color: var(--glow);
@@ -491,9 +491,34 @@
   text-transform: uppercase;
 }
 .dex-rank svg { width: 1.12em; height: 1.12em; }
-.dex-card-num, .dex-series { position: absolute; font-family: ui-monospace, monospace; }
+.dex-series { position: absolute; font-family: ui-monospace, monospace; }
 .dex-series { right: 7%; bottom: 5.8%; letter-spacing: .06em; }
-.dex-card-num { display: none; left: 8%; top: 6%; }
+.dex-card-num {
+  position: absolute;
+  top: 5.5cqw;
+  right: 6.2cqw;
+  isolation: isolate;
+  pointer-events: none;
+  font: 500 max(11px, 5.2cqw)/1 Charter, "Times New Roman", ui-serif, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: .055em;
+  color: #fffbf2;
+  --corner: #070916;
+  text-shadow: 0 1px 4px var(--corner);
+}
+.dex-card-num > span { font-size: .74em; }
+.dex-card-num::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 72cqw;
+  aspect-ratio: 1;
+  top: -35cqw;
+  right: -34cqw;
+  background: radial-gradient(closest-side, var(--corner), transparent);
+  opacity: .8;
+}
+.dex-print[data-art="ink"] .dex-card-num { --corner: #fffaf2; color: #382e29; }
 .dex-card-name, .dex-caption {
   overflow: hidden;
   white-space: nowrap;
@@ -556,7 +581,6 @@
     radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--tint, #eac68a) 36%, transparent), transparent 68%),
     linear-gradient(150deg, color-mix(in srgb, var(--tint, #eac68a) 24%, #0a1221), #081025 76%);
 }
-.dex-print:is([data-art="classic"], [data-art="egg"]) .dex-card-num { display: block; }
 .dex-print[data-art="classic"] .dex-sky {
   inset: 45% auto auto 50%;
   width: 143%;
@@ -781,7 +805,6 @@
 }
 .dex-detail-header, .dex-detail-footer { display: flex; justify-content: space-between; align-items: center; width: 100%; }
 .dex-detail-header { color: var(--soft); }
-#dexDetailNumber { font-family: ui-monospace, monospace; }
 .dex-medallion {
   position: relative;
   padding: 0;
@@ -822,7 +845,6 @@
 #dexDetails button:not(:where(.pack-meta button, .pack-card-controls button)) { display: flex; align-items: center; justify-content: center; gap: 6px; font: inherit; }
 #dexDetails .dex-detail-footer button { font-size: 12px; padding: 10px 0; color: var(--glow); background: transparent; }
 #dexDetails .dex-detail-footer button:hover { text-decoration: underline; }
-#btnDexAbout[aria-expanded="true"] svg { rotate: 180deg; }
 /* Quiet controls stay in the same place while the card rotates. On a
    precision pointer the art can stand alone until an edge is approached. */
 #dexDetails .dex-round, #dexDetails .dex-detail-actions button {
@@ -882,14 +904,6 @@
   text-shadow: 0 1px 6px #100819a6;
 }
 .dex-print[data-finish] .dex-rank { color: var(--light); }
-.dex-print[data-finish="Rare"] .dex-card-num {
-  display: block;
-  top: auto;
-  bottom: 6.8%;
-  left: auto;
-  right: 7%;
-  color: #ffffffba;
-}
 .dex-print[data-finish="Rare"] .dex-card-foot { align-items: flex-start; text-align: left; }
 .dex-print[data-finish="Rare"] .dex-caption { max-width: 73%; color: #f0f4ff; }
 .dex-print[data-finish="Epic"] .dex-card-name { font: italic 750 9cqw/1.1 "Avenir Next Condensed", Impact, sans-serif; padding: 0 .12em; }

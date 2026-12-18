@@ -12,12 +12,11 @@ internal data class Progress(val total: Int, val level: Int, val age: Age, val i
     val earned: Int, val needed: Int, val hatched: Boolean) {
     val ready get() = next != null && level >= next.level
     val fraction get() = if (ready || needed == 0) 1f else earned.toFloat() / needed
-    val amount get() = when { ready -> "Ready to evolve"; needed == 0 -> "Max level"; else -> "$earned / $needed XP" }
+    val amount get() = if (needed == 0) "Max level" else "$earned / $needed XP"
 }
 internal data class GrowthEvent(val slug: String, val name: String, val gain: Int, val levelUp: Boolean,
     val progress: Progress, val stamp: Long, val before: Float, val lucky: Boolean, val overlay: Boolean) {
     val label get() = when {
-        progress.ready -> "✦  $name can evolve"
         levelUp -> "✦  $name · Level ${progress.level}"
         else -> name
     } + "  +$gain XP"

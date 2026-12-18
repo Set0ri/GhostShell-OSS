@@ -187,6 +187,7 @@ class PackPlayback {
     this.route = [];
     this.target = null;
     this.elapsed = 0;
+    this.idleFile = null;
   }
 
   select(file, physics) {
@@ -199,6 +200,7 @@ class PackPlayback {
       this.target = file;
       this.route = [];
       this.elapsed = 0;
+      this.idleFile = null;
       if (from && to && from !== to && !cut && !physics.qaHoldMode) {
         const direct = bridges[from + '>' + to];
         const out = bridges[from + '>stand'];
@@ -210,11 +212,23 @@ class PackPlayback {
         for (const step of this.route) physics.customActionHoldRemainingMs += step.ms;
       }
     }
-    return this.route[0]?.file || file;
+    if (this.route.length) return this.route[0].file;
+    const variants = this.motion.idleVariants;
+    // Keep fallback clips, explicit previews and action holds deterministic.
+    if (!variants || file !== variants[0] || physics.state !== ShimejiState.IDLE ||
+        physics.qaHoldMode || physics.isDragging || physics.customActionHoldRemainingMs > 0) {
+      this.idleFile = null;
+      return file;
+    }
+    if (!this.idleFile || this.elapsed + 0.001 >= this.motion.durations[this.idleFile]) {
+      this.idleFile = variants[Math.floor(Math.random() * variants.length)];
+      this.elapsed = 0;
+    }
+    return this.idleFile;
   }
 
   advance(ms) {
-    if (!this.route.length) return;
+    if (!this.route.length && !this.idleFile) return;
     this.elapsed += ms;
     while (this.route.length && this.elapsed + 0.001 >= this.route[0].ms) {
       this.elapsed -= this.route.shift().ms;

@@ -32,11 +32,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -210,7 +208,7 @@ internal fun BackPicker(id: String, settings: BackSettings, dismiss: () -> Unit)
 
 @Composable
 internal fun ShellBack(
-    title: String, description: String, edition: JSONObject?, number: Int, tilt: State<Offset>?, visible: Boolean, rarity: String? = null,
+    title: String, description: String, edition: JSONObject?, tilt: State<Offset>?, visible: Boolean, rarity: String? = null,
 ) {
     val motion = LocalWindowInfo.current.isWindowFocused && shellMotionEnabled()
     val finish = finishOf(edition, rarity)
@@ -245,8 +243,6 @@ internal fun ShellBack(
         BoxWithConstraints(Modifier.fillMaxSize().background(if (pearl) Color(0xfff3ece3) else Color(0xff080f20))
             .semantics { contentDescription = listOf(title, name, story).distinct().filter { it.isNotBlank() }.joinToString(". ") }) {
             val unit = maxWidth / 360f
-            val density = LocalDensity.current
-            fun type(n: Float) = with(density) { (unit * n).toSp() }
             (plate ?: previous)?.let {
                 Image(it, if (plate != null) "${design.name} card back" else null,
                     Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
@@ -283,11 +279,6 @@ internal fun ShellBack(
             }
             if (logo != null) Image(logo, null, Modifier.offset(unit * 24, unit * 24).size(unit * 31),
                 colorFilter = ColorFilter.tint(metal))
-            Text("#" + number.toString().padStart(3, '0'),
-                modifier = Modifier.align(Alignment.BottomStart).padding(unit * 26, unit * 24),
-                color = if (pearl) Color(0xff493327) else Color(0xffedf0fa),
-                fontFamily = FontFamily.Monospace, fontSize = type(14f),
-                letterSpacing = type(1f), fontWeight = FontWeight.Medium)
         }
     }
 }

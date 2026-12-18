@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const root = fs.realpathSync(path.resolve(__dirname, '../..'));
-const released = path.join(__dirname, 'releases/steady-idle-4-public.json');
+const released = path.join(__dirname, 'releases/steady-idle-4-variants.json');
 const local = path.join(root, 'output/HD24/Build/QA/releases/latest.json');
 
 function verify(file = fs.existsSync(local) ? local : released) {

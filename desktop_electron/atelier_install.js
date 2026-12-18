@@ -63,7 +63,7 @@ function installer(root, unavailable) {
       actions:plan.actions.map(({key})=>({key,...p.signoffs[key]}))});
     await json(path.join(dir,'sequences.json'),gates.sequences(p.metadata.sequences,plan.actions));
     const manifest={schema_version:1,pack:'local_atelier',slug,name,bio,author,license,
-      sprites:s.sprites,checksums:s.checksums,motion:{durations:s.durations},
+      sprites:s.sprites,checksums:s.checksums,motion:gates.packMotion(s.durations,p.metadata.idleVariants),
       generation:{animation_pipeline:'ShellLoom',profile:plan.profile}};
     await json(path.join(dir,'manifest.json'),manifest);
     // Only a local save can opt into Starters. Never trust a downloaded flag.

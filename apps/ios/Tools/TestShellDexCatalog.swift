@@ -42,6 +42,11 @@ struct TestShellDexCatalog {
             let final = ledger.current(id)!
             precondition(final.level == 20 && final.xp == 3850 && final.fraction == 1)
             ledger.hatch(id)
+            precondition(ledger.reveal?.index == 0)
+            ledger.replay(id, index: final.index + 1)
+            precondition(ledger.reveal?.index == 0)
+            ledger.replay(id, index: 1)
+            precondition(ledger.reveal?.index == 1 && ledger.current(id)?.index == final.index)
             ledger.replay(id)
             precondition(ledger.current(id)?.xp == final.xp && ledger.reveal?.index == final.index)
             ledger.enabled = false

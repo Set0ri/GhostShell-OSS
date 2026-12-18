@@ -29,9 +29,6 @@ function findBrowserExe() {
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
     process.env.CHROME_EXE,
-    '/usr/bin/google-chrome',
-    '/usr/bin/google-chrome-stable',
-    '/usr/bin/chromium',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -222,14 +219,13 @@ async function main() {
       const original = app.currentShellId;
       app.selectShell('orbi_pink_shimeji');
       app.selectShell('antigravity_shimeji');
-      app.stage.triggerJump(true);
-      const until = performance.now() + 1200;
-      while (!stage.querySelector('.shell-gift') && performance.now() < until) await new Promise(requestAnimationFrame);
-      const single = stage.querySelectorAll('.shell-pose').length === 1 &&
-        stage.querySelectorAll('.shell-gift').length === 1 && app.currentShellId === 'antigravity_shimeji';
+      const sprite = stage.querySelector('#stageMascotImg');
+      await sprite.decode();
+      const single = app.currentShellId === 'antigravity_shimeji' && sprite.src.endsWith('/levitate.gif') &&
+        !stage.querySelector('.shell-pose, .shell-gift') && getComputedStyle(sprite).visibility === 'visible' &&
+        !sprite.parentElement.getAnimations({ subtree: true }).some(a => Number.isFinite(a.effect.getComputedTiming().endTime));
       app.stage.setState('walk');
-      const interrupted = !stage.querySelector('.shell-pose, .shell-gift') &&
-        getComputedStyle(stage.querySelector('#stageMascotImg')).visibility === 'visible';
+      const interrupted = sprite.src.includes('/walk') && getComputedStyle(sprite).visibility === 'visible';
       app.stage.setState('resting');
       app.selectShell(original);
       return { single, interrupted };
@@ -323,28 +319,71 @@ async function main() {
           animation.effect.getKeyframes().some(key => key.transform))) &&
         getComputedStyle(dialog.querySelector('.dex-idle')).visibility === 'hidden';
     }), 'Rapid replay changes the drawn frames of one actor without moving the sprite box');
+    assert.ok(await evalJs(() => {
+      const card = document.querySelector('#dexDetailHabitat .dex-print');
+      const serial = card.querySelector('.dex-card-num').getBoundingClientRect();
+      const art = card.getBoundingClientRect();
+      return serial.width > 0 && serial.left > art.left + art.width * .7 && serial.top >= art.top &&
+        serial.bottom < art.top + art.height * .15 && serial.right <= art.right;
+    }), 'The serial sits inside the upper right corner of the artwork');
     await snap('01_shelldex_details.png');
     await clickAt('#dexDetails .dex-zoom');
     await delay(600);
-    assert.ok(await evalJs(() => document.querySelector('#dexDetails').classList.contains('is-flipped')));
     assert.ok(await evalJs(() => {
       const dialog = document.getElementById('dexDetails');
-      const meta = dialog.querySelector('.pack-meta');
-      return dialog.dataset.side === '1' && !meta.inert && !meta.hasAttribute('aria-busy') &&
-        !!meta.querySelector('.pack-identity').textContent.trim() && !!meta.querySelector('.pack-info details');
-    }), 'The first turn opens Panorama with metadata');
+      return dialog.dataset.side === '1' && !dialog.querySelector('.pack-meta').inert &&
+        dialog.querySelector('.pack-more') && !dialog.querySelector('input[type=range],[data-preview]');
+    }), 'The first turn opens Panorama');
+    const panoramaClip = () => evalJs(async () => {
+      const until = performance.now() + 2500;
+      while (performance.now() < until) {
+        const img = document.querySelector('#dexDetails .pack-stage .is-playing .dex-actor img');
+        if (img?.naturalWidth) return img.src.split('/').pop();
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+      return null;
+    });
+    assert.strictEqual(await panoramaClip(), 'idle.gif', 'Panorama plays Idle as soon as the details face opens');
+    await snap('01a_shelldex_panorama.png');
+    await clickAt('#dexDetails [data-next-action]');
+    const action = await panoramaClip();
+    assert.ok(action && action !== 'idle.gif', 'Installed actions preview in Panorama without a catalog connection');
+    await clickAt('#dexDetails [data-prev-action]');
+    assert.strictEqual(await panoramaClip(), 'idle.gif', 'Returning to Idle resumes the clip');
+    await clickAt('#dexDetails .pack-more summary');
+    await delay(300);
+    await clickAt('#dexDetails .pack-pages button:nth-child(2)');
+    await snap('01b_shelldex_credits.png');
     await clickAt('#dexDetails button[data-side="2"]');
-    await delay(450);
+    await delay(500);
+    await snap('01c_shelldex_back.png');
+    assert.ok(await evalJs(() => !document.querySelector('#dexDetails .pack-stage .dex-actor')),
+      'Turning to the back releases the idle clip');
     assert.ok(await evalJs(() => {
       const reverse = document.getElementById('dexReverse');
       const rank = document.querySelector('#dexDetailHabitat .dex-rank').textContent.trim();
       const number = document.getElementById('dexDetailNumber').textContent;
-      return !reverse.querySelector('#dexDetailRank') && !reverse.innerText.includes(rank.toUpperCase()) &&
+      return !document.getElementById('btnDexBackStyle') && !reverse.querySelector('#dexDetailRank') && !reverse.innerText.includes(rank.toUpperCase()) &&
         reverse.dataset.back === 'Eclipse' && reverse.dataset.plate === rank && /^#\d{3,}$/.test(number) &&
         getComputedStyle(reverse).backgroundImage.includes('/card-backs/' + rank.toLowerCase() + '.webp') &&
         getComputedStyle(document.getElementById('btnDexReplay')).maskImage.includes('/card-backs/logo.png') &&
         !document.getElementById('dexDetailName').getClientRects().length;
-    }), 'The reverse shows the correct finish, number and corner mark');
+    }), 'The front is numbered and the reverse shows the finish and corner mark');
+    const lighting = () => evalJs(() => {
+      const card = document.getElementById('dexReverse');
+      const foil = getComputedStyle(card, '::after');
+      if (!foil.backgroundImage.includes('linear-gradient')) throw Error('Missing foil gradient');
+      return [foil.animationName, document.querySelector('#dexDetails .pack-back-menu [role=switch]').getAttribute('aria-checked'),
+        window.ghostShellApp.shelldex._loadState().catchLight,
+        !card.querySelector('.dex-info-icon, #dexDetailNumber, .dex-card-num') && !!document.querySelector('#dexDetailHabitat #dexDetailNumber')];
+    });
+    assert.deepStrictEqual(await lighting(), ['dex-catch-light', 'true', true, true]);
+    await clickAt('#dexDetails button[data-side="2"]');
+    await clickAt('#dexDetails .pack-back-menu [role=switch]');
+    assert.deepStrictEqual(await lighting(), ['none', 'false', false, true]);
+    await clickAt('#dexDetails .pack-back-menu [role=switch]');
+    await clickAt('#dexDetails button[data-side="2"]');
+    assert.deepStrictEqual(await lighting(), ['dex-catch-light', 'true', true, true]);
     for (const design of ['Riemann', 'Pearl', 'Eclipse', 'Riemann']) {
       await clickAt('#dexDetails button[data-side="2"]');
       await clickAt('#dexDetails .pack-back-menu [data-back="' + design + '"]');
@@ -392,6 +431,27 @@ async function main() {
     await delay(100);
     assert.ok(await evalJs(() => !document.getElementById('dexDetails').open), 'Clicking outside closes the dialog');
     console.log('[PASS] Collection and shell details verified (' + dexState.cardCount + ' cards)');
+
+    const backPreferences = () => evalJs(() => {
+      const saved = window.ghostShellApp.shelldex._loadState();
+      const preview = document.querySelector('#settingsCardBacks input:checked + .back-prefs-art');
+      return [preview.dataset.back, saved.cardBack, document.getElementById('catchLight').checked,
+        saved.catchLight, getComputedStyle(preview, '::after').animationName];
+    });
+    await evalJs(() => {
+      window.ghostShellApp.switchTab('tab-settings');
+      document.querySelector('[data-settings-category-pill="system"]').click();
+      document.getElementById('settingsCardBacks').scrollIntoView({block:'nearest', behavior:'instant'});
+    });
+    await delay(300);
+    assert.deepStrictEqual(await backPreferences(), ['Riemann', 'Riemann', true, true, 'dex-catch-light']);
+    await snap('01d_settings_card_backs.png');
+    await clickAt('#cardBackPearl');
+    await clickAt('#catchLight');
+    assert.deepStrictEqual(await backPreferences(), ['Pearl', 'Pearl', false, false, 'none']);
+    await clickAt('#catchLight');
+    await evalJs(() => window.ghostShellApp.switchTab('tab-shelldex'));
+    console.log('[PASS] Settings mirrors the card menu and saves both preferences');
 
     // Zero-border audit across Shelldex Dex view
     const borderOffendersDex = await evalJs(() => {
@@ -584,8 +644,10 @@ async function main() {
     await delay(530);
     assert.ok(await evalJs(() => {
       const back = document.getElementById('hatchBack');
-      return back.dataset.back === 'Riemann' && /^#\d+$/.test(back.textContent.trim());
-    }), 'The hatch uses the selected back with only its shell number');
+      return back.dataset.back === 'Pearl' && !back.textContent.trim() &&
+        document.querySelector('.hatch-print .dex-card-num').textContent === '#001' &&
+        getComputedStyle(back, '::after').animationName === 'dex-catch-light';
+    }), 'The hatch keeps the number on the front and the selected back clear');
     await snap('03b_shelldex_hatch_back.png');
     for (const [u, v, back] of [[.06,.08,false], [.94,.92,true], [.5,.5,false]]) {
       await clickAt('.hatch-flip', u, v);

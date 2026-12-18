@@ -442,7 +442,7 @@ class DossierModalComponent {
       </div>
     `;
 
-    if (growth) globalThis.Growth.paintLineage(host, shell);
+    if (growth) globalThis.Growth.paintLineage(host, shell, this.app);
     this._bindInlineEvents(host, shell, idleSprite, stripCls);
     this.refreshAutoGrow(host);
   }

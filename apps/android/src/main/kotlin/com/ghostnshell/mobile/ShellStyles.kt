@@ -79,7 +79,7 @@ private fun Modifier.styleSwipe(slot: StyleSlot, choose: (String) -> Unit) =
 @Composable
 internal fun StyleCard(
     slot: StyleSlot, choose: (String) -> Unit, modifier: Modifier = Modifier,
-    inPager: Boolean = false, compact: Boolean = false, expanded: Boolean = false,
+    inPager: Boolean = false, compact: Boolean = false, expanded: Boolean = false, numbered: Boolean = false,
     chrome: FloatingChrome = FloatingChrome.Night, content: @Composable () -> Unit,
 ) {
     val latest by rememberUpdatedState(choose)
@@ -90,7 +90,8 @@ internal fun StyleCard(
         key(slot.id) { content() }
         if (multi && !expanded) {
             StylePicker(slot, choose, chrome,
-                Modifier.align(if (compact) Alignment.BottomCenter else Alignment.TopCenter).padding(horizontal = 6.dp),
+                Modifier.align(if (compact) Alignment.BottomCenter else Alignment.TopCenter)
+                    .padding(horizontal = 6.dp).padding(top = if (numbered) 18.dp else 0.dp),
                 onArt = true, swipeable = inPager)
         }
     }

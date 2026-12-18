@@ -511,7 +511,7 @@ fun WardrobeStoreScreen(
                 val member = sid in crew
                 val preview = previewBmp?.takeUnless { it.isRecycled }?.asImageBitmap()
                 val inspect: () -> Unit = { targetShellId = sid; expandedDossierShellId = sid }
-                StyleCard(slot, shelf.choose, Modifier.fillMaxWidth(), chrome = theme.chrome) {
+                StyleCard(slot, shelf.choose, Modifier.fillMaxWidth(), numbered = true, chrome = theme.chrome) {
                     Box(Modifier.fillMaxWidth()) {
                         ShellPrint(sid, display.cleanTitle, preview,
                             Modifier.fillMaxWidth().shellLedge().clip(RoundedCornerShape(percent = 6))
@@ -519,7 +519,7 @@ fun WardrobeStoreScreen(
                                     onClickLabel = "Inspect ${display.cleanTitle}",
                                     onClick = inspect,
                                     onLongClickLabel = "Toggle lighting",
-                                    onLongClick = { toggleShellLighting(sid, display.cleanTitle) }))
+                                    onLongClick = { toggleShellLighting(sid, display.cleanTitle) }), catalog = catalogIds)
                         if (swarm) {
                             val add = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                             Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape)

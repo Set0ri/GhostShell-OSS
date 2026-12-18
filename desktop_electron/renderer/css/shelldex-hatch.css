@@ -393,7 +393,6 @@
   scale: 1.07;
 }
 #shelldexRevealOverlay .hatch-print .dex-card-sprite-box { width: 51%; }
-.hatch-print .dex-card-num { display: block; color: #fff; text-shadow: 0 1px 5px #0008; }
 #shelldexRevealOverlay.has-card .hatch-print .hatch-friend {
   position: absolute;
   inset: 0;

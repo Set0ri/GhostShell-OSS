@@ -31,7 +31,7 @@ struct GrowthProgress {
     let hatched: Bool
     var ready: Bool { next.map { level >= $0.level } ?? false }
     var fraction: Double { ready || needed == 0 ? 1 : Double(earned) / Double(needed) }
-    var amount: String { ready ? "Ready to evolve" : needed == 0 ? "Max level" : "\(earned) / \(needed) XP" }
+    var amount: String { needed == 0 ? "Max level" : "\(earned) / \(needed) XP" }
 }
 
 final class MobileGrowth: ObservableObject {
@@ -123,10 +123,12 @@ final class MobileGrowth: ObservableObject {
         save(entry,for:id)
         replay(id)
     }
-    func replay(_ id: String) {
-        guard let p = visible(id), p.index > 0 else { return }
+    func replay(_ id: String, index: Int? = nil) {
+        guard let p = visible(id) else { return }
+        let target = index ?? p.index
+        guard target > 0, target <= p.index else { return }
         award = nil
-        reveal = Reveal(slug:id,index:p.index,hatch:false)
+        reveal = Reveal(slug:id,index:target,hatch:false)
     }
     func hatch(_ id: String) {
         guard let p = visible(id) else { return }

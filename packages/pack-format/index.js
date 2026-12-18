@@ -91,6 +91,16 @@ function readPackMotion(dir, manifest, clips) {
   for (const age of Object.keys(forms)) {
     if (!forms[age]['idle.gif']) delete forms[age];
   }
+  // Opt in by action name. Only actual timed clips can set the idle clock.
+  const idleVariants = new Set();
+  if (Array.isArray(spec.idleVariants) && durations[clips.idle]) {
+    idleVariants.add(clips.idle);
+    for (const key of spec.idleVariants.slice(0, 16)) {
+      if (!pose(key) || !Object.hasOwn(clips, key)) continue;
+      const file = clips[key];
+      if (durations[file]) idleVariants.add(file);
+    }
+  }
   const sequences = {};
   // Packs can extend reviewed floor sequences using roles. Never evaluate pack code.
   for (const family of ['habit','rest','explore']) {
@@ -101,6 +111,7 @@ function readPackMotion(dir, manifest, clips) {
     if (valid.length) sequences[family] = valid;
   }
   return { poses, durations, cuts, bridges, ...(Object.keys(sequences).length ? { sequences } : {}), ...(Object.keys(alternates).length ? { alternates } : {}),
+    ...(idleVariants.size > 1 ? { idleVariants: [...idleVariants] } : {}),
     ...(Object.keys(forms).length ? { forms } : {}), floatOnFall: spec.floatOnFall === true && !!clips.balloon };
 }
 

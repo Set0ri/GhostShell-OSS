@@ -98,13 +98,7 @@ const dexForms = typeof namedPackForm === 'function'
   ? { namedPackForm, packForm } : require('../data.js');
 const dexStyles = globalThis.ShellVariants || require('../../../../shared/desktop/shell_variants.js');
 const dexRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('../shell_roster.js');
-// These local eggs have their own reveal cels and keep stable save IDs.
-const pastoralEggs = [
-  { id: 'nightbud', name: 'Nightbud', art: 'nightbud', scene: 'grove', accent: '#92D7F4',
-    hatchShellId: 'nightlight_pastoral_hd_shimeji', greeting: 'I heard you through the shell.' },
-  { id: 'snowdrop', name: 'Snowdrop', art: 'snowdrop', scene: 'blossom', accent: '#FFCE89',
-    hatchShellId: 'milk_pastoral_hd_shimeji', greeting: 'Did I sleep through breakfast?' },
-];
+const pastoralEggs = (typeof ShellGrowth !== 'undefined' ? ShellGrowth : require('../shell_growth.js')).eggs;
 // Dedicated save IDs keep the original eggs hatchable even after a pack changes.
 const hdEggs = [
   { id:'lunar_signal', name:'Lucy', art:'moonwell', scene:'stars', accent:'#ADA4FF',
@@ -937,7 +931,7 @@ class ShelldexComponent extends DexPrintView {
         <span class="dex-print" data-art="egg" data-stone="${pending.egg.art}" style="--egg-color:${pending.egg.accent}">
           <svg class="egg-sky" viewBox="-100 -120 200 300" aria-hidden="true">${dexEggs.pool}</svg>
           ${renderEggArt(pending.egg, 'dex-egg-art')}
-          <span class="dex-card-num">#000</span>
+          <span class="dex-card-num"><span>#</span>000</span>
           <span class="dex-card-foot">
             <span class="dex-card-name">Mystery Egg</span>
             <span class="dex-caption">${choosing ? 'Choose your first egg' : pending.island.name}</span>
@@ -1039,7 +1033,6 @@ class ShelldexComponent extends DexPrintView {
                       ${dexIcons.renderHudIcon('globe', 15)} <span></span> ${dexIcons.renderHudIcon('chevronRight', 13)}
                     </button>
                     <button type="button" id="btnDexAbout" aria-controls="dexDetailBio" aria-expanded="false">
-                      <span id="dexDetailNumber"></span>
                       ${dexIcons.renderHudIcon('chevronDown', 14)}
                     </button>
                   </footer>
@@ -1217,21 +1210,20 @@ class ShelldexComponent extends DexPrintView {
     if (this.motionPreference?.matches) {
       picture.width = picture.height = 140;
       picture.dataset.age = p.form;
-      globalThis.Growth.paintLineage(replay, shell);
+      globalThis.Growth.paintLineage(replay, shell, this.app);
     } else {
       picture.src = this._resolveIdleSprite(shell).url;
     }
   }
 
-  _showPrintInfo(dialog, shell, number, island, edition) {
+  _showPrintInfo(dialog, shell, island, edition) {
     const find = id => dialog.querySelector('#' + id);
     const reverse = find('dexReverse');
     const part = edition?.slot;
-    find('dexDetailNumber').textContent = '#' + number;
     const lineage = find('dexLineage');
     lineage.innerHTML = globalThis.Growth?.lineage(shell) || '';
     this._growthPortrait(dialog, shell, edition);
-    if (edition?.growth) globalThis.Growth.paintLineage(lineage, shell);
+    if (edition?.growth) globalThis.Growth.paintLineage(lineage, shell, this.app);
     find('dexDetailCategory').textContent = edition?.growth ? 'Evolving' : part != null
       ? `Still Worlds · 0${part + 1}` : shell.category || 'Companion';
     const rank = edition?.rarity || 'Classic';
@@ -1268,7 +1260,7 @@ class ShelldexComponent extends DexPrintView {
     bio.textContent = [story, traits, edition?.story && shell.quote, shell.bio].filter(Boolean).join(' ');
     bio.hidden = true;
     const about = find('btnDexAbout');
-    about.setAttribute('aria-label', 'Shell details, number ' + number);
+    about.setAttribute('aria-label', 'Shell details');
     about.hidden = !reverse.dataset.plate && !bio.textContent && !edition?.affinity;
     about.title = reverse.dataset.plate ? 'Shell details' : 'About';
     about.setAttribute('aria-expanded', 'false');
@@ -1318,7 +1310,7 @@ class ShelldexComponent extends DexPrintView {
       this._selectSpecimen(card);
       const { number, island } = this.getHabitat(shell.id, catalog);
       const edition = this._edition(shell);
-      this._showPrintInfo(dialog, shell, number, island, edition);
+      this._showPrintInfo(dialog, shell, island, edition);
       previous.hidden = next.hidden = cards.length < 2;
       const picker = dialog.querySelector('.dex-style-picker');
       const slot = card.closest('[data-style-slot]');
@@ -1345,6 +1337,8 @@ class ShelldexComponent extends DexPrintView {
       player = null;
       const meta = dialog.querySelector('.pack-meta');
       const still = print.cloneNode(true);
+      print.querySelector('.dex-card-num').id = 'dexDetailNumber';
+      habitat.setAttribute('aria-label', 'Shell number ' + number + ', show details');
       for (const child of meta.children) child.replaceChildren();
       meta.setAttribute('aria-busy','true');
       metadata ??= localCardCatalog();
@@ -1634,17 +1628,32 @@ class ShelldexComponent extends DexPrintView {
     `;
   }
 
-  _showHatchReveal(source) {
-    const { island, egg, shell, scene } = this.revealState;
-    const edition = this._edition(shell);
+  // Replay only the presentation. Never place an egg, advance the island
+  // sequence or change the selected shell, saved form or open card.
+  replayHatch(shell, anchor) {
+    const egg = pastoralEggs.find(item => item.hatchShellId === shell.id);
+    if (!egg || !globalThis.Growth?.get(shell) || document.querySelector('#shelldexRevealOverlay[open]')) return;
+    const stone = document.createElement('span');
+    stone.innerHTML = dexEggs.render(egg.art, 'growth-egg');
+    this._showHatchReveal(stone.querySelector('img'), { egg, shell, scene: egg.scene, anchor });
+  }
+
+  _showHatchReveal(source, replay = null) {
+    const { egg, shell, scene } = replay || this.revealState;
+    const home = this.getHabitat(shell.id);
+    const island = replay ? home.island : this.revealState.island;
+    const number = home.number;
+    const edition = replay ? dexPrints.get(shell.id) : this._edition(shell);
     const name = escapeHtml(edition?.name || shell.shortName || shell.name);
-    const { number } = this.getHabitat(shell.id);
     source ??= this.container.querySelector('#shelldexActiveVessel .shelldex-vessel-img');
-    const rest = this._resolveRestSprite(shell);
+    const rest = { ...this._resolveRestSprite(shell) };
     const folder = getShellAssetBasePath(shell);
-    const idleUrl = edition?.growth ? this._resolveIdleSprite(shell).url : folder + '/idle.gif';
+    const idleUrl = replay ? folder + '/' + shell.capabilities.motion.forms.baby['idle.gif']
+      : edition?.growth ? this._resolveIdleSprite(shell).url : folder + '/idle.gif';
+    if (replay) rest.url = idleUrl;
     const deployed = this.app?.isShellDeployed?.(shell.id);
-    this.container.insertAdjacentHTML('beforeend', `
+    const host = replay ? document.body : this.container;
+    host.insertAdjacentHTML('beforeend', `
       <dialog id="shelldexRevealOverlay" class="hatch-scene" data-egg="${egg.id}" aria-label="Hatching ${escapeHtml(egg.name)}">
         <div class="hatch-night" aria-hidden="true"></div>
         <div class="hatch-sky" aria-hidden="true"></div>
@@ -1664,9 +1673,7 @@ class ShelldexComponent extends DexPrintView {
             <span class="hatch-print" data-shell="${escapeHtml(shell.id)}">
               <span class="hatch-turn">
                 ${this._renderPrint(shell, number, island, edition)}
-                <span class="hatch-back" id="hatchBack" data-back="${this.state.cardBack}" data-plate="${escapeHtml(edition?.rarity || 'Classic')}">
-                  <span class="hatch-number">#${number}</span>
-                </span>
+                <span class="hatch-back" id="hatchBack" data-back="${this.state.cardBack}" data-plate="${escapeHtml(edition?.rarity || 'Classic')}"></span>
               </span>
             </span>
           </button>
@@ -1688,23 +1695,35 @@ class ShelldexComponent extends DexPrintView {
         </div>
       </dialog>
     `);
-    const dialog = this.container.querySelector('#shelldexRevealOverlay');
+    const dialog = host.lastElementChild;
     dialog.querySelector('#hatchBack').toggleAttribute('data-no-sweep', !this.state.catchLight);
-    const dismiss = () => this.dismissReveal();
+    const parent = replay?.anchor.closest('dialog');
+    let stop;
+    const dismiss = () => {
+      if (!replay) return this.dismissReveal();
+      parent?.removeEventListener('close', dismiss);
+      stop?.();
+      dialog.remove();
+    };
+    if (replay) {
+      parent?.addEventListener('close', dismiss);
+      dialog.querySelector('.hatch-place').textContent = 'First hatch';
+      dialog.querySelector('.hatch-actions').remove();
+    }
     dialog.querySelector('#btnRevealContinue').addEventListener('click', () => {
-      if (this.viewMode !== 'island' || dialog.classList.contains('is-instant') || this.motionPreference?.matches) return dismiss();
+      if (replay || this.viewMode !== 'island' || dialog.classList.contains('is-instant') || this.motionPreference?.matches) return dismiss();
       const from = dialog.querySelector('.hatch-friend').getBoundingClientRect();
       dismiss();
       const arrival = this.container.querySelector('#shelldexActiveVessel img');
       if (arrival) dexHatch.returnToIsland(dialog, from, arrival);
     });
-    dialog.querySelector('#btnRevealInspect').addEventListener('click', () => {
+    dialog.querySelector('#btnRevealInspect')?.addEventListener('click', () => {
       const transfer = !this.motionPreference?.matches && !dialog.classList.contains('is-instant')
         ? { dialog, from: dialog.querySelector('.hatch-friend').getBoundingClientRect() } : null;
       this._closeHatch();
       this._inspectIslandShell(shell.id, transfer);
     });
-    dialog.querySelector('#btnRevealDeploy').addEventListener('click', () => {
+    dialog.querySelector('#btnRevealDeploy')?.addEventListener('click', () => {
       dismiss();
       if (!this.app?.isShellDeployed?.(shell.id)) this.app?.toggleShellDeployment?.(shell.id);
     });
@@ -1713,7 +1732,8 @@ class ShelldexComponent extends DexPrintView {
       return this.app?.doNotDisturb || settings?.do_not_disturb || settings?.zen_sanctuary_mode ||
         /^(MUTE|MUTE_ALL)$|SILENT/i.test(settings?.mute_level);
     };
-    this.stopHatch = dexHatch.open(dialog, source, shell, scene, this.motionPreference, dismiss, quiet, egg);
+    stop = dexHatch.open(dialog, source, shell, scene, this.motionPreference, dismiss, quiet, egg, replay?.anchor);
+    if (!replay) this.stopHatch = stop;
   }
 
   _browsePacks() {

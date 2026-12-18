@@ -2,7 +2,6 @@
 # Run from any directory. Builds only the development app for Simulator.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-python3 tools/catalog/restore_growth.py
 
 if ! command -v xcodegen >/dev/null; then
   echo "Install XcodeGen first. See apps/ios/README.md." >&2
@@ -13,6 +12,7 @@ if ! xcrun --sdk iphonesimulator --show-sdk-path >/dev/null 2>&1; then
   exit 1
 fi
 
+python3 tools/catalog/restore_growth.py
 xcodegen generate --spec apps/ios/project.yml
 xcodebuild -project apps/ios/GhostShell.xcodeproj -scheme GhostShell \
   -configuration Debug -destination 'generic/platform=iOS Simulator' \

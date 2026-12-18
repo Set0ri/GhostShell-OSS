@@ -303,11 +303,9 @@ private struct ShellTray: View {
     var body: some View {
         VStack(spacing: 4) {
             if let p = growth.visible(shell.id) {
-                HStack(spacing: 7) {
-                    Text("Lv \(p.level)").font(.caption.weight(.semibold))
-                    ProgressView(value: p.fraction).frame(width: 87).tint(p.ready ? Color.orange : Color.indigo)
-                }.padding(.vertical, 4).accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Level \(p.level), \(p.amount)")
+                LevelMeter(shell: shell, p: p, award: growth.award?.slug == shell.id ? growth.award : nil,
+                           light: .indigo, unit: 3.2)
+                    .frame(width: 174).padding(.vertical, p.ready ? 0 : 6)
             }
             HStack(spacing: 4) {
                 tile("Talk", "Chat", "talk") { stage.talk(to: shell) }

@@ -119,7 +119,7 @@ test('the reviewed ShellLoom implementation is available outside a studio checko
   for (const file of ['scripts/atelier-build.cjs', 'tools/atelier/hd24/loom.cjs', 'tools/atelier/hd24/extract.py']) {
     assert.match(release.sha256[file], /^[a-f0-9]{64}$/);
   }
-  assert.equal(verify(released), 39);
+  assert.equal(verify(released), 43);
 });
 
 test('every edition uses the same verified card-back files on all clients', () => {

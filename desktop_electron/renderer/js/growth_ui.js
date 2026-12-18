@@ -50,11 +50,28 @@ globalThis.Growth = (() => {
     if (enabled && entries.get(id)?.ready) window.ghostShellApi?.evolveShell?.(id);
   }
   function bar(p) {
-    return '<span class="growth-track' + (p.ready ? ' is-ready' : '') +
+    return '<span class="growth-track' + (p.ready ? ' is-ready' : !p.percent ? ' is-empty' : '') +
       '" aria-hidden="true"><i style="width:' + p.percent + '%"></i></span>';
   }
-  const amount = p => p.ready ? 'Ready to evolve' : p.needed ? p.earned + ' / ' + p.needed + ' XP' : 'Max level';
-  const summary = p => 'Level ' + p.level + ' · ' + p.name + ' · ' + amount(p);
+  const amount = p => p.needed ? p.earned + ' / ' + p.needed + ' XP' : 'Max level';
+  const summary = p => 'Level ' + p.level + (p.ready ? '' : ' · ' + amount(p));
+  function evolveButton(id) {
+    const label = 'Evolve ' + names.get(id);
+    return `<button type="button" class="growth-accept" data-evolve="${id}" aria-label="${label}" title="${label}">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M10 3Q11.5 11 19 12.5Q11.5 14 10 22Q8.5 14 1 12.5Q8.5 11 10 3Z"/>
+        <path d="M18 0Q19 4 23 5Q19 6 18 10Q17 6 13 5Q17 4 18 0Z M19 15Q20 18 23 19Q20 20 19 23Q18 20 15 19Q18 18 19 15Z"/>
+      </svg>
+    </button>`;
+  }
+  function meter(p, compact = false, action = '') {
+    const level = '<strong>Lv ' + p.level + '</strong>';
+    if (p.ready) return '<span class="growth-amount is-full">' + level + bar(p) + action + '</span>';
+    const count = compact ? (!p.needed ? 'Max' : p.earned + '/' + p.needed + ' XP') : amount(p);
+    const title = compact ? '' : ' title="' + p.total + ' XP total"';
+    return '<span class="growth-amount"' + title + '>' + level +
+      '<span class="growth-count">' + count + '</span>' + bar(p) + '</span>';
+  }
   function hover(shell) {
     const p = get(shell);
     if (p?.ready) {
@@ -62,25 +79,37 @@ globalThis.Growth = (() => {
       return '<button type="button" class="growth-evolve" title="' + label + '" aria-label="' + label + '">' +
         '<span class="growth-hover">Lv ' + p.level + bar(p) + '</span>' + star + '</button>';
     }
-    return p ? '<span class="growth-hover" aria-label="' + summary(p) + '">Lv ' + p.level + bar(p) + '</span>' : '';
+    return p ? '<span class="growth-hover" aria-label="' + summary(p) + '">' + meter(p) + '</span>' : '';
   }
   function badge(shell) {
     const p = get(shell);
     if (!p) return '';
     const title = names.get(shell.id) + ' · ' + summary(p) + ' · View lineage';
-    return '<button type="button" class="growth-badge" data-progress="' + shell.id +
-      '" title="' + title + '" aria-label="' + title + '"><b>Lv ' + p.level + '</b>' + bar(p) + (p.ready ? star : '') + '</button>';
+    return `<span class="growth-badge" data-progress="${shell.id}">
+      <button type="button" class="growth-open" title="${title}" aria-label="${title}">${meter(p,true)}</button>
+      ${p.ready ? evolveButton(shell.id) : ''}
+    </span>`;
   }
   function face(shell) {
     const p = get(shell);
-    return p ? '<span class="growth-front" data-progress="' + shell.id + '"><span>Lv ' + p.level +
-      ' · ' + p.name + '</span>' + bar(p) + '<span>' + amount(p) + '</span></span>' : '';
+    return p ? '<span class="growth-front" data-progress="' + shell.id + '">' + meter(p) + '</span>' : '';
   }
 
   // Each portrait is the first frame of that age's actual idle artwork.
   // Reuse a still so five independent WebP loops never play in the card.
   const portraits = new Map();
-  function paintLineage(container, shell) {
+  function paintLineage(container, shell, app) {
+    const hatch = container.querySelector('.growth-replay');
+    if (hatch) hatch.onclick = () => app.shelldex.replayHatch(shell, hatch);
+    for (const button of container.querySelectorAll('button[data-replay-age]')) {
+      button.onclick = () => {
+        const index = Number(button.dataset.replayAge);
+        const current = get(shell);
+        if (!current || !stages[index] || index > current.index) return;
+        if (index === 0) return app.shelldex.replayHatch(shell, button);
+        GrowthEffects.reveal(shell, { ...stages[index], index }, app);
+      };
+    }
     const action = container.querySelector('button[data-evolve="' + shell.id + '"]');
     if (action) action.onclick = () => request(shell.id);
     for (const canvas of container.querySelectorAll('canvas[data-age]')) {
@@ -108,21 +137,26 @@ globalThis.Growth = (() => {
   function lineage(shell) {
     const p = get(shell);
     if (!p) return '';
+    const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
+    const origin = `<li><button type="button" class="growth-replay" title="Replay hatch" aria-label="Replay hatch">
+      <img src="assets/shelldex/hatch/${egg.art}.png" alt="" draggable="false"></button></li>`;
     const path = stages.map((s, i) => {
       const state = i === p.index ? 'current' : i < p.index ? 'past' : 'future';
-      const label = i > p.index ? 'Locked form' : s.name + ' · Level ' + s.level + ' · ' + s.rarity;
-      return '<li data-age-state="' + state + '" title="' + label + '" aria-label="' + label + '"' +
-        (i === p.index ? ' aria-current="step"' : '') + '><canvas data-age="' + s.form +
-        '" width="140" height="140"></canvas></li>';
+      const next = i === p.index + 1 && !p.ready;
+      const label = i === 0 ? 'Replay hatch' : 'Replay level ' + s.level + ' evolution';
+      const portrait = `<canvas data-age="${s.form}" width="140" height="140" aria-hidden="true"></canvas>`;
+      const content = i <= p.index
+        ? `<button type="button" data-replay-age="${i}" title="${label}" aria-label="${label}">${portrait}</button>`
+        : portrait + (next ? `<span class="growth-next">Lv ${s.level}</span>` : '');
+      const hint = next ? 'Next evolution at Lv ' + s.level : 'Locked form';
+      return `<li data-age-state="${state}"${i === p.index ? ' aria-current="step"' : ''}
+        ${i > p.index ? `title="${hint}" aria-label="${hint}"` : ''}>${content}</li>`;
     }).join('');
-    const next = p.next ? 'Next evolution at Lv ' + p.next.level : 'Lineage complete';
     return '<section class="growth-lineage" data-progress="' + shell.id + '" data-age="' + p.index +
       '" data-rarity="' + p.rarity + '" aria-label="' + summary(p) + '">' +
-      '<strong>Lv ' + p.level + ' · ' + p.name + '</strong>' +
-      '<div class="growth-amount" title="' + p.total + ' XP total">' + bar(p) + '<span>' + amount(p) + '</span></div>' +
-      '<ol aria-label="Evolution lineage" style="--reached:' + (100 * p.index / (stages.length - 1)) + '%">' + path + '</ol>' +
-      (p.ready ? '<button class="growth-accept" type="button" data-evolve="' + shell.id + '">' + star +
-        'Evolve ' + names.get(shell.id) + '</button>' : '<div class="growth-next">' + next + '</div>') + '</section>';
+      meter(p, false, p.ready ? evolveButton(shell.id) : '') +
+      '<ol aria-label="Evolution lineage" style="--reached:' + (100 * (p.index + 1) / stages.length) + '%">' +
+        origin + path + '</ol></section>';
   }
 
   function feedback(grant, actor) {
@@ -139,7 +173,7 @@ globalThis.Growth = (() => {
     const gained = '+' + grant.gain + ' XP';
     toast.innerHTML = HudIcons.renderHudIcon(grant.levelUp ? 'sparkles' : 'zap', grant.levelUp ? 18 : 13) +
       '<span>' + who + (grant.levelUp ? 'Level ' + p.level : gained + (grant.lucky ? ' · Lucky!' : '')) +
-      (grant.levelUp ? '<small>' + gained + ' · ' + (p.ready ? 'Ready to evolve' : p.name) + '</small>' : '') + '</span>';
+      (grant.levelUp ? '<small>' + gained + '</small>' : '') + '</span>';
     host.append(toast);
     GrowthEffects.reward(toast, grant, p, bar);
     if (actor) {
@@ -259,7 +293,7 @@ globalThis.Growth = (() => {
       if (el.classList.contains('growth-lineage')) {
         const parent = el.parentElement;
         el.outerHTML = lineage(shell);
-        paintLineage(parent, shell);
+        paintLineage(parent, shell, app);
         if (evolved) parent.dispatchEvent(new Event('growth-form-change'));
       } else el.outerHTML = el.classList.contains('growth-badge') ? badge(shell) : face(shell);
     }

@@ -65,10 +65,9 @@ struct Panorama: View {
 
     private func scene(_ u: CGFloat) -> some View {
         let floor = CGFloat(shell.printInfo.floor ?? 54) * 1.5
-        let ready = growth.visible(shell.id)?.ready == true
-        let feet = min(expanded ? 60 : (evolving ? (ready ? 61 : 66) : 77), floor)
+        let feet = min(expanded ? 60 : (evolving ? 66 : 77), floor)
         let actor = u * (expanded ? 37 : (evolving ? 52 : 43))
-        let height = u * (expanded ? 94 : (evolving ? (ready ? 81 : 87) : 110))
+        let height = u * (expanded ? 94 : (evolving ? 87 : 110))
         let action = actions.indices.contains(index) ? actions[index] : "idle"
         return ZStack(alignment: .top) {
             Artwork(shell: shell, type: "art").scaledToFill()
@@ -97,22 +96,6 @@ struct Panorama: View {
                 Button { growth.earn(shell.id, "tap") } label: {
                     Color.clear.frame(width: actor, height: actor).contentShape(Rectangle())
                 }.offset(y: feet * u - actor * 0.92).accessibilityLabel("Pet " + shell.name)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if let p = growth.visible(shell.id), !expanded {
-                HStack(spacing: 0) {
-                    if p.index > 0 {
-                        Button { growth.replay(shell.id) } label: {
-                            Image(systemName: "play.fill").frame(width: u*9,height: u*9)
-                                .background(.black.opacity(0.46), in: Circle()).frame(width: u*12, height: u*12)
-                        }.accessibilityLabel("Replay evolution")
-                    }
-                    Button { growth.hatch(shell.id) } label: {
-                        HatchIcon(id: shell.id).padding(u * 0.75).frame(width: u*9,height: u*9)
-                            .background(.black.opacity(0.46), in: Circle()).frame(width: u*12, height: u*12)
-                    }.accessibilityLabel(p.hatched ? "Replay hatch" : "Hatch " + shell.name)
-                }.font(.system(size: u*4.4)).padding(u*2)
             }
         }
         .overlay(alignment: .top) {

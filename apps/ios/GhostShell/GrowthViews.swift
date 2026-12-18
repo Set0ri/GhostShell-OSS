@@ -21,18 +21,32 @@ private struct XPTrack: View {
     let light: Color
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var fill = 0.0
+    @State private var pulse = false
 
     var body: some View {
         GeometryReader { proxy in
-            Capsule().fill(light.opacity(0.2))
+            Capsule().fill(light.opacity(0.19))
                 .overlay(alignment: .leading) {
-                    Capsule().fill(LinearGradient(colors: [light, .white], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: proxy.size.width * CGFloat(fill)).shadow(color: light, radius: 3)
+                    let h = proxy.size.height
+                    Capsule().fill(LinearGradient(colors: [light.opacity(0.68), light, .white],
+                                                  startPoint: .leading, endPoint: .trailing))
+                        .frame(width: h + (proxy.size.width - h) * CGFloat(fill))
+                        .overlay(alignment: .trailing) {
+                            Circle().fill(.white).frame(width: h, height: h)
+                                .shadow(color: light, radius: h).shadow(color: light, radius: h * 0.5)
+                                .scaleEffect(pulse ? 1.46 : 1)
+                        }
+                        .opacity(fill > 0 ? 1 : 0)
                 }
         }
         .task(id: p.xp) {
-            guard !reduced, let award, award.progress.xp == p.xp else { fill = p.fraction; return }
+            pulse = false
+            guard !reduced, let award, award.progress.xp == p.xp, award.progress.index == p.index else {
+                fill = p.fraction
+                return
+            }
             fill = award.before
+            withAnimation(.easeOut(duration: 0.3)) { pulse = true }
             if award.levelUp && !p.ready && p.needed > 0 {
                 withAnimation(.easeOut(duration: 0.38)) { fill = 1 }
                 try? await Task.sleep(nanoseconds: 560_000_000)
@@ -42,8 +56,76 @@ private struct XPTrack: View {
             try? await Task.sleep(nanoseconds: 20_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.54)) { fill = p.fraction }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.44)) { pulse = false }
         }
         .id(p.index)
+    }
+}
+
+struct LevelMeter: View {
+    let shell: Shell
+    let p: GrowthProgress
+    let award: MobileGrowth.Award?
+    let light: Color
+    let unit: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorScheme) private var scheme
+    @State private var bright = false
+
+    private var level: some View {
+        Text("Lv \(p.level)").font(.system(size: unit * 3.9, weight: .semibold))
+    }
+
+    private var evolution: some View {
+        let gold = Color(red: 1, green: 0.74, blue: 0.34)
+        let warm = Color(red: 1, green: 0.89, blue: 0.64)
+        let ink = Color(red: 0.27, green: 0.15, blue: 0)
+        let diameter = min(40, max(30, unit * 10.4))
+        let glow = reduced ? 0.6 : (bright ? 0.83 : 0.42)
+        return HStack(spacing: unit * 3) {
+            level.foregroundStyle(scheme == .dark ? warm : ink)
+            ZStack(alignment: .trailing) {
+                XPTrack(p: p, award: award, light: gold)
+                    .frame(height: unit * 1.45).padding(.trailing, 22)
+                    .shadow(color: gold.opacity(glow), radius: unit * 1.6)
+                Button { MobileGrowth.shared.evolve(shell.id) } label: {
+                    Image(systemName: "sparkles").font(.system(size: diameter * 0.54, weight: .bold))
+                        .foregroundStyle(ink).frame(width: diameter, height: diameter)
+                        .background(LinearGradient(colors: [Color(red: 1, green: 0.98, blue: 0.89), warm, gold],
+                            startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+                        .shadow(color: gold.opacity(glow), radius: unit * 3)
+                        .frame(width: 44, height: 44).contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Evolve " + shell.name)
+            }
+        }
+        .task(id: reduced) {
+            bright = false
+            if !reduced {
+                withAnimation(.easeInOut(duration: 1.55).repeatForever(autoreverses: true)) { bright = true }
+            }
+        }
+    }
+
+    var body: some View {
+        if p.ready {
+            evolution
+        } else {
+            VStack(spacing: unit * 2.1) {
+                HStack {
+                    level
+                    Spacer()
+                    Text(p.amount).font(.system(size: unit * 3.45, weight: .medium))
+                        .foregroundStyle(Color.primary.opacity(0.83))
+                }.monospacedDigit()
+                XPTrack(p: p, award: award, light: light).frame(height: unit * 1.45)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Level \(p.level), \(p.amount)")
+        }
     }
 }
 
@@ -87,7 +169,7 @@ struct AwardPill: View {
     @State private var appeared = false
 
     var body: some View {
-        let level = award.progress.ready ? " can evolve" : award.levelUp ? " · Level \(award.progress.level)" : ""
+        let level = award.levelUp ? " · Level \(award.progress.level)" : ""
         let tint = award.slug == "milk_pastoral_hd" ? Color(red: 1, green: 0.68, blue: 0.85) : Color.mint
         let light = award.levelUp ? Color(red: 1, green: 0.83, blue: 0.52) : tint
         VStack(spacing: 4) {
@@ -121,12 +203,25 @@ struct GrowthPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     private let growth = MobileGrowth.shared
 
-    private func medallion(_ index: Int) -> some View {
+    private var egg: some View {
+        Button { growth.hatch(shell.id) } label: {
+            HatchIcon(id: shell.id)
+                .padding(u * 1.35).frame(width: u * 11.7, height: u * 11.7)
+                .background(glow.opacity(0.15), in: Circle())
+                .background(Color(red: 0.07, green: 0.1, blue: 0.14), in: Circle())
+                .frame(maxWidth: .infinity, minHeight: u * 15)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(p.hatched ? "Replay hatch" : "Hatch " + shell.name)
+    }
+
+    @ViewBuilder private func medallion(_ index: Int) -> some View {
         let active = index == p.index
         let next = index == p.index + 1 && !p.ready
         let age = growth.rules?.stages[index]
-        let side = u * (active ? 15 : 13)
-        return ZStack {
+        let side = u * (active ? 13.6 : 11.7)
+        let portrait = ZStack {
             Circle().fill(Color(red: 0.07, green: 0.1, blue: 0.14))
             Circle().fill(glow.opacity(active ? 0.38 : (next ? 0.19 : 0.07)))
             if index <= p.index, let url = shell.growthClip("idle", index: index),
@@ -145,41 +240,45 @@ struct GrowthPanel: View {
                     .background(Color(red: 0.06, green: 0.08, blue: 0.13), in: Capsule()).offset(y: u * 4)
             }
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(index <= p.index ? (age?.name ?? "") :
-            (next ? "Next evolution at level \(age?.level ?? 0)" : "Locked form"))
-        .accessibilityAddTraits(active ? .isSelected : [])
+        .overlay(alignment: .bottomTrailing) {
+            if index > 0 && index <= p.index {
+                Image(systemName: "play.fill").font(.system(size: u * 2.3))
+                    .foregroundStyle(glow).frame(width: u*5, height: u*5)
+                    .background(Color(red: 0.07, green: 0.09, blue: 0.13), in: Circle())
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: u * 15)
+        if index <= p.index {
+            Button {
+                if index == 0 { growth.hatch(shell.id) }
+                else { growth.replay(shell.id, index: index) }
+            } label: { portrait.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(index == 0 ? (p.hatched ? "Replay first form" : "Hatch first form") :
+                    "Replay level \(age?.level ?? 0) evolution")
+                .accessibilityAddTraits(active ? .isSelected : [])
+        } else {
+            portrait.accessibilityElement(children: .ignore)
+                .accessibilityLabel(next ? "Next evolution at level \(age?.level ?? 0)" : "Locked form")
+        }
     }
     var body: some View {
-        let light = p.ready ? Color(red: 1, green: 0.83, blue: 0.54) : glow
         VStack(spacing: 0) {
             Text(p.age.rarity.uppercased()).font(.system(size: u * 3, weight: .bold))
                 .tracking(u * 0.65).foregroundStyle(glow)
             Spacer()
             Text(shell.name).font(.system(size: u * 9.2, design: .serif))
             Spacer()
-            Text("Lv \(p.level) · \(p.age.name)").font(.system(size: u * 3.7))
-            Spacer()
-            XPTrack(p: p, award: growth.award?.slug == shell.id ? growth.award : nil, light: light)
-                .frame(width: u * 60, height: u * 1.15)
-            Spacer()
-            Text(p.amount).font(.system(size: u * 3.3)).foregroundStyle(p.ready ? light : .white)
+            LevelMeter(shell: shell, p: p, award: growth.award?.slug == shell.id ? growth.award : nil, light: glow, unit: u)
+                .frame(width: u * 79).environment(\.colorScheme, .dark)
             Spacer()
             HStack(spacing: 0) {
+                egg
                 ForEach(0..<(growth.rules?.stages.count ?? 0), id: \.self) { i in medallion(i) }
-            }.background { Rectangle().fill(glow.opacity(0.28)).frame(width: u * 70, height: 1) }
+            }.background { Rectangle().fill(glow.opacity(0.28)).frame(width: u * 73.3, height: 1) }
                 .padding(.bottom, p.ready ? 0 : u * 4)
             Spacer()
-            if p.ready {
-                Button { growth.evolve(shell.id) } label: {
-                    Text("✦  Evolve " + shell.name).font(.system(size: u * 3.6, weight: .bold))
-                        .padding(.horizontal, u * 5).padding(.vertical, u * 2.3)
-                        .foregroundStyle(Color.black.opacity(0.84)).background(light, in: Capsule())
-                        .shadow(color: light.opacity(0.25), radius: u * 2)
-                }
-            }
-        }.padding(.horizontal, u * 2.5).padding(.vertical, u * 3).frame(height: u * (p.ready ? 69 : 64))
+        }.padding(.horizontal, u * 2.5).padding(.vertical, u * 3).frame(height: u * 64)
     }
 }
 
@@ -212,8 +311,8 @@ struct GrowthScene: View {
     private var heading: String {
         let name = Shell.find(reveal.slug).name
         if reveal.hatch { return "Welcome, " + name }
-        let age = MobileGrowth.shared.current(reveal.slug)?.age.name ?? ""
-        return name + " · " + age
+        guard let level = GrowthRules.bundled?.stages[reveal.index].level else { return name }
+        return name + " · Level \(level)"
     }
 
     private var url: URL? {

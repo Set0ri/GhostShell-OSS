@@ -87,7 +87,7 @@ class ShellPrintView {
             </span>
           </span>
         </span>
-        <span class="dex-card-num">#${number}</span>
+        <span class="dex-card-num"><span>#</span>${number}</span>
         <span class="dex-card-foot">
           ${showRank ? `<span class="dex-rank">${icon}${edition.rarity}</span>` : ''}
           <span class="dex-card-name">${name}</span>

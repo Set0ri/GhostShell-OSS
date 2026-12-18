@@ -363,30 +363,23 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   renderPackInfo(info, pack, shell, island, edition, local, review, !!growth || catalog);
   const player = bindPackActions(find('.pack-actions'), stage, previews, source, url);
   if (catalog) {
+    const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
     const baby = firstFormPortrait(dex, shell.id);
     identity.insertAdjacentHTML('beforeend', `
       <span class="pack-evolving">Evolving</span>
       <span class="pack-subtitle">${escapeHtml(edition.title)}</span>
       <ol class="pack-levels" aria-label="Evolution milestones">
+        <li><span><img alt="" src="${dex.assetRoot || 'assets'}/shelldex/hatch/${egg.art}.png"></span>Egg</li>
         ${ShellGrowth.stages.map(({level}, i) => `<li>
           <span>${i ? icon('sparkles',16) : `<img alt="" src="${baby}">`}</span>Lv ${level}</li>`).join('')}
       </ol>`);
   }
   if (growth) {
     identity.insertAdjacentHTML('beforeend', Growth.lineage(shell));
-    Growth.paintLineage(identity, shell);
-    const replay = document.createElement('button');
-    replay.type = 'button';
-    replay.className = 'pack-review growth-replay';
-    replay.title = 'Replay evolution';
-    replay.setAttribute('aria-label', replay.title);
-    replay.innerHTML = icon('play', 16);
-    replay.onclick = () => GrowthEffects.reveal(shell, Growth.get(shell), dex.app);
-    stage.querySelector('.pack-review').replaceWith(replay);
-    replay.hidden = !growth.index;
+    Growth.paintLineage(identity, shell, dex.app);
+    stage.querySelector('.pack-review').remove();
   }
   function updateForm() {
-    stage.querySelector('.growth-replay').hidden = !Growth.get(shell).index;
     const rest = dex._resolveRestSprite(shell);
     for (const face of [stage, front.closest('.dex-print')]) {
       const img = face.querySelector('.dex-rest-img');
@@ -507,10 +500,6 @@ function createPackCard({app, dialog, shellId, action, localArt, portraitSource}
     back.dataset.plate = edition?.rarity || 'Classic';
     back.setAttribute('aria-label', 'Show card front');
     back.textContent = '';
-    const serial = document.createElement('span');
-    serial.className = 'hatch-number';
-    serial.textContent = '#' + number;
-    back.append(serial);
     find('[data-previous]').hidden = find('[data-next]').hidden = matches.length === 1;
     find('.pack-install').innerHTML = action(pack);
   }

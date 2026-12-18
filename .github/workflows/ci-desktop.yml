@@ -10,6 +10,8 @@ on:
       - "engine/**"
       - "shared/behavior/**"
       - "tools/dev/**"
+      - "tools/atelier/**"
+      - "scripts/atelier-build.cjs"
       - "tools/release/**"
       - "desktop_electron/**"
       - "packages/**"
@@ -36,6 +38,8 @@ on:
       - "engine/**"
       - "shared/behavior/**"
       - "tools/dev/**"
+      - "tools/atelier/**"
+      - "scripts/atelier-build.cjs"
       - "tools/release/**"
       - "desktop_electron/**"
       - "packages/**"
@@ -89,6 +93,12 @@ jobs:
       - name: Install Dependencies (Desktop 1.0)
         working-directory: desktop_electron
         run: npm ci --no-audit
+
+      - name: Verify ShellLoom sources, timing, codecs and review gates
+        run: |
+          export NODE_PATH="$PWD/desktop_electron/node_modules"
+          node tools/atelier/verify-source.cjs
+          node --test tools/atelier/hd24/test-*.cjs
 
       - name: Run Desktop 1.0 Automated Parity & Contract Suites
         working-directory: apps/desktop

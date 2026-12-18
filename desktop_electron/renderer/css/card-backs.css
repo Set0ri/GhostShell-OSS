@@ -97,22 +97,19 @@
   padding:1cqw;
 }
 #dexReverse[data-plate] .dex-detail-footer:has([aria-expanded="false"]) { display:contents; }
-#dexReverse[data-plate] #btnDexAbout[aria-expanded="false"], .hatch-number {
-  position:absolute;
-  bottom:6.67cqw;
-  left:7.22cqw;
-  font:500 3.9cqw/5cqw ui-monospace,monospace;
-  letter-spacing:.075em;
-  color:var(--stamp-ink,#edf0fa);
-}
 #dexReverse[data-plate] #btnDexAbout[aria-expanded="false"] {
+  position:absolute;
+  bottom:2cqw;
+  left:calc(50% - 22px);
+  width:44px;
   height:44px;
-  padding:0 10px;
-  bottom:calc(9.17cqw - 22px);
-  left:calc(7.22cqw - 10px);
-  border-radius:14px;
+  padding:0;
+  justify-content:center;
+  border-radius:50%;
+  color:var(--stamp-ink,#edf0fa);
+  opacity:.78;
 }
-#dexReverse[data-plate] #btnDexAbout[aria-expanded="false"] svg { display:none; }
+#dexReverse[data-plate] #btnDexAbout[aria-expanded="false"] svg { rotate:180deg; width:18px; height:18px; }
 #dexReverse #btnDexAbout[aria-expanded="false"]:hover { background:color-mix(in srgb,currentColor 10%,transparent); }
 
 /* One 1.25s pass every 7.2s. Only the foil moves. Pointer tilt takes priority. */

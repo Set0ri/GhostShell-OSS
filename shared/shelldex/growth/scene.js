@@ -101,7 +101,7 @@
       before.hidden = true;
       document.body.classList.add('revealed');
       $('#meter').hidden = true;
-      caption(hatch ? 'Welcome' : stage.rarity, spec.name, hatch ? spec.greeting : stage.name + ' · Level ' + stage.level);
+      caption(hatch ? 'Welcome' : stage.rarity, spec.name, hatch ? spec.greeting : 'Level ' + stage.level);
     }
     if (t > 3 && !hatch) audio.pause();
     if (t >= 3) {

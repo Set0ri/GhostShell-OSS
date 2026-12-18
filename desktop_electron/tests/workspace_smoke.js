@@ -821,9 +821,44 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     document.querySelector('[data-dex-cat=Evolving]').click();
     check(prints.every(card => !card.hidden === evolving.includes(card)), 'only Evolving shells appear');
     evolving[0].click();
-    byId('btnDexFlip').click();
+    dialog.querySelector('button[data-side="1"]').click();
+    const details = dialog.querySelector('.pack-meta');
+    const lineage = () => details.querySelector('.growth-lineage');
+    const activeClip = () => details.querySelector('.dex-actor img')?.src.split('/').pop();
+    await settle(() => lineage() && activeClip()?.startsWith('baby--'));
+    check(lineage().querySelectorAll('canvas').length === 5 &&
+      lineage().querySelectorAll('[data-age-state="future"]').length === 4 &&
+      lineage().querySelector('.growth-next')?.textContent === 'Lv 4', 'Details opens on the current age and its lineage');
+    check(details.querySelector('[data-stat="layers"]').textContent.includes('5'), 'Details includes the five forms');
+    await Promise.all(details.getAnimations().map(animation => animation.finished));
+    const stops = [...lineage().querySelectorAll('ol > li')];
+    check(stops.length === 6 && stops[0].querySelector('.growth-replay img') &&
+      stops[1].querySelector('[data-age="baby"]') && !details.querySelector('.pack-stage .growth-replay'),
+      'hatch replay precedes the five forms in the lineage');
+    const [egg, baby, next] = stops.map(el => el.getBoundingClientRect());
+    check(egg.right < baby.left && baby.right < next.left &&
+      Math.abs(egg.top + egg.height / 2 - baby.top - baby.height / 2) < 2, 'egg and portraits share a row');
+    const [level, xp, track] = [...lineage().querySelector('.growth-amount').children].map(el => el.getBoundingClientRect());
+    check(level.right < xp.left && level.bottom <= track.top + 1 && xp.bottom <= track.top + 1 &&
+      Math.abs(level.left - track.left) < 2 && Math.abs(xp.right - track.right) < 2,
+      'level and XP sit above opposite ends of the same bar');
+    details.querySelector('[data-next-action]').click();
+    await settle(() => activeClip()?.startsWith('baby--') && !activeClip().includes('idle'));
+    const action = details.querySelector('.pack-action-name').textContent;
+    const summary = details.querySelector('summary');
+    summary.click();
+    check(!lineage().querySelector('ol').getClientRects().length && details.querySelector('.pack-pages').offsetWidth,
+      'expanded metadata replaces the lineage');
+    const editionFacts = details.querySelector('.pack-facts:not([hidden])');
+    check(editionFacts.querySelector('[aria-label="Story"]') && editionFacts.querySelector('[aria-label="Nature"]'),
+      'an evolving shell opens on its own story and traits');
+    summary.click();
+    check(lineage().querySelector('ol').getClientRects().length && dialog.dataset.side === '1',
+      'closing metadata restores the same evolution view');
+    dialog.querySelector('button[data-side="2"]').click();
+    byId('btnDexAbout').click();
     check(byId('dexLineage').querySelectorAll('canvas').length === 5 &&
-      byId('dexLineage').textContent.includes('Next evolution at Lv 4'), 'new shells show the five ages and next evolution');
+      byId('dexLineage').querySelector('.growth-next')?.textContent === 'Lv 4', 'new shells show the five ages and next evolution');
     const locked = () => [...byId('dexLineage').querySelectorAll('[data-age-state="future"] canvas')];
     check(locked().length === 4 && locked().every(el => getComputedStyle(el).filter.includes('blur')),
       'future forms are obscured');
@@ -831,18 +866,49 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     hub.handleOverlayMessage({ type: 'shell-growth', feedback: true,
       grant: { id, entry: { xp: 44, form: 'baby' }, gain: 5, levelUp: true, ready: true } });
     const accept = byId('dexLineage').querySelector('[data-evolve]');
+    dialog.querySelector('button[data-side="1"]').click();
+    const evolve = lineage().querySelector('[data-evolve]');
+    await Promise.all(details.getAnimations().map(animation => animation.finished));
+    const trackReady = lineage().querySelector('.growth-track.is-ready').getBoundingClientRect();
+    const glow = evolve.getBoundingClientRect();
+    check(evolve.getAttribute('aria-label') === 'Evolve ' + ShellGrowth.names.get(id) && evolve.querySelector('svg') &&
+      !lineage().textContent.match(/ready|evolve/i) && glow.height >= 40 && glow.bottom < summary.getBoundingClientRect().top,
+      'only the accessible evolution icon is visible on the full meter');
+    check(Math.abs(trackReady.right - (glow.left + glow.width / 2)) < 2 &&
+      Math.abs(trackReady.top + trackReady.height / 2 - (glow.top + glow.height / 2)) < 2,
+      'the meter ends in the evolution icon');
+    details.querySelector('[data-next-action]').click();
     check(accept?.dataset.evolve === id && locked().length === 4 && !document.querySelector('.growth-reveal'),
       'reaching a milestone waits for the player');
-    accept.click();
+    evolve.click();
     hub.handleOverlayMessage({ type: 'shell-growth', feedback: true,
       grant: { id, entry: { xp: 44, form: 'adolescent' }, gain: 0, evolved: true, token: 1 } });
     const reveal = document.querySelector('dialog.growth-reveal[open]');
     check(reveal?.querySelector('canvas') && reveal.querySelector('#btnHatchSound') &&
       reveal.querySelector('.growth-charge').textContent.includes('Level 4'), 'evolution uses the hatch scene');
     reveal.querySelector('.growth-skip').click();
-    check(!reveal.isConnected && !byId('dexReverse').inert && byId('dexDetailHabitat').querySelector('.dex-rank')?.textContent.trim() === 'Rare' &&
-      locked().length === 3 && byId('dexLineage').textContent.includes('Next evolution at Lv 9'),
+    check(!reveal.isConnected && !details.inert && !byId('dexDetailHabitat').querySelector('.growth-front') &&
+      locked().length === 3 && byId('dexLineage').querySelector('.growth-next')?.textContent === 'Lv 9',
       'skipping preserves the open card and reveals exactly one new form');
+    await settle(() => activeClip() && !activeClip().includes('baby--'));
+    check(details.querySelector('.pack-action-name').textContent === action &&
+      lineage().dataset.rarity === 'Rare' && lineage().querySelector('strong').textContent === 'Lv 4' && !lineage().textContent.includes('Adolescent') &&
+      lineage().querySelectorAll('[data-age-state="future"]').length === 3,
+      'a live evolution advances the visible form, rarity and lineage without changing actions');
+    const snapshot = () => JSON.stringify([hub.shelldex.state, Growth.get(hub.companions.find(s => s.id === id))]);
+    const beforeReplay = snapshot();
+    check(!lineage().querySelector('[data-age-state="future"] button'), 'future forms cannot replay');
+    lineage().querySelector('button[data-replay-age="1"]').click();
+    const repeat = document.querySelector('dialog.growth-reveal[open]');
+    check(repeat?.querySelector('.growth-charge').textContent.includes('Level 4'), 'unlocked portrait replays its evolution');
+    repeat.querySelector('.growth-skip').click();
+    lineage().querySelector('.growth-replay').click();
+    const hatch = document.querySelector('#shelldexRevealOverlay[open]');
+    check(hatch?.querySelector('.hatch-idle').src.includes('baby--'), 'the egg replays the first hatch');
+    hatch.querySelector('#btnRevealSkip').click();
+    hatch.querySelector('#btnRevealContinue').click();
+    check(!hatch.isConnected && dialog.dataset.side === '1' && snapshot() === beforeReplay,
+      'replay leaves XP, form, island and the open details view intact');
     byId('btnDexClose').click();
     await settle(() => !byId('dexDetailHabitat').childElementCount);
     document.querySelector('[data-dex-cat=All]').click();
@@ -1114,6 +1180,12 @@ async function checkEvolutionOverlay({ check, settle }) {
   p.x = 220;
   p.y = p.floorY;
   p.setState('idle');
+  app.handleDashboardMessage({ type:'shell-growth', grant:{ id, entry:{ xp:15, form:'baby' }, gain:3 } });
+  actor.showHoverCard();
+  const meter = actor.hoverCard.querySelector('.growth-amount');
+  check(meter?.textContent.includes('7 / 14 XP') && meter.querySelector('.growth-track').offsetWidth === meter.offsetWidth,
+    'hover progress fits both the level and XP count over its track');
+  actor.hideHoverCard();
   const grant = { id, entry: { xp: 44, form: 'baby' }, gain: 5, levelUp: true, ready: true };
   app.handleDashboardMessage({type:'shell-growth', grant});
   const button = () => actor.hoverCard.querySelector('.growth-evolve');
