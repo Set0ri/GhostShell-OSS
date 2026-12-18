@@ -313,137 +313,97 @@ const PhysicalBehavior = (() => {
         Math.abs(p.y - p.floorY) < 4
       );
     }
-    peers(c) {
-      if (
-        this.manager.stories?.session ||
-        this.focused ||
-        this.typing ||
-        this.settings.social_encounters === 'off' ||
-        !this.manager.proximityInteractionsEnabled ||
-        this.now < this.nextGroup ||
-        this.app.resourceGovernor?.isChannelActive('swarm_choreography') === false
-      )
-        return [];
+    groupActor(c) {
       const p = c.physics;
-      return [...this.manager.companions.values()]
-        .filter((o) => {
-          const a = this.actors.get(o),
-            q = o.physics,
-            rep = repertoire(o.shell);
-          return (
-            o !== c &&
-            a &&
-            !q.wardrobe?.off &&
-            (q.currentActionAutonomous || q.state === 'idle') &&
-            !a.pending && !a.plan?.queue?.length &&
-            this.available(o) &&
-            (a.ready.social || 0) <= this.now &&
-            (rep.has('wave') || rep.has('cheer') || rep.has('sit')) &&
-            q.activeMonitorId === p.activeMonitorId &&
-            Math.abs(q.floorY + q.height - p.floorY - p.height) < 8 &&
-            Math.abs(q.x - p.x) < 3.5 * p.width &&
-            (o.consciousness?.drives?.energy ?? 1) > 0.25 &&
-            (o.consciousness?.drives?.socialDrive ?? 1) > 0.15
-          );
-        })
-        .sort((a, b) => Math.abs(a.physics.x - p.x) - Math.abs(b.physics.x - p.x));
+      return {
+        x: p.x, y: p.floorY + p.height, width: p.width, left: p.leftWallX, right: p.rightWallX,
+        surface: p.activeMonitorId, roles: [...repertoire(c.shell).roles.keys()],
+        energy: c.consciousness?.drives?.energy, drive: c.consciousness?.drives?.socialDrive
+      };
+    }
+    peers(c) {
+      if (this.manager.stories?.session || this.focused || this.typing ||
+          this.settings.social_encounters === 'off' || !this.manager.proximityInteractionsEnabled ||
+          this.now < this.nextGroup || this.app.resourceGovernor?.isChannelActive('swarm_choreography') === false) return [];
+      const candidates = [c];
+      for (const other of this.manager.companions.values()) {
+        const a = this.actors.get(other), p = other.physics;
+        if (other !== c && a && !p.wardrobe?.off && (p.currentActionAutonomous || p.state === 'idle') &&
+            !a.pending && !a.plan?.queue?.length && this.available(other) &&
+            (a.ready.social || 0) <= this.now) candidates.push(other);
+      }
+      if (candidates.length < 2) return [];
+      const ids = travel.motion.group({ kind: 'peers', actors: candidates.map(m => this.groupActor(m)), tolerance: 8 });
+      return ids?.map(i => candidates[i]) || [];
     }
     follow(party) {
       const { lead, tail, right } = party.follow;
-      const distance = (lead.x - tail.x) * (right ? 1 : -1);
-      if (
-        lead.isFacingRight !== right ||
-        !walk.has(lead.state) ||
-        distance > lead.width * 3.8 ||
-        (right ? lead.rightWallX - lead.x : lead.x - lead.leftWallX) < lead.width * 0.5
-      ) {
+      const mode = travel.motion.follow_pace(lead.x, tail.x, right, lead.width, lead.leftWallX, lead.rightWallX);
+      if (mode < 0 || lead.isFacingRight !== right || !walk.has(lead.state)) {
         this.release(party, 'finished');
         return;
       }
-      const pace = distance > lead.width * 1.6 ? 'run' : distance < lead.width * 0.85 ? 'idle' : 'walk';
+      const pace = ['idle', 'walk', 'run'][mode];
       if (tail.state !== pace) {
         tail.setState(pace);
         tail.isFacingRight = right;
       }
     }
     invite(c, peers) {
-      const members = [c, ...peers.slice(0, 2)];
-      const reps = members.map((x) => repertoire(x.shell));
-      const partner = members[1];
-      const duet =
-        this.manager
-          .pairOptions?.(c, partner)
-          ?.filter(
-            (option) =>
-              option.joint &&
-              option.id.startsWith('duo_') &&
-              reps
-                .slice(0, 2)
-                .every((rep) => rep.files[option.joint] && (!rep.form || rep.form[rep.files[option.joint]]))
-          ) || [];
-      if (
-        duet.length &&
-        Math.abs(c.physics.x - partner.physics.x) < c.physics.width &&
-        this.rng() < 0.5 &&
-        this.manager.playPair(c, partner, pick(duet, this.rng).id)
-      ) {
-        c._pairSession.automatic = true;
-        this.nextGroup = this.now + 55;
-        for (const m of [c, partner]) this.actors.get(m).ready.social = this.nextGroup;
-        return;
+      if (!peers.length) return;
+      const candidates = [c, ...peers];
+      const actors = candidates.map(m => this.groupActor(m));
+      const pair = [repertoire(c.shell), repertoire(peers[0].shell)];
+      actors[1].duets = (this.manager.pairOptions?.(c, peers[0]) || [])
+        .filter(({joint,id}) => joint && id.startsWith('duo_') &&
+          pair.every(r => r.files[joint] && (!r.form || r.form[r.files[joint]]))).map(o => o.id);
+      const input = { kind: 'social', actors, tolerance: 8, major: this.now > this.majorAfter,
+        frequent: this.settings.social_encounters === 'frequent', draws: Array.from({length:6}, () => this.rng()) };
+      let plan = travel.motion.group(input);
+      if (!plan) return;
+      if (plan.mode === 'duet') {
+        const peer = candidates[plan.members[1]];
+        if (this.manager.playPair(c, peer, plan.id)) {
+          c._pairSession.automatic = true;
+          this.nextGroup = this.now + plan.cooldown;
+          for (const m of [c, peer]) this.actors.get(m).ready.social = this.nextGroup;
+          return;
+        }
+        actors[plan.members[1]].duets = [];
+        plan = travel.motion.group(input);
+        if (!plan) return;
       }
-      const major =
-        this.now > this.majorAfter &&
-        members.every(
-          (m) => Math.abs(m.physics.x - c.physics.x) < 1.5 * (c.physics.width + m.physics.width)
-        ) &&
-        this.rng() < 0.4 &&
-        reps.every((r) => r.has('walk') && r.has('sit') && r.has('jump') && r.has('cheer'));
-      const party = {
-        members,
-        end: this.now + (major ? 6.5 : 4),
-        layers: new Map(members.map((m) => [m, m.mascotEl?.style?.zIndex || '']))
-      };
-      const cooldown = this.settings.social_encounters === 'frequent' ? 25 : 55;
-      this.nextGroup = this.now + cooldown;
-      if (major) {
+      const members = plan.members.map(i => candidates[i]);
+      const party = { members, end: this.now + plan.duration,
+        layers: new Map(members.map(m => [m, m.mascotEl?.style?.zIndex || ''])) };
+      this.nextGroup = this.now + plan.cooldown;
+      if (plan.major) {
         this.majorAfter = this.now + this.spec.majorEncounterSeconds;
-        if (members.length === 2 || this.rng() < 0.5)
-          this.manager._triggerStackInteraction(c, members[1], members, party);
-        else this.manager._triggerLeapfrogInteraction(c, members[1], members, party);
-      }
-      const together = this.rng() < 0.4 && reps.every((r) => r.has('sit'));
-      if (
-        !major &&
-        !together &&
-        members.length === 2 &&
-        reps.every((r) => r.has('walk') && r.has('run')) &&
-        this.rng() < 0.5
-      ) {
-        const [a, b] = members.map((m) => m.physics).sort((l, r) => l.x - r.x);
-        const right = b.rightWallX - b.x > a.x - a.leftWallX;
-        party.follow = { lead: right ? b : a, tail: right ? a : b, right };
+        const start = plan.mode === 'stack' ? '_triggerStackInteraction' : '_triggerLeapfrogInteraction';
+        this.manager[start](c, members[1], members, party);
+      } else if (plan.mode === 'follow') {
+        const lead = candidates[plan.leader];
+        party.follow = { lead: lead.physics, tail: members.find(m => m !== lead).physics, right: plan.right };
       }
       members.forEach((m, i) => {
-        const p = m.physics,
-          a = this.actors.get(m);
+        const p = m.physics, a = this.actors.get(m);
+        let step;
         if (party.follow) {
           p.isFacingRight = party.follow.right;
           p.setState('walk');
-          a.plan = { id: 'social', step: party.follow.lead === p ? 'lead' : 'follow', queue: [] };
-        } else if (!major) {
-          p.isFacingRight = p.x < (i ? c : members[1]).physics.x;
-          const gesture = together ? 'sit' : ['wave', 'cheer', 'sit', 'idle'].find((k) => reps[i].has(k));
-          const key = reps[i].roles.get(gesture)?.[0];
-          if (key) p.triggerAction('clip_' + key, { autonomous: true });
-          a.plan = { id: 'social', step: key, queue: [] };
-        }
-        if (major) a.plan = { id: 'social', step: p.stackCarrier ? 'stack' : p.currentActionName, queue: [] };
+          step = party.follow.lead === p ? 'lead' : 'follow';
+        } else if (!plan.major) {
+          const cue = plan.roles[i];
+          p.isFacingRight = cue.right;
+          step = repertoire(m.shell).roles.get(cue.role)?.[0];
+          if (step) p.triggerAction('clip_' + step, { autonomous: true });
+        } else step = p.stackCarrier ? 'stack' : p.currentActionName;
+        a.plan = { id: 'social', step, queue: [] };
         p.currentActionAutonomous = true;
         p.behaviorCountdown = 7000;
         p.behaviorReserved = true;
         a.party = party;
-        a.ready.social = this.now + cooldown;
+        a.ready.social = this.nextGroup;
       });
       this.parties.add(party);
     }

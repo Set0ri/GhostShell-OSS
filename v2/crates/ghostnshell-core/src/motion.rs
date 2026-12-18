@@ -281,6 +281,103 @@ mod renderer {
         );
     }
     #[no_mangle]
+    pub extern "C" fn neighbor(dx: f64, va: f64, vb: f64, width: f64, chance: f64) -> i32 {
+        let closing = va - vb;
+        let edge = width * 0.24;
+        if closing <= 1.0 || dx > edge + closing * 0.23 {
+            return 0;
+        }
+        let outcome = if va > 0.0 && vb < 0.0 && chance < 0.74 {
+            if dx <= edge + closing * 0.08 {
+                2
+            } else {
+                3
+            }
+        } else {
+            1
+        };
+        emit(
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            (va.abs() >= vb.abs()) as u8 as f64,
+            (chance < 0.42) as u8 as f64,
+        );
+        outcome
+    }
+    #[no_mangle]
+    pub extern "C" fn pass_jump(
+        px: f64,
+        py: f64,
+        w: f64,
+        h: f64,
+        dir: f64,
+        va: f64,
+        vb: f64,
+        qx: f64,
+        qw: f64,
+        qh: f64,
+        left: f64,
+        right: f64,
+        ceiling: f64,
+        floor: f64,
+    ) -> bool {
+        let lift = qh * 1.15 + h * 0.26;
+        let target = qx + qw * 0.5 + dir * (w + qw) * 0.43 - w * 0.5;
+        let distance = dir * (target - px);
+        if distance < w * 0.42
+            || target < left
+            || target > right
+            || py - lift < ceiling
+            || (floor - py).abs() > 3.0
+        {
+            return false;
+        }
+        let seconds = (distance / (va.abs() * 1.4)).clamp(0.45, 0.92);
+        if dir * vb > 0.0 && distance / seconds <= vb.abs() * 1.25 {
+            return false;
+        }
+        emit(
+            target,
+            lift,
+            dir * distance / seconds / 60.0,
+            0.0,
+            seconds,
+            0.0,
+        );
+        true
+    }
+    #[no_mangle]
+    pub extern "C" fn pass_frame(
+        start: f64,
+        end: f64,
+        floor: f64,
+        height: f64,
+        time: f64,
+        seconds: f64,
+    ) {
+        let u = (time / seconds).min(1.0);
+        let point = super::Path {
+            x: start,
+            y: floor,
+            to_x: end,
+            to_y: floor,
+            began: 0.0,
+            height,
+            seconds,
+        }
+        .sample(time);
+        emit(
+            point.x,
+            point.y,
+            0.0,
+            (8.0 * u - 4.0) * height / (seconds * 60.0),
+            u,
+            0.0,
+        )
+    }
+    #[no_mangle]
     pub extern "C" fn follow_pace(
         lead: f64,
         tail: f64,

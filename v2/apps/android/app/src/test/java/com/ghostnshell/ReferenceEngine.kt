@@ -2,7 +2,10 @@ package com.ghostnshell
 
 import com.ghostnshell.engine.AndroidHostRuntime
 import com.ghostnshell.engine.WorldItemKt
+import java.io.File
 import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import org.junit.After
 import org.junit.Before
 
@@ -13,32 +16,43 @@ abstract class EngineFixtureTest {
 }
 
 internal var NativeEngine.forceManagedRuntime: Boolean
-    get() = fixtureFactory != null
-    set(enabled) {
-        fixtureFactory = if (enabled) { w, h, dir, spawn ->
-            ReferenceEngine(AndroidHostRuntime(w, h, dir, spawn))
-        } else null
-    }
+    get() = bindings === ReferenceEngine
+    set(enabled) { bindings = if (enabled) ReferenceEngine else NativeBindings() }
 
 internal fun NativeEngine.getManagedRuntime(handle: Long): AndroidHostRuntime? =
-    (fixtures[handle] as? ReferenceEngine)?.rt
+    ReferenceEngine.sessions[handle]
 
-private class ReferenceEngine(val rt: AndroidHostRuntime) : EngineFixture {
-    override val snapshot: ByteBuffer get() = rt.sim.directSnapshotBuffer
-    override fun saveState() = rt.saveState()
-    override fun tick(dt: Float) = rt.tick(dt)
-    override fun spawn(shellId: String, x: Float, y: Float, id: Int) { rt.spawnShell(shellId, x, y, id) }
-    override fun handleDrag(id: Int, x: Float, y: Float) = rt.handleDrag(id, x, y)
-    override fun releaseDrag(id: Int, vx: Float, vy: Float) = rt.releaseDrag(id, vx, vy)
-    override fun setAction(id: Int, actionName: String) = rt.setAction(id, actionName)
-    override fun executeRpcJson(rawJson: String) = rt.executeRpcJson(rawJson)
+private object ReferenceEngine : NativeBindings() {
+    override val direct = false
+    val sessions = ConcurrentHashMap<Long, AndroidHostRuntime>()
+    private val next = AtomicLong(0)
+    private fun session(handle: Long) = sessions.getValue(handle)
 
-    override fun spawnItem(id: Int, itemType: Int, x: Float, y: Float) {
+    override fun create(width: Int, height: Int, dataDir: File?): Long {
+        val id = next.decrementAndGet()
+        sessions[id] = AndroidHostRuntime(width, height, dataDir, false)
+        return id
+    }
+
+    override fun destroy(handle: Long) { sessions.remove(handle)?.saveState() }
+    override fun buffer(handle: Long): ByteBuffer = session(handle).sim.directSnapshotBuffer
+    override fun tick(handle: Long, dt: Float) = session(handle).tick(dt)
+    override fun spawn(handle: Long, id: Int, x: Float, y: Float, shellId: String) {
+        session(handle).spawnShell(shellId, x, y, id)
+    }
+    override fun handleDrag(handle: Long, id: Int, x: Float, y: Float) = session(handle).handleDrag(id, x, y)
+    override fun releaseDrag(handle: Long, id: Int, vx: Float, vy: Float) = session(handle).releaseDrag(id, vx, vy)
+    override fun setAction(handle: Long, id: Int, actionName: String) = session(handle).setAction(id, actionName)
+    override fun executeRpc(handle: Long, rpcJson: String) = session(handle).executeRpcJson(rpcJson)
+
+    override fun spawnItem(handle: Long, id: Int, itemType: Int, x: Float, y: Float) {
+        val rt = session(handle)
         val kind = when (itemType) { 0 -> "coin"; 1 -> "meat"; else -> "food" }
         rt.sim.items.add(WorldItemKt(id, kind, x, y))
     }
 
-    override fun wallJumpOff(id: Int, pushInwardSpeed: Float, upwardImpulse: Float) {
+    override fun wallJumpOff(handle: Long, id: Int, pushInwardSpeed: Float, upwardImpulse: Float) {
+        val rt = session(handle)
         rt.sim.companions.firstOrNull { it.companionId == id }?.apply {
             isClimbing = false
             isGrounded = false
@@ -49,7 +63,8 @@ private class ReferenceEngine(val rt: AndroidHostRuntime) : EngineFixture {
         }
     }
 
-    override fun userGrabStart(id: Int, currentTime: Double) {
+    override fun userGrabStart(handle: Long, id: Int, currentTime: Double) {
+        val rt = session(handle)
         rt.sim.companions.firstOrNull { it.companionId == id }?.apply {
             leasePriority = 3
             leaseHolder = "user_grab"
@@ -57,7 +72,8 @@ private class ReferenceEngine(val rt: AndroidHostRuntime) : EngineFixture {
         }
     }
 
-    override fun userGrabEnd(id: Int) {
+    override fun userGrabEnd(handle: Long, id: Int) {
+        val rt = session(handle)
         rt.sim.companions.firstOrNull { it.companionId == id }?.apply {
             if (leasePriority >= 3) {
                 leasePriority = 0

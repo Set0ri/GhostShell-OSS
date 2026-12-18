@@ -19,6 +19,24 @@ internal fun withHostJni(block: () -> Unit) {
 }
 
 class BodyPolicyTest {
+    @Test fun groupsRunOnTheInstalledJniTransportAndRespectDragOwnership() = withHostJni {
+        val h = NativeEngine.create()
+        try {
+            for (id in 1..3) NativeEngine.spawnCompanion(h, id, 160f * id, 1800f, "ignis")
+            NativeEngine.handleDrag(h, 2, 210f, 1200f)
+            for (game in listOf("group_stack", "group_race", "group_leapfrog")) {
+                val result = NativeEngine.executeRpcMap(h, "swarm.trigger_group_behavior", mapOf("behavior" to game))
+                val interaction = result["interaction"] as Map<*, *>
+                assertEquals(game, interaction["behavior_id"])
+                val ids = (interaction["participant_ids"] as List<*>).map { (it as Number).toInt() }
+                assertEquals(setOf(1, 3), ids.toSet())
+                repeat(10) { NativeEngine.tick(h, 1f / 60) }
+            }
+        } finally {
+            NativeEngine.nativeDestroy(h)
+        }
+    }
+
     @Test fun fixtureParityAndInstalledArtwork() = withHostJni {
         val handle = NativeEngine.nativeCreate(1080, 1920)
         try {

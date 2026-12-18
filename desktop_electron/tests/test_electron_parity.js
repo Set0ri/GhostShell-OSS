@@ -12641,7 +12641,7 @@ runTest('System 74.5: Browser <script> VM boot of overlay.html (contextIsolation
       parseInt,
       parseFloat,
       isNaN,
-      atob
+      atob, TextEncoder, TextDecoder
     };
     // Explicitly omit require/module/exports to mirror Electron contextIsolation renderer
     vm.createContext(sandbox);

@@ -259,6 +259,64 @@
         "title": "Twin Stargaze Nap",
         "line": "Orbi Pink & Orbi Navy: \"Nestling together for a synchronized planetary power nap...\""
       }
+    ],
+    "couple": [
+      {
+        "action": "couple_bump",
+        "stage": 1,
+        "mood": "Flustered Rivals",
+        "title": "Stage 1: Corridor Collision",
+        "line": "Draco: \"Watch where you're going, Potter!\" · Harry: \"Whoa—sorry, Malfoy! Are you alright?\""
+      },
+      {
+        "action": "couple_flirt",
+        "stage": 2,
+        "mood": "Playful Teasing",
+        "title": "Stage 2: Playful Flirting",
+        "line": "Draco: \"Still staring at me, Potter?\" · Harry: \"Maybe I am, Malfoy~\""
+      },
+      {
+        "action": "couple_scarf",
+        "stage": 3,
+        "mood": "Warming Up",
+        "title": "Stage 3: Sharing a Warm Scarf",
+        "line": "Harry: \"Here, take my Gryffindor scarf—it's freezing.\" · Draco: \"Hmph... it's actually really warm. Thank you, Harry.\""
+      },
+      {
+        "action": "couple_ask_ball",
+        "stage": 4,
+        "mood": "Yule Ball Date",
+        "title": "Stage 4: Asking to the Yule Ball",
+        "line": "Harry: \"Draco... would you go to the Yule Ball with me?\" · Draco: \"I thought you'd never ask, Potter! Yes!\""
+      },
+      {
+        "action": "couple_dance",
+        "stage": 5,
+        "mood": "Waltzing Together",
+        "title": "Stage 5: Yule Ball Waltz",
+        "line": "Draco & Harry waltz and twirl across the Yule Ball floor in shimmering silver-emerald and crimson-gold!"
+      },
+      {
+        "action": "couple_sit_together",
+        "stage": 6,
+        "mood": "Sweet Confidants",
+        "title": "Stage 6: Sitting Down Together",
+        "line": "Sitting shoulder-to-shoulder by the Black Lake, laughing and sharing stories together."
+      },
+      {
+        "action": "couple_cuddle",
+        "stage": 7,
+        "mood": "Smitten & Cozy",
+        "title": "Stage 7: Cozy Cuddle",
+        "line": "Draco rests her head peacefully on Harry's shoulder while he wraps his arm around her."
+      },
+      {
+        "action": "couple_kiss",
+        "stage": 8,
+        "mood": "Head Over Heels",
+        "title": "Stage 8: Sweet Kiss",
+        "line": "Under a blooming halo of floating hearts, Draco and Harry lean in for a sweet kiss!"
+      }
     ]
   },
   "order": [
@@ -273,5 +331,115 @@
     "couple_sit_together",
     "couple_cuddle",
     "couple_kiss"
-  ]
+  ],
+  "story": {
+    "pair": [
+      "glances",
+      "hands",
+      "kiss",
+      "embrace"
+    ],
+    "trio": [
+      "invitation",
+      "together"
+    ]
+  },
+  "duels": {
+    "expelliarmus": {
+      "action": "serpensortia",
+      "line": "Harry: \"Expelliarmus! Disarming spell!\" · Draco: \"Serpensortia! Summoning a sleek silver serpent!\""
+    },
+    "firebolt_flight": {
+      "action": "broom_flight",
+      "line": "Harry: \"Banking hard on the Firebolt! Try to keep up, Draco!\" · Draco: \"My Nimbus 2001 has twice your finesse, Potter!\""
+    },
+    "hedwig_post": {
+      "action": "origami_crane",
+      "line": "Harry: \"Hedwig, deliver this secret Gryffindor note to Draco!\" · Draco: \"An enchanted silver crane gliding right back to you, Harry.\""
+    },
+    "treacle_tart": {
+      "action": "green_apple",
+      "line": "Harry: \"Fresh warm treacle tart from the Great Hall banquet!\" · Draco: \"Crisp green apple slice for you... perfect balance, Potter.\""
+    },
+    "golden_snitch": {
+      "action": "malfoy_badge",
+      "line": "Harry: \"Caught the Golden Snitch fluttering right towards you, Draco!\" · Draco: \"Polishing my glowing rosette badge... 'Potter's Favorite Slytherin'!\""
+    },
+    "expecto_patronum": {
+      "action": "potions_brew",
+      "line": "Harry: \"Expecto Patronum! Silver stag leaping forth to protect you!\" · Draco: \"Simmering Amortentia... smelling like treacle tart and Harry!\""
+    },
+    "marauders_map": {
+      "action": "pout_sneer",
+      "line": "Harry: \"I solemnly swear I am up to no good—there you are on the map, Malfoy!\" · Draco: \"Stop tracking me, Potter! I'm not pouting—it's a dignified sneer!\""
+    },
+    "serpensortia": {
+      "action": "expelliarmus",
+      "line": "Draco: \"Serpensortia! Strike swift, my emerald serpent!\" · Harry: \"Expelliarmus! Not on my watch, Malfoy!\""
+    },
+    "broom_flight": {
+      "action": "firebolt_flight",
+      "line": "Draco: \"Nobody outflies Slytherin's star Seeker! Catch me if you can!\" · Harry: \"Challenge accepted, Malfoy! Firebolt full throttle!\""
+    },
+    "origami_crane": {
+      "action": "hedwig_post",
+      "line": "Draco: \"Sending a charmed silver origami crane over to Potter...\" · Harry: \"Hedwig intercepted it with a smile and a reply!\""
+    },
+    "green_apple": {
+      "action": "treacle_tart",
+      "line": "Draco: \"Crisp Slytherin green apple. Want half, Harry?\" · Harry: \"Only if you take a bite of my treacle tart first!\""
+    },
+    "malfoy_badge": {
+      "action": "golden_snitch",
+      "line": "Draco: \"Flashing my enchanted Slytherin rosette badge!\" · Harry: \"The Golden Snitch just landed right on your shoulder, Draco!\""
+    },
+    "potions_brew": {
+      "action": "expecto_patronum",
+      "line": "Draco: \"Simmering a flawless cauldron of Amortentia potion... spearmint and parchment!\" · Harry: \"Expecto Patronum! Shining silver light illuminating the room!\""
+    },
+    "pout_sneer": {
+      "action": "marauders_map",
+      "line": "Draco: \"My father will hear about this! Hmph—don't look at me like that, Potter!\" · Harry: \"Mischief Managed! You're cute when you pout, Malfoy.\""
+    },
+    "protego_shield": {
+      "action": "expelliarmus",
+      "line": "Draco: \"Protego! Shimmering 24fps emerald-ice barrier—try breaking through THAT, Potter!\" · Harry: \"Expelliarmus! Whoa, our spell sparks turned into hearts!\""
+    },
+    "lumos_maxima": {
+      "action": "marauders_map",
+      "line": "Draco: \"Lumos Maxima! Lighting up the dark corridor for us, Scarhead!\" · Harry: \"Lumos on the Marauder's Map—every secret passage is clear with you beside me!\""
+    },
+    "wingardium_leviosa": {
+      "action": "golden_snitch",
+      "line": "Draco: \"Wingardium Leviosa! Watch this swan feather soar, Potter!\" · Harry: \"My Golden Snitch is dancing loops right around your feather, Draco!\""
+    },
+    "rictusempra_charm": {
+      "action": "expelliarmus",
+      "line": "Draco: \"Rictusempra! Second-year Dueling Club rematch, Potter!\" · Harry: \"Expelliarmus! Hey—no fair making me laugh mid-duel, Malfoy!\""
+    },
+    "glacius_freeze": {
+      "action": "expecto_patronum",
+      "line": "Draco: \"Glacius! Crystalline winter snowflakes swirling across the floor!\" · Harry: \"Expecto Patronum! Warm silver stag light to keep you cozy in the frost!\""
+    },
+    "incendio_dragonfire": {
+      "action": "firebolt_flight",
+      "line": "Draco: \"Incendio! Behold swirling Slytherin dragonfire!\" · Harry: \"Banking my Firebolt right through the warm golden rings—brilliant cast, Draco!\""
+    },
+    "slytherin_tea_sip": {
+      "action": "treacle_tart",
+      "line": "Draco: \"Steaming Earl Grey in silver porcelain... care to join me, Harry?\" · Harry: \"Bringing warm Butterbeer and treacle tart for our afternoon tea date!\""
+    },
+    "spellbook_study": {
+      "action": "marauders_map",
+      "line": "Draco: \"Inscribing glowing Charms runes into my floating spellbook!\" · Harry: \"Checking the Marauder's Map so Filch doesn't interrupt our library study session!\""
+    },
+    "white_ferret_bounce": {
+      "action": "hedwig_post",
+      "line": "Draco: \"Snuggling this fluffy snowy ferret—don't tease me, Potter!\" · Harry: \"Hedwig wants to say hello to your little ferret too—so cute!\""
+    },
+    "silver_mirror_primp": {
+      "action": "golden_snitch",
+      "line": "Draco: \"Smoothing my platinum hair in my silver hand-mirror~\" · Harry: \"Even the Golden Snitch stopped mid-air to admire you, Draco!\""
+    }
+  }
 }

@@ -211,7 +211,7 @@ class GhostOverlayService : Service() {
             syncOverlayUiFromState(res)
         }.apply {
             suppressCanvasSpeechBubbles = true
-            if (NativeEngine.useNative(engineHandle)) explorer = ScreenExplorer(engineHandle)
+            if (NativeEngine.bindings.direct) explorer = ScreenExplorer(engineHandle)
             onFrameTick = { snaps, frameCount ->
                 syncTouchHandlePosition(snaps, dp)
                 syncSatelliteWindowsPosition(snaps, dp)

@@ -145,7 +145,7 @@ fun DiagnosticsScreen(
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
-                    text = if (NativeEngine.useNative(engineHandle)) "Native" else "Managed",
+                    text = if (NativeEngine.isJniLoaded) "Rust" else "Unavailable",
                     color = if (NativeEngine.isJniLoaded) theme.accentSecondary else theme.accentPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,

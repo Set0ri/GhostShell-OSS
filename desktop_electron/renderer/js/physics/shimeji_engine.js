@@ -603,7 +603,7 @@ class ShimejiPhysicsEngine {
     if (!carrierPhysics || carrierPhysics === this) return false;
     this.stackCarrier = carrierPhysics;
     this.stackTier = Math.max(1, Number(tier) || 1);
-    this.stackOffsetY = Math.max(24, Math.round((carrierPhysics.height || this.height || 60) * 0.72));
+    this.stackOffsetY = Motion.stack_offset(carrierPhysics.height || this.height || 60);
     this.stackRemainingMs = Math.max(1200, Number(durationMs) || 5200);
     this.actionQueue = [];
     this.currentActionDef = null;
@@ -1502,15 +1502,15 @@ class ShimejiPhysicsEngine {
         this.neighborArc = null;
       } else {
         arc.time += dt;
-        const t = Math.min(1, arc.time / arc.seconds);
-        this.x = arc.start + (arc.end - arc.start) * t;
-        this.y = arc.floor - 4 * arc.lift * t * (1 - t);
-        this.vy = (8 * t - 4) * arc.lift / (arc.seconds * 60);
-        if (t >= 1) {
+        Motion.pass_frame(arc.start, arc.end, arc.floor, arc.lift, arc.time, arc.seconds);
+        this.x = Motion.frame[0];
+        this.y = Motion.frame[1];
+        this.vy = Motion.frame[3];
+        if (Motion.frame[4] >= 1) {
           this.neighborArc = null;
           this.vx = this.vy = 0;
           this.setState(ShimejiState.LAND);
-        } else if (t >= .5 && this.state === 'jump') {
+        } else if (Motion.frame[4] >= .5 && this.state === 'jump') {
           this.setState(this._usesBalloonDrop() ? ShimejiState.BALLOON : ShimejiState.FALL);
         }
         this._emitTick();
@@ -1564,9 +1564,10 @@ class ShimejiPhysicsEngine {
       } else {
         this.stateTimer += dt * 1000;
         this.stackRemainingMs -= dt * 1000;
-        const wobbleX = Math.sin(this.stateTimer * 0.005 + this.stackTier * 1.1) * (1.8 * this.stackTier);
-        this.x = Math.max(this.leftWallX, Math.min(this.rightWallX, this.stackCarrier.x + wobbleX));
-        this.y = Math.max(this.ceilingY, this.stackCarrier.y - this.stackOffsetY);
+        Motion.ride(this.stackCarrier.x, this.stackCarrier.y, this.stackOffsetY, this.stateTimer,
+          this.stackTier, this.leftWallX, this.rightWallX, this.ceilingY);
+        this.x = Motion.frame[0];
+        this.y = Motion.frame[1];
         this.vx = this.stackCarrier.vx || 0;
         this.vy = 0;
         this.isFacingRight = Boolean(this.stackCarrier.isFacingRight);

@@ -3,6 +3,7 @@
 use serde_json::{json, Value};
 use std::sync::OnceLock;
 
+pub const RELAY_BEAT: f32 = 1.05;
 pub const STACK_SECONDS: f32 = 5.2;
 pub const MAX_MEMBERS: usize = 4;
 pub fn heading(x: f64, screen_width: f64) -> f64 {
@@ -228,6 +229,11 @@ fn stage(p: &Value, a: &[Value]) -> Value {
         return Value::Null;
     }
     let i = p["index"].as_u64().unwrap_or_default() as usize;
+    let i = p["override"]
+        .as_u64()
+        .map(|v| v as usize)
+        .filter(|&n| n < entries.len())
+        .unwrap_or(i);
     let requested = text(&p["action"]).trim().to_lowercase();
     let selected = entries.iter().find(|e| e["action"] == requested);
     let item = selected.unwrap_or(&entries[i % entries.len()]);
@@ -263,7 +269,7 @@ fn stage(p: &Value, a: &[Value]) -> Value {
     if item["action"] == "orbi_raincloud_comfort" {
         flip = !flip
     }
-    json!({"stage":item,"next":next,"x":mid,"flip":flip,"cues":cues})
+    json!({"stage":item,"hold":if key=="couple"{8000}else{0},"bounce":if item["action"]=="orbi_confetti_cheer"{-5.5}else{0.0},"next":next,"x":mid,"flip":flip,"cues":cues})
 }
 
 fn game(p: &Value, actors: &[Value]) -> Value {
@@ -288,6 +294,14 @@ fn game(p: &Value, actors: &[Value]) -> Value {
     let mut cues = vec![];
     let mut timers = vec![];
     match kind {
+        "toss" | "chill" => {
+            let right = x(&actors[ids[0]]) <= x(&actors[ids[1]]);
+            return if kind == "toss" {
+                json!({"right":right,"vx":if right{12}else{-12},"vy":-14,"action":"cheer"})
+            } else {
+                json!({"right":right,"hold":35000,"actions":["SitAndDangleLegs","SitWithLegsDown"]})
+            };
+        }
         "stack" => {
             for (tier, &i) in ids.iter().enumerate() {
                 cues.push(
@@ -335,7 +349,7 @@ fn game(p: &Value, actors: &[Value]) -> Value {
                     json!({"index":i,"x":at.clamp(left(&actors[i]),right(&actors[i])),"hold":4600}),
                 );
             }
-            timers.extend([1050, 2100, 3150]);
+            timers.extend((1..=3).map(|beat| (RELAY_BEAT * 1000.0 * beat as f32).round() as u32));
         }
         "hop" => {
             dir = num(&p["dir"]).signum();
@@ -359,17 +373,179 @@ fn game(p: &Value, actors: &[Value]) -> Value {
     json!({"dir":dir,"center":center,"cues":cues,"timers":timers})
 }
 
+fn members(p: &Value, a: &[Value]) -> Vec<usize> {
+    let seeds = if p["near"] == true { 2.min(a.len()) } else { 0 };
+    let center = a.iter().take(seeds).map(x).sum::<f64>() / seeds.max(1) as f64;
+    let radius = p["radius"].as_f64().unwrap_or(280.0);
+    let distance = |i: usize| (x(&a[i]) - center).abs();
+    let mut ids: Vec<_> = (0..a.len())
+        .filter(|&i| a[i]["busy"] != true && (seeds == 0 || i < seeds || distance(i) <= radius))
+        .collect();
+    if seeds > 0 {
+        ids.sort_by(|&i, &j| match (i < seeds, j < seeds) {
+            (true, _) | (_, true) => i.cmp(&j),
+            _ => distance(i).total_cmp(&distance(j)),
+        });
+    }
+    ids.truncate(MAX_MEMBERS);
+    ids
+}
+
+fn interaction(p: &Value) -> &'static str {
+    let roll = num(&p["draw"]);
+    match () {
+        _ if p["couple"] == true && roll < 0.65 => "couple",
+        _ if p["duo"] == true && roll < 0.7 => "duo",
+        _ if p["twins"] == true && roll < 0.72 => "twins",
+        _ if roll < 0.18 => "stack",
+        _ if roll < 0.36 => "leapfrog",
+        _ if roll < 0.54 => "race",
+        _ if roll < 0.7 => "toss",
+        _ if roll < 0.85 => "chill",
+        _ => "chat",
+    }
+}
+
+fn cast(p: &Value, actors: &[Value]) -> Value {
+    let mut indices = vec![];
+    let origin = actors.iter().find(|a| a["origin"] == true);
+    for role in text(&p["requested"]).chars() {
+        let matches = |a: &&Value| {
+            text(&a["role"]) == role.to_string()
+                && !(p["auto"] == true && a["unavailable"] == true)
+                && origin.is_none_or(|o| o["role"] != a["role"] || a["origin"] == true)
+        };
+        let score = |a: &Value| {
+            let Some(o) = origin else { return 0.0 };
+            if a["sameFloor"] == false {
+                return f64::INFINITY;
+            }
+            (x(o) - x(a)).abs() + if a["busy"] == true { 1e6 } else { 0.0 }
+        };
+        let Some((index, _)) = actors
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| matches(a))
+            .min_by(|(_, a), (_, b)| score(a).total_cmp(&score(b)))
+        else {
+            return json!([]);
+        };
+        indices.push(index);
+    }
+    json!(indices)
+}
+
+fn story(p: &Value) -> Value {
+    let data = &catalog()["story"];
+    let pair = list(&data["pair"]);
+    let trio = list(&data["trio"]);
+    let mut i = (p["pair"].as_u64().unwrap_or_default() as usize).min(pair.len());
+    let mut j = (p["trio"].as_u64().unwrap_or_default() as usize).min(trio.len());
+    if p["complete"].is_string() {
+        if pair.get(i) == p.get("complete") {
+            i += 1
+        } else if i == pair.len() && trio.get(j) == p.get("complete") {
+            j += 1
+        }
+    }
+    json!({"pair":i,"trio":j,"next":pair.get(i).or_else(||trio.get(j)),
+        "wait":if p["complete"].is_string(){24000}else{10000}})
+}
+
+// A tap and an autonomous encounter use the same catalog of partner actions.
+fn sync_action(p: &Value) -> Value {
+    let action = text(&p["id"]);
+    let data = catalog();
+    let index = list(&data["stages"]["couple"])
+        .iter()
+        .position(|e| e["action"] == action);
+    let mut partner = None;
+    for (prefix, roles) in [
+        ("duo_kallen_zero_", ["kallen", "zero"]),
+        ("duo_kallen_cc_", ["kallen", "cc"]),
+        ("duo_cc_zero_", ["cc", "zero"]),
+    ] {
+        if action.starts_with(prefix) {
+            if let Some(index) = roles.iter().position(|r| *r == text(&p["role"])) {
+                partner = Some(roles[1 - index]);
+            }
+        }
+    }
+    json!({"couple":index,"partner":partner,"duel":data["duels"][action]})
+}
+
+fn proximity(p: &Value, a: &[Value]) -> Value {
+    let now = num(&p["now"]);
+    let ready = |actor: &Value| num(&actor["last"]) <= 0.0 || now - num(&actor["last"]) > 10_000.0;
+    if a.iter().any(|c| c["busy"] == true) {
+        return Value::Null;
+    }
+    if let [first, second, third] = a {
+        let last = num(&p["last"]);
+        let span = |key: &str| {
+            let (a, b, c) = (num(&first[key]), num(&second[key]), num(&third[key]));
+            a.max(b).max(c) - a.min(b).min(c)
+        };
+        return json!(
+            span("x") < 220.0
+                && span("y") < 90.0
+                && (last == 0.0 || (now - last > 12_000.0 && a.iter().all(ready)))
+        );
+    }
+    let [first, second] = a else {
+        return Value::Null;
+    };
+    let dx = x(second) - x(first) + (width(second) - width(first)) * 0.5;
+    let size = (width(first) + width(second)) * 0.5;
+    if dx.abs() >= (size * 1.83).max(70.0)
+        || !(a.iter().any(|c| num(&c["last"]) <= 0.0) || a.iter().all(ready))
+    {
+        return Value::Null;
+    }
+    let bump = dx.abs() < size * 0.84
+        && p["zen"] != true
+        && first["facing"] == (dx > 0.0)
+        && second["facing"] != (dx > 0.0);
+    json!({"bump":bump,"a":dx<0.0,"b":dx>0.0})
+}
+
+fn partners(actors: &[Value]) -> Value {
+    let Some(first) = actors.first() else {
+        return json!([]);
+    };
+    if first["busy"] == true || text(&first["name"]).is_empty() {
+        return json!([]);
+    }
+    let mut ids: Vec<_> = (1..actors.len())
+        .filter(|&i| {
+            let c = &actors[i];
+            c["busy"] != true && !text(&c["name"]).is_empty()
+        })
+        .collect();
+    let distance = |i: usize| (x(&actors[i]) - x(first)).abs();
+    ids.sort_by(|&a, &b| distance(a).total_cmp(&distance(b)));
+    json!(ids)
+}
+
 pub fn plan(p: &Value) -> Value {
     let a = list(&p["actors"]);
     if a.len() > 128 {
         return Value::Null;
     }
     match text(&p["kind"]) {
+        "sync" => sync_action(p),
+        "proximity" => proximity(p, a),
+        "partners" => partners(a),
+        "paths" => catalog()["story"].clone(),
         "peers" => json!(peers(p, a)),
         "social" | "greet" => social(p, a),
         "options" => json!(pair_options(p, a)),
         "pair" => pair(p, a),
         "pairAction" => json!(list(&catalog()["order"]).contains(&p["id"])),
+        "interact" => json!(interaction(p)),
+        "members" => json!(members(p, a)),
+        "cast" => cast(p, a),
+        "story" => story(p),
         "stage" => stage(p, a),
         _ => game(p, a),
     }

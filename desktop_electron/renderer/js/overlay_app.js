@@ -3,6 +3,13 @@ const StoryController = typeof ShellStories !== 'undefined' ? ShellStories : req
 const StoryClips = typeof ShellStoryClips !== 'undefined' ? ShellStoryClips : require('./story_clips.js');
 const NeighborController = typeof Encounters !== 'undefined' ? Encounters : require('./encounters.js').Encounters;
 const OverlaySizes = typeof ShellSizes !== 'undefined' ? ShellSizes : require('./shell_sizes.js').ShellSizes;
+const OverlayMotion = typeof GhostMotion !== 'undefined' ? GhostMotion : require('../../target/kinematics.js');
+function groupPlan(kind, members, options = {}) {
+  const actors = members.map(({physics:p,lastBanterTime}) => ({ x:p.x, y:p.y, vx:p.vx, width:p.width,
+    facing:p.isFacingRight, last:lastBanterTime,
+    left:p.leftWallX, right:p.rightWallX, busy:!!(p.isDragging || p.isSnoozed || p.isPinned) }));
+  return OverlayMotion.group({ kind, actors, screen:globalThis.window?.innerWidth || 1800, ...options });
+}
 const OverlayPairs = typeof PairPlay !== 'undefined' ? PairPlay
   : (typeof require === 'function' ? require('./pair_play.js') : null);
 const OverlayLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
@@ -4124,60 +4131,8 @@ class MultiCompanionManager {
     return this.getActiveOrbiCompanions().length >= 2;
   }
 
-  getDuelBanter(actionName, isCasterHarry) {
-    const act = (actionName || '').toLowerCase().trim();
-    switch (act) {
-      case 'expelliarmus':
-        return 'Harry: "Expelliarmus! Disarming spell!" · Draco: "Serpensortia! Summoning a sleek silver serpent!"';
-      case 'serpensortia':
-        return 'Draco: "Serpensortia! Strike swift, my emerald serpent!" · Harry: "Expelliarmus! Not on my watch, Malfoy!"';
-      case 'firebolt_flight':
-        return 'Harry: "Banking hard on the Firebolt! Try to keep up, Draco!" · Draco: "My Nimbus 2001 has twice your finesse, Potter!"';
-      case 'broom_flight':
-        return 'Draco: "Nobody outflies Slytherin\'s star Seeker! Catch me if you can!" · Harry: "Challenge accepted, Malfoy! Firebolt full throttle!"';
-      case 'hedwig_post':
-        return 'Harry: "Hedwig, deliver this secret Gryffindor note to Draco!" · Draco: "An enchanted silver crane gliding right back to you, Harry."';
-      case 'origami_crane':
-        return 'Draco: "Sending a charmed silver origami crane over to Potter..." · Harry: "Hedwig intercepted it with a smile and a reply!"';
-      case 'treacle_tart':
-        return 'Harry: "Fresh warm treacle tart from the Great Hall banquet!" · Draco: "Crisp green apple slice for you... perfect balance, Potter."';
-      case 'green_apple':
-        return 'Draco: "Crisp Slytherin green apple. Want half, Harry?" · Harry: "Only if you take a bite of my treacle tart first!"';
-      case 'golden_snitch':
-        return 'Harry: "Caught the Golden Snitch fluttering right towards you, Draco!" · Draco: "Polishing my glowing rosette badge... \'Potter\'s Favorite Slytherin\'!"';
-      case 'malfoy_badge':
-        return 'Draco: "Flashing my enchanted Slytherin rosette badge!" · Harry: "The Golden Snitch just landed right on your shoulder, Draco!"';
-      case 'expecto_patronum':
-        return 'Harry: "Expecto Patronum! Silver stag leaping forth to protect you!" · Draco: "Simmering Amortentia... smelling like treacle tart and Harry!"';
-      case 'potions_brew':
-        return 'Draco: "Simmering a flawless cauldron of Amortentia potion... spearmint and parchment!" · Harry: "Expecto Patronum! Shining silver light illuminating the room!"';
-      case 'marauders_map':
-        return 'Harry: "I solemnly swear I am up to no good—there you are on the map, Malfoy!" · Draco: "Stop tracking me, Potter! I\'m not pouting—it\'s a dignified sneer!"';
-      case 'pout_sneer':
-        return 'Draco: "My father will hear about this! Hmph—don\'t look at me like that, Potter!" · Harry: "Mischief Managed! You\'re cute when you pout, Malfoy."';
-      case 'protego_shield':
-        return 'Draco: "Protego! Shimmering 24fps emerald-ice barrier—try breaking through THAT, Potter!" · Harry: "Expelliarmus! Whoa, our spell sparks turned into hearts!"';
-      case 'lumos_maxima':
-        return 'Draco: "Lumos Maxima! Lighting up the dark corridor for us, Scarhead!" · Harry: "Lumos on the Marauder\'s Map—every secret passage is clear with you beside me!"';
-      case 'wingardium_leviosa':
-        return 'Draco: "Wingardium Leviosa! Watch this swan feather soar, Potter!" · Harry: "My Golden Snitch is dancing loops right around your feather, Draco!"';
-      case 'rictusempra_charm':
-        return 'Draco: "Rictusempra! Second-year Dueling Club rematch, Potter!" · Harry: "Expelliarmus! Hey—no fair making me laugh mid-duel, Malfoy!"';
-      case 'glacius_freeze':
-        return 'Draco: "Glacius! Crystalline winter snowflakes swirling across the floor!" · Harry: "Expecto Patronum! Warm silver stag light to keep you cozy in the frost!"';
-      case 'incendio_dragonfire':
-        return 'Draco: "Incendio! Behold swirling Slytherin dragonfire!" · Harry: "Banking my Firebolt right through the warm golden rings—brilliant cast, Draco!"';
-      case 'slytherin_tea_sip':
-        return 'Draco: "Steaming Earl Grey in silver porcelain... care to join me, Harry?" · Harry: "Bringing warm Butterbeer and treacle tart for our afternoon tea date!"';
-      case 'spellbook_study':
-        return 'Draco: "Inscribing glowing Charms runes into my floating spellbook!" · Harry: "Checking the Marauder\'s Map so Filch doesn\'t interrupt our library study session!"';
-      case 'white_ferret_bounce':
-        return 'Draco: "Snuggling this fluffy snowy ferret—don\'t tease me, Potter!" · Harry: "Hedwig wants to say hello to your little ferret too—so cute!"';
-      case 'silver_mirror_primp':
-        return 'Draco: "Smoothing my platinum hair in my silver hand-mirror~" · Harry: "Even the Golden Snitch stopped mid-air to admire you, Draco!"';
-      default:
-        return null;
-    }
+  getDuelBanter(actionName) {
+    return groupPlan('sync', [], { id: (actionName || '').toLowerCase().trim() }).duel?.line ?? null;
   }
 
   _resolveGear5Target(shellOrId, options = {}) {
@@ -4381,11 +4336,8 @@ class MultiCompanionManager {
     const bothActive = Boolean(harryComp && dracoComp && this.dracoHarrySyncEnabled !== false);
     const isTargetHarryOrDraco = (comp === harryComp || comp === dracoComp);
 
-    const coupleStages = [
-      'couple_bump', 'couple_flirt', 'couple_scarf', 'couple_ask_ball',
-      'couple_dance', 'couple_sit_together', 'couple_cuddle', 'couple_kiss'
-    ];
-    const coupleStageIdx = coupleStages.indexOf(normAction);
+    const sync = groupPlan('sync', [], { id:normAction, role:this._identifyCodeGeassRole(comp) });
+    const coupleStageIdx = sync.couple ?? -1;
 
     // 1. Co-triggered Couple Stages
     if (bothActive && isTargetHarryOrDraco && coupleStageIdx !== -1) {
@@ -4416,14 +4368,7 @@ class MultiCompanionManager {
         }
       }
       if (normAction.startsWith('duo_')) {
-        let partnerComp = null;
-        if (normAction.startsWith('duo_kallen_zero_')) {
-          partnerComp = (comp === kallenComp) ? zeroComp : (comp === zeroComp ? kallenComp : null);
-        } else if (normAction.startsWith('duo_cc_zero_')) {
-          partnerComp = (comp === ccComp) ? zeroComp : (comp === zeroComp ? ccComp : null);
-        } else if (normAction.startsWith('duo_kallen_cc_')) {
-          partnerComp = (comp === kallenComp) ? ccComp : (comp === ccComp ? kallenComp : null);
-        }
+        const partnerComp = {kallen:kallenComp,cc:ccComp,zero:zeroComp}[sync.partner];
         if (partnerComp) {
           this._isCoTriggering = true;
           try {
@@ -4453,43 +4398,14 @@ class MultiCompanionManager {
     }
 
     // 2. Co-triggered Duels & Signature Actions
-    const duelPairs = {
-      'expelliarmus': 'serpensortia',
-      'firebolt_flight': 'broom_flight',
-      'hedwig_post': 'origami_crane',
-      'treacle_tart': 'green_apple',
-      'golden_snitch': 'malfoy_badge',
-      'expecto_patronum': 'potions_brew',
-      'marauders_map': 'pout_sneer',
-
-      'serpensortia': 'expelliarmus',
-      'broom_flight': 'firebolt_flight',
-      'origami_crane': 'hedwig_post',
-      'green_apple': 'treacle_tart',
-      'malfoy_badge': 'golden_snitch',
-      'potions_brew': 'expecto_patronum',
-      'pout_sneer': 'marauders_map',
-
-      'protego_shield': 'expelliarmus',
-      'lumos_maxima': 'marauders_map',
-      'wingardium_leviosa': 'golden_snitch',
-      'rictusempra_charm': 'expelliarmus',
-      'glacius_freeze': 'expecto_patronum',
-      'incendio_dragonfire': 'firebolt_flight',
-      'slytherin_tea_sip': 'treacle_tart',
-      'spellbook_study': 'marauders_map',
-      'white_ferret_bounce': 'hedwig_post',
-      'silver_mirror_primp': 'golden_snitch'
-    };
-
-    if (bothActive && isTargetHarryOrDraco && duelPairs[normAction]) {
+    if (bothActive && isTargetHarryOrDraco && sync.duel) {
       this._isCoTriggering = true;
       try {
         comp.physics.triggerAction(actionName, options);
 
         const isCasterHarry = (comp === harryComp);
         const partner = isCasterHarry ? dracoComp : harryComp;
-        const counterAction = duelPairs[normAction];
+        const counterAction = sync.duel.action;
 
         // Orient companions towards each other: caster faces partner, partner faces caster
         comp.physics.isFacingRight = (comp.physics.x < partner.physics.x);
@@ -4499,7 +4415,7 @@ class MultiCompanionManager {
         partner.physics.triggerAction(counterAction, { internalSync: true, soloOnly: true });
 
         // Dispatch duel dialogue banter
-        const duelBanter = this.getDuelBanter(normAction, isCasterHarry);
+        const duelBanter = sync.duel.line;
         if (duelBanter && this.overlayApp) {
           if (typeof this.overlayApp.dispatchDialogue === 'function') {
             this.overlayApp.dispatchDialogue(duelBanter, true, { author: isCasterHarry ? 'Harry & Draco' : 'Draco & Harry' }, comp.id);
@@ -4566,16 +4482,7 @@ class MultiCompanionManager {
         (c.physics.customActionHoldRemainingMs || 0) <= 0
       );
       if (allFree) {
-        const xs = cgTrio.map(c => c.physics.x);
-        const ys = cgTrio.map(c => c.physics.y);
-        const spanX = Math.max(...xs) - Math.min(...xs);
-        const spanY = Math.max(...ys) - Math.min(...ys);
-        const trioCooldownReady = (
-          !this._lastCodeGeassTrioTime ||
-          (now - this._lastCodeGeassTrioTime > 12000 &&
-            cgTrio.every(c => c.lastBanterTime <= 0 || (now - c.lastBanterTime > 10000)))
-        );
-        if (spanX < 220 && spanY < 90 && trioCooldownReady) {
+        if (groupPlan('proximity',cgTrio,{now,last:this._lastCodeGeassTrioTime})) {
           this._lastCodeGeassTrioTime = now;
           cgTrio.forEach(c => { c.lastBanterTime = now; });
           this._triggerCodeGeassTrioStage();
@@ -4595,104 +4502,84 @@ class MultiCompanionManager {
             !NeighborController.sameFloor(c1.physics, c2.physics)) continue;
         // Moving pairs are handled at the faster steering cadence.
         if (NeighborController.speed(c1.physics) || NeighborController.speed(c2.physics)) continue;
-        const dx = NeighborController.center(c2.physics) - NeighborController.center(c1.physics);
-        const dist = Math.abs(dx);
-        const size = (c1.physics.width + c2.physics.width) / 2;
-        const facing = c1.physics.isFacingRight === (dx > 0) && c2.physics.isFacingRight !== (dx > 0);
-        if (dist < Math.max(70, size * 1.83)) {
-          // Cooldown 10 seconds per pair (or initial banter on first encounter)
-          if ((now - c1.lastBanterTime > 10000 && now - c2.lastBanterTime > 10000) || c1.lastBanterTime <= 0 || c2.lastBanterTime <= 0) {
-            c1.lastBanterTime = now;
-            c2.lastBanterTime = now;
+        const contact = groupPlan('proximity', [c1,c2], {now,zen:this.isZenMode});
+        if (contact) {
+          c1.lastBanterTime = now;
+          c2.lastBanterTime = now;
+          if (contact.bump) {
+            c1.physics.isFacingRight = contact.a;
+            c2.physics.isFacingRight = contact.b;
+            // Show collision banter without overriding anti-crowding leap or reversed direction
+            let line = '';
+            const id1 = c1.shell.id;
+            const id2 = c2.shell.id;
+            const pair = [id1, id2].sort().join('+');
 
-            if (dist < size * .84 && facing && !this.isZenMode) {
-              c1.physics.isFacingRight = dx < 0;
-              c2.physics.isFacingRight = dx > 0;
-              // Show collision banter without overriding anti-crowding leap or reversed direction
-              let line = '';
-              const id1 = c1.shell.id;
-              const id2 = c2.shell.id;
-              const pair = [id1, id2].sort().join('+');
-
-              if (pair.includes('luffy') && pair.includes('zoro')) {
-                line = `Luffy: "Zoro! The Grand Line is this way!" · Zoro: "I'm not lost, idiot!"`;
-              } else if (pair.includes('luffy') && pair.includes('sanji')) {
-                line = `Luffy: "SANJI! MEAT!" · Sanji: "Stop shouting, Captain! Dinner is almost ready!"`;
-              } else if (pair.includes('draco') && pair.includes('harry')) {
-                line = `Draco: "Watch your step, Potter! Slytherin owns this taskbar!" · Harry: "In your dreams, Malfoy! Expelliarmus!"`;
-              } else if (pair.includes('orbi_pink') && pair.includes('orbi_navy')) {
-                line = `Orbi Pink: "Whoa—orbital path intersection!" · Orbi Navy: "Trajectory corrected! High five, twin!"`;
-              } else if (pair.includes('antigravity')) {
-                line = `Antigravity: "Gravitational anomaly detected! Swarm orbit synchronized."`;
-              } else if (pair.includes('chopper')) {
-                line = `Chopper: "Wah! Don't scare me! ...Wait, are you doing okay?"`;
-              } else if (pair.includes('gojo')) {
-                line = `Gojo: "You almost touched Infinity! Keep up the brilliant work!"`;
-              } else {
-                const banterLines = [
-                  `${c1.shell.shortName} and ${c2.shell.shortName} bumped into each other! High five!`,
-                  `Teamwork power! ${c1.shell.shortName} & ${c2.shell.shortName} are cheering for you!`,
-                  `Swarm energy rising! Keep conquering your workspace!`
-                ];
-                line = banterLines[Math.floor(Math.random() * banterLines.length)];
-              }
-
-              if (this.overlayApp) {
-                if (typeof this.overlayApp.dispatchDialogue === 'function') {
-                  this.overlayApp.dispatchDialogue(line, true, { author: c1.shell.shortName || c1.shell.name, autonomous: true }, c1.id);
-                } else if (this.overlayApp.speechBubble && !(this.overlayApp.actionDock && this.overlayApp.actionDock.isVisible) && !this.overlayApp.isTalkBarVisible) {
-                  this.focusCompanion(c1.id);
-                  this.overlayApp.speechBubble.show(line, true);
-                }
-                if (this.overlayApp.speechBubble && this.overlayApp.speechBubble.isVisible) {
-                  const midX = (NeighborController.center(c1.physics) + NeighborController.center(c2.physics)) / 2;
-                  const midY = Math.min(c1.physics.y, c2.physics.y);
-                  this.overlayApp.speechBubble.updatePosition(midX, midY);
-                }
-              }
-            } else if (this.isZenMode) {
-              this._triggerJointChillInteraction(c1, c2);
+            if (pair.includes('luffy') && pair.includes('zoro')) {
+              line = `Luffy: "Zoro! The Grand Line is this way!" · Zoro: "I'm not lost, idiot!"`;
+            } else if (pair.includes('luffy') && pair.includes('sanji')) {
+              line = `Luffy: "SANJI! MEAT!" · Sanji: "Stop shouting, Captain! Dinner is almost ready!"`;
+            } else if (pair.includes('draco') && pair.includes('harry')) {
+              line = `Draco: "Watch your step, Potter! Slytherin owns this taskbar!" · Harry: "In your dreams, Malfoy! Expelliarmus!"`;
+            } else if (pair.includes('orbi_pink') && pair.includes('orbi_navy')) {
+              line = `Orbi Pink: "Whoa—orbital path intersection!" · Orbi Navy: "Trajectory corrected! High five, twin!"`;
+            } else if (pair.includes('antigravity')) {
+              line = `Antigravity: "Gravitational anomaly detected! Swarm orbit synchronized."`;
+            } else if (pair.includes('chopper')) {
+              line = `Chopper: "Wah! Don't scare me! ...Wait, are you doing okay?"`;
+            } else if (pair.includes('gojo')) {
+              line = `Gojo: "You almost touched Infinity! Keep up the brilliant work!"`;
             } else {
-              const dComp = this.getDracoCompanion();
-              const hComp = this.getHarryCompanion();
-              const isSyncedDracoHarryPair = Boolean(
-                this.dracoHarrySyncEnabled !== false &&
-                dComp && hComp &&
-                ((c1 === dComp && c2 === hComp) || (c1 === hComp && c2 === dComp))
-              );
-              const cgSet = new Set(this.getActiveCodeGeassCompanions());
-              const isSyncedCodeGeassPair = Boolean(
-                this.codeGeassSyncEnabled !== false &&
-                cgSet.has(c1) && cgSet.has(c2) && c1 !== c2
-              );
-              const isOrbiC1 = PhysicsEngine && typeof PhysicsEngine.isOrbiShell === 'function'
-                ? PhysicsEngine.isOrbiShell(c1.shell || c1.id)
-                : Boolean(c1.shell && (c1.shell.assetDir === 'orbi_pink' || c1.shell.assetDir === 'orbi_navy'));
-              const isOrbiC2 = PhysicsEngine && typeof PhysicsEngine.isOrbiShell === 'function'
-                ? PhysicsEngine.isOrbiShell(c2.shell || c2.id)
-                : Boolean(c2.shell && (c2.shell.assetDir === 'orbi_pink' || c2.shell.assetDir === 'orbi_navy'));
-              const isSyncedOrbiPair = Boolean(this.orbiSyncEnabled !== false && isOrbiC1 && isOrbiC2 && c1 !== c2);
-              const roll = Math.random();
-              if (isSyncedDracoHarryPair && roll < 0.65) {
-                this._triggerDracoHarryCoupleStage(c1, c2);
-              } else if (isSyncedCodeGeassPair && roll < 0.70) {
-                this._triggerCodeGeassDuoStage(c1, c2);
-              } else if (isSyncedOrbiPair && roll < 0.72) {
-                this._triggerOrbiGroupStage(c1, c2);
-              } else if (roll < 0.18) {
-                this._triggerStackInteraction(c1, c2);
-              } else if (roll < 0.36) {
-                this._triggerLeapfrogInteraction(c1, c2);
-              } else if (roll < 0.54) {
-                this._triggerRaceInteraction(c1, c2);
-              } else if (roll < 0.70) {
-                this._triggerThrowInteraction(c1, c2);
-              } else if (roll < 0.85) {
-                this._triggerJointChillInteraction(c1, c2);
-              } else {
-                this._triggerMultiChatInteraction(c1, c2);
+              const banterLines = [
+                `${c1.shell.shortName} and ${c2.shell.shortName} bumped into each other! High five!`,
+                `Teamwork power! ${c1.shell.shortName} & ${c2.shell.shortName} are cheering for you!`,
+                `Swarm energy rising! Keep conquering your workspace!`
+              ];
+              line = banterLines[Math.floor(Math.random() * banterLines.length)];
+            }
+
+            if (this.overlayApp) {
+              if (typeof this.overlayApp.dispatchDialogue === 'function') {
+                this.overlayApp.dispatchDialogue(line, true, { author: c1.shell.shortName || c1.shell.name, autonomous: true }, c1.id);
+              } else if (this.overlayApp.speechBubble && !(this.overlayApp.actionDock && this.overlayApp.actionDock.isVisible) && !this.overlayApp.isTalkBarVisible) {
+                this.focusCompanion(c1.id);
+                this.overlayApp.speechBubble.show(line, true);
+              }
+              if (this.overlayApp.speechBubble && this.overlayApp.speechBubble.isVisible) {
+                const midX = (NeighborController.center(c1.physics) + NeighborController.center(c2.physics)) / 2;
+                const midY = Math.min(c1.physics.y, c2.physics.y);
+                this.overlayApp.speechBubble.updatePosition(midX, midY);
               }
             }
+          } else if (this.isZenMode) {
+            this._triggerJointChillInteraction(c1, c2);
+          } else {
+            const dComp = this.getDracoCompanion();
+            const hComp = this.getHarryCompanion();
+            const isSyncedDracoHarryPair = Boolean(
+              this.dracoHarrySyncEnabled !== false &&
+              dComp && hComp &&
+              ((c1 === dComp && c2 === hComp) || (c1 === hComp && c2 === dComp))
+            );
+            const cgSet = new Set(this.getActiveCodeGeassCompanions());
+            const isSyncedCodeGeassPair = Boolean(
+              this.codeGeassSyncEnabled !== false &&
+              cgSet.has(c1) && cgSet.has(c2) && c1 !== c2
+            );
+            const isOrbiC1 = PhysicsEngine && typeof PhysicsEngine.isOrbiShell === 'function'
+              ? PhysicsEngine.isOrbiShell(c1.shell || c1.id)
+              : Boolean(c1.shell && (c1.shell.assetDir === 'orbi_pink' || c1.shell.assetDir === 'orbi_navy'));
+            const isOrbiC2 = PhysicsEngine && typeof PhysicsEngine.isOrbiShell === 'function'
+              ? PhysicsEngine.isOrbiShell(c2.shell || c2.id)
+              : Boolean(c2.shell && (c2.shell.assetDir === 'orbi_pink' || c2.shell.assetDir === 'orbi_navy'));
+            const isSyncedOrbiPair = Boolean(this.orbiSyncEnabled !== false && isOrbiC1 && isOrbiC2 && c1 !== c2);
+            const kind = groupPlan('interact', [], { draw: Math.random(), couple: isSyncedDracoHarryPair,
+              duo: isSyncedCodeGeassPair, twins:isSyncedOrbiPair });
+            const handler = { couple:'_triggerDracoHarryCoupleStage', duo:'_triggerCodeGeassDuoStage',
+              twins:'_triggerOrbiGroupStage', stack:'_triggerStackInteraction', leapfrog:'_triggerLeapfrogInteraction',
+              race:'_triggerRaceInteraction', toss:'_triggerThrowInteraction', chill:'_triggerJointChillInteraction',
+              chat:'_triggerMultiChatInteraction' }[kind];
+            this[handler](c1,c2);
           }
         }
       }
@@ -4700,76 +4587,12 @@ class MultiCompanionManager {
   }
 
   _triggerDracoHarryCoupleStage(c1, c2, stageOverride = null) {
-    const stages = [
-      {
-        action: 'couple_bump',
-        stage: 1,
-        mood: 'Flustered Rivals',
-        title: 'Stage 1: Corridor Collision',
-        line: 'Draco: "Watch where you\'re going, Potter!" · Harry: "Whoa—sorry, Malfoy! Are you alright?"'
-      },
-      {
-        action: 'couple_flirt',
-        stage: 2,
-        mood: 'Playful Teasing',
-        title: 'Stage 2: Playful Flirting',
-        line: 'Draco: "Still staring at me, Potter?" · Harry: "Maybe I am, Malfoy~"'
-      },
-      {
-        action: 'couple_scarf',
-        stage: 3,
-        mood: 'Warming Up',
-        title: 'Stage 3: Sharing a Warm Scarf',
-        line: 'Harry: "Here, take my Gryffindor scarf—it\'s freezing." · Draco: "Hmph... it\'s actually really warm. Thank you, Harry."'
-      },
-      {
-        action: 'couple_ask_ball',
-        stage: 4,
-        mood: 'Yule Ball Date',
-        title: 'Stage 4: Asking to the Yule Ball',
-        line: 'Harry: "Draco... would you go to the Yule Ball with me?" · Draco: "I thought you\'d never ask, Potter! Yes!"'
-      },
-      {
-        action: 'couple_dance',
-        stage: 5,
-        mood: 'Waltzing Together',
-        title: 'Stage 5: Yule Ball Waltz',
-        line: 'Draco & Harry waltz and twirl across the Yule Ball floor in shimmering silver-emerald and crimson-gold!'
-      },
-      {
-        action: 'couple_sit_together',
-        stage: 6,
-        mood: 'Sweet Confidants',
-        title: 'Stage 6: Sitting Down Together',
-        line: 'Sitting shoulder-to-shoulder by the Black Lake, laughing and sharing stories together.'
-      },
-      {
-        action: 'couple_cuddle',
-        stage: 7,
-        mood: 'Smitten & Cozy',
-        title: 'Stage 7: Cozy Cuddle',
-        line: 'Draco rests her head peacefully on Harry\'s shoulder while he wraps his arm around her.'
-      },
-      {
-        action: 'couple_kiss',
-        stage: 8,
-        mood: 'Head Over Heels',
-        title: 'Stage 8: Sweet Kiss',
-        line: 'Under a blooming halo of floating hearts, Draco and Harry lean in for a sweet kiss!'
-      }
-    ];
-
-    if (typeof this._dracoHarryCoupleStageIdx === 'number' && this._dracoHarryCoupleStageIdx !== this._lastSyncedCoupleIdx) {
-      this.dracoHarryStageIndex = this._dracoHarryCoupleStageIdx;
-    }
-    if (this.dracoHarryStageIndex === undefined) {
-      this.dracoHarryStageIndex = 0;
-    }
-    const idx = (stageOverride !== null && stageOverride >= 0 && stageOverride < stages.length)
-      ? stageOverride
-      : (this.dracoHarryStageIndex % stages.length);
-    const chosen = stages[idx];
-    this.dracoHarryStageIndex = (idx + 1) % stages.length;
+    const index = typeof this._dracoHarryCoupleStageIdx === 'number' && this._dracoHarryCoupleStageIdx !== this._lastSyncedCoupleIdx
+      ? this._dracoHarryCoupleStageIdx : this.dracoHarryStageIndex;
+    const scene = groupPlan('stage', [c1,c2], { scene:'couple', index, override:stageOverride });
+    if (!scene) return null;
+    const chosen = scene.stage;
+    this.dracoHarryStageIndex = scene.next;
     this._dracoHarryCoupleStageIdx = this.dracoHarryStageIndex;
     this._lastSyncedCoupleIdx = this.dracoHarryStageIndex;
     this.activeInteraction = `COUPLE_STAGE_${chosen.stage}`;
@@ -4784,7 +4607,7 @@ class MultiCompanionManager {
     const hidComp = (visComp === c1) ? c2 : c1;
 
     // Keep combined Draco+Harry vignette unflipped at their meeting midpoint and hide secondary duplicate
-    const meetX = Math.round((c1.physics.x + c2.physics.x) / 2);
+    const meetX = scene.x;
     c1.physics.x = meetX;
     c2.physics.x = meetX;
     if (c1.physics.floorY !== undefined) {
@@ -4799,8 +4622,7 @@ class MultiCompanionManager {
     c2.physics.isFacingRight = false;
     c1.physics.triggerAction(chosen.action, { soloOnly: true });
     c2.physics.triggerAction(chosen.action, { soloOnly: true });
-    c1.physics.behaviorCountdown = 8000;
-    c2.physics.behaviorCountdown = 8000;
+    c1.physics.behaviorCountdown = c2.physics.behaviorCountdown = scene.hold;
     visComp._hiddenForCoupleVignette = false;
     if (visComp.mascotEl) {
       visComp.mascotEl.style.opacity = '';
@@ -4851,68 +4673,11 @@ class MultiCompanionManager {
     if (!r1 || !r2 || r1 === r2) return null;
 
     const pairKey = [r1, r2].sort().join('+');
-    const pairCatalog = {
-      'kallen+zero': [
-        {
-          action: 'duo_kallen_zero_knight_oath',
-          mood: 'Black Knights Oath',
-          title: 'Zero & Q-1 Knight Oath',
-          line: 'Zero: "Stand with me, Kallen—for a gentler world!" · Kallen: "Yes, Zero! As your Q-1 Ace, my Guren is yours to command!"'
-        },
-        {
-          action: 'duo_kallen_zero_tactical_sortie',
-          mood: 'Tactical Checkmate',
-          title: 'Shinkiro x Guren Sortie',
-          line: 'Lelouch: "Shinkiro prism locked—strike now, Kallen!" · Kallen: "Radiant Wave Surger at maximum output—crushing their line!!"'
-        }
-      ],
-      'cc+zero': [
-        {
-          action: 'duo_cc_zero_geass_contract',
-          mood: 'Eternal Accomplice',
-          title: 'Geass Contract Pact',
-          line: 'C.C.: "Remember the terms of our Geass contract, accomplice~" · Lelouch: "Until the very end, C.C.—the power of kings is ours!"'
-        },
-        {
-          action: 'duo_cc_zero_pizza_banter',
-          mood: 'Pizza & Tea Banter',
-          title: 'Ashford Pizza & Tea Break',
-          line: 'C.C.: "Cheese-kun demands another extra-cheese slice~" · Lelouch: "Must you drain my Student Council tea budget on Pizza Hut again?!"'
-        }
-      ],
-      'cc+kallen': [
-        {
-          action: 'duo_kallen_cc_pizza_tussle',
-          mood: 'Accomplice Teasing',
-          title: 'Cheese-kun & Pizza Tussle',
-          line: 'C.C.: "Cheese-kun says you\'re blushing in that plugsuit, Kallen~" · Kallen: "S-shut up, C.C.! Stop waving pizza before sortie!"'
-        },
-        {
-          action: 'duo_kallen_cc_crimson_witch_sortie',
-          mood: 'Crimson & Witch Sky',
-          title: 'SEITEN x C\'s World Sortie',
-          line: 'Kallen: "Guren SEITEN Energy Wings synchronized!" · C.C.: "C\'s World resonance locked—rule the skies, Crimson Lotus!"'
-        }
-      ]
-    };
-
-    const stages = pairCatalog[pairKey];
-    if (!stages || stages.length === 0) return null;
-
-    if (!this._codeGeassPairIndices) this._codeGeassPairIndices = {};
-    if (this._codeGeassPairIndices[pairKey] === undefined) this._codeGeassPairIndices[pairKey] = 0;
-
-    let chosen = null;
-    if (actionOverride) {
-      const normOver = String(actionOverride).toLowerCase().trim();
-      chosen = stages.find(s => s.action === normOver) || null;
-    }
-    if (!chosen) {
-      const idx = this._codeGeassPairIndices[pairKey] % stages.length;
-      chosen = stages[idx];
-      this._codeGeassPairIndices[pairKey] = (idx + 1) % stages.length;
-    }
-
+    this._codeGeassPairIndices ??= {};
+    const scene = groupPlan('stage', [c1,c2], { scene:pairKey, index:this._codeGeassPairIndices[pairKey], action:actionOverride });
+    if (!scene) return null;
+    const chosen = scene.stage;
+    this._codeGeassPairIndices[pairKey] = scene.next;
     this.activeInteraction = `CODE_GEASS_DUO_${chosen.action.toUpperCase()}`;
     this.codeGeassRelationshipMood = chosen.mood;
     c1.coupleRelationshipMood = chosen.mood;
@@ -4922,7 +4687,7 @@ class MultiCompanionManager {
     const visComp = (r1 === 'zero') ? c1 : ((r2 === 'zero') ? c2 : c1);
     const hidComp = (visComp === c1) ? c2 : c1;
 
-    const meetX = Math.round((c1.physics.x + c2.physics.x) / 2);
+    const meetX = scene.x;
     [c1, c2].forEach(c => {
       c.physics.x = meetX;
       if (c.physics.floorY !== undefined) {
@@ -4974,47 +4739,16 @@ class MultiCompanionManager {
     const zeroComp = this.getZeroLelouchCompanion();
     if (!kallenComp || !ccComp || !zeroComp) return null;
 
-    const trioStages = [
-      {
-        action: 'trio_black_knights_command',
-        mood: 'Black Knights Command',
-        title: 'Trio Stage 1: Black Knights V-Formation',
-        line: 'Zero: "Black Knights—move out!" · Kallen: "Q-1 Guren leading the vanguard!" · C.C.: "Try not to bore me, my accomplices~"'
-      },
-      {
-        action: 'trio_ashford_pizza_party',
-        mood: 'Ashford Pizza Party',
-        title: 'Trio Stage 2: Student Council Pizza & Tea',
-        line: 'C.C.: "Unlimited Pizza Hut party!" · Lelouch: "At least let me enjoy my Earl Grey..." · Kallen: "Save a yakisoba bun for me too!"'
-      },
-      {
-        action: 'trio_geass_miracle_finale',
-        mood: 'Geass Miracle Finale',
-        title: 'Trio Stage 3: Airborne Miracle Finale',
-        line: 'Zero, Kallen & C.C.: "BEHOLD THE MIRACLE OF GEASS—CHECKMATE AT 24 FRAMES PER SECOND!!"'
-      }
-    ];
-
-    if (this.codeGeassTrioStageIndex === undefined) {
-      this.codeGeassTrioStageIndex = 0;
-    }
-
-    let chosen = null;
-    if (actionOverride) {
-      const normOver = String(actionOverride).toLowerCase().trim();
-      chosen = trioStages.find(s => s.action === normOver) || null;
-    }
-    if (!chosen) {
-      const idx = this.codeGeassTrioStageIndex % trioStages.length;
-      chosen = trioStages[idx];
-      this.codeGeassTrioStageIndex = (idx + 1) % trioStages.length;
-    }
-
+    const scene = groupPlan('stage', [kallenComp,zeroComp,ccComp],
+      { scene:'trio', index:this.codeGeassTrioStageIndex, action:actionOverride });
+    if (!scene) return null;
+    const chosen = scene.stage;
+    this.codeGeassTrioStageIndex = scene.next;
     this.activeInteraction = `CODE_GEASS_TRIO_${chosen.action.toUpperCase()}`;
     this.codeGeassRelationshipMood = chosen.mood;
 
     const trioList = [kallenComp, zeroComp, ccComp];
-    const meetX = Math.round((kallenComp.physics.x + zeroComp.physics.x + ccComp.physics.x) / 3);
+    const meetX = scene.x;
 
     trioList.forEach(c => {
       c.coupleRelationshipMood = chosen.mood;
@@ -5070,70 +4804,17 @@ class MultiCompanionManager {
   }
 
   _triggerOrbiGroupStage(c1, c2, actionOverride = null) {
-    if (!c1 || !c2 || !c1.physics || !c2.physics) return null;
-
-    const stages = [
-      {
-        action: 'orbi_snow_day_play',
-        mood: 'Snow Day Twins',
-        title: 'Snow Day Flurry',
-        line: 'Orbi Pink: "Catching digital snowflakes with you!" · Orbi Navy: "Snow telemetry calibrated—flurry mode active!"'
-      },
-      {
-        action: 'orbi_binary_orbit',
-        mood: 'Binary Orbit',
-        title: 'Binary Orbit Dance',
-        line: 'Orbi Pink & Orbi Navy: "Launching synchronous binary orbit—two satellites in zero-G harmony!"'
-      },
-      {
-        action: 'orbi_confetti_cheer',
-        mood: 'Confetti Duo',
-        title: 'Confetti Sync Cheer',
-        line: 'Orbi Pink: "Pip-pop confetti blast for a great workspace streak!" · Orbi Navy: "Productivity metrics: peak morale!"'
-      },
-      {
-        action: 'orbi_raincloud_comfort',
-        mood: 'Sweet Comfort',
-        title: 'Raincloud Comfort',
-        line: 'Orbi Pink: "Tiny drizzle overhead..." · Orbi Navy: "Right beside you, twin—waving that cloud away!"'
-      },
-      {
-        action: 'orbi_sync_dash',
-        mood: 'Twin Zoomies',
-        title: 'Twin Turbo Dash',
-        line: 'Orbi Pink & Orbi Navy: "Twin orbital thrusters engaged—zooming across the taskbar side-by-side!"'
-      },
-      {
-        action: 'orbi_cozy_nap',
-        mood: 'Cozy Orbit',
-        title: 'Twin Stargaze Nap',
-        line: 'Orbi Pink & Orbi Navy: "Nestling together for a synchronized planetary power nap..."'
-      }
-    ];
-
-    if (this.orbiStageIndex === undefined) {
-      this.orbiStageIndex = 0;
-    }
-
-    let chosen = null;
-    if (actionOverride) {
-      const normOver = String(actionOverride).toLowerCase().trim();
-      chosen = stages.find(s => s.action === normOver) || null;
-    }
-    if (!chosen) {
-      const idx = this.orbiStageIndex % stages.length;
-      chosen = stages[idx];
-      this.orbiStageIndex = (idx + 1) % stages.length;
-    }
-
+    if (!c1?.physics || !c2?.physics) return null;
+    const pink = c1.shell?.assetDir === 'orbi_pink' || c1.shell?.id?.includes('orbi_pink');
+    const [leftOrbi, rightOrbi] = pink ? [c1,c2] : [c2,c1];
+    const scene = groupPlan('stage', [leftOrbi, rightOrbi],
+      { scene:'orbi', index:this.orbiStageIndex, action:actionOverride, flip:this.orbiComfortFlip });
+    if (!scene) return null;
+    const chosen = scene.stage, midX = scene.x;
+    this.orbiStageIndex = scene.next;
+    this.orbiComfortFlip = scene.flip;
     this.activeInteraction = `ORBI_${chosen.action.toUpperCase()}`;
     this.orbiRelationshipMood = chosen.mood;
-
-    // Identify left/right partner cleanly so both Orbis stay visible side-by-side
-    const isC1Pink = Boolean(c1.shell && (c1.shell.assetDir === 'orbi_pink' || (c1.shell.id || '').includes('orbi_pink')));
-    const leftOrbi = isC1Pink ? c1 : c2;
-    const rightOrbi = (leftOrbi === c1) ? c2 : c1;
-    const midX = Math.round((leftOrbi.physics.x + rightOrbi.physics.x) / 2);
 
     [leftOrbi, rightOrbi].forEach(c => {
       c._hiddenForCoupleVignette = false;
@@ -5145,59 +4826,14 @@ class MultiCompanionManager {
       }
     });
 
-    if (chosen.action === 'orbi_binary_orbit') {
-      leftOrbi.physics.x = midX - 42;
-      rightOrbi.physics.x = midX + 42;
-      leftOrbi.physics.isFacingRight = true;
-      rightOrbi.physics.isFacingRight = false;
-      leftOrbi.physics.triggerAction('orbi_binary_orbit', { soloOnly: true, vx: 3.2, vy: -9 });
-      rightOrbi.physics.triggerAction('orbi_binary_orbit', { soloOnly: true, vx: -3.2, vy: -9 });
-    } else if (chosen.action === 'orbi_sync_dash') {
-      const screenMid = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth / 2 : 900;
-      const dashRight = midX < screenMid;
-      leftOrbi.physics.x = midX - 27;
-      rightOrbi.physics.x = midX + 27;
-      leftOrbi.physics.isFacingRight = dashRight;
-      rightOrbi.physics.isFacingRight = dashRight;
-      const dashVx = dashRight ? 7.4 : -7.4;
-      leftOrbi.physics.triggerAction('orbi_sync_dash', { soloOnly: true, vx: dashVx });
-      rightOrbi.physics.triggerAction('orbi_sync_dash', { soloOnly: true, vx: dashVx });
-    } else if (chosen.action === 'orbi_raincloud_comfort') {
-      if (this.orbiComfortFlip === undefined) this.orbiComfortFlip = false;
-      const sadOrbi = this.orbiComfortFlip ? rightOrbi : leftOrbi;
-      const helperOrbi = (sadOrbi === leftOrbi) ? rightOrbi : leftOrbi;
-      this.orbiComfortFlip = !this.orbiComfortFlip;
-
-      leftOrbi.physics.x = midX - 29;
-      rightOrbi.physics.x = midX + 29;
-      leftOrbi.physics.isFacingRight = true;
-      rightOrbi.physics.isFacingRight = false;
-      [leftOrbi, rightOrbi].forEach(c => {
-        if (c.physics.floorY !== undefined) {
-          c.physics.y = c.physics.floorY;
-          c.physics.vy = 0;
-        }
-      });
-      sadOrbi.physics.triggerAction('orbi_raincloud_comfort', { soloOnly: true, orbiGif: 'cry.gif' });
-      helperOrbi.physics.triggerAction('orbi_raincloud_comfort', { soloOnly: true, orbiGif: 'hello.gif' });
-    } else {
-      const gap = (chosen.action === 'orbi_snow_day_play') ? 34 : 29;
-      leftOrbi.physics.x = midX - gap;
-      rightOrbi.physics.x = midX + gap;
-      leftOrbi.physics.isFacingRight = true;
-      rightOrbi.physics.isFacingRight = false;
-      [leftOrbi, rightOrbi].forEach(c => {
-        if (c.physics.floorY !== undefined) {
-          c.physics.y = c.physics.floorY;
-          c.physics.vy = 0;
-        }
-        c.physics.triggerAction(chosen.action, { soloOnly: true });
-        if (chosen.action === 'orbi_confetti_cheer') {
-          c.physics.vy = -5.5;
-        }
-      });
-    }
-
+    [leftOrbi, rightOrbi].forEach((c,i) => {
+      const cue = scene.cues[i], p = c.physics;
+      p.x = cue.x;
+      p.isFacingRight = cue.right;
+      if (cue.ground && p.floorY !== undefined) { p.y = p.floorY; p.vy = 0; }
+      p.triggerAction(chosen.action, { soloOnly:true, ...cue.options });
+      if (scene.bounce) p.vy = scene.bounce;
+    });
     [leftOrbi, rightOrbi].forEach(c => {
       if (typeof c._updateHoverCardContent === 'function') c._updateHoverCardContent();
     });
@@ -5222,14 +4858,14 @@ class MultiCompanionManager {
   }
 
   _triggerJointChillInteraction(c1, c2) {
+    const plan = groupPlan('chill', [c1,c2]);
+    if (!plan) return null;
     this.activeInteraction = 'JOINT_CHILL';
-    c1.physics.isFacingRight = c1.physics.x <= c2.physics.x;
-    c2.physics.isFacingRight = c2.physics.x < c1.physics.x;
-
-    c1.physics.triggerAction('SitAndDangleLegs');
-    c2.physics.triggerAction('SitWithLegsDown');
-    c1.physics.behaviorCountdown = 35000;
-    c2.physics.behaviorCountdown = 35000;
+    [c1,c2].forEach(({physics:p},i) => {
+      p.isFacingRight = i ? !plan.right : plan.right;
+      p.triggerAction(plan.actions[i]);
+      p.behaviorCountdown = plan.hold;
+    });
 
     if (this.overlayApp) {
       const line = `${c1.shell.shortName || c1.shell.name} and ${c2.shell.shortName || c2.shell.name} are sitting side-by-side, dangling their feet in peaceful serenity.`;
@@ -5248,14 +4884,12 @@ class MultiCompanionManager {
   }
 
   _triggerThrowInteraction(c1, c2) {
+    const plan = groupPlan('toss', [c1,c2]);
+    if (!plan) return null;
     this.activeInteraction = 'THROW';
-    const throwRight = c1.physics.x <= c2.physics.x;
-    c1.physics.isFacingRight = throwRight;
-    c1.physics.triggerAction('cheer');
-
-    const vx = throwRight ? 12 : -12;
-    const vy = -14;
-    c2.physics.launchThrown(vx, vy);
+    c1.physics.isFacingRight = plan.right;
+    c1.physics.triggerAction(plan.action);
+    c2.physics.launchThrown(plan.vx, plan.vy);
 
     let banter = `Wheee! ${c1.shell.shortName || c1.shell.name} tossed ${c2.shell.shortName || c2.shell.name} across the screen!`;
     const pair = [c1.shell.id, c2.shell.id].sort().join('+');
@@ -5289,23 +4923,11 @@ class MultiCompanionManager {
     if (c1 && c1.physics) out.push(c1);
     if (c2 && c2.physics && c2 !== c1) out.push(c2);
     if (out.length === 0 || out.length >= maxCount || !this.companions) return out;
-    const midX = out.reduce((acc, c) => acc + c.physics.x, 0) / out.length;
-    const extras = [];
     for (const c of this.companions.values()) {
-      if (!c || !c.physics || out.includes(c)) continue;
-      if (c.physics.isDragging || c.physics.isSnoozed || c.physics.isPinned || c.physics.stackCarrier) continue;
-      if ((c.physics.customActionHoldRemainingMs || 0) > 0) continue;
-      const dist = Math.abs(c.physics.x - midX);
-      if (dist <= radiusPx) {
-        extras.push({ c, dist });
-      }
+      if (!c?.physics || out.includes(c) || c.physics.stackCarrier || c.physics.customActionHoldRemainingMs > 0) continue;
+      out.push(c);
     }
-    extras.sort((a, b) => a.dist - b.dist);
-    for (const item of extras) {
-      if (out.length >= maxCount) break;
-      out.push(item.c);
-    }
-    return out;
+    return (groupPlan('members', out, { near:true, radius:radiusPx }) || []).slice(0,maxCount).map(i=>out[i]);
   }
 
   _emitGroupDialogue(line, anchorComp, x, y) {
@@ -5324,194 +4946,97 @@ class MultiCompanionManager {
     }
   }
 
-  _triggerStackInteraction(c1, c2, explicitParticipants = null, party = null) {
-    const participants = (Array.isArray(explicitParticipants) && explicitParticipants.length >= 2)
-      ? explicitParticipants.filter(c => c && c.physics).slice(0, 4)
-      : this._collectGroupParticipants(c1, c2, 4, 280);
-    if (participants.length < 2) return null;
+  _triggerStackInteraction(...args) { return this._startGroup('stack', ...args); }
+  _triggerLeapfrogInteraction(...args) { return this._startGroup('leapfrog', ...args); }
+  _triggerRaceInteraction(...args) { return this._startGroup('race', ...args); }
 
-    this.activeInteraction = 'STACK';
-    const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
-    const base = participants[0];
-    const screenMid = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth / 2 : 900;
-    const walkRight = base.physics.x < screenMid;
-
-    participants.forEach(c => {
-      if (typeof c.physics.detachFromStack === 'function') c.physics.detachFromStack(false);
+  _startGroup(kind, a, b, explicit, party) {
+    const pool = (explicit?.length >= 2 ? explicit : kind === 'race' ? [a, b]
+      : this._collectGroupParticipants(a, b, 4, 280)).filter(c => c?.physics);
+    const plan = groupPlan(kind, pool, {auto:!!party, draws:kind === 'race' ? pool.map(() => Math.random()) : []});
+    if (!plan) return null;
+    const members = plan.cues.map(cue => pool[cue.index]);
+    const now = performance.now();
+    const token = {};
+    this.activeInteraction = kind.toUpperCase();
+    for (const [i, c] of members.entries()) {
+      const p = c.physics, cue = plan.cues[i];
+      c._groupPlay = token;
       c.lastBanterTime = now;
-    });
-
-    if (base.physics.floorY !== undefined) {
-      base.physics.y = base.physics.floorY;
-    }
-    base.physics.vy = 0;
-    base.physics.isFacingRight = walkRight;
-    base.physics.triggerAction('Walk');
-    base.physics.behaviorCountdown = 6200;
-    if (base.mascotEl && base.mascotEl.style) {
-      base.mascotEl.style.zIndex = '100';
-    }
-
-    for (let i = 1; i < participants.length; i++) {
-      const below = participants[i - 1];
-      const rider = participants[i];
-      const isTop = (i === participants.length - 1);
-      if (typeof rider.physics.attachToStackCarrier === 'function') {
-        rider.physics.attachToStackCarrier(below.physics, i, 5200, isTop);
-      }
-      if (rider.mascotEl && rider.mascotEl.style) {
-        rider.mascotEl.style.zIndex = String(100 + i);
-      }
-    }
-
-    const names = participants.map(c => (c.shell && (c.shell.shortName || c.shell.name)) || c.id).join(', ');
-    const line = `Companion Tower! ${names} stacked ${participants.length} high on the taskbar!`;
-    if(!party)this._emitGroupDialogue(line, participants[participants.length - 1], base.physics.x + 60, Math.min(...participants.map(c => c.physics.y)));
-    return participants;
-  }
-
-  _triggerLeapfrogInteraction(c1, c2, explicitParticipants = null, party = null) {
-    const participants = (Array.isArray(explicitParticipants) && explicitParticipants.length >= 2)
-      ? explicitParticipants.filter(c => c && c.physics).slice(0, 4)
-      : this._collectGroupParticipants(c1, c2, 4, 280);
-    if (participants.length < 2) return null;
-
-    this.activeInteraction = 'LEAPFROG';
-    const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
-    const midX = participants.reduce((acc, c) => acc + c.physics.x, 0) / participants.length;
-    const screenMid = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth / 2 : 900;
-    let dir = midX < screenMid ? 1 : -1;
-
-    participants.sort((a, b) => a.physics.x - b.physics.x);
-    if (dir < 0) participants.reverse();
-
-    const spacing = 78;
-    const startX = Math.max(40, Math.min((typeof window !== 'undefined' && window.innerWidth ? window.innerWidth - 260 : 1400), Math.round(midX - dir * ((participants.length - 1) * spacing * 0.5))));
-    participants.forEach((c, idx) => {
-      if (typeof c.physics.detachFromStack === 'function') c.physics.detachFromStack(false);
-      c.lastBanterTime = now;
-      if(!party)c.physics.x = Math.max(c.physics.leftWallX || 10, Math.min(c.physics.rightWallX || 1800, Math.round(startX + dir * idx * spacing)));
-      if (c.physics.floorY !== undefined) {
-        c.physics.y = c.physics.floorY;
-      }
-      c.physics.vx = 0;
-      c.physics.vy = 0;
-      c.physics.isFacingRight = (dir > 0);
-      c.physics.behaviorCountdown = 4600;
-    });
-
-    const runHop = (hopIdx) => {
-      if(party?.done)return;
-      const alive = participants.every(c =>
-        this.companions &&
-        Array.from(this.companions.values()).includes(c) &&
-        c.physics && !c.physics.isDragging && !c.physics.isSnoozed
-      );
-      if (!alive) return;
-
-      const sorted = participants.slice().sort((a, b) => dir > 0 ? (a.physics.x - b.physics.x) : (b.physics.x - a.physics.x));
-      const front = sorted[sorted.length - 1];
-      const leftWall = front.physics.leftWallX || 10;
-      const rightWall = front.physics.rightWallX || 1800;
-      if ((dir > 0 && front.physics.x >= rightWall - 170) || (dir < 0 && front.physics.x <= leftWall + 170)) {
-        dir = -dir;
-      }
-      const orderByDir = participants.slice().sort((a, b) => dir > 0 ? (a.physics.x - b.physics.x) : (b.physics.x - a.physics.x));
-      const leaper = orderByDir[0];
-
-      for (const c of orderByDir) {
-        c.physics.isFacingRight = (dir > 0);
-        if (c === leaper) {
-          c.physics.triggerAction('jump',{autonomous:!!party});
-          c.physics.vx = dir * 6.8;
-          c.physics.vy = -12.5;
-          c.physics.currentActionName = 'LeapfrogVault';
-          c.physics.currentFallbackGif = 'jump.gif';
-          c.physics.behaviorCountdown = 2600;
+      p.detachFromStack?.(false);
+      p._raceSpeedOverride = 0;
+      if (kind === 'stack' && cue.tier) {
+        p.attachToStackCarrier?.(members[i-1].physics, cue.tier, cue.ms, cue.top);
+      } else {
+        p.y = p.floorY ?? p.y;
+        p.vy = 0;
+        p.isFacingRight = plan.dir > 0;
+        if (kind === 'race') {
+          p.triggerAction('Dash', {preserveRaceSpeed:true});
+          p._raceSpeedOverride = cue.speed;
+          p.vx = cue.vx;
         } else {
-          if (c.physics.floorY !== undefined) c.physics.y = c.physics.floorY;
-          c.physics.vx = 0;
-          c.physics.vy = 0;
-          c.physics.triggerAction('Sit',{autonomous:!!party});
-          c.physics.behaviorCountdown = 2600;
+          if (kind === 'stack') p.triggerAction('Walk');
+          else { p.x = cue.x; p.vx = 0; }
+          p.behaviorCountdown = cue.hold;
         }
       }
-
-      if (!party && hopIdx === 0) {
-        const names = participants.map(c => (c.shell && (c.shell.shortName || c.shell.name)) || c.id).join(' & ');
-        this._emitGroupDialogue(`Leapfrog! ${names} are vaulting across the taskbar!`, leaper, midX + 60, leaper.physics.y);
-      }
-    };
-
-    runHop(0);
-    this._trackGroupTimer(() => runHop(1), 1050);
-    this._trackGroupTimer(() => runHop(2), 2100);
-    this._trackGroupTimer(() => {
-      const alive = participants.every(c => this.companions && Array.from(this.companions.values()).includes(c) && c.physics && !c.physics.isSnoozed && !c.physics.isDragging);
-      if (!alive) return;
-      if(party?.done)return;
-      participants.forEach(c => c.physics.triggerAction('cheer',{autonomous:!!party}));
-      if(!party)this._emitGroupDialogue('Leapfrog relay complete! High five, team!', participants[0], participants[0].physics.x + 60, participants[0].physics.y);
-    }, 3150);
-
-    return participants;
-  }
-
-  _triggerRaceInteraction(c1, c2, explicitParticipants = null) {
-    const runners = (Array.isArray(explicitParticipants) && explicitParticipants.length >= 2)
-      ? explicitParticipants.filter(c => c && c.physics).slice(0, 4)
-      : [c1, c2].filter(c => c && c.physics);
-    if (runners.length < 2) return null;
-
-    this.activeInteraction = 'RACE';
-    const now = (typeof performance !== 'undefined') ? performance.now() : Date.now();
-    const avgX = runners.reduce((acc, c) => acc + c.physics.x, 0) / runners.length;
-    const isRight = avgX < (typeof window !== 'undefined' ? window.innerWidth / 2 : 900);
-    const dir = isRight ? 1 : -1;
-
-    runners.forEach((c, idx) => {
-      if (typeof c.physics.detachFromStack === 'function') c.physics.detachFromStack(false);
-      c.lastBanterTime = now;
-      if (c.physics.floorY !== undefined) {
-        c.physics.y = c.physics.floorY;
-        c.physics.vy = 0;
-      }
-      c.physics.isFacingRight = isRight;
-      const raceSpd = 6.4 + ((idx % 4) === 0 ? 0.9 : ((idx % 4) * 0.25)) + Math.random() * 0.6;
-      c.physics.triggerAction('Dash', { preserveRaceSpeed: true });
-      c.physics._raceSpeedOverride = raceSpd;
-      c.physics.vx = dir * raceSpd;
-    });
-
-    const names = runners.map(c => (c.shell && (c.shell.shortName || c.shell.name)) || c.id).join(' vs ');
-    const line = `SPRINT RACE! ${names}! Ready... GO!`;
-    this._emitGroupDialogue(line, runners[0], avgX + 60, Math.min(...runners.map(c => c.physics.y)));
-
-    this._trackGroupTimer(() => {
-      const activeRunners = runners.filter(c =>
-        this.companions &&
-        Array.from(this.companions.values()).includes(c) &&
-        c.physics && !c.physics.isDragging && !c.physics.isSnoozed
-      );
-      if (activeRunners.length < 2) return;
-      const ranked = activeRunners.slice().sort((a, b) => {
-        const progDiff = (b.physics.x - a.physics.x) * dir;
-        if (Math.abs(progDiff) > 4) return progDiff;
-        return Math.abs(b.physics.vx) - Math.abs(a.physics.vx);
-      });
-      const winner = ranked[0];
-      ranked.forEach((c, idx) => {
-        c.physics._raceSpeedOverride = 0;
-        if (idx === 0) {
-          c.physics.triggerAction('cheer');
-        } else {
-          c.physics.triggerAction('Sit');
+      if (cue.layer && c.mascotEl?.style) c.mascotEl.style.zIndex = String(cue.layer);
+    }
+    const names = members.map(c => c.shell?.shortName || c.shell?.name || c.id);
+    const top = Math.min(...members.map(c => c.physics.y));
+    const current = c => !party?.done && c._groupPlay === token &&
+      this.companions?.get(c.id) === c && c.physics && !c.physics.isDragging &&
+      !c.physics.isSnoozed && !c.physics.isPinned && !c._scene && !c._pairSession;
+    if (kind === 'stack') {
+      if (!party) this._emitGroupDialogue(`Companion Tower! ${names.join(', ')} stacked ${members.length} high on the taskbar!`,
+        members.at(-1), members[0].physics.x + 60, top);
+    } else if (kind === 'race') {
+      this._emitGroupDialogue(`SPRINT RACE! ${names.join(' vs ')}! Ready... GO!`, members[0], plan.center + 60, top);
+      this._trackGroupTimer(() => {
+        const active = members.filter(current);
+        const finish = groupPlan('finish', active, {dir:plan.dir});
+        for (const c of members) if (c._groupPlay === token && c.physics) c.physics._raceSpeedOverride = 0;
+        if (!finish) return;
+        const winner = active[finish.winner];
+        for (const c of active) c.physics.triggerAction(c === winner ? 'cheer' : 'Sit');
+        this._emitGroupDialogue(`${winner.shell.shortName || winner.shell.name} wins the sprint race! High five!`,
+          winner, winner.physics.x + 60, winner.physics.y);
+      }, plan.timers[0]);
+    } else {
+      let dir = plan.dir;
+      const hop = () => {
+        if (!members.every(current)) return;
+        const step = groupPlan('hop', members, {dir});
+        if (!step) return;
+        dir = step.dir;
+        for (const cue of step.cues) {
+          const p = members[cue.index].physics;
+          p.isFacingRight = dir > 0;
+          if (cue.action !== 'jump') p.y = p.floorY ?? p.y;
+          p.triggerAction(cue.action, {autonomous:!!party});
+          if (cue.action === 'jump') {
+            p.currentActionName = 'LeapfrogVault';
+            p.currentFallbackGif = 'jump.gif';
+          }
+          p.vx = cue.vx;
+          p.vy = cue.vy;
+          p.behaviorCountdown = cue.hold;
         }
-      });
-      const winLine = `${winner.shell.shortName || winner.shell.name} wins the sprint race! High five!`;
-      this._emitGroupDialogue(winLine, winner, winner.physics.x + 60, winner.physics.y);
-    }, 2500);
-    return runners;
+        return members[step.cues[0].index];
+      };
+      const leaper = hop();
+      if (!party && leaper) this._emitGroupDialogue(`Leapfrog! ${names.join(' & ')} are vaulting across the taskbar!`,
+        leaper, plan.center + 60, leaper.physics.y);
+      for (const delay of plan.timers.slice(0,-1)) this._trackGroupTimer(hop, delay);
+      this._trackGroupTimer(() => {
+        if (!members.every(current)) return;
+        members.forEach(c => c.physics.triggerAction('cheer', {autonomous:!!party}));
+        if (!party) this._emitGroupDialogue('Leapfrog relay complete! High five, team!',
+          members[0], members[0].physics.x + 60, members[0].physics.y);
+      }, plan.timers.at(-1));
+    }
+    return members;
   }
 
   pairPartners(comp) { return OverlayPairs?.partners(this, comp) || []; }
@@ -5521,18 +5046,8 @@ class MultiCompanionManager {
   triggerGroupBehavior(behaviorId, primaryComp = null) {
     const norm = String(behaviorId || '').toLowerCase().trim();
     const anchor = primaryComp || this.getActiveCompanion();
-    const pool = [];
-    if (anchor && anchor.physics && !anchor.physics.isDragging && !anchor.physics.isSnoozed) {
-      pool.push(anchor);
-    }
-    if (this.companions) {
-      for (const c of this.companions.values()) {
-        if (!c || !c.physics || pool.includes(c)) continue;
-        if (c.physics.isDragging || c.physics.isSnoozed) continue;
-        pool.push(c);
-        if (pool.length >= 4) break;
-      }
-    }
+    const candidates = [...new Set([anchor, ...(this.companions?.values() || [])])].filter(c => c?.physics);
+    const pool = (groupPlan('members', candidates) || []).map(i => candidates[i]);
     if (pool.length < 2) {
       this._emitGroupDialogue(
         'Deploy 2 or more companions to play Stacking, Races, or Leapfrog!',
