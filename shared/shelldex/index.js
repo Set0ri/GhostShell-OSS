@@ -10,7 +10,7 @@ const repository = 'https://github.com/' + repo;
 const raw = 'https://raw.githubusercontent.com/' + repo + '/';
 const source = raw + 'main/registry.json';
 const maxBytes = 4 * 1024 * 1024;
-const snapshot = path.join(__dirname, '../../shared/shelldex/registry.json');
+const snapshot = path.join(__dirname, 'registry.json');
 
 // The public catalog is data. Never forward a contributor's paths, HTML,
 // installation flags, scripts or capability claims to a renderer.

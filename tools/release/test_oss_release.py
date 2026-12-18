@@ -388,7 +388,7 @@ class ReleaseTestRunner:
             self.target / "apps" / "ios",
             self.target / "engine" / "crates",
             self.target / "engine" / "bridges",
-            self.target / "packages" / "shell-card",
+            self.target / "shared" / "shelldex" / "card",
             self.target / "v2",
             self.target / "assets",
             self.target / "tools" / "uap",

@@ -29,7 +29,7 @@ const css = ['shelldex', 'shelldex-depth', 'pack_card', 'shelldex-hatch', 'card-
     return 'url("' + embed(path.resolve(renderer, 'css', url)) + '")';
   })).join('\n');
 const js = ['hud_icons','shell_print','prints','panorama','shell_light','stage_island_effects','pack_card'].map(name =>
-  read((['prints','panorama'].includes(name) ? '../../packages/shell-card/' : 'js/components/') + name + '.js').replace(/<\/script/gi,'<\\/script')).join('\n;\n');
+  read((['prints','panorama'].includes(name) ? '../../shared/shelldex/card/' : 'js/components/') + name + '.js').replace(/<\/script/gi,'<\\/script')).join('\n;\n');
 
 fs.writeFileSync(output, `<!doctype html>
 <html lang="en">

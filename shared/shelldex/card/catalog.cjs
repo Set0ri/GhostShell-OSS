@@ -10,7 +10,7 @@ function projectCatalog({included, shells}, growth) {
   function reserve(slug) {
     const number = serials[slug];
     if (!Number.isSafeInteger(number) || number < 1 || numbers.has(number)) {
-      throw Error('Assign a unique card number in packages/shell-card/serials.json for ' + slug);
+      throw Error('Assign a unique card number in shared/shelldex/card/serials.json for ' + slug);
     }
     numbers.add(number);
     return number;

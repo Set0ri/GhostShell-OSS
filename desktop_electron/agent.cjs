@@ -9,7 +9,7 @@ const {fork} = require('node:child_process');
 const {createInterface} = require('node:readline');
 const {pathToFileURL} = require('node:url');
 const root = path.resolve(__dirname, '..');
-const {safe, validate, rpc} = require('../packages/agent/protocol.cjs');
+const {safe, validate, rpc} = require('../integrations/mcp/protocol.cjs');
 const folders = ['assets/characters', 'packs/installed', 'packs/local_imported'];
 
 function library(base = root) {

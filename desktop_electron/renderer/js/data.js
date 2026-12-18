@@ -1263,7 +1263,7 @@ function applyShellCatalog(snapshot) {
 }
 
 const {packPerformance, featuredPackActions} = typeof ShellPanorama !== 'undefined'
-  ? ShellPanorama : require('../../../packages/shell-card/panorama.js');
+  ? ShellPanorama : require('../../../shared/shelldex/card/panorama.js');
 
 function setPackSignature(shell) {
   const key = packPerformance(shell)?.signature;

@@ -9,7 +9,7 @@ const { promisify } = require('node:util');
 const inflateRaw = promisify(require('node:zlib').inflateRaw);
 
 const {repository, source, snapshot, validate, read, save, pull, releaseAssets, releaseCount} =
-  require('../packages/shelldex');
+  require('../shared/shelldex');
 
 function downloadStats(entry, live) {
   const current = releaseCount(entry, live?.assets);

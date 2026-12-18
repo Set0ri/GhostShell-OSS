@@ -8,10 +8,10 @@ implementation to edit and the entry point that must keep working.
 
 | Implementation | Existing entry point | Responsibility |
 | --- | --- | --- |
-| [pack-format](../packages/pack-format/index.js) | `desktop_electron/pack_clips.js` | Read manifests, local clips, poses and transitions. |
-| [shelldex](../packages/shelldex/index.js) | `desktop_electron/shelldex_registry.js` | Validate the public catalog, read and save snapshots, verify release counts. Installation, card enrichment and caching stay in the desktop adapter. |
-| [agent protocol](../packages/agent/protocol.cjs) | `desktop_electron/agent.cjs` | Validate MCP calls and handle JSON-RPC. Desktop owns the child process, session and local library. |
-| [shell-card](../packages/shell-card/) | `desktop_electron/renderer/js/components/shelldex_prints.js` for Node | Both desktop clients load the print data and Panorama directly. Android and iOS use the same generated print data and tray order. |
+| [pack-format](../shared/pack-format/index.js) | `desktop_electron/pack_clips.js` | Read manifests, local clips, poses and transitions. |
+| [shelldex](../shared/shelldex/index.js) | `desktop_electron/shelldex_registry.js` | Validate the public catalog, read and save snapshots, verify release counts. Installation, card enrichment and caching stay in the desktop adapter. |
+| [agent protocol](../integrations/mcp/protocol.cjs) | `desktop_electron/agent.cjs` | Validate MCP calls and handle JSON-RPC. Desktop owns the child process, session and local library. |
+| [shell-card](../shared/shelldex/card/) | `desktop_electron/renderer/js/components/shelldex_prints.js` for Node | Both desktop clients load the print data and Panorama directly. Android and iOS use the same generated print data and tray order. |
 
 These modules load in Node without Electron. Keep their portable runtime files in
 [the desktop build list](../tools/release/package-desktop.py). The packager reads the
@@ -19,11 +19,11 @@ Git index, so a release must include the new modules and the adapters together.
 
 ### Changing a card
 
-1. Edit the art and edition map in [prints.js](../packages/shell-card/prints.js).
+1. Edit the art and edition map in [prints.js](../shared/shelldex/card/prints.js).
    Match the registry ID for artwork and the slug for the installed folder.
-2. Reserve a new number in [serials.json](../packages/shell-card/serials.json).
+2. Reserve a new number in [serials.json](../shared/shelldex/card/serials.json).
    Leave existing numbers in place, including retired numbers.
-3. Change preview order and tray priorities in [panorama.js](../packages/shell-card/panorama.js).
+3. Change preview order and tray priorities in [panorama.js](../shared/shelldex/card/panorama.js).
    Each tray slot takes the first available field. Zero downloads and an unknown
    download count have different meanings. The native clients still apply their
    own formatting, iconography and accessibility labels.

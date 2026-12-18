@@ -5,16 +5,16 @@ const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const registry = require('../packages/shelldex');
+const registry = require('../shared/shelldex');
 const {editionStats} = require('../tools/catalog/shelldex-stats.cjs');
-const {projectCatalog} = require('../packages/shell-card/catalog.cjs');
-const panorama = require('../packages/shell-card/panorama');
+const {projectCatalog} = require('../shared/shelldex/card/catalog.cjs');
+const panorama = require('../shared/shelldex/card/panorama');
 
 test('card serials and art survive a registry reorder, including aliases and evolving cards', () => {
   const catalog = registry.read(registry.snapshot);
   const growth = require('../desktop_electron/renderer/js/shell_growth');
   const actual = projectCatalog({...catalog, shells:[...catalog.shells].reverse()}, growth);
-  const prints = require('../packages/shell-card/prints');
+  const prints = require('../shared/shelldex/card/prints');
   assert.equal(prints, require('../desktop_electron/renderer/js/components/shelldex_prints'));
   assert.equal(actual.index.aria.art, prints.get('toko_shimeji').art);
   assert.deepEqual(actual.community.nightlight_pastoral_hd.evolutionLevels, growth.stages.map(s => s.level));
@@ -35,8 +35,8 @@ test('native and desktop Panorama share the same preview order and tray prioriti
 });
 
 test('old desktop entry points delegate to the shared implementations', () => {
-  assert.equal(require('../desktop_electron/pack_clips'), require('../packages/pack-format'));
-  assert.equal(require('../desktop_electron/agent.cjs').rpc, require('../packages/agent/protocol.cjs').rpc);
+  assert.equal(require('../desktop_electron/pack_clips'), require('../shared/pack-format'));
+  assert.equal(require('../desktop_electron/agent.cjs').rpc, require('../integrations/mcp/protocol.cjs').rpc);
   const desktop = require('../desktop_electron/shelldex_registry');
   for (const name of ['validate', 'read', 'save', 'pull', 'releaseAssets', 'releaseCount']) {
     assert.equal(desktop[name], registry[name], name);

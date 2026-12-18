@@ -2,9 +2,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {projectCatalog} = require('../../packages/shell-card/catalog.cjs');
-const {layout} = require('../../packages/shell-card/panorama');
-const {read, snapshot} = require('../../packages/shelldex');
+const {projectCatalog} = require('../../shared/shelldex/card/catalog.cjs');
+const {layout} = require('../../shared/shelldex/card/panorama');
+const {read, snapshot} = require('../../shared/shelldex');
 const growth = require('../../desktop_electron/renderer/js/shell_growth');
 const root = path.resolve(__dirname, '../..');
 const {index, community} = projectCatalog(read(snapshot), growth);

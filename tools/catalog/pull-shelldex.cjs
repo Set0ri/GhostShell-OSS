@@ -3,7 +3,7 @@
 
 // One-way sync. A public snapshot is safe to ship to all three clients.
 // Studio registries, installed packs and the upstream checkout stay untouched.
-const { read, save, pull, snapshot } = require('../../packages/shelldex');
+const { read, save, pull, snapshot } = require('../../shared/shelldex');
 async function main(args) {
   const check = args.includes('--check');
   const files = args.filter(arg => arg !== '--check');

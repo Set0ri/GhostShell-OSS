@@ -4,7 +4,7 @@
 // Build the small offline card index without bundling desktop credits on mobile.
 const fs = require('node:fs');
 const path = require('node:path');
-const {read, snapshot, releaseAssets, releaseCount} = require('../../packages/shelldex');
+const {read, snapshot, releaseAssets, releaseCount} = require('../../shared/shelldex');
 const credits = require('../../desktop_electron/shelldex_credits.json');
 const growth = require('../../desktop_electron/renderer/js/shell_growth');
 

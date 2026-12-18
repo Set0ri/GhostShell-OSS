@@ -44,10 +44,10 @@ Seven files form four reusable libraries. Each can load without launching Electr
 
 | Library | Contents | The host still owns |
 | --- | --- | --- |
-| [shell-card](../packages/shell-card/) | `prints.js` maps editions to artwork and diorama layers. `serials.json` reserves card numbers. `catalog.cjs` builds card metadata. `panorama.js` controls clip order and detail priorities. | Rendering the card, gestures and actions. Mobile consumes generated data. |
-| [pack-format](../packages/pack-format/index.js) | Reads manifests, clips, poses, timing, transitions, motion variants and sequences. | Locating and installing actual packs. |
-| [shelldex](../packages/shelldex/index.js) | Checks registries, reads and saves catalog snapshots, pulls releases and verifies download counts. | Downloads, installation, cache and presentation. |
-| [agent](../packages/agent/protocol.cjs) | Seven MCP tools and JSON-RPC argument validation. | Running the agent process and its companion window. |
+| [shell-card](../shared/shelldex/card/) | `prints.js` maps editions to artwork and diorama layers. `serials.json` reserves card numbers. `catalog.cjs` builds card metadata. `panorama.js` controls clip order and detail priorities. | Rendering the card, gestures and actions. Mobile consumes generated data. |
+| [pack-format](../shared/pack-format/index.js) | Reads manifests, clips, poses, timing, transitions, motion variants and sequences. | Locating and installing actual packs. |
+| [shelldex](../shared/shelldex/index.js) | Checks registries, reads and saves catalog snapshots, pulls releases and verifies download counts. | Downloads, installation, cache and presentation. |
+| [agent](../integrations/mcp/protocol.cjs) | Seven MCP tools and JSON-RPC argument validation. | Running the agent process and its companion window. |
 
 ## Remaining migration work
 

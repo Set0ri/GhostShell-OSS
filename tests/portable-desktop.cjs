@@ -18,7 +18,7 @@ for (const name of ['component_surfaces', 'display_panels', 'window_geometry', '
 }
 const helper = process.platform === 'darwin' ? 'window-play' : 'window_play.py';
 fs.accessSync(path.join(root, 'apps/desktop/host', helper));
-for (const script of ['prints', 'panorama']) require(path.join(root, 'packages/shell-card', script));
+for (const script of ['prints', 'panorama']) require(path.join(root, 'shared/shelldex/card', script));
 const plates = path.join(root, 'assets/cards/card-backs');
 const inventory = require(path.join(root, 'assets/PROVENANCE.json')).assets;
 for (const [name, info] of Object.entries(inventory)) {

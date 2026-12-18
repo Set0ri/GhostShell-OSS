@@ -42,8 +42,8 @@ const warnings = [];
 const context = vm.createContext({ window: {}, HudIcons: require('../renderer/js/components/hud_icons'),
   ShellVariants: require('../../shared/desktop/shell_variants'), ShellStarters: [...editions, sample],
   console: { warn: (...args) => warnings.push(args) } });
-for (const script of ['shell_roster', 'shell_growth', '../../../packages/shell-card/panorama', 'data', 'components/shell_light', 'components/egg_art', 'components/shelldex_hatch',
-  'components/shell_print', '../../../packages/shell-card/prints', 'components/shelldex']) {
+for (const script of ['shell_roster', 'shell_growth', '../../../shared/shelldex/card/panorama', 'data', 'components/shell_light', 'components/egg_art', 'components/shelldex_hatch',
+  'components/shell_print', '../../../shared/shelldex/card/prints', 'components/shelldex']) {
   vm.runInContext(read('js/' + script + '.js'), context, { filename: script });
 }
 const roster = vm.runInContext('ShellRoster', context);

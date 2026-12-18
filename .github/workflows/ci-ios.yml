@@ -7,7 +7,7 @@ on:
       - 'tools/catalog/**'
       - 'engine/**'
       - 'assets/characters/**'
-      - 'packages/shell-card/**'
+      - 'shared/shelldex/card/**'
       - 'shared/android/prints/**'
       - 'shared/behavior/**'
       - 'shared/shelldex/**'
