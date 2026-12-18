@@ -2,7 +2,7 @@ import Foundation
 
 /// Community results link to the public gallery. Only local artwork is playable.
 struct ShellDexCatalog: Decodable {
-    static let repository = URL(string: "https://github.com/Set0ri/GhostShell-shell-packs")!
+    static let repository = URL(string: "https://github.com/Set0ri/Shelldex")!
     struct Pack: Decodable {
         let slug, name: String
         let category: String?

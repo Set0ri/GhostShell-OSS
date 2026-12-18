@@ -12,9 +12,9 @@
 
 [Product scope](docs/companion-clients.md) · [How companions move](docs/physical-behavior.md) · [Shared runtime plan](docs/shared-runtime-plan.md) · [Build the iOS preview](ios/README.md)
 
-**[Browse all 81 shells](docs/shells.md) · [Get 68 more shells in ShellDex](https://github.com/Set0ri/GhostShell-shell-packs#readme)**
+**[Browse all 81 shells](docs/shells.md) · [Get 68 more shells in ShellDex](https://github.com/Set0ri/Shelldex#readme)**
 
-<a href="docs/shells.md"><img src="https://raw.githubusercontent.com/Set0ri/GhostShell-shell-packs/e95fd9ca577a4be1be1949afe827f73fda393967/shelldex.png" width="880" alt="Illustrated ShellDex with 13 included shells, 22 HD editions and 46 classic packs"></a>
+<a href="docs/shells.md"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/e95fd9ca577a4be1be1949afe827f73fda393967/shelldex.png" width="880" alt="Illustrated ShellDex with 13 included shells, 22 HD editions and 46 classic packs"></a>
 
 [Built in](docs/shells.md#built-in) · [HD packs](docs/shells.md#hd-packs) · [Classic packs](docs/shells.md#classic-packs)
 
@@ -60,7 +60,7 @@ The 13 built-in shells work offline after setup. Downloads and remote AI feature
    git clone --depth 1 https://github.com/Set0ri/GhostShell-OSS.git
    cd GhostShell-OSS
    ```
-   > **ShellDex** has [68 optional packs](https://github.com/Set0ri/GhostShell-shell-packs). Install individual downloads in the desktop store.
+   > **ShellDex** has [68 optional packs](https://github.com/Set0ri/Shelldex). Install individual downloads in the desktop store.
 2. **Double-click [`Start-GhostShell.bat`](Start-GhostShell.bat)** in Windows Explorer (or run it from PowerShell / Command Prompt):
    ```powershell
    .\Start-GhostShell.bat                # Interactive menu (Desktop 2.0, Desktop 1.0, UI Rig, Android Install, Doctor)
@@ -280,9 +280,9 @@ dataflow.md                       Authoritative dual-stack architecture & datafl
 
 ## Shells and optional downloads
 
-GhostShell includes 13 original shells. The desktop store reads a [catalog](packs/registry.json) of 68 optional downloads. The larger animations live in [Shelldex](https://github.com/Set0ri/GhostShell-shell-packs). Select a pack in the store to install it. Both desktop versions check its size, SHA-256 digest and shell ID before installation. Python 3 is required to unpack it. An existing installation is preserved.
+GhostShell includes 13 original shells. The desktop store reads a [catalog](packs/registry.json) of 68 optional downloads. The larger animations live in [Shelldex](https://github.com/Set0ri/Shelldex). Select a pack in the store to install it. Both desktop versions check its size, SHA-256 digest and shell ID before installation. Python 3 is required to unpack it. An existing installation is preserved.
 
-For an offline install, put the matching ZIP in a sibling folder named `GhostShell-shell-packs/zips/`. Personal imports stay in `packs/local_imported/` and store downloads go to `packs/installed/`. Git ignores both directories. See the [pack guide](packs/README.md) for details.
+For an offline install, put the matching ZIP in a sibling folder named `Shelldex/zips/`. Personal imports stay in `packs/local_imported/` and store downloads go to `packs/installed/`. Git ignores both directories. See the [pack guide](packs/README.md) for details.
 
 The screenshots in the visual tour come from the [original media directory](https://github.com/Set0ri/GhostShell-OSS/tree/2fa6bea8a086a6669d30dafe180585e9f818e46c/docs/media). They are optional documentation assets.
 
