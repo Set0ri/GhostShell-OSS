@@ -15922,8 +15922,8 @@ runTest('Verify GhostShell app icon, zero notification bubble glow, and Solo Mod
 
   const stage1Js = fs.readFileSync(path.join(ossRoot, 'desktop_electron', 'renderer', 'js', 'components', 'stage.js'), 'utf8');
   const stage2Js = fs.readFileSync(path.join(ossRoot, 'apps', 'desktop', 'alternate', 'renderer', 'js', 'components', 'stage.js'), 'utf8');
-  assert.ok(stage1Js.includes('stageDepartedPill') && stage1Js.includes('is-deployed-departed'), '1.0 StageComponent must implement Solo departure');
-  assert.ok(stage2Js.includes('stageDepartedPill') && stage2Js.includes('is-deployed-departed'), 'v2 StageComponent must implement Solo departure');
+  assert.ok(!stage1Js.includes('stageDepartedPill') && stage1Js.includes('is-deployed-departed'), '1.0 Solo departure keeps Recall off the island');
+  assert.ok(!stage2Js.includes('stageDepartedPill') && stage2Js.includes('is-deployed-departed'), 'v2 Solo departure keeps Recall off the island');
 });
 
 runTest('Verify AG Witch (left-native) & Cyber TA (right-native) face into both left and right screen walls', () => {

@@ -28,7 +28,35 @@ const ShellPanorama = (() => {
     return [...new Set([...layout.preview, ...available])].filter(key => key === 'idle' || available.has(key));
   }
 
-  return {layout, highlights, previews};
+  // Keep stable clip IDs in the pack. The hero and card share names and ordering.
+  const packPerformances = new Map([
+    ['kaajal', {
+      signature: 'theme_transform',
+      opening: { key: 'avatar_opening', title: 'Avatar Opening', file: 'kaajal.mp4' },
+      featured: ['theme_transform', 'theme_ultimate', 'earthbending', 'waterbending', 'firebending', 'airbending',
+        'theme_attack', 'theme_combo', 'theme_power', 'theme_move', 'typing', 'typing_3', 'typing_4'],
+      labels: {
+        theme_transform: 'Avatar State', theme_ultimate: 'Four Elements',
+        theme_attack: 'Earth · Stone fist', theme_combo: 'Earth · Stone kick',
+        theme_power: 'Earth · Stone bracers', theme_move: 'Earth · Rock surfing',
+        theme_interact: 'Earth · Pebble', theme_habit: 'Caught!',
+        typing: 'Typing · Jade keys', typing_3: 'Typing · Focus', typing_4: 'Typing · Chords'
+      }
+    }]
+  ]);
+
+  function packPerformance(shell) {
+    return packPerformances.get(shell?.assetDir || shell?.slug || shell?.id?.replace(/_shimeji$/, ''));
+  }
+
+  function featuredPackActions(actions, shell) {
+    const first = packPerformance(shell)?.featured;
+    if (!first) return actions;
+    const available = new Set(actions);
+    return [...new Set(['idle', ...first, ...actions])].filter(key => available.has(key));
+  }
+
+  return {layout, highlights, previews, packPerformance, featuredPackActions};
 })();
 
 if (typeof module !== 'undefined') module.exports = ShellPanorama;

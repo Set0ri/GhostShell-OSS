@@ -281,6 +281,73 @@
 .pack-actions button svg { width: 4.4cqw; height: 4.4cqw; }
 .pack-actions .pack-action-name { min-width: 10cqw; max-width: 48cqw; }
 .pack-action-name[aria-busy] { opacity: .65; }
+.pack-actions:not([hidden]) { z-index: 4; }
+.pack-actions [data-choose-action] {
+  display: flex;
+  width: auto;
+  gap: 1cqw;
+  padding-inline: 2cqw;
+  border-radius: 8cqw;
+  font: inherit;
+}
+.pack-actions [data-choose-action] svg { width: 3.5cqw; opacity: .78; }
+.pack-actions [aria-expanded="true"] svg { transform: rotate(180deg); }
+.pack-action-menu {
+  position: absolute;
+  inset: calc(100% + 1.5cqw) auto auto 50%;
+  translate: -50% 0;
+  width: 76cqw;
+  box-sizing: border-box;
+  padding: 1.5cqw;
+  background: color-mix(in srgb, var(--pack-paper) 90%, #58607d);
+  border: 0;
+  box-shadow: inset 0 0 0 1px #ffffff26, 0 2cqw 8cqw #0006;
+  border-radius: 4.5cqw;
+  text-align: left;
+  font-size: max(12px, 3.2cqw);
+}
+.pack-action-menu input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 1.8cqw 2.5cqw;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: 3cqw;
+  background: #0003;
+}
+.pack-action-menu input::placeholder { color: #fff9; }
+.pack-action-menu [role=listbox] {
+  margin-top: 1cqw;
+  max-height: 38cqw;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff50 transparent;
+}
+.pack-action-menu [role=option], .pack-action-menu [role=status] {
+  padding: 1.7cqw 3cqw;
+  line-height: 4.2cqw;
+  border-radius: 2.4cqw;
+  overflow-wrap: anywhere;
+}
+.pack-action-menu [role=option] { cursor: pointer; }
+.pack-action-menu [aria-haspopup="dialog"]::after {
+  content: 'Film';
+  float: right;
+  color: var(--quiet);
+  font-size: .86em;
+  line-height: 1.6;
+}
+.pack-action-menu [aria-selected=true] { color: var(--pack-ink); font-weight: 650; }
+.pack-action-menu [role=option]:is(.active,:hover) { background: #ffffff18; }
+.pack-action-menu [role=status] { color: var(--quiet); }
+@media (prefers-reduced-motion: no-preference) {
+  .pack-action-menu:not([hidden]) { animation: pack-menu-in 130ms ease-out; }
+  @keyframes pack-menu-in { from { opacity: 0; transform: translateY(-1cqw); } }
+}
+
 /* The footer stays anchored as the panorama opens. Let the print's own
    colors show through the dark glass below the painted horizon. */
 .pack-info { position: absolute; inset: auto 6cqw 4cqw; cursor: default; }
@@ -553,3 +620,34 @@
   .dex-local-card .pack-card-controls nav button, #dexDetails .pack-card-controls nav button { width: 32px; }
   #dexDetails .dex-detail-actions > button, .dex-local-card .pack-install .card-deploy-btn { padding: 0 7px; }
 }
+
+.pack-opening {
+  position: fixed;
+  margin: auto;
+  padding: 0;
+  width: min(1120px, 92vw, 148vh);
+  border: 0;
+  border-radius: 18px;
+  background: #081411;
+  color: white;
+  box-shadow: 0 20px 90px #0006;
+  overflow: hidden;
+}
+.pack-opening::backdrop { background: #050812cd; }
+.pack-opening video { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.pack-opening p { margin: 40px 60px; text-align: center; }
+.pack-opening button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: #06111abf;
+  cursor: pointer;
+}
+.pack-opening button:hover { background: #06111a; }

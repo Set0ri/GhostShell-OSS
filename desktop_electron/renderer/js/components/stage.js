@@ -316,13 +316,14 @@ class StageComponent {
   _stateLabel(state, shell = this.app?.getCurrentShell?.()) {
     if (!shell?.capabilities?.clips) return this.stateLabels[state] || state;
     const label = typeof packActionLabel === 'function' ? packActionLabel : require('../data.js').packActionLabel;
+    if (state === 'special' && shell.special_action_id) return label(shell.special_action_id, shell);
     return label(state, shell);
   }
 
   _getCharacterCustomActions(shell) {
     if (shell && shell.capabilities && shell.capabilities.clips) {
       const names = typeof getPackActionNames === 'function' ? getPackActionNames : require('../data.js').getPackActionNames;
-      return names(shell).filter(id => id !== 'idle' && !this.states.includes(id));
+      return names(shell).filter(id => id !== 'idle' && id !== shell.special_action_id && !this.states.includes(id));
     }
     const coupleActions = [
       'couple_bump', 'couple_flirt', 'couple_scarf', 'couple_ask_ball',
@@ -654,6 +655,7 @@ class StageComponent {
   }
 
   _buildCustomDropdownHtml(curShell) {
+    const film = curShell?.capabilities?.clips && typeof packPerformance === 'function' && packPerformance(curShell)?.opening;
     const charCustomActions = this._getCharacterCustomActions(curShell);
     const forms = curShell?.capabilities?.motion?.forms;
     let picker = '';
@@ -668,6 +670,7 @@ class StageComponent {
     }
     return `
       ${picker}
+      ${film ? `<button type="button" tabindex="-1" class="dropdown-opt-item" data-opening aria-haspopup="dialog">${film.title}</button>` : ''}
       <div class="dropdown-group-header">Standard States</div>
       ${this.states.map(st => `
         <button type="button" tabindex="-1" class="dropdown-opt-item ${st === this.currentState ? 'active' : ''}" data-state="${st}">
@@ -700,6 +703,11 @@ class StageComponent {
     optItems.forEach(item => {
       item.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (item.hasAttribute?.('data-opening')) {
+          this._setPickerOpen(false, true);
+          openPackFilm(packPerformance(this.app.getCurrentShell()).opening);
+          return;
+        }
         const form = item.getAttribute('data-form');
         if (form) {
           const shell = this.app.getCurrentShell();
@@ -1217,7 +1225,6 @@ class StageComponent {
             <div class="stage-actor">
               <img class="mascot-avatar-img${stripCls}" id="stageMascotImg" src="${avatarSrc}" data-fallback-src="${safeFallbackSrc}" alt="${curShell.name}" aria-hidden="${departed ? 'true' : 'false'}" />
             </div>
-            <button type="button" class="shell-deploy stage-departed-pill" id="stageDepartedPill" title="Recall to pedestal">${StageHudIcons.renderDeployLabel(true)}</button>
           </div>`; })()}
           </div>
 
@@ -1582,12 +1589,7 @@ class StageComponent {
       stageMascot.addEventListener('click', () => {
         const curShell = this.app && typeof this.app.getCurrentShell === 'function' ? this.app.getCurrentShell() : null;
         if (!curShell) return;
-        if (this._isSoloPedestalDeparted(curShell)) {
-          if (typeof this.app.toggleShellDeployment === 'function') {
-            this.app.toggleShellDeployment(curShell.id);
-          }
-          return;
-        }
+        if (this._isSoloPedestalDeparted(curShell)) return;
         globalThis.Growth?.earn(curShell, 'tap');
         this.app.wardrobe.inspectCard(curShell);
       });
@@ -1597,17 +1599,6 @@ class StageComponent {
         const curShell = this.app.getCurrentShell();
         if (curShell && this.app && this.app.contextMenu) {
           this.app.contextMenu.show(e.clientX, e.clientY, curShell);
-        }
-      });
-    }
-
-    const btnDepartedRecall = document.getElementById('stageDepartedPill');
-    if (btnDepartedRecall && typeof btnDepartedRecall.addEventListener === 'function') {
-      btnDepartedRecall.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const curShell = this.app && typeof this.app.getCurrentShell === 'function' ? this.app.getCurrentShell() : null;
-        if (curShell && typeof this.app.toggleShellDeployment === 'function') {
-          this.app.toggleShellDeployment(curShell.id);
         }
       });
     }
@@ -1692,6 +1683,7 @@ class StageComponent {
     const curShell = this.app.getCurrentShell();
     const customActions = this._getAllCustomActions();
     const shellCustomActions = this._getCharacterCustomActions(curShell);
+    if (curShell?.special_action_id && state === curShell.special_action_id) state = 'special';
     const isStandard = this.states.includes(state) || customActions.has(state) || shellCustomActions.includes(state);
     const schema = (typeof ShimejiActionSchema !== 'undefined')
       ? ShimejiActionSchema
@@ -1738,7 +1730,8 @@ class StageComponent {
     this.triggerJump();
 
     if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.triggerAction === 'function') {
-      window.ghostShellApi.triggerAction(curShell.id, state);
+      const action = state === 'special' ? curShell.special_action_id || state : state;
+      window.ghostShellApi.triggerAction(curShell.id, action);
     }
 
     const isDeployed = Boolean(
@@ -1779,10 +1772,12 @@ class StageComponent {
         ) &&
         this.getActionHoldDurationMs(state, curShell) >= 7200
       );
-      if (isSustained7200Action || options.actionHoldDelayMs !== undefined) {
+      const signature = state === 'special' && curShell?.special_action_id;
+      const signatureMs = signature && curShell.capabilities?.motion?.durations?.[curShell.capabilities.clips[signature]];
+      if (signatureMs || isSustained7200Action || options.actionHoldDelayMs !== undefined) {
         const holdDelayMs = options.actionHoldDelayMs !== undefined
           ? Math.max(0, Number(options.actionHoldDelayMs) || 0)
-          : this.getActionHoldDurationMs(state, curShell);
+          : signatureMs || this.getActionHoldDurationMs(state, curShell);
         this._stageActionHoldTimer = setTimeout(() => {
           this._stageActionHoldTimer = null;
           if (this.currentState === state) {
@@ -2067,9 +2062,8 @@ class StageComponent {
       const departed = this._isSoloPedestalDeparted(curShell);
       const wasAway = stageMascot.classList.contains('is-deployed-departed');
       stageMascot.classList.toggle('is-deployed-departed', departed);
-      if (!selected && wasAway !== departed) {
-        const arriving = departed ? document.getElementById('stageDepartedPill') : img;
-        if (arriving) this._animate(arriving, [
+      if (!selected && wasAway && !departed && img) {
+        this._animate(img, [
           { translate: '0 -8px', opacity: 0 },
           { translate: '0 0', opacity: 1 }
         ], 220);

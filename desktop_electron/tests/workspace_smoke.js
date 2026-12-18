@@ -429,7 +429,8 @@ async function checkCompact({ check, byId, fits, settle, checkStage }) {
   check(hub.shelldex.selectedShellId === hub.currentShellId, 'collection follows selection');
   hub.switchTab('tab-stage');
   hub.handleOverlayMessage({ type: 'shell-deployed', shellId: hub.currentShellId });
-  check(fits(byId('stageDepartedPill')), 'recall remains accessible');
+  check(!byId('stageDepartedPill') && fits(byId('btnDeployTop')) &&
+    byId('btnDeployTop').querySelector('[data-shell-icon="recall"]'), 'recall is available once in the hero header');
   hub.handleOverlayMessage({ type: 'shell-recalled', shellId: hub.currentShellId });
   hub.setSwarmMode(true);
   check(fits(byId('btnSwarmCheer')), 'swarm controls');
@@ -1178,6 +1179,23 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   view('[data-next-action]').click();
   await settle(playingIdle);
   check(view('.pack-action-name').textContent === 'Idle', 'stepper wraps to animated Idle');
+  const choose = view('[data-choose-action]');
+  choose.click();
+  const query = view('.pack-action-menu input');
+  const press = key => query.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles:true, cancelable:true}));
+  check(choose.ariaExpanded === 'true' && document.activeElement === query, 'action menu opens on the filter');
+  query.value = 'walk';
+  query.dispatchEvent(new Event('input'));
+  check(view('[role=option]:not([hidden])')?.textContent === 'Walk', 'search narrows the actions');
+  press('Enter');
+  await settle(() => view('.pack-stage .is-playing'));
+  check(view('.pack-action-name').textContent === 'Walk' && document.activeElement === choose, 'Enter plays the choice and returns focus');
+  choose.click();
+  press('Escape');
+  check(detail.open && choose.ariaExpanded === 'false' && detail.dataset.side === '1', 'Escape closes only the action menu');
+  view('[data-next-action]').click();
+  await settle(playingIdle);
+
   view('[data-next-action]').click();
   view('#packName').click();
   check(detail.dataset.side === '2' && !view('.pack-back').inert && view('.pack-back').dataset.plate &&

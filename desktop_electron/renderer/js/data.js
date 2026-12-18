@@ -1262,6 +1262,17 @@ function applyShellCatalog(snapshot) {
   return registerModularShellCatalog(snapshot.shells || snapshot.modules);
 }
 
+const {packPerformance, featuredPackActions} = typeof ShellPanorama !== 'undefined'
+  ? ShellPanorama : require('../../../packages/shell-card/panorama.js');
+
+function setPackSignature(shell) {
+  const key = packPerformance(shell)?.signature;
+  if (key && shell.capabilities?.clips?.[key]) {
+    shell.special_action_id = key;
+    shell.special_action_name = packActionLabel(key, shell);
+  }
+}
+
 function registerModularShellCatalog(shells) {
   if (!Array.isArray(shells) || shells.length === 0) return 0;
   const byId = new Map(ALL_COMPANIONS.map(shell => [shell.id, shell]));
@@ -1338,6 +1349,7 @@ function registerModularShellCatalog(shells) {
       existing.sha256 = mod.sha256 || existing.sha256;
       existing.sizeBytes = mod.sizeBytes || existing.sizeBytes;
       existing.avatar = baseAvatar;
+      setPackSignature(existing);
       continue;
     }
     const entry = {
@@ -1365,6 +1377,7 @@ function registerModularShellCatalog(shells) {
       quote: mod.quote || 'Ready beside you.',
       bio: mod.bio || 'Downloadable GhostShell modular companion pack.'
     };
+    setPackSignature(entry);
     ALL_COMPANIONS.push(entry);
     byId.set(id, entry);
     bySlug.set(slug, entry);
@@ -1462,13 +1475,13 @@ function getPackActionNames(shell) {
   // Prefer a matching filename, but keep a named alternate when a pack
   // redirects the default action to another drawing (e.g. fall → fall_front).
   const shown = new Set();
-  return Object.keys(clips).filter(id => {
+  return featuredPackActions(Object.keys(clips).filter(id => {
     const file = clips[id];
     const base = file.replace(/\.gif$/i, '');
     if (shown.has(file) || (id !== base && clips[base] === file)) return false;
     shown.add(file);
     return true;
-  });
+  }), shell);
 }
 
 // Keep the standard engine IDs for compatibility with the action library.
@@ -1504,6 +1517,8 @@ const YOR_PLUGSUIT_LABELS = Object.freeze({
 });
 
 function packActionLabel(id, shell) {
+  const performance = packPerformance(shell);
+  if (performance && Object.hasOwn(performance.labels, id)) return performance.labels[id];
   if (shell?.assetDir === 'yoruichi_sunset_arc_3x') {
     const names = {
       wake_stretch: 'Shorts · Cat stretch',
@@ -1610,6 +1625,10 @@ function packTargetClip(shell, state, physics) {
   };
   if (physics && physics.isDragging) return named('dragged') || clips.idle;
   const key = String(state || '').toLowerCase();
+  if (key === 'special' || key === 'signature') {
+    const signature = named(packPerformance(shell)?.signature);
+    if (signature) return signature;
+  }
   const route = physics?.surfaceRoute;
   if (key === 'climb' && route?.gesture && named(route.gesture)) return named(route.gesture);
   if (key === 'jump' && route?.phase === 'mantle' && route.pullUpSeconds && named('pull_up')) return named('pull_up');
@@ -2305,6 +2324,7 @@ if (typeof module !== 'undefined') {
     getStripFrameCount,
     CLIMB_FACES_RIGHT_ASSET_DIRS,
     getPackActionNames,
+    packPerformance,
     packActionLabel,
     resolvePackClip,
     packArtwork,

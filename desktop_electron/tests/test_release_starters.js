@@ -203,6 +203,19 @@ for (const entry of hd) {
       assert.equal(stage._getAvatarForState(shell, action), '../../packs/installed/' + slug + '/' + action + '.webp');
       assert(manifest.motion.durations[action] > 0);
     }
+  } else if (slug === 'kaajal') {
+    const elements = ['earthbending', 'waterbending', 'firebending', 'airbending'];
+    assert.equal(entry.required, 114);
+    assert.equal(entry.physical, 118);
+    assert.deepEqual(new Set(actions), new Set([...entry.actions, ...elements]));
+    assert.deepEqual(actions.slice(0, 7), ['idle', 'theme_transform', 'theme_ultimate', ...elements]);
+    assert.equal(shell.special_action_id, 'theme_transform');
+    assert.equal(data.packActionLabel(shell.special_action_id, shell), 'Avatar State');
+    assert.equal(stage._getAvatarForState(shell, 'special'), '../../packs/installed/kaajal/theme_transform.webp');
+    for (const action of elements) {
+      assert.equal(manifest.motion.durations[action], 2000);
+      assert.equal(stage._getAvatarForState(shell, action), '../../packs/installed/kaajal/' + action + '.webp');
+    }
   } else assert.deepEqual(new Set(actions), new Set(entry.actions));
   for (const action of entry.actions) {
     assert.equal(stage._getAvatarForState(shell, action), '../../packs/installed/' + slug + '/' + action + '.webp');

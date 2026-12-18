@@ -611,6 +611,12 @@ class OverlayContextMenu {
       if (standard && standard !== action) action.shiftKey = true;
     }
     if (options.includeCharacterSpecials) {
+      const performance = typeof packPerformance === 'function' && packPerformance(shell);
+      for (const key of performance?.featured || []) {
+        if (!shell.capabilities?.clips?.[key] || key === performance.signature || key.startsWith('typing')) continue;
+        baseActions.push({ id: key, category: 'SIGNATURE & EMOTES', icon: _menuTrayIcon('signature', 14),
+          label: packActionLabel(key, shell), sub: 'Play animation' });
+      }
       if (companion?.shell?.capabilities?.clips?.descend) {
         baseActions.push({ id: 'descend', category: 'ACTIVITIES', icon: _menuStrokeIcon('wind', 14),
           label: companion.shell.assetDir === 'ruby_pastoral_hd' ? 'Poppy glide' : 'Descend',

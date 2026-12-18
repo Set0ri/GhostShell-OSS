@@ -512,15 +512,8 @@ img.is-performing { visibility: hidden; }
   border-radius: 24px;
 }
 
-#stageMascot .stage-departed-pill {
-  top: 70%;
-  height: 34px;
-  color: var(--text-primary);
-  background: var(--bg-paper-floating);
-}
-
-#stageMascot.is-deployed-departed .stage-interact,
-#stageMascot:not(.is-deployed-departed) .stage-departed-pill { display: none; }
+#stageMascot.is-deployed-departed { cursor: default; }
+#stageMascot.is-deployed-departed .stage-interact { display: none; }
 
 .swarm-stage-hover-tools, .swarm-stage-badge { opacity: 1; transform: none; pointer-events: auto; }
 

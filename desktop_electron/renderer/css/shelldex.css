@@ -499,14 +499,14 @@
   right: 6.2cqw;
   isolation: isolate;
   pointer-events: none;
-  font: 500 max(11px, 5.2cqw)/1 Charter, "Times New Roman", ui-serif, serif;
+  font: 550 max(11px, 3cqw)/1 ui-monospace, monospace;
   font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: .055em;
-  color: #fffbf2;
+  letter-spacing: .1em;
+  opacity: .84;
+  color: white;
   --corner: #070916;
   text-shadow: 0 1px 4px var(--corner);
 }
-.dex-card-num > span { font-size: .74em; }
 .dex-card-num::before {
   content: '';
   position: absolute;
