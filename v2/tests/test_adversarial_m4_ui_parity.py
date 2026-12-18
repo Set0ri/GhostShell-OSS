@@ -21,7 +21,7 @@ from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = TESTS_DIR.parent
-DESKTOP_DIR = PROJECT_ROOT / "apps" / "desktop"
+DESKTOP_DIR = PROJECT_ROOT.parent / "apps" / "desktop" / "alternate"
 JS_CHALLENGER_SCRIPT = TESTS_DIR / "test_adversarial_m4_challenger.js"
 
 

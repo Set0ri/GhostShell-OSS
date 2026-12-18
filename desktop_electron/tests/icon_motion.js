@@ -8,8 +8,8 @@ async function checkIconMotion({ check }) {
     ...Object.keys(FILLED_TRAY_PATHS).filter(n => !['notifBubbleFill', 'snoozeZzzWave'].includes(n))
       .map(name => renderFilledTrayIcon(name))
   ];
-  for (const file of ['desktop/renderer/js/icons.js', 'shell_ui_rig/public/js/icons.js']) {
-    const lib = await import(new URL('../../v2/apps/' + file, document.baseURI).href);
+  for (const file of ['alternate/renderer/js/icons.js', 'shell_ui_rig/public/js/icons.js']) {
+    const lib = await import(new URL('../../apps/desktop/' + file, document.baseURI).href);
     // Navigation, composer and tray have different control names but share artwork.
     for (const [control, artwork] of Object.entries({
       shells: 'shells', shelldex: 'shelldex', settings: 'settings', chat: 'chat', labs: 'labs',
@@ -71,6 +71,8 @@ async function checkIconMotion({ check }) {
       }
     }
   }
+  const deploy = host.querySelector('[data-shell-icon="emptyShell"]').closest('button');
+  deploy.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
   const tracks = animations(host);
   tracks.forEach(a => a.finish());
   await Promise.allSettled(tracks.map(a => a.finished));
@@ -85,8 +87,9 @@ async function checkIconMotion({ check }) {
   check(!animations(btn).length, 'touch hover does not trigger prematurely');
   btn.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
   check(animations(btn).length > 0, 'touch activation');
-  buttons[1].click();
-  check(animations(buttons[1]).length > 0, 'keyboard or assistive click activation');
+  const chat = host.querySelector('[data-shell-icon="chat"]').closest('button');
+  chat.click();
+  check(animations(chat).length > 0, 'keyboard or assistive click activation');
   const oldButton = buttons[2];
   oldButton.id = 'replacedMotionTarget';
   oldButton.onclick = () => {
@@ -115,6 +118,10 @@ async function checkIconEntrances({ check, settle }) {
   if (reduced) {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     check(!tracks(host).length, 'no automatic motion when reduced');
+    for (const button of document.querySelectorAll('#bottomNavBar button, #stageChooseIsland, #stageChooseVariant')) {
+      button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+      check(!tracks(button).length, 'reduced motion leaves navigation and picker icons still');
+    }
   } else {
     await settle(() => tracks(status).length);
     check(!tracks(panel).length && !tracks(disabled).length, 'skip hidden and disabled glyphs');
@@ -137,7 +144,7 @@ async function checkIconEntrances({ check, settle }) {
 
 async function checkIconBehaviors({ check, settle }) {
   const { syncMediaIcon } = await import(new URL(
-    '../../v2/apps/shell_ui_rig/public/js/media_icon.js', document.baseURI).href);
+    '../../apps/desktop/shell_ui_rig/public/js/media_icon.js', document.baseURI).href);
   const host = document.createElement('div');
   host.id = 'motionInteraction';
   host.style.cssText = 'position:fixed;top:20px;left:20px;z-index:999999';
@@ -149,6 +156,47 @@ async function checkIconBehaviors({ check, settle }) {
   const tracks = el => el.getAnimations({ subtree: true }).filter(a => a.effect.target instanceof SVGElement);
   const original = svg.innerHTML;
   await settle(() => tracks(media[0]).length);
+  const island = document.querySelector('#stageChooseIsland svg');
+  const variant = document.querySelector('#stageChooseVariant svg');
+  const hoverIcons = [...document.querySelectorAll('#bottomNavBar button svg[data-shell-icon]'), island, variant];
+  const resting = hoverIcons.map(icon => icon.innerHTML);
+  const pointAt = (icon, type, pointerType = 'mouse') =>
+    icon.closest('button').dispatchEvent(new PointerEvent(type, { pointerType }));
+  const pilot = document.querySelector('#bottomNavBar .shell-pilot');
+  check(getComputedStyle(pilot).opacity === '0', 'Deploy starts empty');
+  const face = variant.lastElementChild.firstElementChild;
+  const front = getComputedStyle(face).d;
+  for (const icon of hoverIcons) {
+    const name = icon.dataset.shellIcon;
+    pointAt(icon, 'pointerenter', 'touch');
+    check(!tracks(icon).length, name + ' stays still on reveal and touch');
+    pointAt(icon, 'pointerenter');
+    check(tracks(icon).length, name + ' responds to button hover');
+    tracks(icon).forEach(track => track.finish());
+  }
+  await new Promise(requestAnimationFrame);
+  check(getComputedStyle(pilot).opacity === '1', 'the ghost stays in the shell while hovered');
+  check(getComputedStyle(face).d !== front, 'the variation card reveals its reverse side');
+  check(island.querySelector('ellipse') && getComputedStyle(island.firstElementChild).transform !== 'none',
+    'the island lifts off its shadow and the sun rises');
+  for (const icon of hoverIcons) {
+    const name = icon.dataset.shellIcon;
+    const held = tracks(icon);
+    check(held.length && held.every(a => a.playState === 'finished'), name + ' holds its pose');
+    pointAt(icon, 'pointerleave');
+    check(held.every(a => a.playbackRate < 0), name + ' reverses on leave');
+    held.forEach(a => { a.currentTime = a.effect.getTiming().duration / 2; });
+    const height = pilot.getBoundingClientRect().top;
+    pointAt(icon, 'pointerenter');
+    check(tracks(icon).length === held.length && held.every(a => tracks(icon).includes(a) && a.playbackRate > 0),
+      name + ' reverses in place without stacking animations');
+    if (icon.contains(pilot)) check(Math.abs(pilot.getBoundingClientRect().top - height) < .1, 'the pilot does not jump');
+    pointAt(icon, 'pointerleave');
+  }
+  await settle(() => hoverIcons.every(icon => !tracks(icon).length));
+  check(hoverIcons.every((icon, i) => icon.innerHTML === resting[i]), 'leaving removes temporary hover artwork');
+  check(getComputedStyle(face).d === front, 'the variation card returns to the ghost');
+  check(getComputedStyle(pilot).opacity === '0', 'leaving restores the empty shell');
   check(!tracks(eye).length && svg.innerHTML === original, 'revealing the tray leaves Vision still');
   eye.focus();
   if (!document.hasFocus()) eye.dispatchEvent(new FocusEvent('focusin'));

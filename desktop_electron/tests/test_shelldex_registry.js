@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const {createHash} = require('node:crypto');
 const {execFileSync} = require('node:child_process');
-const {ShellDex, validate, read, source, snapshot, mergeCatalog, install} = require('../shelldex_registry');
+const {ShellDex, validate, read, source, snapshot, mergeCatalog, install, cardMetadata, previewAction} = require('../shelldex_registry');
 const catalog = read(snapshot);
 const entry = catalog.shells[0];
 function temp(t) {
@@ -19,16 +19,15 @@ function registry(...shells) {
   return {...catalog, shells, count:shells.length};
 }
 
-test('both GitHub names resolve to the same canonical, verified archive URLs', () => {
+test('Shelldex accepts the former registry name and returns canonical GitHub URLs', () => {
   assert.equal(source, 'https://raw.githubusercontent.com/Set0ri/Shelldex/main/registry.json');
-  assert.equal(catalog.repository, 'https://github.com/Set0ri/Shelldex');
-  const prior = JSON.parse(JSON.stringify(catalog).replaceAll('Set0ri/Shelldex', 'Set0ri/GhostShell-shell-packs'));
+  const prior = JSON.parse(JSON.stringify(catalog).replaceAll('Set0ri/Shelldex/', 'Set0ri/GhostShell-shell-packs/'));
+  prior.repository = 'https://github.com/Set0ri/GhostShell-shell-packs';
   assert.deepEqual(validate(prior), catalog);
-  assert.throws(() => validate({...prior, repository:prior.repository + '-copy'}));
+  assert.throws(() => validate({...prior, repository: prior.repository + '-copy'}));
   for (const row of [prior.shells.find(x => x.downloadUrl.includes('/zips/')),
                      prior.shells.find(x => x.downloadUrl.includes('/releases/'))]) {
-    const downloadUrl = row.downloadUrl.replace('Set0ri/', 'another-owner/');
-    assert.throws(() => validate(registry({...row, downloadUrl})), /location/);
+    assert.throws(() => validate(registry({...row, downloadUrl:row.downloadUrl.replace('Set0ri/', 'another-owner/')})));
   }
 });
 
@@ -44,11 +43,116 @@ test('the public snapshot has no private rows, executable metadata or default li
   assert(!catalog.shells.some(s => fs.existsSync(path.join(assets, s.slug))));
 });
 
+test('one catalog covers included artwork, downloads and locally installed private shells', async t => {
+  const store = new ShellDex(temp(t));
+  const builtin = catalog.included.find(row => row.slug === 'aria');
+  assert.equal(builtin.id, 'toko_shimeji');
+  const extra = {slug:'my_private_shell', id:'my_private_shell_shimeji', localOnly:true};
+  const local = {shells:[extra, {...entry, localOnly:true, name:'Another name'}]};
+  const installed = new Set([entry.slug, extra.slug]);
+  const folders = new Set(catalog.included.map(row => row.slug));
+  const all = store.community(local, installed, folders);
+  assert.equal(all.length, catalog.count + folders.size + 1);
+  assert.equal(all.find(row => row.slug === entry.slug).name, entry.name);
+  assert.equal(all.find(row => row.id === builtin.id).downloadUrl, undefined);
+  assert(!store.community(local, new Set(), folders).some(row => row.slug === extra.slug));
+  const {included, ...legacy} = registry(entry);
+  await store.refresh(async () => Response.json(legacy));
+  assert.equal(store.community(local, installed, folders).length, folders.size + 2);
+  assert(!fs.readFileSync(store.cache, 'utf8').includes(extra.slug));
+  for (const invalid of [{...builtin, id:entry.id}, {...builtin, slug:entry.slug},
+    {...builtin, downloadUrl:entry.downloadUrl}, {...builtin, localOnly:true}, {...builtin, name:'<img>'}]) {
+    assert.throws(() => validate({...legacy, included:[invalid]}));
+  }
+});
+
+test('a different archive or slug never inherits action samples or generation credits', () => {
+  const index = require('../shelldex_credits.json');
+  const original = catalog.shells.find(row => index[row.sha256]?.generation?.animation_pipeline);
+  const meta = cardMetadata(original);
+  assert(meta.actions.includes('idle'));
+  assert(meta.rangeActions.length && meta.rangeActions.every(k => meta.actions.includes(k)));
+  assert(meta.generation.animation_pipeline);
+  for (const change of [{sha256:'f'.repeat(64)}, {slug:'different'}]) {
+    const updated = cardMetadata({...original, ...change, actions:undefined, generation:undefined});
+    assert.deepEqual(updated.rangeActions, []);
+    assert.deepEqual(updated.generation, {});
+    assert.deepEqual(updated.actions, []);
+  }
+  const extra = {previewRef:'b'.repeat(40), previewActions:['walk','wave'], tags:['watercolor'],
+    generation:{image_model:'Example 2', image_tool:'Studio', unsafe:'discard'}};
+  const published = cardMetadata(validate(registry({...entry,...extra})).shells[0]);
+  assert.equal(published.generation.image_model, 'Example 2');
+  assert.equal(published.generation.unsafe, undefined);
+  assert.deepEqual(published.previewActions, ['walk','wave']);
+  assert.deepEqual(published.tags, ['watercolor']);
+});
+
+test('Panorama only shows evolution forms for the matching edition', () => {
+  const growth = require('../renderer/js/shell_growth');
+  const evolving = catalog.shells.filter(row => cardMetadata(row).formCount);
+  assert.deepEqual(new Set(evolving.map(row => row.id)), new Set(growth.names.keys()));
+  for (const row of evolving) {
+    assert.equal(cardMetadata(row).formCount, growth.stages.length);
+    assert.equal(cardMetadata({...row, sha256:'0'.repeat(64)}).formCount, undefined);
+  }
+});
+
+test('Panorama counts matching release downloads, distinguishes zero, and retains offline data', async t => {
+  const store = new ShellDex(temp(t));
+  const row = catalog.shells.find(p => cardMetadata(p).downloads != null);
+  assert.ok(row);
+  const asset = {name:row.slug + '.zip', browser_download_url:row.downloadUrl,
+    size:row.sizeBytes, digest:'sha256:' + row.sha256, download_count:0};
+  const count = () => cardMetadata(row, store.downloads).downloads;
+  const bundled = count();
+  let requests = 0;
+  const fixture = async url => {
+    assert.equal(new URL(url).hostname, 'api.github.com');
+    requests++;
+    return Response.json([{assets:[asset]}]);
+  };
+  await Promise.all([store.refreshDownloads(fixture), store.refreshDownloads(fixture)]);
+  assert.equal(requests, 1);
+  assert.equal(count(), 0);
+  for (const change of [{sha256:'0'.repeat(64)}, {slug:'other'}, {downloadUrl:row.downloadUrl + '.old'}]) {
+    assert.equal(cardMetadata({...row,...change},store.downloads).downloads, undefined);
+  }
+  for (const change of [{size:1}, {digest:null}, {download_count:-1}, {download_count:'77'}]) {
+    store.downloads.assets.set(row.downloadUrl, {...asset,...change});
+    assert.equal(count(), bundled);
+  }
+  assert.equal(cardMetadata({slug:'local',download_count:12345}).downloads, undefined);
+});
+
+test('previews reject unexpected URLs, ranges, responses and bytes before decoding', async () => {
+  const [key] = cardMetadata(entry).rangeActions;
+  const noFetch = () => assert.fail('Unexpected request');
+  await assert.rejects(previewAction(entry, '../walk', noFetch), /Unknown preview/);
+  await assert.rejects(previewAction({...entry, downloadUrl:'https:\/\/example.com'}, key, noFetch), /location/);
+  let cancelled = false;
+  await assert.rejects(previewAction(entry, key, async () => ({
+    status:200, body:{cancel() { cancelled = true; }}
+  })), /Partial previews/);
+  assert(cancelled);
+  await assert.rejects(previewAction(entry, key, async (url, options) => {
+    assert.equal(url,entry.downloadUrl);
+    const range = options.headers.Range.slice(6);
+    const [start,end] = range.split('-').map(Number);
+    assert(end - start < 1536 * 1024);
+    return new Response(Buffer.alloc(end - start + 1), {status:206, headers:{
+      'content-range':'bytes ' + range + '/' + entry.sizeBytes
+    }});
+  }), /checksum/);
+});
+
 test('reject unknown origins, corrupt rows, collisions and markup', () => {
   const previewRef = 'a'.repeat(40);
   assert.equal(validate(registry({...entry, previewRef})).shells[0].previewRef, previewRef);
   for (const change of [{localOnly:true}, {downloadUrl:'https://example.com/pack.zip'},
     {previewRef:'https://example.com/preview.png'}, {previewRef:'../x'},
+    {previewRef, previewActions:['../jump']}, {previewActions:['walk']}, {actions:['walk.gif']},
+    {tags:['<img>']}, {generation:{image_model:'<script>'}},
     {downloadUrl:entry.downloadUrl+'?override'}, {slug:'../x'}, {name:'<img>'}, {id:'ghostshell_shimeji'},
     {sha256:'fff'}, {sizeBytes:-1}, {palette:{bg:'url(test)'}}]) {
     assert.throws(() => validate(registry({...entry,...change})));
@@ -117,15 +221,4 @@ test('signed app playback resolves an installed pack from the user profile', () 
   const shell = data.ALL_COMPANIONS.find(s => s.assetDir === slug);
   assert.equal(data.getShellAssetBasePath(shell), base);
   assert.equal(data.isCompanionAssetAvailable(shell), true);
-});
-
-test('upgrading a portable library keeps downloaded and authored paths separate', () => {
-  const data = require('../renderer/js/data');
-  const packBase = require('node:url').pathToFileURL(path.resolve(os.tmpdir(), 'Old profile', 'packs')).href;
-  const slug = 'upgrade_fixture';
-  const module = {slug, id:slug + '_shimeji', name:'Upgrade fixture', installed:true, packBase};
-  data.registerModularShellCatalog([{...module, packSource:'local_imported'}]);
-  assert.equal(data.getShellAssetBasePath(slug), packBase + '/local_imported/' + slug);
-  data.registerModularShellCatalog([{...module, packSource:'installed'}]);
-  assert.equal(data.getShellAssetBasePath(slug), packBase + '/installed/' + slug);
 });

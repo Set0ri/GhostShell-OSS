@@ -1,0 +1,174 @@
+name: GhostShell
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SHELL_HOME_GROUP: group.com.ghostshell.oss.companion
+    MARKETING_VERSION: 1.1.0
+    CURRENT_PROJECT_VERSION: 2
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  GhostShell:
+    type: application
+    platform: iOS
+    sources:
+      - GhostShell
+      - Styles
+      - Wallpaper
+      - Shared
+      - path: Transparent/ghostshell-alpha.mov
+        buildPhase: resources
+      - path: ../../desktop_electron/renderer/js/components/egg_art.js
+        buildPhase: resources
+      - path: ../../desktop_electron/renderer/js/components/shell_light.js
+        buildPhase: resources
+      - path: ../../desktop_electron/renderer/js/components/shelldex_hatch.js
+        buildPhase: resources
+      - path: ../../shared/shelldex
+        type: folder
+        buildPhase: resources
+      - path: ../../shared/behavior
+        type: folder
+        buildPhase: resources
+      - path: ../../assets/characters
+        type: folder
+        buildPhase: resources
+      - path: ../../desktop_electron/renderer/assets/labs
+        type: folder
+        buildPhase: resources
+      - path: ../../desktop_electron/renderer/assets/shelldex/still-worlds
+        type: folder
+        buildPhase: resources
+      - path: ../../assets/cards/card-backs
+        type: folder
+        buildPhase: resources
+      - path: ../../shared/android/prints
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: GhostShellRuntime.h
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(DERIVED_FILE_DIR)"
+        OTHER_LDFLAGS: "$(inherited) -lghostnshell_ffi -framework Security -liconv"
+        PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.companion
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        GENERATE_INFOPLIST_FILE: YES
+    entitlements:
+      path: GhostShell.entitlements
+      properties:
+        com.apple.security.application-groups: ["$(SHELL_HOME_GROUP)"]
+    info:
+      path: GhostShell-Info.plist
+      properties:
+        ShellHomeGroup: "$(SHELL_HOME_GROUP)"
+        UILaunchScreen: {}
+        NSSupportsLiveActivities: true
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ghostshell.oss.companion
+            CFBundleURLSchemes: [ghostshell]
+    preBuildScripts:
+      - name: Build shared Rust runtime
+        script: bash "$SRCROOT/build-runtime.sh"
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/libghostnshell_ffi.a"
+    postBuildScripts:
+      - name: Prepare Picture in Picture scenes
+        script: |
+          set -eu
+          export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+          xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macosx13.0" \
+            "$SRCROOT/Tools/PrepareScenes.swift" -o "$DERIVED_FILE_DIR/prepare-scenes"
+          "$DERIVED_FILE_DIR/prepare-scenes" "$SRCROOT/../.." "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Scenes"
+    dependencies:
+      - target: ShellWidgets
+        embed: true
+  ShellWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources: [Widget, Shared, GhostShell/ShellIcons.xcassets]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.companion.widgets
+        SKIP_INSTALL: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    entitlements:
+      path: Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: ["$(SHELL_HOME_GROUP)"]
+    info:
+      path: Widgets-Info.plist
+      properties:
+        ShellHomeGroup: "$(SHELL_HOME_GROUP)"
+        CFBundleDisplayName: GhostShell
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    postBuildScripts:
+      - name: Prepare widget portraits
+        script: |
+          set -eu
+          out="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/portraits"
+          mkdir -p "$out/resting" "$out/walk" "$out/jump" "$out/sit" "$out/cheer" "$out/wave" "$out/sleep"
+          # WidgetKit only needs the unlocked portrait, never the animated pack.
+          for form in "$SRCROOT"/../../shared/shelldex/growth/*/*/idle.gif; do
+            age=$(basename "$(dirname "$form")")
+            name=$(basename "$(dirname "$(dirname "$form")")")
+            sips -s format png -Z 180 "$form" --out "$out/$name-$age.png" >/dev/null
+            sips -s format png -Z 144 "$(dirname "$form")/sleep.webp" --out "$out/resting/$name-$age.png" >/dev/null
+          done
+          for image in "$SRCROOT"/../../assets/characters/*/idle.png; do
+            name=$(basename "$(dirname "$image")")
+            motion="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/characters/$name"
+            mkdir -p "$motion"
+            for action in walk jump cheer; do
+              clip="$(dirname "$image")/$action.gif"
+              if [ -s "$clip" ]; then cp "$clip" "$motion/"; fi
+            done
+            sips -Z 256 "$image" --out "$out/$name.png" >/dev/null
+            for pose in walk jump sit cheer wave sleep; do
+              source="$(dirname "$image")/$pose.png"
+              if [ "$pose" = sleep ] && [ ! -f "$source" ]; then source="$(dirname "$image")/sit.png"; fi
+              if [ -f "$source" ]; then sips -Z 256 "$source" --out "$out/$pose/$name.png" >/dev/null; fi
+            done
+            sleepImage="$(dirname "$image")/sleep.png"
+            if [ ! -f "$sleepImage" ]; then sleepImage="$(dirname "$image")/sit.png"; fi
+            if [ -f "$sleepImage" ]; then
+              sips -Z 144 "$sleepImage" --out "$out/resting/$name.png" >/dev/null
+            fi
+          done
+  RuntimeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tools/TestPhysicalBehavior.swift]
+    dependencies:
+      - target: GhostShell
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: GhostShellRuntime.h
+        PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.runtime-tests
+        GENERATE_INFOPLIST_FILE: YES
+  Tour:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Recording/Tour.swift]
+    dependencies:
+      - target: GhostShell
+    settings:
+      base:
+        TEST_TARGET_NAME: GhostShell
+        PRODUCT_BUNDLE_IDENTIFIER: com.ghostshell.oss.tour
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  GhostShell:
+    build:
+      targets:
+        GhostShell: all
+    test:
+      targets: [RuntimeTests, Tour]

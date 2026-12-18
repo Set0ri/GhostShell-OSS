@@ -31,9 +31,9 @@ if str(PIPELINES_DIR) not in sys.path:
 PLUGIN_DIR = GHOST_V2_ROOT / "plugins" / "ghostnshell-agy-bridge"
 BRIDGE_JS = PLUGIN_DIR / "bridge.js"
 MCP_SERVER_JS = PLUGIN_DIR / "mcp_server.js"
-DESKTOP_DIR = GHOST_V2_ROOT / "apps" / "desktop"
-ANDROID_MAIN_DIR = GHOST_V2_ROOT / "apps" / "android" / "app" / "src" / "main"
-ANDROID_DEBUG_APK = GHOST_V2_ROOT / "apps" / "android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+DESKTOP_DIR = GHOST_V2_ROOT.parent / "apps" / "desktop" / "alternate"
+ANDROID_MAIN_DIR = GHOST_V2_ROOT.parent / "apps" / "android" / "runtime" / "app" / "src" / "main"
+ANDROID_DEBUG_APK = GHOST_V2_ROOT.parent / "apps" / "android" / "runtime" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
 NODE_BIN = shutil.which("node") or "node"
 
 from ghostnshell_pipeline import FrameBuffer, encode_gif89a, encode_png_rgba  # noqa: E402
@@ -42,10 +42,10 @@ from ghostnshell_pipeline import FrameBuffer, encode_gif89a, encode_png_rgba  # 
 def find_host_bridge() -> Path:
     exe = "host_bridge.exe" if sys.platform.startswith("win") else "host_bridge"
     for sub in ("release", "debug"):
-        cand = GHOST_V2_ROOT / "target" / sub / exe
+        cand = GHOST_V2_ROOT.parent / "engine" / "target" / sub / exe
         if cand.is_file():
             return cand
-    raise FileNotFoundError(f"Compiled host_bridge binary not found under {GHOST_V2_ROOT / 'target'}")
+    raise FileNotFoundError(f"Compiled host_bridge binary not found under {GHOST_V2_ROOT.parent / 'engine' / 'target'}")
 
 
 find_host_bridge_binary = find_host_bridge

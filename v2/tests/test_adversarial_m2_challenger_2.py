@@ -26,7 +26,7 @@ from typing import Any, Dict, Optional, Tuple
 
 V2_ROOT = Path(__file__).resolve().parent.parent
 OSS_REPO_ROOT = V2_ROOT.parent
-RIG_DIR = V2_ROOT / "apps" / "shell_ui_rig"
+RIG_DIR = V2_ROOT.parent / "apps" / "desktop" / "shell_ui_rig"
 PUBLIC_DIR = RIG_DIR / "public"
 
 
@@ -47,8 +47,8 @@ class TestHostBridgeStudioRpcStress(unittest.TestCase):
     def setUpClass(cls) -> None:
         exe_name = "host_bridge.exe" if sys.platform == "win32" else "host_bridge"
         cand_paths = [
-            V2_ROOT / "target" / "release" / exe_name,
-            V2_ROOT / "target" / "debug" / exe_name,
+            V2_ROOT.parent / "engine" / "target" / "release" / exe_name,
+            V2_ROOT.parent / "engine" / "target" / "debug" / exe_name,
         ]
         bin_path = next((p for p in cand_paths if p.exists()), None)
         if not bin_path:

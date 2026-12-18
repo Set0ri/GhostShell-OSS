@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {readCatalog, install} = require('../../shared/shelldex.cjs');
-const {listShellModules} = require('../../v2/apps/desktop/platform_hal');
+const {listShellModules} = require('../../apps/desktop/alternate/platform_hal');
 const catalog = require('../../packs/registry.json');
 const registered = new Set(listShellModules().modules.map(entry => entry.slug));
 assert.deepEqual(registered, new Set(catalog.shells.map(entry => entry.slug)));

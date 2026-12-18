@@ -1,0 +1,107 @@
+{
+  "levels": [
+    0,
+    8,
+    22,
+    44,
+    76,
+    120,
+    180,
+    260,
+    360,
+    490,
+    650,
+    840,
+    1060,
+    1320,
+    1620,
+    1960,
+    2350,
+    2790,
+    3290,
+    3850
+  ],
+  "stages": [
+    {
+      "form": "baby",
+      "level": 1,
+      "name": "Baby",
+      "rarity": "Uncommon"
+    },
+    {
+      "form": "adolescent",
+      "level": 4,
+      "name": "Adolescent",
+      "rarity": "Rare"
+    },
+    {
+      "form": "adult",
+      "level": 9,
+      "name": "Adult",
+      "rarity": "Epic"
+    },
+    {
+      "form": "ancient",
+      "level": 14,
+      "name": "Ancient",
+      "rarity": "Legendary"
+    },
+    {
+      "form": "legendary",
+      "level": 20,
+      "name": "Legendary",
+      "rarity": "Mythic"
+    }
+  ],
+  "rewards": {
+    "tap": {
+      "xp": 5,
+      "seconds": 35
+    },
+    "typing": {
+      "xp": 3,
+      "seconds": 55
+    },
+    "chat": {
+      "xp": 7,
+      "seconds": 60
+    },
+    "find": {
+      "xp": 6,
+      "seconds": 65
+    },
+    "play": {
+      "xp": 4,
+      "seconds": 45
+    }
+  },
+  "actions": [
+    "idle",
+    "wave",
+    "walk",
+    "jump",
+    "cheer",
+    "sleep",
+    "run",
+    "fall",
+    "dragged"
+  ],
+  "shells": {
+    "nightlight_pastoral_hd": {
+      "name": "Oden",
+      "egg": "nightbud",
+      "scene": "grove",
+      "art": "ghostshell",
+      "greeting": "I heard you through the shell.",
+      "beat": 3.9
+    },
+    "milk_pastoral_hd": {
+      "name": "Milk",
+      "egg": "snowdrop",
+      "scene": "blossom",
+      "art": "orbi_pink",
+      "greeting": "Did I sleep through breakfast?",
+      "beat": 4.16
+    }
+  }
+}

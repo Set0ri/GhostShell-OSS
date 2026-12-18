@@ -1,4 +1,4 @@
-/* global AtelierProduction, ShellLoomStudio, StudioLibrary, studioProjects, studioCanvas, studioImages */
+/* global atelierDialog, AtelierGeneration, AtelierProduction, ShellLoomStudio, ShellLookBook, StudioLibrary, studioProjects, studioCanvas, studioImages */
 (function(){
   'use strict';
   const $=sel=>document.querySelector(sel);
@@ -7,6 +7,7 @@
   const images=studioImages();
   const prefix='ghostshell.studio.1.';
   const icons={
+    draw:'M4 20l1-5L17 3q1-1 2 0l2 2q1 1 0 2L9 19zM15 5l4 4M4 3v5m-2.5-2.5h5M16 17h6m-3-3v6',
     review:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M7.5 12l3 3 6-6',
     binder:'M3 6l9-4 9 4v12l-9 4-9-4z M3 6l9 4 9-4 M12 10v12 M7.5 4l9 4',
     book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
@@ -82,7 +83,7 @@
   }
   document.addEventListener('error',ev=>{
     const el=ev.target;
-    if(el.tagName!=='IMG')return;
+    if(el.tagName!=='IMG'||el.closest('.lb'))return;
     const id=el.dataset.art;
     if(id&&refs.has(id)&&!el.dataset.retried){
       el.dataset.retried='1';el.src=src(id);return;
@@ -166,10 +167,10 @@
       card('book',`<button class="visual picks" data-do="book">${favorites.map(id=>image(id,true)).join('')}</button>
         <div class="caption"><b>${e(s?.group||'Choose a style')}</b><small>${e(s?.id||loom.chapters.length+' styles')}</small></div>
         ${zoomInfo(s?.label||loom.chapters.length+' styles')}`, ''),
-      card('sheet',`<button class="visual hero" data-do="${plate?'view':'sheet'}" data-id="${e(p.sheet)}" title="${plate?'Inspect artwork':'Start a two-view study'}">${image(p.sheet)}</button>
-        <div class="caption"><div><small>${e(plate?.kind||'Two-view study')}</small><b>${e(plate?.label||plate?.name||'Start with front and back')}</b></div>
+      card('sheet',`<button class="visual hero" data-do="${plate?'view':'sheet'}" data-id="${e(p.sheet)}" title="${plate?'Inspect artwork':'Start a design study'}">${image(p.sheet)}</button>
+        <div class="caption"><div><small>${e(plate?.kind||(p.stage==='wardrobe'?'Wardrobe':'Two-view study'))}</small><b>${e(plate?.label||plate?.name||(p.stage==='wardrobe'?'Explore 10 looks':'Start with front and back'))}</b></div>
         <button class="chip" data-do="sheet">${installed?'Installed':'Draft'}${icon('down')}</button></div>
-        ${zoomInfo(p.versions.length+' local iterations · '+(p.stage==='structure'?'Two-view study':p.stage==='style'?'Style review':'Motion planning'))}`,plate?.id&&refs.has(p.sheet)?p.sheet:''),
+        ${zoomInfo(p.versions.length+' local iterations · '+stages[p.stage])}`,plate?.id&&refs.has(p.sheet)?p.sheet:''),
       card('loom',(a?`<div class="motion"><button id="live" data-do="${a.clips[p.clip]?'play':'loom'}" aria-label="Preview clip"></button></div>
         <div class="caption playback">${btn('play','play','Play','id="player"')}<button data-do="loom">${e(readable(p.clip))}</button>
         ${btn('prev','back','Previous clip')}${btn('next','next','Next clip')}</div>
@@ -208,34 +209,26 @@
     const items=[...custom,...model.list.map(id=>refs.get(id))].filter(r=>matches(r,q));
     const sections=[['My drafts',items.filter(r=>!refs.has(r.id))],['Installed',items.filter(r=>r.pack)],
       ['In review',items.filter(r=>pending.has(r.id)&&!r.pack)]];
+    if(q.trim()){
+      const drawings=groups.filter(r=>r.kind==='Turnaround'&&!r.pack&&!pending.has(r.id)&&matches(r,q));
+      sections.push(['Look Book turnarounds',drawings]);
+    }
     $('#results').innerHTML=sections.filter(([,list])=>list.length).map(([title,list])=>
       `<h3>${title} · ${list.length}</h3>${list.map(r=>`<button class="row" data-do="select" data-id="${e(r.id)}">
-        ${r.pack||pending.has(r.id)?image(r.id,true,true):icon('sheet')}
+        ${refs.has(r.id)?image(r.id,true,true):icon('sheet')}
         <span><b>${e(r.name)}</b><small>${e(r.label?edition(r):'Draft')}</small></span>${icon(p.id===r.id?'tick':'next')}</button>`).join('')}`).join('')||'<p>No matching shell.</p>';
   }
   function matches(r,q){
     const text=[r.id,r.name,r.group,r.label,r.tags,r.kind,r.pack].join(' ').toLowerCase().replace(/[-_]/g,' ');
     return q.toLowerCase().trim().split(/\s+/).every(word=>text.includes(word.replace(/[-_]/g,' ')));
   }
-  function book(){
-    return `${input('book','Search by style, name or code')}
-      <div class="fields"><select id="group" aria-label="Rendering style">${opt('','All styles','')}
-      ${loom.chapters.map(c=>opt(c.name,c.name)).join('')}</select>
-      <select id="kind" aria-label="Reference type"><option value="">All examples</option><option>Installed</option>
-      ${[...new Set(groups.map(r=>r.kind))].map(k=>opt(k,k+'s')).join('')}</select></div>
-      <div id="chosen"></div><div id="results"></div>`;
-  }
-  function bookList(q) {
-    const type=$('#kind').value, group=$('#group').value;
-    const results=groups.filter(r=>matches(r,q)&&(!group||r.group===group)&&(!type||(type==='Installed'?r.pack:r.kind===type)));
-    const selected=refs.get(p.style);
-    $('#chosen').innerHTML=selected?`<section class="note"><b>${e(selected.id+' · '+selected.label)}</b>
-      <p>${e(selected.cue)}</p><button data-do="sheet">Plan four views ${icon('forward')}</button></section>`:'';
-    $('#results').innerHTML=`<h3>${results.length} references</h3><div class="tiles">${results.map(r=>
-      `<div class="tile ${p.style===r.id?'chosen':''}">
-      <button data-do="view" data-id="${r.id}" title="View ${e(r.name)}">${image(r.id,false,true)}</button>
-      <b>${e(r.name)}</b><small>${r.id} · ${e(r.label)}</small><small>${e(r.group)} · ${e(r.kind)}</small>
-      <button data-do="choose" data-id="${r.id}">${p.style===r.id?icon('tick')+'Selected':'Use style'}</button></div>`).join('')}</div>`;
+  const bookState={};
+  function showBook(body){
+    ShellLookBook.mount(body,{
+      selected:p.style,subject:p.name,state:bookState,
+      onPick(id){p.style=id;p.stage='style';save();draw();},
+      onNext:()=>open('sheet'),onClose:()=>open('')
+    });
   }
   function artworkRow(v,op){
     return `<div class="row ${p.sheet===v.id?'chosen':''}">
@@ -254,27 +247,46 @@
       ${editions.map(r=>artworkRow(r,'select')).join('')}
       <h3>New outfit</h3><form id="outfit"><input name="name" required maxlength="48" placeholder="Outfit name" aria-label="Outfit name">
       <button class="solid">${icon('plus')}Create</button></form>
-      <p>Start a separate two-view study with the same style.</p>`;
+      <p>Explore ten looks in a separate draft. Keep the current style for the final turnaround.</p>`;
   }
+  const stages={wardrobe:'Wardrobe · 10 looks',structure:'Two-view study',style:'Styled four-view turnaround',motion:'New animation'};
   function stageOptions(){
     return `<label>Drawing stage<select id="stageSelect">
-      ${['Two-view study','Styled four-view turnaround','New animation'].map((t,i)=>opt(['structure','style','motion'][i],(i+1)+' · '+t,p.stage)).join('')}
+      ${Object.entries(stages).map(([key,t],i)=>opt(key,(i+1)+' · '+t,p.stage)).join('')}
       </select></label>`;
   }
-  const direction=()=>`<label>Direction<textarea id="notes" rows="3" maxlength="1200" placeholder="Describe the outfit or motion…">${e(p.notes)}</textarea></label>`;
+  function wardrobePicks(r){
+    if(r?.kind!=='Wardrobe study')return '';
+    return `<h3>Choose a concept</h3><p>Read 01–05 across the top and 06–10 below. Mix numbers or choose one for all three.</p>
+      <div class="fields">${model.parts.map(k=>`<label>${readable(k)}<select data-pick="${k}">
+        <option value="">–</option>${Array.from({length:10},(_,i)=>opt(i+1,String(i+1).padStart(2,'0'),r.picks?.[k])).join('')}</select></label>`).join('')}</div>
+      <label class="secondary upload">${icon('upload')}Import picks JSON<input id="picks" type="file" accept=".json,application/json"></label>
+      <button class="solid" data-do="concept" ${model.complete(r)?'':'disabled'}>Approve concept &amp; refine ${icon('forward')}</button>`;
+  }
+  const notesKey=()=>p.stage==='wardrobe'?'wardrobeNotes':'notes';
+  const direction=()=>`<label>Direction<textarea id="notes" rows="3" maxlength="1200" placeholder="${p.stage==='wardrobe'?'Describe the themes for the ten looks…':'Describe the outfit or motion…'}">${e(p[notesKey()])}</textarea></label>`;
   const copyBtn=`<button class="secondary" data-do="copy">${icon('copy')}Copy brief</button>`;
   function sheet(){
     const r=lookup(p.sheet),s=refs.get(p.style);
     const all=variants();
     const study=r?.kind==='Two-view study'&&p.stage==='structure';
+    const wardrobe=p.stage==='wardrobe', concept=model.concept(r);
     return `${r?`<button class="full" data-do="view" data-id="${e(r.id)}">${image(r.id)}</button>`:''}
       ${r?.sha256?`<details><summary>Source fingerprint</summary><code>${r.sha256}</code></details>`:''}
       ${stageOptions()}
-      <p>${p.stage==='structure'?'Set the silhouette and costume in front and back views. Review both before applying a style.':
-        p.stage==='style'?'Use the accepted structure. Review the front, three-quarter, right profile and back together before animation.':
+      <p>${wardrobe?'Copy the brief for ten full-length front views on one white sheet. Add the result to choose an outfit, hairstyle and build.':
+        p.stage==='structure'?'Review the silhouette and costume from the front and back. Keep the background white and paint the lighting into the figures.':
+        p.stage==='style'?'Check the face and build across the front, three-quarter, right profile and back. Add any refinements before approving the turnaround.':
         'Use the approved sheet for this exact form. Check its SHA-256 before drawing.'}</p>
-      <button class="row" data-do="book">${icon('book')}<span><b>${s?e(s.label):'Choose a style'}</b><small>Look Book${s?' · '+s.id:''}</small></span>${icon('next')}</button>
-      ${direction()}<div class="fields">${copyBtn}<button class="solid" data-do="${p.stage==='motion'?'loom':'advance'}">${study?'Approve & style':p.stage==='structure'?'Explore styles':p.stage==='style'?'Plan motion':'Actions'}${icon('forward')}</button></div>
+      ${wardrobe?wardrobePicks(r):p.stage==='structure'&&concept?`<section class="note">Approved · ${e(model.describe(concept.picks))}<p>Copy the updated brief and add the front and back study.</p><button data-do="version" data-id="${e(r.id)}">Edit picks</button></section>`:''}
+      ${wardrobe||p.stage==='structure'?`<div class="fields">
+        <button class="secondary" data-do="view" data-id="BM07">BM07 · Hei 2 · 80%</button>
+        <button class="secondary" data-do="view" data-id="D09">D09 · Ruby · 20%</button>
+      </div>`:''}
+      ${wardrobe?'':`<button class="row" data-do="book">${icon('book')}<span><b>${s?e(s.label):'Choose a style'}</b><small>${p.stage==='structure'?'Four-view style':'Look Book'}${s?' · '+s.id:''}</small></span>${icon('next')}</button>`}
+      ${direction()}
+      ${p.stage==='motion'?'':'<button class="solid generate" data-do="generate">'+icon('draw')+'Generate sheet</button>'}
+      <div class="fields">${copyBtn}${wardrobe||p.stage==='structure'&&r?.kind==='Wardrobe study'?'':`<button class="solid" data-do="${p.stage==='motion'?'loom':'advance'}">${study?'Approve & style':p.stage==='structure'?'Explore styles':p.stage==='style'?'Plan motion':'Actions'}${icon('forward')}</button>`}</div>
       ${prod.canApprove(r)?`<button class="secondary" data-do="review">${locked()?'Review playback':'Review turnaround'} ${icon('next')}</button>`:''}
       <h3>Iterations</h3><label class="secondary upload">${icon('upload')}Add sheet to this draft<input id="file" type="file" accept="image/webp,image/jpeg,image/png"></label>
       <p>Saved on this device with the current stage. Earlier versions remain available.</p>
@@ -305,15 +317,19 @@
     const plan=model.plan(p), count=plan.actions.reduce((n,row)=>n+prod.hdAction(row).count,0);
     const staged=p.finish[a.key]||'original';
     return `<h3>ShellLoom · ${e(readable(a.key))}</h3>
-      <p>${hd.count} drawings at ${+(hd.count*1000/a.ms).toFixed(1)} fps · ${a.flip?'Mirror once':'Original facing'}<br>
+      <p>${staged==='poised'?'24 poses · ':staged==='keyed'?'8 poses · ':''}${hd.count} frames at ${+(hd.count*1000/a.ms).toFixed(1)} fps · ${a.flip?'Mirror once':'Original facing'}<br>
       ${count.toLocaleString()} total with the 24 fps minimum.</p>
-      <label>Finish for this action<select id="finish">${opt('original','Original drawings',staged)}${opt('stabilized','Stabilize position & color',staged)}</select></label>
+      <label>Finish for this action<select id="finish">${opt('original','Original drawings',staged)}${opt('stabilized','Stabilize position & color',staged)}${a.key==='idle'?opt('poised','Steady idle v4 · 24 key poses',staged)+opt('keyed','Steady idle v3 · 8 key poses',staged)+opt('steady','Steady idle v2 · 4 × 2 sheets',staged):''}</select></label>
+      ${(staged==='keyed'||staged==='poised')?'<p>Draw one sheet for a gentle breath with both feet planted. ShellLoom checks each pose and the loop seam. In-betweens require RIFE 4.6 on the build machine.</p>':''}
+      ${staged==='steady'?'<p>Steady idle v2 keeps the heels planted and reduces changes in height, shading and color. Draw eight poses per page and compare the lossless result with the original.</p>':''}
       ${staged==='stabilized'?'<p>Compare against the original. Flag regressions and keep both versions.</p>':''}
       ${revision()}
       ${!locked()?`<button class="secondary" data-do="review">Review the turnaround ${icon('forward')}</button>`:
-        `<details><summary>Build from drawings</summary><p>Unzip the drawing kit. Check Sources/README.txt and put the named PNG sheets beside their briefs in HD/Sources. Run from GhostShell with ShellLoom configured.</p>
+        `<button class="solid generate" data-do="generate" data-id="motion">${icon('draw')}Generate ${e(readable(a.key))}</button>
+        ${generator.desktop?'<button class="secondary generate" data-do="generate" data-id="render">Build from saved sheets</button>':''}
+        <details><summary>Build from drawings</summary><p>Unzip the drawing kit. Check Sources/README.txt and put the named PNG sheets beside their briefs in HD/Sources. Run from GhostShell with ShellLoom configured.</p>
         <code>node scripts/atelier-build.cjs /path/to/work</code></details>
-        <button class="solid" data-do="kit" ${plan.timingReview.length?'disabled':''}>${icon('export')}Drawing kit ZIP</button>
+        <button class="secondary" data-do="kit" ${plan.timingReview.length?'disabled':''}>${icon('export')}Drawing kit ZIP</button>
         <button class="secondary" data-do="build" ${plan.timingReview.length?'disabled':''}>${icon('export')}Save build plan</button>
         <label class="secondary upload">${icon('upload')}Check rendered takes<input type="file" id="take" accept=".json,.webp,.gif" multiple></label>
         <p>Select matching JSON, GIF and WebP files together. ${p.single?'Use '+e(a.key)+' for all three filenames.':'You can check several actions at once.'}</p>
@@ -364,7 +380,7 @@
       <figure><img data-art="${t.gifSha256}" alt="GIF playback"><figcaption>GIF · 256</figcaption></figure></div>
       <div class="fields"><button data-do="mirror" class="secondary" aria-pressed="false">Mirror</button>
       <button data-do="background" class="secondary" aria-pressed="false">Dark canvas</button></div>
-      <p>${t.frames} drawings · ${t.ms/1000} s · ${t.once?'One shot':'Loop'} · ${e(t.finish)}<br>Watch both directions. Verify weight, timing, color, edges and ${t.once?'recovery':'the loop seam'}.</p>
+      <p>${t.frames} frames · ${t.ms/1000} s · ${t.once?'One shot':'Loop'} · ${e(t.finish==='poised'?'Steady idle v4':t.finish==='keyed'?'Steady idle v3':t.finish)}<br>Watch both directions. Verify weight, timing, color, edges and ${t.once?'recovery':'the loop seam'}.</p>
       ${filmstrip(a,t,ok)}
       ${prod.stride(a)?`<label>Facing in the original playback<select id="heading" ${ok?'disabled':''}>
        ${[['','Choose direction'],['left','Left'],['right','Right']].map(([id,name])=>opt(id,name,p.signoffs[a.key]?.heading)).join('')}</select></label>
@@ -399,7 +415,9 @@
     const s=gate();
     return `<section class="note">${progress(s)}<p>${e(s.issue||(s.graduated?'Approved for local export.':s.ready?'Ready for final review.':'Finish design and playback review.'))}</p></section>
       <button class="secondary" data-do="review">Shell Review ${icon('forward')}</button>
-      <button class="solid" data-do="zip" ${s.graduated?'':'disabled'}>${icon('export')}Download ${p.single?'action':'pack'} ZIP</button>`;
+      ${generator.desktop&&!p.single?`<button class="solid" data-do="generate" data-id="install" ${s.graduated?'':'disabled'}>${icon('tick')}Save to ShellDex</button>`:''}
+      ${p.installed?`<p>Last saved as ${e(p.installed.slug)}${p.installed.starter?' · Starters':''}</p>`:''}
+      <button class="secondary" data-do="zip" ${s.graduated?'':'disabled'}>${icon('export')}Download ${p.single?'action':'pack'} ZIP</button>`;
   }
   function binder(){
     const field=(key,label,max)=>`<label>${label}<input data-meta="${key}" maxlength="${max}" value="${e(p.metadata[key])}"></label>`;
@@ -429,18 +447,12 @@
       'Review and edit each brief in HD/Sources. Save the corresponding transparent PNG alongside it.',
       'Run node scripts/atelier-build.cjs /path/to/work from GhostShell with ShellLoom configured.'].join('\n'))]);
     for(const a of plan.actions){
-      let start=1;
-      for(const page of a.sheets){
-        const stem='HD/Sources/'+page.sheet;
-        const brief=[plan.name+' · '+readable(a.key),a.notes,notes,loom.motion,
-          a.ms+' ms · '+(a.once?'one shot':'loop')+' · '+a.anchor+' anchor',
-          a.flip?'Draw the complete cycle facing right. The builder will mirror it once.':'Keep the original facing.',
-          `Draw poses ${start}–${start+page.count-1} of ${a.count} in order, row by row.`,
-          `Use ${page.cols} columns and ${page.rows} rows. One full silhouette in each cell. Transparent PNG.`];
-        items.push([stem+'.txt',text(brief.filter(Boolean).join('\n'))]);
-        const match=versions.findLast(v=>v.action===a.key&&v.name===page.sheet+'.png');
+      for(const page of AtelierGeneration.pages({...plan,actions:[a]},notes,loom)){
+        const stem='HD/Sources/'+page.name.slice(0,-4);
+        const match=versions.findLast(v=>v.action===a.key&&v.name===page.name&&(!v.budget||v.budget===a.count));
+        const prompt=match?await images.get('brief-'+match.id):null;
+        items.push([stem+'.txt',prompt||text(page.brief)]);
         if(match)items.push([stem+'.png',await images.get(match.id),match.sha256]);
-        start+=page.count;
       }
     }
     download((plan.slug||'atelier')+'-drawings.zip',await prod.archive(items));
@@ -451,7 +463,7 @@
     link.href=URL.createObjectURL(blob);
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }
-  async function importTakes(files){
+  async function importTakes(files,strict=false){
     const project=p, r=lookup(p.sheet);
     const actions=model.plan(p).actions.filter(a=>files.some(f=>f.name.split('.')[0]===a.key));
     if(!actions.length)throw Error('No files match this export scope.');
@@ -473,6 +485,7 @@
     }
     update();
     toast('Passed '+accepted+' of '+actions.length+' checks.');
+    if(strict&&issues.length)throw Error(issues.join('\n'));
     if(issues.length&&$('#checkResult'))$('#checkResult').textContent=issues.join('\n');
   }
   function motion(){
@@ -496,14 +509,14 @@
   function sprites(){
     const k=sampleKey(), a=pack(),s=a?.samples[k];
     const action=prod.hdAction(selected());
-    const pages=loom.sheets(action.key,action.count);
+    const pages=loom.sheets(action.key,action.count,p.finish[action.key]);
     const drawings=p.versions.filter(v=>v.kind==='Action sheet'&&v.action===p.action);
     return drawings.map(v=>`<button class="row" data-do="view" data-id="${v.id}">${image(v.id)}<span>${e(v.name)}</span></button>`).join('')+(s?`<h3>Installed samples</h3>
       <select aria-label="Sampled animation" id="sample">${Object.keys(a.samples).map(c=>opt(c,readable(c),k)).join('')}</select>
       <div class="sample"><div id="frame" style="background-image:url(studio/media/${s.name}.webp);background-size:${s.frames.length*100}% 100%"></div></div>
       ${strip(k)}<input type="range" min="0" max="${s.frames.length-1}" value="0" id="scrub" aria-label="Sample frame">
       <p id="position">Frame 1 of ${s.count} · ${s.ms/1000} s</p>`:'')+
-      `<h3>Production sheets · ${e(readable(action.key))}</h3><p>${action.count} drawings · ${action.ms/1000} s · ${pages.length} ${pages.length===1?'sheet':'sheets'}</p>
+      `<h3>Production sheets · ${e(readable(action.key))}</h3><p>${pages.reduce((n,page)=>n+page.count,0)} drawings · ${action.ms/1000} s · ${pages.length} ${pages.length===1?'sheet':'sheets'}</p>
       ${pages.map(page=>`<div class="grid" style="grid-template-columns:repeat(${page.cols},1fr)">${Array.from({length:page.count},(_,i)=>`<span>${i+1}</span>`).join('')}</div><small>${e(page.sheet)}.png · ${page.cols} × ${page.rows}</small>`).join('')}
       <button class="secondary" data-do="loom">Edit actions ${icon('forward')}</button>`;
   }
@@ -520,7 +533,7 @@
       ${[['Fit canvas','0'],['Zoom in or out','+ / −'],['Pan tool','H'],['Hide controls','F'],['Switch shells','⌘ / Ctrl + K'],['Close panel','Esc']].map(([k,v])=>`<div class="row"><span>${k}</span><kbd>${v}</kbd></div>`).join('')}
       <button class="secondary" data-do="reset">Reset card positions</button>
       <h3>From design to animation</h3>
-      <p>Review two views, choose a style in Look Book, then approve a separate four-view turnaround. ShellLoom plans whole drawings and preserves action duration. Check real playback before registration.</p>`;
+      <p>Choose a wardrobe concept from ten looks. Review front and back, pick a style in Look Book, then refine and approve a separate four-view turnaround. Review idle playback before the full action set.</p>`;
   }
   function open(key,keep=false) {
     releaseDecoder();
@@ -529,7 +542,9 @@
     panel=key;
     $('#panel').hidden=!key;
     document.querySelectorAll('article').forEach(el=>el.classList.toggle('active',key===el.id));
-    canvas.panel(!!key);
+    $('#panel').classList.toggle('is-book',key==='book');
+    for(const el of document.querySelectorAll('#stage,#chrome,#tools,#minimal'))el.inert=key==='book';
+    canvas.panel(!!key&&key!=='book');
     const body=$('#contents'),scroll=keep?body.scrollTop:0;
     if(!key){
       body.replaceChildren();
@@ -537,10 +552,10 @@
       return;
     }
     $('#title').textContent=titles[key];
-    body.innerHTML=({projects:projectForm,outfits,book,sheet,loom:motion,sprites,review,binder,help,export:exportPlan})[key]();
+    if(key==='book'){showBook(body);return;}
+    body.innerHTML=({projects:projectForm,outfits,sheet,loom:motion,sprites,review,binder,help,export:exportPlan})[key]();
     $('#inspection')?.addEventListener('toggle',ev=>ev.target.open?inspectFrame():releaseDecoder());
     if(key==='projects')listProjects('');
-    if(key==='book')bookList('');
     if(key==='loom'&&pack()&&innerWidth<920){
       $('#monitor').innerHTML=playing?`<img src="${e(movie(p.clip))}" alt="${e(readable(p.clip))}">`:strip(sampleKey());
     }
@@ -564,7 +579,15 @@
     const filename='ShellAtelier-'+p.name.replace(/[^\w-]+/g,'-')+'-'+(p.single?p.action:'all')+'.json';
     download(filename,new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'}));
   }
+  const generator=atelierDialog({model,images,prod,loom,lookup,src,reference,image,restoreArt,read,write,save,
+    accept:files=>importTakes(files,true),
+    show(key,message){
+      draw();open(key,true);$('#contents').scrollTop=0;
+      if(message)toast(message);
+    }
+  });
   function command(key,id) {
+    if(key==='generate')return generator.open(p,id||p.stage).catch(err=>toast(err.message));
     if(Object.hasOwn(titles,key))return open(key);
     switch(key) {
 
@@ -637,15 +660,14 @@
       case 'minimal':open('');document.body.classList.toggle('minimal');break;
       case 'select':select(id);break;
       case 'view':view(id);break;
+      case 'concept':
+        if(!$('#contents .full img')?.naturalWidth)return toast('Load the wardrobe sheet before approving it.');
+        model.approveConcept(p);
+        update();$('#contents').scrollTop=0;break;
       case 'version':
         p.sheet=id;
-        p.stage=lookup(id).kind==='Two-view study'?'structure':'style';
+        p.stage=lookup(id).kind==='Wardrobe study'?'wardrobe':lookup(id).kind==='Two-view study'?'structure':'style';
         update();$('#contents').scrollTop=0;break;
-      case 'choose':
-        p.style=id;p.stage='style';save();draw();
-        bookList($('[data-search=book]').value);
-        $('#contents').scrollTop=0;
-        toast('Selected '+refs.get(id).label+' for the four-view brief.');break;
       case 'advance':
         if(p.stage==='structure'&&lookup(p.sheet)?.kind==='Two-view study')p.structure={id:p.sheet,sha256:lookup(p.sheet).sha256,date:now()};
         p.stage=p.stage==='structure'?'style':'motion';
@@ -687,7 +709,6 @@
   });
   document.addEventListener('input',({target:t})=>{
     if(t.dataset.search==='projects')listProjects(t.value);
-    if(t.dataset.search==='book')bookList(t.value);
     if(t.dataset.meta){
       p.metadata[t.dataset.meta]=t.value;
       delete p.graduation;
@@ -699,7 +720,7 @@
     }
     if(t.id==='revision'){p.notesByAction[p.action]=t.value;save();}
     if(t.id==='notes'){
-      p.notes=t.value;save();
+      p[notesKey()]=t.value;save();
       if($('#brief'))$('#brief').value=model.exportDraft(p).brief;
     }
     if(t.id==='seek')inspectFrame();
@@ -711,12 +732,37 @@
   });
   document.addEventListener('change',async({target:t})=>{
     const value=t.value;
+    const board=lookup(p.sheet);
+    if(t.dataset.pick&&model.parts.includes(t.dataset.pick)&&board?.kind==='Wardrobe study'){
+      board.picks||={};
+      if(value)board.picks[t.dataset.pick]=Number(value);
+      else delete board.picks[t.dataset.pick];
+      delete board.concept;
+      return update(false);
+    }
     switch(t.id){
-      case 'group':case 'kind':bookList($('[data-search=book]').value);return;
+      case 'picks':{
+        const file=t.files[0];
+        if(!file||board?.kind!=='Wardrobe study')return;
+        t.value='';
+        if(file.size>1024*1024)return toast('Choose a picks JSON smaller than 1 MB.');
+        try{
+          const doc=JSON.parse(await file.text());
+          if(board!==lookup(p.sheet)||p.stage!=='wardrobe')return;
+          model.importPicks(board,doc);
+          toast('Picks loaded. Review the numbers before approval.');
+        }catch(err){return toast(err.message);}
+        break;
+      }
       case 'action':p.action=value;if(pack()?.clips[value]){playing=false;p.clip=value;}break;
       case 'take':return importTakes(Array.from(t.files)).catch(err=>toast(err.message));
       case 'finish':p.finish[p.action]=value;break;
-      case 'stageSelect':p.stage=value;break;
+      case 'stageSelect':
+        if(value==='structure'&&board?.kind==='Wardrobe study'&&!model.concept(board)){
+          t.value=p.stage;
+          return toast('Choose and approve the wardrobe concept first.');
+        }
+        p.stage=value;break;
       case 'profile':p.profile=value;p.overrides={};p.action='idle';break;
       case 'scope':p.single=value==='one';break;
       case 'override':if(value)p.overrides[p.action]=+value;else delete p.overrides[p.action];break;
@@ -727,7 +773,9 @@
         if(!file)return;
         try{
           const stage=p.stage,action=p.action,design=p.design;
-          const version=await images.save(file,stage==='structure'?'Two-view study':stage==='style'?'Styled turnaround':'Action sheet');
+          const kinds={wardrobe:'Wardrobe study',structure:'Two-view study',style:'Styled turnaround',motion:'Action sheet'};
+          const version=await images.save(file,kinds[stage]);
+          if(stage==='structure'&&model.concept(board))version.wardrobe=model.concept(board);
           if(version.kind==='Action sheet'){
             version.action=action;
             version.approved=design.sha256;
@@ -745,7 +793,7 @@
     update();
   });
   document.addEventListener('keydown',ev=>{
-    if($('#viewer').open)return;
+    if($('#viewer').open||$('#generator').open)return;
     const key=ev.key.toLowerCase();
     if((ev.metaKey||ev.ctrlKey)&&key==='k'){ev.preventDefault();open('projects');return;}
     if(key==='escape'){open('');return;}

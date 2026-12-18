@@ -62,9 +62,6 @@
 #dexDetails.is-flipped .dex-detail-header { padding-right:42px; }
 #dexDetails .dex-detail-actions { gap:6px; margin-top:12px; }
 #dexDetails .dex-detail-actions button { background:#141824a6; padding:0 18px; opacity:1; }
-#dexDetails .dex-detail-actions #btnDexDeployShell { color:#131629; background:#fafafa; font-weight:650; text-shadow:none; }
-#dexDetails .dex-detail-actions #btnDexDeployShell svg { filter:none; }
-#dexDetails .dex-detail-actions #btnDexDeployShell:hover { background:#e4e6f4; }
 #dexDetails:has(.dex-style-picker:not([hidden])) {
   width:min(416px, 100vw - 146px, (100vh - 154px) / 1.5);
   bottom:48px;

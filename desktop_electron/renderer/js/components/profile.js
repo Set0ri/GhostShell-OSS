@@ -219,9 +219,7 @@ class ProfileComponent {
     listEl.querySelectorAll('[data-open-charcard]').forEach(row => {
       row.addEventListener('click', () => {
         const shellId = row.getAttribute('data-open-charcard');
-        if (this.app && typeof this.app.openCharacterCard === 'function') {
-          this.app.openCharacterCard(shellId, 'tab-profile');
-        }
+        this.app.openShellCard(shellId);
       });
     });
   }

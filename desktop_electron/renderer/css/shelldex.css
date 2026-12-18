@@ -735,8 +735,8 @@
 .dex-detail-stage { position: relative; }
 .dex-zoom { perspective: 1250px; cursor: pointer; }
 .dex-tilt { perspective: 1250px; }
-.dex-turn { transform-style: preserve-3d; }
-.dex-tilt, .dex-turn, #dexDetailHabitat {
+.dex-turn { perspective: 1250px; }
+.dex-tilt, .dex-turn, .dex-detail-face {
   position: absolute;
   inset: 0;
   padding: 0;
@@ -744,13 +744,12 @@
 }
 .dex-turn { box-shadow: 0 25px 70px #04081260, 0 3px 12px #0408123d; }
 /* Keep the two painted faces off the hinge plane at shallow tilt angles. */
-#dexDetailHabitat { background: transparent; transform: translateZ(.5px); }
-#dexDetailHabitat .dex-print { pointer-events: none; }
-#shelldexContainer #dexDetailHabitat:active { scale: 1; }
-#dexDetailHabitat, #dexReverse { backface-visibility: hidden; }
-.is-flipped .dex-turn { transform: rotateY(180deg); }
+.dex-detail-face { background: transparent; transform: translateZ(.5px); }
+.dex-detail-face .dex-print { pointer-events: none; }
+#shelldexContainer .dex-detail-face:active { scale: 1; }
+.dex-detail-face, #dexReverse { backface-visibility: hidden; }
 #dexReverse {
-  transform: rotateY(180deg) translateZ(.5px);
+  transform: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -820,7 +819,7 @@
 #dexTraits strong { font-size: max(13px, 3.9cqw); font-weight: 580; color: var(--ink); }
 #dexDetailBio { margin: 0; text-align: left; line-height: 1.5; }
 .dex-detail-footer { margin-top: auto; gap: 4px; }
-#dexDetails button { display: flex; align-items: center; justify-content: center; gap: 6px; font: inherit; }
+#dexDetails button:not(:where(.pack-meta button, .pack-card-controls button)) { display: flex; align-items: center; justify-content: center; gap: 6px; font: inherit; }
 #dexDetails .dex-detail-footer button { font-size: 12px; padding: 10px 0; color: var(--glow); background: transparent; }
 #dexDetails .dex-detail-footer button:hover { text-decoration: underline; }
 #btnDexAbout[aria-expanded="true"] svg { rotate: 180deg; }
@@ -940,13 +939,12 @@
   .dex-specimen-card .dex-print { transition: box-shadow .2s ease; }
   #dexDetails[open]::backdrop { animation: dex-dim .22s ease-out; }
   @keyframes dex-dim { from { opacity: 0; } }
-  .dex-turn { transition: transform .54s cubic-bezier(.27,.08,.14,1); }
   .dex-tilt {
     will-change: transform;
     transform: rotateX(calc(var(--dy) * -4deg)) rotateY(calc(var(--dx) * 6deg));
   }
   /* Localized illumination and moving reflections stay below the lettering. */
-  #dexDetailHabitat .dex-land::before {
+  .dex-detail-face .dex-land::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -956,14 +954,14 @@
     mix-blend-mode: screen;
     opacity: .32;
   }
-  #dexDetailHabitat [data-art="ink"] .dex-land::before { display: none; }
-  #dexDetailHabitat [data-motion="gilt"] .dex-land::before { opacity: .85; }
-  #dexDetailHabitat [data-motion="prism"] .dex-land::before {
+  .dex-detail-face [data-art="ink"] .dex-land::before { display: none; }
+  .dex-detail-face [data-motion="gilt"] .dex-land::before { opacity: .85; }
+  .dex-detail-face [data-motion="prism"] .dex-land::before {
     background: linear-gradient(111deg, transparent, #83fced, #ffcfeb, #b8bcff, transparent);
     background-size: 240% 100%;
     background-position: var(--shine) 50%;
   }
-  #dexDetailHabitat [data-motion] .dex-sky::after {
+  .dex-detail-face [data-motion] .dex-sky::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -974,21 +972,21 @@
     mix-blend-mode: screen;
     animation: dex-light 4s ease-in-out infinite alternate;
   }
-  #dexDetailHabitat [data-motion="ember"] .dex-sky::after {
+  .dex-detail-face [data-motion="ember"] .dex-sky::after {
     --light-x: 61%; --light-y: 31%;
     background: radial-gradient(ellipse 43% 27% at var(--light-x) var(--light-y),#ffda65,#ff7134c7 48%,transparent);
     animation: dex-flame 1.9s ease-in-out infinite alternate;
   }
-  #dexDetailHabitat [data-motion="aurora"] .dex-sky::after { animation-duration: 7s; --light-y: 16%; }
-  #dexDetailHabitat [data-motion="storm"] .dex-sky::after { animation-duration: 2.1s; }
-  #dexDetailHabitat [data-motion="halo"] .dex-sky::after {
+  .dex-detail-face [data-motion="aurora"] .dex-sky::after { animation-duration: 7s; --light-y: 16%; }
+  .dex-detail-face [data-motion="storm"] .dex-sky::after { animation-duration: 2.1s; }
+  .dex-detail-face [data-motion="halo"] .dex-sky::after {
     background: radial-gradient(ellipse 39% 26% at 50% 24%, transparent 42%, var(--light) 66%, transparent);
     animation-duration: 5s;
   }
-  #dexDetailHabitat [data-motion="gilt"] .dex-sky::after {
+  .dex-detail-face [data-motion="gilt"] .dex-sky::after {
     background: linear-gradient(110deg, transparent calc(var(--shine) - 14%), #fff6ca var(--shine),transparent calc(var(--shine) + 16%));
   }
-  #dexDetailHabitat [data-art="ink"] .dex-sky::after { display: none; }
+  .dex-detail-face [data-art="ink"] .dex-sky::after { display: none; }
   @keyframes dex-light { from { opacity: .07; } to { opacity: .48; } }
   @keyframes dex-flame {
     0%, 68% { opacity: .17; }
@@ -998,8 +996,8 @@
   }
 
   /* Align each cascade with its painted cliff or distant stream. */
-  #dexDetailHabitat :is([data-art="tide"],[data-art="elemental_champion"]) .dex-land::after,
-  #dexDetailHabitat [data-art="toko"] [data-plane="sky"]::after {
+  .dex-detail-face :is([data-art="tide"],[data-art="elemental_champion"]) .dex-land::after,
+  .dex-detail-face [data-art="toko"] [data-plane="sky"]::after {
     content: '';
     position: absolute;
     inset: 55% auto auto 81.7%;
@@ -1011,11 +1009,11 @@
     mix-blend-mode: screen;
     animation: dex-cascade 1.85s linear infinite;
   }
-  #dexDetailHabitat [data-art="elemental_champion"] .dex-land::after {
+  .dex-detail-face [data-art="elemental_champion"] .dex-land::after {
     inset: 54% auto auto 12.6%;
     height: 18%;
   }
-  #dexDetailHabitat [data-art="toko"] [data-plane="sky"]::after {
+  .dex-detail-face [data-art="toko"] [data-plane="sky"]::after {
     inset: 12% auto auto 51%;
     width: 12%;
     height: 34%;
@@ -1024,9 +1022,9 @@
   }
   /* Travel one pattern height (65% of the box) per loop. */
   @keyframes dex-cascade { to { background-position: 0 calc(100% * 65 / 35); } }
-  #dexDetailHabitat [data-art="elastic_captain"] { --water: 41%; }
-  #dexDetailHabitat [data-art="spatial_surgeon"] { --water: 39%; }
-  #dexDetailHabitat [data-motion="water"] .dex-sky::after {
+  .dex-detail-face [data-art="elastic_captain"] { --water: 41%; }
+  .dex-detail-face [data-art="spatial_surgeon"] { --water: 39%; }
+  .dex-detail-face [data-motion="water"] .dex-sky::after {
     inset: var(--water, 27%) 0 45%;
     background: repeating-radial-gradient(ellipse 80% 9% at 38% 50%, transparent 0 14%, #fffd 16%, transparent 21%);
     mask: radial-gradient(ellipse, #0009, transparent 67%);
@@ -1106,7 +1104,7 @@
     43% { opacity: .9; }
     to { opacity: 0; translate: -5cqw 18cqw; }
   }
-  #dexDetails.is-flipped #dexDetailHabitat .dex-sky::after { animation-play-state: paused; }
+  .is-flipped .dex-detail-face .dex-sky::after { animation-play-state: paused; }
 }
 
 .shelldex-primary-btn,
@@ -1524,6 +1522,7 @@
 #packResults { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 #packSheet #packGrid { padding-top: 4px; }
 #packGrid .pastel-shell-card { cursor: pointer; min-width: 0; }
+#packGrid .card-sprite-stage { width: 100%; }
 #packGrid .card-top-bar { min-height: 29px; }
 #packGrid .card-shell-name { flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.15; }
 #packGrid .card-shell-name > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -1558,24 +1557,6 @@
 .dex-packs [role=status] { overflow-wrap: anywhere; max-height: 3.2em; overflow-y: auto; }
 .dex-packs .collection-empty { margin: 15vh auto 0; }
 .dex-packs .collection-empty[hidden] { display: none; }
-.dex-pack-detail { width: 404px; text-align: center; }
-.dex-pack-detail .pack-art {
-  display: grid; place-items: center; height: clamp(128px, 32vh, 234px);
-  position: relative; border-radius: 16px;
-  background: radial-gradient(ellipse at 50% 70%, color-mix(in srgb, var(--shell-aura-color) 30%, var(--bg-card)), var(--bg-well-inset));
-}
-.dex-pack-detail .pack-portrait { object-fit: contain; height: 85%; width: 82%; position: absolute; }
-.dex-pack-detail [data-close] { position: absolute; right: 28px; top: 28px; color: var(--text-primary); }
-.dex-pack-detail h2 { margin: 18px 0 6px; font-size: 21px; letter-spacing: -.035em; overflow-wrap: anywhere; }
-.dex-pack-detail p { font-size: 13px; color: var(--text-secondary); line-height: 1.5; overflow-wrap: anywhere; }
-.dex-pack-detail dl {
-  display: grid; grid-template-columns: max-content 1fr;
-  text-align: left; gap: 9px; border-radius: 15px; padding: 16px;
-  margin: 16px 0; background: var(--bg-well-inset); font-size: 13px;
-}
-.dex-pack-detail dt { color: var(--text-secondary); }
-.dex-pack-detail dd { text-align: right; font-weight: 600; overflow-wrap: anywhere; }
-.dex-pack-detail .card-deploy-btn { width: 100%; min-height: 39px; font-size: 13px; margin-top: 14px; }
 @container packs (max-width: 760px) {
   #packSheet .wardrobe-controls { flex-wrap: wrap; gap: 6px; }
   #packSheet .category-chips { order: 2; justify-content: center; flex-basis: 100%; }

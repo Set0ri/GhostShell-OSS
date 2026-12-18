@@ -109,9 +109,9 @@ function previewGridIcon(columns) {
 
 // Shared by the Deploy collection and the optional ShellDex catalog.
 // Slots contain renderer-owned markup. Remote labels must be escaped by the caller.
-const COLLECTION_INFO_ICON = `<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true" data-shell-icon="info">
-                <path fill-rule="evenodd" d="M10 1a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 1.7a7.3 7.3 0 1 1 0 14.6 7.3 7.3 0 0 1 0-14.6ZM9 9a1 1 0 0 1 2 0v5a1 1 0 0 1-2 0Zm1-4.5a1.18 1.18 0 1 1 0 2.36 1.18 1.18 0 0 1 0-2.36Z"/>
-              </svg>`;
+const CollectionPrint = typeof ShellPrintView !== 'undefined' ? ShellPrintView : require('./shell_print.js');
+const COLLECTION_INFO_ICON = CollectionPrint.infoIcon;
+const drawCollectionFrame = CollectionPrint.drawCollectionFrame;
 
 function collectionSizeButtons(current, id, grid) {
   return `<div id="${id}" role="group" aria-label="Shell preview size">
@@ -122,16 +122,6 @@ function collectionSizeButtons(current, id, grid) {
       </button>
     `).join('')}
   </div>`;
-}
-
-function drawCollectionFrame(img, canvas) {
-  if (!img.naturalWidth || !img.naturalHeight || !canvas?.getContext) return false;
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return false;
-  ctx.drawImage(img, 0, 0);
-  return true;
 }
 
 function collectionCard({id, aura, classes = '', title, badge = '', art, action, footer}) {
@@ -189,7 +179,6 @@ const SORT_STATES = [
 ];
 
 const DOWNLOAD_ICON_SVG = `<svg class="stat-dl-icon hud-svg-icon" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="download"><path fill-rule="evenodd" d="M12 2.25a.75.75 0 0 1 .75.75v11.69l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3a.75.75 0 0 1 .75-.75Zm-9 13.5a.75.75 0 0 1 .75.75v2.25a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5V16.5a.75.75 0 0 1 1.5 0v2.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V16.5a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd"/></svg>`;
-const DEPLOY_ICON_SVG = WardrobeIcons.renderHudIcon('deploy', 14);
 
 const SHELL_SIGNATURE_AURAS = {
   ghostshell_shimeji: '#2DD4BF',
@@ -859,7 +848,11 @@ class WardrobeComponent {
 
     if (this.activeCategory === 'Starters' && this.currentSort.id === 'quality_desc') {
       // Group the two Raven cards without changing saved IDs or release slots.
-      filtered.sort((a,b) => WardrobeRoster.releaseIds.indexOf(a.id) - WardrobeRoster.releaseIds.indexOf(b.id));
+      const rank = shell => {
+        const index = WardrobeRoster.releaseIds.indexOf(shell.id);
+        return index < 0 ? WardrobeRoster.releaseIds.length : index;
+      };
+      filtered.sort((a,b) => rank(a) - rank(b));
       const paper = filtered.findIndex(s => s.id === 'raven_paper_4x_shimeji');
       const raven = filtered.findIndex(s => s.id === 'raven_etching_4x_shimeji');
       if (paper >= 0 && raven > paper) filtered.splice(paper, 0, ...filtered.splice(raven, 1));
@@ -886,6 +879,19 @@ class WardrobeComponent {
       card.classList.toggle('active-card', active);
       card.querySelector('.card-shell-name').setAttribute('aria-pressed', String(active));
     });
+  }
+
+  inspectCard(shell) {
+    this._inspectCard(shell, this._cardGroups || []);
+  }
+
+  _inspectCard(shell, groups, side = 0) {
+    this._closeInfo?.();
+    // A collection preview can differ from the hero, or a filter can hide it.
+    const roster = groups.map(group =>
+      group.members?.some(item => item.id === shell.id) ? shell : group.current);
+    if (!roster.includes(shell)) roster.unshift(shell);
+    this.app.openShellCard(shell, roster, side);
   }
 
   _showInfo(button, shell) {
@@ -1002,6 +1008,7 @@ class WardrobeComponent {
 
     const groups = WardrobeVariants.group(this.getFilteredCompanions(), this.app?.currentShellId,
       s => this.app?.isShellDeployed?.(s.id), s => WardrobeDataModule.isCompanionAssetAvailable?.(s));
+    this._cardGroups = groups;
     const sorted = groups.map(group => group.current);
     this._revealStyle = null;
     const totalBadge = document.getElementById('shellTotalBadge');
@@ -1050,7 +1057,6 @@ class WardrobeComponent {
         ? window.isCompanionAssetAvailable
         : null);
 
-    const allLiveShells = this._getAllCompanions();
     const renderCard = group => {
       const shell = group.current;
       const isActive = Boolean(this.app && shell.id === this.app.currentShellId);
@@ -1081,11 +1087,7 @@ class WardrobeComponent {
 
       const form = WardrobeDataModule.namedPackForm?.(shell);
       const variant = WardrobeVariants.lookup(shell.id);
-      const cleanDefaultTitle = form ? form.labels[form.selected] :
-        group.members.length > 1 ? variant.name : formatCleanShellTitle(shell, allLiveShells);
-      const cardTitleName = (this.app && this.app.cardStore && typeof this.app.cardStore.getCard === 'function')
-        ? (this.app.cardStore.getCard(shell).isCustomized ? this.app.cardStore.getCard(shell).displayName : cleanDefaultTitle)
-        : cleanDefaultTitle;
+      const cardTitleName = WardrobeLibrary.shortTitle(shell, this.app?.cardStore?.getCard?.(shell));
       const signatureAura = resolveShellSignatureAura(shell, isShellLit);
       const getBaseFn = WardrobeDataModule.getShellAssetBasePath || (typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : null);
       const fallbackPreviewUrl = (isInstalled && getBaseFn)
@@ -1122,17 +1124,15 @@ class WardrobeComponent {
                 aria-hidden="true"
               />`,
         action: `<button
-                class="card-deploy-btn ${isCardDeployed ? 'deployed' : ''}${!isInstalled ? ' download-pack-btn' : ''}"
+                class="card-deploy-btn shell-deploy ${isCardDeployed ? 'deployed' : ''}${!isInstalled ? ' download-pack-btn' : ''}"
                 data-action-shell-id="${shell.id}"
                 aria-label="${isCardDeployed ? 'Recall' : isInstalled ? 'Deploy' : 'Download'} ${shell.shortName}"
                 type="button"
                 ${isDownloading ? 'disabled' : ''}
               >
-                ${isCardDeployed
-                  ? 'Recall'
-                  : (!isInstalled
-                    ? `<span style="display:inline-flex;align-items:center;gap:5px;">${DOWNLOAD_ICON_SVG}<span>${isDownloading ? 'Downloading...' : 'Download'}</span></span>`
-                    : `<span style="display:inline-flex;align-items:center;gap:5px;">${DEPLOY_ICON_SVG}<span>Deploy</span></span>`)}
+                ${WardrobeIcons.renderDeployLabel(isCardDeployed, {
+                  download: !isInstalled, label: isDownloading ? 'Downloading…' : undefined
+                })}
               </button>`,
         footer: `${WardrobeVariants.controls(group)}
             ${globalThis.Growth?.badge(shell) || ''}
@@ -1180,7 +1180,7 @@ class WardrobeComponent {
         }
       }
 
-      // Card click selects shell on pedestal
+      // Browsing does not change the active companion.
       grid.querySelectorAll('.pastel-shell-card').forEach((card, index) => {
         const info = card.querySelector?.('.card-info-btn');
         const group = entries[index];
@@ -1208,9 +1208,7 @@ class WardrobeComponent {
           info.addEventListener('focus', () => this._showInfo(info, shell));
           info.addEventListener('click', e => {
             e.stopPropagation();
-            if (this._infoButton === info && this._infoPinned) return this._closeInfo();
-            this._showInfo(info, shell);
-            this._infoPinned = true;
+            this._inspectCard(shell, groups, 1);
           });
           info.addEventListener('dblclick', e => e.stopPropagation());
         }
@@ -1228,21 +1226,7 @@ class WardrobeComponent {
           }
           if (e.target.closest('.growth-badge')) return this.app.shelldex.openLineage(shell.id);
           if (e.target.closest('.card-deploy-btn') || e.target.closest('.card-edit-btn')) return;
-          const shellId = card.getAttribute('data-shell-id');
-          if (this.app && typeof this.app.selectShell === 'function') {
-            this.app.selectShell(shellId);
-          }
-        });
-
-        card.addEventListener('dblclick', (e) => {
-          if (e.target.closest('.card-form-toggle, .growth-badge, .card-deploy-btn, .card-edit-btn')) return;
-          const shellId = card.getAttribute('data-shell-id');
-          if (this.app && typeof this.app.openCharacterCard === 'function') {
-            this.app.openCharacterCard(shellId);
-          } else {
-            const shell = this._getAllCompanions().find(s => s.id === shellId);
-            if (shell && this.dossierModal) this.dossierModal.show(shell);
-          }
+          this._inspectCard(shell, groups);
         });
 
         card.addEventListener('contextmenu', (e) => {

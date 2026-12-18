@@ -4,7 +4,7 @@ Milestone M1 Adversarial Fuzzing & Stress Suite: host_bridge binary stdio JSON-R
 Challenger 2 Empirical Verification.
 
 Executes rigorous stress testing and fuzzing against:
-  v2/target/{release,debug}/host_bridge.exe --ephemeral --no-default-spawn
+  engine/target/{release,debug}/host_bridge.exe --ephemeral --no-default-spawn
 
 Test Matrix:
 1. Malformed JSON payloads (broken syntax, trailing garbage, unclosed brackets, binary garbage).
@@ -34,8 +34,8 @@ import time
 from pathlib import Path
 
 V2_ROOT = Path(__file__).resolve().parent.parent
-TARGET_DEBUG = V2_ROOT / "target" / "debug" / "host_bridge.exe"
-TARGET_RELEASE = V2_ROOT / "target" / "release" / "host_bridge.exe"
+TARGET_DEBUG = V2_ROOT.parent / "engine" / "target" / "debug" / "host_bridge.exe"
+TARGET_RELEASE = V2_ROOT.parent / "engine" / "target" / "release" / "host_bridge.exe"
 IS_WIN = sys.platform.startswith("win")
 SPAWN_FLAGS = (0x00000008 | 0x00000080) if IS_WIN else 0
 

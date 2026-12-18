@@ -51,6 +51,57 @@ for (const profile of ['general','male','adult_stage']) {
     }
   }
 }
+const fresh=model.create('new-study','Design');
+fresh.wardrobeNotes='Explore ten seasonal coats.';
+const first=model.exportDraft(fresh);
+assert.match(first.brief,/ten seasonal coats/);
+assert.equal(first.stage,'wardrobe');
+assert.deepEqual(first.views.wardrobe,{rows:2,columns:5,view:'front'});
+assert.match(first.brief,/10 full-length front views.*two rows of five/);
+assert.match(first.brief,/softly rounded/);
+assert.deepEqual(first.actions.map(a=>a.key),['idle']);
+assert.deepEqual(first.refs,['BM07','D09']);
+assert.equal(first.style,null);
+assert.match(first.brief,/BM07 .*The Legend of Hei 2 .*80%.*D09 .*Pastoral Ruby .*20%/s);
+assert.match(first.brief,/pure white background.*Bake highlights/);
+for(const id of first.refs) assert(first.brief.includes(model.refs.get(id).source));
+fresh.style='R05';
+assert.deepEqual(model.exportDraft(fresh).refs,first.refs);
+const board={id:'wardrobe-1',kind:'Wardrobe study',sha256:'b'.repeat(64),name:'draft.png'};
+fresh.versions.push(board);
+fresh.sheet=board.id;
+const row={sha256:board.sha256,approvedForFrontBack:true,selected:{outfit:{number:'03'},hair:{number:'10'},build:{number:'02'}}};
+const choices={stage:'wardrobe',concepts:[{sha256:'a'.repeat(64)},row]};
+assert.throws(()=>model.approveConcept(fresh));
+assert.throws(()=>model.importPicks({...board,sha256:'c'.repeat(64)},choices));
+model.importPicks(board,choices);
+assert.equal(model.concept(board),undefined);
+assert.equal(fresh.stage,'wardrobe');
+for(const number of ['00','11',4.5,null,{},['01']]){
+  const invalid=structuredClone(choices);
+  invalid.concepts[1].selected.hair.number=number;
+  assert.throws(()=>model.importPicks(board,invalid));
+}
+model.approveConcept(fresh);
+const pair=model.exportDraft(fresh);
+assert.equal(pair.stage,'structure');
+assert.doesNotMatch(pair.brief,/ten seasonal coats/);
+assert.equal(pair.concept.sha256,board.sha256);
+assert.match(pair.brief,/two-view turnaround.*outfit 03, hair 10, build 02/s);
+assert.deepEqual(pair.refs,first.refs);
+assert.equal(fresh.design,undefined);
+assert.equal(model.concept({...board,sha256:'c'.repeat(64)}),undefined);
+board.picks.hair=4;
+assert.equal(model.concept(board),undefined);
+assert.doesNotMatch(model.exportDraft(fresh).brief,/outfit 03/);
+fresh.sheet='';
+fresh.stage='style';
+const next=model.exportDraft(fresh);
+assert.deepEqual(next.refs,['R05']);
+assert.match(next.brief,/pure white background/);
+assert.doesNotMatch(next.brief,/BM07|D09/);
+fresh.stage='motion';
+assert.doesNotMatch(model.exportDraft(fresh).brief,/BM07|D09|white background/);
 const draft=model.create('Q06');
 draft.style='R05';
 const job=model.exportDraft(draft);

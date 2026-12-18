@@ -1,7 +1,8 @@
 // The card, island and tutorial share the same painted shells and reflected light.
 // Coordinates are relative to the hatch canvas pivot (128, 141).
 const EggArt = (() => {
-  const url = key => `assets/shelldex/hatch/${key}.webp`;
+  const mobile = typeof document !== 'undefined' && document.currentScript?.hasAttribute?.('data-mobile');
+  const url = key => `assets/shelldex/hatch/${key}.${mobile ? 'png' : 'webp'}`;
   // Each line follows a join in the shell. Paths use the same coordinates
   // as the shards, so the reflection stays aligned from card to canvas.
   const inlays = {
@@ -42,7 +43,7 @@ const EggArt = (() => {
   // separately, so they can also be cued by the tutorial's playback clock.
   const stars = Array.from({length: 34}, (_, i) =>
     `<circle cx="${(i * 31) % 187 - 93}" cy="${(i * i * 17) % 183 - 111}" r="${i % 4 ? .58 : 1.2}"/>`).join('');
-  const horizon = `<image class="egg-horizon" href="assets/shelldex/hatch/twilight-sea.webp" x="-100" y="-120" width="200" height="300"/>`;
+  const horizon = `<image class="egg-horizon" href="${url('twilight-sea')}" x="-100" y="-120" width="200" height="300"/>`;
   const pool = `
     ${horizon}
     <g fill="#fffad5" opacity=".72" class="egg-motes">${stars}</g>

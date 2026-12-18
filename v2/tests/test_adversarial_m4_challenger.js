@@ -281,6 +281,7 @@ class MiniElement {
 
 // Global Document & Window Mocks
 const docListeners = new Map();
+global.HudIcons = require('../../desktop_electron/renderer/js/components/hud_icons.js');
 global.document = {
   createElement: (tag) => new MiniElement(tag),
   documentElement: new MiniElement('html'),
@@ -337,7 +338,7 @@ async function runM4AdversarialChallenge() {
   console.log('[SECTION 1] StageComponent (stage.js) Empirical Verification');
 
   const { StageComponent } = await import(
-    pathToFileURL(path.join(__dirname, '..', 'apps', 'desktop', 'renderer', 'js', 'components', 'stage.js')).href
+    pathToFileURL(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'components', 'stage.js')).href
   );
 
   assert.strictEqual(typeof StageComponent, 'function', 'StageComponent class must be exported');
@@ -487,7 +488,7 @@ async function runM4AdversarialChallenge() {
   console.log('\n[SECTION 2] Overlay Runtime (overlay_runtime.js) 24px Minimal Hover Pill, Combined Notif Pill & Click-Through');
 
   const { OverlayStageController } = await import(
-    pathToFileURL(path.join(__dirname, '..', 'apps', 'desktop', 'renderer', 'js', 'overlay_runtime.js')).href
+    pathToFileURL(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'overlay_runtime.js')).href
   );
 
   const stageElem = new MiniElement('div');
@@ -551,7 +552,7 @@ async function runM4AdversarialChallenge() {
 
   // Test 2.2: CSS Rules for .hover-card-pill in overlay.css
   console.log('  -> Test 2.2: CSS Zero-Borders and 24px/9999px Contract');
-  const overlayCssPath = path.join(__dirname, '..', 'apps', 'desktop', 'renderer', 'css', 'overlay.css');
+  const overlayCssPath = path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'overlay.css');
   const overlayCss = fs.readFileSync(overlayCssPath, 'utf8');
 
   assert(overlayCss.includes('.hover-card-pill'), 'overlay.css must define .hover-card-pill');
@@ -653,20 +654,20 @@ async function runM4AdversarialChallenge() {
   console.log('\n[SECTION 4] Static UI Lint & Zero-Emoji Audit');
 
   const filesToCheck = [
-    'apps/desktop/renderer/js/components/stage.js',
-    'apps/desktop/renderer/js/views/wardrobe_store.js',
-    'apps/desktop/renderer/js/overlay_runtime.js',
-    'apps/desktop/renderer/css/overlay.css',
-    'apps/desktop/renderer/css/components.css',
-    'apps/desktop/renderer/index.html',
-    'apps/desktop/renderer/overlay.html',
+    'apps/desktop/alternate/renderer/js/components/stage.js',
+    'apps/desktop/alternate/renderer/js/views/wardrobe_store.js',
+    'apps/desktop/alternate/renderer/js/overlay_runtime.js',
+    'apps/desktop/alternate/renderer/css/overlay.css',
+    'apps/desktop/alternate/renderer/css/components.css',
+    'apps/desktop/alternate/renderer/index.html',
+    'apps/desktop/alternate/renderer/overlay.html',
   ];
 
   const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   const nonNoneBorderRegex = /(?<!-)\bborder(?:-(?:top|right|bottom|left|style|width|color))?\s*:\s*(?!none\b|0\b|0px\b|transparent\b|inherit\b|initial\b)[^;\"'`\}]+/i;
 
   for (const rel of filesToCheck) {
-    const full = path.join(__dirname, '..', rel);
+    const full = path.join(__dirname, '..', '..', rel);
     if (!fs.existsSync(full)) {
       console.warn(`File ${rel} not found, skipping`);
       continue;

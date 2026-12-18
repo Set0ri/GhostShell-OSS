@@ -1,10 +1,10 @@
-/* global ShellLoomStudio, ShellRoster */
+/* global ShellLookBook, ShellLoomStudio, ShellRoster */
 // Pure planning UI. Nothing in this module grants approval, deploys a pack or
 // writes to a shell. Both the standalone OSS page and Labs mount this component.
 const ShellLoomDesk = (() => {
   'use strict';
   const studio = ShellLoomStudio;
-  function mount(host, {app, name, mode='structure', state={}}={}) {
+  function mount(host, {app, name, mode='wardrobe', state={}}={}) {
     const current = app?.getCurrentShell?.();
     const roster = typeof ShellRoster === 'undefined' ? null : ShellRoster;
     const installed = new Map((app?.companions?.length ? app.companions : window.ALL_COMPANIONS || [])
@@ -15,19 +15,21 @@ const ShellLoomDesk = (() => {
     host.innerHTML = `
       <div class="loom-options">
         <label>Drawing stage<select data-field="stage">
-          <option value="structure">1 · Two-view study</option>
-          <option value="style">2 · Four-view turnaround</option>
-          <option value="motion">3 · New animation</option>
+          <option value="wardrobe">1 · Wardrobe · 10 looks</option>
+          <option value="structure">2 · Two-view study</option>
+          <option value="style">3 · Four-view turnaround</option>
+          <option value="motion">4 · New animation</option>
         </select></label>
         <label data-existing>Existing shell<select data-field="shell"></select></label>
         <label data-project>Shell name<input type="text" data-field="name" maxlength="60" placeholder="Character name"></label>
       </div>
+      <button type="button" class="loom-browse" data-browse aria-haspopup="dialog">Browse Look Book</button>
       <div data-treatment>
         <div class="loom-options">
-          <label>Look Book<select data-field="technique"></select></label>
+          <label>Technique<select data-field="technique"></select></label>
           <label>Find a reference<input type="search" placeholder="Name, style or code" data-field="search"></label>
         </div>
-        <label>Rendering reference<select data-field="ref"></select></label>
+        <label>Four-view rendering reference<select data-field="ref"></select></label>
         <div class="loom-swatch"><img alt="" hidden><p data-cue></p></div>
       </div>
       <div class="loom-options">
@@ -85,17 +87,24 @@ const ShellLoomDesk = (() => {
     }
     function update() {
       const motion = stage.value==='motion';
+      const wardrobe = stage.value==='wardrobe';
       const existing = motion && installed.has(shell.value);
       find('[data-existing]').hidden = !existing;
       find('[data-project]').hidden = existing;
-      find('[data-treatment]').hidden = motion;
+      find('[data-browse]').hidden=motion;
+      find('[data-treatment]').hidden = stage.value!=='style';
+      profile.closest('.loom-options').hidden=wardrobe;
       const selected = studio.styles.find(r=>r.id===ref.value);
       const source = installed.get(selected?.pack);
-      const previewURL = source && window.getStaticRestSpriteInfo?.(source)?.url;
+      const sprite = source && window.getStaticRestSpriteInfo?.(source)?.url;
+      const previewURL = stage.value==='style' && selected && 'studio/media/'+encodeURIComponent(selected.id)+'.webp';
       preview.hidden = !previewURL;
       if (previewURL) {
-        preview.alt = source.name+' · installed shell';
-        preview.onerror = ()=>{preview.hidden=true;};
+        preview.alt = selected.name+' · '+selected.label;
+        preview.onerror = ()=>{
+          if(sprite && preview.getAttribute('src')!==sprite)preview.src=sprite;
+          else preview.hidden=true;
+        };
         if (preview.getAttribute('src')!==previewURL) preview.src = previewURL;
       } else preview.removeAttribute('src');
       find('[data-cue]').textContent = selected ? selected.cue : 'Try a different code or clear the search.';
@@ -105,26 +114,28 @@ const ShellLoomDesk = (() => {
       const pages=studio.sheets(first.key,first.count).length;
       const budget = action.value ? first.ms+' ms · '+pages+(pages===1?' sheet':' sheets')
         : 'Idle '+first.count+' · Walk '+plan.actions[1].count;
-      find('.loom-cost').textContent = studio.summary(plan)+'  /  '+budget+
+      find('.loom-cost').textContent = wardrobe?'One sheet · 2 rows × 5 front views · BM07 80% + D09 20%':studio.summary(plan)+'  /  '+budget+
         (plan.timingReview.length?' · Check delays below 20 ms for '+plan.timingReview.join(', '):'');
       const subject = existing ? installed.get(shell.value).name+' ('+shell.value+')' : controls.name.value.trim();
-      const refs = motion || !selected ? [] : [selected.id];
-      const treatment = refs.length ? selected.id+' · '+selected.label+' · '+selected.cue : '';
+      const study = ['wardrobe','structure'].includes(stage.value);
+      const refs = study ? [...studio.structureRefs] : motion || !selected ? [] : [selected.id];
+      const treatment = !motion && selected ? selected.id+' · '+selected.label+' · '+selected.cue : '';
       brief.value = studio.brief(stage.value,subject || 'Your character',treatment,plan) +
         (notes.value.trim()?'\n'+notes.value.trim():'');
-      if (!motion && stage.value==='structure' && treatment) brief.value += '\nFor the next pass only — '+treatment;
-      save.disabled = copy.disabled = !subject || (!motion && !selected);
-      message.textContent = !subject?'Name the character to save a draft.':motion
+      save.disabled = copy.disabled = !subject || (stage.value==='style' && !selected);
+      message.textContent = !subject?'Name the character to save a draft.':wardrobe
+        ? 'Choose the outfit, hair and build in Shell Atelier before the two-view study.':motion
         ? 'Use the exact approved form. A draft cannot install or replace a clip.'
         : 'Review each design before drawing its actions. The starter importer uses its own three grids.';
       for (const [key,field] of Object.entries(controls)) state[key] = field.value;
       save.onclick = () => {
         const draft = studio.job(options,subject,refs,notes.value.trim());
+        draft.stage = stage.value;
         draft.brief = brief.value;
         if (existing) draft.shellId = shell.value;
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'}));
-        a.download = 'ShellLoom-'+(action.value||'all')+'-'+multiplier.value+'x.json';
+        a.download = wardrobe?'ShellLoom-wardrobe.json':'ShellLoom-'+(action.value||'all')+'-'+multiplier.value+'x.json';
         host.append(a);
         a.click();
         a.remove();
@@ -140,6 +151,27 @@ const ShellLoomDesk = (() => {
       if (field===stage || field===shell) useProfile();
       if (field===profile) populateActions();
       update();
+    };
+    const bookState={};
+    find('[data-browse]').onclick = () => {
+      const dialog=document.createElement('dialog');
+      dialog.className='lb-planner';
+      dialog.setAttribute('aria-label','Look Book');
+      dialog.onclose=()=>dialog.remove();
+      document.body.append(dialog);
+      ShellLookBook.mount(dialog,{
+        selected:ref.value,subject:controls.name.value.trim(),state:bookState,
+        onClose:()=>dialog.close(),
+        onPick(id){
+          stage.value='style';
+          technique.value=search.value='';
+          populateRefs();
+          ref.value=id;
+          update();
+          dialog.close();
+        }
+      });
+      dialog.showModal();
     };
     copy.onclick = async () => {
       try { await navigator.clipboard.writeText(brief.value); message.textContent='Copied drawing brief.'; }

@@ -4,30 +4,21 @@
  * Architecture:
  *  - Expanded (`204px`) ↔ Collapsed (`60px`), keyboard shortcut `Ctrl+B`.
  *  - Crisp Lucide `panel-left-close` / `panel-left-open` vector SVG icon (`#btnCollapseRail`) — never `⇄`.
- *  - Primary navigation includes the creation canvas:
- *      1. `Deploy`   (`tab-stage`)
- *      2. `Shelldex` (`tab-shelldex`)
- *      3. Shell Atelier (`tab-studio`)
- *      4. Chat, Profile, Settings and Labs
- *  - Minimal Presence Capsule (`#railProfilePill`) at bottom:
- *      - Left side (`#railProfileInfo` → opens `Profile`): `Your Name` + live micro-context subtitle, strictly ZERO user icon.
- *      - Right side (`#railPresenceShellBtn` → opens active shell's inline `Character Card`):
- *        floating miniature `idle`-animated shell sprite + glowing emerald (deployed) or slate (standby) status dot.
+ *  - The footer keeps separate Profile and Deploy shortcuts in both rail sizes.
  */
 
 const RailIcons = typeof window !== 'undefined' && window.HudIcons
   ? window.HudIcons : require('./hud_icons.js');
 
 const RAIL_NAV_ITEMS = Object.freeze([
-  ['tab-stage', 'Deploy', 'shells'],
+  ['tab-stage', 'Deploy', 'emptyShell'],
   ['tab-shelldex', 'Shelldex', 'shelldex'],
-  ['tab-studio', 'Shell Atelier', 'sparkles'],
   ['tab-chat', 'Chat', 'chat'],
-  ['tab-profile', 'Profile', 'user'],
-  ['tab-settings', 'Settings', 'settings'],
-  ['tab-labs', 'Labs', 'labs']
+  ['tab-labs', 'Labs', 'labs'],
+  ['tab-studio', 'Atelier', 'atelier'],
+  ['tab-settings', 'Settings', 'settings']
 ].map(([id, label, icon]) => ({
-  id, label, svg: RailIcons.renderHudIcon(icon, icon === 'shells' ? 21 : 18, 'nav-item-svg')
+  id, label, svg: RailIcons.renderHudIcon(icon, 20, 'nav-item-svg')
 })));
 
 const ICON_PANEL_LEFT_CLOSE = `<svg class="hud-svg-icon" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sidebarCollapse"><path fill-rule="evenodd" clip-rule="evenodd" d="M18 3a3 3 0 0 1 2.995 2.824l.005 .176v12a3 3 0 0 1 -2.824 2.995l-.176 .005h-12a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-12a3 3 0 0 1 2.824 -2.995l.176 -.005h12zm0 2h-9v14h9a1 1 0 0 0 .993 -.883l.007 -.117v-12a1 1 0 0 0 -.883 -.993l-.117 -.007zm-2.293 4.293a1 1 0 0 1 .083 1.32l-.083 .094l-1.292 1.293l1.292 1.293a1 1 0 0 1 .083 1.32l-.083 .094a1 1 0 0 1 -1.32 .083l-.094 -.083l-2 -2a1 1 0 0 1 -.083 -1.32l.083 -.094l2 -2a1 1 0 0 1 1.414 0z"/></svg>`;
@@ -43,9 +34,13 @@ class BottomNavComponent {
   }
 
   _getPresenceData() {
-    const shell = (this.app && typeof this.app.getCurrentShell === 'function')
+    const current = (this.app && typeof this.app.getCurrentShell === 'function')
       ? this.app.getCurrentShell()
       : { id: 'ghostshell_shimeji', name: 'GhostShell', shortName: 'GhostShell', assetDir: 'ghostshell', avatar: 'idle.gif' };
+
+    const deployed = this.app?.deployedShells;
+    const shell = deployed?.size && !deployed.has(current.id)
+      ? this.app.findShellById?.(deployed.values().next().value) || current : current;
 
     let userName = 'Captain';
     let bond = 'Co-Pilot';
@@ -155,18 +150,20 @@ class BottomNavComponent {
       </div>
 
       <div class="rail-presence-capsule" id="railProfilePill">
-        <button class="rail-presence-user" id="railProfileInfo" type="button" title="Edit Profile">
+        <button class="rail-presence-user" id="railProfileInfo" type="button" aria-label="Profile" title="Profile" aria-current="${currentTab === 'tab-profile' ? 'page' : 'false'}">
+          <span class="rail-avatar">${RailIcons.renderHudIcon('user', 17)}</span>
+          <span class="rail-caption">
           <span class="rail-presence-name" id="railUserName">${this._escape(presence.userName)}</span>
-          <span class="rail-presence-sub" id="railUserSub">${this._escape(presence.subtitle)}</span>
+          <span class="rail-presence-sub" id="railUserSub">${this._escape(presence.subtitle)}</span></span>
         </button>
         <button
           class="rail-presence-shell"
           id="railPresenceShellBtn"
           type="button"
-          title="${this._escape(presence.shell.name)} · Edit Character Card"
+          title="${this._escape(presence.shell.name)} · Deploy"
         >
           <img
-            src="${presence.idleSprite.url}"
+            src="${this._escape(presence.idleSprite.url)}"
             alt="${this._escape(presence.shell.shortName || presence.shell.name)}"
             class="rail-mini-shell-img ${stripClass}"
             id="railMiniShellImg"
@@ -221,11 +218,7 @@ class BottomNavComponent {
     if (miniShellBtn) {
       miniShellBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (this.app && typeof this.app.openCharacterCard === 'function') {
-          this.app.openCharacterCard(this.app.currentShellId);
-        } else if (this.app && this.app.dossierModal) {
-          this.app.dossierModal.show(this.app.getCurrentShell());
-        }
+        this.app?.switchTab?.('tab-stage');
       });
     }
 
@@ -243,7 +236,8 @@ class BottomNavComponent {
         ticker.registerElement(miniImg);
       }
       miniImg.onerror = () => {
-        const shell = (this.app && typeof this.app.getCurrentShell === 'function') ? this.app.getCurrentShell() : null;
+        miniImg.onerror = null;
+        const { shell } = this._getPresenceData();
         const dir = (shell && shell.assetDir) || 'ghostshell';
         miniImg.classList.remove('sprite-strip-24fps', 'sprite-strip-12fps', 'sprite-strip-10fps', 'sprite-strip-8fps');
         if (ticker) ticker.releaseElement(miniImg);
@@ -305,6 +299,8 @@ class BottomNavComponent {
       const imgEl = document.getElementById('railMiniShellImg');
       const shellBtn = document.getElementById('railPresenceShellBtn');
 
+      document.getElementById('railProfileInfo')?.setAttribute('aria-current', currentTab === 'tab-profile' ? 'page' : 'false');
+      if (imgEl) imgEl.alt = presence.shell.shortName || presence.shell.name;
       if (nameEl) nameEl.textContent = presence.userName;
       if (subEl) subEl.textContent = presence.subtitle;
       if (dotEl) {
@@ -312,7 +308,7 @@ class BottomNavComponent {
         dotEl.classList.toggle('standby', !presence.isDeployed);
       }
       if (shellBtn) {
-        shellBtn.setAttribute('title', `${presence.shell.name} · Edit Character Card`);
+        shellBtn.setAttribute('title', `${presence.shell.name} · Deploy`);
       }
       if (imgEl) {
         imgEl.classList.remove('sprite-strip-24fps', 'sprite-strip-12fps', 'sprite-strip-10fps', 'sprite-strip-8fps');

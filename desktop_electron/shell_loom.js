@@ -6,7 +6,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {Worker, isMainThread, workerData, parentPort} = require('node:worker_threads');
 const plan = require('./renderer/js/shell_loom_plan');
-const {finishCels, encodeGif} = require('./shell_finish');
+const {finishCels, cleanChroma, colorNoise, encodeGif} = require('./shell_finish');
 const root = path.join(__dirname, '..', 'packs');
 const side = 768;
 const keys = Object.keys(plan.actions);
@@ -145,6 +145,13 @@ async function render(action, bytes) {
     frames.push(await registerCell(sharp, cell, w, h, action, i, green));
   }
   const result = finishCels({key:action, anchor:'feet', count:frames.length}, frames, side);
+  if (action === 'idle') {
+    const clean = cleanChroma(result.frames);
+    const noise = colorNoise(result.frames, clean.frames);
+    const applied = noise.samples > 0 && noise.after < noise.before;
+    if (applied) result.frames = clean.frames;
+    result.post.chroma = {...noise, applied, radius:clean.radius, corrected:applied ? clean.corrected : 0};
+  }
   const gif = encodeGif(result.frames, side, delays(holds), false);
   return {gif, frames:frames.length, post:result.post};
 }

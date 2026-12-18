@@ -1038,6 +1038,6 @@ const SHELLDEX_HATCH = (() => {
     landing(ctx, scene, time + scene.land - .23);
     ctx.restore();
   }
-  return { scenes, open, returnToIsland, collect, collectDuration, paintEvolution, soundtrack, soundButton };
+  return { scenes, open, returnToIsland, collect, collectDuration, paint, prepareRoute, paintEvolution, soundtrack, soundButton };
 })();
 if (typeof module !== 'undefined') module.exports = SHELLDEX_HATCH;

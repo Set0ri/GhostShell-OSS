@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
@@ -148,7 +151,7 @@ internal fun ShellLanding(
     id: String, title: String, subtitle: String, active: Boolean,
     background: Color, ink: Color, accent: Color, chrome: FloatingChrome,
     onToggle: () -> Unit, carousel: ShellCarousel, onBrowse: (String) -> Unit, onControls: (() -> Unit)? = null,
-    onIslands: (() -> Unit)? = null,
+    onInspect: (String) -> Unit, onIslands: (() -> Unit)? = null,
     busy: Boolean = false, shellCount: Int = 1,
     recallOther: (() -> Unit)? = null,
     scrollPx: () -> Int,
@@ -156,6 +159,15 @@ internal fun ShellLanding(
 ) {
     val scope = rememberCoroutineScope()
     val hop = remember { Animatable(0f) }
+    val motion = shellMotionEnabled()
+    val growth = rememberGrowth()
+    var greeting by remember(id) { mutableStateOf(false) }
+    val launch = remember(id) { Animatable(if (active) 1f else 0f) }
+    LaunchedEffect(id, active) {
+        if (!motion) launch.snapTo(if (active) 1f else 0f)
+        else if (active) launch.animateTo(1f, tween(400, easing = FastOutLinearInEasing))
+        else launch.animateTo(0f, spring(.74f, 340f))
+    }
     val pager = carousel.pager.takeIf { carousel.attached }
     val canBrowse = carousel.ids.size > 1
     val index = carousel.ids.indexOf(id).coerceAtLeast(0)
@@ -259,11 +271,30 @@ internal fun ShellLanding(
                         CircleAction(Icons.Rounded.ChevronRight, "Next shell", ink, glass) { stepBy(1) }
                     }
                 }
+                Canvas(Modifier.fillMaxHeight(.62f).aspectRatio(1f, matchHeightConstraintsFirst = true)) {
+                    val t = launch.value.coerceIn(0f,1f)
+                    if (t > 0f) {
+                        val r = size.width * (.19f + .47f*t)
+                        val light = accent.copy(.36f*t + .4f*kotlin.math.sin(Math.PI*t).toFloat())
+                        val c = Offset(center.x,size.height*.96f)
+                        drawOval(light, Offset(c.x-r,c.y-r*.16f), Size(2*r,.32f*r),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                    }
+                }
                 Box(Modifier.fillMaxHeight(.62f).aspectRatio(1f, matchHeightConstraintsFirst = true).graphicsLayer {
                     translationY = size.height * .09f - hop.value * 32.dp.toPx()
                     rotationZ = hop.value * -6f
-                }.clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClickLabel = "Make $title jump") {
+                }.clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClickLabel = if (active) "Recall $title" else "Make $title jump") {
+                    if (active) { if (!busy) onToggle(); return@clickable }
+                    growth.earn(id, "tap")
+                    if (!motion) return@clickable
                     scope.launch {
+                        if (growth.current(id) != null) {
+                            greeting = true
+                            delay(1700)
+                            greeting = false
+                            return@launch
+                        }
                         hop.animateTo(1f, tween(160))
                         hop.animateTo(0f, spring(.48f, 470f))
                     }
@@ -274,20 +305,29 @@ internal fun ShellLanding(
                         key(shell, if (previousId == nextId) page else 0) {
                             Box(Modifier.fillMaxSize().clearAndSetSemantics {}.graphicsLayer {
                                 val offset = (page - position()).coerceIn(-1f, 1f)
-                                alpha = 1f - abs(offset)
+                                val flight = if (page == 0) launch.value else 0f
+                                alpha = (1f - abs(offset)) * (1 - flight.coerceIn(0f,1f))
+                                translationY = -flight * size.height * .52f
                                 translationX = offset * size.width * .56f
                                 // Keep the Mech Pilot's feet planted as the smaller sprite slides in.
                                 transformOrigin = TransformOrigin(.5f, .88f)
                                 val body = if (shell.removeSuffix("_shimeji").removeSuffix("_mech").equals("ghostshell", true)) ShellSizing.DEFAULT / ShellSizing.REFERENCE else 1f
-                                scaleX = body * (1f - abs(offset) * .12f)
+                                scaleX = body * (1f - abs(offset) * .12f) * (1f - flight * .42f)
                                 scaleY = scaleX
-                            }) { sprite(shell, Modifier.fillMaxSize()) }
+                            }) {
+                                if (page == 0 && growth.current(shell) != null && !active) {
+                                    PrintActor(ShellPrints.slug(shell), if (greeting) "jump" else "idle",
+                                        growthPortrait(shell), title, Modifier.fillMaxSize())
+                                } else sprite(shell, Modifier.fillMaxSize())
+                            }
                         }
                     }
                 }
             }
             Crossfade(title to subtitle, animationSpec = tween(155), label = "Shell name") { (name, detail) ->
-                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)
+                    .clickable(role = Role.Button, onClickLabel = "View shell card") { onInspect(id) },
+                    horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(name, color = ink, fontWeight = FontWeight.Bold, fontSize = 25.sp, lineHeight = 29.sp,
                         letterSpacing = (-.65).sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(detail, color = ink.copy(alpha = .82f), fontSize = 14.sp, lineHeight = 20.sp,
@@ -355,33 +395,52 @@ private fun DrawScope.drawPlinth(base: Color) {
     drawOval(side.copy(.58f), Offset(cx - rx * .44f, cy - ry * .44f), Size(rx * .88f, ry * .84f))
 }
 
+/** Shared by the landing, collection and expanded card. Compact changes spacing, never the touch target. */
+@Composable
+internal fun DeployAction(
+    chrome: FloatingChrome, recall: Boolean, modifier: Modifier = Modifier,
+    accent: Color = chrome.accent, swarm: Boolean = false, busy: Boolean = false,
+    compact: Boolean = false, label: String = if (recall) "Recall" else "Deploy",
+    onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val motion = shellMotionEnabled()
+    val feedback = LocalHapticFeedback.current
+    val push by animateFloatAsState(if (pressed && motion) .955f else 1f,
+        if (motion) spring(.68f, 540f) else snap(), label = "Deploy press")
+    val fill = if (recall) chrome.pill.compositeOver(chrome.elevated) else accent
+    val ink = if (recall) chrome.ink else if (fill.luminance() > .20f) Color(0xFF07111F) else Color.White
+    val glyph = when { recall -> TrayGlyph.RECALL; swarm -> TrayGlyph.SWARM; else -> TrayGlyph.SOLO }
+    Row(modifier.heightIn(min = PhoneControl.touch).graphicsLayer { scaleX = push; scaleY = push }
+        .clip(CircleShape).background(fill)
+        .clickable(source, null, enabled = !busy, role = Role.Button) {
+            if (motion) feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        }
+        .padding(horizontal = if (compact) 8.dp else PhoneControl.inset, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically) {
+        TraySymbol(glyph, Modifier.size(20.dp), ink, source, enabled = !busy)
+        Text(label, color = ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            lineHeight = 18.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 @Composable
 internal fun DeployControl(
     active: Boolean, busy: Boolean, swarm: Boolean, ink: Color, accent: Color, chrome: FloatingChrome,
     onToggle: () -> Unit, recallOther: (() -> Unit)?,
 ) {
-    @Composable
-    fun action(recall: Boolean, onClick: () -> Unit) {
-        val source = remember { MutableInteractionSource() }
-        val color = if (recall) ink else if (accent.luminance() > .32f) Color(0xFF071B21) else Color.White
-        Row(Modifier.clip(PhoneControl.button).background(if (recall) chrome.pill else accent)
-            .clickable(source, null, enabled = !busy, role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp).padding(horizontal = PhoneControl.inset, vertical = 9.dp),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            TraySymbol(when { recall -> TrayGlyph.RECALL; swarm -> TrayGlyph.SWARM; else -> TrayGlyph.SOLO },
-                Modifier.size(23.dp), color, source)
-            val label = when {
-                recall -> if (busy) "Recalling…" else "Recall"
-                busy && recallOther == null -> "Deploying…"
-                else -> "Deploy"
-            }
-            Text(label, Modifier.padding(start = 8.dp), fontSize = 15.sp, lineHeight = 18.sp,
-                textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, color = color)
-        }
+    val label = when {
+        active -> if (busy) "Recalling…" else "Recall"
+        busy && recallOther == null -> "Deploying…"
+        else -> "Deploy"
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneControl.gap)) {
-        action(active, onToggle)
-        if (recallOther != null) action(true, recallOther)
+        DeployAction(chrome, active, accent = accent, swarm = swarm, busy = busy, label = label, onClick = onToggle)
+        if (recallOther != null) DeployAction(chrome, true, busy = busy,
+            label = if (busy) "Recalling…" else "Recall", onClick = recallOther)
     }
     Text(when {
         active -> "Tap for tools · Drag to × to recall"

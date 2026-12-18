@@ -24,7 +24,6 @@ const dexHatch = typeof SHELLDEX_HATCH !== 'undefined' ? SHELLDEX_HATCH : requir
 const dexEggs = typeof EggArt !== 'undefined' ? EggArt : require('./egg_art.js');
 
 const SHELLDEX_STORAGE_KEY = 'ghostshell_shelldex_v1';
-const SHELLDEX_BACKS = ['Eclipse', 'Riemann', 'Pearl'];
 const SHELLDEX_DEFAULT_ZOOM = 0.86;
 const SHELLDEX_MIN_ZOOM = 0.45;
 const SHELLDEX_MAX_ZOOM = 2.40;
@@ -182,13 +181,8 @@ const SHELLDEX_CATEGORIES = Object.freeze([
   { id: 'Procedural Vector', label: 'Vector' },
 ]);
 
-function escapeHtml(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+const DexPrintView = typeof ShellPrintView !== 'undefined' ? ShellPrintView : require('./shell_print.js');
+const escapeHtml = DexPrintView.escapeHtml;
 
 function renderEggArt(egg, className, label = '') {
   return dexEggs.render(egg.art, className, escapeHtml(label));
@@ -248,8 +242,9 @@ function matchesShelldexCategory(shellCategory, filterCategory) {
   return Array.isArray(aliases[filterCategory]) && aliases[filterCategory].includes(cat);
 }
 
-class ShelldexComponent {
+class ShelldexComponent extends DexPrintView {
   constructor(app) {
+    super();
     this.app = app;
     this.container = (typeof document !== 'undefined' && document.getElementById)
       ? document.getElementById('shelldexContainer')
@@ -322,7 +317,8 @@ class ShelldexComponent {
       }
     }
     return {
-      cardBack: SHELLDEX_BACKS[0],
+      cardBack: DexPrintView.backDesigns[0],
+      catchLight: true,
       firstEggHatched: false,
       nextHatch: 0,
       hatchedShellIds: [],
@@ -350,7 +346,8 @@ class ShelldexComponent {
         }
       }
       return {
-        cardBack: SHELLDEX_BACKS.includes(parsed.cardBack) ? parsed.cardBack : fallback.cardBack,
+        cardBack: DexPrintView.backDesigns.includes(parsed.cardBack) ? parsed.cardBack : fallback.cardBack,
+        catchLight: parsed.catchLight !== false,
         firstEggHatched: Boolean(parsed.firstEggHatched),
         nextHatch: Number.isInteger(parsed.nextHatch) && dexHatch.scenes[parsed.nextHatch] ? parsed.nextHatch : 0,
         hatchedShellIds: Array.isArray(parsed.hatchedShellIds) ? dexRoster.activeIds(parsed.hatchedShellIds) : [],
@@ -497,29 +494,6 @@ class ShelldexComponent {
     if (!ticker) return;
     rootEl.querySelectorAll('img.sprite-strip-24fps, img.sprite-strip-12fps, img.sprite-strip-10fps, img.sprite-strip-8fps').forEach((img) => {
       ticker.registerElement(img);
-    });
-  }
-
-  _freezeGifCanvas(rootEl) {
-    if (!rootEl || typeof rootEl.querySelectorAll !== 'function' || typeof document === 'undefined') return;
-    rootEl.querySelectorAll('img.dex-rest-img[data-needs-freeze="true"]').forEach((img) => {
-      const freezeOnce = () => {
-        try {
-          if (!img.naturalWidth || !img.naturalHeight) return;
-          const canvas = img.parentElement ? img.parentElement.querySelector('canvas.dex-rest-canvas') : null;
-          if (!canvas || typeof canvas.getContext !== 'function') return;
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) return;
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0);
-          canvas.classList.add('ready');
-          img.classList.add('frozen-hidden');
-        } catch (_) {}
-      };
-      if (img.complete && img.naturalWidth > 0) freezeOnce();
-      else img.addEventListener('load', freezeOnce, { once: true });
     });
   }
 
@@ -912,7 +886,7 @@ class ShelldexComponent {
     this.selectedShellId = shellId;
     this.app.switchTab('tab-shelldex');
     const card = this.container.querySelector('[data-dex-shell].is-selected');
-    if (card) this._openPrint(card, null, true);
+    if (card) this._openPrint(card, null, 1);
   }
 
   _edition(shell) {
@@ -938,51 +912,19 @@ class ShelldexComponent {
     card.setAttribute('aria-label', card.getAttribute('aria-label').replace(previous, edition.rarity));
     const dialog = this.container.querySelector('#dexDetails[open]');
     if (!dialog || shell.id !== this.selectedShellId) return;
-    const print = card.querySelector('.dex-print').cloneNode(true);
-    dialog.querySelector('#dexDetailHabitat').replaceChildren(print);
+    const print = dialog.querySelector('#dexDetailHabitat .dex-print');
+    if (!print) return;
     this._growthPortrait(dialog, shell, edition);
     this._freezeGifCanvas(print);
     this._setPrintMotion(print, shell);
   }
 
-  _renderPrint(shell, number, island, edition) {
+  _renderPrint(shell, number, island, edition, rest = this._resolveRestSprite(shell)) {
     const form = dexForms.namedPackForm(shell);
     const editionName = shell.id === 'yor_plugsuit_hd_shimeji' || shell.id === dexRoster.starters.yor
       ? shell.shortName : edition?.name;
-    const name = escapeHtml(form ? form.labels[form.selected] : editionName || shell.shortName || shell.name);
-    const rest = this._resolveRestSprite(shell);
-    const scene = edition ? `assets/shelldex/still-worlds/${edition.art}.webp` : island.scapeUrl;
-    // URLs in these custom properties resolve from css/shelldex.css.
-    const layer = edition ? `--isle: url('../assets/shelldex/still-worlds/islands/${edition.art}.webp'); --light: ${edition.glow};` : '';
-    const finish = edition && edition.slot == null ? edition.rarity : '';
-    const icon = edition?.icon ? dexIcons.renderHudIcon(edition.icon, 13) : '';
-    const showRank = edition?.growth || edition?.icon || (finish && !['Mythic', 'Masterpiece'].includes(finish));
-    return `
-      <span class="dex-print"${edition?.growth ? ' data-growth="' + edition.growth.index + '"' : ''} data-art="${edition?.art || 'classic'}"
-            ${edition ? `data-motion="${edition.motion}"` : ''} ${finish ? `data-finish="${finish}"` : ''}
-            style="--scene: url('../${scene}'); ${layer} --tint: ${island.accent}; --floor: ${edition?.floor || island.stageFloor}%">
-        <span class="dex-sky"></span>
-        <span class="dex-space" aria-hidden="true">
-          <span class="dex-float">
-            <span class="dex-land"></span>
-            <span class="dex-card-sprite-box">
-              ${rest.needsCanvasFreeze ? '<canvas class="dex-rest-canvas"></canvas>' : ''}
-              <img class="dex-rest-img" src="${escapeHtml(rest.url)}" alt="" draggable="false" loading="lazy"
-                   data-needs-freeze="${Boolean(rest.needsCanvasFreeze)}"
-                   data-fallback-src="${escapeHtml(getHoverIdleFallbackUrl(shell))}" />
-            </span>
-          </span>
-        </span>
-        <span class="dex-card-num">#${number}</span>
-        <span class="dex-card-foot">
-          ${showRank ? `<span class="dex-rank">${icon}${edition.rarity}</span>` : ''}
-          <span class="dex-card-name">${name}</span>
-          ${edition?.art === 'ink' ? '<span class="dex-seal" lang="ja">神話</span>' : ''}
-          ${edition?.growth ? globalThis.Growth.face(shell) : !edition || ['Rare', 'Epic'].includes(edition.rarity)
-            ? `<span class="dex-caption">${edition?.title || island.name}</span>` : ''}
-        </span>
-        ${edition?.art === 'tide' ? '<span class="dex-series">SW · 01</span>' : ''}
-      </span>`;
+    return super._renderPrint(shell, number, island, edition, rest,
+      form ? form.labels[form.selected] : editionName || shell.shortName || shell.name, getHoverIdleFallbackUrl(shell));
   }
 
   _renderDexView(allShells, pendingEggs) {
@@ -1080,11 +1022,11 @@ class ShelldexComponent {
           <div class="dex-zoom">
             <div class="dex-tilt">
               <div class="dex-turn">
-                <button type="button" id="dexDetailHabitat" aria-label="Flip to shell details"></button>
-                <article id="dexReverse" inert>
+                <button type="button" id="dexDetailHabitat" class="dex-detail-face" aria-label="Flip to shell details"></button>
+                ${panoramaFace()}
+                <article id="dexReverse" tabindex="0" aria-label="Card back" inert>
                   <header class="dex-detail-header">
                     <span id="dexDetailCategory"></span>
-                    <span id="dexDetailNumber"></span>
                   </header>
                   <button type="button" class="dex-medallion" id="btnDexReplay" aria-label="Replay reveal" title="Replay reveal">${dexIcons.renderHudIcon('play', 14)}</button>
                   <h2 id="dexDetailName" aria-live="polite"></h2>
@@ -1096,13 +1038,9 @@ class ShelldexComponent {
                     <button type="button" id="btnDexViewIsland">
                       ${dexIcons.renderHudIcon('globe', 15)} <span></span> ${dexIcons.renderHudIcon('chevronRight', 13)}
                     </button>
-                    <button type="button" id="btnDexAbout" aria-label="About" aria-controls="dexDetailBio" aria-expanded="false">
-                      <svg class="dex-info-icon" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7" fill="transparent"/>
-                        <path d="M12 11.5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                        <circle cx="12" cy="7.6" r="1.25" fill="currentColor"/>
-                      </svg>
-                      About ${dexIcons.renderHudIcon('chevronDown', 14)}
+                    <button type="button" id="btnDexAbout" aria-controls="dexDetailBio" aria-expanded="false">
+                      <span id="dexDetailNumber"></span>
+                      ${dexIcons.renderHudIcon('chevronDown', 14)}
                     </button>
                   </footer>
                   <p id="dexDetailBio" hidden></p>
@@ -1110,29 +1048,14 @@ class ShelldexComponent {
               </div>
             </div>
           </div>
-          <button type="button" id="btnDexBackStyle" hidden popovertarget="dexBackMenu" aria-label="Choose card back" title="Choose card back">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="9" y="3" width="12" height="17" rx="2.5"/><path d="M6 6 3.9 6.5a2 2 0 0 0-1.5 2.4l2.4 10.4a2 2 0 0 0 2.4 1.5"/>
-              <path d="m15 8.5 2.3 3-2.3 3-2.3-3z" fill="currentColor" stroke="none"/>
-            </svg>
-          </button>
-          <div id="dexBackMenu" popover="auto" role="group" aria-label="Card back">
-            ${SHELLDEX_BACKS.map(name => `<button type="button" data-back="${name}" aria-pressed="false">
-              <span aria-hidden="true"></span>${name}${dexIcons.renderHudIcon('check',16)}
-            </button>`).join('')}
-          </div>
-          <button type="button" id="btnDexFlip" title="Flip card" aria-label="Flip card" aria-controls="dexReverse" aria-pressed="false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 2v20M8 5H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h3M16 5h1m3 1v1m0 4v2m0 4v1m-3 1h-1"/>
-            </svg>
-          </button>
           <button type="button" class="dex-round" id="btnDexNext" title="Next (→)" aria-label="Next shell" aria-keyshortcuts="ArrowRight">
             ${dexIcons.renderHudIcon('chevronRight', 18)}
           </button>
         </div>
         <div class="dex-detail-actions" role="group" aria-label="Card actions">
+          <div class="pack-card-controls">${shellCardViews()}</div>
           <button type="button" id="btnDexForm" hidden></button>
-          <button type="button" id="btnDexDeployShell"></button>
+          <button type="button" id="btnDexDeployShell" class="shell-deploy"></button>
           <button type="button" id="btnDexOpenCard" title="Edit card" aria-label="Edit card">
             ${dexIcons.renderHudIcon('pencil', 15)} Edit
           </button>
@@ -1236,47 +1159,6 @@ class ShelldexComponent {
     });
   }
 
-  // Keep the painted print visible while the optional cutouts decode. Commit
-  // a whole scene at once, and only if it still belongs to the active card.
-  async _mountDiorama(print, planes) {
-    const space = print.querySelector('.dex-space');
-    const island = space.querySelector('.dex-float');
-    const art = print.dataset.art;
-    const images = new Map();
-    // Don't retire the original painting until the island itself is ready.
-    const textures = planes.includes('plinth') ? planes : ['island', ...planes];
-    try {
-      await Promise.all(textures.map(name => {
-        if (name === 'sun' || name === 'ring') return;
-        const image = new Image();
-        const file = name === 'island' ? `islands/${art}` : `depth/${art}-${name}`;
-        image.src = `assets/shelldex/still-worlds/${file}.webp`;
-        images.set(name, image);
-        return image.decode();
-      }));
-    } catch (error) {
-      console.warn('Using the original Shelldex print for', art, error);
-      return;
-    }
-    if (!print.isConnected || this.motionPreference?.matches || print.classList.contains('has-depth')) return;
-
-    for (const name of planes) {
-      const image = images.get(name);
-      const texture = image ? `url("${image.src}")` : 'var(--scene)';
-      if (name === 'plinth') {
-        island.style.setProperty('--isle', texture);
-        continue;
-      }
-      const layer = document.createElement('span');
-      layer.className = 'dex-plane';
-      layer.dataset.plane = name;
-      layer.style.setProperty('--texture', texture);
-      if (name === 'colonnade' || name === 'wisteria') island.append(layer);
-      else space.append(layer);
-    }
-    print.classList.add('has-depth');
-  }
-
   _setPrintMotion(print, shell) {
     const box = print.querySelector('.dex-card-sprite-box');
     if (this.motionPreference?.matches) {
@@ -1301,30 +1183,7 @@ class ShelldexComponent {
     box.append(actor);
     image.src = idle.url;
     this._registerStripSprites(print);
-    this._dressPrint(print);
-    const planes = dexPrints.get(shell.id)?.planes;
-    if (planes) this._mountDiorama(print, planes);
-  }
-
-  // Only the enlarged card gets moving foreground particles. The phase offsets
-  // are deterministic so revisiting a scene never produces a flash of new lights.
-  _dressPrint(print) {
-    const { art, motion } = print.dataset;
-    if (!motion) return;
-    const dust = document.createElement('span');
-    dust.className = 'dex-dust';
-    dust.setAttribute('aria-hidden', 'true');
-    const count = art === 'void' || art === 'ink' ? 5 : (motion === 'ember' ? 19 : 13);
-    for (let i = 0; i < count; i++) {
-      const mote = document.createElement('i');
-      const phase = i * 17 + art.length;
-      const x = ((i * 23 + art.length) % 36) + (i % 2 ? 61 : 3);
-      const y = motion === 'ember' ? 34 + phase % 42 : 12 + (phase * 7) % 57;
-      mote.style.cssText = `left: ${x}%; top: ${y}%; --size: ${1 + i % 4 * .48}px;
-        --phase: -${phase * 127}ms; --drift: ${3.4 + i % 5 * .87}s`;
-      dust.append(mote);
-    }
-    print.querySelector('.dex-space').append(dust);
+    this._preparePrintScene(print, dexPrints.get(shell.id));
   }
 
   _revealPrint(print, shell, opening = false, collecting = false) {
@@ -1341,69 +1200,6 @@ class ShelldexComponent {
       { opacity: 0, translate: '0 6px' },
       { opacity: 1, translate: '0 0' },
     ], { duration: 360, delay: collecting ? 480 : 255, easing: 'ease-out', fill: 'backwards' });
-  }
-
-  // Read the fixed stage, not the animated hit target. Use the most recent
-  // sample once per frame and let the last few pixels outside the card ease
-  // back to neutral, so a moving edge can't toggle its own hover state.
-  _bindPrintTilt(dialog, stage, surface) {
-    let x = 0, y = 0, targetX = 0, targetY = 0;
-    let frame = 0, last = 0;
-    const center = () => {
-      dialog.classList.remove('is-inspecting');
-      cancelAnimationFrame(frame);
-      frame = last = 0;
-      x = targetX = 0;
-      y = targetY = 0;
-      surface.style.removeProperty('--dx');
-      surface.style.removeProperty('--dy');
-    };
-    const step = now => {
-      if (!dialog.open || !dialog.isConnected || this.motionPreference?.matches) return center();
-      const dt = last ? Math.min(now - last, 34) : 16;
-      const gain = 1 - Math.exp(-dt / 78);
-      x += (targetX - x) * gain;
-      y += (targetY - y) * gain;
-      const settled = Math.max(Math.abs(targetX - x), Math.abs(targetY - y)) < .001;
-      if (settled) {
-        x = targetX;
-        y = targetY;
-      }
-      surface.style.setProperty('--dx', x.toFixed(4));
-      surface.style.setProperty('--dy', y.toFixed(4));
-      last = settled ? 0 : now;
-      frame = settled ? 0 : requestAnimationFrame(step);
-    };
-    const aim = (nextX, nextY) => {
-      if (targetX === nextX && targetY === nextY) return;
-      targetX = nextX;
-      targetY = nextY;
-      if (!frame) frame = requestAnimationFrame(step);
-    };
-    dialog.addEventListener('pointermove', event => {
-      if (dialog.classList.contains('is-collecting')) return;
-      if (event.pointerType === 'touch' || this.motionPreference?.matches) {
-        return center();
-      }
-      const r = stage.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const { clientX, clientY } = event;
-      const exploring = clientX > r.left + 32 && clientX < r.right - 32 &&
-        clientY > r.top + 24 && clientY < r.bottom - 50;
-      dialog.classList.toggle('is-inspecting', exploring && !dialog.classList.contains('is-flipped'));
-      const outside = Math.max(0, r.left - clientX, clientX - r.right, r.top - clientY, clientY - r.bottom);
-      const weight = Math.max(0, 1 - outside / 56);
-      const axis = n => weight * Math.max(-1, Math.min(1, 2 * n - 1));
-      aim(axis((clientX - r.left) / r.width), axis((clientY - r.top) / r.height));
-    });
-    const leave = () => {
-      dialog.classList.remove('is-inspecting');
-      aim(0, 0);
-    };
-    dialog.addEventListener('pointerleave', leave);
-    dialog.addEventListener('pointercancel', leave);
-    dialog.addEventListener('close', center);
-    return center;
   }
 
   _growthPortrait(dialog, shell, edition) {
@@ -1439,9 +1235,7 @@ class ShelldexComponent {
     find('dexDetailCategory').textContent = edition?.growth ? 'Evolving' : part != null
       ? `Still Worlds · 0${part + 1}` : shell.category || 'Companion';
     const rank = edition?.rarity || 'Classic';
-    // Keep the interactive family tree for evolving shells.
-    if (lineage.querySelector('.growth-lineage')) delete reverse.dataset.plate;
-    else reverse.dataset.plate = rank;
+    reverse.dataset.plate = dexPrints.get(shell.id)?.rarity || rank;
     const form = dexForms.namedPackForm(shell);
     const switcher = find('btnDexForm');
     switcher.hidden = !form;
@@ -1465,9 +1259,7 @@ class ShelldexComponent {
     islandLink.dataset.jumpIsland = island.id;
     islandLink.querySelector('span').textContent = island.name;
     const deployed = this.app?.isShellDeployed?.(shell.id);
-    find('btnDexDeployShell').innerHTML = deployed
-      ? `${dexIcons.renderHudIcon('recall', 15)} Recall`
-      : `${dexIcons.renderHudIcon('deploy', 15)} Deploy`;
+    find('btnDexDeployShell').innerHTML = dexIcons.renderDeployLabel(deployed);
     const bio = find('dexDetailBio');
     const traits = edition?.growth && edition.affinity
       ? [edition.affinity, edition.nature, edition.peak].join(' · ') + '.'
@@ -1476,6 +1268,7 @@ class ShelldexComponent {
     bio.textContent = [story, traits, edition?.story && shell.quote, shell.bio].filter(Boolean).join(' ');
     bio.hidden = true;
     const about = find('btnDexAbout');
+    about.setAttribute('aria-label', 'Shell details, number ' + number);
     about.hidden = !reverse.dataset.plate && !bio.textContent && !edition?.affinity;
     about.title = reverse.dataset.plate ? 'Shell details' : 'About';
     about.setAttribute('aria-expanded', 'false');
@@ -1493,27 +1286,7 @@ class ShelldexComponent {
     const about = find('btnDexAbout');
     const bio = find('dexDetailBio');
     const habitat = find('dexDetailHabitat');
-    const flip = find('btnDexFlip');
     const reverse = find('dexReverse');
-    const backStyle = find('btnDexBackStyle');
-    const backMenu = find('dexBackMenu');
-    const syncBack = () => {
-      reverse.dataset.back = this.state.cardBack;
-      for (const button of backMenu.querySelectorAll('button')) {
-        button.setAttribute('aria-pressed', String(button.dataset.back === this.state.cardBack));
-        button.dataset.plate = reverse.dataset.plate || 'Classic';
-      }
-    };
-    backMenu.addEventListener('keydown', event => event.stopPropagation());
-    backMenu.addEventListener('click', event => {
-      const choice = event.target.closest('button')?.dataset.back;
-      if (!SHELLDEX_BACKS.includes(choice)) return;
-      this.state.cardBack = choice;
-      this._saveState();
-      syncBack();
-      backMenu.hidePopover();
-      backStyle.focus({ preventScroll: true });
-    });
     const stage = dialog.querySelector('.dex-detail-stage');
     const zoom = dialog.querySelector('.dex-zoom');
     const center = this._bindPrintTilt(dialog, stage, zoom);
@@ -1527,18 +1300,16 @@ class ShelldexComponent {
       transferFlight = null;
     };
 
-    const turn = back => {
+    let player, metadata;
+    const turn = bindShellFaces(dialog, this, habitat, reverse, side => {
       stopTransfer();
       center();
-      dialog.classList.toggle('is-flipped', back);
-      if (backMenu.matches(':popover-open')) backMenu.hidePopover();
-      backStyle.hidden = !back || !reverse.dataset.plate;
-      flip.setAttribute('aria-pressed', String(back));
-      flip.title = back ? 'Show front' : 'Flip card';
-      flip.setAttribute('aria-label', flip.title);
-      habitat.inert = back;
-      reverse.inert = !back;
-    };
+      player?.setSide(side);
+      if (side !== 2) {
+        bio.hidden = true;
+        about.setAttribute('aria-expanded','false');
+      }
+    });
     const show = (position, direction = 0, transfer, back = false) => {
       index = (position + cards.length) % cards.length;
       const card = cards[index];
@@ -1548,7 +1319,6 @@ class ShelldexComponent {
       const { number, island } = this.getHabitat(shell.id, catalog);
       const edition = this._edition(shell);
       this._showPrintInfo(dialog, shell, number, island, edition);
-      syncBack();
       previous.hidden = next.hidden = cards.length < 2;
       const picker = dialog.querySelector('.dex-style-picker');
       const slot = card.closest('[data-style-slot]');
@@ -1562,25 +1332,42 @@ class ShelldexComponent {
         picker.replaceChildren(label, holder);
         dexStyles.bind(holder, group, (item, keyboard, delta) => {
           cards[index] = this._showStyle(slot, group, item);
-          show(index, delta, null, dialog.classList.contains('is-flipped'));
+          show(index, delta, null, Number(dialog.dataset.side));
           if (keyboard) picker.querySelector('.style-cycle')?.focus({preventScroll:true});
         });
       }
 
-      // Clone the same art layers, swapping in a live sprite only for the open card.
-      const print = card.querySelector('.dex-print').cloneNode(true);
+      // The front keeps its original print. Details follows the player's current form.
+      const printed = dexPrints.get(shell.id);
+      habitat.innerHTML = this._renderPrint(shell, number, island, printed);
+      const print = habitat.firstElementChild;
+      player?.dispose();
+      player = null;
+      const meta = dialog.querySelector('.pack-meta');
+      const still = print.cloneNode(true);
+      for (const child of meta.children) child.replaceChildren();
+      meta.setAttribute('aria-busy','true');
+      metadata ??= localCardCatalog();
+      metadata.then(entries => {
+        if (!dialog.open || habitat.firstElementChild !== print) return;
+        const pack = localCardPack(shell, entries);
+        const url = this._resolveRestSprite(shell).url;
+        player = renderPanorama(dialog, this, still, shell, pack,
+          number, island, printed, pack.installed && getShellAssetBasePath(shell), url);
+        meta.removeAttribute('aria-busy');
+      });
       dialog.dataset.art = print.dataset.art;
       dialog.style.setProperty('--scene', print.style.getPropertyValue('--scene'));
       dialog.style.setProperty('--light', edition?.glow || island.accent);
       dialog.toggleAttribute('data-finish', print.hasAttribute('data-finish'));
-      habitat.replaceChildren(print);
       const rest = print.querySelector('.dex-rest-img');
       rest.loading = 'eager';
       rest.classList.remove('frozen-hidden');
       print.querySelector('canvas')?.classList.remove('ready');
       this._freezeGifCanvas(print);
       this._setPrintMotion(print, shell);
-      turn(back);
+      turn(back === true ? 2 : Number(back), false);
+      if (back === true && edition?.growth) about.click();
       zoom.getAnimations().forEach(animation => animation.cancel());
       this._revealPrint(print, shell, !dialog.open, !!transfer);
       if (!dialog.open) {
@@ -1600,15 +1387,6 @@ class ShelldexComponent {
       }
     };
 
-    // The visible face can change between pointer down and up. Listen on
-    // their shared stage, leaving the controls on the reverse independent.
-    zoom.addEventListener('click', event => {
-      const control = event.target.closest('button, a');
-      if (control && control !== habitat) return;
-      turn(!habitat.inert);
-      flip.focus({ preventScroll: true });
-    });
-    flip.addEventListener('click', () => turn(!habitat.inert));
     find('btnDexForm').addEventListener('click', () => {
       const shell = this._getShellById(this.selectedShellId);
       const form = dexForms.namedPackForm(shell);
@@ -1628,8 +1406,8 @@ class ShelldexComponent {
       const shell = this._getShellById(this.selectedShellId);
       const p = globalThis.Growth?.get(shell);
       if (p?.index && GrowthEffects.reveal(shell, p, this.app)) return;
-      turn(false);
-      flip.focus({ preventScroll: true });
+      turn(0);
+      habitat.focus({ preventScroll: true });
       this._revealPrint(habitat.firstElementChild, this._getShellById(this.selectedShellId));
     });
     const open = (card, transfer, back) => {
@@ -1652,7 +1430,7 @@ class ShelldexComponent {
     previous.addEventListener('click', () => step(-1));
     next.addEventListener('click', () => step(1));
     dialog.addEventListener('keydown', event => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('.pack-actions')) return;
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
       step(event.key === 'ArrowLeft' ? -1 : 1);
@@ -1663,6 +1441,9 @@ class ShelldexComponent {
       stopTransfer();
       this._stopGreeting?.();
       this._stopGreeting = null;
+      player?.dispose();
+      player = metadata = null;
+      for (const child of dialog.querySelector('.pack-meta').children) child.replaceChildren();
       habitat.replaceChildren();
       const card = cards[index];
       if (card) {
@@ -1690,7 +1471,7 @@ class ShelldexComponent {
     });
     find('btnDexOpenCard').addEventListener('click', () => {
       dialog.close();
-      this.app?.openCharacterCard?.(this.selectedShellId, 'tab-shelldex');
+      this.app?.openCharacterCard?.(this.selectedShellId, this.app.currentTab);
     });
     return open;
   }
@@ -1705,7 +1486,18 @@ class ShelldexComponent {
     // An island can open an offscreen print. Give it a visible home for
     // the return flight before the modal freezes scrolling.
     if (!card) return;
-    card.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    if (this.app.currentTab === 'tab-shelldex') {
+      card.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    } else {
+      // The native print viewer can also open above Deploy while its grid is hidden.
+      const dialog = this.container.querySelector('#dexDetails');
+      const parent = dialog.parentElement;
+      document.body.append(dialog);
+      dialog.addEventListener('close', () => {
+        if (parent.isConnected) parent.append(dialog);
+        else dialog.remove();
+      }, { once: true });
+    }
     this._openPrint(card, transfer);
   }
 
@@ -1795,7 +1587,7 @@ class ShelldexComponent {
 
             ${isEgg
               ? `<button type="button" class="shelldex-dock-accent-btn" id="btnDockHatchEgg" ${missingPack ? 'disabled' : ''}>${missingPack ? 'Pack missing' : eggAction}</button>`
-              : `<button type="button" class="shelldex-dock-pill-btn ${isDeployed ? 'is-deployed' : ''}" id="btnDockDeployShell">${isDeployed ? 'Recall' : 'Deploy'}</button>`
+              : `<button type="button" class="shell-deploy shelldex-dock-pill-btn ${isDeployed ? 'is-deployed' : ''}" id="btnDockDeployShell">${dexIcons.renderDeployLabel(isDeployed)}</button>`
             }
           </div>
         </div>
@@ -1886,8 +1678,8 @@ class ShelldexComponent {
             </button>
             <div class="hatch-actions">
               <button type="button" id="btnRevealInspect">${dexIcons.renderHudIcon('photo', 17)} Card details</button>
-              <button type="button" id="btnRevealDeploy" ${deployed ? 'hidden' : ''}>
-                ${dexIcons.renderHudIcon('monitor', 17)} Deploy to desktop
+              <button type="button" class="shell-deploy" id="btnRevealDeploy" ${deployed ? 'hidden' : ''}>
+                ${dexIcons.renderDeployLabel(false)}
               </button>
             </div>
           </div>
@@ -1897,6 +1689,7 @@ class ShelldexComponent {
       </dialog>
     `);
     const dialog = this.container.querySelector('#shelldexRevealOverlay');
+    dialog.querySelector('#hatchBack').toggleAttribute('data-no-sweep', !this.state.catchLight);
     const dismiss = () => this.dismissReveal();
     dialog.querySelector('#btnRevealContinue').addEventListener('click', () => {
       if (this.viewMode !== 'island' || dialog.classList.contains('is-instant') || this.motionPreference?.matches) return dismiss();

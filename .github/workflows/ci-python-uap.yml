@@ -7,7 +7,7 @@ on:
       - "tools/uap/**"
       - "v2/pipelines/**"
       - "v2/tests/**"
-      - "v2/crates/**"
+      - "engine/crates/**"
       - "v2/plugins/**"
       - "assets/**"
       - "docs/media/screenshots/**"
@@ -21,7 +21,7 @@ on:
       - "tools/uap/**"
       - "v2/pipelines/**"
       - "v2/tests/**"
-      - "v2/crates/**"
+      - "engine/crates/**"
       - "v2/plugins/**"
       - "assets/**"
       - "docs/media/screenshots/**"
@@ -61,7 +61,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Build Rust Host Bridge
-        run: python scripts/oss/cargo_reproducible.py --manifest-path v2/Cargo.toml --build-release-bin host_bridge
+        run: python scripts/oss/cargo_reproducible.py --manifest-path engine/Cargo.toml --build-release-bin host_bridge
 
       - name: Install Test Dependencies
         run: |

@@ -1,10 +1,19 @@
 """Extract a verified ShellDex data archive into a fresh staging directory."""
 import json
+import ntpath
+from pathlib import PureWindowsPath
 from pathlib import Path
 import shutil
 import stat
 import sys
 import zipfile
+
+
+def reserved(part):
+    # Windows device names are unsafe even on a non-Windows build host.
+    if hasattr(ntpath, "isreserved"):
+        return ntpath.isreserved(part)
+    return PureWindowsPath(part).is_reserved()
 
 
 def unpack(archive, destination, slug):
@@ -18,7 +27,7 @@ def unpack(archive, destination, slug):
                 continue
             parts = item.filename.split("/")
             if any(part in ("", ".", "..") or "\\" in part or ":" in part or
-                   part.rstrip(" .") != part or Path(part).is_reserved() for part in parts):
+                   part.rstrip(" .") != part or reserved(part) for part in parts):
                 raise ValueError("Unsafe pack path")
             target = destination.joinpath(*parts)
             if stat.S_ISLNK(item.external_attr >> 16) or target.suffix.lower() not in {

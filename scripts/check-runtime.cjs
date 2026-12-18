@@ -11,7 +11,7 @@ const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { createInterface } = require('node:readline');
 
-const binary = path.resolve(process.argv[2] || path.join(__dirname, '../v2/target/release',
+const binary = path.resolve(process.argv[2] || path.join(__dirname, '../engine/target/release',
   process.platform === 'win32' ? 'host_bridge.exe' : 'host_bridge'));
 const warmup = 40;
 const samples = 300;
@@ -157,7 +157,7 @@ async function probe(count, catalog) {
 
 async function main() {
   if (!fs.existsSync(binary)) throw new Error(
-    'Build host_bridge with cargo build --manifest-path v2/Cargo.toml --release --locked --bin host_bridge');
+    'Build host_bridge with cargo build --manifest-path engine/Cargo.toml --release --locked --bin host_bridge');
   const catalog = {};
   const { planRoundTripMs, ...single } = await probe(1, catalog);
   const results = [single, await probe(3), await probe(10)];

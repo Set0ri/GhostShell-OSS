@@ -227,4 +227,78 @@ function encodeGif(frames, size, delays, once) {
   return Buffer.from(gif.bytes());
 }
 
-module.exports = {finishCels, encodeGif, version};
+// A similar light level alone is not evidence of a matching material.
+// Find a local consensus in two opponent-color channels, never copying
+// brightness, silhouette or position. Work on the original stack, including
+// the loop boundary. No frame depends on a previously filtered result.
+function cleanChroma(input){
+  const n=input.length
+  assert(n>=3 && input.every(f=>Buffer.isBuffer(f) && f.length===input[0].length && f.length%4===0))
+  const radius=Math.min(5,Math.floor((n-1)/2))
+  const around=Array.from({length:2*radius},(_,i)=>i<radius?i-radius:i-radius+1)
+  let corrected=0
+  const frames=input.map((f,i)=>{
+    const out=Buffer.from(f)
+    const refs=around.map(d=>input[(i+d+n)%n])
+    for(let p=0;p<f.length;p+=4){
+      if(f[p+3]<245)continue
+      const r=f[p],g=f[p+1],b=f[p+2],y=r+2*g+b
+      if(y<32 || y>992)continue
+      let u=0,v=0,weight=0,prior=0
+      for(let j=0;j<refs.length;j++){
+        const other=refs[j]
+        if(other[p+3]<245)continue
+        const dr=other[p]-r,dg=other[p+1]-g,db=other[p+2]-b
+        const du=dr-dg,dv=db-dg
+        const light=Math.abs(dr+2*dg+db)/4
+        const color=Math.max(Math.abs(du),Math.abs(dv),Math.abs(du-dv))
+        if(light>=22 || color>=36)continue
+        const k=Math.min(1,(22-light)/12)*Math.min(1,(36-color)/21)
+        weight+=k
+        if(j<radius)prior+=k
+        u+=k*du
+        v+=k*dv
+      }
+      // Require support on both sides. Do not carry a flash, accessory
+      // or new shadow over a cut. Limit corrections at gamut boundaries.
+      if(prior<.75 || weight-prior<.75 || weight<Math.min(3,2*radius))continue
+      const factor=Math.min(1/(1+weight),12/Math.max(1,Math.abs(u),Math.abs(v)))
+      const dg=Math.round(-(u+v)*factor/4)
+      const dr=Math.round((3*u-v)*factor/4)
+      const db=-dr-2*dg
+      if(!(dr||dg||db) || Math.min(r+dr,g+dg,b+db)<0 || Math.max(r+dr,g+dg,b+db)>255)continue
+      out[p]=r+dr;out[p+1]=g+dg;out[p+2]=b+db
+      corrected++
+    }
+    return out
+  })
+  return {frames,radius,corrected}
+}
+
+// Compare the same low-motion samples on either side of the color pass.
+// Report broader motion separately with the standard decoded export checks.
+function colorNoise(input,output){
+  let before=0,after=0,samples=0
+  function error(a,b,c,p){
+    const green=2*b[p+1]-a[p+1]-c[p+1]
+    return (Math.abs(2*b[p]-a[p]-c[p]-green)+Math.abs(2*b[p+2]-a[p+2]-c[p+2]-green))/4
+  }
+  for(let i=0;i<input.length;i++){
+    const j=(i+1)%input.length,a=input.at(i-1),b=input[i],c=input[j]
+    const left=output.at(i-1),right=output[j],current=output[i]
+    for(let p=0;p<b.length;p+=4){
+      if(Math.min(a[p+3],b[p+3],c[p+3])<245)continue
+      let steady=true
+      for(let q=p;q<p+3;q++){
+        if(Math.max(a[q],b[q],c[q])-Math.min(a[q],b[q],c[q])>12){steady=false;break}
+      }
+      if(!steady)continue
+      before+=error(a,b,c,p)
+      after+=error(left,current,right,p)
+      samples++
+    }
+  }
+  return {samples,before:+(before/(samples||1)).toFixed(5),after:+(after/(samples||1)).toFixed(5)}
+}
+
+module.exports = {finishCels, cleanChroma, colorNoise, encodeGif, version};

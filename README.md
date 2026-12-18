@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="v2/apps/android/app/src/main/res/drawable/ic_ghostshell_logo.png" width="96" alt="GhostShell logo" />
+<img src="apps/android/runtime/app/src/main/res/drawable/ic_ghostshell_logo.png" width="96" alt="GhostShell logo" />
 
 # GhostShell
 
@@ -10,7 +10,7 @@
 
 [Install and compile](docs/install-companions.md) · [Give your agent a companion](docs/install-companions.md#give-your-coding-agent-its-own-shell) · [Download the apps](https://github.com/Set0ri/GhostShell-OSS/releases/latest)
 
-[Product scope](docs/companion-clients.md) · [How companions move](docs/physical-behavior.md) · [Shared runtime plan](docs/shared-runtime-plan.md) · [Build the iOS preview](ios/README.md)
+[Product scope](docs/companion-clients.md) · [How companions move](docs/physical-behavior.md) · [Shared runtime plan](docs/shared-runtime-plan.md) · [Build the iOS preview](apps/ios/README.md)
 
 **[Browse all 81 shells](docs/shells.md) · [Get 68 more shells in ShellDex](https://github.com/Set0ri/Shelldex#readme)**
 
@@ -44,8 +44,8 @@ A local graphical desktop is required for the agent window. See [setup and remov
 | Platform | Getting started |
 | --- | --- |
 | macOS and Windows | Install Node.js with npm and [Rust](https://rustup.rs). Run `rustup target add wasm32-unknown-unknown` once, then run `npm ci --prefix desktop_electron` and `npm start --prefix desktop_electron`. |
-| Android | [Install the Compose client](v2/apps/android/ANDROID.md) with its native runtime. |
-| iPhone and iPad | **Coming soon.** [Build the iOS preview yourself](ios/README.md) on a Mac. |
+| Android | [Install the Compose client](apps/android/runtime/ANDROID.md) with its native runtime. |
+| iPhone and iPad | **Coming soon.** [Build the iOS preview yourself](apps/ios/README.md) on a Mac. |
 
 ---
 
@@ -225,13 +225,13 @@ Run the commands from the repository root. The Python end-to-end tests require t
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo build --manifest-path v2/Cargo.toml --release --bin host_bridge
-cargo test --manifest-path v2/Cargo.toml --workspace
+cargo build --manifest-path engine/Cargo.toml --release --bin host_bridge
+cargo test --manifest-path engine/Cargo.toml --workspace
 npm --prefix desktop_electron test
-npm --prefix v2/apps/desktop test
-node v2/apps/shell_ui_rig/test_rig.mjs
+npm --prefix apps/desktop/alternate test
+node apps/desktop/shell_ui_rig/test_rig.mjs
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
-(cd v2/apps/android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
+(cd apps/android/runtime && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 python -m pip install pytest numpy pillow pyyaml opencv-python-headless scipy jsonschema
 python scripts/visual/restore_gallery.py
 python tools/demo_video/generate_demo_videos.py
@@ -241,6 +241,16 @@ python scripts/oss/test_oss_release.py --target . --strict --run-builds
 ```
 
 ---
+
+## Building from source
+
+[Source layout and verification](docs/repository-migration.md) describes the app entry points and how to reproduce a release checkout.
+Run `npm --prefix apps/desktop run setup` to install desktop dependencies and verify the eight hatch paintings from the pinned public history.
+A shallow clone fetches the same paintings from GitHub.
+
+Mobile builds restore 94 original Oden and Milk clips from two public ShellDex releases on first use. Allow about 1.9 GB of downloads.
+For an offline build, run `python3 tools/catalog/restore_growth.py --packs /path/to/zips` with both complete ZIPs first.
+The script verifies the packs and each extracted file. Later builds reuse the verified clips and preserve local changes.
 
 ## Repository Layout
 
@@ -258,15 +268,16 @@ assets/
   recipes/eat_popcorn/            Non-destructive prop overlay recipe assets
   PROVENANCE.json                 Machine-readable SHA-256 & CC-BY-4.0 asset provenance
 packs/schema/                     JSON Schema for Bring-Your-Own (BYO) community character packs
-desktop_electron/                 Windows and macOS app with an embedded Rust runtime
-ios/                              SwiftUI app with a static Rust library and companion widgets
-app/                              Legacy Android compatibility tests and sources
+apps/
+  desktop/                        Electron host, alternate client and UI rig
+  android/runtime/                Shipping Gradle app and JNI integration
+  ios/                            SwiftUI preview, companion widgets and Apple bindings
+desktop_electron/                 Shared renderer, local development scripts and parity tests
+engine/                           Rust workspace, crates and host bridge
+packages/                         Shared card, pack, catalog and agent interfaces
+shared/                           Catalog snapshots, mobile data and behavior policies
+tools/                            Atelier, catalog, developer and release tools
 v2/
-  crates/                         10-crate Rust 2.0 engine (core, spatial, anim, catalog, ai, swarm, ui, lab, persistence, ffi)
-  apps/desktop/                   Development harness for native integration and compatibility tests
-  apps/android/                   Android app with JNI and Roborazzi tests
-  apps/apple_hal/                 C-ABI header & macOS/iOS Metal/SwiftUI integration contract (coming soon)
-  apps/shell_ui_rig/              Standalone canonical 2.0 Shell UI Rig workbench (127.0.0.1 loopback)
   plugins/ghostnshell-agy-bridge/ Official 15-tool MCP server & <50ms lifecycle hooks
   pipelines/                      Zero-dependency Python PNG/GIF89a/24fps/Atlas/VectorRig SDK
   tests/                          Live end-to-end Rust/RPC/MCP & visual gallery verification suites

@@ -1,0 +1,709 @@
+{
+  "automata_blade": {
+    "number": 14,
+    "art": "automata_blade",
+    "title": "Pale Ruin",
+    "floor": 54,
+    "rarity": "Mythic",
+    "glow": "#faf2d7"
+  },
+  "bamboo_guardian": {
+    "number": 15,
+    "art": "bamboo_guardian",
+    "title": "Bamboo Veil",
+    "floor": 56,
+    "rarity": "Epic",
+    "glow": "#fff09e"
+  },
+  "candy_reindeer": {
+    "number": 16,
+    "art": "candy_reindeer",
+    "title": "Sugar Summit",
+    "floor": 51,
+    "rarity": "Rare",
+    "glow": "#ffc6de"
+  },
+  "carmine_pilot": {
+    "number": 17,
+    "art": "carmine_pilot",
+    "title": "Last Approach",
+    "floor": 53,
+    "rarity": "Epic",
+    "glow": "#ffc583"
+  },
+  "chronobreak_scout": {
+    "number": 18,
+    "art": "chronobreak_scout",
+    "title": "Borrowed Time",
+    "floor": 50,
+    "rarity": "Legendary",
+    "glow": "#f4db9a"
+  },
+  "cola_cyborg": {
+    "number": 19,
+    "art": "cola_cyborg",
+    "title": "Soda Works",
+    "floor": 51,
+    "rarity": "Rare",
+    "glow": "#bbfff9"
+  },
+  "cozy_hoodie_chibi": {
+    "number": 20,
+    "art": "cozy_hoodie_chibi",
+    "title": "Window Seat",
+    "floor": 53,
+    "rarity": "Rare",
+    "glow": "#ffd4a7"
+  },
+  "crimson_ace": {
+    "number": 21,
+    "art": "crimson_ace",
+    "title": "Phoenix Wake",
+    "floor": 53,
+    "rarity": "Legendary",
+    "glow": "#ffce7d"
+  },
+  "elastic_captain": {
+    "number": 22,
+    "art": "elastic_captain",
+    "title": "Following Wind",
+    "floor": 52,
+    "rarity": "Epic",
+    "glow": "#caf6ff"
+  },
+  "elemental_champion": {
+    "number": 23,
+    "art": "elemental_champion",
+    "title": "The Confluence",
+    "floor": 52,
+    "rarity": "Legendary",
+    "glow": "#c6eeff"
+  },
+  "emerald_empress": {
+    "number": 24,
+    "art": "emerald_empress",
+    "title": "Imperial Jade",
+    "floor": 53,
+    "rarity": "Mythic",
+    "glow": "#f5dc93"
+  },
+  "flame_chef": {
+    "number": 25,
+    "art": "flame_chef",
+    "title": "Table for One",
+    "floor": 53,
+    "rarity": "Rare",
+    "glow": "#ffebb6"
+  },
+  "flash_goddess": {
+    "number": 26,
+    "art": "flash_goddess",
+    "title": "Stormflash",
+    "floor": 54,
+    "rarity": "Epic",
+    "glow": "#ebbeff"
+  },
+  "flora_archaeologist": {
+    "number": 27,
+    "art": "flora_archaeologist",
+    "title": "Secret Archive",
+    "floor": 51,
+    "rarity": "Legendary",
+    "glow": "#ffdcb8"
+  },
+  "forest_automaton": {
+    "number": 28,
+    "art": "forest_automaton",
+    "title": "Seed of Iron",
+    "floor": 54,
+    "rarity": "Rare",
+    "glow": "#cff791"
+  },
+  "gilded_stateswoman": {
+    "number": 29,
+    "art": "gilded_stateswoman",
+    "title": "The Gilded Hall",
+    "floor": 53,
+    "rarity": "Legendary",
+    "glow": "#ffe6ac"
+  },
+  "hex_sheriff": {
+    "number": 30,
+    "art": "hex_sheriff",
+    "title": "Violet District",
+    "floor": 54,
+    "rarity": "Rare",
+    "glow": "#e6c6ff"
+  },
+  "horned_darling": {
+    "number": 31,
+    "art": "horned_darling",
+    "title": "Wild Rose",
+    "floor": 53,
+    "rarity": "Epic",
+    "glow": "#ffccef"
+  },
+  "impact_brawler": {
+    "number": 32,
+    "art": "impact_brawler",
+    "title": "Pressure Drop",
+    "floor": 54,
+    "rarity": "Rare",
+    "glow": "#ffc986"
+  },
+  "lavender_fist": {
+    "number": 33,
+    "art": "lavender_fist",
+    "title": "Quiet Palm",
+    "floor": 51,
+    "rarity": "Rare",
+    "glow": "#e6c5ff"
+  },
+  "limitless_sorcerer": {
+    "number": 34,
+    "art": "limitless_sorcerer",
+    "title": "Infinite Blue",
+    "floor": 54,
+    "rarity": "Mythic",
+    "glow": "#b6d4ff"
+  },
+  "loose_cannon": {
+    "number": 35,
+    "art": "loose_cannon",
+    "title": "Paint Riot",
+    "floor": 54,
+    "rarity": "Epic",
+    "glow": "#ffaee2"
+  },
+  "lunar_lounger": {
+    "number": 36,
+    "art": "lunar_lounger",
+    "title": "Earthrise",
+    "floor": 54,
+    "rarity": "Legendary",
+    "glow": "#cddcfa"
+  },
+  "masked_tactician": {
+    "number": 37,
+    "art": "masked_tactician",
+    "title": "Endgame",
+    "floor": 53,
+    "rarity": "Epic",
+    "glow": "#fec8dd"
+  },
+  "moon_guardian": {
+    "number": 38,
+    "art": "moon_guardian",
+    "title": "Moonlit Promise",
+    "floor": 54,
+    "rarity": "Legendary",
+    "glow": "#fce3c1"
+  },
+  "ocean_paladin": {
+    "number": 39,
+    "art": "ocean_paladin",
+    "title": "Cathedral of Tides",
+    "floor": 51,
+    "rarity": "Epic",
+    "glow": "#a3f1f9"
+  },
+  "plugsuit_pilot_zero": {
+    "number": 40,
+    "art": "plugsuit_pilot_zero",
+    "title": "Zero Dock",
+    "floor": 54,
+    "rarity": "Rare",
+    "glow": "#feeabe"
+  },
+  "prism_netrunner": {
+    "number": 41,
+    "art": "prism_netrunner",
+    "title": "Light Circuit",
+    "floor": 54,
+    "rarity": "Epic",
+    "glow": "#bcedff"
+  },
+  "rubber_pirate": {
+    "number": 42,
+    "art": "rubber_pirate",
+    "title": "Treasure Cove",
+    "floor": 54,
+    "rarity": "Rare",
+    "glow": "#ffeba2"
+  },
+  "ruby_idol": {
+    "number": 43,
+    "art": "ruby_idol",
+    "title": "Encore",
+    "floor": 51,
+    "rarity": "Rare",
+    "glow": "#ffc2d9"
+  },
+  "scarlet_duelist": {
+    "number": 44,
+    "art": "scarlet_duelist",
+    "title": "Autumn Hall",
+    "floor": 53,
+    "rarity": "Epic",
+    "glow": "#ffc696"
+  },
+  "serpent_duelist": {
+    "number": 45,
+    "art": "serpent_duelist",
+    "title": "Silver Coil",
+    "floor": 54,
+    "rarity": "Rare",
+    "glow": "#a7f4e0"
+  },
+  "serpent_heiress": {
+    "number": 46,
+    "art": "serpent_heiress",
+    "title": "Malachite",
+    "floor": 54,
+    "rarity": "Legendary",
+    "glow": "#ffe7a7"
+  },
+  "shadow_mystic": {
+    "number": 47,
+    "art": "shadow_mystic",
+    "title": "The Black Veil",
+    "floor": 56,
+    "rarity": "Mythic",
+    "glow": "#d6b2ff"
+  },
+  "shadow_wolf": {
+    "number": 48,
+    "art": "shadow_wolf",
+    "title": "Silent Tracks",
+    "floor": 53,
+    "rarity": "Epic",
+    "glow": "#cce6ff"
+  },
+  "skate_cadet": {
+    "number": 49,
+    "art": "skate_cadet",
+    "title": "Roller Rush",
+    "floor": 52,
+    "rarity": "Rare",
+    "glow": "#a4f3ff"
+  },
+  "slingshot_inventor": {
+    "number": 50,
+    "art": "slingshot_inventor",
+    "title": "Workshop Aloft",
+    "floor": 49,
+    "rarity": "Rare",
+    "glow": "#ffd9a0"
+  },
+  "soul_bard": {
+    "number": 51,
+    "art": "soul_bard",
+    "title": "Nocturne",
+    "floor": 51,
+    "rarity": "Legendary",
+    "glow": "#dce3ff"
+  },
+  "spatial_surgeon": {
+    "number": 52,
+    "art": "spatial_surgeon",
+    "title": "Blue Meridian",
+    "floor": 54,
+    "rarity": "Epic",
+    "glow": "#a2f7ff"
+  },
+  "steam_brawler": {
+    "number": 53,
+    "art": "steam_brawler",
+    "title": "Boiler Sky",
+    "floor": 53,
+    "rarity": "Epic",
+    "glow": "#ffd489"
+  },
+  "steam_bruiser": {
+    "number": 54,
+    "art": "steam_bruiser",
+    "title": "Spring Tide",
+    "floor": 52,
+    "rarity": "Rare",
+    "glow": "#ffd0a5"
+  },
+  "sun_liberator": {
+    "number": 55,
+    "art": "sun_liberator",
+    "title": "Daybreak",
+    "floor": 55,
+    "rarity": "Mythic",
+    "glow": "#fff0b7"
+  },
+  "thorn_assassin": {
+    "number": 56,
+    "art": "thorn_assassin",
+    "title": "Black Dahlia",
+    "floor": 54,
+    "rarity": "Epic",
+    "glow": "#ffa69d"
+  },
+  "triple_blade_wanderer": {
+    "number": 57,
+    "art": "triple_blade_wanderer",
+    "title": "Three Summits",
+    "floor": 56,
+    "rarity": "Legendary",
+    "glow": "#b3f7cd"
+  },
+  "vocal_cyber_idol": {
+    "number": 58,
+    "art": "vocal_cyber_idol",
+    "title": "Soundwave",
+    "floor": 53,
+    "rarity": "Epic",
+    "glow": "#92faf5"
+  },
+  "weather_navigator": {
+    "number": 59,
+    "art": "weather_navigator",
+    "title": "Weather Glass",
+    "floor": 51,
+    "rarity": "Rare",
+    "glow": "#fdebb2"
+  },
+  "antigravity_3x": {
+    "number": 60,
+    "art": "ghostshell",
+    "title": "Antigravity · Starfall",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "aria_reef_3x": {
+    "number": 61,
+    "art": "ghostshell",
+    "title": "Toko",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "chopper_lit_hd_v2": {
+    "number": 62,
+    "art": "candy_reindeer",
+    "title": "Sugar Summit",
+    "floor": 51,
+    "rarity": "Rare",
+    "glow": "#ffc6de"
+  },
+  "kaori_pastoral_3x": {
+    "number": 63,
+    "art": "ghostshell",
+    "title": "Kaori · Ember Koi",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "korra_stormglass_4x": {
+    "number": 64,
+    "art": "ghostshell",
+    "title": "Korra · Stormglass",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "lucy_netrunner_hd": {
+    "number": 65,
+    "art": "lunar",
+    "title": "Moon Signal",
+    "floor": 53.4,
+    "rarity": "Legendary",
+    "glow": "#e4daff",
+    "story": "The city goes quiet when she looks up at the moon."
+  },
+  "luffy_gear5_reed_6x": {
+    "number": 66,
+    "art": "ghostshell",
+    "title": "Luffy · Gear 5 Reed Pen",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "luffy_gear5_toon_6x": {
+    "number": 67,
+    "art": "ghostshell",
+    "title": "Luffy · Gear 5 Toon",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "luffy_reed_hd_v2": {
+    "number": 68,
+    "art": "ghostshell",
+    "title": "Luffy · ShellLoom v2",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "orbi_navy_3x": {
+    "number": 69,
+    "art": "ghostshell",
+    "title": "Orbi Navy · Blue Hour",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "orbi_pink_3x": {
+    "number": 70,
+    "art": "ghostshell",
+    "title": "Orbi Pink · Sugar Orbit",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "raven_etching_4x": {
+    "number": 71,
+    "art": "ghostshell",
+    "title": "Raven · Gothic Etching",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "raven_paper_4x": {
+    "number": 72,
+    "art": "ghostshell",
+    "title": "Raven · Cut Paper",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "shadow_wolf_3x": {
+    "number": 73,
+    "art": "ghostshell",
+    "title": "Shadow Wolf · Kuro Okami",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "viper_lantern_3x": {
+    "number": 74,
+    "art": "ghostshell",
+    "title": "Hina",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "yor_plugsuit": {
+    "number": 75,
+    "art": "ghostshell",
+    "title": "Yor · ShellLoom",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "yor_plugsuit_hd": {
+    "number": 76,
+    "art": "midnight_rose",
+    "title": "Midnight Rose",
+    "floor": 54,
+    "rarity": "Masterpiece",
+    "glow": "#ffe0aa",
+    "story": "She saved the last rose of the evening for you."
+  },
+  "yor_thorn_dress_hd": {
+    "number": 77,
+    "art": "midnight_rose",
+    "title": "Thorn Princess",
+    "floor": 54,
+    "rarity": "Masterpiece",
+    "glow": "#ffe0aa",
+    "story": "She saved the last rose of the evening for you."
+  },
+  "zero_two_mesh_hd_v2": {
+    "number": 78,
+    "art": "orbi_pink",
+    "title": "First Blossom",
+    "floor": 54,
+    "rarity": "Legendary",
+    "glow": "#ffe2ec",
+    "story": "She catches the first falling petal and follows the rest."
+  },
+  "milk_pastoral_hd": {
+    "number": 79,
+    "art": "orbi_pink",
+    "title": "The First Feather",
+    "floor": 54,
+    "rarity": "Legendary",
+    "glow": "#ffe2bc",
+    "story": "The day she hatched, she stayed in the bottom half of her shell for one more nap.",
+    "affinity": "Bloom",
+    "nature": "Sleepy",
+    "peak": "Sunrise",
+    "evolutionLevels": [
+      1,
+      4,
+      9,
+      14,
+      20
+    ]
+  },
+  "nightlight_pastoral_hd": {
+    "number": 80,
+    "art": "ghostshell",
+    "title": "The Forest Keeper",
+    "floor": 54,
+    "rarity": "Legendary",
+    "glow": "#bceaff",
+    "story": "The three blue marks on his brow shone through the shell before his eyes opened.",
+    "affinity": "Grove",
+    "nature": "Watchful",
+    "peak": "Dusk",
+    "evolutionLevels": [
+      1,
+      4,
+      9,
+      14,
+      20
+    ]
+  },
+  "ruby_pastoral_hd": {
+    "number": 81,
+    "art": "ghostshell",
+    "title": "Eris",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "ignis_papercraft_3x": {
+    "number": 82,
+    "art": "ghostshell",
+    "title": "Ignis · Papercraft",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "black_nika_4x": {
+    "number": 83,
+    "art": "ghostshell",
+    "title": "Black Nika",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "mote_24fps": {
+    "number": 84,
+    "art": "ghostshell",
+    "title": "Mote",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "brio_24fps": {
+    "number": 85,
+    "art": "ghostshell",
+    "title": "Brio",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "olo_24fps": {
+    "number": 86,
+    "art": "ghostshell",
+    "title": "Olo",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "cc_paper_lily_3x": {
+    "number": 87,
+    "art": "ghostshell",
+    "title": "C.C. · Lily & Pilot",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "makima_24fps": {
+    "number": 88,
+    "art": "ghostshell",
+    "title": "Makima",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "reze_paper_violet_3x": {
+    "number": 89,
+    "art": "ghostshell",
+    "title": "Reze · Paper Eclipse",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "starlight_witch_paper_3x": {
+    "number": 90,
+    "art": "ghostshell",
+    "title": "Starlight Witch · Paper Astrolabe",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "cyber_ta_v12b_3x": {
+    "number": 91,
+    "art": "ghostshell",
+    "title": "Cyber TA · Clover",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "gojo_infinity_3x": {
+    "number": 92,
+    "art": "ghostshell",
+    "title": "Gojo · Infinity",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "yoruichi_sunset_arc_3x": {
+    "number": 93,
+    "art": "ghostshell",
+    "title": "Yoruichi · Sunset arc",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "nami_east_blue_3x": {
+    "number": 94,
+    "art": "ghostshell",
+    "title": "Nami · East Blue",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "nami_scarlet_3x": {
+    "number": 95,
+    "art": "ghostshell",
+    "title": "Nami · Scarlet",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "nami_sunwash_3x": {
+    "number": 96,
+    "art": "ghostshell",
+    "title": "Nami · Sunwash",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "ekko_firelight_3x": {
+    "number": 97,
+    "art": "ghostshell",
+    "title": "Ekko · Firelight",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
+  },
+  "nezuko_snow_blossom_3x": {
+    "number": 98,
+    "art": "candy_reindeer",
+    "title": "Snow Blossoms",
+    "floor": 51,
+    "rarity": "Epic",
+    "glow": "#ffc6de",
+    "story": "The first snowflake lands on her bow. A pink spark drifts up to meet the next one."
+  }
+}

@@ -1,0 +1,25 @@
+name: Offline iOS checks
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/ios/**'
+      - 'tools/catalog/**'
+      - 'engine/**'
+      - 'assets/characters/**'
+      - 'packages/shell-card/**'
+      - 'shared/android/prints/**'
+      - 'shared/behavior/**'
+      - 'shared/shelldex/**'
+      - 'desktop_electron/renderer/assets/shelldex/still-worlds/**'
+      - 'assets/cards/**'
+      - '.github/workflows/ci-ios.yml'
+permissions:
+  contents: read
+jobs:
+  swift:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: bash apps/ios/test-offline.sh

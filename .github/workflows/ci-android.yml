@@ -4,23 +4,25 @@ on:
   push:
     branches: [main, master, "release/**"]
     paths:
-      - "shared/behavior/**"
-      - "shared/android/**"
+      - "shared/**"
+      - "tools/catalog/**"
+      - "tests/android-packages.py"
       - "desktop_electron/renderer/assets/shelldex/still-worlds/*.webp"
       - "scripts/oss/android-prints.cjs"
-      - "v2/apps/android/**"
-      - "v2/crates/**"
+      - "apps/android/runtime/**"
+      - "engine/**"
       - "assets/**"
       - ".github/workflows/ci-android.yml"
   pull_request:
     branches: [main, master]
     paths:
-      - "shared/behavior/**"
-      - "shared/android/**"
+      - "shared/**"
+      - "tools/catalog/**"
+      - "tests/android-packages.py"
       - "desktop_electron/renderer/assets/shelldex/still-worlds/*.webp"
       - "scripts/oss/android-prints.cjs"
-      - "v2/apps/android/**"
-      - "v2/crates/**"
+      - "apps/android/runtime/**"
+      - "engine/**"
       - "assets/**"
       - ".github/workflows/ci-android.yml"
 
@@ -57,7 +59,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
 
       - name: Test Android with native JNI, lint and assemble
-        working-directory: v2/apps/android
+        working-directory: apps/android/runtime
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
+      - name: Verify the packaged card, growth assets and native libraries
+        run: python3 tests/android-packages.py

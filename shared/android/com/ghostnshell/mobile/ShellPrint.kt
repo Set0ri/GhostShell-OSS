@@ -4,7 +4,7 @@ import androidx.compose.ui.draw.drawWithContent
 import android.content.res.AssetManager
 import android.graphics.BitmapFactory
 import android.util.LruCache
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -37,9 +38,19 @@ internal object ShellPrints {
     @Synchronized
     fun edition(assets: AssetManager, id: String): JSONObject? {
         val catalog = index ?: assets.open("still-worlds/index.json").bufferedReader().use {
-            JSONObject(it.readText()).also { json -> index = json }
+            JSONObject(it.readText()).also { json ->
+                assets.open("still-worlds/community.json").bufferedReader().use { source ->
+                    val packs = JSONObject(source.readText())
+                    packs.keys().forEach { key -> json.put(key, packs.getJSONObject(key)) }
+                }
+                index = json
+            }
         }
-        val key = when (val name = id.substringAfterLast('/').lowercase().removeSuffix("_shimeji")) {
+        return catalog.optJSONObject(slug(id))
+    }
+
+    fun slug(id: String): String =
+        when (val name = id.substringAfterLast('/').lowercase().removeSuffix("_shimeji")) {
             "toko" -> "aria"
             "ghost" -> "ghostshell_ghost"
             "ghostshell_mech" -> "ghostshell"
@@ -47,14 +58,14 @@ internal object ShellPrints {
             "antigravity_witch", "antigravity_witch_24fps" -> "starlight_witch"
             else -> name
         }
-        return catalog.optJSONObject(key)
-    }
 
     /** Keep numbered prints fixed. Extra shells follow them in ID order, independent of filters. */
     fun number(assets: AssetManager, id: String, catalog: List<String>): Int {
         edition(assets, id)?.optInt("number")?.takeIf { it > 0 }?.let { return it }
         val before = catalog.count { it < id && edition(assets, it) == null }
-        return (index?.length() ?: 0) + before + 1
+        return (index?.let { json ->
+            json.keys().asSequence().maxOfOrNull { json.getJSONObject(it).optInt("number") }
+        } ?: 0) + before + 1
     }
 
     fun cached(art: String) = scenes.get(art)
@@ -86,21 +97,34 @@ internal fun rememberPrintImage(art: String): ImageBitmap? = key(art) {
 @Composable
 internal fun ShellPrint(
     id: String, title: String, sprite: ImageBitmap?, modifier: Modifier = Modifier,
-    reversed: Boolean = false, description: String = "", tilt: State<Offset>? = null,
-    catalog: List<String> = emptyList(),
+    face: CardFace = CardFace.Front, description: String = "", tilt: State<Offset>? = null,
+    catalog: List<String> = emptyList(), expanded: Boolean = false,
 ) {
     val assets = LocalContext.current.assets
     val edition = remember(assets, id) { ShellPrints.edition(assets, id) }
+    val progress = if (ShellPrints.slug(id) in evolvingIds) rememberGrowth().visible(id) else null
+    val portrait = growthPortrait(id) ?: sprite
     val art = edition?.getString("art").orEmpty()
     val glow = remember(art) {
         edition?.let { Color(android.graphics.Color.parseColor(it.getString("glow"))) } ?: Color(0xffb3e5df)
     }
-    val scene = rememberPrintImage(art)
-    val angle by animateFloatAsState(if (reversed) 180f else 0f, tween(390), label = "Turn shell card")
-    val back = angle > 90f
+    val scene = rememberPrintImage(art.ifEmpty { "ghostshell" })
+    val angle = remember(id) { Animatable(0f) }
+    var shown by remember(id) { mutableStateOf(face) }
+    val motion = remember { shellMotionEnabled() }
+    LaunchedEffect(face) {
+        if (motion && face != shown) {
+            val direction = if (face == shown.next()) 1f else -1f
+            angle.animateTo(direction * 90f, tween(135))
+            angle.snapTo(-direction * 90f)
+        }
+        shown = face
+        if (motion && angle.value != 0f) angle.animateTo(0f, tween(210))
+    }
+    val back = shown == CardFace.Back
     val shape = RoundedCornerShape(percent = 6)
     BoxWithConstraints(modifier.aspectRatio(2f / 3f).graphicsLayer {
-        rotationY = if (back) angle - 180f else angle
+        rotationY = angle.value
         cameraDistance = 15f * density
     }.clip(shape).drawWithContent {
         drawContent()
@@ -110,9 +134,20 @@ internal fun ShellPrint(
             drawRect(Brush.radialGradient(listOf(glow.copy(alpha = .15f * pose.getDistance()), Color.Transparent),
                 center = light, radius = size.width * .74f))
         }
-    }.background(Color(0xff101527)).border(.75.dp, Color.White.copy(.15f), shape)) {
+        if (shown != CardFace.Details) {
+            // The clip keeps the inner half of the stroke visible during a flip.
+            drawOutline(shape.createOutline(size, layoutDirection, this),
+                Color.White.copy(.15f), style = Stroke(1.5.dp.toPx()))
+        }
+    }.background(Color(0xff101527))) {
         val width = maxWidth
         val height = maxHeight
+        val number = if (face == CardFace.Front && shown == CardFace.Front) 0
+            else remember(assets, id, catalog) { ShellPrints.number(assets, id, catalog) }
+        if (shown == CardFace.Details) {
+            ShellPanorama(id, title, number, edition, scene, portrait, glow)
+            return@BoxWithConstraints
+        }
         if (!back) scene?.let {
             Image(it, null, Modifier.fillMaxSize().graphicsLayer {
                 val pose = tilt?.value ?: Offset.Zero
@@ -123,9 +158,8 @@ internal fun ShellPrint(
             }, contentScale = ContentScale.Crop)
         }
         // Start decoding as the flip begins, while the front is still visible.
-        if (reversed || back) {
-            val number = remember(assets, id, catalog) { ShellPrints.number(assets, id, catalog) }
-            ShellBack(title, description, edition, number, tilt, visible = back)
+        if (face == CardFace.Back || back) {
+            ShellBack(title, description, edition, number, tilt, visible = back, rarity = progress?.age?.rarity)
             if (back) return@BoxWithConstraints
         }
         if (art != "ink" && art != "void") {
@@ -144,17 +178,21 @@ internal fun ShellPrint(
                     Offset(size.width * .19f, size.height * .87f), size.copy(size.width * .62f, size.height * .1f))
             }
             val lift = if (art == "void" || art == "tide") -.1f else 0f
-            if (sprite != null) Image(sprite, title, Modifier.fillMaxSize().offset(y = actor * lift),
+            if (portrait != null) Image(portrait, title, Modifier.fillMaxSize().offset(y = actor * lift),
                 colorFilter = if (art == "ink") ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(.08f) }) else null)
             else ShellMark(Modifier.fillMaxSize().padding(actor * .14f))
         }
-        val rank = edition?.getString("rarity")
+        if (expanded && progress != null) {
+            FirstHatch(ShellPrints.slug(id), title, Modifier.align(Alignment.TopCenter).padding(top = width * .055f))
+        }
+        val rank = progress?.age?.rarity ?: edition?.getString("rarity")
         val fire = art == "fire"
         val ink = art == "ink"
-        val spaced = art == "void" || art == "ghostshell"
+        val spaced = art == "void" || ShellPrints.slug(id) == "ghostshell"
         val printName = when (art) {
             "void" -> "GHOST"
-            "fire", "ghostshell" -> title.uppercase()
+            "fire" -> title.uppercase()
+            "ghostshell" -> if (spaced) title.uppercase() else title
             "tide" -> "Antigravity"
             else -> title
         }
@@ -170,20 +208,20 @@ internal fun ShellPrint(
             title.length > 13 -> .085f
             else -> .096f
         }, 10f)
-        val serif = ink || rank == "Legendary"
+        val serif = ink || rank == "Legendary" || progress != null
         val shade = if (ink) null else Shadow(Color.Black.copy(.8f), Offset(0f, 1f), 6f)
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .padding(horizontal = width * .07f, vertical = height * (if (spaced) .064f else .043f)),
             verticalArrangement = Arrangement.spacedBy(width * .009f),
             horizontalAlignment = when {
                 fire -> Alignment.End
-                rank == "Rare" -> Alignment.Start
+                progress == null && rank == "Rare" -> Alignment.Start
                 else -> Alignment.CenterHorizontally
             }) {
             if (rank != null && !ink && !spaced) {
                 val symbol = when (art) { "lunar" -> "☾  "; "fire" -> "ϟ  "; else -> "" }
-                Text(symbol + rank.uppercase(), color = glow, fontWeight = FontWeight.Bold, maxLines = 1,
-                    fontSize = type(.049f, 9f), letterSpacing = type(.009f),
+                Text(symbol + rank.uppercase() + (progress?.let { "  ·  LV ${it.level}" } ?: ""), color = glow, fontWeight = FontWeight.Bold, maxLines = 1,
+                    fontSize = type(.031f, 7f), letterSpacing = type(.005f),
                     style = androidx.compose.ui.text.TextStyle(shadow = shade))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -199,7 +237,7 @@ internal fun ShellPrint(
                     fontSize = type(.04f, 8f), lineHeight = type(.046f, 9f), color = Color.White)
             }
             if (rank == "Rare" || rank == "Epic") {
-                Text(edition.getString("title"), color = Color.White.copy(.92f), fontSize = type(.054f, 10f),
+                Text(edition?.optString("title").orEmpty(), color = Color.White.copy(.92f), fontSize = type(.054f, 10f),
                     maxLines = 1, style = androidx.compose.ui.text.TextStyle(shadow = shade))
             }
         }

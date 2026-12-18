@@ -6,101 +6,74 @@ const crypto = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
+const inflateRaw = promisify(require('node:zlib').inflateRaw);
 
-const repo = 'Set0ri/Shelldex';
-const previousRepo = 'Set0ri/GhostShell-shell-packs';
-const repository = 'https://github.com/' + repo;
-const raw = 'https://raw.githubusercontent.com/' + repo + '/';
-const source = raw + 'main/registry.json';
-const maxBytes = 4 * 1024 * 1024;
-const snapshot = path.join(__dirname, '../shared/shelldex/registry.json');
+const {repository, source, snapshot, validate, read, save, pull, releaseAssets, releaseCount} =
+  require('../packages/shelldex');
 
-// The public catalog is data. Never forward a contributor's paths, HTML,
-// installation flags, scripts or capability claims to a renderer.
-function validate(registry) {
-  if (registry?.version !== 1 || ![repository, 'https://github.com/' + previousRepo].includes(registry.repository) ||
-      !Array.isArray(registry.shells) || !registry.shells.length ||
-      registry.count !== registry.shells.length || registry.count > 5000) {
-    throw Error('Invalid ShellDex registry.');
+function downloadStats(entry, live) {
+  const current = releaseCount(entry, live?.assets);
+  if (current != null) return {downloads:current, downloadsAsOf:live.date};
+  const stats = require('../shared/shelldex/stats.json');
+  const saved = stats.editions[entry.slug];
+  if (saved?.downloads != null && saved.sha256 === entry.sha256 && saved.downloadUrl === entry.downloadUrl) {
+    return {downloads:saved.downloads, downloadsAsOf:stats.asOf};
   }
-  const seen = new Set();
-  const shells = registry.shells.map(entry => {
-    const {slug, id, downloadUrl, sizeBytes, sha256, zipFile} = entry;
-    if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_]{0,79}$/.test(slug) ||
-        /^(con|prn|aux|nul|com\d|lpt\d|constructor|prototype)$/.test(slug) ||
-        id !== slug + '_shimeji' || seen.has(slug) || entry.localOnly ||
-        typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256) ||
-        !Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > 2 ** 31 ||
-        zipFile !== 'zips/' + slug + '.zip' || typeof downloadUrl !== 'string') {
-      throw Error('Invalid or duplicate ShellDex pack.');
-    }
-    // The original version 1 feed and cached snapshots use the former repo name.
-    // Check the entire canonical URL before returning it to the installer.
-    const canonical = downloadUrl.replace('/' + previousRepo + '/', '/' + repo + '/');
-    const tag = canonical.split('/').at(-2);
-    const ref = canonical.split('/').at(-3);
-    const release = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(tag) &&
-      canonical === repository + '/releases/download/' + tag + '/' + slug + '.zip';
-    const tracked = /^(main|[0-9a-f]{40})$/.test(ref) && canonical === raw + ref + '/' + zipFile;
-    if (!release && !tracked) throw Error('Unexpected ShellDex download location.');
-    seen.add(slug);
-    const row = {slug, id, zipFile, downloadUrl:canonical, sizeBytes, sha256};
-    // A publisher can add a portrait without changing the app. Never accept
-    // an arbitrary image URL or a path from the remote registry.
-    if (entry.previewRef != null) {
-      if (typeof entry.previewRef !== 'string' || !/^[0-9a-f]{40}$/.test(entry.previewRef)) {
-        throw Error('Invalid ShellDex preview revision.');
-      }
-      row.previewRef = entry.previewRef;
-    }
-    for (const key of ['name','shortName','archetype','category','specialActionName','quote','bio','author','license','status']) {
-      const value = entry[key];
-      if ((value == null || value === '') && key !== 'name') continue;
-      if (typeof value !== 'string' || !value.trim() || value.length > (key === 'bio' ? 2000 : 256) ||
-          /[<>"\x00-\x1f]/.test(value)) throw Error('Invalid ' + key + ' in ' + slug);
-      row[key] = value.replace(/ShellLoom(?:-latest)?(?: HD)?/g, 'ShellLoom');
-    }
-    if (entry.palette) {
-      row.palette = {};
-      for (const key of ['bg','accent','text']) {
-        const color = entry.palette[key];
-        if (typeof color !== 'string' || !/^#[a-f0-9]{6}$/i.test(color)) throw Error('Invalid ShellDex color.');
-        row.palette[key] = color;
-      }
-    }
-    for (const key of ['fps','clipFiles']) {
-      if (Number.isSafeInteger(entry[key]) && entry[key] > 0) row[key] = entry[key];
-    }
-    return row;
+  return {};
+}
+
+// The same slug may get a new artist, terms or actions on its next release.
+// Only supplement the live registry with metadata from the exact published ZIP.
+function verifiedEdition(entry) {
+  const record = require('./shelldex_credits.json')[entry.sha256];
+  return record?.slug === entry.slug ? record : null;
+}
+
+function cardMetadata(entry, live) {
+  const known = verifiedEdition(entry);
+  const saved = require('../shared/shelldex/stats.json').editions[entry.slug];
+  return {
+    ...downloadStats(entry, live),
+    formCount: saved?.sha256 === entry.sha256 ? saved?.forms : undefined,
+    generation: {...known?.generation, ...entry.generation},
+    date: known?.date,
+    tags: entry.tags || known?.tags || [],
+    actions: entry.actions || known?.actions || [],
+    previewActions: entry.previewActions || [],
+    rangeActions: Object.keys(known?.samples || {}),
+    archetype: entry.archetype, specialActionName: entry.specialActionName,
+    quote: entry.quote, fps: entry.fps, sha256: entry.sha256
+  };
+}
+
+// Only the shipped, independently verified index supplies offsets and hashes.
+// Neither the renderer nor the remote catalog can specify a byte range.
+async function previewAction(entry, key, request = fetch) {
+  const samples = verifiedEdition(entry)?.samples;
+  if (!samples || typeof key !== 'string' || !Object.hasOwn(samples, key)) throw Error('Unknown preview.');
+  validate({version:1, repository, count:1, shells:[entry]});
+  const {offset, size, sha256, deflated} = samples[key];
+  const range = offset + '-' + (offset + size - 1);
+  const response = await request(entry.downloadUrl, {
+    headers: {Range:'bytes=' + range, 'Accept-Encoding':'identity'},
+    signal: AbortSignal.timeout(30000)
   });
-  return {version:1, repository, count:shells.length, shells};
-}
-
-async function pull(request = fetch) {
-  const response = await request(source, {redirect:'error', signal:AbortSignal.timeout(8000)});
-  if (!response.ok) throw Error('ShellDex returned HTTP ' + response.status);
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    if (size > maxBytes) throw Error('ShellDex registry exceeds the size limit.');
-    chunks.push(chunk);
+  if (response.status !== 206 || response.headers.get('content-range') !== 'bytes ' + range + '/' + entry.sizeBytes) {
+    await response.body?.cancel();
+    throw Error('Partial previews unavailable.');
   }
-  return validate(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-}
-
-function read(file) {
-  if (fs.statSync(file).size > maxBytes) throw Error('ShellDex registry exceeds the size limit.');
-  return validate(JSON.parse(fs.readFileSync(file, 'utf8')));
-}
-
-function save(file, catalog) {
-  const bytes = JSON.stringify(validate(catalog), null, 2) + '\n';
-  if (Buffer.byteLength(bytes) > maxBytes) throw Error('ShellDex registry exceeds the size limit.');
-  fs.mkdirSync(path.dirname(file), {recursive:true});
-  const tmp = file + '.' + crypto.randomUUID() + '.tmp';
-  fs.writeFileSync(tmp, bytes, {flag:'wx'});
-  fs.renameSync(tmp, file);
+  const data = Buffer.alloc(size);
+  let written = 0;
+  for await (const chunk of response.body) {
+    if (written + chunk.length > size) throw Error('Oversized preview.');
+    data.set(chunk, written);
+    written += chunk.length;
+  }
+  if (written !== size || crypto.createHash('sha256').update(data).digest('hex') !== sha256) {
+    throw Error('Preview checksum mismatch.');
+  }
+  const gif = deflated ? await inflateRaw(data, {maxOutputLength:2 * 1024 * 1024}) : data;
+  return 'data:image/gif;base64,' + gif.toString('base64');
 }
 
 class ShellDex {
@@ -121,6 +94,28 @@ class ShellDex {
     return this.catalog;
   }
 
+  // Older published catalogs omit included artwork. Use the shipped names
+  // until the host supplies those records, but always use its latest downloads.
+  community(local, available, bundled) {
+    const catalog = this.current();
+    if (!catalog) return [];
+    let included = catalog.included;
+    if (!included) {
+      try { included = read(this.bundled).included; } catch { /* No bundled index. */ }
+    }
+    const rows = new Map(catalog.shells.map(shell => [shell.slug, shell]));
+    for (const shell of included || []) {
+      if (bundled.has(shell.slug)) rows.set(shell.slug, {...shell, included:true});
+    }
+    // Keep unpublished records local and prevent a download from replacing one.
+    for (const shell of local.shells) {
+      if (shell.localOnly && available.has(shell.slug) && !rows.has(shell.slug)) {
+        rows.set(shell.slug, shell);
+      }
+    }
+    return [...rows.values()];
+  }
+
   async refresh(request) {
     if (!this.pending) {
       this.pending = pull(request).then(catalog => {
@@ -130,6 +125,15 @@ class ShellDex {
       }).finally(() => { this.pending = null; });
     }
     return this.pending;
+  }
+
+  async refreshDownloads(request = fetch) {
+    if (Date.now() < this.nextStatsCheck) return;
+    this.nextStatsCheck = Date.now() + 15 * 60 * 1000;
+    try {
+      const assets = await releaseAssets(request, 2500);
+      this.downloads = {assets, date:new Date().toISOString().slice(0,10)};
+    } catch { /* Keep the last verified snapshot when offline or rate limited. */ }
   }
 }
 
@@ -184,4 +188,5 @@ async function install(entry, root, localArchive, request = fetch) {
   }
 }
 
-module.exports = {ShellDex, source, snapshot, read, save, validate, pull, mergeCatalog, install};
+module.exports = {ShellDex, source, snapshot, read, save, validate, pull, mergeCatalog, install, cardMetadata, previewAction,
+  releaseAssets, releaseCount, downloadStats};

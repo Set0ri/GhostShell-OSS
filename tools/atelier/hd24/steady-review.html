@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShellLoom · Idle comparison</title>
+<style>
+:root{--paper:#f8f6f0;--ink:#282620;--ash:#68655d;--line:#dcd8cb;--red:#9a2c3d;--green:#235949;--stage:#fffefb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.44 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}main{width:min(1030px,94%);margin:18px auto 56px}
+header,nav,.row,.opts,footer,.bar,.cluster{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header,.row,.opts,footer{justify-content:space-between}
+header{border-top:2px solid;padding-top:11px;color:var(--ash);border-color:var(--ink);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:680}
+a{color:inherit;text-underline-offset:4px}header a{color:var(--red);text-decoration:none}a:hover{color:var(--red);text-decoration:underline}
+h1,h2{font:normal clamp(36px,5vw,59px)/1.04 Georgia,serif;letter-spacing:-.053em;margin:0}h1 i{font-size:.85em;color:var(--red);white-space:nowrap}h2{font-size:26px}
+.title{margin:19px 0 16px}button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--red)}button,select{padding:7px 11px;font-size:13px;border-radius:7px;background:transparent;border:1px solid #cbc7ba;min-height:32px}
+button:hover,select:hover{background:#eae7de}button[aria-pressed=true],#play{background:var(--ink);color:white;border-color:var(--ink)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d99365;outline-offset:2px}
+[hidden]{display:none!important}nav{flex-wrap:nowrap;gap:0;border-block:1px solid var(--line);justify-content:space-between}
+nav button{padding:12px 6px;flex:auto;border:none;border-bottom:2px solid transparent;border-radius:0;font-size:14px;color:var(--ash)}nav button b{font-weight:500;font-size:11px;margin-right:6px;letter-spacing:1px}
+nav button[aria-pressed=true]{background:none;color:var(--red);border-color:var(--red);font-weight:660}nav button:hover{background:#f3f0e8}
+.opts{padding:10px 0;font-size:13px;color:var(--ash)}.opts select{color:var(--ink)}.opts label{display:flex;align-items:center;gap:7px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.panel{min-width:0;background:var(--stage);border:1px solid var(--line);border-radius:12px;overflow:hidden}.frame{position:relative;display:grid;place-items:center;min-height:min(100%,165px);height:min(47vw,48vh,502px)}.dark .frame{background:#202731}.mirror canvas{transform:scaleX(-1)}
+canvas{max-width:100%;height:auto;width:min(47vw,48vh,502px);display:block}.tiny canvas{width:144px}.tiny .frame{height:min(49vw,218px)}
+.badge{position:absolute;top:14px;left:15px;color:var(--ash);font-size:12px;display:flex;align-items:center;gap:8px}.badge b{display:grid;place-items:center;font-size:11px;width:22px;height:22px;border-radius:50%;background:#ede9df;color:var(--ink)}.panel:last-child .badge b{background:var(--green);color:white}
+.dark .badge{color:#f5f0e8}.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:10px 14px;border-top:1px solid var(--line);gap:5px;font-variant-numeric:tabular-nums}.stats span{display:flex;align-items:baseline;justify-content:center;gap:6px;font-size:12px;color:var(--ash)}.stats strong{font-weight:580;font-size:15px;color:var(--ink)}
+.bar{margin:13px 0;gap:7px}.bar input{flex:1;min-width:50px}#play{width:67px}.bar output{font:12px ui-monospace,monospace;min-width:58px;text-align:center}.bar select{padding:7px}
+.notes{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:minmax(170px,1fr) 2.5fr;gap:18px}
+p{margin:0 0 7px}.hint,small,footer{color:var(--ash);font-size:12px}footer{border-top:1px solid var(--line);padding-top:15px}footer .cluster{gap:16px}#status{color:var(--red)}
+@media(max-width:760px){.stats span{flex-direction:column;align-items:center;gap:1px}.stats{padding:7px 2px}.frame{height:45vw}canvas{width:100%}.badge{left:8px;top:8px}.notes{display:block}h2{margin-bottom:10px}.pair{gap:6px}.opts{gap:7px}nav button{font-size:11px;padding:8px 2px}.tiny .frame,.frame{min-height:0}.title{gap:14px}nav button b{display:block;margin:0}}
+@media(max-width:560px){.panel{border-radius:8px}.badge{position:static;justify-content:center;margin-top:6px;font-size:11px}.dark .panel{background:#202731}.dark .stats{background:var(--stage)}.frame{height:auto;display:flex;flex-direction:column;align-items:center}.tiny .frame{height:auto}.stats span{font-size:10px}.stats strong{font-size:12px}.bar, .cluster{gap:4px}button,select,.bar select{font-size:12px;padding:6px 8px}#play{width:54px}.title{margin-top:16px}header{font-size:9px;letter-spacing:1px}.opts{font-size:12px}.bar output{font-size:11px}.bar input{width:70px}.opts .cluster{width:100%}h1{font-size:clamp(27px,8vw,41px)}}
+</style></head><body><main>
+<header><span>GhostShell &nbsp; / &nbsp; ShellLoom</span><span id="version"></span></header>
+<div class="row title"><h1><span id="subject"></span> <i>Idle comparison</i></h1></div>
+<nav aria-label="Cumulative finish">
+<button data-step="1"><b>01</b>Height &amp; feet</button><button data-step="2"><b>02</b>Color</button><button data-step="3"><b>03</b>Shading</button><button data-step="4"><b>04</b>Lossless</button><button data-step="5" aria-pressed="true"><b>05</b>Color noise</button></nav>
+<div class="opts"><div class="cluster">
+<label>A<select id="baseline" aria-label="Compare with"><option value="original">Original</option><option value="increment">Previous step</option></select></label></div>
+<div class="cluster"><button id="tiny" aria-pressed="false">144 px</button><button id="mirror" aria-pressed="false">Mirror</button><button id="dark" aria-pressed="false">Dark</button><button id="guides" aria-pressed="false">Guides</button></div></div>
+<div class="pair" id="pair" aria-busy="true">
+<section class="panel"><div class="frame"><div class="badge"><b>A</b><span id="nameA">Original</span></div><canvas width="512" height="512" aria-label="Reference idle"></canvas></div><div class="stats" id="aStats"></div></section>
+<section class="panel"><div class="frame"><div class="badge"><b>B</b><span id="nameB">Lossless</span></div><canvas width="512" height="512" aria-label="Selected finish"></canvas></div><div class="stats" id="bStats"></div></section>
+</div>
+<div class="bar"><button id="play">Pause</button><button id="prev" aria-label="Previous drawing">‹</button><button id="next" aria-label="Next drawing">›</button>
+<input type="range" id="time" aria-label="Drawing" min="0" max="0" value="0"><output id="frame"></output>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select></div>
+<p role="status" id="status">Loading drawings…</p>
+<section class="notes"><div><h2 id="title"></h2><small id="resolution"></small></div><div><p id="description"></p><p id="noise" style="color:var(--green);font-weight:550"></p><p class="hint" id="hint"></p><p class="hint">Height shows the range in the 512 px export. Light and color measure variation inside the character at 144 px. Lower values mean less change. Intentional movement also counts.</p></div></section>
+<footer><span id="timing"></span><div class="cluster"><a id="left">A · WebP</a><a id="right">B · WebP</a><a href="clips/idle.gif">Final GIF</a><a href="clips/idle.png">Drawings</a><a id="details">Data</a></div></footer>
+</main>
+
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const labels=['Original','Height & feet','Color','Shading','Lossless','Color noise']
+const titles=['','Hold the stance','Balance color','Settle the shadows','Preserve fine lines','Reduce color noise']
+const explain=['','Each complete drawing is sized from crown to soles. Both heels share a floor line. Turn on Guides to check the two edges.',
+'Adds a small correction to the shadows, midtones and highlights of each cel using the palette of the full loop.',
+'Also smooths small changes inside similarly colored areas across neighboring drawings. Moving outlines stay sharp.',
+'Keeps all three corrections and saves the final pixels as lossless WebP. Compare with step 3 to check the edges of the sash and jewelry.',
+'Corrects small color changes when nearby drawings agree on the shade. Keeps each pixel’s brightness and transparency.']
+const ctx=[...document.querySelectorAll('canvas')].map(el=>el.getContext('2d'))
+let step=5,serial=0,loaded=null,previous=-1,offset=0,last=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches
+const take=__DATA__
+const count=take.delay.length
+const offsets=[0]
+for(const d of take.delay)offsets.push(offsets.at(-1)+d)
+$('time').max=count-1
+$('timing').textContent=count+' drawings · '+offsets.at(-1)+' ms'
+$('version').textContent=take.version+' · '+(take.checked?'Draft':take.reason)
+$('subject').textContent=take.name
+let pool=new Map()
+function getPages(folder,key,next){
+ const root=folder+'/'+key+'-'
+ if(!pool.has(root))pool.set(root,Promise.all(Array.from({length:Math.ceil(count/16)},async(_,i)=>{
+  const img=new Image();img.src=root+i+'.webp';await img.decode();return img
+ })))
+ next.set(root,pool.get(root));return pool.get(root)
+}
+function numbers(x){
+ const span=v=>'<span>'+v[0]+'<strong>'+v[1]+'</strong></span>'
+ return [['Height',x.height.max-x.height.min+' px'],['Light',x.stats.after.luma.toFixed(2)],['Color',x.stats.after.chroma.toFixed(2)]].map(span).join('')
+}
+async function swap(){
+ const token=++serial,mode=$('baseline').value
+ const ix=mode==='original'?0:step-1
+ const A=take.list[ix],B=take.list[step],next=new Map()
+ $('pair').ariaBusy='true';$('status').textContent='Loading drawings…'
+ for(const b of document.querySelectorAll('[data-step]'))b.ariaPressed=String(+b.dataset.step===step)
+ try{
+  const result=await Promise.all([getPages('clips',A.key,next),getPages('clips',B.key,next)])
+  if(token!==serial)return
+  pool=next;loaded=result;previous=-1
+  $('nameA').textContent=labels[ix];$('nameB').textContent=labels[step]
+  $('aStats').innerHTML=numbers(A);$('bStats').innerHTML=numbers(B)
+  $('description').textContent=explain[step]
+  const c=take.chroma
+  $('noise').textContent=step===5&&c.before>0?'Step 5 alone reduces noise in low-motion areas by '+Math.round(100*(1-c.after/c.before))+'% ('+c.before.toFixed(2)+' → '+c.after.toFixed(2)+').':''
+  $('title').textContent=titles[step];$('resolution').textContent='B · '+Math.round(take.source.mean)+' px average source height'
+  $('hint').textContent=mode==='increment'?'Only the selected step differs between A and B.':'B includes all steps through '+labels[step]+'. Select Previous step to isolate this change.'
+  $('left').href='clips/'+A.key+'.webp';$('right').href='clips/'+B.key+'.webp'
+  $('details').href='clips/data.json'
+  $('status').textContent='';draw();$('pair').ariaBusy='false'
+ }catch(e){if(token===serial){$('status').textContent='Could not load this pair. Open the comparison from the complete review folder.';$('pair').ariaBusy='false'}}
+}
+function draw(){
+ const n=offsets.findIndex(t=>t>offset)-1
+ if(!loaded||previous===n)return
+ previous=n;$('time').value=n;$('frame').value=String(n+1).padStart(2,'0')+' / '+count
+ ctx.forEach((c,i)=>{
+  c.clearRect(0,0,512,512)
+  c.drawImage(loaded[i][n>>4],n%4*512,Math.floor(n%16/4)*512,512,512,0,0,512,512)
+  if($('guides').ariaPressed==='true'){
+   c.save();c.strokeStyle=$('dark').ariaPressed==='true'?'#8fecd9':'#128071';c.setLineDash([6,5])
+   for(const y of [34,478]){c.beginPath();c.moveTo(0,y+.5);c.lineTo(512,y+.5);c.stroke()}c.restore()
+  }
+ })
+}
+function clock(t){
+ if(playing&&last&&!document.hidden)offset=(offset+(t-last)*Number($('speed').value))%offsets.at(-1)
+ last=t;draw();requestAnimationFrame(clock)
+}
+function play(p){playing=p;last=0;$('play').textContent=p?'Pause':'Play'}
+function seek(n){play(false);offset=offsets[(n+count)%count];draw()}
+for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>{step=+b.dataset.step;swap()}
+for(const k of ['tiny','mirror','dark','guides'])$(k).onclick=()=>{$(k).ariaPressed=String($('pair').classList.toggle(k));previous=-1;draw()}
+$('play').onclick=()=>play(!playing);$('prev').onclick=()=>seek(previous-1);$('next').onclick=()=>seek(previous+1)
+$('baseline').onchange=swap;$('time').oninput=e=>seek(+e.target.value)
+document.onvisibilitychange=()=>{last=0}
+document.onkeydown=e=>{
+ if(e.target.matches('input,select')||e.altKey||e.metaKey||e.ctrlKey)return
+ if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();seek(previous+(e.code==='ArrowRight'?1:-1))}
+ if(e.code==='Space'&&!e.target.matches('button,a')){e.preventDefault();play(!playing)}
+}
+play(playing);swap();requestAnimationFrame(clock)
+</script></body></html>

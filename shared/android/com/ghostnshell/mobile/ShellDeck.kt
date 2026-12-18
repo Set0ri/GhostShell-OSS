@@ -7,6 +7,7 @@ import android.hardware.SensorManager
 import android.view.Surface
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -97,13 +98,17 @@ private fun deviceTilt(sensor: Sensor?, enabled: Boolean): State<Offset> {
     return offset
 }
 
-internal typealias PrintContent = @Composable (Int, Modifier, Boolean, State<Offset>, Boolean) -> Unit
+internal enum class CardFace { Front, Details, Back;
+    fun next() = entries[(ordinal + 1) % entries.size]
+}
+
+internal typealias PrintContent = @Composable (Int, Modifier, CardFace, State<Offset>, Boolean) -> Unit
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PrintPager(
     pager: PagerState, ids: List<String>, expanded: Boolean, modifier: Modifier,
-    flipped: Boolean, tilt: State<Offset>, onTap: (Int) -> Unit, print: PrintContent,
+    face: CardFace, tilt: State<Offset>, onTap: (Int) -> Unit, print: PrintContent,
 ) {
     val feedback = LocalHapticFeedback.current
     val opening = remember { Animatable(if (expanded) .86f else 1f) }
@@ -146,24 +151,9 @@ private fun PrintPager(
                     ) { change, _ -> change.consume(); touch = position(change.position) }
                 }.clickable(role = Role.Button, onClickLabel = when {
                     !expanded -> "Expand card"
-                    flipped -> "Show front"
-                    else -> "Flip card"
+                    else -> "Show " + face.next().name.lowercase()
                 }) { onTap(index) }
-            val back = focused && flipped
-            if (expanded) {
-                Box(card) {
-                    print(index, Modifier.fillMaxWidth(), back, pose, true)
-                    // The pager also composes adjacent cards. Only the visible
-                    // card owns the flip control and its accessibility action.
-                    if (focused) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(48.dp)
-                        .clip(CircleShape).clickable(role = Role.Button) { onTap(index) }
-                        .padding(6.dp).background(Color(0x99101526), CircleShape),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Flip, if (back) "Show front" else "Flip card",
-                            Modifier.size(20.dp), tint = Color.White)
-                    }
-                }
-            } else print(index, card, back, pose, false)
+            print(index, card, if (focused) face else CardFace.Front, pose, expanded)
         }
     }
 }
@@ -217,7 +207,7 @@ internal fun SingleCardDeck(
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val maxHeight = LocalConfiguration.current.screenHeightDp.dp * .63f
-        PrintPager(pager, ids, false, Modifier.fillMaxWidth().heightIn(max = maxHeight), false, zero, {
+        PrintPager(pager, ids, false, Modifier.fillMaxWidth().heightIn(max = maxHeight), CardFace.Front, zero, {
             if (it == pager.currentPage) onOpen(ids[it]) else scope.launch { pager.animateScrollToPage(it) }
         }, print)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -238,6 +228,7 @@ internal fun SingleCardDeck(
 internal fun ExpandedDeck(
     shelf: StyleShelf, selected: String, title: String, chrome: FloatingChrome,
     onSelect: (String) -> Unit, onClose: () -> Unit, print: PrintContent,
+    hatchDeploy: (() -> Unit)? = null,
     actions: @Composable ColumnScope.() -> Unit,
 ) {
     val ids = shelf.ids
@@ -269,7 +260,9 @@ internal fun ExpandedDeck(
         }
         val pager = rememberPagerState(initialPage = ids.indexOf(selected).coerceAtLeast(0)) { ids.size }
         val scope = rememberCoroutineScope()
-        var back by remember(pager.currentPage) { mutableStateOf(false) }
+        var face by rememberSaveable { mutableStateOf(CardFace.Front) }
+        val backSettings = rememberBackSettings()
+        var choosingBack by remember(face) { mutableStateOf(false) }
         val manager = LocalContext.current.getSystemService(SensorManager::class.java)
         val sensor = remember(manager) {
             if (shellMotionEnabled()) manager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
@@ -306,18 +299,35 @@ internal fun ExpandedDeck(
                 }
                 CircleAction(Icons.Rounded.Close, "Close details", chrome.ink, chrome.pill, onClose)
             }
-            PrintPager(pager, ids, true, Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp),
-                back, tilt, { back = !back }, print)
+            CompositionLocalProvider(LocalBackSettings provides backSettings, LocalHatchDeploy provides hatchDeploy) {
+                PrintPager(pager, ids, true, Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp),
+                    face, tilt, { face = face.next() }, print)
+            }
             Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val page = pager.currentPage
                 if (page > 0) CircleAction(Icons.Rounded.ChevronLeft, "Previous card", chrome.ink, Color.Transparent) {
                     scope.launch { pager.animateScrollToPage(page - 1) }
                 } else Spacer(Modifier.size(48.dp))
-                Row(Modifier.widthIn(min = 70.dp), horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("${page + 1}", color = chrome.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("  /  ${ids.size}", color = chrome.secondary, fontSize = 14.sp)
+                Row(Modifier.clip(CircleShape).background(chrome.pill).padding(3.dp)) {
+                    CardFace.entries.forEach { option ->
+                        val symbol = when (option) {
+                            CardFace.Front -> Icons.Rounded.Photo
+                            CardFace.Details -> Icons.Rounded.Info
+                            CardFace.Back -> Icons.Rounded.Style
+                        }
+                        val editBack = option == CardFace.Back && face == option
+                        Box(Modifier.size(44.dp, 38.dp).clip(CircleShape)
+                            .background(if (face == option) chrome.selection else Color.Transparent)
+                            .selectable(face == option, role = Role.Tab) {
+                                if (editBack) choosingBack = true else face = option
+                            },
+                            contentAlignment = Alignment.Center) {
+                            Icon(symbol, if (editBack) "Choose card back" else option.name, Modifier.size(19.dp),
+                                tint = if (face == option) chrome.selectedText else chrome.secondary)
+                            if (editBack && choosingBack) BackPicker(slot.id, backSettings) { choosingBack = false }
+                        }
+                    }
                 }
                 if (page < ids.lastIndex) CircleAction(Icons.Rounded.ChevronRight, "Next card", chrome.ink, Color.Transparent) {
                     scope.launch { pager.animateScrollToPage(page + 1) }

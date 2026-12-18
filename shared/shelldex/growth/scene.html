@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:; media-src file:; style-src 'unsafe-inline'; script-src file:">
+<title>Shell reveal</title>
+<style>
+*{box-sizing:border-box}
+html,body{overflow:hidden;width:100%;height:100%;margin:0;color:#fff;background:#070d18;font:16px system-ui}
+#sky,canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#sky{background:linear-gradient(#05092044,#0910271a 35%,#070b18ee 84%),var(--sky) center 51%/cover;filter:brightness(.65)}
+#before,#after,#birth{position:absolute;width:min(65vw,38vh);height:min(65vw,38vh);left:50%;top:41.5%;transform:translate(-50%,-50%);object-fit:contain;filter:drop-shadow(0 6px 14px #06142a70)}
+#birth{top:47%}
+#after{visibility:hidden}
+#after.ready{cursor:pointer;touch-action:manipulation}
+#sky{transition:opacity 1s ease-out;opacity:.52}
+body.revealed #sky{opacity:1}
+body.revealed #caption{animation:arrive .72s ease-out both}
+@keyframes arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){body.revealed #caption{animation:none}#sky{transition:none}}
+#caption{position:absolute;top:65%;width:100%;text-align:center;opacity:0;transition:opacity .5s}
+strong{display:block;font:normal min(13vw,8vh) Georgia,serif;margin:.15em 0}
+small{text-transform:uppercase;letter-spacing:.27em;color:var(--tint);font-size:12px;font-weight:650}
+p{margin:5px 18px;line-height:1.45;font-size:clamp(13px,3.8vw,17px);color:#edf2ff}
+#sound{position:fixed;top:calc(env(safe-area-inset-top,0px) + 18px);left:18px;border:0;color:white;background:#06091588;border-radius:50%;width:46px;height:46px;display:grid;place-items:center;touch-action:manipulation}
+#sound:active{transform:scale(.93)}
+#sound[aria-pressed="false"] .on,#sound[aria-pressed="true"] .off{display:none}
+#stone{position:absolute;visibility:hidden}
+#meter{position:relative;margin:16px auto 0;width:52%;height:3px;border-radius:8px;background:linear-gradient(90deg,#f4ae48,#fffed3);box-shadow:0 0 15px #ffdc92}
+@media (max-aspect-ratio:1/2){#caption{top:61%}}
+@media (orientation:landscape){#caption{top:64%}#meter{margin-top:6px}strong{font-size:7vh}p{font-size:13px}}
+@media (prefers-reduced-motion:reduce){#caption{transition:none}}
+</style>
+<div id="sky"></div>
+<div id="stone"></div><img id="before" alt=""><img id="after" alt="">
+<img id="birth" hidden alt="">
+<canvas></canvas>
+<div id="caption" role="status"><small></small><strong></strong><p></p><div id="meter"></div></div>
+<audio preload="auto" muted></audio>
+<button id="sound" aria-pressed="false" aria-label="Hatch and evolution sound">
+  <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+    <path class="on" d="M16 9a4.5 4.5 0 0 1 0 6M19 6a8.5 8.5 0 0 1 0 12"/>
+    <path class="off" d="m16 10 5 5m0-5-5 5"/>
+  </svg>
+</button>
+<script src="../../shell_light.js"></script><script data-mobile src="../../egg_art.js"></script>
+<script src="../../shelldex_hatch.js"></script><script src="rules.js"></script><script src="scene.js"></script>
+</html>

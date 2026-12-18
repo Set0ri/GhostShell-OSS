@@ -1,0 +1,144 @@
+'use strict';
+
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {execFileSync} = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const registry = require('../packages/shelldex');
+const {editionStats} = require('../tools/catalog/shelldex-stats.cjs');
+const {projectCatalog} = require('../packages/shell-card/catalog.cjs');
+const panorama = require('../packages/shell-card/panorama');
+
+test('card serials and art survive a registry reorder, including aliases and evolving cards', () => {
+  const catalog = registry.read(registry.snapshot);
+  const growth = require('../desktop_electron/renderer/js/shell_growth');
+  const actual = projectCatalog({...catalog, shells:[...catalog.shells].reverse()}, growth);
+  const prints = require('../packages/shell-card/prints');
+  assert.equal(prints, require('../desktop_electron/renderer/js/components/shelldex_prints'));
+  assert.equal(actual.index.aria.art, prints.get('toko_shimeji').art);
+  assert.deepEqual(actual.community.nightlight_pastoral_hd.evolutionLevels, growth.stages.map(s => s.level));
+  for (const key of ['index', 'community']) {
+    assert.deepEqual(JSON.parse(JSON.stringify(actual[key])), require('../shared/android/prints/' + key + '.json'));
+  }
+  assert.throws(() => projectCatalog({...catalog, shells:[{slug:'unassigned_fixture'}]}, growth), /unique card number/);
+});
+
+test('native and desktop Panorama share the same preview order and tray priorities', () => {
+  assert.deepEqual(require('../shared/shelldex/panorama.json'), panorama.layout);
+  assert.deepEqual(panorama.previews(['walk', 'custom', 'wave', 'walk']), ['idle','wave','walk','custom']);
+  assert.deepEqual(panorama.highlights({downloads:0, actions:12, clips:53, forms:5, nature:'Bold'}),
+    [['downloads',0], ['actions',12], ['forms',5]]);
+  assert.deepEqual(panorama.highlights({downloads:-1, actions:0, clips:5, forms:1, signature:'Jump'}),
+    [['clips',5], ['signature','Jump']]);
+  assert.deepEqual(panorama.highlights({review:'Unspecified'}), []);
+});
+
+test('old desktop entry points delegate to the shared implementations', () => {
+  assert.equal(require('../desktop_electron/pack_clips'), require('../packages/pack-format'));
+  assert.equal(require('../desktop_electron/agent.cjs').rpc, require('../packages/agent/protocol.cjs').rpc);
+  const desktop = require('../desktop_electron/shelldex_registry');
+  for (const name of ['validate', 'read', 'save', 'pull', 'releaseAssets', 'releaseCount']) {
+    assert.equal(desktop[name], registry[name], name);
+  }
+  assert.equal(registry.snapshot, path.resolve(__dirname, '../shared/shelldex/registry.json'));
+});
+
+test('all bundled shells have a mobile print and a playable idle', () => {
+  const catalog = registry.read(registry.snapshot);
+  const prints = require('../shared/android/prints/index.json');
+  const community = require('../shared/android/prints/community.json');
+  const installed = require('../desktop_electron/agent.cjs').library();
+  // A local folder can have a different ID in the public catalog (aria is toko_shimeji).
+  assert.deepEqual(Object.keys(prints).sort(), catalog.included.map(row => row.slug).sort());
+  assert.deepEqual(Object.keys(community).sort(), catalog.shells.map(row => row.slug).sort());
+  for (const {slug} of catalog.included) assert.ok(installed.get(slug)?.clips.includes('idle'), slug);
+});
+
+test('only matching release bytes can supply an offline download count', () => {
+  const [entry] = registry.read(registry.snapshot).shells;
+  const asset = {name: entry.slug + '.zip', size: entry.sizeBytes, digest: 'sha256:' + entry.sha256, download_count: 0};
+  const assets = new Map([[entry.downloadUrl, asset]]);
+  const {verified, editions} = editionStats([entry], assets);
+  assert.equal(verified, 1);
+  assert.equal(editions[entry.slug].downloads, 0);
+  asset.size++;
+  assert.throws(() => editionStats([entry], assets), /No matching release assets/);
+});
+
+test('both catalog command paths work offline from another directory without rewriting data', () => {
+  const files = [registry.snapshot, path.join(path.dirname(registry.snapshot), 'panorama.json'), ...['index', 'community'].map(name =>
+    path.resolve(__dirname, '../shared/android/prints', name + '.json'))];
+  const timestamps = () => files.map(file => fs.statSync(file, {bigint:true}).mtimeNs);
+  const before = timestamps();
+  for (const [script, ...args] of [
+    ['scripts/pull-shelldex.cjs', registry.snapshot],
+    ['tools/catalog/pull-shelldex.cjs', registry.snapshot],
+    ['scripts/oss/android-prints.cjs'],
+    ['tools/catalog/mobile-prints.cjs']
+  ]) {
+    execFileSync(process.execPath, [path.resolve(__dirname, '..', script), ...args, '--check'], {cwd:__dirname});
+  }
+  assert.deepEqual(timestamps(), before);
+});
+
+test('the engine and app roots work without checkout-specific aliases', () => {
+  const root = path.resolve(__dirname, '..');
+  const source = file => fs.readFileSync(path.join(root, file), 'utf8');
+  const members = [...source('engine/Cargo.toml').matchAll(/^\s*"(crates\/ghostnshell-[\w-]+)",/gm)]
+    .map(match => match[1]);
+  const crates = fs.readdirSync(path.join(root, 'engine/crates')).filter(name =>
+    fs.existsSync(path.join(root, 'engine/crates', name, 'Cargo.toml')));
+  assert.equal(new Set(members).size, 10);
+  assert.deepEqual(members.slice().sort(), crates.map(name => 'crates/' + name).sort());
+  for (const member of members) {
+    const manifest = source('engine/' + member + '/Cargo.toml');
+    assert.doesNotMatch(manifest, /v2\/|(?:\.\.\/)+engine\//);
+    fs.accessSync(path.join(root, 'engine', member, 'src/lib.rs'));
+  }
+  for (const app of ['desktop', 'desktop/alternate', 'desktop/shell_ui_rig']) {
+    const entry = JSON.parse(source('apps/' + app + '/package.json')).main;
+    fs.accessSync(path.join(root, 'apps', app, entry));
+  }
+  assert.equal(require.resolve('../apps/desktop'), path.join(root, 'apps/desktop/main.js'));
+  fs.accessSync(path.join(root, 'apps/android/runtime/settings.gradle.kts'));
+  assert.match(source('apps/android/runtime/app/build.gradle.kts'), /rootProject.file\("\.\.\/\.\.\/\.\.\/engine"\)/);
+  for (const file of ['scripts/build-runtime.cjs', 'apps/ios/build-runtime.sh']) {
+    assert.match(source(file), /engine\/Cargo.toml/);
+  }
+  for (const [, resource] of source('apps/ios/project.yml').matchAll(/- path: (\.\.\/\S+)/g)) {
+    fs.accessSync(path.resolve(root, 'apps/ios', resource));
+  }
+});
+
+test('the reviewed ShellLoom implementation is available outside a studio checkout', () => {
+  const {verify, released} = require('../tools/atelier/verify-source.cjs');
+  const release = require(released);
+  assert.equal(release.pipeline, 'ShellLoom');
+  assert.equal(release.standingIdle, 'steady-idle-4');
+  for (const file of ['scripts/atelier-build.cjs', 'tools/atelier/hd24/loom.cjs', 'tools/atelier/hd24/extract.py']) {
+    assert.match(release.sha256[file], /^[a-f0-9]{64}$/);
+  }
+  assert.equal(verify(released), 39);
+});
+
+test('every edition uses the same verified card-back files on all clients', () => {
+  const {createHash} = require('node:crypto');
+  const {assets} = require('../assets/PROVENANCE.json');
+  const root = path.resolve(__dirname, '..');
+  const directory = 'cards/card-backs/';
+  const names = fs.readdirSync(path.join(root, 'assets', directory)).filter(name => /\.(png|webp)$/.test(name));
+  assert.equal(names.length, 32);
+  for (const name of names) {
+    const bytes = fs.readFileSync(path.join(root, 'assets', directory, name));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), assets[directory + name].sha256, name);
+  }
+  const css = fs.readFileSync(path.join(root, 'desktop_electron/renderer/css/card-backs.css'), 'utf8');
+  for (const [, url] of css.matchAll(/url\("([^"]+)"\)/g)) {
+    assert.ok(url.includes(directory), url);
+    fs.accessSync(path.resolve(root, 'desktop_electron/renderer/css', url));
+  }
+  for (const client of ['apps/ios/project.yml', 'shared/android/com/ghostnshell/mobile/ShellBack.kt']) {
+    assert.ok(fs.readFileSync(path.join(root, client), 'utf8').includes('cards/card-backs'), client);
+  }
+});

@@ -1,0 +1,538 @@
+{
+  "asOf": "2026-12-18",
+  "editions": {
+    "automata_blade": {
+      "sha256": "53bd0eb7f050f0d094b65502edf13f7bd4650ec6d8d865954e270b2c1b4697a6",
+      "actions": 33,
+      "generation": {}
+    },
+    "bamboo_guardian": {
+      "sha256": "d3b6567c41b2314ba42581f4fe4a10a3bdef0e1b32ce0420feb413c6939011ae",
+      "actions": 12,
+      "generation": {}
+    },
+    "candy_reindeer": {
+      "sha256": "10a76e4a74f2c214889c33d0cacfb9a5908ea2f698d37d6d755e98d47e880aea",
+      "actions": 18,
+      "generation": {}
+    },
+    "carmine_pilot": {
+      "sha256": "9e52614b566645e831e9482f8a3ea8b13ebbc9a83c90cd12a4a4e4b2363be6e0",
+      "actions": 31,
+      "generation": {}
+    },
+    "chronobreak_scout": {
+      "sha256": "771c2a02d5d456f1f0ba89c8e0b1a4e7e5091ec91664bd24f4387f07bea0fccf",
+      "actions": 16,
+      "generation": {}
+    },
+    "cola_cyborg": {
+      "sha256": "b96227e5c813969d993b92d0dd9365a3c8afcef3f6f63864ce1d79b000f5d6cb",
+      "actions": 18,
+      "generation": {}
+    },
+    "cozy_hoodie_chibi": {
+      "sha256": "523c22457d7f6a302225600af83ba695639454cda2fe5b42b685dcac753710fc",
+      "actions": 38,
+      "generation": {}
+    },
+    "crimson_ace": {
+      "sha256": "52e170da5fde09001cec44346451baa7022952b8aeeb7352f03666c859a91e26",
+      "actions": 36,
+      "generation": {}
+    },
+    "elastic_captain": {
+      "sha256": "37f6eb91fb54c600552f215cfb8b840d4bc20dcb104dfaf27d95a87c0988bc59",
+      "actions": 29,
+      "generation": {}
+    },
+    "elemental_champion": {
+      "sha256": "ba2c8087d591d7b8d3fcb0054f862e6d7e1f49a634cc78bef8005763e8a2221f",
+      "actions": 30,
+      "generation": {}
+    },
+    "emerald_empress": {
+      "sha256": "445a3473044144c56c7f4d96d69ac5ee1603818440d0d196c769d9d3e66e5787",
+      "actions": 36,
+      "generation": {}
+    },
+    "flame_chef": {
+      "sha256": "efdc5856a8531e71aa2f4b915887fb17fe1f6db21d720e895dd20a14bc193a61",
+      "actions": 18,
+      "generation": {}
+    },
+    "flash_goddess": {
+      "sha256": "f7580e7a59d4a56c0411d6caa380ed94374918b0fc83cdc5e9c2d6d0e7f557f9",
+      "actions": 31,
+      "generation": {}
+    },
+    "flora_archaeologist": {
+      "sha256": "357dedea544c018b96974e8997e79adc511647dd0818ea81d5441498499e5654",
+      "actions": 18,
+      "generation": {}
+    },
+    "forest_automaton": {
+      "sha256": "992184206903e0bca3d28122695dbbf4e759d08f18d166e46856cbcb2f4899b8",
+      "actions": 8,
+      "generation": {}
+    },
+    "gilded_stateswoman": {
+      "sha256": "e27de8b8856105fe40fd2a950343efa0ba20bf6ab36e7698dff60e5d82ddfeb7",
+      "actions": 15,
+      "generation": {}
+    },
+    "hex_sheriff": {
+      "sha256": "ce8a72018884b69a0cd624072be705444e2d787925f9c62bacd7e240d1a7624e",
+      "actions": 15,
+      "generation": {}
+    },
+    "horned_darling": {
+      "sha256": "8eef7cff19a22e0a76a3cdc027e0437039a6ff7c278db38f74f0d80bc03ff039",
+      "actions": 8,
+      "generation": {}
+    },
+    "impact_brawler": {
+      "sha256": "e6829abb8bae231472354d425750493ad9e9b3c9661bff9591072d931a8ec427",
+      "actions": 15,
+      "generation": {}
+    },
+    "lavender_fist": {
+      "sha256": "878dd340e3ce017a6e53d1798396ecc6766e4499757a755879d69d660f5ede20",
+      "actions": 23,
+      "generation": {}
+    },
+    "limitless_sorcerer": {
+      "sha256": "884dfab36c10d7433344005c00c558bb28a289670d67c62bf462a86b93af1ed9",
+      "actions": 8,
+      "generation": {}
+    },
+    "loose_cannon": {
+      "sha256": "548d0f7c8e64847af4eda9b2229f85521dc40dc678e8f794668ca0034f2aead9",
+      "actions": 17,
+      "generation": {}
+    },
+    "lunar_lounger": {
+      "sha256": "54ebca8abcec27593dcd7ec79555f8da2a621c308c48bcb57fa7d6c7bd79facc",
+      "actions": 33,
+      "generation": {}
+    },
+    "masked_tactician": {
+      "sha256": "36cd341162cc044eb4eceba35b223f72680424cdaa7f0154e1bd9572e1187531",
+      "actions": 36,
+      "generation": {}
+    },
+    "moon_guardian": {
+      "sha256": "db4822bb74f51ff02d36d75a86dc1cec18491ba6696f57366926c4d8ebf9587a",
+      "actions": 7,
+      "generation": {}
+    },
+    "ocean_paladin": {
+      "sha256": "9a70d5a5617223eb34ccce56dab808dec6197ef4ca282294b62dbb0db5741e69",
+      "actions": 18,
+      "generation": {}
+    },
+    "plugsuit_pilot_zero": {
+      "sha256": "e73cae6d19f410e080216331554e3a22a35b713b16c145df94ac0d01ae30e9e5",
+      "actions": 29,
+      "generation": {}
+    },
+    "prism_netrunner": {
+      "sha256": "bc0f58d0a4d75fb6461ea7f35070fdcd00ec3a4de5f150074483c4490197ae1a",
+      "actions": 31,
+      "generation": {}
+    },
+    "rubber_pirate": {
+      "sha256": "a52f8ece3010a3073aeb1db29247858318e95a35f0d711d8353bb000ebadef79",
+      "actions": 19,
+      "generation": {}
+    },
+    "ruby_idol": {
+      "sha256": "d9c282a2f9bb2c5183acbdbea12f6559db39922fba833dbc3be61167362726ae",
+      "actions": 8,
+      "generation": {}
+    },
+    "scarlet_duelist": {
+      "sha256": "9d084f1244a2fa528213da245e3a2f429b2b07b4f831af85331a4052b10210ab",
+      "actions": 36,
+      "generation": {}
+    },
+    "serpent_duelist": {
+      "sha256": "0dbb8dbdb3c76afd5707a1f8f4029eb690828c6592e2ccf5f6df14e727e3c8b5",
+      "actions": 46,
+      "generation": {}
+    },
+    "serpent_heiress": {
+      "sha256": "42e3bf08cd11be9f39e60d54c9544d8f9ed6e504edb571cc5f046eef27f36815",
+      "actions": 36,
+      "generation": {}
+    },
+    "shadow_mystic": {
+      "sha256": "297592951b34ec78e1b72654fae160d736bc6304d70baad70ed78f027e502658",
+      "actions": 31,
+      "generation": {}
+    },
+    "shadow_wolf": {
+      "sha256": "a1888cf7f0fca9901758ac909e9f091986ab6d1b6b9b5479e11fee85e447eede",
+      "actions": 31,
+      "generation": {}
+    },
+    "skate_cadet": {
+      "sha256": "b75fd2fceec18720cbfb7948f3941a2eb5bc5ce09491f83bae3401a77aef8640",
+      "actions": 8,
+      "generation": {}
+    },
+    "slingshot_inventor": {
+      "sha256": "5f4e017a27e05aaef842c6011edfe58fb1ffebfc1aaed1ab2d00dff621fef938",
+      "actions": 18,
+      "generation": {}
+    },
+    "soul_bard": {
+      "sha256": "473cfc77523e38df9ae7cd2f455c0788bee2dce2aa12a9da0a4c070cdc2f2680",
+      "actions": 18,
+      "generation": {}
+    },
+    "spatial_surgeon": {
+      "sha256": "8067a06b59c8106359748a55ac68b3120983933e378a01a6bc3f57d8f09a7b8c",
+      "actions": 12,
+      "generation": {}
+    },
+    "steam_brawler": {
+      "sha256": "f8e0f58fdda9d781f632c970d68c68a4546fcfe508196eebb1b50cabf89aeac4",
+      "actions": 44,
+      "generation": {}
+    },
+    "steam_bruiser": {
+      "sha256": "ef0c27729680d112546c0655faf34745a7daac2882a1f3aa9ebce1bd51767219",
+      "actions": 44,
+      "generation": {}
+    },
+    "sun_liberator": {
+      "sha256": "569466bae1dc99878a013ea06e11ebe7413d83de284ae7628bdce82ef8081b61",
+      "actions": 29,
+      "generation": {}
+    },
+    "thorn_assassin": {
+      "sha256": "dfdde77c1b5aa632081993b24a863730ab48d87ca5bb1e093fb4a174098a5dc7",
+      "actions": 31,
+      "generation": {}
+    },
+    "triple_blade_wanderer": {
+      "sha256": "ccfc55b773d251dd4f6175c7519fd389676408672622a5608e523c54ba6318ee",
+      "actions": 19,
+      "generation": {}
+    },
+    "vocal_cyber_idol": {
+      "sha256": "197027bd1ef116054792820209aeecc37fdc3f6f67f8b58835296f11e35e0a2b",
+      "actions": 42,
+      "generation": {}
+    },
+    "weather_navigator": {
+      "sha256": "851da6affb4862e33b748d79105f9f74a8c89251dd886647a54ededdc062161e",
+      "actions": 18,
+      "generation": {}
+    },
+    "antigravity_3x": {
+      "sha256": "8cd0c1eaa4ad8544db08a7da027c3f0beb6244c1cfba33d65a3759d4e1b0e87c",
+      "actions": 114,
+      "generation": {},
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/antigravity_3x.zip",
+      "downloads": 1
+    },
+    "aria_reef_3x": {
+      "sha256": "8a21560c9192819e942655521d85c96310608bf85a99eaeef5dd660a8519758d",
+      "actions": 114,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "Pastoral timing, three exposures per source frame, Sharp and RIFE v4.6"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/aria_reef_3x.zip",
+      "downloads": 1
+    },
+    "chopper_lit_hd_v2": {
+      "sha256": "d684b0b2dc1a1b0d4c874b2ecacda79c52d65e21d556780f1ff3d1d199aff860",
+      "actions": 110,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · Pose transitions v2"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/chopper_lit_hd_v2.zip",
+      "downloads": 2
+    },
+    "kaori_pastoral_3x": {
+      "sha256": "ccb6435ecc9df9f477d3c5b31e1b62214cfe2e2eb9e89ef79c31775cbc0cc5ba",
+      "actions": 114,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · Pastoral charts · 3× frames with RIFE v4.6"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/kaori_pastoral_3x.zip",
+      "downloads": 1
+    },
+    "korra_stormglass_4x": {
+      "sha256": "e28323ead9f1207f037525285d47f00eb22b7987f51430c83eec38112af8c9bf",
+      "actions": 124,
+      "generation": {},
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/korra_stormglass_4x.zip",
+      "downloads": 1
+    },
+    "lucy_netrunner_hd": {
+      "sha256": "24dbbd00893126de8f74a90705142d97e3e2794a474b2888208dc27bb192cf26",
+      "actions": 72,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-14",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom-latest · HD"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/lucy_netrunner_hd.zip",
+      "downloads": 1
+    },
+    "luffy_gear5_reed_6x": {
+      "sha256": "b45723d02504638f2467170e39d852318994c2c37fdf63662653d6c1a0db18a2",
+      "actions": 114,
+      "generation": {},
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/luffy_gear5_reed_6x.zip",
+      "downloads": 1
+    },
+    "luffy_gear5_toon_6x": {
+      "sha256": "63e6ddafca1aaf79c8699e1842140db176c53ea9e52fc06436173aa7066168d6",
+      "actions": 115,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · full drawings · 4× · RIFE 4.6"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/luffy_gear5_toon_6x.zip",
+      "downloads": 1
+    },
+    "luffy_reed_hd_v2": {
+      "sha256": "22d57b73e0b53e06d4370f2d867f175eb42e803bfb46b88a4c1908a1bec8f667",
+      "actions": 120,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · Pose transitions v2"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/luffy_reed_hd_v2.zip",
+      "downloads": 1
+    },
+    "orbi_navy_3x": {
+      "sha256": "3c81cdc90187a6d7a512276cd3cc0117b6bff146eef214f90914b78768e2342a",
+      "actions": 114,
+      "generation": {},
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/orbi_navy_3x.zip",
+      "downloads": 1
+    },
+    "orbi_pink_3x": {
+      "sha256": "6b3f412feee468ba8a25d9bdb4b2a450ce4e1e63ecd68f21677b7a1b228fed3d",
+      "actions": 114,
+      "generation": {},
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/orbi_pink_3x.zip",
+      "downloads": 1
+    },
+    "raven_etching_4x": {
+      "sha256": "5b85f4564a57551882b9a0067df8f8ec34a6e1458907340caf4a7f9cd6e0ff74",
+      "actions": 136,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "Four exposures per timing slot, RIFE v4.6"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/raven_etching_4x.zip",
+      "downloads": 1
+    },
+    "raven_paper_4x": {
+      "sha256": "2d681157e96a500f7688a21df518fd521fc224451284e169c6d884b787f8933a",
+      "actions": 136,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "Four exposures per timing slot, RIFE v4.6"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/raven_paper_4x.zip",
+      "downloads": 1
+    },
+    "shadow_wolf_3x": {
+      "sha256": "b0f7c5ae0e4c7dde8f26d10336304c87ece9f5aaa6701a9cb5d1bb810c66bb30",
+      "actions": 114,
+      "generation": {},
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/shadow_wolf_3x.zip",
+      "downloads": 1
+    },
+    "viper_lantern_3x": {
+      "sha256": "f9924b80b419f7d2a7285716a8067b802a61bc535704bb1189de2e0821d5bf62",
+      "actions": 114,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · Pastoral charts · 3× frames with RIFE v4.6"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/viper_lantern_3x.zip",
+      "downloads": 3
+    },
+    "yor_plugsuit": {
+      "sha256": "e3885af0c08d7c6d9a5f6c81bde39c2aabd984ef8e728c8da8a8f5658f831660",
+      "actions": 56,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · Encounters"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/yor_plugsuit.zip",
+      "downloads": 1
+    },
+    "yor_plugsuit_hd": {
+      "sha256": "21c4c4c4cf4bd97fbd0d9fd9ef2366087c60925535ea6e55597c39007824fe2d",
+      "actions": 59,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · Encounters"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/yor_plugsuit_hd.zip",
+      "downloads": 1
+    },
+    "yor_thorn_dress_hd": {
+      "sha256": "d7b0df3ddb60f2b1790ba65db6bd347a0754294ad8c4201d877530dded6006d4",
+      "actions": 60,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · Encounters"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/yor_thorn_dress_hd.zip",
+      "downloads": 2
+    },
+    "zero_two_mesh_hd_v2": {
+      "sha256": "ecebc29b09b5e5ddaf021ccb36162cbf82985bce07ff60e18e8d3a33d11569fb",
+      "actions": 112,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · Pose transitions v2"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/zero_two_mesh_hd_v2.zip",
+      "downloads": 1
+    },
+    "milk_pastoral_hd": {
+      "sha256": "135a088134a887a486e057d45e87db038ed7881f85eb7c9ba2c3e69e16191024",
+      "actions": 169,
+      "forms": 5,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "animation_pipeline": "ShellLoom HD · Pastoral V · 3× Ruby timing · RIFE 4.6 · Grove"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/milk_pastoral_hd.zip",
+      "downloads": 1
+    },
+    "nightlight_pastoral_hd": {
+      "sha256": "e5abd4e5ae6bc76c224d2562f20d0953c52a89de18b67c4a4b0d45d88ec0c07f",
+      "actions": 169,
+      "forms": 5,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "animation_pipeline": "ShellLoom HD · Pastoral V · 3× Ruby timing · RIFE 4.6 · Grove"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/nightlight_pastoral_hd.zip",
+      "downloads": 4
+    },
+    "ruby_pastoral_hd": {
+      "sha256": "4a8921600c17944467484dddc099ad9c701089292d9c4e1f6e4394bc33a99452",
+      "actions": 173,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "generated_on": "2026-12-15",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · 1024 × 1024 · RIFE 4.6 · 3× and 6× · 173 actions"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/ruby_pastoral_hd.zip",
+      "downloads": 1
+    },
+    "ignis_papercraft_3x": {
+      "sha256": "21a103da9144adcf3483b49f0e9d03d8bce18756b32c50cc7e4610429c3d0c61",
+      "actions": 114
+    },
+    "black_nika_4x": {
+      "sha256": "8a36804087a4c37d5470628143752289bb8a67dbda21e1a9835eeef86f516942",
+      "actions": 115
+    },
+    "mote_24fps": {
+      "sha256": "5270390c389b5bd89c6a685a0755b9441b1de884307895bbc1c70d6fafbcde10",
+      "actions": 114
+    },
+    "brio_24fps": {
+      "sha256": "b6eadfd135ea6119995d014cd516b7e312806a0e0259b3a6f23ffca09475c022",
+      "actions": 114
+    },
+    "olo_24fps": {
+      "sha256": "75fdde22664ef6ec9b3309b807e613a4b03018dfe7c664d2d19e16fdd3562ef3",
+      "actions": 114
+    },
+    "cc_paper_lily_3x": {
+      "sha256": "b72da648d69989c8f417aa01247dab890434c9de329ca96a6ec921c80f17e02a",
+      "actions": 114
+    },
+    "makima_24fps": {
+      "sha256": "c8860402005c12bfa7c85a4b87adc1c4fd505209c29ce08a0c4846f075f7c45e",
+      "actions": 114
+    },
+    "reze_paper_violet_3x": {
+      "sha256": "00bf679806d1629f9c4d27c0e3f7c9f887a2cb0a1d22fae87d9932946968d1c2",
+      "actions": 114
+    },
+    "starlight_witch_paper_3x": {
+      "sha256": "f2422f3b71e83e364a05caa55e120256d30345d6141050529cae07d6af5198d3",
+      "actions": 114
+    },
+    "cyber_ta_v12b_3x": {
+      "sha256": "5599acc172efedd398e63a20300b297db47d3c96002f51b037c82c77fe973c4f",
+      "actions": 114
+    },
+    "gojo_infinity_3x": {
+      "sha256": "0d8319811f1d2805170229fdbc375eaf1cfb255a58d9d05c421fe7bec371d541",
+      "actions": 114
+    },
+    "yoruichi_sunset_arc_3x": {
+      "sha256": "aefe64926f48b32211580698e281b8be5748995015ae50d4955d5888c6b58e21",
+      "actions": 122
+    },
+    "nami_east_blue_3x": {
+      "sha256": "6069c8b0b8fd0904f2acfe90791c95087fad05cef1dadbc67a1b9c315f98a7db",
+      "actions": 114
+    },
+    "nami_scarlet_3x": {
+      "sha256": "bb7992b943467f4e866f93f153c89e4abbdaa8bd7896760f1f7b6e269cae2e7c",
+      "actions": 114
+    },
+    "nami_sunwash_3x": {
+      "sha256": "773be339a499d618fdac722d9cb1ae75322bb56d21771550ecb204ac93319f9f",
+      "actions": 114
+    },
+    "ekko_firelight_3x": {
+      "sha256": "59872c55fe150a3ade936a04100a51b27528da87b500269637e8d2d419d68b0b",
+      "actions": 114
+    },
+    "nezuko_snow_blossom_3x": {
+      "sha256": "52b961261f5354f9f0b19ac83291cc4e3d2d3ee50be4138d38c564cb982ed985",
+      "actions": 114,
+      "generation": {}
+    }
+  }
+}

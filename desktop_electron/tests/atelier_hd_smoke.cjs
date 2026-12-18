@@ -8,7 +8,7 @@ const fs=require('node:fs');
 const os=require('node:os');
 const {execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.PLAYWRIGHT||'playwright');
-const {build}=require('../../scripts/atelier-build.cjs');
+const {build}=require('../../tools/atelier/build.cjs');
 
 async function run(){
   const root=path.resolve(__dirname,'../..');

@@ -114,32 +114,13 @@ const ShellRoster = (() => {
   ]);
   profiles.gear5_toon = profiles.male_hd.concat('reality_break');
 
-  // Ordered independently of quality score, collection number and saved egg IDs.
-  // These six original editions are deliberately included with their native moves.
-  const editions = typeof ShellEditions !== 'undefined' ? ShellEditions : require('./shell_editions.js');
+  // This is an offline preset. Community discovery and installation work for
+  // any ShellDex record, including ones published after this client shipped.
+  const preset = typeof ShellStarters !== 'undefined' ? ShellStarters : require('./shell_editions.js');
   const byId = new Map();
   const bySlug = new Map();
-  const firstRelease = Object.freeze([
-    { id: 'nightlight_pastoral_hd_shimeji', name: 'Oden', profile: 'oden', required: 67 },
-    { id: 'milk_pastoral_hd_shimeji', name: 'Milk', profile: 'milk', required: 67 },
-    { id: 'ghostshell_shimeji', name: 'GhostShell', profile: 'classic', assetDir: 'ghostshell' },
-    { id: 'ghostshell_ghost_shimeji', name: 'Ghost', profile: 'classic', assetDir: 'ghostshell_ghost' },
-    { id: 'luffy_reed_hd_v2_shimeji', name: 'Luffy', profile: 'male', required: 110 },
-    { id: 'chopper_lit_hd_v2_shimeji', name: 'Chopper', profile: 'male', required: 110 },
-    { id: 'ruby_pastoral_hd_shimeji', name: 'Eris', profile: 'adult_stage', required: 110 },
-    { id: 'orbi_navy_3x_shimeji', name: 'Orbi Navy', profile: 'general', required: 110 },
-    { id: 'orbi_pink_3x_shimeji', name: 'Orbi Pink', profile: 'general', required: 110 },
-    { id: 'orbi_navy_shimeji', name: 'Orbi Navy Classic', profile: 'classic', assetDir: 'orbi_navy' },
-    { id: 'orbi_pink_shimeji', name: 'Orbi Pink Classic', profile: 'classic', assetDir: 'orbi_pink' },
-    { id: 'aria_reef_3x_shimeji', name: 'Toko', profile: 'general', required: 110 },
-    { id: 'toko_shimeji', name: 'Toko Classic', profile: 'classic', assetDir: 'aria' },
-    { id: 'viper_lantern_3x_shimeji', name: 'Hina', profile: 'general', required: 110 },
-    { id: 'kaori_pastoral_3x_shimeji', name: 'Kaori', profile: 'general', required: 110 },
-    { id: 'raven_paper_4x_shimeji', name: 'Raven (Paper Craft)', profile: 'adult_stage', required: 110, displayNameOverride: true },
-    { id: 'zero_two_mesh_hd_v2_shimeji', name: 'Zero Two', profile: 'adult_stage', required: 110 },
-    { id: 'rubber_pirate_shimeji', name: 'Luffy Classic', profile: 'classic', assetDir: 'rubber_pirate', modular: true },
-    ...editions.map(entry => ({ ...entry, hd: true }))
-  ].map(row => {
+  const firstRelease = Object.freeze(preset.map(spec => {
+    const row = { ...spec };
     const slug = row.assetDir || row.id.replace(/_shimeji$/, '');
     if (byId.has(row.id) || bySlug.has(slug) || resolve(row.id) !== row.id) {
       throw new Error('Duplicate or retired shell edition ' + row.id);
@@ -156,7 +137,7 @@ const ShellRoster = (() => {
     return Object.freeze(row);
   }));
   const releaseIds = Object.freeze(firstRelease.map(row => row.id));
-  const packNames = Object.freeze(Object.fromEntries(firstRelease.filter(row => row.hd || row.displayNameOverride)
+  const packNames = Object.freeze(Object.fromEntries(firstRelease.filter(row => row.displayNameOverride)
     .map(row => [row.id.replace(/_shimeji$/, ''), row.name])));
   function editionForPack(slug) {
     return bySlug.get(slug);
@@ -171,14 +152,20 @@ const ShellRoster = (() => {
   }
   function releaseMember(shell) {
     const entry = byId.get(shell?.id);
-    if (!entry) return false;
+    if (!entry) {
+      const profile = shell?.capabilities?.atelierStarter;
+      if (shell?.packSource !== 'installed' || !['general','male','adult_stage'].includes(profile)) return false;
+      const {clips, motion} = shell.capabilities;
+      return profiles[profile + '_hd'].every(key => clips?.[key] === key + '.gif' &&
+        motion?.alternates?.[key + '.gif'] === key + '.webp');
+    }
     if (entry.profile === 'classic') {
       return shell.assetDir === entry.assetDir && (!entry.modular ||
         shell.packSource === 'local_imported' || shell.packSource === 'installed');
     }
     const clips = shell.capabilities?.clips;
     if (!clips) return false;
-    if (entry.hd) {
+    if (entry.requireWebp) {
       // The pack reader only exposes timed WebPs present on disk. A fallback or
       // an alias cannot stand in for a missing drawing in either Toon form.
       const motion = shell.capabilities.motion;

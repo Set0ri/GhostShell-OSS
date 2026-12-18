@@ -186,14 +186,15 @@ class TestAnimationCreationPipelines(unittest.TestCase):
         )
         self.assertEqual(desktop_ids, sorted(CANONICAL_47_SHELL_IDS))
 
-        # Verify Android `engine/ShellCatalogData.kt` defines 46 unique ShellRecord entries with the active core
+        # Verify Android `engine/ShellCatalogData.kt` defines 48 unique ShellRecord entries with the active core
         kt_cat = (
-            GHOST_V2_ROOT / "apps" / "android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "engine" / "ShellCatalogData.kt"
+            GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "engine" / "ShellCatalogData.kt"
         ).read_text(encoding="utf-8")
         android_shell_ids = re.findall(r'ShellRecord\("([^"]+)"', kt_cat)
-        self.assertEqual(len(android_shell_ids), 46, f"Expected 46 ShellRecord entries in ShellCatalogData.kt, got {len(android_shell_ids)}")
-        self.assertEqual(len(set(android_shell_ids)), 46, "Android ShellCatalogData.kt shell IDs must be unique")
+        self.assertEqual(len(android_shell_ids), 48, f"Expected 48 ShellRecord entries in ShellCatalogData.kt, got {len(android_shell_ids)}")
+        self.assertEqual(len(set(android_shell_ids)), 48, "Android ShellCatalogData.kt shell IDs must be unique")
         for core_sid in (
+            "nightlight_pastoral_hd", "milk_pastoral_hd",
             "antigravity", "aria", "cyra",
             "ghostshell", "ghostshell_ghost", "ignis", "kaori", "moon_guardian",
             "orbi_navy", "orbi_pink", "automata_blade", "vesper", "viper",
@@ -217,25 +218,25 @@ class TestNativeHostBridgeCrossPlatformHostsAndApk(unittest.TestCase):
             self.assertEqual(json.loads(bridge.proc.stdout.readline())["error"]["code"], -32700)
 
         # Verify built Android `app-debug.apk` if present in build cache (> 1 MB)
-        apk_path = GHOST_V2_ROOT / "apps" / "android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+        apk_path = GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
         if apk_path.is_file():
             self.assertGreater(apk_path.stat().st_size, 1_000_000, "app-debug.apk must be > 1 MB")
 
-        jni_rs = (GHOST_V2_ROOT / "crates" / "ghostnshell-ffi" / "src" / "jni_bindings.rs").read_text(encoding="utf-8")
+        jni_rs = (GHOST_V2_ROOT.parent / "engine" / "crates" / "ghostnshell-ffi" / "src" / "jni_bindings.rs").read_text(encoding="utf-8")
         native_kt = (
-            GHOST_V2_ROOT / "apps" / "android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "NativeEngine.kt"
+            GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "NativeEngine.kt"
         ).read_text(encoding="utf-8")
         for method_name in re.findall(r"Java_com_ghostnshell_NativeEngine_(\w+)", jni_rs):
             self.assertIn(f"external fun {method_name}(", native_kt)
 
-        c_abi_rs = (GHOST_V2_ROOT / "crates" / "ghostnshell-ffi" / "src" / "c_abi.rs").read_text(encoding="utf-8")
-        header_h = (GHOST_V2_ROOT / "apps" / "apple_hal" / "include" / "ghostnshell.h").read_text(encoding="utf-8")
+        c_abi_rs = (GHOST_V2_ROOT.parent / "engine" / "crates" / "ghostnshell-ffi" / "src" / "c_abi.rs").read_text(encoding="utf-8")
+        header_h = (GHOST_V2_ROOT.parent / "apps" / "ios" / "apple_hal" / "include" / "ghostnshell.h").read_text(encoding="utf-8")
         for fn_name in re.findall(r'pub unsafe extern "C" fn (ghostnshell_\w+)', c_abi_rs):
             self.assertIn(fn_name, header_h)
         self.assertIn("GHOSTNSHELL_ALIGN64", header_h)
 
         overlay_svc_kt = (
-            GHOST_V2_ROOT / "apps" / "android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "overlay" / "GhostOverlayService.kt"
+            GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell" / "overlay" / "GhostOverlayService.kt"
         ).read_text(encoding="utf-8")
         self.assertIn("FLAG_NOT_TOUCHABLE", overlay_svc_kt)
         self.assertGreaterEqual(overlay_svc_kt.count("windowManager.addView("), 3)

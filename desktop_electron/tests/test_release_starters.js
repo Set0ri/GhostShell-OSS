@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const { firstRelease, releaseIds, releaseMember, starterSwarm, readSettings } = require('../renderer/js/shell_roster');
 const prints = require('../renderer/js/components/shelldex_prints');
 const editions = require('../renderer/js/shell_editions');
-const hd = firstRelease.filter(row => row.hd);
-assert.equal(releaseIds.length, 18 + editions.length);
+const hd = firstRelease.filter(row => row.requireWebp);
+assert.equal(releaseIds.length, editions.length);
 assert.equal(new Set(releaseIds).size, releaseIds.length);
-assert.deepEqual(hd.map(({ actions, hd, ...entry }) => entry), editions);
+assert.deepEqual(firstRelease.map(({ actions, ...entry }) => entry), editions);
 const nikaId = 'black_nika_4x_shimeji';
 const toonId = 'luffy_gear5_toon_6x_shimeji';
 const together = { active_shell_id: nikaId, deployed_shells: [nikaId, toonId] };
@@ -21,10 +21,10 @@ function fixture(entry) {
   const webps = prefix => Object.fromEntries(entry.actions.map(key => [key + '.gif', prefix + key + '.webp']));
   const motion = { alternates: webps('') };
   if (entry.requiredForm) motion.forms = { [entry.requiredForm]: webps(entry.requiredForm + '--') };
-  return entry.hd ? { clips, motion } : { clips };
+  return entry.requireWebp ? { clips, motion } : { clips };
 }
 
-assert.equal(firstRelease.filter(s => !s.hd && s.required === 110).length, 10);
+assert.equal(firstRelease.filter(s => !s.requireWebp && s.required === 110).length, 10);
 assert.equal(firstRelease.filter(s=>s.required===67).length,2);
 assert.deepEqual(starterSwarm(new Set(releaseIds),[]), releaseIds.slice(0,3));
 assert.deepEqual(starterSwarm(new Set(releaseIds.slice(1)),[]),releaseIds.slice(1,4));
@@ -48,7 +48,7 @@ for (const entry of firstRelease) {
   const { clips, motion } = shell.capabilities;
   assert(releaseMember(shell));
   assert(!releaseMember({ ...shell, id: 'unknown' }));
-  if (entry.hd) {
+  if (entry.requireWebp) {
     assert(!releaseMember({ id: entry.id, capabilities: { clips } }), 'GIFs alone cannot supply an HD pack');
     // Each slot must fail independently when removed or pointed at a sibling.
     for (const map of [clips, motion.alternates, ...(motion.forms ? [motion.forms[entry.requiredForm]] : [])]) {

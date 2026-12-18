@@ -76,8 +76,8 @@ require.cache[require.resolve('electron')] = { loaded: true, exports: {
   ipcMain: { on: register, handle: register }
 } };
 function loadHost() {
-  delete require.cache[require.resolve('../main')];
-  require('../main');
+  delete require.cache[require.resolve('../../apps/desktop/main')];
+  require('../../apps/desktop/main');
 }
 function event(page) {
   const senderFrame = { url: pathToFileURL(path.resolve(__dirname, '../renderer', page + '.html')).href };

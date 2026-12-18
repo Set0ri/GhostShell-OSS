@@ -1,0 +1,382 @@
+{
+  "milk_pastoral_hd": {
+    "adolescent/cheer.webp": [
+      "cheer.webp",
+      "f745a404541478fccb20ac8fbde58082078f018bed2ecedef765d40cc16f05a9"
+    ],
+    "adolescent/dragged.webp": [
+      "dragged.webp",
+      "2db439f7e896ad6e48b7d133b7af4f8158abaaedf3a28a482c9960aed2ad40a7"
+    ],
+    "adolescent/fall.webp": [
+      "fall.webp",
+      "394ad03550aab91ee4fe894d75cb092d15e0680517178aacb588e45268640975"
+    ],
+    "adolescent/idle.gif": [
+      "idle.gif",
+      "046c6260b5ad5c1e2cd6c2bc05ad743d7625b38879472366d616c81674048945"
+    ],
+    "adolescent/jump.webp": [
+      "jump.webp",
+      "efc84c617c6484cec52a4a58bc5620091b5575875fa23586f911e2f978ed87a1"
+    ],
+    "adolescent/run.webp": [
+      "run.webp",
+      "1b94e045488b473c6b1431818b4c882f7d159373d4b09d2d187302e39c19484e"
+    ],
+    "adolescent/sleep.webp": [
+      "sleep.webp",
+      "11e2ab9740415d80e91e69df9aee6bb2a47db7346e86d6153424e85483545f9c"
+    ],
+    "adolescent/walk.webp": [
+      "walk.webp",
+      "d59e0f717a5f51b439884129f0c2a8ae1fc96c79635b5d0fc912b65dbddd8dcb"
+    ],
+    "adolescent/wave.webp": [
+      "wave.webp",
+      "97482c73822809ea2744023ae94b90c88287bd29fdc1c980d657703161b3b958"
+    ],
+    "adult/cheer.webp": [
+      "adult--cheer.webp",
+      "626dd3680fbc5ef64620eff12947ac84d5a92e1308f8ed66dc8dc8da9fbd7939"
+    ],
+    "adult/dragged.webp": [
+      "adult--dragged.webp",
+      "50835ccfe6d20e9fe43bc3a63154b46e5b0d8ceee7a5f33a12afb4a09e410738"
+    ],
+    "adult/fall.webp": [
+      "adult--fall.webp",
+      "76fc8be2f5fd1699b915279f8bcf1a13557855e1229cdceb1ed087416f2311dc"
+    ],
+    "adult/idle.gif": [
+      "cloud_falcon_idle.gif",
+      "fe2641c81e9b23186638ca14d20d757eaa2e21e2fa50dfbe58caa629015c5585"
+    ],
+    "adult/jump.webp": [
+      "adult--jump.webp",
+      "134e4f3705643a0bcf54a8d968b5400aeb3cd16098ad3650862835f0016460d4"
+    ],
+    "adult/run.webp": [
+      "adult--run.webp",
+      "da0234dc58c3a740018d2fccd8ff7958283e9ac4500f4aba3864f758e5cd912e"
+    ],
+    "adult/sleep.webp": [
+      "adult--sleep.webp",
+      "68ac8d10560dc6c049c280b5edacd95ecb30ee246a4f6638f41b81f6ad1425fd"
+    ],
+    "adult/walk.webp": [
+      "adult--walk.webp",
+      "951d61224e6f7ae03717f318cbbff1f1f2e80eb14a1728e9830474d1c210f516"
+    ],
+    "adult/wave.webp": [
+      "adult--wave.webp",
+      "5739e36249383cb16eb24049717e182e5e8a6cf6db0a03cd2f1e56fc1874f746"
+    ],
+    "ancient/cheer.webp": [
+      "ancient--cheer.webp",
+      "9b3fb3541f54d5c31dc1af477209f48227671b8b8c0a7bd0ba2bd9fe648f800f"
+    ],
+    "ancient/dragged.webp": [
+      "ancient--dragged.webp",
+      "604bf773d5310ca48d3a5484cfeb0bde9aa3dd3c718caa937b566be72ecb6a7d"
+    ],
+    "ancient/fall.webp": [
+      "ancient--fall.webp",
+      "4e0bf4be64736285a98e48c5cb80c92b09f502853e6cce850abff18dd60cac60"
+    ],
+    "ancient/idle.gif": [
+      "hush_owl_idle.gif",
+      "7fad473d4bacd9894fd4b1390b596ad505f058bc11f5d454fce9acadca94d1f3"
+    ],
+    "ancient/jump.webp": [
+      "ancient--jump.webp",
+      "97a7a43fec02b45e2c1f5758158255756328747e291e3cf9ad5b76c1dec3a585"
+    ],
+    "ancient/run.webp": [
+      "ancient--run.webp",
+      "87ddaf0ff1c1a72f09c3cc189827c448c235d9d05ffae882075025145b7619a9"
+    ],
+    "ancient/sleep.webp": [
+      "ancient--sleep.webp",
+      "9601d01b65f1c78decb81f9c13cd4220f93823524cec2be91ffe4035fce4830d"
+    ],
+    "ancient/walk.webp": [
+      "ancient--walk.webp",
+      "29cdc03756448ab320d5fc20e73cee8a487e5f81b138d0ca9c2d876ca1ec366b"
+    ],
+    "ancient/wave.webp": [
+      "ancient--wave.webp",
+      "506b2dfe27fbb4ce25c6d80266e3ec40b7cb24b66a506cc10ac253e2762470a7"
+    ],
+    "baby/cheer.webp": [
+      "baby--cheer.webp",
+      "66c6fa6991b2b8e3a9d261aee92bb37fb14dc3ae833dd46d646a973445fee14a"
+    ],
+    "baby/dragged.webp": [
+      "baby_dragged.webp",
+      "a89a9232271f9fad745bdb9b1053da92c68b1bbf86f63200d52490a838a92702"
+    ],
+    "baby/fall.webp": [
+      "baby_fall.webp",
+      "5746aee8c203e1f49227398e9ebdc463ac1325021c520a5df6d1a6ace1700a0e"
+    ],
+    "baby/idle.gif": [
+      "baby_idle.gif",
+      "ec0f3065b2724db98e28d8a1b5d3e0bd7e6c027ba99a77cb2163b9e54507fe3e"
+    ],
+    "baby/jump.webp": [
+      "baby_jump.webp",
+      "37506f0120a72eb2ae981f4d1755c6d7f4967ad6e5834ffe47b865bae145b6bd"
+    ],
+    "baby/run.webp": [
+      "baby_run.webp",
+      "16e6f923668f21b3fe25af9b3a5cdbd8713531f95411990bb4081e8849f7cf68"
+    ],
+    "baby/sleep.webp": [
+      "baby_sleep.webp",
+      "876e00196704505b4699eb119657eb79dd1b2737b2fa776c7fbc3d64374ed611"
+    ],
+    "baby/walk.webp": [
+      "baby_walk.webp",
+      "a04f984674ca6eac009b28119dab5f276793e405998bd634d356611ffcd1fb0b"
+    ],
+    "baby/wave.webp": [
+      "baby--wave.webp",
+      "bafc22898fda85710ea40f7e7d93ec6417819100a6056369d5e0fcf588e9e0bf"
+    ],
+    "hatch.gif": [
+      "hatch.gif",
+      "4f6b77ffadc5fccd033d924007f5eac4aba5e1c7e5ab3e1b5c55ee54785c892d"
+    ],
+    "legendary/cheer.webp": [
+      "legendary--cheer.webp",
+      "76ca4ff59eca74d0ce4cf064d0e842aac1e37e4dad08614c6dabfd7ee413aa7b"
+    ],
+    "legendary/dragged.webp": [
+      "legendary--dragged.webp",
+      "df994fdc18c44846722cb6823f1b4ba317b4d1e4bb11784aae53997ad6382b52"
+    ],
+    "legendary/fall.webp": [
+      "legendary--fall.webp",
+      "55957718a5f53111aafcaf60d2c3af38d682d5f601025c7120bec27bfdcc70f2"
+    ],
+    "legendary/idle.gif": [
+      "moon_moth_idle.gif",
+      "7c2eb0ceba63b1163e73fba8da8753791c5102f7582c1e755906dd6087b59696"
+    ],
+    "legendary/jump.webp": [
+      "legendary--jump.webp",
+      "8ac93dd1ea89071e86939e1cf1e417ef52c844e034cdbf213d14b819a1944426"
+    ],
+    "legendary/run.webp": [
+      "legendary--run.webp",
+      "c3cc61467b9a6bdb7f1de69869c31a3871d084099a10a90591a3f18ea57c7581"
+    ],
+    "legendary/sleep.webp": [
+      "legendary--sleep.webp",
+      "f2262a1303a6f93917ecdd4c992e8320f915ed3fdc29dbb1db227c3049806356"
+    ],
+    "legendary/walk.webp": [
+      "legendary--walk.webp",
+      "97188c93a7a3c15d34db54dcfe6e2c66c2731656c3d9f41e159e8438781f1863"
+    ],
+    "legendary/wave.webp": [
+      "legendary--wave.webp",
+      "42688c6277513232d82a1aad7c5395f1ecac42475d155dd01937b96c3907d0ff"
+    ],
+    "yawn.gif": [
+      "baby_yawn.gif",
+      "09164f218dfdaa1face3205f112c88750fb7b47f352aafa0f7d6914ef871f188"
+    ]
+  },
+  "nightlight_pastoral_hd": {
+    "adolescent/cheer.webp": [
+      "cheer.webp",
+      "70f5c35e998777ab6650801c7139ef3507925e2feac8360779a7b964b2767530"
+    ],
+    "adolescent/dragged.webp": [
+      "dragged.webp",
+      "1a476606789de41d6489a00cabd989f12027df305c9764ca30f7b04aa1cfa774"
+    ],
+    "adolescent/fall.webp": [
+      "fall.webp",
+      "14d793fd89ce5d77c7bc405fff617256e6d4970a17a192060858f68a01d5519a"
+    ],
+    "adolescent/idle.gif": [
+      "idle.gif",
+      "02e25e14bda1571f61d95474687e060d60cce3e8bdd6c6a05f5cf3b00477322d"
+    ],
+    "adolescent/jump.webp": [
+      "jump.webp",
+      "b485c20f62b2615d8b2c604e3968bd71c5f873329177336d8401090a7ef92df9"
+    ],
+    "adolescent/run.webp": [
+      "run.webp",
+      "d8dd9996c932aa6e83838f1b2781f46350463351971c0ee60b81ca243de259a0"
+    ],
+    "adolescent/sleep.webp": [
+      "sleep.webp",
+      "d065fcf9091bf7d27abb020b90a23e0f347c82c00d4b4e3872ea8b5742edcc31"
+    ],
+    "adolescent/walk.webp": [
+      "walk.webp",
+      "c3ee7fefddf5a8dabce81d8ddc2630f3b8e4c1884014d0419b7969fb7de06056"
+    ],
+    "adolescent/wave.webp": [
+      "wave.webp",
+      "ee661deceaa3881e52df81ba5579bcaa79d0aa94b404c0a608d81fcd9cf85517"
+    ],
+    "adult/cheer.webp": [
+      "adult--cheer.webp",
+      "b2f6a556b9f8c123d59494a87ea245d6e3c729240a670cfc4eaba4eec9b65120"
+    ],
+    "adult/dragged.webp": [
+      "adult--dragged.webp",
+      "b878e7138b8738318c43780db328aeb8fa7e9de3210624f217e299b7d6c41782"
+    ],
+    "adult/fall.webp": [
+      "adult--fall.webp",
+      "c4d57c16c2e31862da137a7302b8ae08f6c3eb6dd33fd34b7b2cc4e467ba6a5d"
+    ],
+    "adult/idle.gif": [
+      "whitefoot_idle.gif",
+      "0a5affe581f98ac3b3917681405a857378cf6885caae77575bfa367668e58460"
+    ],
+    "adult/jump.webp": [
+      "adult--jump.webp",
+      "73d8a129a5f9dbbea7f11c667fc73da8ceff4cc9d800b61335c7963ef0696914"
+    ],
+    "adult/run.webp": [
+      "adult--run.webp",
+      "16c12bc58ed55dbbfe90556638cb9d49ee03513d457d6cd821e93ceff7af2276"
+    ],
+    "adult/sleep.webp": [
+      "adult--sleep.webp",
+      "af95afe5e4f72d8198e957ec9b5fb1e7d570aabcdc03cabe1e5c382c1a82e00e"
+    ],
+    "adult/walk.webp": [
+      "adult--walk.webp",
+      "9fd322adc5cb446134ada7a88a10a41439783b0ea0cda9e9957cacb2a6324539"
+    ],
+    "adult/wave.webp": [
+      "adult--wave.webp",
+      "7b0fead675be2edb7664ac72eef9b0d0a287a1e3008fb0fee1725083b1844fa0"
+    ],
+    "ancient/cheer.webp": [
+      "ancient--cheer.webp",
+      "d3e25ef8e0b494fbf526dff19171d4edd7371457d2a4b7dd1418e689e6842ec9"
+    ],
+    "ancient/dragged.webp": [
+      "ancient--dragged.webp",
+      "5987b914bb8d5901a7c1272f4a5407aa5dcc5811a1a5e2a85f619e8ea938a7d7"
+    ],
+    "ancient/fall.webp": [
+      "ancient--fall.webp",
+      "aefdaa6c79d161dded28f39aeef101f5563e176908daa2726e0f81949cb2b257"
+    ],
+    "ancient/idle.gif": [
+      "briar_idle.gif",
+      "92c3ef8ed388dee4b30cf1672c92b7dd6c974e1eb02847a595ad86c4ee607172"
+    ],
+    "ancient/jump.webp": [
+      "ancient--jump.webp",
+      "08bf384fdaf871acc857e237d7b6e0c3e48419bd4956ef787ee94ecd75ec3184"
+    ],
+    "ancient/run.webp": [
+      "ancient--run.webp",
+      "01d46ea732a62f2039209e8dbf2657f698b2be38a49ccabf90ed00c9cc400e6f"
+    ],
+    "ancient/sleep.webp": [
+      "ancient--sleep.webp",
+      "3c531fa371464c09c64edcba445de8dcc82521581b4cc187a4178b6336be9eb9"
+    ],
+    "ancient/walk.webp": [
+      "ancient--walk.webp",
+      "aaa932c4a883f4f267fd4713b48df5e3392dbb785dee7089c8826d31447639a1"
+    ],
+    "ancient/wave.webp": [
+      "ancient--wave.webp",
+      "bb046e27db3759af736951f8717c504aa34ed08a0c7fbc349cd523dd5bb3cae2"
+    ],
+    "baby/cheer.webp": [
+      "baby--cheer.webp",
+      "36e4849827628653a1ca8d69fc904023b2dbc4c8e85ff7e62eb9abcdca24406e"
+    ],
+    "baby/dragged.webp": [
+      "baby_dragged.webp",
+      "c5ffff1391ca384a054713d3e2efcd241a03b7b9350fe0af33c51ec1de99e9fa"
+    ],
+    "baby/fall.webp": [
+      "baby_fall.webp",
+      "2e3195fb9b27d04a4207992e2a6507db21177aa3ff74c13941ef5a2bd723ed9d"
+    ],
+    "baby/idle.gif": [
+      "baby_idle.gif",
+      "91bb7a94c234ed85884aa1d3fd6a8d2a9a8d81455ae3d272b33e0421f7676170"
+    ],
+    "baby/jump.webp": [
+      "baby_jump.webp",
+      "7264a4727ee70d15a002b7124d7b9957d14147dbfa7582c79e968c040f40a841"
+    ],
+    "baby/run.webp": [
+      "baby_run.webp",
+      "c4a40723f86a3e3d80c31b19d7d865502275551be0d5720bde35ea8dc7702810"
+    ],
+    "baby/sleep.webp": [
+      "baby_sleep.webp",
+      "99ff7e4648a2992ab4c84f8e764956e9fe574f8fb4da49a8b6c678474e3dfa39"
+    ],
+    "baby/walk.webp": [
+      "baby_walk.webp",
+      "7ba0a94fcf267f12cb0aee0a203893e15659ef4a5f4bec0aa4c9a8d45bcb232b"
+    ],
+    "baby/wave.webp": [
+      "baby--wave.webp",
+      "76ea767fc236396e1d7fb07247fe2244c16156d1fe8f269dec3ddc951aa5e8ad"
+    ],
+    "hatch.gif": [
+      "hatch.gif",
+      "57b43d07c2e4074d903717bd3e41187c0dcd5d12b371f31b8b7ed67b418f9aff"
+    ],
+    "legendary/cheer.webp": [
+      "legendary--cheer.webp",
+      "94ab016152595589440c98c7b6818090179e304b0a12498eb2aff8c7a4f07f34"
+    ],
+    "legendary/dragged.webp": [
+      "legendary--dragged.webp",
+      "0823cb72dd1b5e6d7dae0ca3fa87305374055a656b6f889182b39cf04509fc8d"
+    ],
+    "legendary/fall.webp": [
+      "legendary--fall.webp",
+      "aab24d278091aaef79b51ac4c3d6593f48be2a0fd14b72f4fa37d67a86535f80"
+    ],
+    "legendary/idle.gif": [
+      "forest_keeper_idle.gif",
+      "6e41b9c12ce4e817f8c69b1c6585b813368239382bee0a8e78138f89ac5b3011"
+    ],
+    "legendary/jump.webp": [
+      "legendary--jump.webp",
+      "ca9b6bc1aa60ad77ad50199f0c70ede6dc1e466e5dc5b682b7a783a1588d4af8"
+    ],
+    "legendary/run.webp": [
+      "legendary--run.webp",
+      "94e70ec5249fc151abe1756f5ee591da1c1be1094f1baf57ba3c8527601c6d86"
+    ],
+    "legendary/sleep.webp": [
+      "legendary--sleep.webp",
+      "86e03b8c7311711583197d41fb39fc48f538dc5f66f999d79475cb0f9742079f"
+    ],
+    "legendary/walk.webp": [
+      "legendary--walk.webp",
+      "fc0e170e7606cf2cc206f4a301f6738cd7e0a7736061032eae86e0e133fbc916"
+    ],
+    "legendary/wave.webp": [
+      "legendary--wave.webp",
+      "a2457fc1c9f14163bde969e1ce2238ba687e2f21b34f24217c3e7b490482922b"
+    ],
+    "yawn.gif": [
+      "baby_yawn.gif",
+      "af69d32283451d7bf66c74948f1c750b8c6168815e27d838844e4d21226e5c16"
+    ]
+  }
+}

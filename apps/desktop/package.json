@@ -1,0 +1,19 @@
+{
+  "name": "ghostshell-electron",
+  "version": "1.0.0",
+  "description": "GhostShell Digitally Embodied AI Companion & Multi-Shell Swarm Desktop Interface",
+  "main": "main.js",
+  "author": "Set0ri",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "setup": "npm ci --prefix ../../desktop_electron --no-audit",
+    "build:runtime": "node ../../scripts/build-runtime.cjs",
+    "prestart": "npm run build:runtime",
+    "start": "npm --prefix ../../desktop_electron run start:built --",
+    "pretest": "npm run build:runtime",
+    "test": "node ../../desktop_electron/tests/run_all.js",
+    "test:workspace": "npm --prefix ../../desktop_electron run test:workspace --",
+    "shell": "node ../../desktop_electron/shell.js"
+  }
+}

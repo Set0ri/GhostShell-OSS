@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "preview": [
+    "idle",
+    "wave",
+    "walk",
+    "jump",
+    "special",
+    "cheer"
+  ],
+  "tray": [
+    [
+      "downloads"
+    ],
+    [
+      "actions",
+      "clips"
+    ],
+    [
+      "forms",
+      "nature",
+      "signature",
+      "review"
+    ]
+  ]
+}

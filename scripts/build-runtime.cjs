@@ -6,7 +6,7 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const app = path.join(root, 'desktop_electron');
-const target = path.join(root, 'v2/target');
+const target = path.join(root, 'engine/target');
 const profile = process.argv.includes('--debug') ? 'debug' : 'desktop';
 const work = path.join(target,profile);
 const lib = {win32:'ghostnshell_ffi.dll',darwin:'libghostnshell_ffi.dylib',linux:'libghostnshell_ffi.so'}[process.platform];
@@ -18,9 +18,9 @@ if (!env.CARGO_ENCODED_RUSTFLAGS && !env.RUSTFLAGS) {
 function run(cmd,args){ execFileSync(cmd,args,{cwd:root,stdio:'inherit',env}); }
 fs.mkdirSync(work,{recursive:true});
 const wasm = path.join(target,'wasm32-unknown-unknown','release','ghostnshell_core.wasm');
-run('cargo',['rustc','--locked','--manifest-path','v2/Cargo.toml','--lib','-p','ghostnshell-core',
+run('cargo',['rustc','--locked','--manifest-path','engine/Cargo.toml','--lib','-p','ghostnshell-core',
   '--target','wasm32-unknown-unknown','--release','--crate-type','cdylib']);
-run('cargo',['build','--locked','--manifest-path','v2/Cargo.toml','--lib','-p','ghostnshell-ffi',
+run('cargo',['build','--locked','--manifest-path','engine/Cargo.toml','--lib','-p','ghostnshell-ffi',
   '--features','node_bindings',...(profile==='debug'?[]:['--profile',profile])]);
 const code = fs.readFileSync(wasm);
 if (WebAssembly.Module.imports(new WebAssembly.Module(code)).length) throw Error('Unexpected motion dependency');

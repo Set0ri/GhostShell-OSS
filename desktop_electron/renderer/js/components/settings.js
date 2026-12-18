@@ -652,8 +652,8 @@ class SettingsComponent {
           <div class="settings-hero-cta-group">
             <button type="button" class="ghost-pill-btn" id="btnSettingsOpenShelldex">${_settingsIcon('backpack', 14)} Shelldex</button>
             <button type="button" class="ghost-pill-btn" id="btnSettingsEditCard">${_settingsIcon('pencil', 14)} Edit card</button>
-            <button type="button" class="settings-recall-btn ${isDeployed ? 'deployed' : ''}" id="btnSettingsRecall">
-              ${isDeployed ? 'Recall' : 'Deploy'}
+            <button type="button" class="shell-deploy settings-recall-btn ${isDeployed ? 'deployed' : ''}" id="btnSettingsRecall">
+              ${_SettingsHudIcons.renderDeployLabel(isDeployed)}
             </button>
           </div>
         </div>
@@ -1011,6 +1011,8 @@ class SettingsComponent {
           </div>
         </div>
 
+        <div class="back-prefs" id="settingsCardBacks" data-terms="shelldex card backs foil"></div>
+
         <div class="settings-subcard switch-pairs">
           <label class="settings-switch-row">
             <span class="settings-switch-info">
@@ -1108,8 +1110,8 @@ class SettingsComponent {
               <img loading="lazy" src="${this._resolveSafeAvatarUrl(sh)}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="" />
               <span>${shortName}</span>
             </button>
-            ${partner ? '' : `<button type="button" class="option-deploy ${deployed ? 'deployed' : ''}"
-              id="deploy-option-${id}" data-fleet-toggle="${id}" aria-label="${verb} ${name}">${verb}</button>`}
+            ${partner ? '' : `<button type="button" class="shell-deploy option-deploy ${deployed ? 'deployed' : ''}"
+              id="deploy-option-${id}" data-fleet-toggle="${id}" aria-label="${verb} ${name}">${_SettingsHudIcons.renderDeployLabel(deployed)}</button>`}
           </div>`;
         }).join('')}
       </div>
@@ -1198,8 +1200,8 @@ class SettingsComponent {
                     <span class="swarm-preset-badge">${preset.badge}</span>
                   </div>
                   <div class="swarm-preset-desc">${preset.desc}</div>
-                  <button type="button" class="swarm-preset-btn" data-squad-preset="${preset.id}">
-                    Deploy Squad
+                  <button type="button" class="shell-deploy swarm-preset-btn" data-squad-preset="${preset.id}">
+                    ${_SettingsHudIcons.renderDeployLabel(false, { label: 'Deploy Squad' })}
                   </button>
                 </div>
               `).join('')}
@@ -1484,6 +1486,7 @@ class SettingsComponent {
 
   onTabActivated() {
     if (this._needsRender || !this.container?.firstElementChild) this.render();
+    else this._syncBackSettings?.();
   }
 
   render() {
@@ -1668,6 +1671,7 @@ class SettingsComponent {
       });
     }
 
+    this._syncBackSettings = this.app?.shelldex?.bindBackSettings?.(byId('settingsCardBacks'));
     const chkLightingEnabled = byId('chkLightingEnabled');
     if (chkLightingEnabled) {
       chkLightingEnabled.addEventListener('change', (e) => {

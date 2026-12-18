@@ -8,13 +8,18 @@ const loom = require('../shell_loom');
 const {run} = require('../shell');
 const {readPackClips} = require('../pack_clips');
 
-async function sheet(cols, green) {
+async function sheet(cols, green, colorNoise = false) {
   const width = cols * 32, height = 64;
   const data = Buffer.alloc(width * height * 4);
   for (let i = 0; i < width * height; i++) {
     const x = i % 32, y = Math.floor(i / width) % 32;
     if (x >= 8 && x < 24 && y >= 5 && y < 27) {
       data.writeUInt32BE(x < 16 ? 0xdd2030ff : 0x2244eeff, i * 4);
+      if (colorNoise) {
+        const delta = Math.floor(i / 32) % 2 ? 4 : -4;
+        data[i*4] += delta;
+        data[i*4+2] -= delta;
+      }
     } else if (green) data.writeUInt32BE(0x00ff00ff, i * 4);
   }
   return sharp(data, {raw:{width, height, channels:4}}).png().toBuffer();
@@ -31,6 +36,11 @@ async function test(folder) {
   await assert.rejects(loom.render('idle', Buffer.from('broken')), /image|buffer/i);
   const empty = await sharp({create:{width:64, height:64, channels:4, background:'#00000000'}}).png().toBuffer();
   await assert.rejects(loom.render('idle', empty), /empty/);
+  const preview = await loom.render('idle', await sheet(4, false, true));
+  assert.equal(preview.frames, 8);
+  assert(preview.post.chroma.samples > 0);
+  assert(preview.post.chroma.after <= preview.post.chroma.before);
+  assert.deepEqual((await loom.render('idle', preview.gif)).gif, preview.gif);
   const create = ['create','Test shell','--from',folder];
   await assert.rejects(execute(create), /idle.png/);
   assert(!fs.existsSync(packs));

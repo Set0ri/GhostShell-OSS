@@ -1,0 +1,9 @@
+GhostShell.xcodeproj/
+build/
+GhostShell-Info.plist
+Widgets-Info.plist
+GhostShell.entitlements
+Widgets.entitlements
+__pycache__/
+GhostShellFlight.xcodeproj/
+AlphaPreview/Info.plist

@@ -8,7 +8,7 @@ setlocal EnableExtensions EnableDelayedExpansion
 set "ELECTRON_RUN_AS_NODE="
 set "GNS2_ROOT=%~dp0"
 if "%GNS2_ROOT:~-1%"=="\" set "GNS2_ROOT=%GNS2_ROOT:~0,-1%"
-set "RIG_DIR=%GNS2_ROOT%\apps\shell_ui_rig"
+set "RIG_DIR=%GNS2_ROOT%\..\apps\desktop\shell_ui_rig"
 
 echo ============================================================
 echo   GhostNShell 2.0 — Shell UI Feel ^& Motion Iteration Rig
@@ -19,8 +19,8 @@ if /I "%~1"=="--browser" goto :BROWSER_MODE
 
 :: Locate cached Electron binary for instant native Desktop Rig window
 set "ELECTRON_EXE="
-if exist "%GNS2_ROOT%\apps\desktop\node_modules\electron\dist\electron.exe" (
-    set "ELECTRON_EXE=%GNS2_ROOT%\apps\desktop\node_modules\electron\dist\electron.exe"
+if exist "%GNS2_ROOT%\..\apps\desktop\alternate\node_modules\electron\dist\electron.exe" (
+    set "ELECTRON_EXE=%GNS2_ROOT%\..\apps\desktop\alternate\node_modules\electron\dist\electron.exe"
 )
 if not defined ELECTRON_EXE (
     if exist "%GNS2_ROOT%\..\desktop_electron\node_modules\electron\dist\electron.exe" (

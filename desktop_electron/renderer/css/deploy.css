@@ -1,0 +1,72 @@
+/* One primary action across both desktop clients. The host owns placement
+   and visibility, including hover-only collection controls. */
+.shell-deploy {
+  --deploy-height: 34px;
+  --deploy-inset: 14px;
+  --deploy-size: 12px;
+  --deploy-fill: var(--accent);
+  --deploy-hover: var(--accent-hover);
+  --deploy-ink: var(--btn-primary-fg, var(--text-on-accent, var(--bg-window)));
+}
+
+#btnDeployTop, .card-hover-cta-slot .shell-deploy, .tile-actions .shell-deploy,
+.shell-deploy.option-deploy, #btnLabsQaDeployOverlay {
+  --deploy-height: 28px;
+  --deploy-inset: 11px;
+  --deploy-size: 11.5px;
+}
+
+.dex-local-card .shell-deploy, #btnDexDeployShell, #btnRevealDeploy {
+  --deploy-height: 40px;
+  --deploy-inset: 17px;
+  --deploy-size: 13px;
+}
+
+.shell-deploy:has([data-shell-icon="recall"]) {
+  --deploy-fill: color-mix(in srgb, var(--text-primary) 10%, var(--bg-window, var(--bg-deep)));
+  --deploy-hover: color-mix(in srgb, var(--text-primary) 17%, var(--bg-window, var(--bg-deep)));
+  --deploy-ink: var(--text-primary);
+}
+
+/* Dialog toolbars and panels have their own default button styles. */
+button.shell-deploy:where(:not([hidden])),
+:is(#dexDetails, #settingsContainer, #labsContainer, #stageMascot, #wardrobeGrid, .hub-body, #shelldexRevealOverlay) button.shell-deploy:where(:not([hidden])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  height: var(--deploy-height);
+  padding: 0 var(--deploy-inset);
+  border-radius: 999px;
+  background: var(--deploy-fill);
+  color: var(--deploy-ink);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--deploy-fill) 18%, transparent);
+  font-family: inherit;
+  font-size: var(--deploy-size);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  text-shadow: none;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: opacity .16s ease, transform .16s ease, background-color .16s ease, scale .12s ease;
+
+  &:enabled:is(:hover, :focus-visible) {
+    background: var(--deploy-hover);
+    color: var(--deploy-ink);
+  }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  &:disabled { cursor: default; opacity: .65; }
+  & > svg { flex: none; width: 1.28em; height: 1.28em; filter: none; }
+}
+
+.shell-deploy[hidden] { display: none; }
+#dexDetails .dex-detail-actions button.shell-deploy { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  button.shell-deploy:enabled:active { scale: .96; }
+}
+@media (max-width: 480px) {
+  .dex-local-card .shell-deploy, #btnDexDeployShell { --deploy-inset: 9px; }
+}

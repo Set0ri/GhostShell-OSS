@@ -17,8 +17,8 @@ import urllib.error
 from pathlib import Path
 
 V2_ROOT = Path(__file__).resolve().parent.parent
-TARGET_DEBUG = V2_ROOT / "target" / "debug" / "host_bridge.exe"
-TARGET_RELEASE = V2_ROOT / "target" / "release" / "host_bridge.exe"
+TARGET_DEBUG = V2_ROOT.parent / "engine" / "target" / "debug" / "host_bridge.exe"
+TARGET_RELEASE = V2_ROOT.parent / "engine" / "target" / "release" / "host_bridge.exe"
 
 
 def resolve_binary() -> Path:

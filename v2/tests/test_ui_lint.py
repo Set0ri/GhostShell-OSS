@@ -14,8 +14,8 @@ import unittest
 from pathlib import Path
 
 GHOST_V2_ROOT = Path(__file__).resolve().parent.parent
-DESKTOP_ROOT = GHOST_V2_ROOT / "apps" / "desktop"
-ANDROID_MAIN_ROOT = GHOST_V2_ROOT / "apps" / "android" / "app" / "src" / "main"
+DESKTOP_ROOT = GHOST_V2_ROOT.parent / "apps/desktop/alternate"
+ANDROID_MAIN_ROOT = GHOST_V2_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main"
 
 EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 BORDER_DECL_RE = re.compile(
@@ -304,7 +304,7 @@ class TestGhostNShellV2WorkspaceUiCompliance(unittest.TestCase):
                 continue
             audit = UiLintEngine.audit_html_content(
                 path.read_text(encoding="utf-8"),
-                filename=str(path.relative_to(GHOST_V2_ROOT)),
+                filename=str(path.relative_to(GHOST_V2_ROOT.parent)),
             )
             html_issues.extend(audit["issues"])
         self.assertEqual(html_issues, [], f"Desktop HTML inline border violations: {html_issues}")
@@ -315,7 +315,7 @@ class TestGhostNShellV2WorkspaceUiCompliance(unittest.TestCase):
                 continue
             audit = UiLintEngine.audit_js_inline_styles(
                 path.read_text(encoding="utf-8"),
-                filename=str(path.relative_to(GHOST_V2_ROOT)),
+                filename=str(path.relative_to(GHOST_V2_ROOT.parent)),
             )
             js_issues.extend(audit["issues"])
         self.assertEqual(js_issues, [], f"Desktop JS inline/DOM border violations: {js_issues}")
@@ -339,11 +339,11 @@ class TestGhostNShellV2WorkspaceUiCompliance(unittest.TestCase):
             for path in sorted(DESKTOP_ROOT.rglob(ext)):
                 if path.name == "smoke_test.js" or "node_modules" in path.parts:
                     continue
-                emoji_hits.extend(UiLintEngine.audit_zero_emojis(path.read_text(encoding="utf-8"), str(path.relative_to(GHOST_V2_ROOT))))
+                emoji_hits.extend(UiLintEngine.audit_zero_emojis(path.read_text(encoding="utf-8"), str(path.relative_to(GHOST_V2_ROOT.parent))))
 
         for ext in ("*.kt", "*.xml"):
             for path in sorted(ANDROID_MAIN_ROOT.rglob(ext)):
-                emoji_hits.extend(UiLintEngine.audit_zero_emojis(path.read_text(encoding="utf-8"), str(path.relative_to(GHOST_V2_ROOT))))
+                emoji_hits.extend(UiLintEngine.audit_zero_emojis(path.read_text(encoding="utf-8"), str(path.relative_to(GHOST_V2_ROOT.parent))))
 
         self.assertEqual(emoji_hits, [], f"Raw Unicode emoji characters forbidden in UI files: {emoji_hits}")
 

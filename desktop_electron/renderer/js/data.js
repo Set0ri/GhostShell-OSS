@@ -775,7 +775,7 @@ function findCompanion(shellId) {
   // Plain release names select a complete current edition. Keep classic
   // names, asset aliases and saved IDs usable when both editions exist.
   const preferredRow = catalogRoster.firstRelease.find(row =>
-    !row.hd && row.profile !== 'classic' && row.name.toLowerCase() === normalized);
+    row.profile !== 'classic' && row.name.toLowerCase() === normalized);
   if (preferredRow) {
     const current = ALL_COMPANIONS.find(s => s.id === preferredRow.id &&
       (s.packSource === 'installed' || s.packSource === 'local_imported'));
@@ -1212,7 +1212,6 @@ function markPackInstalled(slug) {
   AVAILABLE_ASSET_DIRS.add(d);
 }
 
-const packBases = new Map();
 const installedAssetPaths = new Map();
 function getShellAssetBasePath(shellOrDir) {
   const isObj = shellOrDir && typeof shellOrDir === 'object';
@@ -1223,15 +1222,14 @@ function getShellAssetBasePath(shellOrDir) {
     ? normDir
     : (rawLower && INSTALLED_PACK_DIRS.has(rawLower) ? rawLower : '');
   if (cand) {
-    const base = packBases.get(cand) || '../../packs';
     if (STRICT_INSTALLED_PACK_DIRS.has(cand)) {
       if (installedAssetPaths.has(cand)) return installedAssetPaths.get(cand);
-      return `${base}/installed/${cand}`;
+      return `../../packs/installed/${cand}`;
     }
     if (LOCAL_IMPORTED_PACK_DIRS.has(cand)) {
-      return installedAssetPaths.get('local_imported/' + cand) || `${base}/local_imported/${cand}`;
+      return `../../packs/local_imported/${cand}`;
     }
-    return `${base}/installed/${cand}`;
+    return `../../packs/installed/${cand}`;
   }
   if (isObj && shellOrDir.isModularPack && !catalogRoster.isArchived(rawLower) && !isCompanionAssetAvailable(shellOrDir)) {
     const slug = String(shellOrDir.storeSlug || normDir || 'ghostshell').toLowerCase();
@@ -1292,10 +1290,9 @@ function registerModularShellCatalog(shells) {
       continue;
     }
     if (typeof mod.packBase === 'string' && mod.packBase.startsWith('file:///')) {
-      packBases.set(slug, mod.packBase);
+      installedAssetPaths.set(slug, mod.packBase + '/installed/' + slug);
     }
     if (isLocalSource) {
-      if (mod.assetBasePath?.startsWith('file:///')) installedAssetPaths.set('local_imported/' + slug, mod.assetBasePath);
       LOCAL_IMPORTED_PACK_DIRS.add(slug);
       INSTALLED_PACK_DIRS.add(slug);
       AVAILABLE_ASSET_DIRS.add(slug);

@@ -211,7 +211,7 @@ async function main() {
     });
     assert.strictEqual(bootAudit.setoriDomCount, 0, `Found Setori DOM nodes: ${JSON.stringify(bootAudit)}`);
     assert.strictEqual(bootAudit.setoriScriptCount, 0, 'Found Setori scripts loaded');
-    assert.deepStrictEqual(bootAudit.railLabels, ['Deploy', 'Shelldex', 'Shell Atelier', 'Chat', 'Profile', 'Settings', 'Labs']);
+    assert.deepStrictEqual(bootAudit.railLabels, ['Deploy', 'Shelldex', 'Chat', 'Labs', 'Atelier', 'Settings']);
     assert.ok(bootAudit.hasShelldexBtn && bootAudit.hasWardrobeBtn, 'Shelldex entry buttons missing');
     console.log('[PASS] Zero Setori DOM/scripts & Shell Atelier rail entry verified:', JSON.stringify(bootAudit.railLabels));
 
@@ -222,6 +222,7 @@ async function main() {
       const original = app.currentShellId;
       app.selectShell('orbi_pink_shimeji');
       app.selectShell('antigravity_shimeji');
+      app.stage.triggerJump(true);
       const until = performance.now() + 1200;
       while (!stage.querySelector('.shell-gift') && performance.now() < until) await new Promise(requestAnimationFrame);
       const single = stage.querySelectorAll('.shell-pose').length === 1 &&
@@ -327,18 +328,26 @@ async function main() {
     await delay(600);
     assert.ok(await evalJs(() => document.querySelector('#dexDetails').classList.contains('is-flipped')));
     assert.ok(await evalJs(() => {
+      const dialog = document.getElementById('dexDetails');
+      const meta = dialog.querySelector('.pack-meta');
+      return dialog.dataset.side === '1' && !meta.inert && !meta.hasAttribute('aria-busy') &&
+        !!meta.querySelector('.pack-identity').textContent.trim() && !!meta.querySelector('.pack-info details');
+    }), 'The first turn opens Panorama with metadata');
+    await clickAt('#dexDetails button[data-side="2"]');
+    await delay(450);
+    assert.ok(await evalJs(() => {
       const reverse = document.getElementById('dexReverse');
       const rank = document.querySelector('#dexDetailHabitat .dex-rank').textContent.trim();
       const number = document.getElementById('dexDetailNumber').textContent;
       return !reverse.querySelector('#dexDetailRank') && !reverse.innerText.includes(rank.toUpperCase()) &&
         reverse.dataset.back === 'Eclipse' && reverse.dataset.plate === rank && /^#\d{3,}$/.test(number) &&
         getComputedStyle(reverse).backgroundImage.includes('/card-backs/' + rank.toLowerCase() + '.webp') &&
-        getComputedStyle(document.getElementById('btnDexReplay')).backgroundImage.includes('/card-backs/logo.png') &&
+        getComputedStyle(document.getElementById('btnDexReplay')).maskImage.includes('/card-backs/logo.png') &&
         !document.getElementById('dexDetailName').getClientRects().length;
     }), 'The reverse shows the correct finish, number and corner mark');
     for (const design of ['Riemann', 'Pearl', 'Eclipse', 'Riemann']) {
-      await clickAt('#btnDexBackStyle');
-      await clickAt('#dexBackMenu [data-back="' + design + '"]');
+      await clickAt('#dexDetails button[data-side="2"]');
+      await clickAt('#dexDetails .pack-back-menu [data-back="' + design + '"]');
       const selection = await evalJs(() => {
         const card = document.getElementById('dexReverse');
         const style = card.dataset.back;
@@ -346,10 +355,10 @@ async function main() {
         const art = style === 'Eclipse' ? rank : style.toLowerCase() + '-' + rank;
         const foil = style === 'Riemann' ? art : rank;
         return [style, window.ghostShellApp.shelldex._loadState().cardBack,
-          document.querySelector('#dexBackMenu [aria-pressed=true]').dataset.back,
+          document.querySelector('#dexDetails .pack-back-menu [aria-pressed=true]').dataset.back,
           getComputedStyle(card).backgroundImage.includes('/' + art + '.webp'),
           getComputedStyle(card).getPropertyValue('--foil').includes('/' + foil + '-foil.png'),
-          !document.querySelector('#dexBackMenu:popover-open') && !card.inert];
+          !document.querySelector('#dexDetails .pack-back-menu:popover-open') && !card.inert];
       });
       assert.deepStrictEqual(selection, [design, design, design, true, true, true]);
     }

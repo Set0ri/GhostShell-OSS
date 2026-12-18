@@ -28,9 +28,9 @@ function report(a=walk){
       ...Object.fromEntries(['ink','gif','webp'].map(k=>[k,hash(a.key+k+i)]))
     }))}};
 }
-test('a two-view study or another file cannot unlock the HD build',()=>{
+test('wardrobe studies, two-view studies and unrelated files cannot unlock the HD build',()=>{
   const p=project();
-  for(const r of [{...ref,kind:'Two-view study'},{...ref,kind:'Installed frame'},{...ref,sha256:hash('another')}]){
+  for(const r of [{...ref,kind:'Wardrobe study'},{...ref,kind:'Two-view study'},{...ref,kind:'Installed frame'},{...ref,sha256:hash('another')}]){
     assert.throws(()=>prod.buildPlan(p,r,plan,loom),/Approve/);
   }
   const hd=prod.buildPlan(p,ref,plan,loom);
@@ -69,6 +69,22 @@ test('reviewer observations are checked against the expected travel and loop',()
   assert(prod.gaitError(walk,'L1 R13','right',24));
   assert.equal(prod.gaitError(walk,'R1 L7 R13 L19','left',24),'');
   assert.equal(prod.gaitError({key:'idle'},'','',96),'');
+});
+test('steady idle review requires the current pass, valid color samples and both decoded comparisons',()=>{
+  const idle=loom.plan({action:'idle'}).actions[0];
+  const row={...report(idle),finish:'steady',post:{version:prod.steadyVersion,lossless:true,
+    chroma:{samples:8000,before:2,after:1}},comparison:{gif:{flags:[]},webp:{flags:[]}}};
+  const check=r=>prod.inspectRecord(idle,ref,r,'steady');
+  assert.equal(check(row).finish,'steady');
+  for(const change of [
+    r=>r.post.version='old',r=>r.post.lossless=false,r=>r.post.chroma.samples=0,
+    r=>r.post.chroma.after=3,r=>delete r.post.chroma.before,
+    r=>r.comparison.gif.flags.push('seam increased'),r=>r.comparison.webp.flags.push('chroma increased')
+  ]){
+    const broken=structuredClone(row);
+    change(broken);
+    assert.throws(()=>check(broken));
+  }
 });
 test('sequence names are unique and can only reference actions in this export',()=>{
   assert.deepEqual(prod.sequences('Stroll = walk, walk',plan.actions),[{name:'Stroll',steps:['walk','walk']}]);

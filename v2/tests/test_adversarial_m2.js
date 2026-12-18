@@ -298,16 +298,16 @@ async function runAdversarialM2Suite() {
     computeCompanionPixelSize,
     clampSizeScale,
     BASE_COMPANION_PX,
-  } = await import(pathToFileURL(path.join(__dirname, '..', 'apps', 'desktop', 'renderer', 'js', 'shell_ui_wings.js')).href);
+  } = await import(pathToFileURL(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'shell_ui_wings.js')).href);
 
   const {
     resolveCompanionSpriteFrame,
     getShellFallbackSvgDataUri,
-  } = await import(pathToFileURL(path.join(__dirname, '..', 'apps', 'desktop', 'renderer', 'js', 'rpc_client.js')).href);
+  } = await import(pathToFileURL(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'rpc_client.js')).href);
 
   const {
     OverlayStageController,
-  } = await import(pathToFileURL(path.join(__dirname, '..', 'apps', 'desktop', 'renderer', 'js', 'overlay_runtime.js')).href);
+  } = await import(pathToFileURL(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'overlay_runtime.js')).href);
 
   const stage = new MiniElement('div');
   const controller = new OverlayStageController(stage, { isDesktopOverlayWindow: true });
@@ -431,7 +431,7 @@ async function runAdversarialM2Suite() {
   // TEST 2: 24fps Strip Animation & Keyframe Alternation Stress Test
   // --------------------------------------------------------------------------
   console.log('\n[Test 2] 24fps Strip Animation & Keyframe Alternation Stress Test');
-  const { registerResolvedShellBundle } = await import(pathToFileURL(path.join(__dirname, '..', 'apps', 'desktop', 'renderer', 'js', 'rpc_client.js')).href);
+  const { registerResolvedShellBundle } = await import(pathToFileURL(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'rpc_client.js')).href);
 
   registerResolvedShellBundle('draco_24fps', {
     shell_id: 'draco_24fps',

@@ -27,6 +27,7 @@ const _CharCardDataMod = (typeof ALL_COMPANIONS !== 'undefined')
   ? {
       ALL_COMPANIONS,
       getAvailableCompanions: typeof getAvailableCompanions === 'function' ? getAvailableCompanions : null,
+      getStaticRestSpriteInfo: typeof getStaticRestSpriteInfo === 'function' ? getStaticRestSpriteInfo : null,
       getShellAssetBasePath: typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : null,
       getHoverIdleSpriteInfo: typeof getHoverIdleSpriteInfo === 'function' ? getHoverIdleSpriteInfo : null
     }
@@ -279,46 +280,47 @@ class DossierModalComponent {
               ? 'sprite-strip-10fps'
               : (idleSprite.is8FpsStrip ? 'sprite-strip-8fps' : '')));
 
-    const availList = (_CharCardDataMod.getAvailableCompanions)
-      ? _CharCardDataMod.getAvailableCompanions(_CharCardDataMod.ALL_COMPANIONS || [])
-      : (_CharCardDataMod.ALL_COMPANIONS || []);
     const growth = globalThis.Growth?.get(shell);
-    const allShells = (availList && availList.length ? availList : (_CharCardDataMod.ALL_COMPANIONS || []));
 
     host.innerHTML = `
       <div class="single-col-stack" id="charCardScrollStack">
         <!-- Top Navigation & Action Row -->
         <div class="charcard-topbar">
-          <button type="button" class="charcard-back-btn" id="btnCharCardBack">
+          <button type="button" class="charcard-back-btn" id="btnCharCardBack" aria-label="Back">
             <svg class="hud-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="arrowLeft">
               <path fill-rule="evenodd" d="M11.03 3.97a.75.75 0 0 1 0 1.06l-6.22 6.22H21a.75.75 0 0 1 0 1.5H4.81l6.22 6.22a.75.75 0 1 1-1.06 1.06l-7.5-7.5a.75.75 0 0 1 0-1.06l7.5-7.5a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd"/>
             </svg>
             <span>Back</span>
           </button>
 
+          <button type="button" class="charcard-secondary-btn" id="btnCharCardSwitch"
+            popovertarget="charCardPicker" aria-haspopup="dialog">
+            Switch shell ${_dossierIcon('chevronDown', 13)}
+          </button>
+          <div id="charCardPicker" popover="auto" role="dialog" aria-label="Switch shell">
+            <label class="charcard-search">
+              ${_dossierIcon('search', 16)}
+              <input type="text" role="combobox" aria-label="Search shells" placeholder="Search shells"
+                aria-controls="charCardChoices" aria-expanded="true" aria-autocomplete="list"
+                autocomplete="off" spellcheck="false" autofocus />
+              <span role="status"></span>
+            </label>
+            <div id="charCardChoices" role="listbox" aria-label="Available shells"></div>
+            <p hidden>No matching shells</p>
+          </div>
+
           <div class="charcard-topbar-actions">
             <span class="workspace-saved-pill" id="charCardSaveStatus">${card.isCustomized ? 'Custom Card' : 'Canon Default'}</span>
-            <button type="button" class="charcard-secondary-btn" id="btnCharCardReset" title="Restore canon character defaults">
+            <button type="button" class="charcard-secondary-btn" id="btnCharCardReset" aria-label="Reset" title="Restore canon character defaults">
               <svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="refresh"><path fill-rule="evenodd" d="M4.755 10.059a7.5 7.5 0 0 1 12.548-3.364l1.903 1.903h-3.183a.75.75 0 1 0 0 1.5h4.992a.75.75 0 0 0 .75-.75V4.356a.75.75 0 0 0-1.5 0v3.18l-1.9-1.9A9 9 0 0 0 3.306 9.67a.75.75 0 1 0 1.45.388Zm15.408 3.352a.75.75 0 0 0-.919.53 7.5 7.5 0 0 1-12.548 3.364l-1.902-1.903h3.183a.75.75 0 0 0 0-1.5H2.984a.75.75 0 0 0-.75.75v4.992a.75.75 0 0 0 1.5 0v-3.18l1.9 1.9a9 9 0 0 0 15.059-4.035.75.75 0 0 0-.53-.918Z" clip-rule="evenodd"/></svg>
               <span>Reset</span>
             </button>
-            <button type="button" class="charcard-secondary-btn" id="btnCharCardSpecial" title="Preview signature move">
+            <button type="button" class="charcard-secondary-btn" id="btnCharCardSpecial" aria-label="Preview ${this._escape(shell.special_action_name || 'Action')}" title="Preview signature move">
               <svg class="hud-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="zap"><path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd"/></svg>
               <span>${this._escape(shell.special_action_name || 'Action')}</span>
             </button>
             <button type="button" class="charcard-primary-save-btn" id="btnCharCardSave">Save</button>
           </div>
-        </div>
-
-        <!-- Quick Shell Switcher Pills -->
-        <div class="charcard-switcher-row" id="charCardShellSwitcher">
-          ${allShells.map(s => `
-            <button
-              type="button"
-              class="choice-pill-btn compact ${s.id === shell.id ? 'active' : ''}"
-              data-switch-charcard="${s.id}"
-            >${this._escape(s.shortName || s.name)}</button>
-          `).join('')}
         </div>
 
         <!-- Single-Column Hero Identity & Foraging Banner -->
@@ -495,6 +497,109 @@ class DossierModalComponent {
     }
   }
 
+  _bindShellPicker(host, shell) {
+    const picker = host.querySelector('#charCardPicker');
+    if (!picker) return;
+    const search = picker.querySelector('input');
+    const list = picker.querySelector('[role=listbox]');
+    const status = picker.querySelector('[role=status]');
+    const empty = picker.querySelector('p');
+    let options = [];
+    let matches = [];
+    let cursor = -1;
+
+    const highlight = index => {
+      matches[cursor]?.row.classList.remove('highlighted');
+      cursor = index;
+      const row = matches[cursor]?.row;
+      if (!row) return search.removeAttribute('aria-activedescendant');
+      row.classList.add('highlighted');
+      search.setAttribute('aria-activedescendant', row.id);
+      row.scrollIntoView({ block: 'nearest' });
+    };
+    const filter = () => {
+      const terms = search.value.toLowerCase().split(/[\s·_-]+/).filter(Boolean);
+      matches[cursor]?.row.classList.remove('highlighted');
+      matches = options.filter(({ row, keywords }) => {
+        row.hidden = !terms.every(term => keywords.includes(term));
+        return !row.hidden;
+      });
+      status.textContent = String(matches.length);
+      empty.hidden = matches.length > 0;
+      list.scrollTop = 0;
+      highlight(terms.length ? 0 : Math.max(0, matches.findIndex(item => item.shell.id === shell.id)));
+    };
+    const choose = item => {
+      if (!item) return;
+      picker.hidePopover();
+      if (item.shell.id !== shell.id) {
+        this.app?.selectShell?.(item.shell.id);
+        this.show(item.shell, this.returnTab);
+      }
+      host.querySelector('#btnCharCardSwitch')?.focus({ preventScroll: true });
+    };
+
+    picker.addEventListener('toggle', () => {
+      if (!picker.matches(':popover-open')) {
+        list.replaceChildren();
+        options = matches = [];
+        return;
+      }
+      const catalog = _CharCardDataMod.ALL_COMPANIONS;
+      const available = _CharCardDataMod.getAvailableCompanions?.(catalog) ?? catalog;
+      const store = this._getStore();
+      options = available.map(s => {
+        const variant = globalThis.ShellVariants?.lookup(s.id);
+        const saved = store?.getCard(s);
+        const name = saved?.isCustomized && saved.displayName !== s.name
+          ? saved.displayName : variant?.name || s.name || s.shortName;
+        const style = variant ? [variant.name, variant.style].filter(part => part !== name).join(' · ') : '';
+        const detail = style || (s.name !== name ? s.name : '');
+        const keywords = [name, detail, s.name, s.shortName, s.id, s.assetDir, s.category].join(' ').toLowerCase();
+        return { shell: s, name, detail, keywords };
+      }).sort((a, b) => a.name.localeCompare(b.name) || a.detail.localeCompare(b.detail));
+      list.innerHTML = options.map((item, index) => {
+        const selected = item.shell.id === shell.id;
+        const portrait = _CharCardDataMod.getStaticRestSpriteInfo?.(item.shell);
+        return `<div role="option" id="charChoice-${index}" data-choice="${index}" aria-selected="${selected}">
+          <img loading="lazy" decoding="async" src="${this._escape(portrait?.url || item.shell.avatar)}"
+            ${portrait?.needsCanvasFreeze ? 'data-freeze' : ''} alt="" />
+          <span>${this._escape(item.name)}${item.detail ? `<small>${this._escape(item.detail)}</small>` : ''}</span>
+          ${selected ? _dossierIcon('check', 16) : ''}
+        </div>`;
+      }).join('');
+      options.forEach((item, index) => { item.row = list.children[index]; });
+      search.value = '';
+      search.focus({ preventScroll: true });
+      filter();
+    });
+    // Use the collection's static portraits, including packs with only an idle GIF.
+    list.addEventListener('load', ({ target }) => {
+      if (!target.hasAttribute('data-freeze') || typeof drawCollectionFrame !== 'function') return;
+      const still = document.createElement('canvas');
+      still.setAttribute('aria-hidden', 'true');
+      if (drawCollectionFrame(target, still)) target.replaceWith(still);
+    }, true);
+    search.addEventListener('input', filter);
+    search.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if (event.key === 'Tab') return picker.hidePopover();
+      if (!['ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) return;
+      event.preventDefault();
+      if (!matches.length) return;
+      if (event.key === 'Enter') return choose(matches[cursor]);
+      const delta = event.key === 'ArrowDown' ? 1 : -1;
+      highlight((cursor + delta + matches.length) % matches.length);
+    });
+    list.addEventListener('mousedown', event => {
+      if (event.target.closest('[role=option]')) event.preventDefault();
+    });
+    list.addEventListener('click', event => {
+      const row = event.target.closest('[role=option]');
+      if (row) choose(options[row.dataset.choice]);
+    });
+  }
+
   _bindInlineEvents(host, shell, idleSprite = null, stripCls = '') {
     if (!host || typeof host.querySelector !== 'function') return;
     const resolvedIdleSprite = idleSprite || ((_CharCardDataMod && _CharCardDataMod.getHoverIdleSpriteInfo && shell)
@@ -561,18 +666,7 @@ class DossierModalComponent {
       });
     }
 
-    host.querySelectorAll('[data-switch-charcard]').forEach(pill => {
-      pill.addEventListener('click', () => {
-        const targetId = pill.getAttribute('data-switch-charcard');
-        const nextShell = (_CharCardDataMod.ALL_COMPANIONS || []).find(s => s.id === targetId);
-        if (nextShell) {
-          if (this.app && typeof this.app.selectShell === 'function') {
-            this.app.selectShell(nextShell.id);
-          }
-          this.show(nextShell, this.returnTab);
-        }
-      });
-    });
+    this._bindShellPicker(host, shell);
 
     host.querySelectorAll('[data-charcard-archetype]').forEach(pill => {
       pill.addEventListener('click', () => {

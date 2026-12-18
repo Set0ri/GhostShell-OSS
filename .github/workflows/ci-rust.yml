@@ -4,7 +4,10 @@ on:
   push:
     branches: [main, master, "release/**"]
     paths:
+      - "engine/**"
+      - "scripts/check-runtime.cjs"
       - "shared/behavior/**"
+      - "tools/dev/cargo_reproducible.py"
       - "v2/**"
       - "assets/**"
       - "packs/**"
@@ -13,7 +16,10 @@ on:
   pull_request:
     branches: [main, master]
     paths:
+      - "engine/**"
+      - "scripts/check-runtime.cjs"
       - "shared/behavior/**"
+      - "tools/dev/cargo_reproducible.py"
       - "v2/**"
       - "assets/**"
       - "packs/**"
@@ -47,31 +53,33 @@ jobs:
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.91.1
           components: rustfmt, clippy
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: v2 -> target
+          workspaces: engine -> target
 
       - name: Enforce Rust 5-Crate Policy
         shell: bash
         run: |
-          echo "Verifying no banned runtime crates in v2/Cargo.toml and v2/crates/*/Cargo.toml..."
-          ! grep -E '(thiserror|anyhow|tokio|reqwest)' v2/Cargo.toml v2/crates/*/Cargo.toml || {
+          echo "Verifying no banned runtime crates in engine/Cargo.toml and engine/crates/*/Cargo.toml..."
+          ! grep -E '(thiserror|anyhow|tokio|reqwest)' engine/Cargo.toml engine/crates/*/Cargo.toml || {
             echo "ERROR: Banned crate detected in Rust workspace manifests"
             exit 1
           }
 
       - name: Check Formatting (cargo fmt)
-        run: cargo fmt --manifest-path v2/Cargo.toml --all --check
+        run: cargo fmt --manifest-path engine/Cargo.toml --all --check
 
       - name: Lint with Clippy (Zero Warnings)
-        run: cargo clippy --manifest-path v2/Cargo.toml --workspace --all-targets -- -D warnings
+        run: cargo clippy --manifest-path engine/Cargo.toml --workspace --all-targets -- -D warnings
 
       - name: Run Test Suite (cargo test)
-        run: cargo test --manifest-path v2/Cargo.toml --workspace --verbose
+        run: cargo test --locked --manifest-path engine/Cargo.toml --workspace --verbose
 
       - name: Build Reproducible Release Binary & Verify Zero Host Paths
-        run: python scripts/oss/cargo_reproducible.py --manifest-path v2/Cargo.toml --build-release-bin host_bridge --verify-binaries v2/target/release
+        run: python scripts/oss/cargo_reproducible.py --manifest-path engine/Cargo.toml --build-release-bin host_bridge --verify-binaries engine/target/release
+
+      - name: Exercise the host bridge
+        run: node scripts/check-runtime.cjs

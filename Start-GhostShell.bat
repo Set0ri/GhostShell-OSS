@@ -6,7 +6,7 @@ REM GhostShell -- Super-Easy Windows & Android Launcher (Start-GhostShell.bat)
 REM Double-click in Explorer or run from PowerShell / Command Prompt with flags:
 REM   Start-GhostShell.bat
 REM   Start-GhostShell.bat -Mode desktop -Detached -SkipInstall
-REM   Start-GhostShell.bat -Mode desktop
+REM   Start-GhostShell.bat -Mode v2
 REM   Start-GhostShell.bat -Mode serve
 REM   Start-GhostShell.bat --serve
 REM   Start-GhostShell.bat -Mode doctor

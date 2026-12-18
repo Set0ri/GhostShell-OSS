@@ -81,7 +81,7 @@ globalThis.GrowthEffects = (() => {
 
   function reveal(shell, p, app, onFinish) {
     if (!p?.index || typeof SHELLDEX_HATCH === 'undefined') return false;
-    const parent = document.querySelector('#dexDetails[open]') || document.getElementById('windowFrame');
+    const parent = document.querySelector('#dexDetails[open], .dex-pack-detail[open]') || document.getElementById('windowFrame');
     if (!parent) return false;
     stop();
     const scene = SHELLDEX_HATCH.scenes.find(s => s.id === motif(shell.id));

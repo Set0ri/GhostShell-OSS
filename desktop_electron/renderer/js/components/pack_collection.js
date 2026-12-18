@@ -68,15 +68,16 @@ async function openPackCollection(app, opener = document.activeElement) {
   const chips = dialog.querySelectorAll('[data-filter]');
   let filter = 'All';
   let packs = [];
+  let visible = [];
   let offline = false;
   const installing = new Set();
   const installed = new Set();
   const cards = new WeakMap();
   const details = document.createElement('dialog');
   details.className = 'dex-pack-detail';
-  details.setAttribute('aria-labelledby','packName');
   document.body.append(dialog, details);
   dialog.addEventListener('close', () => {
+    inspector.dispose();
     details.remove();
     dialog.remove();
     // Installing can redraw the Shelldex header while the dialog is open.
@@ -101,7 +102,12 @@ async function openPackCollection(app, opener = document.activeElement) {
       for (const other of dialog.querySelectorAll('[data-size]')) other.setAttribute('aria-pressed', other === button);
     };
   }
-  function portrait(pack, loading = 'eager') {
+  function localArt(pack) {
+    if (pack.included) return '../../assets/characters/' + pack.slug;
+    if (pack.localOnly) return '../../packs/installed/' + pack.slug;
+    return ready(pack) && WardrobeDataModule.getShellAssetBasePath?.(pack.slug);
+  }
+  function portraitSource(pack) {
     // Keep portrait URLs on the two known repositories. Missing art keeps the initial.
     const raw = 'https://raw.githubusercontent.com/Set0ri/';
     const legacy = pack.localPreview ? '../../assets/store_previews/' :
@@ -109,8 +115,12 @@ async function openPackCollection(app, opener = document.activeElement) {
     const remote = /^[a-f0-9]{40}$/.test(pack.previewRef)
       ? raw + 'Shelldex/' + pack.previewRef + '/previews/' + pack.slug + '.png'
       : legacy + pack.slug + '/preview.png';
-    const local = ready(pack) && WardrobeDataModule.getShellAssetBasePath?.(pack.slug);
-    const src = local ? local + (pack.installedPreview ? '/preview.png' : '/idle.gif') : remote;
+    const local = localArt(pack);
+    if (pack.included) return local + '/idle.png';
+    return local ? local + (pack.installedPreview ? '/preview.png' : '/idle.gif') : remote;
+  }
+  function portrait(pack, loading = 'eager') {
+    const src = portraitSource(pack);
     return `<span class="pack-fallback" aria-hidden="true">${escapeHtml(pack.name.slice(0,1))}</span>
       <img class="card-avatar-img pack-portrait" src="${escapeHtml(src)}" referrerpolicy="no-referrer" loading="${loading}" alt="">`;
   }
@@ -132,9 +142,9 @@ async function openPackCollection(app, opener = document.activeElement) {
     if (img.complete && img.naturalWidth) img.onload();
     // Load idle playback only on intent. A failed GIF must leave the still visible.
     // No full pack is fetched to play a preview.
-    const local = ready(pack) && WardrobeDataModule.getShellAssetBasePath?.(pack.slug);
+    const local = localArt(pack);
     const idle = local ? local + '/idle.gif' : still.replace(/\/preview\.png$/, '/idle.gif');
-    if ((!local && idle === still) || root === details) return;
+    if (!local && idle === still) return;
     let hover;
     const play = () => {
       if (hover || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -148,23 +158,25 @@ async function openPackCollection(app, opener = document.activeElement) {
     root.addEventListener('pointerenter', play);
     root.addEventListener('focusin', play);
   }
-  const formatSize = pack => (pack.sizeBytes / 1e6).toFixed(1) + ' MB';
-  const aura = pack => resolveShellSignatureAura({id:pack.slug + '_shimeji', aura:pack.aura});
+  const formatSize = pack => pack.included ? 'Included' : pack.localOnly ? 'Local' : (pack.sizeBytes / 1e6).toFixed(1) + ' MB';
+  const shellId = pack => pack.id || pack.slug + '_shimeji';
+  const aura = pack => resolveShellSignatureAura({id:shellId(pack), aura:pack.aura});
   const ready = pack => pack.installed || installed.has(pack.slug);
   function action(pack) {
-    const busy = installing.has(pack.slug) || app.installingShells?.has(pack.slug + '_shimeji');
-    const label = ready(pack) ? 'Installed' : busy ? 'Installing…' : 'Install shell';
+    const busy = installing.has(pack.slug) || app.installingShells?.has(shellId(pack));
+    if (pack.archived) return '<span class="card-shell-stat">Archived</span>';
+    const label = pack.included ? 'Included' : ready(pack) ? 'Installed' : busy ? 'Installing…' : 'Install shell';
     return `<button class="card-deploy-btn" data-install="${pack.slug}" aria-label="${label} ${escapeHtml(pack.name)}"
       ${busy || ready(pack) ? 'disabled' : ''}>${icon(ready(pack) ? 'check' : busy ? 'refresh' : 'download', 13)}${label}</button>`;
   }
   function renderCard(pack, index) {
     if (cards.has(pack)) return cards.get(pack);
     const name = escapeHtml(pack.name);
-    const [title, ...edition] = pack.name.replace(/ · ShellLoom(?: v\d+)?$/, '').split(' · ');
-    const license = pack.license === 'Custom / Local BYO' ? 'BYO' : pack.license === 'CC-BY-4.0' ? 'CC BY 4.0' : 'Terms';
+    const [title, ...edition] = pack.name.replace(/ · ShellLoom(?: HD)?(?: v\d+)?$/, '').split(' · ');
+    const license = pack.included ? 'GhostShell' : pack.license === 'Custom / Local BYO' ? 'BYO' : pack.license === 'CC-BY-4.0' ? 'CC BY 4.0' : 'Terms';
     const template = document.createElement('template');
     template.innerHTML = collectionCard({
-      id: pack.slug + '_shimeji', aura:aura(pack),
+      id: shellId(pack), aura:aura(pack),
       title: `<button type="button" class="card-shell-name" aria-haspopup="dialog" aria-label="${name}" title="${name}">
         <span>${escapeHtml(title)}</span>${edition.length ? `<small>${escapeHtml(edition.join(' · '))}</small>` : ''}
       </button>`,
@@ -181,11 +193,11 @@ async function openPackCollection(app, opener = document.activeElement) {
     return card;
   }
   const compare = {
-    featured: (a,b) => WardrobeRoster.featuredFirst({id:a.slug+'_shimeji'}, {id:b.slug+'_shimeji'}) ||
+    featured: (a,b) => WardrobeRoster.featuredFirst({id:shellId(a)}, {id:shellId(b)}) ||
       Number(b.status === 'Approved') - Number(a.status === 'Approved'),
     name: (a,b) => a.name.localeCompare(b.name),
-    small: (a,b) => a.sizeBytes - b.sizeBytes,
-    big: (a,b) => b.sizeBytes - a.sizeBytes
+    small: (a,b) => (a.sizeBytes || 0) - (b.sizeBytes || 0),
+    big: (a,b) => (b.sizeBytes || 0) - (a.sizeBytes || 0)
   };
   function render(reset = false) {
     const focused = document.activeElement;
@@ -193,11 +205,14 @@ async function openPackCollection(app, opener = document.activeElement) {
     const top = reset ? 0 : results.scrollTop;
     const terms = search.value.toLowerCase().split(/[\s·]+/).filter(Boolean);
     const matches = packs.filter(pack => {
-      if (filter !== 'All' && (filter === 'Installed') !== ready(pack)) return false;
+      if (filter !== 'All' && (pack.archived || (filter === 'Installed') !== ready(pack))) return false;
       if (category.value && pack.category !== category.value) return false;
-      const text = [pack.slug, pack.name, pack.category, pack.author, pack.license, pack.status].join(' ').toLowerCase();
+      const text = [pack.slug, pack.name, pack.category, pack.author, pack.license, pack.status,
+        pack.archetype, pack.specialActionName, ...(pack.tags || []), ...(pack.actions?.length ? pack.actions : pack.localActions || []),
+        ...Object.values(pack.generation || {})].join(' ').toLowerCase();
       return terms.every(term => text.includes(term));
     }).sort(compare[sort.value]);
+    visible = matches;
     for (const chip of chips) {
       chip.classList.toggle('active', chip.dataset.filter === filter);
       chip.setAttribute('aria-pressed', chip.dataset.filter === filter);
@@ -236,21 +251,9 @@ async function openPackCollection(app, opener = document.activeElement) {
       refresh.disabled = false;
     }
   }
-  function inspect(pack) {
-    const fields = [['Creator',pack.author || 'Unknown'], ['Terms',pack.license || 'Unspecified'],
-      ['Category',pack.category], ['Size',formatSize(pack)], ['Clips',pack.clipFiles], ['Review',pack.status]];
-    details.innerHTML = `<div class="pack-art" style="--shell-aura-color:${aura(pack)}">${portrait(pack)}</div>
-      <button class="single-icon-sort-btn" aria-label="Close details" data-close>${icon('close')}</button>
-      <h2 id="packName">${escapeHtml(pack.name)}</h2>
-      <p>${escapeHtml(pack.bio)}</p>
-      <dl>${fields.filter(([,v]) => v).map(([k,v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>
-      <p>Check the creator’s terms before sharing artwork.</p>${action(pack)}`;
-    bindPortrait(details, pack);
-    details.querySelector('[data-close]').onclick = () => details.close();
-    details.showModal();
-  }
+  const inspector = createPackCard({app, dialog:details, shellId, action, localArt, portraitSource});
   async function install(pack) {
-    if (ready(pack) || installing.has(pack.slug)) return;
+    if (pack.archived || ready(pack) || installing.has(pack.slug)) return;
     if (details.open) details.close();
     installing.add(pack.slug);
     status.textContent = 'Installing ' + pack.name + '…';
@@ -258,7 +261,7 @@ async function openPackCollection(app, opener = document.activeElement) {
     render();
     let result;
     try {
-      result = await app.downloadAndInstallShell({id:pack.slug + '_shimeji', assetDir:pack.slug});
+      result = await app.downloadAndInstallShell({id:shellId(pack), assetDir:pack.slug});
     } catch {
       result = {error:'Couldn’t install ' + pack.name + '. Please try again.'};
     } finally {
@@ -271,6 +274,7 @@ async function openPackCollection(app, opener = document.activeElement) {
     if (current) cards.delete(current);
     if (result?.ok || result?.success) {
       installed.add(pack.slug);
+      await load(false); // The installed edition now has local preview clips.
       status.textContent = pack.name + ' is ready in your collection.';
     } else {
       status.textContent = result?.error || 'Installation is already in progress.';
@@ -279,10 +283,10 @@ async function openPackCollection(app, opener = document.activeElement) {
   }
   grid.onclick = event => {
     const id = event.target.closest('.pastel-shell-card')?.dataset.shellId;
-    const pack = packs.find(p => p.slug + '_shimeji' === id);
+    const pack = packs.find(p => shellId(p) === id);
     if (!pack) return;
     if (event.target.closest('[data-install]')) install(pack);
-    else inspect(pack);
+    else inspector.open(pack, visible, packs);
   };
   details.onclick = event => {
     const slug = event.target.closest('[data-install]')?.dataset.install;

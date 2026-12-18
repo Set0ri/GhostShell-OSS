@@ -30,6 +30,10 @@ class HeaderComponent {
       : null;
   }
 
+  _deployLabel(state) {
+    return HeaderIcons.renderDeployLabel(state.isDeployed, { download: state.needsDownload, label: state.label });
+  }
+
   _getDeployState() {
     const isSwarm = Boolean(this.app && this.app.swarmMode && (!this.app || this.app.currentTab !== 'tab-charcard'));
     if (isSwarm) {
@@ -72,7 +76,7 @@ class HeaderComponent {
       isDeployed,
       needsDownload: false,
       isDownloading: false,
-      label: isDeployed ? 'Deployed' : 'Deploy',
+      label: isDeployed ? 'Recall' : 'Deploy',
       title: isDeployed ? 'Click to Recall from Desktop' : 'Deploy onto Desktop'
     };
   }
@@ -90,15 +94,13 @@ class HeaderComponent {
       </div>
       <div class="top-right-capsule" id="topRightCapsule">
         <button
-          class="tray-deploy-pill ${deployState.isDeployed ? 'deployed' : ''}"
+          class="shell-deploy ${deployState.isDeployed ? 'deployed' : ''}"
           id="btnDeployTop"
           type="button"
           title="${deployState.title}"
           aria-label="${deployState.label}"
         >
-          <svg class="hud-svg-icon tray-deploy-rocket" id="deployTopRocket" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="deploy">${HeaderIcons.HUD_ICON_PATHS.deploy}</svg>
-          <span class="tray-deploy-dot" id="deployTopDot"></span>
-          <span class="tray-deploy-label" id="deployTopBtnText">${deployState.label}</span>
+          ${this._deployLabel(deployState)}
         </button>
 
         ${HeaderThemes.markup()}
@@ -132,7 +134,9 @@ class HeaderComponent {
     const shell = this._getTargetShell();
     const card = shell && this.app?.cardStore?.getCard?.(shell);
     const form = typeof namedPackForm === 'function' && namedPackForm(shell);
-    const name = card?.isCustomized ? card.displayName : form ? form.labels[form.selected] : shell?.shortName || shell?.name;
+    const name = tab === 'tab-stage' && shell && typeof ShellLibrary !== 'undefined'
+      ? ShellLibrary.shortTitle(shell, card)
+      : card?.isCustomized ? card.displayName : form ? form.labels[form.selected] : shell?.shortName || shell?.name;
     target.textContent = deployState.isSwarm ? 'Swarm' : name || '';
   }
 
@@ -260,9 +264,11 @@ class HeaderComponent {
     this._syncWorkspace(deployState);
 
     const btnDeployTop = document.getElementById('btnDeployTop');
-    const deployTopText = document.getElementById('deployTopBtnText');
-    const deployTopRocket = document.getElementById('deployTopRocket');
     if (btnDeployTop) {
+      if (btnDeployTop.textContent?.trim() !== deployState.label) {
+        btnDeployTop.innerHTML = this._deployLabel(deployState);
+      }
+      btnDeployTop.disabled = Boolean(deployState.isDownloading);
       if (btnDeployTop.classList && typeof btnDeployTop.classList.toggle === 'function') {
         btnDeployTop.classList.toggle('deployed', Boolean(deployState.isDeployed));
         btnDeployTop.classList.toggle('needs-download', Boolean(deployState.needsDownload));
@@ -274,12 +280,6 @@ class HeaderComponent {
       } else {
         btnDeployTop.title = deployState.title;
       }
-    }
-    if (deployTopRocket) {
-      deployTopRocket.style.display = deployState.needsDownload ? 'none' : '';
-    }
-    if (deployTopText) {
-      deployTopText.textContent = deployState.label;
     }
 
     this.themePicker?.update();

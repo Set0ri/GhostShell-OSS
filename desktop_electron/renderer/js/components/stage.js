@@ -1,7 +1,9 @@
 /** Live shell preview, Shelldex habitat and multi-shell sandbox. */
 const StageCrewView = typeof SwarmStage !== 'undefined' ? SwarmStage : require('./swarm_stage.js');
+const StageHudIcons = globalThis.HudIcons || require('./hud_icons.js');
 const StageLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary : require('../shell_library.js');
 const StageRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('../shell_roster.js');
+const StageVariants = globalThis.ShellVariants || require('../../../../shared/desktop/shell_variants.js');
 const StageForms = typeof namedPackForm === 'function'
   ? { namedPackForm, packForm, evolutionStages } : require('../data.js');
 
@@ -37,7 +39,7 @@ class StageComponent {
       'sleep'
     ];
     this.stateLabels = {
-      resting: 'Resting (Idle)',
+      resting: 'Resting',
       walk: 'Walking (Floor Patrol)',
       climb: 'Climbing Wall',
       crawl: 'Ceiling Crawl',
@@ -816,25 +818,71 @@ class StageComponent {
     this._bindSafeMascotErrorFallback(imgEl, curShell);
   }
 
-  _formatCleanStageTitle(rawTitle) {
-    let s = String(rawTitle || 'GhostShell').trim();
-    s = s.replace(/\s*\(\d+\s*fps\)/gi, '');
-    s = s.replace(/\s+\d+\s*fps\b/gi, '');
-    s = s.replace(/\s+\d+f$/i, '');
-    return s.trim() || 'GhostShell';
+  _getShellCardInfo(shell) {
+    const card = this.app?.cardStore?.getCard?.(shell) || {
+      displayName: shell?.name,
+      quote: shell?.quote || 'Ready when you are!'
+    };
+    return { ...card, fullName: card.displayName || shell.name, displayName: StageLibrary.shortTitle(shell, card) };
   }
 
-  _getShellCardInfo(shell) {
-    if (this.app && this.app.cardStore && typeof this.app.cardStore.getCard === 'function') {
-      const card = this.app.cardStore.getCard(shell);
-      if (card && !card.isCustomized && card.displayName) {
-        return { ...card, displayName: this._formatCleanStageTitle(card.displayName) };
+  _syncVariants(shell) {
+    const trigger = this.container?.querySelector?.('#stageChooseVariant');
+    if (!trigger) return;
+    const menu = this.container.querySelector('#stageVariants');
+    const list = menu.querySelector('.stage-variant-options');
+    // Keep the family's catalog order, independent of filters or previews in
+    // the collection. GhostShell and Ghost are also reversible counterparts.
+    const family = StageVariants.key(shell.id);
+    const members = (this.app.companions || []).filter(item =>
+      (StageVariants.key(item.id) === family || item.id === shell.transformsTo) &&
+      (item.id === shell.id || typeof isCompanionAssetAvailable !== 'function' || isCompanionAssetAvailable(item)));
+    if (!members.some(item => item.id === shell.id)) members.push(shell);
+    const options = StageVariants.group(members).flatMap(group => group.members).flatMap(item => {
+      const current = item.id === shell.id;
+      const form = StageForms.namedPackForm(item);
+      if (form) return Object.entries(form.labels).map(([age, name]) =>
+        ({ item, name, age, active: current && age === form.selected }));
+      const name = StageVariants.lookup(item.id)?.style || StageLibrary.shortTitle(item);
+      return [{ item, name, active: current }];
+    });
+    const signature = options.map(o => [o.item.id, o.age, o.active].join('/')).join('|');
+    if (menu.dataset.styles === signature) return;
+    menu.dataset.styles = signature;
+    if (menu.matches(':popover-open')) menu.hidePopover();
+    list.replaceChildren();
+    trigger.disabled = options.length < 2;
+    const active = options.find(o => o.active);
+    trigger.title = trigger.disabled ? 'No other variations installed' : 'Change variation';
+    trigger.setAttribute('aria-label', trigger.disabled ? trigger.title : 'Change variation, ' + active.name);
+
+    menu.onbeforetoggle = event => {
+      if (event.newState !== 'open' || list.childElementCount) return;
+      for (const { item, name, age, active } of options) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'menuitemradio');
+        button.setAttribute('aria-checked', String(active));
+        button.tabIndex = active ? 0 : -1;
+        button.autofocus = active;
+        const thumb = new Image();
+        thumb.alt = '';
+        const forms = item.capabilities?.motion?.forms;
+        thumb.src = age ? this._resolveAssetBasePath(item) + '/' + (forms[age]?.['idle.gif'] || 'idle.gif')
+          : this._getAvatarForState(item, 'resting');
+        button.append(thumb, name);
+        if (active) button.insertAdjacentHTML('beforeend', HudIcons.renderHudIcon('check', 16));
+        button.onclick = () => {
+          menu.hidePopover();
+          if (!active) {
+            if (age) StageForms.packForm(item, age);
+            this.app.selectShell(item.id);
+            if (age) this.app.wardrobe?.updateGrid?.();
+          }
+          trigger.focus({ preventScroll: true });
+        };
+        list.append(button);
       }
-      return card;
-    }
-    return {
-      displayName: this._formatCleanStageTitle((shell && shell.name) || 'GhostShell'),
-      quote: (shell && shell.quote) || 'Ready when you are!'
     };
   }
 
@@ -1014,34 +1062,51 @@ class StageComponent {
     return `${(lastSpace > 18 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\s~-]+$/, '')}…`;
   }
 
+  _showPedestalQuote(bubble, line, shellChanged) {
+    if (!shellChanged && bubble.textContent === line) return;
+    if (!shellChanged || !bubble.replaceChildren || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      bubble.textContent = line;
+      return;
+    }
+
+    // Lay out the complete line once. Replacing it on selection or a reply
+    // also removes its animations, so a previous shell can't finish typing.
+    const letters = document.createDocumentFragment();
+    const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    let start = 0;
+    for (const { segment } of graphemes.segment(line)) {
+      const glyph = document.createElement('span');
+      const dwell = /[.!?…]/u.test(segment) ? 145 : /[,—:]/u.test(segment) ? 85 : 29;
+      glyph.textContent = segment;
+      glyph.style.setProperty('--start', start + 'ms');
+      glyph.style.setProperty('--dwell', dwell + 'ms');
+      letters.append(glyph);
+      start += dwell;
+    }
+    bubble.replaceChildren(letters);
+  }
+
   _syncIdentity(shell, card) {
     if (typeof document === 'undefined') return;
-    this._selectionChanged = this._shownShellId && this._shownShellId !== shell.id;
+    const shellChanged = this._shownShellId !== shell.id;
+    if (shellChanged || this._isSoloPedestalDeparted(shell)) this._stopGreeting?.();
     this._shownShellId = shell.id;
-    if (this._selectionChanged || this._isSoloPedestalDeparted(shell)) this._stopGreeting?.();
+    this._syncVariants(shell);
     const name = document.getElementById('stageShellName');
     const quote = document.getElementById('stageDialogueBubble');
     if (name) {
-      const form = !card.isCustomized && StageForms.namedPackForm(shell);
-      name.textContent = form?.title || card.displayName || shell.name;
-      name.title = name.textContent;
+      name.textContent = card.displayName;
+      name.title = 'View card · ' + card.fullName;
+      name.onclick = () => this.app.wardrobe.inspectCard(shell);
     }
-    if (quote) quote.textContent = this._formatShortPedestalLine(card.quote || shell.quote);
+    if (quote) this._showPedestalQuote(quote, this._formatShortPedestalLine(card.quote || shell.quote), shellChanged);
 
     const dex = this.app.shelldex;
-    const image = document.getElementById('stageIsland');
-    if (!image || !dex || !dex.getHabitat) return;
+    if (!this.islands || !dex?.getHabitat) return;
     const { number, island } = dex.getHabitat(shell.id);
     document.getElementById('stageDexNumber').textContent = number ? `#${number}` : 'Pack';
-    document.getElementById('stageIslandName').textContent = island.name;
-    if (image.getAttribute('src') === island.scapeUrl) return;
-    image.src = island.scapeUrl;
-    this.container.style.setProperty('--habitat-accent', island.accent);
-    this.container.style.setProperty('--habitat-floor', `${island.stageFloor ?? island.anchor.y}%`);
-    this._animate(image, [
-      { opacity: 0.35, scale: '0.965' },
-      { opacity: 1, scale: '1' }
-    ], 300);
+    const arriving = shellChanged && this.app.currentTab === 'tab-stage' && !this.app.swarmMode;
+    this.islands.sync(shell.id, island, dex.state, arriving);
   }
 
   _animate(element, frames, duration, easing = 'cubic-bezier(.2,.75,.35,1)') {
@@ -1069,17 +1134,23 @@ class StageComponent {
 
     const lightingEnabled = this._isShellLightingEnabled(curShell);
 
+    this._stopGreeting?.();
+    this.islands?.destroy();
     this.container.innerHTML = `
       <div class="stage-single-view ${isSwarm ? 'hidden' : ''}" id="stageSingleView">
         <div class="stage-pedestal-footer">
-          <div class="stage-habitat">
-            <span id="stageDexNumber"></span>
-            <span id="stageIslandName"></span>
+          <div class="stage-caption">
+            <button type="button" class="stage-shell-title" id="stageShellName" aria-live="polite" aria-haspopup="dialog"></button>
+            <div class="stage-location">
+              <span id="stageDexNumber"></span>
+              <span id="stageIslandName"></span>
+            </div>
           </div>
-          <h1 class="stage-shell-title" id="stageShellName" aria-live="polite"></h1>
-          <div class="stage-embedded-quote" id="stageDialogueBubble"></div>
+          <div class="stage-message">
+            <div class="stage-embedded-quote" id="stageDialogueBubble"></div>
+          </div>
 
-          <div class="stage-actions">
+          <div class="stage-tray" role="group" aria-label="Shell controls">
             <div class="stage-action-picker">
               <button type="button" class="state-selector-pill" id="stageStatePill"
                       aria-expanded="false" aria-controls="stageCustomDropdown" title="Choose an animation">
@@ -1110,9 +1181,10 @@ class StageComponent {
               <svg class="hud-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="pencil">
                 <path d="M12.085 6.5l5.415 5.415l-8.793 8.792a1 1 0 0 1 -.707 .293h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 .293 -.707zm5.406 -2.698a3.828 3.828 0 0 1 1.716 6.405l-.292 .293l-5.415 -5.415l.293 -.292a3.83 3.83 0 0 1 3.698 -.991"/>
               </svg>
-              <span>Edit card</span>
             </button>
+            ${typeof StageIslands !== 'undefined' ? StageIslands.controls() : ''}
           </div>
+          ${typeof StageIslands !== 'undefined' ? StageIslands.markup() : ''}
         </div>
         <div class="stage-middle-row">
           <button type="button" class="chevron-circle-btn" id="btnStagePrev" title="Previous Shell" aria-label="Previous Shell">
@@ -1132,17 +1204,22 @@ class StageComponent {
               <feComposite in="SourceGraphic" operator="in" />
             </filter>
           </svg>
-          <img class="stage-island" id="stageIsland" alt="" draggable="false" />
+          <div class="stage-diorama">
+            <div class="stage-scenery" aria-hidden="true">
+              <img class="stage-island" id="stageIsland" alt="" draggable="false" />
+              <canvas id="stageIslandEffects" width="960" height="540"></canvas>
+            </div>
           ${(() => { const departed = this._isSoloPedestalDeparted(curShell); return `
           <div class="stage-mascot-center ${lightingEnabled ? '' : 'lighting-disabled'}${departed ? ' is-deployed-departed' : ''}${this.activeCasingId && this.activeCasingId !== 'adaptive' ? ` casing-${this.activeCasingId}` : ''}" id="stageMascot"${this.activeCasingId ? ` data-casing="${this.activeCasingId}"` : ''}>
             <div class="ground-shadow"></div>
             <div class="pedestal-disc"></div>
-            <button type="button" class="stage-interact" aria-label="Play with shell"></button>
+            <button type="button" class="stage-interact" aria-haspopup="dialog" aria-label="View shell card" title="View shell card"></button>
             <div class="stage-actor">
               <img class="mascot-avatar-img${stripCls}" id="stageMascotImg" src="${avatarSrc}" data-fallback-src="${safeFallbackSrc}" alt="${curShell.name}" aria-hidden="${departed ? 'true' : 'false'}" />
             </div>
-            <button type="button" class="stage-departed-pill" id="stageDepartedPill" title="Click to recall to pedestal">${typeof HudIcons !== 'undefined' && typeof HudIcons.render === 'function' ? HudIcons.render('power', { size: 12 }) : ''}<span id="stageDepartedText">Recall shell</span></button>
+            <button type="button" class="shell-deploy stage-departed-pill" id="stageDepartedPill" title="Recall to pedestal">${StageHudIcons.renderDeployLabel(true)}</button>
           </div>`; })()}
+          </div>
 
           <button type="button" class="chevron-circle-btn" id="btnStageNext" title="Next Shell" aria-label="Next Shell">
             <svg class="hud-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="chevronRight">
@@ -1155,6 +1232,7 @@ class StageComponent {
       ${StageCrewView.markup(isSwarm)}
     `;
 
+    if (typeof StageIslands !== 'undefined') this.islands = StageIslands.mount(this.container);
     this._syncIdentity(curShell, cardInfo);
     this._bindEvents();
     const mascotImg = (typeof document !== 'undefined') ? document.getElementById('stageMascotImg') : null;
@@ -1476,6 +1554,15 @@ class StageComponent {
   }
 
   _bindEvents() {
+    const variations = this.container?.querySelector?.('#stageVariants');
+    variations?.addEventListener('keydown', event => {
+      const buttons = [...variations.querySelectorAll('button')];
+      const index = buttons.indexOf(event.target);
+      const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: buttons.length - 1 }[event.key];
+      if (next == null || !buttons.length) return;
+      event.preventDefault();
+      buttons[(next + buttons.length) % buttons.length].focus();
+    });
     const prevBtn = document.getElementById('btnStagePrev');
     if (prevBtn) {
       prevBtn.addEventListener('click', () => {
@@ -1494,14 +1581,15 @@ class StageComponent {
     if (stageMascot) {
       stageMascot.addEventListener('click', () => {
         const curShell = this.app && typeof this.app.getCurrentShell === 'function' ? this.app.getCurrentShell() : null;
-        if (curShell && this._isSoloPedestalDeparted(curShell)) {
+        if (!curShell) return;
+        if (this._isSoloPedestalDeparted(curShell)) {
           if (typeof this.app.toggleShellDeployment === 'function') {
             this.app.toggleShellDeployment(curShell.id);
           }
           return;
         }
         globalThis.Growth?.earn(curShell, 'tap');
-        this.triggerJump(true);
+        this.app.wardrobe.inspectCard(curShell);
       });
       stageMascot.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -1612,6 +1700,7 @@ class StageComponent {
     if (!isStandard && !isXmlAction) return;
 
     this._clearStageGear5Timer();
+    this._stopGreeting?.();
     this.currentState = state;
 
     const selectEl = (typeof document !== 'undefined') ? document.getElementById('stageStateSelect') : null;
@@ -1741,9 +1830,7 @@ class StageComponent {
     if (!mascotImg) return;
     this._stopGreeting?.();
     const curShell = this.app && typeof this.app.getCurrentShell === 'function' ? this.app.getCurrentShell() : null;
-    const selected = this._selectionChanged;
-    this._selectionChanged = false;
-    if ((selected || interact) && curShell && this.app.currentTab === 'tab-stage' && !this.app.swarmMode &&
+    if (interact && curShell && this.app.currentTab === 'tab-stage' && !this.app.swarmMode &&
         ['resting', 'idle'].includes(this.currentState) && typeof ShellGreeting !== 'undefined') {
       this._stopGreeting = ShellGreeting.play(mascotImg.parentElement, mascotImg, curShell, 55);
     } else {
@@ -1753,8 +1840,6 @@ class StageComponent {
         { translate: '0 0' }
       ], 360, 'linear');
     }
-    // Keep the newly selected companion's own line until explicitly played with.
-    if (selected) return;
     const isCyberTa = Boolean(curShell && curShell.assetDir === 'antigravity_ta_24fps');
     const isAndroidWitch = Boolean(curShell && curShell.assetDir === 'antigravity_witch_24fps');
     const isYorForger = Boolean(curShell && curShell.assetDir === 'yor_forger_24fps');
@@ -1877,9 +1962,57 @@ class StageComponent {
     this.setState(nextState);
   }
 
+  // A selection plays one existing action in the sprite's own slot. Keep it
+  // local to Deploy, without invoking physics, a second gesture or overlay IPC.
+  _selectionClip(shell) {
+    const caps = shell.capabilities;
+    // Classic Antigravity's cheer has an incomplete second drawing.
+    const actions = ['wave', 'hello', 'salute', 'bow', 'cheer', 'happy', 'dance'];
+    if (shell.id === 'antigravity_shimeji') actions.unshift('levitate');
+    for (const action of actions) {
+      const file = caps?.clips ? caps.clips[action] : StageLibrary.file(shell, action);
+      if (!file || file === caps?.clips?.idle) continue;
+      const art = typeof packArtwork === 'function' ? packArtwork : require('../data.js').packArtwork;
+      return {
+        action, src: this._resolveAssetBasePath(shell) + '/' + art(shell, file),
+        duration: caps?.motion?.durations?.[file] || 1550
+      };
+    }
+  }
+
+  _playSelection(img, shell, idle) {
+    if (this.app.currentTab !== 'tab-stage' || this.app.swarmMode || this._isSoloPedestalDeparted(shell) ||
+        !['resting', 'idle'].includes(this.currentState) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const clip = this._selectionClip(shell);
+    if (!clip) return;
+    const label = document.getElementById('stageStateLabel');
+    let timer;
+    const start = () => { timer = setTimeout(finish, clip.duration); };
+    const finish = () => {
+      img.removeEventListener('load', start);
+      img.removeEventListener('error', finish);
+      clearTimeout(timer);
+      this._selectionIdle = null;
+      this._stopGreeting = null;
+      img.src = idle;
+      this._syncMascotStripClass(img, idle);
+      if (label) label.textContent = this._stateLabel(this.currentState);
+    };
+    // Loading an uncached edition must not consume its playback time.
+    this._selectionIdle = idle;
+    this._stopGreeting = finish;
+    img.addEventListener('load', start, { once: true });
+    img.addEventListener('error', finish, { once: true });
+    img.src = clip.src;
+    this._syncMascotStripClass(img, clip.src);
+    if (label) label.textContent = clip.action[0].toUpperCase() + clip.action.slice(1);
+    return true;
+  }
+
   update() {
     this._clearStageGear5Timer();
     const curShell = this.app.getCurrentShell();
+    const selected = this._shownShellId && this._shownShellId !== curShell.id;
     const allCustomActions = this._getAllCustomActions();
     const shellCustomActions = this._getCharacterCustomActions(curShell);
 
@@ -1889,17 +2022,20 @@ class StageComponent {
 
     this._syncIdentity(curShell, this._getShellCardInfo(curShell));
 
-    const labelEl = (typeof document !== 'undefined') ? document.getElementById('stageStateLabel') : null;
-    if (labelEl) {
-      labelEl.textContent = this._stateLabel(this.currentState);
-    }
-
     const img = (typeof document !== 'undefined') ? document.getElementById('stageMascotImg') : null;
+    const nextSrc = img && this._getAvatarForState(curShell, this.currentState);
+    // Appearance and tray refreshes must not replace the authored greeting
+    // with the idle mid-entrance. A different form still gets its own sprite.
+    if (this._selectionIdle && this._selectionIdle !== nextSrc) this._stopGreeting?.();
+    const labelEl = (typeof document !== 'undefined') ? document.getElementById('stageStateLabel') : null;
+    if (labelEl && !this._selectionIdle) labelEl.textContent = this._stateLabel(this.currentState);
     if (img) {
-      const nextSrc = this._getAvatarForState(curShell, this.currentState);
-      img.src = nextSrc;
       img.alt = curShell.name;
-      this._syncMascotStripClass(img, nextSrc);
+      if (selected) img.getAnimations?.().find(a => a.id === 'stageFeedback')?.cancel();
+      if (!this._selectionIdle && (!selected || !this._playSelection(img, curShell, nextSrc))) {
+        img.src = nextSrc;
+        this._syncMascotStripClass(img, nextSrc);
+      }
     }
 
     const selectEl = (typeof document !== 'undefined') ? document.getElementById('stageStateSelect') : null;
@@ -1931,7 +2067,7 @@ class StageComponent {
       const departed = this._isSoloPedestalDeparted(curShell);
       const wasAway = stageMascot.classList.contains('is-deployed-departed');
       stageMascot.classList.toggle('is-deployed-departed', departed);
-      if (wasAway !== departed) {
+      if (!selected && wasAway !== departed) {
         const arriving = departed ? document.getElementById('stageDepartedPill') : img;
         if (arriving) this._animate(arriving, [
           { translate: '0 -8px', opacity: 0 },
@@ -1963,6 +2099,7 @@ class StageComponent {
     const baseSize = 110;
     const targetPx = Math.max(12, Math.min(240, Math.round(baseSize * scaleRatio)));
 
+    this.container?.style?.setProperty?.('--stage-sprite-size', `${targetPx}px`);
     mascotImg.style.width = `${targetPx}px`;
     mascotImg.style.height = `${targetPx}px`;
 

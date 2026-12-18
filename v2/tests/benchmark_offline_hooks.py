@@ -62,8 +62,8 @@ EXPECTED_TELEMETRY = {
 
 def find_host_bridge() -> Path:
     exe = "host_bridge.exe" if sys.platform.startswith("win") else "host_bridge"
-    rel = GHOST_V2_ROOT / "target" / "release" / exe
-    dbg = GHOST_V2_ROOT / "target" / "debug" / exe
+    rel = GHOST_V2_ROOT.parent / "engine" / "target" / "release" / exe
+    dbg = GHOST_V2_ROOT.parent / "engine" / "target" / "debug" / exe
     return rel if rel.exists() else dbg
 
 

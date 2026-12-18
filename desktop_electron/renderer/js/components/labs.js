@@ -1871,8 +1871,8 @@ class LabsComponent {
             <button type="button" class="labs-mini-btn" id="btnLabsQaShellPrev" aria-label="Previous companion" title="Previous companion">${_labsIcon('arrowLeft', 15)}</button>
             <span class="labs-qa-shell-badge" id="labsQaShellBadge"></span>
             <button type="button" class="labs-mini-btn" id="btnLabsQaShellNext" aria-label="Next companion" title="Next companion">${_labsIcon('arrowRight', 15)}</button>
-            <button type="button" class="labs-mini-btn" id="btnLabsQaDeployOverlay" title="${deployed ? 'Recall from desktop' : 'Deploy to desktop'}" aria-label="${deployed ? 'Recall' : 'Deploy'} companion">
-              ${_labsIcon(deployed ? 'recall' : 'deploy', 14)} <span>${deployed ? 'Recall' : 'Deploy'}</span>
+            <button type="button" class="shell-deploy" id="btnLabsQaDeployOverlay" title="${deployed ? 'Recall from desktop' : 'Deploy to desktop'}" aria-label="${deployed ? 'Recall' : 'Deploy'} companion">
+              ${_LabsHudIcons.renderDeployLabel(deployed)}
             </button>
           </div>
         </div>

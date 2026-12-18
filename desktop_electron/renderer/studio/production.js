@@ -1,6 +1,13 @@
 // The same gates are used by the action inspector, final review and package writer.
 const AtelierProduction = (() => {
   'use strict';
+  const steadyVersion='steady-idle-2';
+  const keyedVersion='steady-idle-3';
+  const poisedVersion='steady-idle-4';
+  const poisedBeats=count=>Array.from({length:24},(_,i)=>Math.round(i*count/24));
+  const validPoise=(beats,count)=>Array.isArray(beats)&&beats.length===24&&beats[0]===0&&
+    beats.every((b,i)=>Number.isInteger(b)&&(beats[i+1]??count)-b>=3);
+  const idleBeats=count=>[0,12,22,33,46,59,71,83].map(t=>Math.round(t*count/96));
   const digest = async data => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),
     b=>b.toString(16).padStart(2,'0')).join('');
   const safeKey = s => typeof s==='string' && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(s);
@@ -29,7 +36,10 @@ const AtelierProduction = (() => {
     const actions=plan.actions.map(a=>{
       const hd=hdAction(a);
       if(hd.count*20>hd.ms)throw Error('Review short delays for '+a.key+' before building.');
-      return {...hd,sheets:loom.sheets(a.key,hd.count),finish:p.finish[a.key]||'original',
+      return {...hd,sheets:loom.sheets(a.key,hd.count,p.finish[a.key]),finish:p.finish[a.key]||'original',
+        ...(p.finish[a.key]==='steady'?{finishVersion:steadyVersion}:{}),
+        ...(p.finish[a.key]==='poised'?{finishVersion:poisedVersion,beats:poisedBeats(hd.count)}:{}),
+        ...(p.finish[a.key]==='keyed'?{finishVersion:keyedVersion,beats:idleBeats(hd.count)}:{}),
         notes:p.notesByAction[a.key]||''};
     });
     return {format:'ghostshell/atelier-hd24-1',pipeline:'ShellLoom',name:p.metadata.name,slug:p.metadata.slug,
@@ -83,7 +93,27 @@ const AtelierProduction = (() => {
     }
     if(!Array.isArray(row.motion?.issues)||row.motion.issues.length)throw Error('Resolve the motion flags before import.');
     if((row.finish||'original')!==finish)throw Error('The selected finish differs from this take.');
-    if(finish==='stabilized'&&(!row.comparison||!['webp','gif'].every(ext=>row.comparison[ext]?.flags?.length===0)))
+    if(finish==='keyed'||finish==='poised'){
+      const keys=row.art.keys, trace=row.continuity?.trace;
+      const count=finish==='poised'?24:8;
+      const beats=count===24?row.art.beats:idleBeats(row.frames);
+      if(count===24&&(!validPoise(beats,row.frames)||a.beats?.some((t,i)=>t!==beats[i])))
+        throw Error('Check the 24 pose timings.');
+      if(a.key!=='idle'||row.sourceCount!==count||row.inbetweens!==row.frames-count||
+          !Array.isArray(keys)||keys.length!==count||!keys.every((k,i)=>hash(k.source)&&hash(k.ink)&&k.index===i)||
+          new Set(keys.map(k=>k.ink)).size!==count||!Array.isArray(trace)||trace.length!==row.frames||
+          !Array.isArray(row.continuity.flags)||row.continuity.flags.length||
+          !frames.every((f,i)=>f.key===beats.findLastIndex(t=>t<=i)&&f.next===(f.key+1)%count&&
+            Number.isFinite(f.t)&&f.t<1&&(i===beats[f.key]?f.t===0:f.t>frames[i-1].t)))
+        throw Error('Check the '+count+' source poses, exposure map and cyclic motion report.');
+    }
+    if(finish==='steady'||finish==='keyed'||finish==='poised'){
+      const noise=row.post?.chroma;
+      if(a.key!=='idle'||row.post?.version!==(finish==='poised'?poisedVersion:finish==='keyed'?keyedVersion:steadyVersion)||!row.post.lossless||
+          !(noise?.samples>0)||!Number.isFinite(noise.before+noise.after)||noise.after>noise.before)
+        throw Error('Expected a checked standing idle with stable color.');
+    }
+    if(['steady','stabilized'].includes(finish)&&(!row.comparison||!['webp','gif'].every(ext=>row.comparison[ext]?.flags?.length===0)))
       throw Error('This finish needs another pass. Compare the original and stabilized versions.');
     return {key:a.key,sha256:row.sha256,gifSha256:row.gifSha256,approved:r.sha256,frames:row.frames,ms:a.ms,
       signature:row.signature,once:row.once,flip:a.flip,finish,margin:row.margin,gifMargin:row.gifMargin};
@@ -218,7 +248,7 @@ const AtelierProduction = (() => {
       actions:plan.actions.map(a=>({key:a.key,...p.signoffs[a.key]}))});
     return archive(items);
   }
-  return {setup,hdAction,canApprove,locked,buildPlan,sequences,metadataError,inspectRecord,matches,
+  return {steadyVersion,keyedVersion,poisedVersion,validPoise,poisedBeats,idleBeats,setup,hdAction,canApprove,locked,buildPlan,sequences,metadataError,inspectRecord,matches,
     contactError,gaitError,stride,reviewed,status,accept,bind,archive};
 })();
 if(typeof module!=='undefined')module.exports=AtelierProduction;

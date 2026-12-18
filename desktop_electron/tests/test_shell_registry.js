@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.resolve(__dirname, '../renderer', file
 const editions = require('../renderer/js/shell_editions');
 const slug = 'registry_fixture';
 const id = slug + '_shimeji';
-const sample = { id, name: 'Fixture · Mist', profile: 'general_hd', required: 114, requiredForm: 'mist' };
+const sample = { id, name: 'Fixture · Mist', profile: 'general_hd', required: 114, requiredForm: 'mist', requireWebp: true, displayNameOverride: true };
 
 // A packaged desktop checkout can run without access to the private studio.
 const studio = path.resolve(__dirname, '../../output/Shell-roster');
@@ -30,7 +30,7 @@ for (const page of ['index.html', 'overlay.html']) {
 }
 
 const rosterSource = read('js/shell_roster.js');
-const load = entry => vm.runInNewContext(rosterSource, { ShellEditions: [...editions, entry] });
+const load = entry => vm.runInNewContext(rosterSource, { ShellStarters: [...editions, entry] });
 assert.throws(() => load(editions[0]), /Duplicate/);
 assert.throws(() => load({ ...sample, id: 'aria_shimeji' }), /Duplicate/);
 assert.throws(() => load({ ...sample, id: 'key_wanderer_shimeji' }), /retired/);
@@ -39,10 +39,10 @@ assert.throws(() => load({ ...sample, required: 113 }), /count/);
 
 // Simulate a new edition without touching production data or the user's packs.
 const warnings = [];
-const context = vm.createContext({ window: {}, ShellVariants: require('../../shared/desktop/shell_variants'), ShellEditions: [...editions, sample],
+const context = vm.createContext({ window: {}, HudIcons: require("../renderer/js/components/hud_icons"), ShellVariants: require('../../shared/desktop/shell_variants'), ShellStarters: [...editions, sample],
   console: { warn: (...args) => warnings.push(args) } });
 for (const script of ['shell_roster', 'data', 'components/shell_light', 'components/egg_art', 'components/shelldex_hatch',
-  'components/shelldex_prints', 'components/shelldex']) {
+  '../../../packages/shell-card/prints', 'components/shell_print', 'components/shelldex']) {
   vm.runInContext(read('js/' + script + '.js'), context, { filename: script });
 }
 const roster = vm.runInContext('ShellRoster', context);

@@ -13517,7 +13517,7 @@
       "author": "OpenAI Codex",
       "license": "Custom / Local BYO"
     },
-    "textures/card-backs/classic-foil.png": {
+    "cards/card-backs/classic-foil.png": {
       "sha256": "77117e448650e86001b2609c42a2e76a7c700a4abbdae0a325f7f807fb093422",
       "size_bytes": 4098,
       "width": 320,
@@ -13526,7 +13526,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/classic.webp": {
+    "cards/card-backs/classic.webp": {
       "sha256": "466db3132dabf5a594d0c4c1809ef5a1679f02a5b2e50c427e0e96476cb3de09",
       "size_bytes": 10388,
       "width": 640,
@@ -13535,7 +13535,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/epic-foil.png": {
+    "cards/card-backs/epic-foil.png": {
       "sha256": "f1661bb406f74499e2bfdd4fb1a14c1ac8d0ea3c1ea6740e081532eda493bd4b",
       "size_bytes": 5863,
       "width": 320,
@@ -13544,7 +13544,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/epic.webp": {
+    "cards/card-backs/epic.webp": {
       "sha256": "bee5bcb3a45d75799250483754b2ad30ec94dc843114965ec385a2d2da8c795e",
       "size_bytes": 19422,
       "width": 640,
@@ -13553,7 +13553,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/legendary-foil.png": {
+    "cards/card-backs/legendary-foil.png": {
       "sha256": "a685a25dec080fd9005252c642fc692f39ed043d407778ae25276cf64f30b502",
       "size_bytes": 6287,
       "width": 320,
@@ -13562,7 +13562,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/legendary.webp": {
+    "cards/card-backs/legendary.webp": {
       "sha256": "e512242297dfb8b2ef8d49e3009e18e8e17dc20740f360c2f3c6419e96eb839f",
       "size_bytes": 23460,
       "width": 640,
@@ -13571,7 +13571,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/logo.png": {
+    "cards/card-backs/logo.png": {
       "sha256": "dee28207297fff18bba739198d992794bfed28d3d3a06b7aec79f5ddc5169b84",
       "size_bytes": 4167,
       "width": 144,
@@ -13580,7 +13580,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/masterpiece-foil.png": {
+    "cards/card-backs/masterpiece-foil.png": {
       "sha256": "4eb78a2ccf741b637f6c1c8918276d89d8cf9af1714b96a95473baec0b38657e",
       "size_bytes": 7537,
       "width": 320,
@@ -13589,7 +13589,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/masterpiece.webp": {
+    "cards/card-backs/masterpiece.webp": {
       "sha256": "580120fb442f871ccbf815112c026096dba7a1de870580fbd438a383ecc73d16",
       "size_bytes": 25156,
       "width": 640,
@@ -13598,7 +13598,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/mythic-foil.png": {
+    "cards/card-backs/mythic-foil.png": {
       "sha256": "4e1e7827dd86535ca2a16ad9b6e6780da51e91c99bc8ce3fd7ce1b53b96421bf",
       "size_bytes": 6806,
       "width": 320,
@@ -13607,7 +13607,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/mythic.webp": {
+    "cards/card-backs/mythic.webp": {
       "sha256": "a17207c38ea0122d15eb43c6867ea0e54d3d152c6fd9f2f9671b42532a273fd5",
       "size_bytes": 24124,
       "width": 640,
@@ -13616,7 +13616,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/pearl-classic.webp": {
+    "cards/card-backs/pearl-classic.webp": {
       "sha256": "a45cfc5a6b217c8aa041b9edf4094aff362a659d4fe8a5ae8349e0c08b92daab",
       "size_bytes": 6762,
       "width": 640,
@@ -13625,7 +13625,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/pearl-epic.webp": {
+    "cards/card-backs/pearl-epic.webp": {
       "sha256": "41287e3e16d6c32822848f80645f11b6454166f8ec8a10865ce9521c7bcfa352",
       "size_bytes": 12698,
       "width": 640,
@@ -13634,7 +13634,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/pearl-legendary.webp": {
+    "cards/card-backs/pearl-legendary.webp": {
       "sha256": "75a0ff64c455fb6b1e746ad4127ea4a585627922d0dc6dba7c292298bcfcef67",
       "size_bytes": 13550,
       "width": 640,
@@ -13643,7 +13643,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/pearl-masterpiece.webp": {
+    "cards/card-backs/pearl-masterpiece.webp": {
       "sha256": "f45ee1eb0347ab5b76694b00cebf932d7b0b0dedd28a54cf96ea2e6891d6f2d1",
       "size_bytes": 16844,
       "width": 640,
@@ -13652,7 +13652,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/pearl-mythic.webp": {
+    "cards/card-backs/pearl-mythic.webp": {
       "sha256": "2049dc71fab70f8b5420ee4593f1dc18b5e4305e1a5a171ed4ae3cdb99b02dd1",
       "size_bytes": 16380,
       "width": 640,
@@ -13661,7 +13661,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/pearl-rare.webp": {
+    "cards/card-backs/pearl-rare.webp": {
       "sha256": "9bd032145aec15a3007c8abf6bcd6d39b3f575f096e9323ce9d18fad7c84a983",
       "size_bytes": 10918,
       "width": 640,
@@ -13670,7 +13670,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/rare-foil.png": {
+    "cards/card-backs/rare-foil.png": {
       "sha256": "91c060d78e0dfba34cafcb90bb8ad52a19f917fee7e74334062357bd0af1fb62",
       "size_bytes": 5528,
       "width": 320,
@@ -13679,7 +13679,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/rare.webp": {
+    "cards/card-backs/rare.webp": {
       "sha256": "19b17ffb8d2bb1ea09655ffa7c0aacbdd256cfcdf95cae05bad42cf9e3a61782",
       "size_bytes": 17118,
       "width": 640,
@@ -13688,7 +13688,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-classic-foil.png": {
+    "cards/card-backs/riemann-classic-foil.png": {
       "sha256": "3293f415545d06e12c8c0c9457cff04bef371a470d59a3d11c87437544358cd3",
       "size_bytes": 5801,
       "width": 320,
@@ -13697,7 +13697,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-classic.webp": {
+    "cards/card-backs/riemann-classic.webp": {
       "sha256": "0757e1102301a7b135c7655bee4a276a75b5db9ca8fb3d158e7a25daa02842b3",
       "size_bytes": 32938,
       "width": 640,
@@ -13706,7 +13706,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-epic-foil.png": {
+    "cards/card-backs/riemann-epic-foil.png": {
       "sha256": "86064aeeede7d610a80928cb12d87473264fa935ced4b6f3e114bff17d4552ba",
       "size_bytes": 5885,
       "width": 320,
@@ -13715,7 +13715,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-epic.webp": {
+    "cards/card-backs/riemann-epic.webp": {
       "sha256": "d9522bf9632616305080f6e18bdd557f28d78c079f0864315b9ba346ffef6f80",
       "size_bytes": 40266,
       "width": 640,
@@ -13724,7 +13724,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-legendary-foil.png": {
+    "cards/card-backs/riemann-legendary-foil.png": {
       "sha256": "dca0f9076c15f6efb4159109954d58ad43cf6756d11e54a24acca38f2246aab3",
       "size_bytes": 5969,
       "width": 320,
@@ -13733,7 +13733,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-legendary.webp": {
+    "cards/card-backs/riemann-legendary.webp": {
       "sha256": "5ab69d959a14d416184a21292c1aaa4918838a8e7c2abc91c2efa8cf56dea7cc",
       "size_bytes": 43084,
       "width": 640,
@@ -13742,7 +13742,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-masterpiece-foil.png": {
+    "cards/card-backs/riemann-masterpiece-foil.png": {
       "sha256": "59faed404ab064c581a841b0d25b1bd3ac2ec8b39b88abf897b9373b73aaed6b",
       "size_bytes": 5955,
       "width": 320,
@@ -13751,7 +13751,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-masterpiece.webp": {
+    "cards/card-backs/riemann-masterpiece.webp": {
       "sha256": "afc48d26ce270bfb3e596ef8de24382106c20945ef00762bab4223cf257cbeb9",
       "size_bytes": 45744,
       "width": 640,
@@ -13760,7 +13760,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-mythic-foil.png": {
+    "cards/card-backs/riemann-mythic-foil.png": {
       "sha256": "c8a972aef6705d8344b42cb54e950f6eb5f6da4d3b58d7ac272c1914cc9e65d8",
       "size_bytes": 5972,
       "width": 320,
@@ -13769,7 +13769,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-mythic.webp": {
+    "cards/card-backs/riemann-mythic.webp": {
       "sha256": "2978833752b3b8a696c3be0ee8519d1ad47431ff82c20a08502c9bf5a887006f",
       "size_bytes": 38578,
       "width": 640,
@@ -13778,7 +13778,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-rare-foil.png": {
+    "cards/card-backs/riemann-rare-foil.png": {
       "sha256": "b606d5c6170054bac472203856bab04569cf7b7ed6b04ab97ea06983df5fa2de",
       "size_bytes": 5865,
       "width": 320,
@@ -13787,7 +13787,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/riemann-rare.webp": {
+    "cards/card-backs/riemann-rare.webp": {
       "sha256": "631c48ca6eadcfc1f00e7a8bc79dde83dff579b9abf2d2f2941ca4eb03a501ce",
       "size_bytes": 39600,
       "width": 640,
@@ -13796,7 +13796,7 @@
       "author": "Set0ri",
       "license": "CC-BY-4.0"
     },
-    "textures/card-backs/stamp.png": {
+    "cards/card-backs/stamp.png": {
       "sha256": "b23b42b1adac08cff254796d1ede02a0c2708b2f98ff49293cf1901f5b001fad",
       "size_bytes": 3686,
       "width": 144,

@@ -13,7 +13,7 @@ console.log('  GHOSTSHELL 2.0 — M4 EMPIRICAL ADVERSARIAL STRESS SUITE');
 console.log('================================================================');
 
 // Import sanitizeSpeechText and auditZeroBorders from workbench_m4.js
-const workbenchM4Path = path.join(REPO_ROOT, 'v2/apps/shell_ui_rig/public/workbench_m4.js');
+const workbenchM4Path = path.join(REPO_ROOT, 'apps/desktop/shell_ui_rig/public/workbench_m4.js');
 const {
   AUDITED_M4_COMPONENTS,
   CANONICAL_THEMES,
@@ -22,7 +22,7 @@ const {
 } = await import(`file://${workbenchM4Path}`);
 
 // Import sanitizeSpeechBubbleText from speech_sanitizer.js
-const speechSanitizerPath = path.join(REPO_ROOT, 'v2/apps/desktop/renderer/js/overlay/speech_sanitizer.js');
+const speechSanitizerPath = path.join(REPO_ROOT, 'apps/desktop/alternate/renderer/js/overlay/speech_sanitizer.js');
 const { sanitizeSpeechBubbleText } = await import(`file://${speechSanitizerPath}`);
 
 // =============================================================================
@@ -31,16 +31,16 @@ const { sanitizeSpeechBubbleText } = await import(`file://${speechSanitizerPath}
 console.log('\n[SUITE 1] Static Codebase Border Leakage & Pseudo-Border Stress Scan');
 
 const cssPaths = [
-  'v2/apps/desktop/renderer/styles.css',
-  'v2/apps/desktop/renderer/css/components.css',
-  'v2/apps/desktop/renderer/css/hub.css',
-  'v2/apps/desktop/renderer/css/layout.css',
-  'v2/apps/desktop/renderer/css/overlay.css',
-  'v2/apps/desktop/renderer/css/tokens.css',
-  'v2/apps/desktop/renderer/css/views.css',
-  'v2/apps/shell_ui_rig/public/css/rig_workbench.css',
-  'v2/apps/shell_ui_rig/public/css/shell_chrome.css',
-  'v2/apps/shell_ui_rig/public/css/tokens_and_motion.css',
+  'apps/desktop/alternate/renderer/styles.css',
+  'apps/desktop/alternate/renderer/css/components.css',
+  'apps/desktop/alternate/renderer/css/hub.css',
+  'apps/desktop/alternate/renderer/css/layout.css',
+  'apps/desktop/alternate/renderer/css/overlay.css',
+  'apps/desktop/alternate/renderer/css/tokens.css',
+  'apps/desktop/alternate/renderer/css/views.css',
+  'apps/desktop/shell_ui_rig/public/css/rig_workbench.css',
+  'apps/desktop/shell_ui_rig/public/css/shell_chrome.css',
+  'apps/desktop/shell_ui_rig/public/css/tokens_and_motion.css',
 ];
 
 const borderPropertyRegex = /\b(border(?:-(?:top|bottom|left|right|width|style|color|image|block|inline|block-start|block-end|inline-start|inline-end))?)\s*:\s*([^;\}]+)/gi;
@@ -104,7 +104,7 @@ function findKotlinFiles(dir) {
     }
   }
 }
-findKotlinFiles(path.join(REPO_ROOT, 'v2/apps/android'));
+findKotlinFiles(path.join(REPO_ROOT, 'apps/android/runtime'));
 
 const composeBorderRegex = /(\.border\b|BorderStroke\b|\bborder\s*=)/i;
 let kotlinViolations = [];
@@ -125,7 +125,7 @@ for (const kf of kotlinFiles) {
   });
 }
 
-console.log(`  -> Inspected ${kotlinFiles.length} Kotlin files in v2/apps/android.`);
+console.log(`  -> Inspected ${kotlinFiles.length} Kotlin files in apps/android/runtime.`);
 if (kotlinViolations.length > 0) {
   console.error(`  FAIL: Found ${kotlinViolations.length} Kotlin border violations:`);
   kotlinViolations.forEach((v) => console.error(`    ${v.file}:${v.line} -> ${v.code}`));
@@ -494,8 +494,8 @@ try {
 // =============================================================================
 console.log('\n[SUITE 4] Verification of All 8 Canonical Themes Across Tokens Files');
 
-const tokensAndMotionCss = fs.readFileSync(path.join(REPO_ROOT, 'v2/apps/shell_ui_rig/public/css/tokens_and_motion.css'), 'utf8');
-const tokensCss = fs.readFileSync(path.join(REPO_ROOT, 'v2/apps/desktop/renderer/css/tokens.css'), 'utf8');
+const tokensAndMotionCss = fs.readFileSync(path.join(REPO_ROOT, 'apps/desktop/shell_ui_rig/public/css/tokens_and_motion.css'), 'utf8');
+const tokensCss = fs.readFileSync(path.join(REPO_ROOT, 'apps/desktop/alternate/renderer/css/tokens.css'), 'utf8');
 
 const EXPECTED_THEMES = [
   'obsidian',

@@ -27,10 +27,15 @@
 /* Let the theme paint the stage surface. The island adds a local glow. */
 #stageHeroBox.stage-hero-box:not(.swarm-mode-active) {
   --habitat-accent: #2dd4bf;
-  --habitat-floor: 69%;
-  --scene-height: clamp(158px, 43vh - 60px, min(352px, 50cqw));
-  --caption-space: 60px;
-  --scene-inset: clamp(16px, 2.4cqw, 32px);
+  --habitat-floor: .69;
+  --hero-height: clamp(205px, 44vh, 436px);
+  --shell-center: 47%;
+  --corner-width: calc(50% - var(--scene-height) * .55 - var(--scene-inset));
+  --scene-height: min(var(--hero-height) * .81, 39cqw);
+  --scene-inset: clamp(16px, min(2.1cqw, 3vh), 30px);
+  --sprite-size: min(var(--stage-sprite-size, 110px), var(--scene-height) * .42);
+  --sprite-scale: .66;
+  --half-shell: calc(var(--sprite-size) * var(--sprite-scale) / 2);
   overflow: visible;
   min-height: 0;
   padding: 0;
@@ -43,81 +48,225 @@
   opacity: 1;
   mix-blend-mode: normal;
   filter: none;
-  background: radial-gradient(ellipse at 50% 43%,
-    color-mix(in srgb, var(--habitat-accent) 20%, transparent), transparent 62%);
+  background: radial-gradient(ellipse at center,
+    color-mix(in srgb, var(--habitat-accent) 24%, transparent), transparent 62%);
 }
 
 #stageSingleView {
   --stage-accent: color-mix(in srgb, var(--accent) 75%, var(--text-primary));
-  justify-content: flex-end;
-  min-height: calc(var(--scene-height) + var(--caption-space));
-  gap: 0;
+  min-height: var(--hero-height);
 }
 
-/* Keep the caption and corner controls independent of the island's centerline. */
-.stage-pedestal-footer {
-  width: 100%;
-  margin: 0;
-  padding: 0 var(--scene-inset) 18px;
-}
+/* Keep the controls and identity clear of the sky on either side. */
+.stage-pedestal-footer { margin: 0; }
 
-.stage-habitat {
+.stage-caption, .stage-message, .stage-tray {
   position: absolute;
-  top: var(--scene-inset);
-  left: var(--scene-inset);
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--text-secondary);
-  letter-spacing: .1em;
-  text-transform: uppercase;
 }
 
-#stageDexNumber {
-  color: var(--stage-accent);
-  font: 700 12px ui-monospace, monospace;
-  letter-spacing: .05em;
-}
-
-#stageShellName, #stageSingleView #stageDialogueBubble {
-  width: 100%;
-  max-width: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
+.stage-caption {
+  top: var(--scene-inset);
+  left: var(--scene-inset);
+  max-width: calc(44% - var(--scene-inset));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
 }
 
 #stageShellName {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  max-width: 100%;
   color: var(--text-primary);
-  font-size: clamp(22px, 2.6cqw, 32px);
+  font-size: clamp(22px, 2.7cqw, 35px);
   font-weight: 730;
-  letter-spacing: -.038em;
-  line-height: 1.24;
+  letter-spacing: -.04em;
+  line-height: 1.13;
   margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#stageShellName:hover { color: var(--stage-accent); }
+
+.stage-location {
+  display: flex;
+  align-items: baseline;
+  max-width: 100%;
+  gap: 8px;
+}
+#stageDexNumber {
+  color: var(--stage-accent);
+  font: 650 11px ui-monospace, monospace;
+  letter-spacing: .06em;
+}
+#stageIslandName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -.015em;
+  color: color-mix(in srgb, var(--text-secondary), var(--text-primary) 32%);
+}
+.stage-tray {
+  top: var(--scene-inset);
+  right: var(--scene-inset);
+  max-width: calc(50% - var(--scene-inset));
+  anchor-name: --stage-tray;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--menu-paper) 84%, transparent);
+  box-shadow: 0 3px 12px #0f172a10, 0 1px 3px #0f172a0b;
+  backdrop-filter: blur(16px);
+}
+.stage-action-picker {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-right: 5px;
+}
+.stage-action-picker::after {
+  content: '';
+  flex: none;
+  margin-left: 6px;
+  height: 16px;
+  width: 1px;
+  background: color-mix(in srgb, var(--text-secondary) 22%, transparent);
+}
+.stage-tray > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--text-primary);
+  background: transparent;
+  cursor: pointer;
+}
+.stage-tray > button:enabled:hover { color: var(--stage-accent); background: var(--bg-pill-hover); }
+.stage-tray [data-shell-hover] svg { overflow: visible; }
+.stage-tray > button:disabled { cursor: default; opacity: .35; }
+.stage-pedestal-footer:has(#stageVariants:popover-open) #stageChooseVariant,
+.stage-pedestal-footer:has(#stageIslands[open]) #stageChooseIsland {
+  background: var(--menu-selected);
+  color: var(--stage-accent);
+}
+#stageVariants {
+  position: fixed;
+  position-anchor: --stage-tray;
+  inset: anchor(bottom) anchor(right) auto auto;
+  margin: 8px 0 0;
+  width: 222px;
+  padding: 7px;
+  border: none;
+  border-radius: 18px;
+  background: var(--menu-paper);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-paper-floating);
+  text-align: left;
+}
+#stageVariants strong {
+  display: block;
+  padding: 5px 10px 7px;
+  font-size: 14px;
+  letter-spacing: -.02em;
+}
+.stage-variant-options {
+  max-height: min(344px, 56vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#stageVariants button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  border-radius: 12px;
+  padding: 5px 10px 5px 7px;
+  color: inherit;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+#stageVariants img {
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  object-position: left;
+  border-radius: 9px;
+  background: var(--bg-pill);
+}
+#stageVariants svg { margin-left: auto; flex: none; }
+#stageVariants button:hover { background: var(--bg-pill-hover); }
+#stageVariants [aria-checked=true] { color: var(--stage-accent); background: var(--menu-selected); }
+
+.stage-message {
+  bottom: var(--scene-inset);
+  left: var(--scene-inset);
+  gap: 7px;
+  width: var(--corner-width);
+  min-height: 36px;
+  text-align: left;
+}
+.stage-message::before {
+  content: '“';
+  align-self: flex-start;
+  height: 18px;
+  color: var(--stage-accent);
+  opacity: .7;
+  font: bold 32px/1 Georgia, serif;
 }
 
 #stageSingleView #stageDialogueBubble {
+  max-width: 100%;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+  text-wrap: balance;
   font-size: 14px;
-  line-height: 1.6;
-  color: var(--text-secondary);
+  font-weight: 550;
+  letter-spacing: -.01em;
+  line-height: 1.41;
+  color: color-mix(in srgb, var(--text-secondary), var(--text-primary) 44%);
 }
 
-.stage-actions {
-  position: absolute;
-  top: calc(var(--scene-inset) - 10px);
-  right: var(--scene-inset);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 29%;
+@media (prefers-reduced-motion: no-preference) {
+  #stageDialogueBubble > span {
+    animation: stage-type var(--dwell) step-end calc(var(--quote-cue, 0ms) + var(--start)) backwards;
+  }
+  #stageSingleView[data-arrival] #stageDialogueBubble > span { animation-play-state: paused; }
+  #stageSingleView[data-arrival="world"] .stage-caption { opacity: .5; }
+  #stageSingleView[data-arrival] :is(.stage-message, #stageMascot),
+  #stageSingleView[data-arrival="world"] .stage-diorama:not(.stage-departure) .stage-scenery { opacity: 0; }
+  @keyframes stage-type {
+    0% { opacity: 0; }
+    1% { opacity: 1; box-shadow: 1.5px 0 var(--stage-accent); }
+    100% { opacity: 1; box-shadow: none; }
+  }
 }
 
-.stage-action-picker { min-width: 0; }
-
-#stageStatePill, #btnStageCharCard, #stageSingleView .chevron-circle-btn {
+#stageStatePill, #stageSingleView .chevron-circle-btn {
   width: auto;
   height: 36px;
   max-width: 100%;
@@ -140,7 +289,8 @@
 }
 
 #stageStatePill .state-pill-sparkle { color: var(--stage-accent); }
-#btnStageCharCard { flex-shrink: 0; padding-inline: 8px; background: transparent !important; }
+#stageStatePill { height: 34px; padding-inline: 11px; background: transparent !important; }
+#stageStatePill svg { flex: none; }
 #stageStatePill:hover, #btnStageCharCard:hover, #stageSingleView .chevron-circle-btn:hover,
 #stageStatePill[aria-expanded="true"] { background: var(--bg-pill-hover) !important; }
 
@@ -148,8 +298,9 @@
   --focus-ink: var(--accent);
   left: auto;
   right: 0;
+  top: calc(100% + 8px);
   transform: none;
-  width: min(264px, 50cqw - 120px);
+  width: min(264px, 50cqw - 76px);
   max-height: min(290px, 45vh);
   background: var(--menu-paper);
   overflow-wrap: anywhere;
@@ -159,14 +310,14 @@
 #stageCustomDropdown .dropdown-opt-item:not(:hover, :focus-visible, .active) { background: transparent; }
 #stageSingleView .stage-middle-row {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0;
   width: 100%;
-  height: var(--scene-height);
+  height: 100%;
   justify-content: space-between;
-  padding-inline: max(var(--scene-inset), 50% - var(--scene-height) * .95 - 48px);
+  padding-inline: max(7%, 50% - var(--scene-height) * .94 - 29px);
   gap: 0;
   overflow: hidden;
-  border-radius: 20px 20px 0 0;
+  border-radius: 20px;
 }
 
 #stageSingleView .chevron-circle-btn {
@@ -174,30 +325,131 @@
   padding: 0;
 }
 
-.stage-island {
+/* Art, light and feet travel together. Controls stay on the stationary row. */
+.stage-diorama {
   position: absolute;
   left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  height: 100%;
-  width: auto;
+  /* Leave room for hanging roots and the soft shadow below a print. */
+  top: var(--shell-center);
+  translate: -50% calc(var(--half-shell) - var(--habitat-floor) * 100%);
+  height: var(--scene-height);
+  aspect-ratio: 16 / 9;
   max-width: 100%;
-  object-fit: contain;
-  mask-image: radial-gradient(ellipse 50% 53% at 50% 50%, black 56%, transparent 95%);
   pointer-events: none;
 }
 
-[data-theme="PORCELAIN"] .stage-island,
-[data-theme="GOOGLE_LIGHT"] .stage-island {
+/* Taller canopies need more clearance at the top. Keep the caption,
+   navigation and shell size independent of the painting's aspect ratio. */
+.stage-diorama:has(.stage-scenery:not(.is-print)) {
+  top: 49%;
+  height: min(var(--hero-height) * .72, 31cqw,
+    (var(--hero-height) * .48 + var(--half-shell)) / var(--habitat-floor));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage-diorama.is-live { animation: stage-drift 3.7s ease-in-out -1.85s infinite alternate; }
+  @keyframes stage-drift {
+    from { transform: translateY(.85%); }
+    to { transform: translateY(-.85%); }
+  }
+}
+
+.stage-scenery, .stage-island, #stageIslandEffects {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stage-scenery {
+  overflow: hidden;
+  mask-image: radial-gradient(ellipse 50% 53% at 50% 50%, black 56%, transparent 95%);
+}
+
+:is([data-theme="PORCELAIN"], [data-theme="GOOGLE_LIGHT"]) .stage-scenery:not(.is-print) {
   mask-image: radial-gradient(ellipse 51% 46% at 50% 47%, black 66%, transparent);
+}
+:is([data-theme="PORCELAIN"], [data-theme="GOOGLE_LIGHT"]) .stage-scenery:not(.is-print) .stage-island {
   filter: url(#stageIslandMatte) drop-shadow(0 8px 8px #0f172a26);
+}
+
+/* The island and its light canvas share a 16:9 coordinate system. Fit the
+   portrait sky independently, from the hero's top inset to the same floor. */
+.stage-scenery.is-print {
+  --sky-height: min(var(--hero-height) * .43 + var(--half-shell), var(--scene-height) * .88);
+  --print-floor: calc(var(--print-ground) * 100%);
+  overflow: visible;
+  mask-image: none;
+}
+/* These cutouts include a canopy, building or mast up to the top of the
+   print. Fit the entire foreground and its effects together about the floor.
+   Portrait height = 60% of the 16:9 scene width × 3/2 = 1.6 scene heights. */
+.stage-scenery:is([data-island="ghostshell"], [data-island="ink"], [data-island="cozy_hoodie_chibi"],
+  [data-island="gilded_stateswoman"], [data-island="serpent_duelist"], [data-island="skate_cadet"],
+  [data-island="emerald_empress"], [data-island="hex_sheriff"], [data-island="cola_cyborg"],
+  [data-island="candy_reindeer"]) {
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: auto;
+  aspect-ratio: 16 / 9;
+  height: min(100%, var(--sky-height) / (1.6 * var(--print-ground)));
+}
+/* Leave a little air between long roots or icicles and the caption. */
+.stage-scenery:is([data-island="lunar"], [data-island="fire"], [data-island="ink"]) {
+  transform: scale(.91);
+}
+.stage-scenery.is-print::before, .stage-scenery.is-print::after, .is-print .stage-island {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% calc(-1 * var(--print-floor));
+  width: 60%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+.stage-scenery.is-print::before {
+  content: '';
+  width: auto;
+  height: calc(var(--sky-height) / var(--print-ground));
+  background: var(--print-sky) center / cover;
+  mask-image: linear-gradient(black 40%, transparent var(--print-floor)),
+    radial-gradient(ellipse 50% 30% at 50% 30%, black 56%, transparent);
+  mask-composite: intersect;
+}
+/* Keep the two small, off-center discs intact at the sky's feathered edge. */
+.stage-scenery:is([data-island="ink"], [data-island="ghostshell"])::before {
+  mask-image: radial-gradient(ellipse 50% 30% at 50% 30%, black 56%, transparent),
+    radial-gradient(ellipse var(--disc), black 64%, transparent);
+  mask-composite: add;
+}
+.stage-scenery[data-island="ink"] { --disc: 17% 11% at 82.5% 11.5%; }
+.stage-scenery[data-island="ghostshell"] { --disc: 11% 7.4% at 84.5% 7.5%; }
+/* Whale Crossing has a clean sky plate and a transparent whale. Keep its
+   silhouette above the actor, including the tail at the top of the print. */
+.stage-scenery[data-island="tide"]::before {
+  background-image: url(../assets/shelldex/still-worlds/depth/tide-sky.webp);
+  width: 65%;
+  mask-image: radial-gradient(ellipse 50% 30% at 50% 30%, black 30%, transparent);
+}
+.stage-scenery[data-island="tide"]::after {
+  content: '';
+  height: calc(var(--sky-height) * 1.47);
+  width: auto;
+  translate: -50% calc(-1 * var(--sky-height));
+  background: url(../assets/shelldex/still-worlds/depth/tide-whale.webp) center / contain no-repeat;
+  filter: drop-shadow(0 1px 4px #17528666) drop-shadow(0 0 9px #bfefff59);
+}
+.is-print .stage-island {
+  mask-image: linear-gradient(90deg, transparent, black 4% 96%, transparent),
+    linear-gradient(black calc(var(--print-floor) + 22%), transparent calc(var(--print-floor) + 30%));
+  mask-composite: intersect;
 }
 
 /* Place the feet at the island's ground line. Keep the image square for sprite strips. */
 #stageMascot {
+  pointer-events: auto;
   position: absolute;
   left: 50%;
-  top: var(--habitat-floor);
+  top: calc(var(--habitat-floor) * 100%);
   translate: -50% -100%;
   min-width: 0;
   min-height: 0;
@@ -233,10 +485,17 @@ img.is-performing { visibility: hidden; }
   height: 100%;
   z-index: 3;
 }
-#stageMascotImg, #stageMascot .shell-pose {
-  scale: .66;
-  max-width: calc(var(--scene-height) * .42) !important;
-  max-height: calc(var(--scene-height) * .42) !important;
+.stage-departure .mascot-avatar-img {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--habitat-floor) * 100%);
+  translate: -50% -100%;
+}
+
+#stageMascotImg, #stageMascot .shell-pose, .stage-departure .mascot-avatar-img {
+  scale: var(--sprite-scale);
+  max-width: var(--sprite-size) !important;
+  max-height: var(--sprite-size) !important;
   transform-origin: center bottom;
   pointer-events: none;
 }
@@ -421,18 +680,29 @@ img.is-performing { visibility: hidden; }
     gap: 8px;
   }
   #wardrobeSection .hud-pill-button { padding-inline: 10px; }
-  #stageSingleView .chevron-circle-btn { width: 32px; height: 32px; }
-  #stageSingleView .stage-habitat { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 10px; }
-  #stageSingleView .stage-actions { top: 12px; gap: 4px; max-width: 32%; }
-  #btnStageCharCard span { display: none; }
-  #stageStatePill, #btnStageCharCard { padding-inline: 10px; }
 }
 
-@media (max-height: 640px) {
-  #stageHeroBox.stage-hero-box:not(.swarm-mode-active) { --caption-space: 32px; }
-  #stageSingleView .stage-pedestal-footer { padding-bottom: 9px; gap: 0; }
+@container workspace (max-width: 900px) {
+  #stageSingleView .chevron-circle-btn { width: 32px; height: 32px; }
+  #stageStatePill { height: 32px; padding-inline: 9px; }
+  .stage-tray { padding: 3px; }
+  .stage-tray > button { width: 32px; height: 32px; }
+  #stageIslandName { font-size: 12px; }
   #stageShellName { font-size: 20px; }
-  #stageSingleView #stageDialogueBubble { font-size: 12px; line-height: 1.4; }
+  #stageSingleView #stageDialogueBubble { font-size: 12px; }
+  #stageDexNumber { font-size: 10px; }
+}
+@container workspace (max-width: 680px) {
+  #stageStatePill { gap: 4px; font-size: 11.5px; }
+  #stageStatePill .state-pill-sparkle { display: none; }
+}
+@media (max-height: 640px) {
+  #stageSingleView .stage-middle-row { padding-inline: 5%; }
+  #stageShellName { font-size: 20px; }
+  #stageHeroBox.stage-hero-box:not(.swarm-mode-active) {
+    --hero-height: clamp(172px, 100vh - 340px, 256px);
+    --scene-inset: 13px;
+  }
   #viewportStack.single-scroll > #tab-stage { gap: 8px; }
   #wardrobeSection .wardrobe-header { margin-bottom: 8px; }
   #wardrobeSection .wardrobe-controls.single-line-toolbar {
@@ -478,6 +748,30 @@ img.is-performing { visibility: hidden; }
 #bottomNavBar.left-rail .nav-pill-btn.active::before,
 #bottomNavBar.left-rail .nav-pill-btn.active .nav-active-dot { display: none; }
 #bottomNavBar.left-rail .nav-pill-btn:active { transform: scale(.97); }
+/* Hover details can extend into the button padding without moving the label. */
+#bottomNavBar .nav-item-svg, #railProfileInfo svg { overflow: visible; }
+#bottomNavBar [data-shell-icon="atelier"] {
+  --paint-rose: color-mix(in srgb, var(--accent-rose) 45%, #ff8296);
+  --paint-amber: color-mix(in srgb, var(--accent-amber, var(--accent-rose)) 20%, #ffce48);
+  --paint-emerald: color-mix(in srgb, var(--accent-emerald, var(--accent)) 20%, #39dfb1);
+  --paint-cyan: color-mix(in srgb, var(--accent-cyan, var(--accent)) 30%, #59ceff);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .rail-presence-shell:hover .rail-presence-dot::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+    border-radius: 50%;
+    pointer-events: none;
+    animation: rail-signal .6s ease-out both;
+  }
+}
+@keyframes rail-signal {
+  from { transform: scale(.6); opacity: 0; }
+  25% { opacity: .75; }
+  to { transform: scale(1.65); opacity: 0; }
+}
 
 #stageSingleView::before {
   content: '';
@@ -491,19 +785,6 @@ img.is-performing { visibility: hidden; }
     radial-gradient(circle at 74% 64%, var(--habitat-accent) 1px, transparent 2px),
     radial-gradient(circle at 70% 29%, #fff8 1px, transparent 2px),
     radial-gradient(circle at 94% 47%, #fffc 1px, transparent 1.5px);
-}
-
-#stageSingleView .stage-middle-row::after {
-  content: '';
-  width: 4px;
-  height: 4px;
-  background: var(--habitat-accent);
-  border-radius: 50%;
-  position: absolute;
-  left: 12%;
-  top: 67%;
-  box-shadow: 0 0 10px 2px var(--habitat-accent), 23px 28px 0 -1px #fff9, 67cqw -12px 0 -1px #fffa;
-  pointer-events: none;
 }
 
 /* Keep conversation history readable and give the composer its own surface. */
@@ -605,18 +886,15 @@ img.is-performing { visibility: hidden; }
     &::after { opacity: .22; }
   }
 
-  #btnDeployTop.deployed,
   #btnOpenShelldex { --tone: var(--accent-emerald); }
-  #btnDeployTop.deployed:hover { --tone: var(--accent-rose); }
   #btnOpenBuildStudio { --tone: var(--accent-amber); }
-  :is(#btnOpenShelldex, #btnOpenBuildStudio, #btnDeployTop.deployed) {
+  :is(#btnOpenShelldex, #btnOpenBuildStudio) {
     color: var(--tone);
     background: color-mix(in srgb, var(--tone) 11%, var(--bg-card));
   }
-  :is(#btnOpenShelldex, #btnOpenBuildStudio, #btnDeployTop.deployed):hover {
+  :is(#btnOpenShelldex, #btnOpenBuildStudio):hover {
     background: color-mix(in srgb, var(--tone) 19%, var(--bg-card));
   }
-  #btnDeployTop.deployed .tray-deploy-dot { background: currentColor; box-shadow: none; }
   #btnStageCharCard svg,
   #chatPromptChipsRow [data-shell-icon="sparkles"] { color: var(--accent-rose); }
   #stageStatePill .state-pill-sparkle,

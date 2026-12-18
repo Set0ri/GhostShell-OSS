@@ -50,7 +50,7 @@ async function runM3JsSpeechAdversarialTests() {
   console.log('=== Starting Adversarial M3 JavaScript Speech Sanitizer Stress Suite ===\n');
 
   const { sanitizeSpeechBubbleText } = await import(
-    pathToFileURL(path.join(__dirname, '..', 'apps', 'desktop', 'renderer', 'js', 'overlay_runtime.js')).href
+    pathToFileURL(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'overlay_runtime.js')).href
   );
 
   assert.strictEqual(typeof sanitizeSpeechBubbleText, 'function', 'sanitizeSpeechBubbleText must be exported');

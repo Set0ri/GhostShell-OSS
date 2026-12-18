@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 
 GHOST_V2_ROOT = Path(__file__).resolve().parent.parent
-RIG_TEST_MJS = GHOST_V2_ROOT / "apps" / "shell_ui_rig" / "test_rig.mjs"
+RIG_TEST_MJS = GHOST_V2_ROOT.parent / "apps" / "desktop" / "shell_ui_rig" / "test_rig.mjs"
 
 
 class TestShellUiRig(unittest.TestCase):

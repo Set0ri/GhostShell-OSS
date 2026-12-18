@@ -150,12 +150,12 @@ class TestHygieneAndPathLeakage(unittest.TestCase):
     def test_franchise_slugs_purged_from_ffi_and_workbench(self):
         """Adversarially tests whether third-party franchise slugs leak into FFI and workbench."""
         # 1. ghostnshell-ffi engine.rs
-        engine_rs = REPO_ROOT / "v2" / "crates" / "ghostnshell-ffi" / "src" / "engine.rs"
+        engine_rs = REPO_ROOT / "engine" / "crates" / "ghostnshell-ffi" / "src" / "engine.rs"
         self.assertTrue(engine_rs.is_file())
         engine_src = engine_rs.read_text(encoding="utf-8")
 
         # 2. workbench_m5.js
-        m5_js = REPO_ROOT / "v2" / "apps" / "shell_ui_rig" / "public" / "workbench_m5.js"
+        m5_js = REPO_ROOT / "apps" / "desktop" / "shell_ui_rig" / "public" / "workbench_m5.js"
         self.assertTrue(m5_js.is_file())
         m5_src = m5_js.read_text(encoding="utf-8")
 
@@ -473,7 +473,7 @@ class TestWorkbenchM5Parity(unittest.TestCase):
 
     def test_workbench_m5_zero_borders(self):
         """Verifies workbench_m5.js strictly enforces Zero Borders."""
-        m5_js = REPO_ROOT / "v2" / "apps" / "shell_ui_rig" / "public" / "workbench_m5.js"
+        m5_js = REPO_ROOT / "apps" / "desktop" / "shell_ui_rig" / "public" / "workbench_m5.js"
         self.assertTrue(m5_js.is_file(), "workbench_m5.js must exist")
 
         content = m5_js.read_text(encoding="utf-8")
@@ -489,7 +489,7 @@ class TestWorkbenchM5Parity(unittest.TestCase):
 
     def test_workbench_m5_slug_alignment_with_migrated_packs(self):
         """Verifies that all active Tier B slugs in workbench_m5.js match the distributed catalog and miniature previews."""
-        m5_js = REPO_ROOT / "v2" / "apps" / "shell_ui_rig" / "public" / "workbench_m5.js"
+        m5_js = REPO_ROOT / "apps" / "desktop" / "shell_ui_rig" / "public" / "workbench_m5.js"
         self.assertTrue(m5_js.is_file(), "workbench_m5.js must exist")
         content = m5_js.read_text(encoding="utf-8")
 

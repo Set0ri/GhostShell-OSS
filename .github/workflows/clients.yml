@@ -3,12 +3,21 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - "scripts/build-runtime.cjs"
-      - "v2/crates/**"
-      - "v2/Cargo.toml"
-      - "v2/Cargo.lock"
-      - "shared/behavior/**"
+      - 'engine/**'
+      - 'shared/behavior/**'
+      - 'scripts/build-runtime.cjs'
+      - 'apps/desktop/**'
+      - 'assets/cards/**'
+      - 'assets/PROVENANCE.json'
+      - 'tools/dev/**'
+      - 'tools/release/**'
       - 'desktop_electron/**'
+      - 'packages/**'
+      - 'tests/**'
+      - 'tools/catalog/**'
+      - 'shared/android/prints/**'
+      - 'scripts/oss/android-prints.cjs'
+      - 'scripts/shelldex-stats.cjs'
       - 'scripts/package-desktop.py'
       - 'scripts/pull-shelldex.cjs'
       - 'shared/shelldex/**'
@@ -24,20 +33,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: npm ci --prefix desktop_electron --no-audit
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: npm --prefix apps/desktop run setup
+      - run: node --test tests/repository-layout.test.cjs
       - run: node desktop_electron/tests/test_agent.js
       - run: node --test desktop_electron/tests/test_shelldex_registry.js
       - run: node scripts/setup-agent.cjs
       - run: python scripts/package-desktop.py dist
+      - run: node tests/portable-desktop.cjs dist
       - uses: actions/upload-artifact@v4
         with:
           name: GhostShell-${{ matrix.os }}

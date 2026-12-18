@@ -22,6 +22,15 @@
   background: var(--bg-card-stage-pad);
 }
 #chatContainer .chat-header-sprite { width: 34px; height: 34px; }
+#chatContainer .chat-persona-pill {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+}
 #chatContainer :is(.chat-title-line, .chat-persona-pill, .chat-title-group) { flex-wrap: nowrap; min-width: 0; }
 #chatContainer .chat-title { font-size: 15px; letter-spacing: -.02em; }
 #chatContainer .chat-bond-pill { color: var(--accent); background: var(--tint); padding: 4px 9px; font-size: 11px; }

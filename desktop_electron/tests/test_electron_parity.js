@@ -11,7 +11,7 @@
 const assert = require('assert');
 const path = require('path');
 const fs = require('fs');
-const dialogue = require('../../v2/crates/ghostnshell-ai/src/dialogue.json');
+const dialogue = require('../../engine/crates/ghostnshell-ai/src/dialogue.json');
 
 // 1. Data and Constants
 const { PASTEL_CARD_THEMES, COMPANIONS, EXTENDED_COMPANIONS, ALL_COMPANIONS, findCompanion, THEMES, hasShimeFrames, usesLocomotionGif, SHIME_FRAME_ASSET_DIRS } = require('../renderer/js/data.js');
@@ -927,11 +927,7 @@ runTest('Verify DashboardContextMenu actions and dynamic deploy/recall state', (
     toggleShellDeployment: (id) => { toggledShellId = id; },
     selectShell: (id) => { selectedShellId = id; },
     switchTab: (tab) => { activeTab = tab; },
-    wardrobe: {
-      dossierModal: {
-        show: (shell) => { dossierShownShell = shell; }
-      }
-    }
+    openShellCard: (shell) => { dossierShownShell = shell; }
   };
 
   const menu = new DashboardContextMenu(mockApp);
@@ -956,7 +952,7 @@ runTest('Verify DashboardContextMenu actions and dynamic deploy/recall state', (
   assert.strictEqual(toggledShellId, 'luffy_shimeji');
 
   menu.dispatchAction('dossier', zoro);
-  assert.strictEqual(selectedShellId, 'zoro_shimeji');
+  assert.strictEqual(selectedShellId, null, 'Inspecting a card preserves the active shell');
   assert.strictEqual(dossierShownShell, zoro);
 
   menu.dispatchAction('stage', luffy);
@@ -1057,7 +1053,7 @@ runTest('Verify DashboardContextMenu DOM generation, dynamic action labels, and 
   assert.strictEqual(dashMenu.isOpen, true);
   assert.strictEqual(mockDashContainer.style.display, 'flex');
   assert.ok(mockDashContainer.innerHTML.includes('Recall from Desktop'), 'Deployed shell shows Recall');
-  assert.ok(mockDashContainer.innerHTML.includes('View Character Dossier'), 'Shows View Dossier');
+  assert.ok(mockDashContainer.innerHTML.includes('View shell card'), 'Shows View shell card');
   assert.ok(mockDashContainer.innerHTML.includes('Set as Active Stage Mascot'), 'Shows Stage Mascot');
   assert.ok(mockDashContainer.innerHTML.includes('Open Conversational Terminal'), 'Shows Terminal');
 
@@ -1117,7 +1113,7 @@ runTest('Verify DashboardContextMenu DOM container is placed outside window-fram
 });
 
 runTest('Verify Electron main process system tray configuration and menu items', () => {
-  const mainFile = path.join(__dirname, '..', 'main.js');
+  const mainFile = path.join(__dirname, '../../apps/desktop/main.js');
   const mainCode = fs.readFileSync(mainFile, 'utf8');
   assert.ok(mainCode.includes('function createTray()'), 'main.js must define createTray()');
   assert.ok(mainCode.includes('Show Dashboard'), 'Tray menu must include Show Dashboard');
@@ -5746,7 +5742,7 @@ runTest('Verify style.css responsive layout, auto-fill wardrobe grid, and zero-b
 });
 
 runTest('Verify main.js and preload.js define window resizing configuration and IPC channels', () => {
-  const mainJs = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   const preloadJs = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
 
   // Main process BrowserWindow options
@@ -7997,7 +7993,7 @@ runTest('Verify preload.js forwards model parameter, ChatComponent escapes HTML 
   assert.ok(!settingsSrc.includes('border-top:'), 'settings.js must not contain inline border-top styles');
 
   // 4. main.js in-memory settings cache
-  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf-8');
+  const mainSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf-8');
   assert.ok(mainSrc.includes('let cachedSettings = null;'), 'main.js must maintain in-memory cachedSettings');
 });
 
@@ -10457,7 +10453,7 @@ runTest('Verify draco_24fps_shimeji plays 24fps GIFs across all base/stage state
     else delete global.document;
   }
 
-  const mainSrc = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   assert.ok(
     dialogue.chat.draco_24fps_shimeji && dialogue.personas.some(p => p.contains.includes('draco_24fps')),
     'Rust dialogue catalog must include draco_24fps_shimeji chat fallback & true-ai-query persona handling'
@@ -10804,7 +10800,7 @@ runTest('Verify CSS 24fps strip stepping, Overlay/Stage runtime routing, TrueAI 
   assert.strictEqual(ai._generateLocalDecision('antigravity_ta_24fps_shimeji', { currentActivity: 'gaming' }).companion_action, 'zero_g_singularity');
   assert.strictEqual(ai._generateLocalDecision('antigravity_ta_24fps_shimeji', { currentActivity: 'idle' }).companion_action, 'cyber_collar_whisper');
 
-  const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const mainJsSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   assert.ok(dialogue.aliases.antigravity_ta_24fps === 'antigravity_ta_24fps_shimeji', 'main.js send-chat-message must map short alias antigravity_ta_24fps to antigravity_ta_24fps_shimeji');
 
   // Verify Android Kotlin 1:1 parity
@@ -11636,7 +11632,7 @@ runTest('System 70: Chibi Rei Ayanami 24fps Evangelion strips, runtime actions, 
   assert.strictEqual(ai._generateLocalDecision('rei', { currentActivity: 'reading' }).companion_action, 'gendos_glasses_memory');
   assert.strictEqual(ai._generateLocalDecision('rei', { currentActivity: 'idle' }).companion_action, 'rei_warm_smile');
 
-  const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const mainJsSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   for (const act of evangelionSoloActions) {
     assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Evangelion action '${act}'`);
   }
@@ -11911,7 +11907,7 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
   const witchIdle = ai._generateLocalDecision('android_witch', { currentActivity: 'idle' });
   assert.ok(witchSoloActions.includes(witchIdle.companion_action), `Expected witch solo action on idle, got ${witchIdle.companion_action}`);
 
-  const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const mainJsSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   for (const act of witchSoloActions) {
     assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Witch action '${act}'`);
   }
@@ -13013,7 +13009,7 @@ runTest('Verify DC Raven 24fps (raven_24fps_shimeji) 31-action parity, aliases, 
   const ravenIdle = ai._generateLocalDecision('dc_raven', { currentActivity: 'idle' });
   assert.ok(ravenSoloActions.includes(ravenIdle.companion_action), `Expected Raven solo action on idle, got ${ravenIdle.companion_action}`);
 
-  const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const mainJsSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   for (const act of ravenSoloActions) {
     assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Raven action '${act}'`);
   }
@@ -13224,7 +13220,7 @@ runTest('Verify Yor Forger 24fps (yor_forger_24fps_shimeji) 31-action parity, al
   const yorIdle = ai._generateLocalDecision('thorn_princess', { currentActivity: 'idle' });
   assert.ok(yorSoloActions.includes(yorIdle.companion_action), `Expected Yor solo action on idle, got ${yorIdle.companion_action}`);
 
-  const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const mainJsSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   for (const act of yorSoloActions) {
     assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Yor action '${act}'`);
   }
@@ -13448,7 +13444,7 @@ runTest('Verify Lucy (Cyberpunk 2077 / Edgerunners Netrunner 24fps) 31-action pa
   const lucyIdle = ai._generateLocalDecision('edgerunner_lucy', { currentActivity: 'idle' });
   assert.ok(lucySoloActions.includes(lucyIdle.companion_action), `Expected Lucy solo action on idle, got ${lucyIdle.companion_action}`);
 
-  const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const mainJsSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   for (const act of lucySoloActions) {
     assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Lucy action '${act}'`);
   }
@@ -13612,7 +13608,7 @@ runTest('Verify Code Geass 24fps Trio (Kallen Kozuki, C.C., Zero / Lelouch) 29-a
   }
 
   const ai = new TrueAiEngine(null);
-  const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const mainJsSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   const androidJavaRoot = path.join(__dirname, 'fixtures', 'android-v1');
   const shellsKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const shellRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
@@ -14097,7 +14093,7 @@ runTest('Verify Yoruichi Shihoin 24fps (yoruichi_24fps_shimeji) 31-action parity
   const codingDec = ai._generateLocalDecision(shellId, { currentActivity: 'coding' });
   assert.ok(soloActions.includes(codingDec.companion_action));
 
-  const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const mainJsSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   const androidJavaRoot = path.join(__dirname, 'fixtures', 'android-v1');
   const shellsKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShells.kt'), 'utf8');
   const shellRegKt = fs.readFileSync(path.join(androidJavaRoot, 'ui', 'components', 'CompanionShellRegistry.kt'), 'utf8');
@@ -14346,11 +14342,11 @@ runTest('System 78: Default-closed 60px Left Rail, Combined Top-Right Capsule, P
     indexHtml.includes('class="bottom-nav-bar left-rail collapsed" id="bottomNavBar"'),
     'index.html must default #bottomNavBar to closed/collapsed (.collapsed)'
   );
-  assert.strictEqual(RAIL_NAV_ITEMS.length, 7);
+  assert.strictEqual(RAIL_NAV_ITEMS.length, 6);
   assert.deepStrictEqual(
     RAIL_NAV_ITEMS.map(i => i.label),
-    ['Deploy', 'Shelldex', 'Shell Atelier', 'Chat', 'Profile', 'Settings', 'Labs'],
-    'The collection and creation workspaces sit together'
+    ['Deploy', 'Shelldex', 'Chat', 'Labs', 'Atelier', 'Settings'],
+    'The main navigation keeps Profile in the presence control'
   );
 
   const mockNavClasses = new Set();
@@ -14467,7 +14463,7 @@ runTest('System 78: Default-closed 60px Left Rail, Combined Top-Right Capsule, P
   const closeIdx = mockHeaderEl.innerHTML.indexOf('id="btnClose"');
   assert.ok(deployIdx > -1 && deployIdx < trayIdx && trayIdx < minIdx && minIdx < closeIdx, 'Unified Top-Right Tray must order [ ● Deployed  ◐  −  ✕ ] inside #topRightCapsule');
   assert.strictEqual(mockHeaderEl.innerHTML.includes('id="btnMaximize"'), false, 'Unified Top-Right Tray must strictly omit Maximize');
-  assert.ok(mockHeaderEl.innerHTML.includes('>Deployed<'), 'Single deployed mode must label #btnDeployTop as Deployed');
+  assert.ok(mockHeaderEl.innerHTML.includes('>Recall<'), 'Single deployed mode must label #btnDeployTop as Recall');
 
   const headerSwarm = new UnifiedHeaderComponent({
     currentTab: 'tab-stage',
@@ -14726,7 +14722,7 @@ runTest('System 80: GhostShell 2.0 Shell Card top-left name + top-right Deployed
 console.log('\n--- System 81: Canonical Shell UI Rig v2 Default Contract Suite ---');
 
 runTest('System 81.1: Canonical 0.50 (60px, 100%) default scale, migration flag, 3 presets (75%/100%/145%), and hover_modal_enabled persistence', () => {
-  const mainJs = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   const settingsFile = defaultSettingsFixturePath;
   assert.ok(fs.existsSync(settingsFile), `desktop_settings.json must exist at ${settingsFile}`);
   const desktopSettings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
@@ -15557,8 +15553,8 @@ runTest('System 91: Settings UI renders Hide Chat Bubble option + switch and Ove
   const speechModelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'SpeechSettingsModels.kt'), 'utf8');
   const settingsPageKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'FullScreenGhostShellSettingsPage.kt'), 'utf8');
   const speechMgrKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'TinyAvatarSpeechManager.kt'), 'utf8');
-  const cascadeRs = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'crates', 'ghostnshell-persistence', 'src', 'settings_cascade.rs'), 'utf8');
-  const cascadeJs = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'js', 'views', 'settings_cascade.js'), 'utf8');
+  const cascadeRs = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'crates', 'ghostnshell-persistence', 'src', 'settings_cascade.rs'), 'utf8');
+  const cascadeJs = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'views', 'settings_cascade.js'), 'utf8');
 
   assert.ok(speechModelsKt.includes('HIDDEN(') && speechModelsKt.includes('title = "Hide Chat Bubble"'), 'Android SpeechSettingsModels.kt must define DialogueBubbleStyle.HIDDEN');
   assert.ok(settingsPageKt.includes('DialogueBubbleStyle.HIDDEN.key') && settingsPageKt.includes('title = "Hide Chat Bubble"'), 'Android FullScreenGhostShellSettingsPage.kt must expose Hide Bubble chip and Hide Chat Bubble switch');
@@ -15572,12 +15568,12 @@ console.log('\n--- System 92: Pure Solid Theme-Adaptive Swarm Stage, 6-Tier Mate
 
 runTest('System 92.1: Swarm Stage uses pure solid theme-adaptive well + recessed inner shadow across all themes & 5 targets', () => {
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
-  const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'tokens.css'), 'utf8');
-  const views2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'views.css'), 'utf8');
+  const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'tokens.css'), 'utf8');
+  const views2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'views.css'), 'utf8');
   const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
-  const liquidThemeKt = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'LiquidGlassTheme.kt'), 'utf8');
-  const stageObsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'StageObserverScreen.kt'), 'utf8');
+  const liquidThemeKt = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'android', 'runtime', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'LiquidGlassTheme.kt'), 'utf8');
+  const stageObsKt = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'android', 'runtime', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'ui', 'StageObserverScreen.kt'), 'utf8');
 
   // 1. 1.0 Desktop: per-theme solid --bg-stage-well & --shadow-stage-inset across all 5 themes
   for (const hex of ['#E2E8F4', '#080B14', '#060812', '#11111B', '#070C18']) {
@@ -15661,10 +15657,10 @@ console.log('\n--- System 93: Flush Frame-Integrated Left Side Panel & Non-Overl
 runTest('System 93: Left side panel is flush part of window frame and Deploy/Theme/Min/Close sit inside modal header (never floating over content) across 1.0, 2.0 & Android', () => {
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
-  const index2Html = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'index.html'), 'utf8');
-  const layout2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'layout.css'), 'utf8');
-  const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'tokens.css'), 'utf8');
-  const app2Js = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'js', 'app.js'), 'utf8');
+  const index2Html = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'index.html'), 'utf8');
+  const layout2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'layout.css'), 'utf8');
+  const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'tokens.css'), 'utf8');
+  const app2Js = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'app.js'), 'utf8');
   const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
 
@@ -15726,8 +15722,8 @@ console.log('\n--- System 94: Stationary Frosted-Glass Top Header (Desktop 1.0) 
 runTest('System 94: Desktop 1.0 #headerBar is stationary with darker translucent blur over #viewportStack (2.0 / Android unchanged)', () => {
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
-  const layout2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'layout.css'), 'utf8');
-  const app2Js = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'js', 'app.js'), 'utf8');
+  const layout2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'layout.css'), 'utf8');
+  const app2Js = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'js', 'app.js'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
 
   // 1. GhostShell 1.0 Desktop: #headerBar sits inside #workspaceFrameMain right before #viewportStack, pinned at top with frosted blur & .is-scrolled elevation
@@ -15840,7 +15836,7 @@ console.log('\n--- System 95: Dual Bespoke Materiality (#1 + #4), Darker Left Na
 runTest('System 95: Production #1+#4 textures, darker Left Nav luminance across all 5+8+3 themes, Option C Light Alcove & Option B Dark Pearl Bubble', () => {
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'css', 'style.css'), 'utf8');
-  const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'v2', 'apps', 'desktop', 'renderer', 'css', 'tokens.css'), 'utf8');
+  const tokens2Css = fs.readFileSync(path.join(__dirname, '..', '..', 'apps', 'desktop', 'alternate', 'renderer', 'css', 'tokens.css'), 'utf8');
   const panelsKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'GhostShellProfileAndCardPanels.kt'), 'utf8');
   const dashKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'ui', 'screens', 'DashboardScreen.kt'), 'utf8');
   const { resolveShellSignatureAura } = require('../renderer/js/components/wardrobe.js');
@@ -15917,15 +15913,15 @@ console.log('\n--- System 96: OSS Brand Parity, Wall Facing, Taskbar Auto-Hide, 
 runTest('Verify GhostShell app icon, zero notification bubble glow, and Solo Mode pedestal departure across 1.0 & v2', () => {
   const ossRoot = path.join(__dirname, '..', '..');
   assert.ok(fs.existsSync(path.join(ossRoot, 'desktop_electron', 'assets', 'ghostshell.ico')), '1.0 desktop icon missing');
-  assert.ok(fs.existsSync(path.join(ossRoot, 'v2', 'apps', 'desktop', 'assets', 'ghostshell.ico')), 'v2 desktop icon missing');
+  assert.ok(fs.existsSync(path.join(ossRoot, 'apps', 'desktop', 'alternate', 'assets', 'ghostshell.ico')), 'v2 desktop icon missing');
 
   const overlayCss1 = fs.readFileSync(path.join(ossRoot, 'desktop_electron', 'renderer', 'css', 'overlay.css'), 'utf8');
-  const overlayCss2 = fs.readFileSync(path.join(ossRoot, 'v2', 'apps', 'desktop', 'renderer', 'css', 'overlay.css'), 'utf8');
+  const overlayCss2 = fs.readFileSync(path.join(ossRoot, 'apps', 'desktop', 'alternate', 'renderer', 'css', 'overlay.css'), 'utf8');
   assert.ok(overlayCss1.includes('.shimeji-head-badge') && overlayCss1.includes('box-shadow: none !important') && overlayCss1.includes('filter: none !important'), '1.0 notification bubble must disable glow');
   assert.ok(overlayCss2.includes('box-shadow: none !important') && overlayCss2.includes('filter: none !important'), 'v2 notification bubble must disable glow');
 
   const stage1Js = fs.readFileSync(path.join(ossRoot, 'desktop_electron', 'renderer', 'js', 'components', 'stage.js'), 'utf8');
-  const stage2Js = fs.readFileSync(path.join(ossRoot, 'v2', 'apps', 'desktop', 'renderer', 'js', 'components', 'stage.js'), 'utf8');
+  const stage2Js = fs.readFileSync(path.join(ossRoot, 'apps', 'desktop', 'alternate', 'renderer', 'js', 'components', 'stage.js'), 'utf8');
   assert.ok(stage1Js.includes('stageDepartedPill') && stage1Js.includes('is-deployed-departed'), '1.0 StageComponent must implement Solo departure');
   assert.ok(stage2Js.includes('stageDepartedPill') && stage2Js.includes('is-deployed-departed'), 'v2 StageComponent must implement Solo departure');
 });
@@ -16086,7 +16082,7 @@ runTest('Verify Orbi Twins solo/group action registration, 6 synchronized choreo
 
   // Android 1.0 & 2.0 1:1 parity
   const coordKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
-  const simulation = fs.readFileSync(path.join(ossRoot, 'v2', 'crates', 'ghostnshell-ffi', 'src', 'engine.rs'), 'utf8');
+  const simulation = fs.readFileSync(path.join(ossRoot, 'engine', 'crates', 'ghostnshell-ffi', 'src', 'engine.rs'), 'utf8');
   assert.ok(coordKt.includes('triggerOrbiTwinsGroupStage(') && coordKt.includes('orbi_raincloud_comfort'), 'Android 1.0 MultiShellCoordinator must implement triggerOrbiTwinsGroupStage');
   assert.ok(simulation.includes('trigger_orbi_group_interaction(') && simulation.includes('orbi_binary_orbit'), 'Android Rust engine must implement triggerOrbiGroupStage');
 
@@ -16191,7 +16187,7 @@ runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0,
 
   // 5. Android 1.0 & 2.0 1:1 parity checks
   const coordKt = fs.readFileSync(path.join(__dirname, 'fixtures', 'android-v1', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
-  const simulation = fs.readFileSync(path.join(ossRoot, 'v2', 'crates', 'ghostnshell-ffi', 'src', 'engine.rs'), 'utf8');
+  const simulation = fs.readFileSync(path.join(ossRoot, 'engine', 'crates', 'ghostnshell-ffi', 'src', 'engine.rs'), 'utf8');
   assert.ok(
     coordKt.includes('triggerCompanionStack(') && coordKt.includes('triggerSprintRace(') && coordKt.includes('triggerLeapfrogGame('),
     'Android 1.0 MultiShellCoordinator must implement Stack, Sprint Race, and Leapfrog'

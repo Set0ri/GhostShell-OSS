@@ -4,11 +4,11 @@
 .dex-space { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
 
 @media (prefers-reduced-motion: no-preference) {
-  #dexDetailHabitat .dex-space {
+  .dex-detail-face .dex-space {
     --eye-x: calc(var(--dx) * var(--travel, 27) * 1cqw);
     --eye-y: calc(var(--dy) * 19.5cqw);
   }
-  #dexDetailHabitat :is(.dex-plane, .dex-land, .dex-card-sprite-box, .dex-dust) {
+  .dex-detail-face :is(.dex-plane, .dex-land, .dex-card-sprite-box, .dex-dust) {
     --projection: calc(var(--z) / (200 - var(--z)));
     z-index: var(--z);
     transform: translate(calc(var(--projection) * var(--eye-x)), calc(var(--projection) * var(--eye-y)));
@@ -21,7 +21,7 @@
     inset: 0;
     background: var(--texture) center / cover no-repeat;
   }
-  #dexDetailHabitat [data-motion] .dex-float {
+  .dex-detail-face [data-motion] .dex-float {
     animation: dex-levitate var(--period, 6.5s) ease-in-out infinite alternate;
   }
   @keyframes dex-levitate {
@@ -31,11 +31,11 @@
 
   /* Single cutouts stay close to the original silhouette. Defocus the
      duplicate edge behind it, leaving the horizon and the landing sharp. */
-  #dexDetailHabitat [data-motion]:not(.has-depth) .dex-sky {
+  .dex-detail-face [data-motion]:not(.has-depth) .dex-sky {
     filter: blur(.29cqw);
     transform: translate(calc(-.35cqw * var(--dx)), calc(-.32cqw * var(--dy)));
   }
-  #dexDetailHabitat [data-motion]:not(.has-depth) .dex-sky::before {
+  .dex-detail-face [data-motion]:not(.has-depth) .dex-sky::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -43,7 +43,7 @@
     filter: blur(1cqw);
     mask-image: linear-gradient(black, transparent 28%, transparent 42%, black 52%, black 70%, transparent 89%);
   }
-  #dexDetailHabitat [data-motion] .dex-land {
+  .dex-detail-face [data-motion] .dex-land {
     display: block;
     transform-origin: 50% 56%;
     scale: 1.025;
@@ -74,11 +74,11 @@
     --period: 3.8s;
     --float-height: .26cqw;
   }
-  #dexDetailHabitat [data-motion="prism"] .dex-float { animation: none; }
+  .dex-detail-face [data-motion="prism"] .dex-float { animation: none; }
 
   /* Once the clean plate is ready, the old composite leaves the scene. */
-  #dexDetailHabitat .has-depth .dex-sky { display: none; }
-  #dexDetailHabitat .has-depth .dex-land { scale: 1; inset: 0; }
+  .dex-detail-face .has-depth .dex-sky { display: none; }
+  .dex-detail-face .has-depth .dex-land { scale: 1; inset: 0; }
   .has-depth {
     --rock-z: 4;
     --float-height: 1.05cqw;
@@ -99,11 +99,11 @@
 
   /* Moon Garden. The two feet of each arcade move with the stone. The
      hanging racemes swing just in front of the rim, pivoting at the stem. */
-  #dexDetailHabitat .has-depth[data-art="lunar"] {
+  .dex-detail-face .has-depth[data-art="lunar"] {
     --period: 7s;
     --float-height: .7cqw;
   }
-  #dexDetailHabitat .has-depth[data-art="lunar"] .dex-float { inset: -2.2% 0 2.2%; }
+  .dex-detail-face .has-depth[data-art="lunar"] .dex-float { inset: -2.2% 0 2.2%; }
   [data-plane="moon"] {
     --z: -17;
     filter: drop-shadow(0 0 3cqw #d2beffb0);
@@ -129,15 +129,15 @@
     from { rotate: -1deg; }
     to { rotate: 1deg; }
   }
-  #dexDetailHabitat .has-depth[data-art="lunar"] .dex-land::before {
+  .dex-detail-face .has-depth[data-art="lunar"] .dex-land::before {
     background: radial-gradient(ellipse 29% 7% at var(--shine) 54%, #fff7f9, transparent);
     opacity: .75;
   }
 
   /* Whale Crossing. The whale swims through the middle distance. Wisps
      pass in front of the lower cliff, separate from the falling water. */
-  #dexDetailHabitat .has-depth[data-art="tide"] { --period: 4.6s; }
-  #dexDetailHabitat .has-depth[data-art="tide"]::after {
+  .dex-detail-face .has-depth[data-art="tide"] { --period: 4.6s; }
+  .dex-detail-face .has-depth[data-art="tide"]::after {
     background: linear-gradient(transparent 72%, #00204678);
   }
   [data-plane="whale"] {
@@ -172,25 +172,25 @@
     from { translate: -2cqw -.75cqw; opacity: .45; }
     to { translate: 2cqw 1cqw; opacity: .94; }
   }
-  #dexDetailHabitat :is([data-art="tide"], [data-art="void"]) img {
+  .dex-detail-face :is([data-art="tide"], [data-art="void"]) img {
     animation: dex-hover 2.7s ease-in-out infinite alternate;
   }
   @keyframes dex-hover { to { transform: translateY(-4%); } }
 
   /* A cut-paper horizon. Reuse the exact pigment and paper of the print. */
-  #dexDetailHabitat [data-art="ink"] {
+  .dex-detail-face [data-art="ink"] {
     --travel: 32;
     --rock-z: 6;
     --float-height: .25cqw;
   }
-  #dexDetailHabitat .has-depth[data-art="ink"] .dex-land { inset: -2.2%; }
+  .dex-detail-face .has-depth[data-art="ink"] .dex-land { inset: -2.2%; }
   [data-art="ink"] [data-plane="sky"] { filter: none; }
   [data-plane="sun"] {
     --z: -24;
     clip-path: ellipse(10.85% 7.34% at 82.7% 11.92%);
   }
   /* Keep the outer gold leaf from the print, separate from the obsidian. */
-  #dexDetailHabitat .has-depth[data-art="void"] {
+  .dex-detail-face .has-depth[data-art="void"] {
     --travel: 33;
     --rock-z: 6;
     --period: 8s;
@@ -217,7 +217,7 @@
   }
 
   /* A hot foreground brushstroke, then the rock, then the smokier cone. */
-  #dexDetailHabitat [data-art="fire"] { --float-height: .48cqw; --travel: 24; }
+  .dex-detail-face [data-art="fire"] { --float-height: .48cqw; --travel: 24; }
   [data-plane="arc"] {
     --z: 20;
     inset: -4%;
@@ -263,7 +263,7 @@
   }
   /* The first frame and the decoded diorama must agree on the landing
      bounds, including while the original canvas is moving onto the card. */
-  #dexDetailHabitat [data-art="ghostshell"] {
+  .dex-detail-face [data-art="ghostshell"] {
     --travel: 25;
     --float-height: .72cqw;
     --period: 6.75s;
@@ -274,7 +274,7 @@
     --z: -31;
   }
   [data-art="ghostshell"] [data-plane="sky"]::before { display: none; }
-  #dexDetailHabitat [data-art="ghostshell"] .dex-land { inset: -1.6%; scale: 1; }
+  .dex-detail-face [data-art="ghostshell"] .dex-land { inset: -1.6%; scale: 1; }
 
   /* Keep the crescent and the marble in separate focal planes. */
   [data-art="midnight_rose"] [data-plane="sky"] {
@@ -283,13 +283,13 @@
     filter: blur(.13cqw);
   }
   [data-art="midnight_rose"] [data-plane="sky"]::before { display: none; }
-  #dexDetailHabitat [data-art="midnight_rose"] .dex-land { inset: 0; scale: 1; }
-  #dexDetailHabitat [data-art="midnight_rose"] {
+  .dex-detail-face [data-art="midnight_rose"] .dex-land { inset: 0; scale: 1; }
+  .dex-detail-face [data-art="midnight_rose"] {
     --float-height: .52cqw;
     --period: 7.2s;
   }
 
-  #dexDetails.is-flipped #dexDetailHabitat .dex-space *,
-  #dexDetails.is-flipped #dexDetailHabitat .dex-space ::before,
-  #dexDetails.is-flipped #dexDetailHabitat .dex-space ::after { animation-play-state: paused; }
+  .is-flipped .dex-detail-face .dex-space *,
+  .is-flipped .dex-detail-face .dex-space ::before,
+  .is-flipped .dex-detail-face .dex-space ::after { animation-play-state: paused; }
 }

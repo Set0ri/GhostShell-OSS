@@ -69,6 +69,6 @@ const ShellGrowth = (() => {
     if (!p.ready) return null;
     return { id, entry: { ...current, form: p.next.form }, evolved: true, gain: 0 };
   }
-  return { names, stages, rewards, eligible, progress, grant, evolve };
+  return { names, stages, levels, rewards, eligible, progress, grant, evolve };
 })();
 if (typeof module !== 'undefined') module.exports = ShellGrowth;

@@ -104,16 +104,16 @@ class ChatComponent {
     this.modelMenuOpen = this.plusMenuOpen = false;
     this.container.innerHTML = `
       <div class="chat-header-row" id="chatHeaderRow">
-        <div class="chat-persona-pill">
+        <button type="button" class="chat-persona-pill" id="chatShellCard" title="View shell card">
           <img class="chat-header-sprite" id="chatHeaderSprite" src="${spriteSrc}" data-fallback-src="../../assets/characters/ghostshell/preview.png" alt="${this._escapeHtml(meta.displayName)}" />
-          <div class="chat-title-group">
-            <div class="chat-title-line">
+          <span class="chat-title-group">
+            <span class="chat-title-line">
               <span class="chat-title" id="chatTitleMain">${this._escapeHtml(meta.displayName)}</span>
               <span class="chat-bond-pill" id="chatBondPill">${this._escapeHtml(this._formatRelLabel(meta.relationship))}</span>
-            </div>
+            </span>
             <span class="chat-persona-quote" id="chatBioQuote">"${this._escapeHtml(curShell.quote || 'Ready for action.')}"</span>
-          </div>
-        </div>
+          </span>
+        </button>
         <div class="chat-header-actions">
           <button type="button" class="ghost-pill-btn" id="btnChatEditCard" title="Edit Character Card">
             ${CHAT_PENCIL_SVG}
@@ -263,6 +263,7 @@ class ChatComponent {
     const attachmentBox = document.getElementById('inputCardAttachments');
     const removeAttachBtn = document.getElementById('btnRemoveAttachment');
     const btnEditCard = document.getElementById('btnChatEditCard');
+    document.getElementById('chatShellCard')?.addEventListener('click', () => this.app.openShellCard());
     const btnNewThread = document.getElementById('btnChatNewThread');
 
     const log = document.getElementById('chatMessagesLog');

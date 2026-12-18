@@ -42,11 +42,11 @@ class ShellCreator {
       <div class="loom-desk"></div>
     </form>`;
     const state = this.design[mode] ||= {};
-    if (mode==='structure') state.name = this.name || state.name;
+    if (mode==='wardrobe') state.name = this.name || state.name;
     ShellLoomDesk.mount(this.find('.loom-desk'), {app:this.app,name:this.name,mode,state});
     this.find('form').onsubmit = event => event.preventDefault();
     const leave = () => {
-      if (mode==='structure' && state.name) this.name = state.name;
+      if (mode==='wardrobe' && state.name) this.name = state.name;
       this.paint();
     };
     this.find('#loomBack').onclick = leave;
@@ -115,7 +115,7 @@ class ShellCreator {
       name.value = this.name;
       name.oninput = () => { this.name = name.value; };
       this.find('#loomDemo').onclick = () => this.example();
-      this.find('#loomBook').onclick = () => this.plan('structure');
+      this.find('#loomBook').onclick = () => this.plan('wardrobe');
       this.find('#loomAnimate').onclick = () => this.plan('motion');
     }
     if (this.reference && this.find('.loom-reference')) this.find('.loom-reference').src = this.reference;

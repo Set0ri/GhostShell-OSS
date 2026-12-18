@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const RIG_DIR = path.resolve(REPO_ROOT, 'v2', 'apps', 'shell_ui_rig');
+const RIG_DIR = path.resolve(REPO_ROOT, 'apps', 'desktop', 'shell_ui_rig');
 const PUBLIC_DIR = path.resolve(RIG_DIR, 'public');
 const WORKBENCH_M6_PATH = path.resolve(PUBLIC_DIR, 'workbench_m6.js');
 const SERVER_PATH = path.resolve(RIG_DIR, 'server.js');

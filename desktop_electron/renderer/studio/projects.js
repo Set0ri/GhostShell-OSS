@@ -7,8 +7,8 @@ function studioProjects(loom, library) {
   function create(id,name) {
     const ref=refs.get(id);
     return {
-      id,name:ref?.name||name,sheet:ref?.id||'',style:ref?.id||'',notes:'',stage:ref?'style':'structure',
-      profile:ref?.profile||'general',multiplier:1,action:'idle',single:false,overrides:{},
+      id,name:ref?.name||name,sheet:ref?.id||'',style:ref?.id||'',notes:'',stage:ref?'style':'wardrobe',
+      profile:ref?.profile||'general',multiplier:1,action:'idle',single:!ref,overrides:{},
       clip:ref?.motion||'',versions:[],positions:{}
     };
   }
@@ -18,11 +18,45 @@ function studioProjects(loom, library) {
       overrides:single?(overrides[action]?{[action]:overrides[action]}:{}):overrides};
   }
   function plan(p) {return loom.plan(options(p));}
+  const parts=['outfit','hair','build'];
+  const valid=n=>Number.isInteger(n)&&n>=1&&n<=10;
+  function complete(v) {
+    return v?.kind==='Wardrobe study' && parts.every(k=>valid(v.picks?.[k]));
+  }
+  function importPicks(v,doc) {
+    const row=doc?.stage==='wardrobe'&&Array.isArray(doc.concepts)&&doc.concepts.find(c=>c?.sha256===v.sha256);
+    if(!row || v.kind!=='Wardrobe study')throw Error('Choose picks saved for this exact wardrobe sheet.');
+    // Only copy the selected numbers. The local reviewer decides when to advance.
+    const picks={};
+    for(const k of parts){
+      if(!Object.hasOwn(row.selected||{},k))continue;
+      const n=row.selected[k]?.number;
+      if(!valid(n)&&!(typeof n==='string'&&/^(0?[1-9]|10)$/.test(n)))throw Error('Choose a number from 01 through 10.');
+      picks[k]=Number(n);
+    }
+    if(!Object.keys(picks).length)throw Error('No wardrobe picks found.');
+    v.picks=picks;
+    delete v.concept;
+  }
+  function approveConcept(p) {
+    const v=p.versions.find(v=>v.id===p.sheet);
+    if(p.stage!=='wardrobe'||!complete(v))throw Error('Choose an outfit, hair and build first.');
+    v.concept={id:v.id,sha256:v.sha256,picks:{...v.picks},date:new Date().toISOString()};
+    p.stage='structure';
+  }
+  function concept(v) {
+    const c=v?.concept;
+    if(complete(v)&&c?.id===v.id&&c.sha256===v.sha256&&parts.every(k=>v.picks[k]===c.picks[k]))return c;
+  }
+  const describe=picks=>parts.map(k=>k+' '+String(picks[k]).padStart(2,'0')).join(', ');
   function exportDraft(p) {
     const plate=refs.get(p.sheet), style=refs.get(p.style);
     const version=p.versions.find(v=>v.id===p.sheet);
     const subject=p.name+(plate?' · '+plate.label:'');
-    const job=loom.job(options(p),subject,style?[style.id]:[],p.notes);
+    const study=['wardrobe','structure'].includes(p.stage);
+    const renderRefs=study?[...loom.structureRefs]:style?[style.id]:[];
+    const notes=p.stage==='wardrobe'?p.wardrobeNotes||'':p.notes;
+    const job=loom.job(options(p),subject,renderRefs,notes);
     job.project=p.id;
     if(p.parent)job.parent=p.parent;
     job.actionSheets=p.versions.filter(v=>v.kind==='Action sheet'&&(!p.single||v.action===p.action));
@@ -34,11 +68,18 @@ function studioProjects(loom, library) {
     const treatment=style?[style.id,style.group,style.label,style.cue].join(' · '):'';
     const file=version?.name||plate?.source;
     const target=file?'Subject reference · '+file:'';
-    const technique=p.stage!=='structure'&&style?'Style reference · '+style.source:'';
-    job.brief=[loom.brief(p.stage,subject,treatment,job),target,technique,p.notes.trim()].filter(Boolean).join('\n');
+    const technique=study
+      ?renderRefs.map(id=>id+' · '+refs.get(id).source).join('\n')
+      :style?'Style reference · '+style.source:'';
+    let selection='';
+    if(p.stage==='structure'&&version?.kind==='Wardrobe study'){
+      job.concept=concept(version);
+      selection=job.concept?'Use the approved '+describe(job.concept.picks)+' from the wardrobe sheet. Count left to right, 01–05 above and 06–10 below. Combine the picks into one design.':'Select and approve a wardrobe concept first.';
+    }
+    job.brief=[loom.brief(p.stage,subject,treatment,job),target,selection,technique,notes.trim()].filter(Boolean).join('\n');
     return job;
   }
-  return {refs,groups,list,create,options,plan,exportDraft};
+  return {refs,groups,list,create,options,plan,exportDraft,parts,complete,importPicks,approveConcept,concept,describe};
 }
 if(typeof module!=='undefined')module.exports=studioProjects;
 

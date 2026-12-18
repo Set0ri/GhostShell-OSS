@@ -22,7 +22,8 @@ const ShellLoomCatalog = {
     {"name":"Costume illustration","example":"Ornament and fabric","tip":"Trace each fastening around the torso. Check the back closures, hems, trim and mirrored details with the figure standing still."},
     {"name":"One Piece films","example":"East Blue to Encore","tip":"Follow Boa through 15 theatrical styles, from the first film to Film Red. Compare the folds of her robe and the silhouette of the collar."},
     {"name":"All-time anime","example":"MyAnimeList top 25","tip":"Compare the linework, facial proportions and light on the same character. Separate seasons follow their own places in the overall MyAnimeList ranking."},
-    {"name":"Films 2020–25","example":"MyAnimeList film selection","tip":"Read in MyAnimeList score order for films released in 2020–25. Gintama and Reze Arc each have a second costume for this chapter."}
+    {"name":"Films 2020–25","example":"MyAnimeList film selection","tip":"Read in MyAnimeList score order for films released in 2020–25. Gintama and Reze Arc each have a second costume for this chapter."},
+    {"name":"Boa Hancock studies","example":"Empress robe and portraits","tip":"Follow the changes to the robe, hem and face. Compare the first Film Red drawing with BP15 for the corrected shoulder detail."}
   ],
   styles: [
     ["01","2B","Amber backlight","Light & atmosphere","","Specular edge light",""],
@@ -106,6 +107,7 @@ const ShellLoomCatalog = {
     ["V20","Raven","Loose line","Ink","","",""],
     ["V21","Raven","Scarlet manga","Ink","","",""],
     ["V22","Raven","Festival cel","Anime cel","","",""],
+    ["B00","Boa Hancock","Black empress robe","Boa Hancock studies","","Keep a deep black skirt, a crimson drape and a bright gold serpent clasp.",""],
     ["B01","Boa Hancock","Midnight cels","Anime cel","","Indigo shadows, pin-sharp lashes and two clean tones of light.",""],
     ["B02","Boa Hancock","Ink tide","Ink","","Broken ink edges, pools of black and a vermilion brushstroke.",""],
     ["B03","Boa Hancock","Razor line","Toon","","Angular silhouettes, wedge shadows and a flat scarlet sash.",""],
@@ -167,6 +169,7 @@ const ShellLoomCatalog = {
     ["Q30","Hatsune Miku","Digital idol","Anime cel","","",""],
     ["Q38","Luma","Painted light","Painted","","",""],
     ["Q41","Vesper","Street alchemist","Costume illustration","","",""],
+    ["Q44","Kirby","Painted Chibi · T13","Chibi","","Use the Classic chibi rendering from T13 and preserve this sheet’s silhouette and colors.",""],
     ["K01","Korra","Pastoral","Pastoral","","",""],
     ["K02","Korra","Neon cel","Anime cel","","",""],
     ["K03","Korra","Cut paper","Papercraft","","",""],
@@ -274,6 +277,11 @@ const ShellLoomCatalog = {
     ["WD04","Nightlight","Nightlight","Chibi","","",""],
     ["WD05","Nightlight","Moth","Chibi","","",""],
     ["WD06","Nightlight","Clover","Chibi","","",""],
+    ["B-Base","Boa Hancock","Revised drape","Boa Hancock studies","","Follow the weight of the draped cloth from its fastening around both sides of the waist.",""],
+    ["B13a","Boa Hancock","Faceted brushwork","Boa Hancock studies","","Place broken crimson highlights over broad planes of shadow. Leave brush edges visible.",""],
+    ["B14a","Boa Hancock","Modernist shapes","Boa Hancock studies","","Use broad black shapes, angular edges and small blocks of gold to describe the figure.",""],
+    ["B15a","Boa Hancock","Winter ink","Boa Hancock studies","","Build the silhouette with cool violet washes and dry ink edges.",""],
+    ["Ad15be","Boa Hancock","Crimson empress","Boa Hancock studies","","Frame the red silk with gold embroidery and a narrow violet rim on the hair.",""],
     ["A14201","Luffy","Elastic Captain model","Toon","","",""],
     ["Ab6d14","Korra","Series cel","Anime cel","","",""],
     ["Ab10b4","Korra","Two-tone ink","Anime cel","","",""],
@@ -428,7 +436,17 @@ const ShellLoomCatalog = {
     ["BM22","Boa Hancock","Josee, Tiger and Fish · Glass ocean","Films 2020–25","","Finely drawn human expressions and coral edges in aquamarine shadow catch rippling caustic light. Let luminous reflected waves color the hair. A coral sash and transparent blue panels echo the shifting light on water.",""],
     ["BM23","Boa Hancock","Laid-Back Camp · Pine smoke","Films 2020–25","","Softened ink and dusky blue half shadows capture golden outdoor light. Wool, linen and brass have distinct matte painted textures. A checked capelet sits above a rust wrap and warm yellow sash. Tiny gold pines give the skirt a patterned border.",""],
     ["BM24","Boa Hancock","Conan · Black Iron · Black tide","Films 2020–25","","Hard triangular eye corners and highlights, clean black tapered outlines, deep cobalt fills and blue-green reflections suggest a clear undersea thriller frame. Cool blue shoulders and a red knot frame the dark naval wrap. Pale lines curve like sonar rings near the hem.",""],
-    ["BM25","Boa Hancock","Fruits Basket · Prelude · Camellia memory","Films 2020–25","","Gentle auburn contours, fine lash clusters, layered highlights in expressive dark eyes and light filtering through peach-colored cloth give a nostalgic softness. An ivory shawl and a dark red sash soften the pink silk. Large camellias follow the trailing edge.",""]
+    ["BM25","Boa Hancock","Fruits Basket · Prelude · Camellia memory","Films 2020–25","","Gentle auburn contours, fine lash clusters, layered highlights in expressive dark eyes and light filtering through peach-colored cloth give a nostalgic softness. An ivory shawl and a dark red sash soften the pink silk. Large camellias follow the trailing edge.",""],
+    ["B40","Boa Hancock","Jade Lotus","Boa Hancock studies","","Keep the ivory folds above the elbows. Wrap the coral sash to her left hip and trace the gold serpent into a skull-centered lotus on the jade silk.",""],
+    ["B37a","Boa Hancock","Amber dream · Skyline","Boa Hancock studies","","Compare the lights near the hem with the warm rim on the hair. The skyline belongs to this early version.",""],
+    ["B37b","Boa Hancock","Amber dream · Plain hem","Boa Hancock studies","","Leave space below the gold emblem and isolate the red embroidery against dark silk.",""],
+    ["B37c","Boa Hancock","Amber dream · Round eyes","Boa Hancock studies","","Round the eyes and soften the eyelid shadows while keeping the warm light along the cheek.",""],
+    ["B37d","Boa Hancock","Amber dream · Manga face","Boa Hancock studies","","Draw the narrow bridge of the nose and a clean upper eyelid. Use a fine line under the chin.",""],
+    ["B39a","Boa Hancock","Kuja · First mantle","Boa Hancock studies","","Frame the shoulders in gold. Carry the large red Kuja crest around the dark folds of the mantle.",""],
+    ["B39b","Boa Hancock","Kuja · Embroidered crest","Boa Hancock studies","","Separate the small snake heads with negative space around the skull and preserve the rhythm of the folds.",""],
+    ["BP15a","Boa Hancock","Film Red · First ruffle","Boa Hancock studies","","Study the hot pink and cyan edges. The original back view has a reversed shoulder ruffle. Use BP15 for the corrected design.",""],
+    ["BF01","Boa Hancock","Round eyes · Portraits","Boa Hancock studies","","Compare the circular iris and soft amber reflections in front, three-quarter and profile views.",""],
+    ["BF02","Boa Hancock","Manga · Portraits","Boa Hancock studies","","Hold the eye spacing, cheek contour and gold earrings steady as the face turns.",""]
   ],
   actions: [
     ["idle",24,4000,"movement",0,0,"",""],

@@ -98,7 +98,7 @@ const COLLECTIBLE_SVGS = Object.freeze({
   food: `<svg class="collectible-svg collectible-cake" width="29" height="29" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M7 14.5L16.5 8.5L25 14.5V23.2C25 24.2 24.2 25 23.2 25H8.8C7.8 25 7 24.2 7 23.2V14.5Z" fill="#FDE68A"/><rect x="7" y="18.2" width="18" height="2.4" fill="#F9A8D4"/><path d="M7 14.2C7 12.6 8.3 11.4 9.8 11.4H22.2C23.7 11.4 25 12.6 25 14.2C25 15.6 23.9 16.5 22.7 16.5C21.6 16.5 21 15.6 19.8 15.6C18.6 15.6 18 16.5 16 16.5C14 16.5 13.4 15.6 12.2 15.6C11 15.6 10.4 16.5 9.3 16.5C8.1 16.5 7 15.6 7 14.2Z" fill="#FFFBEB"/><circle cx="16" cy="8.8" r="2.8" fill="#F43F5E"/><path d="M16 5.2C16.8 5.2 17.6 5.8 17.8 6.4" stroke="#34D399" stroke-width="1.5" stroke-linecap="round"/></svg>`
 });
 
-// The same pilot as the app tile, without a second background in the navigation rail.
+// Full-color pilot for the app tile and brand mark.
 const SHELL_PILOT = [
   '<path fill="#28292D" d="M764.68 293.69C764.68 337.97 710.37 376.35 631.03 395.24L631.03 428.69C631.03 490.38 581.03 540.38 519.34 540.38C457.66 540.38 407.66 490.38 407.66 428.69L407.66 395.24C328.31 376.35 274.01 337.97 274.01 293.69C274.01 262.69 300.64 234.58 343.84 214.02L343.84 219.75C387.62 198.49 450.05 185.2 519.34 185.2C588.64 185.2 651.07 198.49 694.85 219.75L694.85 214.02C738.05 234.58 764.68 262.69 764.68 293.69Z"/>',
   '<path fill="#338F78" d="M837.72 591.03C847.48 699.67 791.76 805.11 691.82 864.46C586.72 926.87 451.97 926.87 346.87 864.46C246.93 805.11 191.21 699.67 200.97 591.03C214.49 742.86 351.87 862.17 519.34 862.17C686.82 862.17 824.2 742.86 837.72 591.03Z"/>',
@@ -125,7 +125,18 @@ const DECK_FACE = 'M10.1 3.5H17.9Q21.5 3.5 21.5 7.1V17.9Q21.5 21.5 17.9 21.5H10.
   'M11.7 10.7a.7.7 0 0 1 1.4 0v1.1a.7.7 0 0 1-1.4 0ZM14.9 10.7a.7.7 0 0 1 1.4 0v1.1a.7.7 0 0 1-1.4 0Z';
 
 const HUD_ICON_PATHS = {
+  // Palm, sun and the floating rock, drawn for the 20px stage tray.
+  island: '<circle cx="18.4" cy="5.2" r="2.3"/>' +
+    '<path d="M9.2 6.1Q5.5 2.7 2 7.6Q5 6.6 7.5 7.5Q4.6 8.1 4.4 12Q6.3 9.7 8.6 9Q10 11.5 9.8 14H12Q12 10.7 10.3 8.1Q13.1 8.6 15.2 10.8Q15 7.5 11.9 6.5Q13.1 5 15.6 4.2Q12.1 2.8 10.4 5.1Q10.3 2 6.4 1.6Q8.8 3.7 9.2 6.1Z"/>' +
+    '<path d="M1.5 15Q2.5 12.5 12 12.5T22.5 15Q21 16.7 12 16.7T1.5 15ZM3 17.2Q11.5 19.5 21 17.2L17 20.5L15.2 20L12 23L8.8 20L7 20.5Z"/>',
   shells: `<g transform="translate(.575 1) scale(.022)">${SHELL_PILOT}</g>`,
+  // Empty shell stamp with a wider collar and shoulder gaps for the 20px rail.
+  emptyShell: '<path d="M8.6 3.2Q5.7 4.2 5.4 6.3L4.6 11.8C4.1 15.7 7.6 19 12 19S19.9 15.7 19.4 11.8L18.6 6.3Q18.3 4.2 15.4 3.2Q17.8 6.9 14.5 7.7V8.4a2.5 2.5 0 0 1-5 0V7.7Q6.2 6.9 8.6 3.2Z"/>' +
+    '<path d="M4.2 6.7a1.8 1.8 0 0 0-.55 3.6ZM19.8 6.7a1.8 1.8 0 0 1 .55 3.6Z' +
+    'M2.1 10.5Q.8 13 .6 16a1.25 1.25 0 0 0 2.5.3L3.7 11.6Q2.6 11.3 2.1 10.5ZM21.9 10.5Q23.2 13 23.4 16a1.25 1.25 0 0 1-2.5.3L20.3 11.6Q21.4 11.3 21.9 10.5Z' +
+    'M6.8 18.6L7.4 20.7a1.2 1.2 0 0 0 2.3 0L10 20ZM17.2 18.6L16.6 20.7a1.2 1.2 0 0 1-2.3 0L14 20Z"/>' +
+    '<path class="shell-pilot" opacity="0" fill-rule="evenodd" d="M8.8 5.6V1.8a3.2 3.2 0 0 1 6.4 0V5.6Q15.2 7 13.6 6Q12 8.5 10.4 6Q8.8 7 8.8 5.6Z' +
+    'M10 1.8a.7.7 0 0 1 1.4 0V3a.7.7 0 0 1-1.4 0ZM12.6 1.8a.7.7 0 0 1 1.4 0V3a.7.7 0 0 1-1.4 0Z"/>',
   shelldex: `<g><path opacity=".45" transform="rotate(-9 12 18)" d="${DECK_BACK}"/></g>` +
     `<g><path fill-rule="evenodd" transform="rotate(5 14 14)" d="${DECK_FACE}"/></g>`,
   // --- Navigation & Workspace Chrome ---
@@ -191,6 +202,7 @@ const HUD_ICON_PATHS = {
   theme: FILLED_TRAY_PATHS.trayTheme,
   scale: FILLED_TRAY_PATHS.trayScale,
   wind: '<path d="M12 2c3.292 0 6 2.435 6 5.5c0 1.337 -.515 2.554 -1.369 3.5h4.369a1 1 0 0 1 1 1c0 3.292 -2.435 6 -5.5 6c-1.336 0 -2.553 -.515 -3.5 -1.368v4.368a1 1 0 0 1 -1 1c-3.292 0 -6 -2.435 -6 -5.5c0 -1.336 .515 -2.553 1.368 -3.5h-4.368a1 1 0 0 1 -1 -1c0 -3.292 2.435 -6 5.5 -6c1.337 0 2.554 .515 3.5 1.369v-4.369a1 1 0 0 1 1 -1z"/>',
+  atelier: '<path fill-rule="evenodd" d="M12 2C6.4 2 2 6.4 2 12s4.4 10 10 10a3 3 0 0 0 2.6-4.5c-.9-1.7-.1-3 1.5-3H18c2.5 0 4-1.7 4-4C22 5.9 17.3 2 12 2ZM6 13a1.6 1.6 0 1 1 0-3.2A1.6 1.6 0 0 1 6 13ZM9 8.6a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.2ZM14.2 8a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.2ZM18 12a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.2Z"/>',
   sparkles: FILLED_TRAY_PATHS.traySparkles,
   zap: FILLED_TRAY_PATHS.trayBolt,
   gauge: FILLED_TRAY_PATHS.trayGauge,
@@ -225,6 +237,13 @@ function renderHudIcon(name, size = 16, extraClass = '', _strokeWidth = 0) {
   const body = HUD_ICON_PATHS[name] || FILLED_TRAY_PATHS[name];
   const cls = extraClass ? `hud-svg-icon ${extraClass}` : 'hud-svg-icon';
   return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="${name}">${body}</svg>`;
+}
+
+// All callers provide fixed UI labels. Shell names belong in the button's accessible name.
+function renderDeployLabel(deployed, { download = false, label } = {}) {
+  const icon = deployed ? 'recall' : download ? 'download' : 'deploy';
+  const text = label || (deployed ? 'Recall' : download ? 'Download' : 'Deploy');
+  return `${renderHudIcon(icon, 16)}<span>${text}</span>`;
 }
 
 function renderFilledTrayIcon(name, size = 16, extraClass = '') {
@@ -265,6 +284,7 @@ if (typeof window !== 'undefined') {
     COLLECTIBLE_SVGS,
     GHOSTSHELL_2_LOGO_SVG,
     renderHudIcon,
+    renderDeployLabel,
     renderFilledTrayIcon,
     renderNotifBubbleSvg,
     renderSnoozeZzzSvg,
@@ -280,6 +300,7 @@ if (typeof module !== 'undefined') {
     COLLECTIBLE_SVGS,
     GHOSTSHELL_2_LOGO_SVG,
     renderHudIcon,
+    renderDeployLabel,
     renderFilledTrayIcon,
     renderNotifBubbleSvg,
     renderSnoozeZzzSvg,

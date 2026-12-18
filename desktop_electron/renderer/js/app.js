@@ -429,6 +429,14 @@ class GhostShellApp {
     return this.swarmMode;
   }
 
+  // Inspection is independent of both selection and the character editor.
+  openShellCard(shellOrId, roster, side) {
+    const shell = this.findShellById(shellOrId);
+    if (!shell) return;
+    if (typeof openLocalCard === 'function') return openLocalCard(this, shell, roster, side);
+    return this.shelldex._inspectIslandShell(shell.id);
+  }
+
   openCharacterCard(shellOrId, returnTab) {
     const targetShell = this.findShellById(shellOrId || this.currentShellId);
     if (returnTab) {
@@ -458,10 +466,6 @@ class GhostShellApp {
     if (this.labs && typeof this.labs.render === 'function') this.labs.render();
     if (this.nav && typeof this.nav.updatePresence === 'function') this.nav.updatePresence();
     if (this.profile && typeof this.profile.update === 'function') this.profile.update();
-
-    if (this.stage && (this.swarmMode || !this.isShellDeployed(shellId)) && typeof this.stage.triggerJump === 'function') {
-      this.stage.triggerJump();
-    }
 
     if (typeof window !== 'undefined' && window.ghostShellApi) {
       if (typeof window.ghostShellApi.saveSettings === 'function') {
@@ -693,6 +697,7 @@ class GhostShellApp {
       if (document.body && typeof document.body.setAttribute === 'function') {
         document.body.setAttribute('data-theme', themeName);
       }
+      this._syncAtelierTheme();
       if (typeof document.getElementById === 'function' && typeof requestAnimationFrame === 'function') {
         const winFrame = document.getElementById('windowFrame');
         const stageBox = document.getElementById('stageHeroBox');
@@ -703,6 +708,22 @@ class GhostShellApp {
           if (stageBox && stageBox.style) stageBox.style.transform = '';
         });
       }
+    }
+  }
+
+  // A separate document doesn't inherit CSS properties from its iframe.
+  // Share the resolved palette without reloading any work on the canvas.
+  _syncAtelierTheme() {
+    const frame = document.getElementById?.('studioFrame');
+    if (!frame?.hasAttribute?.('src')) return;
+    const root = frame.contentDocument?.documentElement;
+    if (!root) return;
+    const host = document.documentElement;
+    const palette = getComputedStyle(host);
+    root.dataset.theme = host.dataset.theme;
+    for (const key of ['--bg-window', '--menu-paper', '--menu-muted', '--menu-highlight', '--menu-selected',
+      '--text-primary', '--text-on-accent', '--accent', '--accent-rose', '--control-scheme', '--shadow-paper-1']) {
+      root.style.setProperty(key, palette.getPropertyValue(key));
     }
   }
 
@@ -868,7 +889,17 @@ class GhostShellApp {
       if (target) target.classList.add('active');
       if (tabId === 'tab-studio') {
         const frame = document.getElementById('studioFrame');
-        if (frame && !frame.hasAttribute('src')) frame.src = 'studio.html';
+        if (frame && !frame.hasAttribute('src')) {
+          // Keep the desktop bridge in the host. A standalone Atelier has no installer.
+          frame.addEventListener('load', () => {
+            this._syncAtelierTheme();
+            const button = frame.contentDocument?.getElementById('browseCommunity');
+            if (!button || !window.ghostShellApi?.browseShellDex) return;
+            button.hidden = false;
+            button.onclick = () => openPackCollection(this, button);
+          });
+          frame.src = 'studio.html';
+        }
       }
 
       const stack = document.getElementById('viewportStack');

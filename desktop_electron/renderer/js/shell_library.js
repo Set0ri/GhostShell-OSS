@@ -8,6 +8,15 @@ const ShellLibrary = (() => {
     const raw = String(shell?.storeSlug || shell?.assetDir || shell?.id || shell || '').replace(/_shimeji$/, '');
     return own(aliases, raw) || raw;
   };
+  // Deploy shows the family name. Full card names and edition labels remain intact.
+  function shortTitle(shell, card) {
+    const title = card?.isCustomized ? card.displayName : globalThis.ShellVariants?.lookup(shell.id)?.name || shell.shortName;
+    const clean = text => String(text || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+      .split(/[·|]|\s+[—–-]\s+/)[0].replace(/\s+\d+\s*f(?:ps)?\b/gi, '')
+      .replace(/_/g, ' ').trim().split(/\s+/).slice(0, 2).join(' ');
+    return clean(title) || clean(shell.shortName) || clean(shell.name || card?.displayName) || 'GhostShell';
+  }
+
   // A timed installation replaces the bundled action list under the same ID.
   // Use its manifest for motion, poses and Labs. Keep the original index for
   // plain IDs, fallback shells and catalog ranking.
@@ -120,6 +129,6 @@ const ShellLibrary = (() => {
     return p.state;
   }
 
-  return { id, record, score, compare, describe, keys, social, pick, file, fromState, role, command, rigAction };
+  return { id, shortTitle, record, score, compare, describe, keys, social, pick, file, fromState, role, command, rigAction };
 })();
 if (typeof module !== 'undefined') module.exports = ShellLibrary;

@@ -116,7 +116,8 @@ globalThis.Growth = (() => {
         '" width="140" height="140"></canvas></li>';
     }).join('');
     const next = p.next ? 'Next evolution at Lv ' + p.next.level : 'Lineage complete';
-    return '<section class="growth-lineage" data-progress="' + shell.id + '" data-age="' + p.index + '">' +
+    return '<section class="growth-lineage" data-progress="' + shell.id + '" data-age="' + p.index +
+      '" data-rarity="' + p.rarity + '" aria-label="' + summary(p) + '">' +
       '<strong>Lv ' + p.level + ' · ' + p.name + '</strong>' +
       '<div class="growth-amount" title="' + p.total + ' XP total">' + bar(p) + '<span>' + amount(p) + '</span></div>' +
       '<ol aria-label="Evolution lineage" style="--reached:' + (100 * p.index / (stages.length - 1)) + '%">' + path + '</ol>' +
@@ -126,7 +127,7 @@ globalThis.Growth = (() => {
 
   function feedback(grant, actor) {
     const p = entries.get(grant.id);
-    const host = actor?.mascotEl || document.querySelector('#dexDetails[open]') || document.getElementById('windowFrame');
+    const host = actor?.mascotEl || document.querySelector('#dexDetails[open], .dex-pack-detail[open]') || document.getElementById('windowFrame');
     if (!host) return;
     const previous = host.querySelector('.growth-toast');
     if (previous?.classList.contains('is-level') && !grant.levelUp) return;
@@ -259,6 +260,7 @@ globalThis.Growth = (() => {
         const parent = el.parentElement;
         el.outerHTML = lineage(shell);
         paintLineage(parent, shell);
+        if (evolved) parent.dispatchEvent(new Event('growth-form-change'));
       } else el.outerHTML = el.classList.contains('growth-badge') ? badge(shell) : face(shell);
     }
     if (evolved) return;
@@ -268,5 +270,5 @@ globalThis.Growth = (() => {
     if (!msg.feedback || app.doNotDisturb || app.settings?.settings?.zen_sanctuary_mode) return;
     feedback(msg.grant);
   }
-  return { configure, eligible, get, earn, toggle, hover, badge, face, lineage, paintLineage, dashboard, overlay, request, resume };
+  return { get enabled() { return enabled; }, configure, eligible, get, earn, toggle, hover, badge, face, lineage, paintLineage, dashboard, overlay, request, resume };
 })();

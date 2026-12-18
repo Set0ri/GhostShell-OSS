@@ -123,9 +123,9 @@ class DashboardContextMenu {
       },
       {
         id: 'dossier',
-        label: 'View Character Dossier',
+        label: 'View shell card',
         icon: 'user',
-        sub: 'Lore, quotes & special actions'
+        sub: 'Artwork, actions and credits'
       },
       {
         id: 'stage',
@@ -179,10 +179,7 @@ class DashboardContextMenu {
         return true;
 
       case 'dossier':
-        this.app.selectShell(shell.id);
-        if (this.app.wardrobe && this.app.wardrobe.dossierModal) {
-          this.app.wardrobe.dossierModal.show(shell);
-        }
+        this.app.openShellCard(shell);
         return true;
 
       case 'stage':

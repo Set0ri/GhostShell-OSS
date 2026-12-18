@@ -837,7 +837,7 @@ runTest('Verify 1.0 Desktop L1a chat notification bubble respects all 5 color th
 
 runTest('Verify 1.0 Desktop Do Not Disturb setting turns off notification bubble and messages across Settings, Context Menu, Slash Command, and OverlayApp', () => {
   const fs = require('fs');
-  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(__dirname, '../../apps/desktop/main.js'), 'utf8');
   const settingsSrc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'components', 'settings.js'), 'utf8');
   const ctxMenuSrc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'components', 'overlay_context_menu.js'), 'utf8');
   const overlaySrc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'overlay_app.js'), 'utf8');

@@ -31,20 +31,20 @@ from pathlib import Path
 from live_harness import LiveHostBridge
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ANDROID_SRC = REPO_ROOT / "apps" / "android" / "app" / "src" / "main" / "java" / "com" / "ghostnshell"
+ANDROID_SRC = REPO_ROOT.parent / "apps/android/runtime" / "app" / "src" / "main" / "java" / "com" / "ghostnshell"
 
 
 class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
     """Empirical adversarial test suite for Milestone M4 Android UI Parity & Canonical Shell UI Rig."""
 
-    def test_canonical_46_shells_carousel_rotation_math_and_boundaries(self) -> None:
-        """Verify carousel rotation (< and >) cycles cleanly through all 46 shells with no out-of-bounds or zero-division."""
+    def test_canonical_48_shells_carousel_rotation_math_and_boundaries(self) -> None:
+        """Verify carousel rotation (< and >) cycles cleanly through all 48 shells with no out-of-bounds or zero-division."""
         catalog_kt = (ANDROID_SRC / "engine" / "ShellCatalogData.kt").read_text(encoding="utf-8")
         stage_kt = (ANDROID_SRC / "ui" / "StageObserverScreen.kt").read_text(encoding="utf-8")
 
         shell_ids = re.findall(r'ShellRecord\("([^"]+)"', catalog_kt)
-        self.assertEqual(len(shell_ids), 46, f"Expected exactly 46 canonical shells in ShellCatalogData.kt, got {len(shell_ids)}")
-        self.assertEqual(len(set(shell_ids)), 46, "All 46 canonical shell IDs must be unique")
+        self.assertEqual(len(shell_ids), 48, f"Expected exactly 48 canonical shells in ShellCatalogData.kt, got {len(shell_ids)}")
+        self.assertEqual(len(set(shell_ids)), 48, "All 48 canonical shell IDs must be unique")
 
         self.assertIn("rotateShellSelection", stage_kt)
         self.assertIn("(currentIdx + direction + allShellsList.size) % allShellsList.size", stage_kt)
@@ -52,17 +52,17 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
 
         current_idx = 0
         visited_forward = [shell_ids[current_idx]]
-        for _ in range(1, 46):
+        for _ in range(1, 48):
             current_idx = (current_idx + 1 + len(shell_ids)) % len(shell_ids)
             visited_forward.append(shell_ids[current_idx])
 
-        self.assertEqual(len(set(visited_forward)), 46, "Forward rotation must visit all 46 distinct shells")
+        self.assertEqual(len(set(visited_forward)), 48, "Forward rotation must visit all 48 distinct shells")
         current_idx = (current_idx + 1 + len(shell_ids)) % len(shell_ids)
-        self.assertEqual(current_idx, 0, "46 forward steps must wrap back to index 0")
+        self.assertEqual(current_idx, 0, "48 forward steps must wrap back to index 0")
 
         current_idx = 0
         next_idx = (current_idx - 1 + len(shell_ids)) % len(shell_ids)
-        self.assertEqual(next_idx, 45, "Backward rotation from 0 must wrap around to index 45 (zoro)")
+        self.assertEqual(next_idx, 47, "Backward rotation from 0 must wrap around to index 47 (zoro)")
         self.assertEqual(shell_ids[next_idx], "zoro")
 
         for edge_id in ["", "unknown_shell_xyz", "null", "MISSING_SHELL", "   "]:
@@ -74,15 +74,15 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
             self.assertEqual(coerced_idx, 0, f"Unknown shell '{edge_id}' must safely coerce to index 0")
             next_fwd = (coerced_idx + 1 + len(shell_ids)) % len(shell_ids)
             next_bwd = (coerced_idx - 1 + len(shell_ids)) % len(shell_ids)
-            self.assertTrue(0 <= next_fwd < 46)
-            self.assertTrue(0 <= next_bwd < 46)
+            self.assertTrue(0 <= next_fwd < 48)
+            self.assertTrue(0 <= next_bwd < 48)
 
         random.seed(42)
         idx = 0
         for _ in range(2000):
             step = random.choice([-1, 1])
             idx = (idx + step + len(shell_ids)) % len(shell_ids)
-            self.assertTrue(0 <= idx < 46)
+            self.assertTrue(0 <= idx < 48)
             self.assertIsNotNone(shell_ids[idx])
 
     def test_pedestal_disc_bobbing_coordinates_and_zero_division_resilience(self) -> None:
@@ -149,7 +149,7 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         tray_kt = (ANDROID_SRC / "overlay" / "OverlayTrayBuilder.kt").read_text(encoding="utf-8")
         icons_kt = (ANDROID_SRC / "overlay" / "OverlayVectorIcons.kt").read_text(encoding="utf-8")
         shared = REPO_ROOT.parent / "shared/android/com/ghostnshell/mobile"
-        glyphs = (shared / "TrayGlyph.kt").read_text()
+        glyphs = (REPO_ROOT.parent / "apps/android/src/main/kotlin/com/ghostnshell/mobile/TrayGlyph.kt").read_text()
         self.assertIn("TrayDrawing", icons_kt)
         self.assertIn("Glyph.SETTINGS -> TrayGlyph.TOOLS", icons_kt)
         self.assertIn('TOOLS("settings", ShellPaths.TOOLS)', glyphs)
@@ -161,7 +161,7 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         for glyph in ["SIGNATURE", "MOON", "TREAT", "SCAN", "CLIP", "REPLY_LEFT", "NOTIF_BUBBLE"]:
             self.assertIn(glyph, icons_kt)
 
-        metrics = (shared / "TrayMetrics.kt").read_text()
+        metrics = (REPO_ROOT.parent / "apps/android/src/main/kotlin/com/ghostnshell/mobile/TrayMetrics.kt").read_text()
         self.assertIn("TARGET = 48", metrics)
         for symbol, expr in [("HEIGHT", "3 * TARGET + 18"), ("SPINE", "TARGET + 8"),
                              ("VISION", "2 * TARGET + 18"), ("SETTINGS", "3 * TARGET + 20")]:
@@ -184,7 +184,7 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         tray_kt = (ANDROID_SRC / "overlay" / "OverlayTrayBuilder.kt").read_text(encoding="utf-8")
         wings_kt = (ANDROID_SRC / "overlay" / "OverlaySatelliteWings.kt").read_text(encoding="utf-8")
         service_kt = (ANDROID_SRC / "overlay" / "GhostOverlayService.kt").read_text(encoding="utf-8")
-        cascade_rs = (REPO_ROOT / "crates/ghostnshell-persistence/src/settings_cascade.rs").read_text(encoding="utf-8")
+        cascade_rs = (REPO_ROOT.parent / "engine/crates/ghostnshell-persistence/src/settings_cascade.rs").read_text(encoding="utf-8")
         settings_ui_kt = (ANDROID_SRC / "ui" / "SettingsCascadeScreen.kt").read_text(encoding="utf-8")
 
         # micDotView reactive indicator
@@ -202,7 +202,7 @@ class TestMilestone4AndroidUiParityEmpirical(unittest.TestCase):
         self.assertIn('"open_reply"', service_kt)
         self.assertIn("talkComposerLp", service_kt)
 
-        sizing = (REPO_ROOT.parent / "shared/android/com/ghostnshell/mobile/ShellSizing.kt").read_text()
+        sizing = (REPO_ROOT.parent / "apps/android/src/main/kotlin/com/ghostnshell/mobile/ShellSizing.kt").read_text()
         self.assertIn("const val TINY = .18f", sizing)
         self.assertIn("const val DEFAULT = 87f / (CELL_DP * (420f / 160f))", sizing)
         self.assertIn("listOf(TINY, DEFAULT, REFERENCE, .725f)", sizing)
