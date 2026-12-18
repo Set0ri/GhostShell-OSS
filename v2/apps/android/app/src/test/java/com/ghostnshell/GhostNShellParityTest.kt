@@ -24,7 +24,7 @@ import java.security.MessageDigest
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
-class GhostNShellParityTest {
+class GhostNShellParityTest : EngineFixtureTest() {
 
     private fun newTempDir(prefix: String): File =
         Files.createTempDirectory(prefix).toFile().apply { deleteOnExit() }

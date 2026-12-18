@@ -33,8 +33,35 @@ fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
         opts.mode(0o600);
     }
     let mut file = opts.open(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
+    let result = file.write_all(bytes).and_then(|_| file.sync_all());
+    drop(file);
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    result
+}
+
+/// Persist profiles and engine checkpoints through the same private, same-directory rename.
+/// Never truncate a live file if the write, sync or replace fails.
+pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    if let Some(parent) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    let mut name = path.as_os_str().to_owned();
+    name.push(format!(
+        ".{}.{}.tmp",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let tmp = PathBuf::from(name);
+    write(&tmp, bytes)?;
+    if let Err(e) = fs::rename(&tmp, path) {
+        let _ = fs::remove_file(tmp);
+        return Err(e);
+    }
+    Ok(())
 }
 
 impl Profile {
@@ -93,16 +120,7 @@ impl Profile {
             ));
         }
         let bytes = serde_json::to_vec_pretty(next)?;
-        let parent = self.path.parent().ok_or_else(invalid)?;
-        fs::create_dir_all(parent)?;
-        let tmp = self
-            .path
-            .with_extension(format!("{}.tmp", std::process::id()));
-        write(&tmp, &bytes)?;
-        if let Err(e) = fs::rename(&tmp, &self.path) {
-            let _ = fs::remove_file(tmp);
-            return Err(e);
-        }
+        write_bytes_atomic(&self.path, &bytes)?;
         self.original = Some(bytes);
         Ok(())
     }
@@ -139,8 +157,12 @@ mod tests {
     use super::*;
     #[test]
     fn migration_preserves_data_and_rejects_stale_writes() {
-        let dir = std::env::temp_dir().join(format!("gs-profile-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("gs-profile-{}-{stamp}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
         let file = dir.join("desktop_settings.json");
         let raw = br#"{"active_shell_id":"custom","scale":0.46,"extension":{"v":3}}"#;
         fs::write(&file, raw).unwrap();

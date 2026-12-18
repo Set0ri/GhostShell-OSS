@@ -1,8 +1,8 @@
 //! Host Runtime Persistence, Atomic State Checkpointing & Corrupt-JSON Quarantine (`persistence.rs`).
 
+use ghostnshell_persistence::profile::write_bytes_atomic;
 use std::collections::HashMap;
-use std::fs::{self, File};
-use std::io::Write;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -94,36 +94,6 @@ pub(crate) fn quarantine_corrupt_file(path: &Path) -> Option<PathBuf> {
         return Some(bak_path);
     }
     None
-}
-
-pub(crate) fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)?;
-        }
-    }
-    let mut tmp_os = path.as_os_str().to_os_string();
-    tmp_os.push(".tmp");
-    let tmp_path = PathBuf::from(tmp_os);
-
-    let write_res = (|| -> std::io::Result<()> {
-        let mut f = File::create(&tmp_path)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
-        Ok(())
-    })();
-
-    if let Err(err) = write_res {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(err);
-    }
-
-    // Copying over the live file after a failed rename could truncate it.
-    let result = fs::rename(&tmp_path, path);
-    if result.is_err() {
-        let _ = fs::remove_file(&tmp_path);
-    }
-    result
 }
 
 impl HostRuntime {

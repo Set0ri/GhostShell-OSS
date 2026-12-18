@@ -211,7 +211,7 @@ class GhostOverlayService : Service() {
             syncOverlayUiFromState(res)
         }.apply {
             suppressCanvasSpeechBubbles = true
-            if (NativeEngine.getManagedRuntime(engineHandle) == null) explorer = ScreenExplorer(engineHandle)
+            if (NativeEngine.useNative(engineHandle)) explorer = ScreenExplorer(engineHandle)
             onFrameTick = { snaps, frameCount ->
                 syncTouchHandlePosition(snaps, dp)
                 syncSatelliteWindowsPosition(snaps, dp)
@@ -1659,11 +1659,6 @@ class GhostOverlayService : Service() {
             "engine.resize",
             mapOf("width" to newW, "height" to newH),
         )
-        NativeEngine.getManagedRuntime(engineHandle)?.sim?.apply {
-            screenWidth = newW
-            screenHeight = newH
-            syncDirectBuffer()
-        }
         talkComposerLp?.let { tcLp ->
             tcLp.width = (dm.widthPixels - (24 * dp).toInt()).coerceIn((220 * dp).toInt(), (424 * dp).toInt())
             trayWidgets?.chatRow?.let { cr -> runCatching { windowManager.updateViewLayout(cr, tcLp) } }

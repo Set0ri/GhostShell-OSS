@@ -2,9 +2,7 @@ package com.ghostnshell
 
 import android.os.Handler
 import android.os.Looper
-import com.ghostnshell.engine.AndroidHostRuntime
 import com.ghostnshell.engine.JsonCodec
-import com.ghostnshell.engine.WorldItemKt
 import com.ghostnshell.engine.arr
 import com.ghostnshell.engine.obj
 import kotlinx.coroutines.Dispatchers
@@ -46,12 +44,7 @@ data class CompanionSnapshot(
     val contactShadowOpacity: Float,
 )
 
-/**
- * Resilient Zero-Copy JNI Bridge + 1:1 Modular Persistent `AndroidHostRuntime` Router.
- * Matches `crates/ghostnshell-ffi/src/jni_bindings.rs` 1:1 when `libghostnshell_ffi.so` is present,
- * and seamlessly routes through persistent `AndroidHostRuntime` when running on JVM tests or
- * devices without matching native `.so` binaries.
- */
+/** All installed applications share one native session and its snapshot buffer. */
 object NativeEngine {
     const val SNAPSHOT_STRIDE_BYTES: Int = 64
 
@@ -76,10 +69,9 @@ object NativeEngine {
     }
 
     @Volatile
-    var forceManagedRuntime: Boolean = false
-
-    private val nextHandleId = AtomicLong(10_000L)
-    private val managedRuntimes = ConcurrentHashMap<Long, AndroidHostRuntime>()
+    internal var fixtureFactory: ((Int, Int, File?, Boolean) -> EngineFixture)? = null
+    private val nextFixture = AtomicLong(0)
+    internal val fixtures = ConcurrentHashMap<Long, EngineFixture>()
     private val nativeBuffers = ConcurrentHashMap<Long, ByteBuffer>()
     private val bufferHandles = ConcurrentHashMap<Int, Long>()
     private val rpcCounter = AtomicLong(1L)
@@ -90,8 +82,8 @@ object NativeEngine {
     @Volatile
     private var directBuffer: ByteBuffer? = null
 
-    private fun useNative(handle: Long): Boolean =
-        isJniLoaded && !forceManagedRuntime && !managedRuntimes.containsKey(handle)
+    internal fun useNative(handle: Long): Boolean =
+        isJniLoaded && !fixtures.containsKey(handle)
 
     @JvmStatic external fun nativeCreate(width: Int, height: Int): Long
     @JvmStatic external fun nativeCreateWithDir(width: Int, height: Int, dataDir: String): Long
@@ -119,7 +111,7 @@ object NativeEngine {
         height: Int = 2200,
         spawnDefaults: Boolean = true,
     ): Long {
-        if (sharedHandle != 0L && (managedRuntimes.containsKey(sharedHandle) || isJniLoaded)) {
+        if (sharedHandle != 0L && (fixtures.containsKey(sharedHandle) || isJniLoaded)) {
             return sharedHandle
         }
         // Both hosts restore the saved lineup first. A fresh phone starts in Solo.
@@ -146,37 +138,24 @@ object NativeEngine {
         dataDir: File? = null,
         spawnDefaults: Boolean = false,
     ): Long {
-        if (isJniLoaded && !forceManagedRuntime) {
-            try {
-                val h = try {
-                    nativeCreateWithDir(width, height, dataDir?.absolutePath ?: "")
-                } catch (_: UnsatisfiedLinkError) {
-                    nativeCreate(width, height)
-                }
-                if (h != 0L) {
-                    if (spawnDefaults) {
-                        executeRpcMap(h, "engine.spawn_companion", mapOf("shell_id" to "ghostshell"))
-                        executeRpcMap(h, "engine.spawn_companion", mapOf("shell_id" to "antigravity"))
-                    }
-                    return h
-                }
-            } catch (_: UnsatisfiedLinkError) {
-            }
+        fixtureFactory?.let { factory ->
+            val id = nextFixture.decrementAndGet()
+            fixtures[id] = factory(width, height, dataDir, spawnDefaults)
+            return id
         }
-        return createManaged(width, height, dataDir, spawnDefaults)
-    }
-
-    private fun createManaged(width: Int, height: Int, dataDir: File?, spawnDefaults: Boolean): Long {
-        val handle = nextHandleId.incrementAndGet()
-        managedRuntimes[handle] = AndroidHostRuntime(width, height, dataDir, spawnDefaults)
+        check(isJniLoaded) { "Missing GhostShell Rust library for this device" }
+        val handle = nativeCreateWithDir(width, height, dataDir?.absolutePath ?: "")
+        check(handle != 0L) { "Could not initialize the GhostShell Rust session" }
+        if (spawnDefaults) {
+            executeRpcMap(handle, "engine.spawn_companion", mapOf("shell_id" to "ghostshell"))
+            executeRpcMap(handle, "engine.spawn_companion", mapOf("shell_id" to "antigravity"))
+        }
         return handle
     }
 
-    fun getManagedRuntime(handle: Long): AndroidHostRuntime? = managedRuntimes[handle]
-
     fun destroy(handle: Long) {
         if (handle == 0L) return
-        val removed = managedRuntimes.remove(handle)
+        val removed = fixtures.remove(handle)
         if (removed != null) {
             removed.saveState()
         } else if (useNative(handle)) {
@@ -193,14 +172,14 @@ object NativeEngine {
     }
 
     fun tick(handle: Long, dt: Float) {
-        val rt = managedRuntimes[handle]
+        val rt = fixtures[handle]
         if (rt != null) rt.tick(dt)
         else if (useNative(handle)) runCatching { nativeTick(handle, dt) }
     }
 
     fun getDirectBuffer(handle: Long): ByteBuffer? {
-        val rt = managedRuntimes[handle]
-        if (rt != null) return rt.sim.directSnapshotBuffer
+        val rt = fixtures[handle]
+        if (rt != null) return rt.snapshot
         if (!useNative(handle)) return null
         nativeBuffers[handle]?.let { return it }
         val buf = runCatching { nativeGetDirectBuffer(handle) }.getOrNull() ?: return null
@@ -211,8 +190,8 @@ object NativeEngine {
     }
 
     fun spawnCompanion(handle: Long, id: Int, x: Float, y: Float, shellId: String = "aria") {
-        val rt = managedRuntimes[handle]
-        if (rt != null) rt.spawnShell(shellId, x, y, id)
+        val rt = fixtures[handle]
+        if (rt != null) rt.spawn(shellId, x, y, id)
         else if (useNative(handle)) {
             runCatching {
                 try {
@@ -225,96 +204,65 @@ object NativeEngine {
     }
 
     fun spawnItem(handle: Long, id: Int, itemType: Int, x: Float, y: Float) {
-        val rt = managedRuntimes[handle]
-        if (rt != null) {
-            val kind = when (itemType) { 0 -> "coin"; 1 -> "meat"; else -> "food" }
-            rt.sim.items.add(WorldItemKt(id, kind, x, y))
-        } else if (useNative(handle)) {
+        val rt = fixtures[handle]
+        if (rt != null) rt.spawnItem(id, itemType, x, y)
+        else if (useNative(handle)) {
             runCatching { nativeSpawnItem(handle, id, itemType, x, y) }
         }
     }
 
     fun handleDrag(handle: Long, id: Int, x: Float, y: Float) {
-        val rt = managedRuntimes[handle]
+        val rt = fixtures[handle]
         if (rt != null) rt.handleDrag(id, x, y)
         else if (useNative(handle)) runCatching { nativeHandleDrag(handle, id, x, y) }
     }
 
     fun releaseDrag(handle: Long, id: Int, vx: Float, vy: Float) {
-        val rt = managedRuntimes[handle]
+        val rt = fixtures[handle]
         if (rt != null) rt.releaseDrag(id, vx, vy)
         else if (useNative(handle)) runCatching { nativeReleaseDrag(handle, id, vx, vy) }
     }
 
     fun wallJumpOff(handle: Long, id: Int, pushInwardSpeed: Float, upwardImpulse: Float) {
-        val rt = managedRuntimes[handle]
-        if (rt != null) {
-            rt.sim.companions.firstOrNull { it.companionId == id }?.apply {
-                isClimbing = false
-                isGrounded = false
-                vx = if (x < rt.sim.screenWidth * 0.5f) kotlin.math.abs(pushInwardSpeed) else -kotlin.math.abs(pushInwardSpeed)
-                vy = -kotlin.math.abs(upwardImpulse)
-                facingLeft = vx < 0f
-                rt.sim.syncDirectBuffer()
-            }
-        } else if (useNative(handle)) {
+        val rt = fixtures[handle]
+        if (rt != null) rt.wallJumpOff(id, pushInwardSpeed, upwardImpulse)
+        else if (useNative(handle)) {
             runCatching { nativeWallJumpOff(handle, id, pushInwardSpeed, upwardImpulse) }
         }
     }
 
     fun userGrabStart(handle: Long, id: Int, currentTime: Double) {
-        val rt = managedRuntimes[handle]
-        if (rt != null) {
-            rt.sim.companions.firstOrNull { it.companionId == id }?.apply {
-                leasePriority = 3
-                leaseHolder = "user_grab"
-                leaseExpiresSec = currentTime + 3600.0
-            }
-        } else if (useNative(handle)) {
+        val rt = fixtures[handle]
+        if (rt != null) rt.userGrabStart(id, currentTime)
+        else if (useNative(handle)) {
             runCatching { nativeUserGrabStart(handle, id, currentTime) }
         }
     }
 
     fun userGrabEnd(handle: Long, id: Int) {
-        val rt = managedRuntimes[handle]
-        if (rt != null) {
-            rt.sim.companions.firstOrNull { it.companionId == id }?.apply {
-                if (leasePriority >= 3) {
-                    leasePriority = 0
-                    leaseHolder = ""
-                }
-            }
-        } else if (useNative(handle)) {
+        val rt = fixtures[handle]
+        if (rt != null) rt.userGrabEnd(id)
+        else if (useNative(handle)) {
             runCatching { nativeUserGrabEnd(handle, id) }
         }
     }
 
     fun setPerformanceMode(handle: Long, mode: Int) {
-        val rt = managedRuntimes[handle]
-        if (rt != null) {
-            val name = when (mode) {
-                0 -> "HighestPerformance"
-                2 -> "HighestQuality"
-                3 -> "Custom"
-                4 -> "Eco"
-                5 -> "Turbo"
-                6 -> "Ultra"
-                else -> "Balanced"
-            }
-            executeRpcMap(handle, "engine.set_performance_mode", mapOf("mode" to name))
-        } else if (useNative(handle)) {
+        val rt = fixtures[handle]
+        if (rt != null) rt.setPerformanceMode(handle, mode)
+        else if (useNative(handle)) {
             runCatching { nativeSetPerformanceMode(handle, mode) }
         }
     }
 
     fun setAction(handle: Long, id: Int, actionName: String): Boolean {
-        val rt = managedRuntimes[handle]
+        val rt = fixtures[handle]
         if (rt != null) return rt.setAction(id, actionName)
         return if (useNative(handle)) runCatching { nativeSetAction(handle, id, actionName) }.getOrDefault(false) else false
     }
 
     fun executeRpc(handle: Long, rpcJson: String): String {
-        val rt = managedRuntimes[handle]
+        val rt = fixtures[handle]
         if (rt != null) return rt.executeRpcJson(rpcJson)
         if (useNative(handle)) {
             return runCatching { nativeExecuteRpc(handle, rpcJson) }.getOrElse {

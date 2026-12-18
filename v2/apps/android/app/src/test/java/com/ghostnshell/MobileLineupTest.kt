@@ -6,7 +6,7 @@ import com.ghostnshell.overlay.ShellShortcuts
 import org.junit.Assert.*
 import org.junit.Test
 
-class MobileLineupTest {
+class MobileLineupTest : EngineFixtureTest() {
     @Test fun soloAndSwarmShareOnlyTheSelectedCompanion() {
         val engine = NativeEngine.ensureSharedHandle()
         try {

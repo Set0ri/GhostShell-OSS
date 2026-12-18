@@ -50,7 +50,7 @@ import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class GhostNShellRobolectricOverlayTest {
+class GhostNShellRobolectricOverlayTest : EngineFixtureTest() {
 
     private fun newTempDir(prefix: String): File =
         Files.createTempDirectory(prefix).toFile().apply { deleteOnExit() }

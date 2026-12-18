@@ -43,4 +43,4 @@ strip = "symbols"
 # Node loads a shared library directly. Keep its export table intact on macOS.
 [profile.desktop]
 inherits = "release"
-strip = "debuginfo"
+strip = "none"

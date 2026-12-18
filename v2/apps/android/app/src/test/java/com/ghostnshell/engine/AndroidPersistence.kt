@@ -41,31 +41,6 @@ object AndroidPersistence {
         }
     }
 
-    fun decodeBase64Clean(raw: String): ByteArray? {
-        val payload = raw.substringAfter("base64,", raw)
-        val out = ArrayList<Byte>((payload.length * 3) / 4 + 4)
-        var buf = 0
-        var bits = 0
-        for (ch in payload) {
-            if (ch.isWhitespace() || ch == '=') continue
-            val v = when (ch) {
-                in 'A'..'Z' -> ch.code - 'A'.code
-                in 'a'..'z' -> ch.code - 'a'.code + 26
-                in '0'..'9' -> ch.code - '0'.code + 52
-                '+', '-' -> 62
-                '/', '_' -> 63
-                else -> return null
-            }
-            buf = (buf shl 6) or v
-            bits += 6
-            if (bits >= 8) {
-                bits -= 8
-                out.add(((buf shr bits) and 0xFF).toByte())
-            }
-        }
-        return out.toByteArray()
-    }
-
     fun decodeHexClean(raw: String): ByteArray? {
         val clean = raw.filter { !it.isWhitespace() }
         if (clean.length % 2 != 0) return null

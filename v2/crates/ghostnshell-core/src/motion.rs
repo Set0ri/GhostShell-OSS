@@ -159,6 +159,40 @@ mod renderer {
         emit(tx, ty, vx, vy, 0.0, 0.0);
     }
     #[no_mangle]
+    pub extern "C" fn high_jump(floor: f64, ceiling: f64, gravity: f64) -> f64 {
+        -(2.0 * gravity.max(0.3) * ((floor - ceiling).max(140.0) * 0.8)).sqrt()
+    }
+    #[no_mangle]
+    pub extern "C" fn intercept(
+        x: f64,
+        y: f64,
+        vy: f64,
+        width: f64,
+        left: f64,
+        right: f64,
+        ceiling: f64,
+        tx: f64,
+        ty: f64,
+        top: bool,
+    ) -> bool {
+        let reached = top && y <= ceiling + 4.0;
+        let close = (x - tx).abs() <= (0.85 * width).max(44.0)
+            && y >= ty - 10.0
+            && y <= ty + 18.0
+            && vy >= -2.5;
+        if reached || close {
+            emit(
+                tx.min(right).max(left),
+                if reached { ceiling } else { ty },
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            );
+        }
+        reached || close
+    }
+    #[no_mangle]
     pub extern "C" fn toss(dx: f64, dy: f64, ms: f64, held: bool) {
         let scale = if ms > 10.0 { 50.0 / ms } else { 0.0 };
         let vx = (dx * scale).clamp(-16.0, 16.0);
@@ -180,7 +214,7 @@ mod renderer {
         vy: f64,
         gravity: f64,
         dt: f64,
-        descent: f64,
+        scale: f64,
         ceiling: f64,
         mode: u32,
         elapsed: f64,
@@ -196,6 +230,15 @@ mod renderer {
             (elapsed * 0.004).sin() * 1.15
         } else {
             vx
+        };
+        // The desktop's original size is 0.5. Scale downward travel after
+        // limiting velocity so gravity and rebound speed stay size-independent.
+        let descent = if scale <= 0.5 || vy <= 0.0 {
+            1.0
+        } else if mode != 0 {
+            scale * 2.0
+        } else {
+            (scale * 2.0).sqrt()
         };
         let y = y + vy * dt * descent;
         if y < ceiling && vy < 0.0 {

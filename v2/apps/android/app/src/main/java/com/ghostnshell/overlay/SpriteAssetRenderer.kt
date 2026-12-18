@@ -584,7 +584,7 @@ class SpriteAssetRenderer(private val context: Context) {
                 val b64Str = (rawB64 as? String)?.trim().orEmpty()
                 if (b64Str.isEmpty()) continue
                 val cleanB64 = b64Str.substringAfter("base64,", b64Str)
-                val bytes = com.ghostnshell.engine.AndroidPersistence.decodeBase64Clean(cleanB64) ?: continue
+                val bytes = com.ghostnshell.engine.decodeBase64Clean(cleanB64) ?: continue
                 if (bytes.isEmpty()) continue
                 runCatching {
                     File(targetDir, fileName).writeBytes(bytes)

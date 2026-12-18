@@ -551,6 +551,7 @@ pub(crate) fn route(
         "runtime.provider.live" => {
             rpc_ok(id, json!(ghostnshell_ai::companion::live_provider(params)))
         }
+        "runtime.provider.offline" => rpc_ok(id, ghostnshell_ai::dialogue::reply(params)),
         "runtime.provider.prepare" => rpc_ok(id, ghostnshell_ai::companion::prepare(params)),
         "runtime.provider.decode" => rpc_ok(
             id,

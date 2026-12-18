@@ -46,7 +46,7 @@ object AndroidUiLabHandlers {
                 @Suppress("UNCHECKED_CAST")
                 val m = raw as? Map<String, Any?> ?: return@forEachIndexed
                 val fn = m.str("filename", "ref_$idx.png")
-                val bytes = m.optStr("bytes_base64")?.let { AndroidPersistence.decodeBase64Clean(it) }
+                val bytes = m.optStr("bytes_base64")?.let { decodeBase64Clean(it) }
                     ?: m.optStr("bytes_hex")?.let { AndroidPersistence.decodeHexClean(it) }
                     ?: m.optStr("file_path")?.let { runCatching { File(it).readBytes() }.getOrNull() }
                     ?: CharacterStudioKt.encodeRgbaPng(192, 64, idx)

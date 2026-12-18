@@ -191,14 +191,14 @@ object AndroidCatalogAiHandlers {
 
         val blobs = ArrayList<Pair<String, ByteArray>>()
         (params.optStr("sprite_base64") ?: params.optStr("idle_png_base64"))?.let { b64 ->
-            AndroidPersistence.decodeBase64Clean(b64)?.takeIf { it.isNotEmpty() }?.let {
+            decodeBase64Clean(b64)?.takeIf { it.isNotEmpty() }?.let {
                 blobs.add("idle.png" to it)
             }
         }
         params.arr("reference_images")?.forEachIndexed { idx, raw ->
             val m = raw as? Map<*, *> ?: return@forEachIndexed
             val fn = m["filename"]?.toString() ?: "ref_$idx.png"
-            val bytes = (m["bytes_base64"] ?: m["data_base64"])?.toString()?.let { AndroidPersistence.decodeBase64Clean(it) }
+            val bytes = (m["bytes_base64"] ?: m["data_base64"])?.toString()?.let { decodeBase64Clean(it) }
             if (bytes != null && bytes.isNotEmpty()) blobs.add(fn to bytes)
         }
         if (blobs.isEmpty()) {

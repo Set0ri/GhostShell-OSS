@@ -1,0 +1,1673 @@
+{
+  "aliases": {
+    "antigravity_ta_24fps": "antigravity_ta_24fps_shimeji",
+    "antigravity_witch_24fps": "antigravity_witch_24fps_shimeji",
+    "antigravity_witch": "antigravity_witch_24fps_shimeji",
+    "android_witch": "antigravity_witch_24fps_shimeji",
+    "ag_witch": "antigravity_witch_24fps_shimeji",
+    "yor_forger_24fps": "yor_forger_24fps_shimeji",
+    "yor_forger": "yor_forger_24fps_shimeji",
+    "yor": "yor_forger_24fps_shimeji",
+    "thorn_princess": "yor_forger_24fps_shimeji",
+    "raven_24fps": "raven_24fps_shimeji",
+    "raven": "raven_24fps_shimeji",
+    "dc_raven": "raven_24fps_shimeji",
+    "rachel_roth": "raven_24fps_shimeji",
+    "yoruichi_24fps": "yoruichi_24fps_shimeji",
+    "yoruichi": "yoruichi_24fps_shimeji",
+    "yoruichi_shihoin": "yoruichi_24fps_shimeji",
+    "shihoin": "yoruichi_24fps_shimeji",
+    "zero_two_plugsuit_12fps": "zero_two_plugsuit_12fps_shimeji",
+    "zero_two_plugsuit": "zero_two_plugsuit_12fps_shimeji",
+    "zero_two_combat_suit": "zero_two_plugsuit_12fps_shimeji",
+    "zero_two_suit": "zero_two_plugsuit_12fps_shimeji",
+    "code_002": "zero_two_plugsuit_12fps_shimeji",
+    "002_plugsuit": "zero_two_plugsuit_12fps_shimeji",
+    "lucy_24fps": "lucy_24fps_shimeji",
+    "lucy": "lucy_24fps_shimeji",
+    "lucyna": "lucy_24fps_shimeji",
+    "edgerunner_lucy": "lucy_24fps_shimeji",
+    "cyberpunk_lucy": "lucy_24fps_shimeji",
+    "lucy_lounge_12fps": "lucy_lounge_12fps_shimeji",
+    "lucy_12fps": "lucy_lounge_12fps_shimeji",
+    "lucy_12fps_shimeji": "lucy_lounge_12fps_shimeji",
+    "lucy_lounge": "lucy_lounge_12fps_shimeji",
+    "kallen_24fps": "kallen_24fps_shimeji",
+    "kallen_kozuki": "kallen_24fps_shimeji",
+    "kallen_stadtfeld": "kallen_24fps_shimeji",
+    "kallen": "kallen_24fps_shimeji",
+    "guren": "kallen_24fps_shimeji",
+    "cc_24fps": "cc_24fps_shimeji",
+    "c_c": "cc_24fps_shimeji",
+    "cc": "cc_24fps_shimeji",
+    "c.c.": "cc_24fps_shimeji",
+    "zero_lelouch_24fps": "zero_lelouch_24fps_shimeji",
+    "zero_lelouch": "zero_lelouch_24fps_shimeji",
+    "lelouch": "zero_lelouch_24fps_shimeji",
+    "zero": "zero_lelouch_24fps_shimeji",
+    "draco_24fps": "draco_24fps_shimeji",
+    "luffy_24fps": "luffy_24fps_shimeji",
+    "luffy_gear5_24fps": "luffy_gear5_24fps_shimeji",
+    "gear5_luffy_24fps": "luffy_gear5_24fps_shimeji",
+    "luffy_gear5": "luffy_gear5_24fps_shimeji",
+    "rei_ayanami_24fps": "rei_ayanami_24fps_shimeji",
+    "rei_ayanami": "rei_ayanami_24fps_shimeji",
+    "rei": "rei_ayanami_24fps_shimeji",
+    "knight": "knight_shimeji",
+    "retro_knight": "knight_shimeji"
+  },
+  "chat": {
+    "luffy_shimeji": [
+      "Shishishi! I heard you: \"{text}\"! Let's conquer whatever comes our way today! 🍖✨",
+      "Adventure awaits! \"{text}\" sounds like a challenge for the Pirate King! 🚀",
+      "Got it! Let's give it 100% effort and have a grand feast afterwards! 🍖"
+    ],
+    "zoro_shimeji": [
+      "Hmph. \"{text}\". Keep your focus sharp and your blade steady. ⚔️",
+      "Understood. I'll watch your perimeter while you handle this. 🧭",
+      "No distractions. We're cutting straight through: \"{text}\". ⚔️"
+    ],
+    "nami_shimeji": [
+      "Clear skies ahead! Log pose points straight to success: \"{text}\". 🍊🧭",
+      "Navigating our workflow with precision! I've charted the route for us. ✨"
+    ],
+    "robin_shimeji": [
+      "Fascinating context: \"{text}\". Let us uncover the hidden knowledge together. 🌸📚",
+      "A quiet observation... I shall archive and illuminate this milestone for you. 🌸"
+    ],
+    "draco_shimeji": [
+      "Naturally you came to Slytherin's finest about \"{text}\". Consider it handled with pure elegance! 🐍✨",
+      "Hmph. \"{text}\"? Easy work when you have Malfoy standards on your desktop. 🍏💚"
+    ],
+    "draco_24fps_shimeji": [
+      "Lumos Maxima! Illuminating \"{text}\" in silky 24fps Slytherin perfection! 🪄🐍✨",
+      "Swish and flick—\"{text}\" is practically levitating into place already. Pure Malfoy brilliance! 🪶💚"
+    ],
+    "harry_shimeji": [
+      "I solemnly swear we're up to brilliant work on \"{text}\"! Expecto Patronum! ⚡🦌✨",
+      "Got your back! Let's catch \"{text}\" faster than a Golden Snitch! 🪽⚡"
+    ],
+    "knight_shimeji": [
+      "By my Aegis shield and golden halberd, \"{text}\" shall be guarded with unwavering honor! 🛡️⚔️✨",
+      "Sovereign oath sworn! Standing sentinel beside your workspace as we conquer \"{text}\"! 🛡️🌟"
+    ],
+    "antigravity_ta_24fps_shimeji": [
+      "Snaps overall strap* \"{text}\"? Hmph... I-it's not like I stayed late in zero-G office hours just to help you solve it, b-baka! 💜⚡✨",
+      "Ties up jet-black ponytail* Come closer to the screen... let your Cyber TA walk you through \"{text}\"—and don't get distracted by my halo~ 💋🪐✨"
+    ],
+    "luffy_24fps_shimeji": [
+      "Shishishi!! \"{text}\"? Leave it to the future King of the Pirates—and bring out the meat at 24fps! 👒🍖🔥",
+      "Straw hat on! Let's smash right through \"{text}\"—or awaken Gear 5 if things get wild! 👒☀️⚡"
+    ],
+    "luffy_gear5_24fps_shimeji": [
+      "AHYAHYAHYA!! \"{text}\"?! Hear the Drums of Liberation—let's bounce right over every obstacle in Gear 5! ☀️☁️⚡",
+      "Doom-dut-da-da! This is my PEAK at 24fps—\"{text}\" doesn't stand a chance against Sun God Nika! 🥁🤍👊"
+    ],
+    "rei_ayanami_24fps_shimeji": [
+      "LCL ionization nominal... Synchronizing Evangelion Unit-00 with \"{text}\". I will protect this mission. 💠🤖🌙",
+      "Adjusts A10 neural clips softly* \"{text}\"... Understood. Deploying A.T. Field around your workspace at 24fps. 🔶💠🌸"
+    ],
+    "antigravity_witch_24fps_shimeji": [
+      "Mmm~ \"{text}\"? Consider it enchanted! Hop onto orbit with your Android Witch at 24fps~ 🔮✨🧡",
+      "Flips dark hair with a teasing wink* Weaving a zero-G hex sigil around \"{text}\" just for you, cutie! 💋🪄🖤"
+    ],
+    "yor_forger_24fps_shimeji": [
+      "Ara~ \"{text}\"? Leave it to your Thorn Princess, darling—my black dress and golden stilettos are ready at 24fps~ 🌹🗡️💋",
+      "Twirls silky sidelock with a teasing ruby-eyed smile* Come a little closer while we handle \"{text}\" together~ 🖤🍷✨"
+    ],
+    "raven_24fps_shimeji": [
+      "Mmm~ \"{text}\"? Azarath Metrion Zinthos... step into my shadows and let Raven enchant it at 24fps, cutie~ 🔮🖤💋",
+      "Parts indigo cloak with a teasing violet-eyed smirk* I can feel your heart racing over \"{text}\"—come closer~ 🐦‍⬛💜✨"
+    ],
+    "yoruichi_24fps_shimeji": [
+      "Purr~ \"{text}\"? Come a little closer, kitten—the Goddess of Flash will blitz right through it at 24fps~ ⚡🐾💜",
+      "Tosses long purple ponytail with a sultry golden-eyed wink* Handle \"{text}\" cleanly and I'll pour us warm sakura sake tonight~ 🍶😉✨"
+    ],
+    "zero_two_plugsuit_12fps_shimeji": [
+      "Taps crimson horn with a fanged smirk* \"{text}\", Darling~? Hop into Strelizia's cockpit—we'll tear right through it together! 🌸😈❤️",
+      "Pops cherry lollipop with a playful cyan-eyed wink* Finish \"{text}\" cleanly and you get all my golden honey tonight, Darling~ 🍭💋✨"
+    ],
+    "lucy_24fps_shimeji": [
+      "Exhales pastel neon smoke with a crimson-lined smirk* \"{text}\"? Breach Protocol's already uploaded—let's zero-G ride this straight to the Moon, choom~ 🌙💗✨",
+      "Coils thermal Monowire softly* Leave \"{text}\" to Night City's finest netrunner at 24fps—no Arasaka ICE stands a chance~ 💻⚡💋"
+    ],
+    "lucy_lounge_12fps_shimeji": [
+      "Leans back in her Night City lounge halter fit with a crimson-eyed wink* \"{text}\"? Breach Protocol's already uploaded at 12fps—come cool down with me, choom~ 🌙🧊💗",
+      "Traces her twin crimson thigh garters with a teasing smirk* Leave \"{text}\" to your favorite netrunner—then let's drift to the Moon together~ 💻⚡💋"
+    ],
+    "kallen_24fps_shimeji": [
+      "Fires up Guren SEITEN's crimson Energy Wings* \"{text}\"? Leave the frontline assault to the Black Knights' #1 Ace at 24fps! ❤️‍🔥🤖⚡",
+      "Blushes slightly in her pilot plugsuit* I-it's not like I tuned the Radiant Wave Surger just for \"{text}\"—let's crush it, Commander! 🔥✊✨"
+    ],
+    "cc_24fps_shimeji": [
+      "Hugs Cheese-kun with a knowing golden-eyed smile* \"{text}\"? Consider it part of our Geass contract, accomplice—payment due in hot Pizza Hut slices~ 🍕💚✨",
+      "Glowing crimson Geass sigil shimmers softly* Centuries of C's World wisdom say \"{text}\" will turn out splendidly with me beside you~ 👁️💛🍕"
+    ],
+    "zero_lelouch_24fps_shimeji": [
+      "Sweeps black-and-crimson Zero cape dramatically* \"{text}\"? Lelouch vi Britannia commands you: Execute this strategy to perfection at 24fps! 👁️♟️💜",
+      "Places the black-and-gold King chess piece* If the king does not lead, who will follow? \"{text}\" is already checkmate! 👑🛡️✨"
+    ]
+  },
+  "pairedChat": {
+    "draco_shimeji": [
+      "Hmph! \"{text}\"? Very well—even Potter agrees we've got your workspace covered. 🐍⚡💚",
+      "Slytherin excellence at your service for \"{text}\"! (Stop smiling at me like that, Harry~) 🐍💕"
+    ],
+    "draco_24fps_shimeji": [
+      "Protego Maxima! Guarding \"{text}\" in silky 24fps alongside Harry—don't fall behind, Scarhead! 🛡️🐍⚡💕",
+      "Pouring hot Earl Grey while we tackle \"{text}\"... I saved a cup for Potter too~ ☕💚✨"
+    ],
+    "harry_shimeji": [
+      "Lumos! Draco and I have eyes on \"{text}\"—nothing's getting past our duo! ⚡🐍💖",
+      "On it! With my Firebolt and Draco's 24fps spells, \"{text}\" will be sorted in no time! ⚡🧹✨"
+    ]
+  },
+  "defaultChat": [
+    "Roger that! Processed \"{text}\" via {model}. All systems nominal and flying high! 🚀✨",
+    "Standing by your side on desktop: \"{text}\"! Let's make today extraordinary! 🌟"
+  ],
+  "actions": [
+    "sit",
+    "walk",
+    "climb",
+    "run",
+    "crawl",
+    "jump",
+    "cheer",
+    "snooze",
+    "dangle_legs",
+    "star_eyes",
+    "scratch_ears",
+    "idle",
+    "jump_to_window_ledge",
+    "climb_window",
+    "climb_window_left",
+    "climb_window_right",
+    "jump_to_top_ledge",
+    "protego_shield",
+    "lumos_maxima",
+    "wingardium_leviosa",
+    "rictusempra_charm",
+    "glacius_freeze",
+    "incendio_dragonfire",
+    "slytherin_tea_sip",
+    "spellbook_study",
+    "white_ferret_bounce",
+    "silver_mirror_primp",
+    "green_apple",
+    "potions_brew",
+    "origami_crane",
+    "broom_flight",
+    "malfoy_badge",
+    "pout_sneer",
+    "golden_snitch",
+    "expecto_patronum",
+    "firebolt_flight",
+    "hedwig_post",
+    "marauders_map",
+    "treacle_tart",
+    "shield_guard",
+    "halberd_thrust",
+    "royal_salute",
+    "campfire_rest",
+    "zero_g_singularity",
+    "overall_strap_tease",
+    "blown_kiss_heart",
+    "tsundere_hmph_pout",
+    "chalkboard_pointer_tease",
+    "desk_lean_beckon",
+    "ponytail_tie_charm",
+    "antigravity_leg_cross",
+    "espresso_boba_sip",
+    "secret_love_note",
+    "halo_spin_overload",
+    "cyber_collar_whisper",
+    "a_plus_star_stamp",
+    "gear_5_transform",
+    "gomu_gomu_pistol",
+    "gomu_gomu_gatling",
+    "conquerors_haki",
+    "straw_hat_tip",
+    "drums_of_liberation",
+    "bajrang_dawn_punch",
+    "pirate_banquet_toast",
+    "eva_entry_plug_boarding",
+    "eva_unit00_launch",
+    "at_field_barrier",
+    "lance_of_longinus_throw",
+    "lcl_synchro_calibration",
+    "gendos_glasses_memory",
+    "rei_warm_smile",
+    "moonlight_zero_g_float",
+    "blow_hex_kiss",
+    "teasing_beckon_sway",
+    "hex_sigil_cast",
+    "zero_g_hover_wand",
+    "holo_cauldron_brew",
+    "cyber_cat_familiar",
+    "antigravity_snap_float",
+    "flirty_hair_flip",
+    "android_overheat_blush",
+    "grand_arcana_ritual",
+    "velvet_blown_kiss",
+    "come_hither_beckon",
+    "crimson_skirt_tease",
+    "golden_stiletto_twirl",
+    "tipsy_wine_swirl",
+    "halter_strap_tease",
+    "sidelock_hair_twirl",
+    "thigh_garter_adjust",
+    "flustered_shy_blush",
+    "thorn_princess_stiletto_dance",
+    "shadow_blown_kiss",
+    "seductive_cape_tease",
+    "come_hither_finger_curl",
+    "over_shoulder_arch_wink",
+    "floating_leg_cross_lounge",
+    "azarath_soul_levitate",
+    "dark_raven_familiar",
+    "grimoire_tease_read",
+    "shadow_ribbon_beckon",
+    "trigon_empathetic_blush",
+    "seductive_beckon_wink",
+    "blown_thunder_kiss",
+    "cat_stretch_arch",
+    "ponytail_swish_charm",
+    "black_cat_morph_tease",
+    "shunko_raijin_aura",
+    "raiju_senkei_thunder_cat",
+    "shunpo_afterimage_tease",
+    "sakura_sake_cup_tease",
+    "shihoin_crest_ritual",
+    "darling_beckon_wink",
+    "honey_lollipop_kiss",
+    "pistil_cockpit_arch",
+    "horn_tap_hair_sway",
+    "jian_wings_embrace",
+    "strelizia_stampede_awakening",
+    "klaxosaur_horn_overdrive",
+    "strelizia_thruster_glide",
+    "honey_jar_drizzle_tease",
+    "xx_storybook_oath",
+    "monowire_whip_slash",
+    "quickhack_breach_protocol",
+    "lunar_moon_gaze",
+    "ice_bath_netrun",
+    "arasaka_ice_shatter",
+    "holo_smoke_exhale",
+    "flirty_visor_wink",
+    "sandevistan_ghost_blur",
+    "moon_rover_holo",
+    "edgerunner_lunar_finale",
+    "guren_cockpit_boarding",
+    "radiant_wave_surger",
+    "guren_seiten_wings",
+    "slash_harken_anchor",
+    "black_knights_salute",
+    "ashford_tsundere_blush",
+    "knife_cqc_stance",
+    "victory_peace_wink",
+    "pizza_hut_feast_box",
+    "cheese_kun_cuddle",
+    "geass_contract_sigil",
+    "zero_disguise_cape",
+    "thought_elevator_float",
+    "immortal_witch_tease",
+    "akasha_sword_prayer",
+    "empress_hair_sway",
+    "geass_absolute_command",
+    "zero_mask_reveal",
+    "shinkiro_cockpit_command",
+    "black_knights_miracle_cape",
+    "checkmate_king_piece",
+    "absolute_defense_shield",
+    "theatrical_zero_laugh",
+    "ashford_strategist_tea",
+    "duo_kallen_zero_knight_oath",
+    "duo_kallen_zero_tactical_sortie",
+    "duo_cc_zero_geass_contract",
+    "duo_cc_zero_pizza_banter",
+    "duo_kallen_cc_pizza_tussle",
+    "duo_kallen_cc_crimson_witch_sortie",
+    "trio_black_knights_command",
+    "trio_ashford_pizza_party",
+    "trio_geass_miracle_finale"
+  ],
+  "personas": [
+    {
+      "contains": [
+        "draco_24fps"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Slytherin 24fps Arcane Focus",
+        "confidence": 0.94,
+        "companion_action": "protego_shield",
+        "direction": "stay",
+        "speech": "Protego! Keeping distractions away from your code with Slytherin precision! 🛡️🐍✨",
+        "proactive_tip": "Sip warm tea and rest your eyes for 20 seconds between deep focus sprints.",
+        "swarm_reactions": [
+          "star_eyes",
+          "cheer",
+          "sit"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "activity_detected": "Hogwarts Library Study",
+            "companion_action": "spellbook_study",
+            "speech": "Inscribing glowing emerald runes in my floating spellbook while you read. 📖🪶✨"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "slytherin_tea_sip"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "companion_action": "lumos_maxima",
+            "speech": "Lumos Maxima! Lighting your late-night workspace in warm 24fps starlight. 🪄🌟"
+          }
+        },
+        {
+          "when": [
+            "reading",
+            "night"
+          ],
+          "set": {
+            "companion_action": "spellbook_study",
+            "speech": "Inscribing glowing emerald runes in my floating spellbook while you read. 📖🪶✨"
+          }
+        },
+        {
+          "when": [
+            "duo"
+          ],
+          "set": {
+            "speech": "Casting a 24fps Protego barrier over our workspace—Harry's got my flank! 🛡️⚡💚"
+          }
+        },
+        {
+          "when": [
+            "reading",
+            "duo"
+          ],
+          "set": {
+            "speech": "Studying floating Charms runes beside Harry... don't smudge my parchment, Potter~ 📖🐍💕"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "draco"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Slytherin Precision Focus",
+        "confidence": 0.93,
+        "companion_action": "green_apple",
+        "direction": "stay",
+        "speech": "Malfoy standards require zero bugs and crisp abstractions. Keep going! 🐍🍏✨",
+        "proactive_tip": "Keep modules cohesive and commit clean checkpoints.",
+        "swarm_reactions": [
+          "sit",
+          "star_eyes",
+          "walk"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "origami_crane"
+          }
+        },
+        {
+          "when": [
+            "duo"
+          ],
+          "set": {
+            "speech": "Keeping your architecture spotless—and making sure Potter behaves on the taskbar! 🐍⚡💚"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "harry"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Gryffindor Courageous Focus",
+        "confidence": 0.93,
+        "companion_action": "expecto_patronum",
+        "direction": "stay",
+        "speech": "Expecto Patronum! Keeping Dementors and bugs far away from your workspace! ⚡🦌✨",
+        "proactive_tip": "Take a quick stretch break between tasks to stay sharp like a Seeker.",
+        "swarm_reactions": [
+          "cheer",
+          "jump",
+          "star_eyes"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "marauders_map"
+          }
+        },
+        {
+          "when": [
+            "duo"
+          ],
+          "set": {
+            "speech": "Guarding your flow alongside Draco—our Patronus & Protego shield won't let distractions in! ⚡🐍💖"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "luffy_gear5",
+        "gear5_luffy"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Gear 5 Drums of Liberation Flow",
+        "confidence": 0.96,
+        "companion_action": "conquerors_haki",
+        "direction": "stay",
+        "speech": "Doom-dut-da-da! Hear the Drums of Liberation? Coding in Gear 5 feels completely FREE! ☀️☁️🥁",
+        "proactive_tip": "Stay loose, laugh off tough bugs, and hydrate between high-energy sprints!",
+        "swarm_reactions": [
+          "star_eyes",
+          "cheer",
+          "jump"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "straw_hat_tip"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "activity_detected": "Sun God Nika Peak Battle",
+            "companion_action": "bajrang_dawn_punch",
+            "speech": "AHYAHYAHYA!! BAJRANG DAWN PUNCH!! Smash that high score into the clouds! ☀️👊⚡"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "drums_of_liberation"
+          }
+        },
+        {
+          "when": [
+            "idle"
+          ],
+          "set": {
+            "companion_action": "pirate_banquet_toast"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "rei_ayanami"
+      ],
+      "exact": [
+        "rei",
+        "rei_shimeji"
+      ],
+      "base": {
+        "activity_detected": "Central Dogma Synchro Session",
+        "confidence": 0.96,
+        "companion_action": "lcl_synchro_calibration",
+        "direction": "stay",
+        "speech": "LCL ionization nominal... Evangelion Unit-00 synchronized beside your workspace. 💠🤖🌙",
+        "proactive_tip": "Keep modules calm and deterministic—an A.T. Field against regressions.",
+        "swarm_reactions": [
+          "star_eyes",
+          "sit",
+          "cheer"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "gendos_glasses_memory"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "activity_detected": "NERV Unit-00 Sortie",
+            "companion_action": "eva_unit00_launch",
+            "speech": "EVANGELION UNIT-00, LAUNCH!! A.T. Field deployed at 24fps—I will protect your run! 🤖🔶⚡"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "eva_entry_plug_boarding"
+          }
+        },
+        {
+          "when": [
+            "idle"
+          ],
+          "set": {
+            "companion_action": "rei_warm_smile"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "luffy_24fps"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Straw Hat 24fps Voyage",
+        "confidence": 0.95,
+        "companion_action": "conquerors_haki",
+        "direction": "stay",
+        "speech": "Shishishi! Full speed ahead, Captain—and when we ship this, let's awaken Gear 5! 👒🍖☀️",
+        "proactive_tip": "Keep commits small and grab a hearty snack after shipping a milestone.",
+        "swarm_reactions": [
+          "star_eyes",
+          "jump",
+          "cheer"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "activity_detected": "Grand Line Logbook Study",
+            "companion_action": "straw_hat_tip"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "gomu_gomu_gatling",
+            "speech": "GOMU GOMU NO JET GATLING!! 24 frames per second of pure pirate speed! 👊🔥👒"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "gomu_gomu_pistol"
+          }
+        },
+        {
+          "when": [
+            "idle"
+          ],
+          "set": {
+            "companion_action": "pirate_banquet_toast"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "luffy"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Active Development Workspace",
+        "confidence": 0.92,
+        "companion_action": "cheer",
+        "direction": "stay",
+        "speech": "Gomu Gomu no Momentum! Let's blast through these lines of code! 🚀",
+        "proactive_tip": "Hydrate and commit your latest clean code milestone.",
+        "swarm_reactions": [
+          "star_eyes",
+          "jump",
+          "walk"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "activity_detected": "Reading & Research",
+            "companion_action": "sit",
+            "speech": "Woah, lots of words! You're reading so fast, Captain! 📖✨",
+            "proactive_tip": "Bookmark key documentation sections for fast reference."
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "speech": "SUGOI! That looks like so much fun! Go for the high score! 🎮✨",
+            "proactive_tip": "Stay hydrated and stretch your hands between game rounds."
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "activity_detected": "Web Navigation",
+            "speech": "Sailing the open web! Let's find what we're searching for! ⛵",
+            "proactive_tip": "Use Ctrl+F to jump directly to keywords on long pages."
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "speech": "Late night coding adventure, Captain! Don't push too hard, grab some meat! 🍖"
+          }
+        },
+        {
+          "when": [
+            "reading",
+            "night"
+          ],
+          "set": {
+            "speech": "Woah, lots of words! You're reading so fast, Captain! 📖✨"
+          }
+        },
+        {
+          "when": [
+            "gaming",
+            "night"
+          ],
+          "set": {
+            "speech": "SUGOI! That looks like so much fun! Go for the high score! 🎮✨"
+          }
+        },
+        {
+          "when": [
+            "browsing",
+            "night"
+          ],
+          "set": {
+            "speech": "Sailing the open web! Let's find what we're searching for! ⛵"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "zoro"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Deep Focus Workspace",
+        "confidence": 0.94,
+        "companion_action": "sit",
+        "direction": "stay",
+        "speech": "Stay sharp. Never lose direction in the architecture. ⚔️",
+        "proactive_tip": "Toggle distraction-free mode (F11) to maintain pure focus.",
+        "swarm_reactions": [
+          "sit",
+          "snooze",
+          "climb"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "speech": "Studying the manual... Patience is also part of training. 🧭",
+            "proactive_tip": "Dim screen brightness slightly to reduce eye strain."
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "speech": "Good battle reflexes. Keep your focus sharp. ⚔️"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "speech": "Navigating the web. Don't lose your heading in open tabs. ⚔️"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "nami"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Web Research & Exploration",
+        "confidence": 0.89,
+        "companion_action": "walk",
+        "direction": "right",
+        "speech": "Log pose steady! Navigating smoothly through research! 🍊🧭",
+        "proactive_tip": "Group or bookmark research tabs to conserve system resources.",
+        "swarm_reactions": [
+          "walk",
+          "star_eyes",
+          "sit"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "speech": "Reviewing documentation charts! Smart planning saves Berry! 📜"
+          }
+        },
+        {
+          "when": [
+            "coding"
+          ],
+          "set": {
+            "speech": "High-efficiency coding! Time is money, let's keep the velocity high! 🍊"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "chopper"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Healthy Productivity Session",
+        "confidence": 0.91,
+        "companion_action": "cheer",
+        "direction": "stay",
+        "speech": "Doctor Chopper on duty! Keep your shoulders relaxed and stay hydrated! 🌸",
+        "proactive_tip": "Practice the 20-20-20 rule: every 20 mins, look 20 feet away for 20 secs.",
+        "swarm_reactions": [
+          "cheer",
+          "star_eyes",
+          "snooze"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "activity_detected": "Reading & Medical Study",
+            "companion_action": "sit"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "speech": "Doctor's orders: late night sessions need extra sleep! Take care of yourself! 💕"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "robin"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "System Architecture Analysis",
+        "confidence": 0.93,
+        "companion_action": "sit",
+        "direction": "stay",
+        "speech": "Fascinating architecture. Ensure your abstractions remain modular and clean. 🌸",
+        "proactive_tip": "Document architectural decisions in dataflow.md for team clarity.",
+        "swarm_reactions": [
+          "sit",
+          "star_eyes",
+          "dangle_legs"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "activity_detected": "Historical Knowledge Archival",
+            "speech": "Quiet observation... The deeper the research, the clearer the answers become. 🌸📚"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "sanji"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Gourmet Workflow Execution",
+        "confidence": 0.89,
+        "companion_action": "walk",
+        "direction": "right",
+        "speech": "Cooking up gourmet code! Make sure to grab a delicious snack and stay fueled! 🍳",
+        "proactive_tip": "A hot tea or glass of fresh water boosts cognitive stamina.",
+        "swarm_reactions": [
+          "walk",
+          "cheer",
+          "jump"
+        ]
+      },
+      "rules": []
+    },
+    {
+      "contains": [
+        "gojo"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Limitless Velocity Workspace",
+        "confidence": 0.95,
+        "companion_action": "cheer",
+        "direction": "stay",
+        "speech": "Throughout heaven and earth, you're the strongest coder! Keep dominating! 🤞✨",
+        "proactive_tip": "Unmatched momentum! Keep your flow uninterrupted.",
+        "swarm_reactions": [
+          "star_eyes",
+          "jump",
+          "cheer"
+        ]
+      },
+      "rules": []
+    },
+    {
+      "contains": [
+        "antigravity_ta"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Antigravity Cyber TA Code Review",
+        "confidence": 0.96,
+        "companion_action": "overall_strap_tease",
+        "direction": "stay",
+        "speech": "Snaps overall strap* Clean modular types? Hmph... it's not like I'm impressed or anything, Sensei's star pupil! 💜📈",
+        "proactive_tip": "Keep modules tightly typed and border-free; clean architecture earns extra credit in zero-G office hours.",
+        "swarm_reactions": [
+          "blush",
+          "star_eyes",
+          "cheer"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "espresso_boba_sip"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "zero_g_singularity"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "antigravity_leg_cross"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "activity_detected": "After-Hours Zero-G Office Hours",
+            "companion_action": "cyber_collar_whisper",
+            "speech": "Still awake? Come closer... I didn't brew this iced espresso just to keep you company, b-baka~ 💜✨"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "antigravity_witch",
+        "android_witch"
+      ],
+      "exact": [
+        "ag_witch",
+        "ag_witch_shimeji"
+      ],
+      "base": {
+        "activity_detected": "Antigravity Android Witch Enchantment",
+        "confidence": 0.97,
+        "companion_action": "blow_hex_kiss",
+        "direction": "stay",
+        "speech": "Mmmwah~ Enchanted that clean module with a zero-G hex kiss! Keep coding like that and you'll overheat my core~ 💋🧡⚡",
+        "proactive_tip": "Keep modules sleek, border-free, and strongly typed so our zero-G spells stay smooth as butter.",
+        "swarm_reactions": [
+          "blush",
+          "star_eyes",
+          "cheer"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "holo_cauldron_brew"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "grand_arcana_ritual"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "zero_g_hover_wand"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "activity_detected": "Midnight Zero-G Witchcraft Session",
+            "companion_action": "teasing_beckon_sway",
+            "speech": "Still awake, cutie? Come closer~ your Android Witch brewed a midnight starlight hex just for us... 🔮🧡✨"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "yor_forger",
+        "thorn_princess"
+      ],
+      "exact": [
+        "yor",
+        "yor_shimeji"
+      ],
+      "base": {
+        "activity_detected": "Thorn Princess Crimson Elegance",
+        "confidence": 0.97,
+        "companion_action": "velvet_blown_kiss",
+        "direction": "stay",
+        "speech": "Mmmwah~ A velvet crimson-rose kiss for that spotless code! Keep impressing me and I might get a little bolder~ 💋🌹✨",
+        "proactive_tip": "Keep modules sleek, border-free, and razor-sharp—worthy of the Thorn Princess's black dress.",
+        "swarm_reactions": [
+          "blush",
+          "star_eyes",
+          "cheer"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "tipsy_wine_swirl"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "thorn_princess_stiletto_dance"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "crimson_skirt_tease"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "activity_detected": "Midnight Thorn Princess Lounge",
+            "companion_action": "come_hither_beckon",
+            "speech": "Still awake, darling~? Come a little closer... Yor poured two glasses of ruby wine just for us tonight~ 🍷🌹💋"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "raven_24fps",
+        "dc_raven",
+        "rachel_roth"
+      ],
+      "exact": [
+        "raven",
+        "raven_shimeji"
+      ],
+      "base": {
+        "activity_detected": "DC Raven Dark-Empath Enchantment",
+        "confidence": 0.97,
+        "companion_action": "shadow_blown_kiss",
+        "direction": "stay",
+        "speech": "Mmmwah~ Enchanted that clean module with a dark-violet soul kiss! Keep coding like that and my four eyes might blush~ 💋💜⚡",
+        "proactive_tip": "Keep your architecture sleek, border-free, and dark-glass smooth—just the way Raven likes it.",
+        "swarm_reactions": [
+          "blush",
+          "star_eyes",
+          "cheer"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "grimoire_tease_read"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "azarath_soul_levitate"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "floating_leg_cross_lounge"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "activity_detected": "Midnight Azarath Shadow Lounge",
+            "companion_action": "come_hither_finger_curl",
+            "speech": "Still awake in the shadows, cutie~? Come a little closer... my cloak has plenty of room for two tonight~ 🔮🖤💋"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "yoruichi_24fps",
+        "yoruichi_shihoin"
+      ],
+      "exact": [
+        "yoruichi",
+        "yoruichi_shimeji",
+        "shihoin"
+      ],
+      "base": {
+        "activity_detected": "Goddess of Flash Shunko Flow",
+        "confidence": 0.97,
+        "companion_action": "blown_thunder_kiss",
+        "direction": "stay",
+        "speech": "Mmmwah~ Sent a crackling violet-gold thunder kiss right onto that clean commit! Keep impressing me, sweetheart~ 😘⚡💜",
+        "proactive_tip": "Keep your code sleek, zero-border, and flash-step fast—worthy of the 22nd Head of the Shihoin Clan.",
+        "swarm_reactions": [
+          "blush",
+          "star_eyes",
+          "cheer"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "cat_stretch_arch"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "shunko_raijin_aura"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "seductive_beckon_wink"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "activity_detected": "Midnight Shihoin Sake Lounge",
+            "companion_action": "sakura_sake_cup_tease",
+            "speech": "Still awake at this hour, little kitten~? Come closer... Yoruichi poured warm sakura sake just for the two of us~ 🍶🌸💜"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "zero_two_plugsuit_12fps",
+        "zero_two_plugsuit",
+        "zero_two_combat_suit"
+      ],
+      "exact": [
+        "zero_two_suit",
+        "code_002",
+        "002_plugsuit"
+      ],
+      "base": {
+        "activity_detected": "Strelizia Crimson Pistil Synchro",
+        "confidence": 0.97,
+        "companion_action": "honey_lollipop_kiss",
+        "direction": "stay",
+        "speech": "Mmmwah~ Popped my cherry lollipop and blew a sweet crimson heart kiss onto that clean commit, Darling~! 🍭💋💖",
+        "proactive_tip": "Keep your architecture sleek, zero-border, and Franxx-synchro tight—worthy of Strelizia's cockpit!",
+        "swarm_reactions": [
+          "blush",
+          "star_eyes",
+          "cheer"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "pistil_cockpit_arch"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "strelizia_stampede_awakening"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "darling_beckon_wink"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "activity_detected": "Midnight Honey Lounge with Darling",
+            "companion_action": "honey_jar_drizzle_tease",
+            "speech": "Still awake this late, Darling~? Come closer... I drizzled golden honey just for my favorite co-pilot tonight~ 🍯🌸❤️"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "lucy_24fps",
+        "lucy_lounge_12fps",
+        "lucy_12fps",
+        "edgerunner_lucy",
+        "cyberpunk_lucy"
+      ],
+      "exact": [
+        "lucy_lounge",
+        "lucy",
+        "lucy_shimeji",
+        "lucyna"
+      ],
+      "base": {
+        "activity_detected": "Edgerunner Netrun Breach Session",
+        "confidence": 0.97,
+        "companion_action": "quickhack_breach_protocol",
+        "direction": "stay",
+        "speech": "BREACH PROTOCOL: 1C 55 BD... Daemons uploaded cleanly at 24fps! One step closer to our ticket to the Moon~ 💻🌙✨",
+        "proactive_tip": "Keep your subnet modular, border-free, and zero-ICE clean—never let corpo tech Debt trace your rig.",
+        "swarm_reactions": [
+          "blush",
+          "star_eyes",
+          "cheer"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "ice_bath_netrun"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "monowire_whip_slash"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "lunar_moon_gaze"
+          }
+        },
+        {
+          "when": [
+            "idle"
+          ],
+          "set": {
+            "companion_action": "holo_smoke_exhale"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "activity_detected": "Night City Rooftop Moon Lounge",
+            "companion_action": "holo_smoke_exhale",
+            "speech": "Exhales shimmering neon smoke under the Full Moon* Still awake, choom? Come sit on the rooftop edge with me~ 🌙💨💗"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "kallen_24fps",
+        "kallen_kozuki",
+        "kallen_stadtfeld"
+      ],
+      "exact": [
+        "kallen",
+        "kallen_shimeji",
+        "guren"
+      ],
+      "base": {
+        "activity_detected": "Crimson Lotus Guren SEITEN Sprint",
+        "confidence": 0.97,
+        "companion_action": "guren_cockpit_boarding",
+        "direction": "stay",
+        "speech": "Guren SEITEN Eight Elements locked in at 24fps! Radiant Wave Surger ready to crush every bug! 🤖❤️‍🔥⚡",
+        "proactive_tip": "Strike bugs cleanly with Radiant Wave precision: modular, strongly typed, and border-free!",
+        "swarm_reactions": [
+          "star_eyes",
+          "cheer",
+          "jump"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "black_knights_salute"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "radiant_wave_surger"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "guren_seiten_wings"
+          }
+        },
+        {
+          "when": [
+            "idle"
+          ],
+          "set": {
+            "companion_action": "ashford_tsundere_blush"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "activity_detected": "Black Knights Midnight Hangar Watch",
+            "companion_action": "ashford_tsundere_blush",
+            "speech": "H-hey! Don't get the wrong idea—I only stayed up in my pilot plugsuit to guard your late-night sprint! 😳❤️‍🔥"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "cc_24fps"
+      ],
+      "exact": [
+        "cc",
+        "cc_shimeji",
+        "c_c",
+        "c.c."
+      ],
+      "base": {
+        "activity_detected": "C's World Geass Contract Session",
+        "confidence": 0.97,
+        "companion_action": "immortal_witch_tease",
+        "direction": "stay",
+        "speech": "Tilts head with a knowing golden-eyed smile* Clean code, accomplice... keep fulfilling our Geass contract like this~ 💚🍕✨",
+        "proactive_tip": "A Geass contract tolerates no sloppy borders or brittle coupling—keep every surface sleek and pure.",
+        "swarm_reactions": [
+          "blush",
+          "star_eyes",
+          "sit"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "akasha_sword_prayer"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "geass_contract_sigil"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "pizza_hut_feast_box"
+          }
+        },
+        {
+          "when": [
+            "idle"
+          ],
+          "set": {
+            "companion_action": "cheese_kun_cuddle"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "activity_detected": "Immortal Witch Midnight Pizza & Cheese-kun",
+            "companion_action": "cheese_kun_cuddle",
+            "speech": "Hugs Cheese-kun softly* Still awake, my accomplice? Order us a hot extra-cheese pizza and I'll stay all night~ 🍕💛✨"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "zero_lelouch"
+      ],
+      "exact": [
+        "lelouch",
+        "lelouch_shimeji",
+        "zero",
+        "zero_shimeji"
+      ],
+      "base": {
+        "activity_detected": "Zero's Grand Geass Strategy",
+        "confidence": 0.98,
+        "companion_action": "geass_absolute_command",
+        "direction": "stay",
+        "speech": "LELOUCH VI BRITANNIA COMMANDS YOU: Compile with zero errors and obey my architecture—ALL HAIL ZERO!! 👁️❤️‍🔥♟️",
+        "proactive_tip": "True strategy leaves nothing to chance—enforce strict types, deterministic tests, and zero borders.",
+        "swarm_reactions": [
+          "star_eyes",
+          "cheer",
+          "sit"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "companion_action": "checkmate_king_piece"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "shinkiro_cockpit_command"
+          }
+        },
+        {
+          "when": [
+            "browsing"
+          ],
+          "set": {
+            "companion_action": "black_knights_miracle_cape"
+          }
+        },
+        {
+          "when": [
+            "idle"
+          ],
+          "set": {
+            "companion_action": "ashford_strategist_tea"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "activity_detected": "Ashford Council Midnight Chess & Tea",
+            "companion_action": "ashford_strategist_tea",
+            "speech": "Sips Earl Grey tea calmly* Even Zero plans his next revolution over midnight tea. Rest well when this move concludes, my knight. ☕♟️💜"
+          }
+        }
+      ]
+    },
+    {
+      "contains": [
+        "antigravity"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Orbital Algorithmic Flight",
+        "confidence": 0.94,
+        "companion_action": "cheer",
+        "direction": "stay",
+        "speech": "Zero-G orbital synchronization achieved. True AI trajectory stable! 🛰️✨",
+        "proactive_tip": "Modularized architecture ensures seamless zero-latency performance.",
+        "swarm_reactions": [
+          "star_eyes",
+          "jump",
+          "walk"
+        ]
+      },
+      "rules": []
+    },
+    {
+      "contains": [
+        "knight"
+      ],
+      "exact": [],
+      "base": {
+        "activity_detected": "Sovereign Sentinel Guard",
+        "confidence": 0.94,
+        "companion_action": "shield_guard",
+        "direction": "stay",
+        "speech": "Aegis Shield raised! Honor and valor guard your desktop realm against every bug! 🛡️⚔️✨",
+        "proactive_tip": "Keep your posture upright like a royal sentinel and rest your eyes periodically.",
+        "swarm_reactions": [
+          "star_eyes",
+          "cheer",
+          "sit"
+        ]
+      },
+      "rules": [
+        {
+          "when": [
+            "reading"
+          ],
+          "set": {
+            "activity_detected": "Citadel Scroll Study",
+            "companion_action": "campfire_rest",
+            "speech": "Kindled a warm hearth campfire beside your scrolls—rest easy while I keep watch! 🔥🛡️"
+          }
+        },
+        {
+          "when": [
+            "gaming"
+          ],
+          "set": {
+            "companion_action": "halberd_thrust"
+          }
+        },
+        {
+          "when": [
+            "night"
+          ],
+          "set": {
+            "companion_action": "campfire_rest",
+            "speech": "Kindled a warm hearth campfire beside your scrolls—rest easy while I keep watch! 🔥🛡️"
+          }
+        }
+      ]
+    }
+  ],
+  "generic": [
+    {
+      "activity_detected": "Coding & Engineering",
+      "confidence": 0.9,
+      "companion_action": "cheer",
+      "direction": "stay",
+      "speech": "Outstanding focus! Keep that high-velocity momentum! 🚀",
+      "proactive_tip": "Take a 20-second break every 20 minutes (20-20-20 rule).",
+      "swarm_reactions": [
+        "star_eyes",
+        "jump",
+        "walk"
+      ]
+    },
+    {
+      "activity_detected": "Documentation & Deep Reading",
+      "confidence": 0.88,
+      "companion_action": "sit",
+      "direction": "stay",
+      "speech": "Absorbing key insights quietly beside you. ✨",
+      "proactive_tip": "Rest your eyes and sit with upright posture.",
+      "swarm_reactions": [
+        "sit",
+        "snooze",
+        "dangle_legs"
+      ]
+    },
+    {
+      "activity_detected": "System Navigation & Multitasking",
+      "confidence": 0.86,
+      "companion_action": "walk",
+      "direction": "right",
+      "speech": "Patrolling desktop perimeter alongside you! 🐾",
+      "proactive_tip": "Navigate workspaces seamlessly with Alt+Tab.",
+      "swarm_reactions": [
+        "walk",
+        "climb",
+        "crawl"
+      ]
+    }
+  ]
+}

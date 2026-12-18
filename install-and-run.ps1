@@ -111,7 +111,7 @@ function Start-DesktopApp {
 function Start-GhostShellDesktop {
     $appDir = Join-Path $RepoRoot 'desktop_electron'
     if ($SkipInstall) {
-        if (-not (Test-Path (Join-Path $RepoRoot 'v2\target\release\host_bridge.exe'))) {
+        if (-not (Test-Path (Join-Path $RepoRoot 'desktop_electron\ghostshell.node'))) {
             throw 'Run once without -SkipInstall to build the Rust runtime.'
         }
     } else {

@@ -3,8 +3,6 @@ package com.ghostnshell.engine
 import java.io.File
 import kotlin.math.max
 
-internal const val DEFAULT_THEME = "GoogleLight"
-
 class AndroidHostRuntime(
     width: Int = 1080,
     height: Int = 2200,

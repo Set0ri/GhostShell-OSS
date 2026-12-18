@@ -7,25 +7,6 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToLong
 
-enum class SwarmFoveatedTier(val maxRadiusPx: Float) {
-    CONTACT(48f),
-    NEAR(160f),
-    SOCIAL(320f),
-    PERIPHERAL(640f);
-
-    companion object {
-        fun classifyDistance(distPx: Float): SwarmFoveatedTier? {
-            if (!distPx.isFinite() || distPx < 0f || distPx > PERIPHERAL.maxRadiusPx) return null
-            return when {
-                distPx <= CONTACT.maxRadiusPx -> CONTACT
-                distPx <= NEAR.maxRadiusPx -> NEAR
-                distPx <= SOCIAL.maxRadiusPx -> SOCIAL
-                else -> PERIPHERAL
-            }
-        }
-    }
-}
-
 data class SwarmNeighborMatch(
     val companionId: Int,
     val shellId: String,

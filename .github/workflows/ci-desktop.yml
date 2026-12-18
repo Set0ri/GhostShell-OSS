@@ -10,6 +10,7 @@ on:
       - "packs/registry.json"
       - "v2/apps/desktop/**"
       - "v2/apps/shell_ui_rig/**"
+      - "scripts/build-runtime.cjs"
       - "v2/crates/**"
       - "v2/plugins/**"
       - "assets/**"
@@ -26,6 +27,7 @@ on:
       - "packs/registry.json"
       - "v2/apps/desktop/**"
       - "v2/apps/shell_ui_rig/**"
+      - "scripts/build-runtime.cjs"
       - "v2/crates/**"
       - "v2/plugins/**"
       - "assets/**"
@@ -70,13 +72,15 @@ jobs:
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
 
       - name: Build Rust Host Bridge
         run: python scripts/oss/cargo_reproducible.py --manifest-path v2/Cargo.toml --build-release-bin host_bridge --verify-binaries v2/target/release
 
       - name: Test desktop behavior and the native bridge
         working-directory: desktop_electron
-        run: node tests/run_all.js
+        run: npm test
 
       - name: Install compatibility harness dependencies
         working-directory: v2/apps/desktop

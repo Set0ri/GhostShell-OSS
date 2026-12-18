@@ -11,6 +11,7 @@
 const assert = require('assert');
 const path = require('path');
 const fs = require('fs');
+const dialogue = require('../../v2/crates/ghostnshell-ai/src/dialogue.json');
 
 // 1. Data and Constants
 const { PASTEL_CARD_THEMES, COMPANIONS, EXTENDED_COMPANIONS, ALL_COMPANIONS, findCompanion, THEMES, hasShimeFrames, usesLocomotionGif, SHIME_FRAME_ASSET_DIRS } = require('../renderer/js/data.js');
@@ -10458,11 +10459,11 @@ runTest('Verify draco_24fps_shimeji plays 24fps GIFs across all base/stage state
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   assert.ok(
-    mainSrc.includes('draco_24fps_shimeji:') && mainSrc.includes("normalizedShell.includes('draco_24fps')"),
-    'main.js must include draco_24fps_shimeji chat fallback & true-ai-query persona handling'
+    dialogue.chat.draco_24fps_shimeji && dialogue.personas.some(p => p.contains.includes('draco_24fps')),
+    'Rust dialogue catalog must include draco_24fps_shimeji chat fallback & true-ai-query persona handling'
   );
   for (const act of ['protego_shield', 'lumos_maxima', 'wingardium_leviosa', 'incendio_dragonfire', 'white_ferret_bounce']) {
-    assert.ok(mainSrc.includes(`'${act}'`), `main.js validActions must include '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include '${act}'`);
   }
 });
 
@@ -10804,7 +10805,7 @@ runTest('Verify CSS 24fps strip stepping, Overlay/Stage runtime routing, TrueAI 
   assert.strictEqual(ai._generateLocalDecision('antigravity_ta_24fps_shimeji', { currentActivity: 'idle' }).companion_action, 'cyber_collar_whisper');
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-  assert.ok(mainJsSrc.includes("antigravity_ta_24fps: 'antigravity_ta_24fps_shimeji'"), 'main.js send-chat-message must map short alias antigravity_ta_24fps to antigravity_ta_24fps_shimeji');
+  assert.ok(dialogue.aliases.antigravity_ta_24fps === 'antigravity_ta_24fps_shimeji', 'main.js send-chat-message must map short alias antigravity_ta_24fps to antigravity_ta_24fps_shimeji');
 
   // Verify Android Kotlin 1:1 parity
   const rootJava = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'java', 'com', 'example');
@@ -11627,7 +11628,7 @@ runTest('System 70: Chibi Rei Ayanami 24fps Evangelion strips, runtime actions, 
     else delete global.document;
   }
 
-  // TrueAiEngine Evangelion persona decisions + main.js validActions schema parity
+  // TrueAiEngine Evangelion persona decisions + Rust dialogue catalog schema parity
   const ai = new TrueAiEngine(null);
   assert.strictEqual(ai._generateLocalDecision('rei_ayanami_24fps_shimeji', { currentActivity: 'browsing' }).companion_action, 'eva_entry_plug_boarding');
   assert.strictEqual(ai._generateLocalDecision('rei_ayanami_24fps_shimeji', { currentActivity: 'gaming' }).companion_action, 'eva_unit00_launch');
@@ -11637,7 +11638,7 @@ runTest('System 70: Chibi Rei Ayanami 24fps Evangelion strips, runtime actions, 
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const act of evangelionSoloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js true-ai-query validActions must include Evangelion action '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Evangelion action '${act}'`);
   }
 
   // Android Kotlin 1:1 parity
@@ -11912,7 +11913,7 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const act of witchSoloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js true-ai-query validActions must include Witch action '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Witch action '${act}'`);
   }
 });
 
@@ -12639,7 +12640,8 @@ runTest('System 74.5: Browser <script> VM boot of overlay.html (contextIsolation
       TypeError,
       parseInt,
       parseFloat,
-      isNaN
+      isNaN,
+      atob
     };
     // Explicitly omit require/module/exports to mirror Electron contextIsolation renderer
     vm.createContext(sandbox);
@@ -13013,7 +13015,7 @@ runTest('Verify DC Raven 24fps (raven_24fps_shimeji) 31-action parity, aliases, 
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const act of ravenSoloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js true-ai-query validActions must include Raven action '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Raven action '${act}'`);
   }
 });
 
@@ -13224,7 +13226,7 @@ runTest('Verify Yor Forger 24fps (yor_forger_24fps_shimeji) 31-action parity, al
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const act of yorSoloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js true-ai-query validActions must include Yor action '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Yor action '${act}'`);
   }
 
   // Verify Android Kotlin 1:1 parity across all Yor Forger touchpoints
@@ -13448,7 +13450,7 @@ runTest('Verify Lucy (Cyberpunk 2077 / Edgerunners Netrunner 24fps) 31-action pa
 
   const mainJsSrc = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   for (const act of lucySoloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js true-ai-query validActions must include Lucy action '${act}'`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog must include Lucy action '${act}'`);
   }
 
   // Verify Android Kotlin 1:1 parity across all Lucy touchpoints
@@ -13791,7 +13793,7 @@ runTest('Verify Code Geass 24fps Trio (Kallen Kozuki, C.C., Zero / Lelouch) 29-a
     const codingDec = ai._generateLocalDecision(spec.shellId, { currentActivity: 'coding' });
     assert.ok(spec.soloActions.includes(codingDec.companion_action));
     for (const act of allCustom) {
-      assert.ok(mainJsSrc.includes(`'${act}'`), `main.js validActions missing ${act}`);
+      assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog missing ${act}`);
       assert.ok(actionRegKt.includes(`"${act}"`), `CompanionActionRegistry.kt missing ${act}`);
       assert.ok(pipelineKt.includes(`"${act}"`), `TinyAvatarAnimationPipeline.kt missing ${act}`);
       assert.ok(behaviorKt.includes(`"${act}"`), `TinyAvatarBehaviorEngine.kt missing ${act}`);
@@ -14108,7 +14110,7 @@ runTest('Verify Yoruichi Shihoin 24fps (yoruichi_24fps_shimeji) 31-action parity
   const voiceKt = fs.readFileSync(path.join(androidJavaRoot, 'tinyavatar', 'VoiceCommandEngine.kt'), 'utf8');
 
   for (const act of soloActions) {
-    assert.ok(mainJsSrc.includes(`'${act}'`), `main.js validActions missing ${act}`);
+    assert.ok(dialogue.actions.includes(act), `Rust dialogue catalog missing ${act}`);
     assert.ok(actionRegKt.includes(`"${act}"`), `CompanionActionRegistry.kt missing ${act}`);
     assert.ok(pipelineKt.includes(`"${act}"`), `TinyAvatarAnimationPipeline.kt missing ${act}`);
     assert.ok(behaviorKt.includes(`"${act}"`), `TinyAvatarBehaviorEngine.kt missing ${act}`);
@@ -14735,7 +14737,8 @@ runTest('System 81.1: Canonical 0.50 (60px, 100%) default scale, migration flag,
   assert.strictEqual(desktopSettings.hover_modal_enabled, true, 'desktop_settings.json hover_modal_enabled must default to true');
   assert.strictEqual(desktopSettings.chat_display_mode, 'show chat notification bubble', 'desktop_settings.json chat_display_mode must default to notification bubble');
   assert.strictEqual(desktopSettings.shell_ui_rig_v2_migrated, true, 'desktop_settings.json must set shell_ui_rig_v2_migrated: true');
-  assert.ok(mainJs.includes('migrateShellUiRigV2Settings') && mainJs.includes('shell_ui_rig_v2_migrated: true'), 'main.js must implement one-time shell_ui_rig_v2_migrated scale/mode migration');
+  assert.ok(mainJs.includes("runtime.profile.open") && mainJs.includes("runtime.profile.patch"),
+    'Settings loads and updates must use the shared Rust session');
 
   assert.strictEqual(CANONICAL_SIZE_PRESETS.length, 3, 'Must expose 3 canonical size presets');
   assert.deepStrictEqual(
@@ -16083,9 +16086,9 @@ runTest('Verify Orbi Twins solo/group action registration, 6 synchronized choreo
 
   // Android 1.0 & 2.0 1:1 parity
   const coordKt = fs.readFileSync(path.join(ossRoot, 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
-  const sim2Kt = fs.readFileSync(path.join(ossRoot, 'v2', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'engine', 'SwarmSimEngine.kt'), 'utf8');
+  const simulation = fs.readFileSync(path.join(ossRoot, 'v2', 'crates', 'ghostnshell-ffi', 'src', 'engine.rs'), 'utf8');
   assert.ok(coordKt.includes('triggerOrbiTwinsGroupStage(') && coordKt.includes('orbi_raincloud_comfort'), 'Android 1.0 MultiShellCoordinator must implement triggerOrbiTwinsGroupStage');
-  assert.ok(sim2Kt.includes('triggerOrbiGroupStage(') && sim2Kt.includes('orbi_binary_orbit'), 'Android 2.0 SwarmSimEngine must implement triggerOrbiGroupStage');
+  assert.ok(simulation.includes('trigger_orbi_group_interaction(') && simulation.includes('orbi_binary_orbit'), 'Android Rust engine must implement triggerOrbiGroupStage');
 
   mgr.recallCompanion(pink.id);
   mgr.recallCompanion(navy.id);
@@ -16173,14 +16176,14 @@ runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0,
 
   // 5. Android 1.0 & 2.0 1:1 parity checks
   const coordKt = fs.readFileSync(path.join(ossRoot, 'app', 'src', 'main', 'java', 'com', 'example', 'tinyavatar', 'MultiShellCoordinator.kt'), 'utf8');
-  const sim2Kt = fs.readFileSync(path.join(ossRoot, 'v2', 'apps', 'android', 'app', 'src', 'main', 'java', 'com', 'ghostnshell', 'engine', 'SwarmSimEngine.kt'), 'utf8');
+  const simulation = fs.readFileSync(path.join(ossRoot, 'v2', 'crates', 'ghostnshell-ffi', 'src', 'engine.rs'), 'utf8');
   assert.ok(
     coordKt.includes('triggerCompanionStack(') && coordKt.includes('triggerSprintRace(') && coordKt.includes('triggerLeapfrogGame('),
     'Android 1.0 MultiShellCoordinator must implement Stack, Sprint Race, and Leapfrog'
   );
   assert.ok(
-    sim2Kt.includes('triggerGenericGroupBehavior(') && sim2Kt.includes('stepGenericGroupBehaviors('),
-    'Android 2.0 SwarmSimEngine must implement Stack, Sprint Race, and Leapfrog'
+    simulation.includes('trigger_generic_group_behavior(') && simulation.includes('step_generic_group_behaviors('),
+    'Android Rust engine must implement Stack, Sprint Race, and Leapfrog'
   );
 
   mgr.destroy();

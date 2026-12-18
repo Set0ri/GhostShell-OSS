@@ -160,7 +160,7 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     rustc_bin = resolve_executable("rustc")
     adb_bin = resolve_executable("adb")
     java_bin = resolve_executable("java")
-    bridge_bin = resolve_host_bridge_binary()
+    bridge_bin = DESKTOP_DIR / "ghostshell.node"
 
     probes: list[ProbeItem] = [
         ProbeItem("node", True, node_bin is not None, query_version_line(node_bin)),
@@ -168,7 +168,7 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         ProbeItem("cargo", True, cargo_bin is not None, query_version_line(cargo_bin)),
         ProbeItem("rustc", True, rustc_bin is not None, query_version_line(rustc_bin)),
         ProbeItem(
-            "host_bridge",
+            "runtime",
             False,
             bridge_bin.exists(),
             f"built ({bridge_bin.relative_to(REPO_ROOT)})" if bridge_bin.exists() else "not built yet (built on desktop launch)",
@@ -230,7 +230,7 @@ def cmd_install(args: argparse.Namespace) -> int:
             return rc
 
     if args.with_rust:
-        rc = ensure_host_bridge_built()
+        rc = run_step(["node", "scripts/build-runtime.cjs"], cwd=REPO_ROOT, label="Building the Rust runtime")
         if rc != 0:
             return rc
     return 0
@@ -244,7 +244,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 1
 
     if target != "rig":
-        if args.skip_install and not resolve_host_bridge_binary().is_file():
+        if args.skip_install and not (DESKTOP_DIR / "ghostshell.node").is_file():
             print("Run once without --skip-install to build the Rust runtime.", file=sys.stderr)
             return 1
         if not args.skip_install:
@@ -500,7 +500,8 @@ def cmd_screenshots(args: argparse.Namespace) -> int:
             if rc != 0:
                 return rc
             if app_dir != SHELL_RIG_DIR:
-                rc = ensure_host_bridge_built()
+                rc = ensure_host_bridge_built() if app_dir == DESKTOP_HARNESS_DIR else run_step(
+                    [npm_bin, "run", "build:runtime"], cwd=DESKTOP_DIR, label="Building the Rust runtime")
                 if rc != 0:
                     return rc
             cmd: list[str] = [npm_bin, "run", "screenshots", "--", f"--out-dir={raw_dir}"]
@@ -531,7 +532,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_inst = sub.add_parser("install", help="Install dependencies for the desktop and test tools.")
     p_inst.add_argument("--target", choices=["all", "desktop", "v2", "v1", "rig"], default="desktop")
-    p_inst.add_argument("--with-rust", action="store_true", help="Also compile release host_bridge binary.")
+    p_inst.add_argument("--with-rust", action="store_true", help="Also compile the desktop runtime.")
     p_inst.set_defaults(func=cmd_install)
 
     p_run = sub.add_parser("run", help="Launch GhostShell Desktop or the Shell UI Rig.")

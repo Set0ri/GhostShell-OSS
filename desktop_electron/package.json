@@ -8,7 +8,7 @@
     "prestart": "npm run build:runtime",
     "pretest": "npm run build:runtime",
     "start:built": "electron .",
-    "build:runtime": "cargo build --manifest-path ../v2/Cargo.toml --release --locked --bin host_bridge",
+    "build:runtime": "node ../scripts/build-runtime.cjs",
     "start": "electron .",
     "shell": "node shell.js",
     "test": "node tests/run_all.js",

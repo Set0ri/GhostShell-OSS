@@ -4,7 +4,9 @@
 // of the square actor frame, measured on both ShellLoom exports.
 const SurfaceMotion = (() => {
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-  const smooth = (t) => t * t * (3 - 2 * t);
+  // Read the Rust result buffer before dispatching any state changes.
+  const motion = typeof require === 'function' ? require('./kinematics.js') : GhostMotion;
+  const modeId = mode => mode === 'walk' ? 0 : mode === 'dash' ? 2 : 1;
   const library = typeof ShellLibrary !== 'undefined' ? ShellLibrary :
     (typeof require === 'function' ? require('../shell_library.js') : null);
   const isYor = (p) => /^yor_(?:plugsuit(?:_hd)?|thorn_dress_hd)$/.test(p.assetDir);
@@ -16,10 +18,7 @@ const SurfaceMotion = (() => {
     p.perchSeconds = value(s.window_perch_seconds, p.perchSeconds ?? 12, 4, 40);
   }
   function speed(p, mode) {
-    // 12 contacts sampled at ~12.8 / 256 px for walking. The running sole
-    // advances 28 / 320 per cel, with 16 cels in 670 ms (500 ms for a dash).
-    const ratio = mode === 'walk' ? 0.6 : 1.4 / (mode === 'dash' ? 0.5 : 0.67);
-    return p.width * ratio * clamp(p.paceFactor, 0, 3);
+    return motion.stride_speed(p.width, modeId(mode), p.paceFactor);
   }
   function gait(p, dt) {
     if (!isYor(p) || p._raceSpeedOverride > 0 || !['walk', 'run'].includes(p.state)) return false;
@@ -30,11 +29,12 @@ const SurfaceMotion = (() => {
       p._stride = { mode, remaining: distance };
     }
     const stride = p._stride;
-    const delta = Math.min(speed(p, stride.mode) * dt, p.qaHoldMode ? Infinity : stride.remaining * p.width);
     const dir = p.isFacingRight ? 1 : -1;
-    p.x = clamp(p.x + dir * delta, p.leftWallX, p.rightWallX);
-    if (!p.qaHoldMode) stride.remaining -= delta / p.width;
-    const wall = dir > 0 ? p.x >= p.rightWallX : p.x <= p.leftWallX;
+    motion.stride(p.x, p.isFacingRight, speed(p, stride.mode), dt, p.leftWallX, p.rightWallX,
+      p.width, stride.remaining, p.qaHoldMode);
+    p.x = motion.frame[0];
+    stride.remaining = motion.frame[1];
+    const wall = motion.frame[4] !== 0;
     if (wall && p.qaHoldMode) p.isFacingRight = !p.isFacingRight;
     if (!p.qaHoldMode && (wall || stride.remaining < 1e-6 || !p.paceFactor)) {
       p.vx = 0;
@@ -198,7 +198,7 @@ const SurfaceMotion = (() => {
     const dx = (r.useEdge ? t.handX : t.x) - p.x,
       dy = (r.useEdge ? t.grabY : t.y) - p.y;
     p.isFacingRight = dx > 0;
-    const duration = clamp(0.32 + Math.hypot(dx, dy) / Math.max(410, p.width * 5), 0.36, 1.65);
+    const duration = motion.launch_time(dx, dy, p.width);
     phase(p, r.useEdge ? 'catch' : 'leap', 'jump', duration);
   }
   function begin(p, choice, preferClimb = true, placed = false) {
@@ -288,23 +288,20 @@ const SurfaceMotion = (() => {
     const t = r.goal;
     r.t += dt;
     p.stateTimer += dt * 1000;
-    const u = Math.min(1, r.t / (r.seconds || 1)),
-      eased = smooth(u);
+    const u = Math.min(1, r.t / (r.seconds || 1));
     if (r.phase === 'approach') {
       const gap = (r.useEdge ? t.handX : t.x) - p.x;
       p.isFacingRight = gap > 0;
-      const advance = Math.max(p.width * 0.6, speed(p, p.state)) * dt;
-      p.x += Math.sign(gap) * Math.min(advance, Math.max(0, Math.abs(gap) - p.width * 0.57));
-      if (Math.abs(gap) <= p.width * 0.6 + advance) launch(p);
+      motion.approach(p.x, gap, p.width, speed(p, p.state), dt);
+      p.x = motion.frame[0];
+      if (motion.frame[4]) launch(p);
     } else if (r.phase === 'catch' || r.phase === 'leap') {
       const tx = r.useEdge ? t.handX : t.x,
         ty = r.useEdge ? t.grabY : t.y;
-      p.x = r.x0 + (tx - r.x0) * eased;
-      const arc = clamp(p.height * 0.38 + Math.abs(ty - r.y0) * 0.36, 22, p.height * 1.55);
-      p.y = Math.max(Math.min(ty, p.ceilingY, r.y0), r.y0 + (ty - r.y0) * u - 4 * arc * u * (1 - u));
-      // A transfer from a higher perch lands directly on the lower surface.
-      // Switch to the descent drawing at the apex of the actual parabola.
-      if (p.state === 'jump' && ty - r.y0 > 4 * arc * (1 - 2 * u) && u < 0.9) {
+      motion.transfer(r.x0, r.y0, tx, ty, u, p.height, p.ceilingY, false);
+      p.x = motion.frame[0];
+      p.y = motion.frame[1];
+      if (p.state === 'jump' && motion.frame[4]) {
         r.expected = 'fall';
         pose(p, 'fall');
       }
@@ -318,13 +315,13 @@ const SurfaceMotion = (() => {
       p.isFacingRight = t.faceRight;
       // A push or pull maintains hand contact at the grab point for the clip.
       if (r.gesture && r.contactSeconds && r.t < r.contactSeconds) return;
-      const lip = t.y + (t.hang ? 0.15 : 0.54) * p.height;
-      const step = p.height * 0.86 * clamp(p.paceFactor, 0.6, 1.6) * dt;
-      p.y += clamp(lip - p.y, -step, step);
-      if (Math.abs(p.y - lip) < 0.5) phase(p, 'mantle', 'jump', r.pullUpSeconds || 0.44);
+      motion.climb(p.y, t.y, t.hang, p.height, p.paceFactor, dt);
+      p.y = motion.frame[1];
+      if (motion.frame[4]) phase(p, 'mantle', 'jump', r.pullUpSeconds || 0.44);
     } else if (r.phase === 'mantle') {
-      p.x = r.x0 + (t.x - r.x0) * eased;
-      p.y = Math.max(Math.min(t.y, p.ceilingY), r.y0 + (t.y - r.y0) * eased - p.height * 0.16 * 4 * u * (1 - u));
+      motion.transfer(r.x0, r.y0, t.x, t.y, u, p.height, p.ceilingY, true);
+      p.x = motion.frame[0];
+      p.y = motion.frame[1];
       if (u === 1) perch(p);
     } else if (r.phase === 'perch') {
       if (r.lean) r.lean = Math.abs(r.lean) < 0.05 ? 0 : r.lean * Math.exp(-5 * dt);
@@ -342,16 +339,10 @@ const SurfaceMotion = (() => {
     const land = ['landing_front', 'land', 'landing', 'Landing'].includes(action);
     if (!jump && !fall && !land) return false;
     const room = Math.max(0, p.floorY - p.ceilingY);
-    const rise = action === 'jump_very_high' ? room * 0.8 : Math.min(room * 0.85, p.height * 0.91);
-    const drop = fall ? (p.y < p.floorY - 5 ? p.floorY - p.y : room * 0.77) : rise;
-    p.frontFlight = {
-      time: 0,
-      drop,
-      up: jump ? 0.42 : 0,
-      // 160 ms of acceleration followed by the same 180 px/s limit as free fall.
-      float: p.floatOnFall,
-      down: land ? 0 : p.floatOnFall ? Math.max(0.5, drop / 180 + 0.08) : clamp(Math.sqrt((2 * drop) / (Math.max(0.3, p.gravity) * 2600)), 0.31, 0.87)
-    };
+    const mode = land ? 3 : fall ? 2 : action === 'jump_very_high' ? 1 : 0;
+    motion.front_start(room, p.height, p.gravity, p.floorY - p.y, mode, p.floatOnFall);
+    const [drop, down] = motion.frame;
+    p.frontFlight = { time: 0, drop, up: jump ? 0.42 : 0, float: p.floatOnFall, down };
     p.actionQueue = [];
     p.currentActionDef = null;
     p.currentPoseFrame = null;
@@ -363,36 +354,26 @@ const SurfaceMotion = (() => {
   function tickFront(p, dt) {
     const f = p.frontFlight;
     f.time += dt;
-    const from = p.y;
-    if (f.time < f.up) {
-      const t = clamp((f.time - 0.16) / (f.up - 0.16), 0, 1);
-      p.y = p.floorY - f.drop * t * (2 - t);
-    } else if (f.time < f.up + f.down) {
-      if (p.state !== 'fall') p.setState('fall');
-      const elapsed = f.time - f.up;
-      const progress = f.float
-        ? (elapsed < 0.16 ? elapsed * elapsed / 0.32 : elapsed - 0.08) / (f.down - 0.08)
-        : (elapsed / f.down) ** 2;
-      p.y = p.floorY - f.drop * (1 - progress);
-    } else {
-      if (p.state !== 'land') p.setState('land');
-      p.y = p.floorY;
-      if (f.time >= f.up + f.down + 0.42) {
-        p.frontFlight = null;
-        p.vy = 0;
-        if (p.qaHoldMode && p._qaRepeatAction) p.triggerAction(p._qaRepeatAction, { qaHold: true });
-        else {
-          p.setState('idle');
-          p.behaviorCountdown = 1550;
-        }
-        return;
+    motion.front(f.time, f.up, f.down, f.drop, f.float, p.floorY, p.ceilingY, p.y, dt);
+    const [, y, , vy, phase] = motion.frame;
+    if (phase === 1 && p.state !== 'fall') p.setState('fall');
+    if (phase >= 2 && p.state !== 'land') p.setState('land');
+    p.y = y;
+    p.vy = vy;
+    if (phase === 3) {
+      p.frontFlight = null;
+      if (p.qaHoldMode && p._qaRepeatAction) p.triggerAction(p._qaRepeatAction, { qaHold: true });
+      else {
+        p.setState('idle');
+        p.behaviorCountdown = 1550;
       }
+      return;
     }
-    p.y = clamp(p.y, p.ceilingY, p.floorY);
-    p.vy = p.state === 'land' || dt <= 0 ? 0 : (p.y - from) / (dt * 60);
     p.stateTimer += dt * 1000;
   }
   return {
+    motion,
+    modeId,
     startFront,
     tickFront,
     settings,
