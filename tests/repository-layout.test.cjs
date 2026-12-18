@@ -118,10 +118,11 @@ test('the reviewed ShellLoom implementation is available outside a studio checko
   assert.equal(release.standingIdle, 'steady-idle-4');
   assert.equal(release.outputSize, 1440);
   assert.equal(release.walk, 'walk-keys-1');
-  for (const file of ['scripts/atelier-build.cjs', 'tools/atelier/hd24/loom.cjs', 'tools/atelier/hd24/extract.py']) {
+  for (const file of ['scripts/atelier-build.cjs', 'atelier/shellloom/hd24/loom.cjs', 'atelier/shellloom/hd24/extract.py',
+    'atelier/design/turnaround.js', 'atelier/shellloom/gates.js', 'atelier/review/approval.js', 'atelier/binder/export.js']) {
     assert.match(release.sha256[file], /^[a-f0-9]{64}$/);
   }
-  assert.equal(verify(released), 60);
+  assert.equal(verify(released), 64);
 });
 
 test('every edition uses the same verified card-back files on all clients', () => {

@@ -99,7 +99,7 @@ jobs:
         run: |
           export NODE_PATH="$PWD/desktop_electron/node_modules"
           node tools/atelier/verify-source.cjs
-          node --test tools/atelier/hd24/test-*.cjs tools/atelier/tests/{walk,resolution,typing}.cjs tools/atelier/workflow/graph.test.cjs
+          node --test atelier/shellloom/hd24/test-*.cjs tools/atelier/tests/{walk,resolution,typing}.cjs tools/atelier/workflow/graph.test.cjs
 
       - name: Run Desktop Automated Parity & Contract Suites
         working-directory: apps/desktop

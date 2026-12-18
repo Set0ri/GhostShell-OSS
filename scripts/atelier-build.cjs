@@ -5,10 +5,10 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
-const loom=require('../tools/atelier/hd24/loom.cjs');
-const {track,inspect,hash,digest,register}=require('../tools/atelier/hd24/frames.cjs');
-const delivery=require('../tools/atelier/hd24/delivery.cjs');
-const {proof}=require('../tools/atelier/hd24/proof.cjs');
+const loom=require('../atelier/shellloom/hd24/loom.cjs');
+const {track,inspect,hash,digest,register}=require('../atelier/shellloom/hd24/frames.cjs');
+const delivery=require('../atelier/shellloom/hd24/delivery.cjs');
+const {proof}=require('../atelier/shellloom/hd24/proof.cjs');
 const planner=require('../desktop_electron/renderer/js/shell_loom_studio.js');
 const gates=require('../desktop_electron/renderer/studio/production.js');
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
@@ -16,7 +16,7 @@ const write=(file,value)=>fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n
 
 async function stabilize(dir,a,sources,row,out,preview){
   const sharp=require('sharp');
-  const {finish,evaluate,compare,regressions}=require('../tools/atelier/hd24/finish.cjs');
+  const {finish,evaluate,compare,regressions}=require('../atelier/shellloom/hd24/finish.cjs');
   const frames=[];
   const items=loom.order(dir,a,sources);
   const workingSize=delivery.workingSize(a,items);
@@ -33,7 +33,7 @@ async function stabilize(dir,a,sources,row,out,preview){
     frames.push(await image.extend({left,top,right,bottom,background:'#00000000'}).ensureAlpha().raw().toBuffer());
   }
   const result=a.finish==='steady'
-    ?await require('../tools/atelier/hd24/steady.cjs').steady(a,items,preview,workingSize)
+    ?await require('../atelier/shellloom/hd24/steady.cjs').steady(a,items,preview,workingSize)
     :await finish(a,frames,track(a),track(a,10));
   const baseline=row.signature;
   if(a.outputSize){
@@ -142,7 +142,7 @@ async function build(work){
   for(const a of keyed){
     const keyPlan=mixed?{...plan,actions:[a]}:plan;
     if(mixed)write(path.join(keyDir(a),'plan.json'),keyPlan);
-    const renderer=a.finish==='stride'?require('../tools/atelier/hd24/walk.cjs'):require('../tools/atelier/hd24/keyed-render.cjs');
+    const renderer=a.finish==='stride'?require('../atelier/shellloom/hd24/walk.cjs'):require('../atelier/shellloom/hd24/keyed-render.cjs');
     await renderer.render(keyDir(a),keyPlan);
     if(!mixed)return dir;
   }

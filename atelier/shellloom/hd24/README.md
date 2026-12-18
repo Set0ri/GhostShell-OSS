@@ -28,12 +28,12 @@ Brio and Mote each use 149 pages. Both reports count 150 extraction regions beca
 Run from the repository root. Choose `brio`, `mote`, `olo`, `ignis` or `all`. Use one writer per edition.
 
 ```sh
-node tools/atelier/hd24/loom.cjs all batch
-node tools/atelier/hd24/review.cjs all --new
-node tools/atelier/hd24/loom.cjs brio extract
-node tools/atelier/hd24/loom.cjs brio batch walk run
-node tools/atelier/hd24/review.cjs brio walk run
-node --test tools/atelier/hd24/test.cjs
+node atelier/shellloom/hd24/loom.cjs all batch
+node atelier/shellloom/hd24/review.cjs all --new
+node atelier/shellloom/hd24/loom.cjs brio extract
+node atelier/shellloom/hd24/loom.cjs brio batch walk run
+node atelier/shellloom/hd24/review.cjs brio walk run
+node --test atelier/shellloom/hd24/test.cjs
 ```
 
 - `extract` measures each available source page. `HD/QA/source.json` records source hashes, prompts, extractor versions, original boxes, contacts and visible ink. Content-addressed `HD/Cache/` holds the numbered PNGs, with filenames starting at 01.
@@ -74,7 +74,7 @@ Set `RIFE_ROOT` to the absolute directory containing the executable `rife-ncnn-v
 
 ```sh
 node scripts/atelier-build.cjs /path/to/drawing-kit
-node --test tools/atelier/hd24/test-keyed.cjs
+node --test atelier/shellloom/hd24/test-keyed.cjs
 ```
 
 At 24 fps the four-second loop holds keys at zero-based ticks 0, 12, 22, 33, 46, 59, 71 and 83. The builder registers whole drawings on a working grid of at least 704 px, balances color and samples the remaining 88 ticks with RIFE 4.6. It adjusts timing within each interval by visible motion at desktop size. The keys stay on their original ticks. The color pass runs only when its measured noise is no worse. Inspect the 1440 × 1440 lossless WebP, the matching GIF and the seam on light and dark backgrounds.
@@ -88,8 +88,8 @@ Select **Steady idle v2 · 4 × 2 sheets** in Atelier for a standing, evenly lit
 To compare a checked standing idle, run this from the checkout with the same Node dependencies as the production builder. Supply the render directory that contains `plan.json`, `Sources`, `HD`, `check` and `pack`. The comparison can also reprocess the original full drawings of an earlier 6 × 4 idle. Keep authored contact positions, deliberate height changes and lighting effects on their original finish.
 
 ```sh
-NODE_PATH="$PWD/desktop_electron/node_modules" node tools/atelier/hd24/steady-review.cjs /path/to/render-folder
-NODE_PATH="$PWD/desktop_electron/node_modules" node --test tools/atelier/hd24/test-steady.cjs
+NODE_PATH="$PWD/desktop_electron/node_modules" node atelier/shellloom/hd24/steady-review.cjs /path/to/render-folder
+NODE_PATH="$PWD/desktop_electron/node_modules" node --test atelier/shellloom/hd24/test-steady.cjs
 ```
 
 Open the printed `QA/steady-*/index.html` offline. Use **Original** to see cumulative corrections or **Previous step** to isolate one. The stages register the entire cel, balance tones, smooth compatible shading, preserve fine detail with lossless WebP and suppress color noise. The last pass compares up to five drawings on each side of a frame across the loop boundary. It requires similar color and brightness on both sides. It keeps alpha and the integer brightness sum `R + 2G + B` unchanged. The presentation order shows the last two changes separately. The final file is encoded directly from the corrected cels.
@@ -101,9 +101,9 @@ The color noise check compares the same opaque pixels before and after the final
 Install the desktop dependencies, including the pinned GIF encoder. Use the same Sharp version and production environment that verified the original studio. Run from the repository root.
 
 ```sh
-node tools/atelier/hd24/finish-review.cjs reze:idle,typing,walk,run starlight:idle,typing,walk,run
-node tools/atelier/hd24/finish-review.cjs brio:idle mote:walk olo:typing ignis:run
-node --test tools/atelier/hd24/test-finish.cjs desktop_electron/tests/test_shell_finish.js
+node atelier/shellloom/hd24/finish-review.cjs reze:idle,typing,walk,run starlight:idle,typing,walk,run
+node atelier/shellloom/hd24/finish-review.cjs brio:idle mote:walk olo:typing ignis:run
+node --test atelier/shellloom/hd24/test-finish.cjs desktop_electron/tests/test_shell_finish.js
 ```
 
 Each argument names an edition and optional comma-separated actions. An edition alone selects idle. Use `reze:all` for every checked clip in that edition. The reader also understands the Lily, Pilot, Makima and Witch studios through their existing approval and exposure checks.
@@ -121,9 +121,9 @@ Open `<id>/QA/index.html#walk` locally. Inspect the decoded poses at 144 px side
 `review.cjs` uses the actual browser WebP and GIF decoders. With no keys it samples every available action. Add `--new` to skip unchanged samples. Read each `QA/native/<key>.png` from left to right. The rows show WebP, mirrored WebP, GIF and mirrored GIF. The adjacent JSON records sample times and hashes. Check clipped parts, vanishing props, foot slide, head size and whether the end flows into the start. Request a new take if the acting is missing.
 
 ```sh
-node tools/atelier/hd24/loom.cjs brio finish
-node tools/atelier/hd24/loom.cjs brio verify
-node tools/atelier/hd24/review.cjs brio
+node atelier/shellloom/hd24/loom.cjs brio finish
+node atelier/shellloom/hd24/loom.cjs brio verify
+node atelier/shellloom/hd24/review.cjs brio
 ```
 
 `finish` requires all 114 slots. `verify` checks the current renders against the approved sources and aggregate report. Follow [the packager](../Packager/README.md) for the native player, reel, manifest and application checks. This renderer does not install, register or publish an edition.

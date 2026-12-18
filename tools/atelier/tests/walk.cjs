@@ -6,9 +6,9 @@ const path=require('node:path')
 const studio=require('../../../desktop_electron/renderer/js/shell_loom_studio')
 const gates=require('../../../desktop_electron/renderer/studio/production')
 const gen=require('../../../desktop_electron/renderer/studio/generation')
-const {track,hash}=require('../../../tools/atelier/hd24/frames.cjs')
-const walk=require('../../../tools/atelier/hd24/walk.cjs')
-const {coverage,walkMatte}=require('../../../tools/atelier/hd24/keyed.cjs')
+const {track,hash}=require('../../../atelier/shellloom/hd24/frames.cjs')
+const walk=require('../../../atelier/shellloom/hd24/walk.cjs')
+const {coverage,walkMatte}=require('../../../atelier/shellloom/hd24/keyed.cjs')
 const ref={id:'four',kind:'Styled turnaround',sha256:hash('four')}
 const lock={approved:ref.sha256,sha256:hash('keys')}
 function kit(multiplier=5,profile='general',action='walk'){

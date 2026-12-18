@@ -6,7 +6,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const {chromium}=require('playwright')
 const {execFileSync}=require('node:child_process')
-const {digest}=require('../../../tools/atelier/hd24/frames.cjs')
+const {digest}=require('../../../atelier/shellloom/hd24/frames.cjs')
 
 async function run(dir){
   assert(dir,'Pass the directory of a checked 5× walk render.')

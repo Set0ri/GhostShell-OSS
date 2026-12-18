@@ -115,15 +115,15 @@ and publishing remain separate steps.
 ```sh
 node tools/atelier/verify-source.cjs
 NODE_PATH="$PWD/desktop_electron/node_modules" node --test \
-  tools/atelier/tests/shellloom.cjs tools/atelier/hd24/test-finish.cjs \
-  tools/atelier/hd24/test-steady.cjs tools/atelier/hd24/test-keyed.cjs
+  tools/atelier/tests/shellloom.cjs atelier/shellloom/hd24/test-finish.cjs \
+  atelier/shellloom/hd24/test-steady.cjs atelier/shellloom/hd24/test-keyed.cjs
 ```
 
 ## 5. ShellLoom and card assets
 
 Use [the checked build entry](../tools/atelier/build.cjs) for a new take from
 an approved kit. The [public source record](../tools/atelier/releases/steady-idle-4-variants.json)
-covers optional idle variants and the relocated build under `tools/atelier/hd24/`. The original studio record
+covers optional idle variants and the relocated build under `atelier/shellloom/hd24/`. The original studio record
 stays intact for replay with its recorded paths. Never refresh a historical digest
 to make a changed build pass. Approval and installation are separate from verification.
 

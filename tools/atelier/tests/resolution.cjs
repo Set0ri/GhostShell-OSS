@@ -8,8 +8,8 @@ const sharp=require('sharp')
 const studio=require('../../../desktop_electron/renderer/js/shell_loom_studio')
 const starter=require('../../../desktop_electron/renderer/js/shell_loom_plan')
 const gates=require('../../../desktop_electron/renderer/studio/production')
-const {side,workingSize,square,encode}=require('../../../tools/atelier/hd24/delivery.cjs')
-const {hash,inspect,render,track}=require('../../../tools/atelier/hd24/frames.cjs')
+const {side,workingSize,square,encode}=require('../../../atelier/shellloom/hd24/delivery.cjs')
+const {hash,inspect,render,track}=require('../../../atelier/shellloom/hd24/frames.cjs')
 
 test('the full action chart and desktop starter use the same square output',()=>{
   const ref={id:'form',sha256:hash('form'),kind:'Turnaround'}

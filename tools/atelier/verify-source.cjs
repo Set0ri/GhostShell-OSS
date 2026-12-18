@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const root = fs.realpathSync(path.resolve(__dirname, '../..'));
-const released = path.join(__dirname, 'releases/giant-keys-1-public.json');
-const local = path.join(root, 'tools/atelier/hd24/QA/releases/latest.json');
+const released = path.join(__dirname, 'releases/atelier-structure-1.json');
+const local = path.join(root, 'atelier/shellloom/hd24/QA/releases/latest.json');
 
 function verify(file = released) {
   const {sha256} = JSON.parse(fs.readFileSync(file, 'utf8'));

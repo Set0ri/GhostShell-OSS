@@ -20,6 +20,10 @@ if not dist.exists():
 # Keep the list explicit so packages intended for development never enter a release.
 runtime = ['apps/desktop/main.js', 'apps/desktop/package.json', 'desktop_electron/companion_runtime.cjs',
            'shared/desktop/icon_motion.js',
+           'atelier/design/turnaround.js',
+           'atelier/shellloom/gates.js',
+           'atelier/review/approval.js',
+           'atelier/binder/export.js',
            'shared/pack-format/index.js', 'shared/shelldex/index.js', 'integrations/mcp/protocol.cjs',
            'shared/shelldex/card/prints.js', 'shared/shelldex/card/panorama.js',
            'apps/desktop/host/component_surfaces.js',

@@ -110,7 +110,8 @@ async function render(dir,plan){
   const {png,motion}=await proof(webp,a)
   const engine={...tools,sharp:sharp.versions.sharp}
   for(const name of ['walk.cjs','keyed.cjs','delivery.cjs','frames.cjs','proof.cjs','loom.cjs','extract.py',
-    '../../../desktop_electron/shell_finish.js','../../../desktop_electron/renderer/studio/production.js'])
+    '../../../desktop_electron/shell_finish.js','../../../desktop_electron/renderer/studio/production.js',
+    '../../design/turnaround.js','../gates.js'])
     engine[path.basename(name)]=digest(path.join(__dirname,name))
   const art={approved:plan.approved,walkKeys:a.walkKeys,anchor:a.anchor,mirrored:a.flip,engine,
     sheets:source.sheets,drawings:source.drawings,ground:source.ground,workingSize:source.size,

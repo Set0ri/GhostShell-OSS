@@ -62,8 +62,9 @@ async function run(){
         }
         return route.fulfill({json:{data:[{b64_json:(calls===1?ideas:fixture[calls-1]||png).toString('base64')}]}});
       }
-      const file=path.resolve(renderer,'.'+url.pathname);
-      if(!file.startsWith(renderer+path.sep))return route.abort();
+      const base=url.pathname.startsWith('/atelier/') ? path.resolve(renderer,'../../atelier') : renderer;
+      const file=path.resolve(base,'.'+(base===renderer?url.pathname:url.pathname.slice('/atelier'.length)));
+      if(!file.startsWith(base+path.sep))return route.abort();
       if(!fs.existsSync(file))return route.fulfill({status:404});
       return route.fulfill({path:file});
     });
