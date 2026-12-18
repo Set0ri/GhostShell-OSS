@@ -32,6 +32,11 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Set, Tuple
 
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.release.git_identity import audit, redact
+
+
 if hasattr(sys.stdout, "reconfigure"):
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -193,6 +198,12 @@ class Violation:
     matched_text: str
     snippet: str = ""
 
+    def __post_init__(self):
+        self.file_path = redact(self.file_path)
+        self.description = redact(self.description)
+        self.matched_text = "[redacted]" if self.category == "PII" else redact(self.matched_text)
+        self.snippet = "" if self.category == "PII" else redact(self.snippet)
+
     def to_dict(self) -> Dict:
         return asdict(self)
 
@@ -205,6 +216,7 @@ class ScanSummary:
     total_bytes_scanned: int
     duration_seconds: float
     is_clean: bool
+    historical_identity_commits: List[str] = field(default_factory=list)
     violation_counts: Dict[str, int] = field(default_factory=dict)
     violations: List[Violation] = field(default_factory=list)
 
@@ -300,6 +312,7 @@ class HygieneScanner:
         self.verbose = verbose
         self.hmac_key, self.external_hmacs = _load_external_hmac_rules(self.root, rules_file)
         self.violations: List[Violation] = []
+        self.historical_identity_commits: List[str] = []
         self.total_files = 0
         self.total_bytes = 0
 
@@ -331,48 +344,16 @@ class HygieneScanner:
         git_dir = self.root / ".git"
         if not git_dir.exists():
             return
-        try:
-            proc = subprocess.run(
-                ["git", "log", "--format=%H|%an|%ae|%cn|%ce"],
-                cwd=str(self.root),
-                capture_output=True,
-                text=True,
-                timeout=15,
-                check=False,
-            )
-            if proc.returncode == 0:
-                for line in proc.stdout.splitlines():
-                    parts = line.split("|")
-                    if len(parts) != 5:
-                        continue
-                    sha, an, ae, cn, ce = parts
-                    for role, actor, email in (("author", an, ae), ("committer", cn, ce)):
-                        if actor not in ALLOWED_GIT_ACTORS:
-                            self.violations.append(Violation(
-                                rule_id="PII-GIT-ACTOR",
-                                category="PII",
-                                severity="CRITICAL",
-                                file_path=".git",
-                                line_number=None,
-                                description=f"Git {role} '{actor}' is not an approved pseudonymous/OSS identity",
-                                matched_text=f"{actor} <{email}>",
-                                snippet=f"Commit {sha[:10]}",
-                            ))
-                        if re.search(r"@(?:gmail|yahoo|outlook|hotmail|icloud|protonmail|proton|me)\.com\b", email, re.I):
-                            self.violations.append(Violation(
-                                rule_id="PII-GIT-EMAIL",
-                                category="PII",
-                                severity="CRITICAL",
-                                file_path=".git",
-                                line_number=None,
-                                description=f"Git {role} uses personal webmail '{email}'",
-                                matched_text=email,
-                                snippet=f"Commit {sha[:10]}",
-                            ))
+        issues, self.historical_identity_commits = audit(self.root, ALLOWED_GIT_ACTORS)
+        for rule, description in issues:
+            self.violations.append(Violation(
+                rule, "PII", "CRITICAL", ".git", None, description, "[redacted]"
+            ))
 
+        try:
             # Also inspect git log -p across all commits for PII, hex-evasion, host paths & secrets
             patch_proc = subprocess.run(
-                ["git", "log", "-p", "--no-color"],
+                ["git", "--no-replace-objects", "log", "--format=", "-p", "--no-color"],
                 cwd=str(self.root),
                 capture_output=True,
                 text=True,
@@ -381,7 +362,9 @@ class HygieneScanner:
                 timeout=30,
                 check=False,
             )
-            if patch_proc.returncode == 0 and patch_proc.stdout:
+            if patch_proc.returncode:
+                raise RuntimeError("Git patch scan failed")
+            if patch_proc.stdout:
                 curr_file = ".git/history"
                 extra_pii = _load_extra_pii_rules()
                 for raw_line in patch_proc.stdout.splitlines():
@@ -452,12 +435,16 @@ class HygieneScanner:
                                 matched_text=m.group(0),
                                 snippet=line.strip()[:120],
                             ))
-        except Exception as e:
-            self._log(f"Git metadata check skipped: {e}")
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            self.violations.append(Violation(
+                "PII-GIT-READ", "PII", "CRITICAL", ".git", None,
+                "Cannot inspect Git patch history", "[redacted]"
+            ))
 
     def scan(self) -> ScanSummary:
         t0 = time.time()
         self.violations.clear()
+        self.historical_identity_commits = []
         self.total_files = 0
         self.total_bytes = 0
 
@@ -747,6 +734,7 @@ class HygieneScanner:
             total_bytes_scanned=self.total_bytes,
             duration_seconds=duration,
             is_clean=is_clean,
+            historical_identity_commits=self.historical_identity_commits,
             violation_counts=counts,
             violations=self.violations,
         )
@@ -765,9 +753,11 @@ def print_text_report(summary: ScanSummary, verbose: bool):
     print(f"Files Inspected  : {summary.total_files_scanned:,} ({summary.total_bytes_scanned / (1024 * 1024):.2f} MB)")
     print(f"Duration         : {summary.duration_seconds:.2f}s\n")
 
+    for oid in summary.historical_identity_commits:
+        print(f"[HISTORY] Published identity retained in {oid[:12]} (address withheld)")
     if not summary.violations:
-        print(green(bold("[PASS] HYGIENE GATE CLEAN -- Zero violations detected!")))
-        print(green("  [OK] 0 PII / Git identity / hex-evasion matches"))
+        print(green(bold("[PASS] HYGIENE GATE CLEAN -- No blocking violations")))
+        print(green("  [OK] No new identity violations or personal data in scanned content"))
         print(green("  [OK] 0 Host machine or brain UUID filesystem paths"))
         print(green("  [OK] 0 Provider mock keys"))
         print(green("  [OK] 0 CSS / Compose border violations"))
