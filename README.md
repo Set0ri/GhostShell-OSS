@@ -64,6 +64,8 @@ Open **Shell Atelier** from the desktop rail. [Design and review a shell](docs/s
 
 Open **Desktop → Labs → Create shell**. Try the sample or add your own artwork. Review the idle, walk and run loops before deploying. Everything stays local.
 
+For a longer action, [preview 2–7 seconds of motion](docs/keyframe-video.md) from an approved turnaround and eight reviewed key drawings. Video generation is optional.
+
 The [ShellLoom HD guide](docs/create-shell.md) covers the drawing layouts and CLI. From the project root, run
 
 ```sh

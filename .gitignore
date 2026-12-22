@@ -81,6 +81,7 @@ tools/demo_video/output/
 /.codex-attachments/
 /archive/
 /output/
+motion-study-*/
 
 # Verified from pinned public versions by npm setup and the mobile builds.
 /apps/desktop/renderer/assets/shelldex/hatch/*.webp
