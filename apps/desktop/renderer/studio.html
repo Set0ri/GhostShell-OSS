@@ -124,10 +124,18 @@
       <details><summary>Review drawing brief</summary><pre id="jobPrompt"></pre></details>
     </fieldset>
     <label id="jobOption"><input type="checkbox" checked><span></span></label>
-    <div id="jobProgress" class="progress" role="status" hidden><b></b><small></small><progress></progress></div>
+    <small>Work continues in the background while GhostShell is open.</small>
     <p id="jobMessage" role="alert"></p>
     <div class="fields"><button id="stopJob" class="secondary">Cancel</button><button class="solid" id="runJob">Generate</button></div>
   </section>
+</dialog>
+<button id="taskSummary" class="paper" hidden aria-haspopup="dialog" aria-controls="taskHistory" aria-live="polite">
+  <b></b><small></small><span data-icon="down"></span><progress></progress>
+</button>
+<dialog id="taskHistory" aria-labelledby="tasksTitle">
+  <header><h2 id="tasksTitle">Atelier jobs</h2><button id="closeTasks" title="Close" data-icon="close"></button></header>
+  <ol id="taskList"></ol>
+  <footer><button class="secondary" id="clearTasks">Clear finished jobs</button></footer>
 </dialog>
 <output id="toast" role="status" hidden></output>
 <script src="js/shell_loom_catalog.js"></script>
@@ -142,6 +150,7 @@
 <script src="studio/canvas.js"></script>
 <script src="studio/branches.js"></script>
 <script src="studio/generation.js"></script>
+<script src="studio/tasks.js"></script>
 <script src="studio/generator_dialog.js"></script>
 <script src="studio/lookbook.js"></script>
 <script src="studio/studio.js"></script>

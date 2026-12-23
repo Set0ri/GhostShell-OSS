@@ -34,15 +34,23 @@ const AtelierBinder = (() => {
       [12,Math.min(size,zip32),4],[16,Math.min(start,zip32),4]]));
     return parts;
   }
-  async function archive(items){
+  async function archive(items,report=()=>{},signal){
     const data=[],directory=[];
     let offset=0,centralSize=0;
-    for(const [path,blob,expected] of items){
+    for(const [index,[path,blob,expected]] of items.entries()){
+      signal?.throwIfAborted();
+      report('Packing '+path,index,items.length);
       if(blob.size>=zip32)throw Error('Individual file exceeds the ZIP entry limit.');
       const bytes=await blob.arrayBuffer();
       if(expected&&await digest(bytes)!==expected)throw Error('Reimport '+path+'. Its local file changed.');
+      const view=new Uint8Array(bytes),chunk=2**21;
       let crc=-1;
-      for(const v of new Uint8Array(bytes))crc=(crc>>>8)^table[(crc^v)&255];
+      for(let start=0;start<view.length;start+=chunk){
+        if(start)await (globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0)));
+        signal?.throwIfAborted();
+        const end=Math.min(start+chunk,view.length);
+        for(let i=start;i<end;i++)crc=(crc>>>8)^table[(crc^view[i])&255];
+      }
       const name=new TextEncoder().encode(path);
       const wide=offset>=zip32,version=wide?45:20;
       const common=[[4,version],[6,2048],[12,33],[14,~crc,4],[18,blob.size,4],[22,blob.size,4],[26,name.length]];
@@ -55,14 +63,16 @@ const AtelierBinder = (() => {
     }
     return new Blob([...data,...directory,...archiveEnd(items.length,centralSize,offset)],{type:'application/zip'});
   }
-  async function bind(p,r,plan,store) {
+  async function bind(p,r,plan,store,report=()=>{},signal) {
     if(!status(p,r,plan).graduated)throw Error('Finish Shell Review first.');
     const {sequences:raw,idleVariants,...meta}=p.metadata;
     const clips={},checksums={},durations={},items=[],seen=new Set();
     const patch=plan.actions.length===1;
     const add=(file,value)=>items.push([file,new Blob([JSON.stringify(value,null,2)+'\n'])]);
-    for(const action of plan.actions) {
+    for(const [i,action] of plan.actions.entries()) {
       const {key}=action;
+      signal?.throwIfAborted();
+      report('Checking '+key,i,plan.actions.length);
       if(!safeKey(key))throw Error('Invalid action key.');
       const t=p.takes[key];
       clips[key]=key+'.gif';durations[key]=t.ms;
@@ -91,7 +101,7 @@ const AtelierBinder = (() => {
     add('sequences.json',patch?[]:sequences(raw,plan.actions));
     add('review/approval.json',{design:p.design,date:p.graduation.date,profile:plan.profile,
       actions:plan.actions.map(a=>({key:a.key,...p.signoffs[a.key]}))});
-    return archive(items);
+    return archive(items,report,signal);
   }
   return {bind,archive,archiveEnd,packMotion};
 })();

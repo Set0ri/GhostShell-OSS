@@ -161,7 +161,12 @@ test('the reviewed ShellLoom implementation is available outside a studio checko
     'atelier/design/turnaround.js', 'atelier/shellloom/gates.js', 'atelier/review/approval.js', 'atelier/binder/export.js']) {
     assert.match(release.sha256[file], /^[a-f0-9]{64}$/);
   }
-  assert.equal(verify(released), 64);
+  assert.equal(release.atelier, 'atelier-flow-5');
+  for (const file of ['apps/desktop/renderer/studio/tasks.js', 'apps/desktop/tests/test_atelier_tasks.js',
+    'tools/atelier/keyframe-video.cjs', 'tools/atelier/check-motion-video.py', 'tools/atelier/tests/keyframe-video.cjs']) {
+    assert.match(release.sha256[file], /^[a-f0-9]{64}$/);
+  }
+  assert.equal(verify(released), 69);
 });
 
 test('every edition uses the same verified card-back files on all clients', () => {

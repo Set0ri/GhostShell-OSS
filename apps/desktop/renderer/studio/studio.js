@@ -1,4 +1,4 @@
-/* global atelierDialog, AtelierGeneration, AtelierProduction, ShellLoomStudio, ShellLookBook, StudioLibrary, studioProjects, studioCanvas, studioBranches, studioImages */
+/* global atelierActivity, mergeAtelierResult, atelierDialog, AtelierGeneration, AtelierProduction, ShellLoomStudio, ShellLookBook, StudioLibrary, studioProjects, studioCanvas, studioBranches, studioImages */
 (function(){
   'use strict';
   const $=sel=>document.querySelector(sel);
@@ -47,6 +47,8 @@
   const input=(op,placeholder)=>`<input type="search" data-search="${op}" placeholder="${placeholder}" aria-label="${placeholder}" autocomplete="off">`;
   const titles={projects:'Shells',history:'Version history',outfits:'Shell Design',review:'Shell Review',binder:'Shell Binder',book:'Look Book',sheet:'Turnaround',loom:'ShellLoom',sprites:'Sprites',help:'Canvas controls',export:'Export plan'};
   const query=new URLSearchParams(location.search);
+  const tasks=atelierActivity();
+  let editorRevision=0;
   let panel='', playing=false, toastTimer, focusBefore, p;
   function toast(text) {
     const node=$('#toast');
@@ -78,7 +80,7 @@
   const pack=()=>library.packs[current()?.pack];
   const variants=()=>groups.filter(r=>r.name===p.name);
   const edition=r=>r.group+' · '+r.label;
-  const lookup=id=>refs.get(id)||p.versions.find(v=>v.id===id)||(id===p.inspiration?.id?p.inspiration:null);
+  const lookup=(id,project=p)=>refs.get(id)||project.versions.find(v=>v.id===id)||(id===project.inspiration?.id?project.inspiration:null);
   const reference=id=>refs.has(id)?'studio/media/'+id+'.webp':'';
   const src=id=> refs.has(id)?'../../../'+refs.get(id).source:reference(id);
   const movie=k=>{
@@ -368,7 +370,7 @@
       list.innerHTML=`<h3>${e(p.name)} · ${rows.length} saved locally</h3>`+rows.map(row=>
         `<button class="row" data-do="compare" data-id="${row.number}" aria-pressed="false">
           <b>v${row.number}</b><span>${e(row.label)}<small>${stamp.format(new Date(row.date))} · ${row.automatic?'Automatic':'Named'}</small></span>${icon('next')}</button>`).join('');
-      if(rows.length)compareVersion(rows[0].number);
+      if(rows.length)compareVersion(Number($('#comparison').dataset.version)||rows[0].number);
       else list.insertAdjacentHTML('beforeend','<p>Save a point to return to. Adding artwork and reviewing motion also save versions automatically.</p>');
     }catch{list.textContent='Unable to load local versions.';}
   }
@@ -956,8 +958,8 @@
       <p>Export creates a local archive with media and review records. Installed shells stay unchanged.</p>`;
   }
 
-  async function drawingKit(){
-    const r=lookup(p.sheet), plan=prod.buildPlan(p,r,model.plan(p),loom);
+  async function drawingKit(p,job){
+    const r=lookup(p.sheet,p), plan=prod.buildPlan(p,r,model.plan(p),loom);
     const text=(value)=>new Blob([value+'\n'],{type:'text/plain'});
     const items=[['plan.json',text(JSON.stringify(plan,null,2))]];
     const notes=p.notes;
@@ -970,7 +972,8 @@
       'Review and edit each brief in HD/Sources. Save the corresponding transparent PNG alongside it.',
       ...plan.actions.filter(a=>a.finish==='stride').map(({key})=>`Review ${key}-keys.png before making ${key}-breakdowns.png. Approve the eight keys in ShellLoom and re-export the kit, or record the reviewed PNG SHA-256 in the ${key} action’s walkKeys field. Check both steps before approving playback.`),
       'Run node tools/atelier/build.cjs /path/to/work from GhostShell with ShellLoom configured.'].filter(Boolean).join('\n'))]);
-    for(const a of plan.actions){
+    for(const [i,a] of plan.actions.entries()){
+      job.report('Collecting '+a.key,i,plan.actions.length);
       for(const page of AtelierGeneration.pages({...plan,actions:[a]},notes,loom)){
         const stem='HD/Sources/'+page.name.slice(0,-4);
         const match=prod.sheetFor(p,a,page.name);
@@ -979,7 +982,10 @@
         if(match)items.push([stem+'.png',await images.get(match.id),match.sha256]);
       }
     }
-    download((plan.slug||'atelier')+'-drawings.zip',await prod.archive(items));
+    const blob=await prod.archive(items,job.report,job.signal);
+    job.signal.throwIfAborted();
+    download((plan.slug||'atelier')+'-drawings.zip',blob);
+    return {message:'Drawing kit exported.'};
   }
   function download(filename,blob){
     const link=document.createElement('a');
@@ -987,38 +993,34 @@
     link.href=URL.createObjectURL(blob);
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }
-  async function importTakes(files,strict=false){
-    const project=p, r=lookup(p.sheet);
-    const actions=model.plan(p).actions.filter(a=>files.some(f=>f.name.split('.')[0]===a.key));
+  async function importTakes(project,files,job,manual=false){
+    const r=lookup(project.sheet,project);
+    const actions=model.plan(project).actions.filter(a=>files.some(f=>f.name.split('.')[0]===a.key));
     if(!actions.length)throw Error('No files match this export scope.');
     const issues=[];
-    let accepted=0,changed=0,backedUp=false;
-    for(const a of actions){
-      if(project!==p||p.sheet!==r.id)return;
-      if($('#checkResult'))$('#checkResult').textContent='Checking '+a.key+'…';
-      try{
-        const t=await prod.accept(p,r,a,files,images);
-        if(project!==p||p.sheet!==r.id)return;
-        if(p.takes[a.key]?.report!==t.report){
-          if(p.takes[a.key]&&!backedUp){
-            if(!await checkpoint('Before replacing playback'))throw Error('Could not back up the previous take.');
-            if(project!==p||p.sheet!==r.id)return;
-            backedUp=true;
-          }
-          delete p.signoffs[a.key];delete p.graduation;
-          p.takes[a.key]=t;
-          p.stage='motion';
-          if(!save())throw Error('Could not save the checked playback.');
-          changed++;
-        }
-        accepted++;
-      }catch(err){issues.push(a.key+' — '+err.message);}
+    let changed=0,backedUp=false;
+    for(const [i,a] of actions.entries()){
+      job.signal.throwIfAborted();
+      if(manual)job.report('Checking '+a.key,i,actions.length);
+      let take;
+      try{take=await prod.accept(project,r,a,files,images);}
+      catch(err){issues.push(a.key+' — '+err.message);continue;}
+      job.signal.throwIfAborted();
+      if(project.takes[a.key]?.report===take.report)continue;
+      if(project.takes[a.key]&&!backedUp){
+        if(!await checkpoint('Before replacing playback',project))throw Error('Could not back up the previous take.');
+        backedUp=true;
+      }
+      delete project.signoffs[a.key];delete project.graduation;
+      project.takes[a.key]=take;
+      project.stage='motion';
+      await job.publish();
+      changed++;
     }
-    if(changed)checkpoint(actions.length===1?readable(actions[0].key)+' checked':changed+' actions checked');
-    update();
-    toast('Passed '+accepted+' of '+actions.length+' checks.');
-    if(strict&&issues.length)throw Error(issues.join('\n'));
-    if(issues.length&&$('#checkResult'))$('#checkResult').textContent=issues.join('\n');
+    if(changed)await checkpoint(actions.length===1?readable(actions[0].key)+' checked':changed+' actions checked',project);
+    const message='Passed '+(actions.length-issues.length)+' of '+actions.length+' checks.';
+    if(issues.length)throw Error([message,...issues].join('\n'));
+    return {destination:'loom',message};
   }
   function motion(){
     const actions=loom.plan({profile:p.profile}).actions;
@@ -1133,6 +1135,7 @@
     if(previous)$('#contents').scrollTop=previous.scroll;
   }
   function open(key,keep=false,returning=false) {
+    editorRevision++;
     releaseDecoder();
     clearInterval(keyTimer);
     keyTimer=null;
@@ -1189,42 +1192,93 @@
     const filename='ShellAtelier-'+p.name.replace(/[^\w-]+/g,'-')+'-'+(p.single?p.action:'all')+'.json';
     download(filename,new Blob([JSON.stringify(draft,null,2)+'\n'],{type:'application/json'}));
   }
-  async function addSheet(project,version,branch=false){
+  // Keep only identifiers in completed jobs. Opening an older drawing must
+  // not replace a newer selection in the same draft.
+  function resultLink({id,action,sheet,stage},destination,{branchId,version}={}){
+    return ()=>{
+      if($('#branches').open)$('#branches').close();
+      if(p.id!==id)select(id);
+      if(p.id!==id)return toast('This draft is no longer available.');
+      if(version){
+        open('history',true);
+        $('#comparison').dataset.version=version;
+        return;
+      }
+      if(branchId)return branches.open(p,branchId);
+      if(sheet&&p.sheet!==sheet&&destination!=='binder'){
+        if(!lookup(sheet))return open('history',true);
+        if(stage!=='motion'||p.design?.id!==sheet)return view(sheet);
+        p.sheet=sheet;p.stage=stage;
+      }
+      if(stage==='motion'&&loom.plan({profile:p.profile}).actions.some(a=>a.key===action))p.action=action;
+      draw();open(destination,true);$('#contents').scrollTop=0;
+    };
+  }
+  // The job owns its source draft. Publish each finished page independently.
+  function enqueue(label,execute,{branch,work=structuredClone(p)}={}){
+    p.sheets??=model.sheets(p);
+    work.sheets??=model.sheets(work);
+    if(!save())return;
+    const original=p,started=editorRevision;
+    let before=structuredClone(work);
+    tasks.add(work.name,label,async job=>{
+      let archived;
+      job.publish=async()=>{
+        job.signal.throwIfAborted();
+        const live=p.id===work.id?p:read('project.'+work.id);
+        const next=!archived&&live&&mergeAtelierResult(before,structuredClone(work),live);
+        if(!next){
+          archived=await checkpoint(label+' · background result',work);
+          if(!archived)throw Error('Could not save this result to version history.');
+          job.open=resultLink(work,'history',{version:archived.number});
+          return;
+        }
+        if(!write('project.'+work.id,next))throw Error('Could not save the background result.');
+        if(live===p){
+          for(const key of ['walkLock','runLock','graduation'])if(!(key in next))delete p[key];
+          Object.assign(p,next);
+        }
+        before=structuredClone(work);
+        job.open=resultLink(work,work.stage==='motion'?'sprites':'sheet');
+      };
+      try{
+        const result=await execute(work,job);
+        job.signal.throwIfAborted();
+        if(archived)return {message:'Draft changed. Saved separately as version '+archived.number+'.',open:job.open};
+        if(!result.destination)return result;
+        const show=resultLink(work,result.destination,{branchId:branch&&result.created});
+        if(p===original&&started===editorRevision&&!document.querySelector('dialog[open]:not(#branches)')){
+          if(branch)branch.onCreated(lookup(result.created));
+          else if(!$('#branches').open)show();
+        }
+        return {message:result.message,open:show};
+      }finally{delete job.publish;}
+    });
+  }
+  async function addSheet(project,version,branch,job){
     const action=version.action;
-    if(project!==p)throw Error('Reopen the draft to add the sheet.');
     if(branch){
       // Preserve the editor's path, including older drafts without explicit slots.
       project.sheets=model.sheets(project);
-      project.versions.push(version);
-      if(!save()){
-        project.versions.pop();
-        throw Error('Could not save this branch. Check available storage.');
+    }else{
+      if(action&&project.takes[action]){
+        if(!await checkpoint('Before revising '+readable(action),project))throw Error('Could not back up the previous take.');
+        delete project.signoffs[action];
+        delete project.takes[action];
+        delete project.graduation;
       }
-      return;
-    }
-    if(action&&project.takes[action]){
-      if(!await checkpoint('Before revising '+readable(action)))throw Error('Could not back up the previous take.');
-      if(project!==p)throw Error('Reopen the draft to add the sheet.');
-      delete project.signoffs[action];
-      delete project.takes[action];
-      delete project.graduation;
-    }
-    if(prod.stride({key:action})&&version.name===action+'-keys.png'&&version.sha256!==prod.walkLock(project,action))delete project[action+'Lock'];
-    if(action)project.stage='motion';
-    else{
-      model.recordSheet(project,version);
-      project.sheet=version.id;
+      if(prod.stride({key:action})&&version.name===action+'-keys.png'&&version.sha256!==prod.walkLock(project,action))delete project[action+'Lock'];
+      if(action)project.stage='motion';
+      else{
+        model.recordSheet(project,version);
+        project.sheet=version.id;
+      }
     }
     project.versions.push(version);
-    if(!save())throw Error('Could not save the new sheet. Check available storage.');
+    await job.publish();
   }
-  const generator=atelierDialog({model,images,prod,loom,lookup,src,reference,image,selectedDesign,restoreArt,read,write,save,addSheet,checkpoint,
-    accept:files=>importTakes(files,true),
-    show(key,message){
-      draw();open(key,true);$('#contents').scrollTop=0;
-      if(message)toast(message);
-    }
-  });
+  const generator=atelierDialog({model,images,prod,loom,lookup,readable,src,reference,image,selectedDesign,restoreArt,
+    read,write,enqueue,addSheet,checkpoint,accept:importTakes});
   async function command(key,id) {
     if(key==='generate')return generator.open(p,id||p.stage).catch(err=>toast(err.message));
     if(Object.hasOwn(titles,key))return open(key);
@@ -1306,23 +1360,19 @@
         p.graduation={identity:s.identity,date:now()};
         save();draw();open('binder');break;
       }
-      case 'kit':drawingKit().catch(err=>toast(err.message));break;
+      case 'kit':return enqueue('Drawing kit',drawingKit);
       case 'build':
         try{
           const plan=prod.buildPlan(p,lookup(p.sheet),model.plan(p),loom);
           download('plan.json',new Blob([JSON.stringify(plan,null,2)+'\n'],{type:'application/json'}));
         }catch(err){toast(err.message);}
         break;
-      case 'zip':{
-        const snap=structuredClone(p),b=$('[data-do=zip]');
-        b.disabled=true;b.textContent='Verifying files…';
-        prod.bind(snap,lookup(p.sheet),model.plan(snap),images)
-          .then(blob=>download(snap.metadata.slug+(snap.single?'-'+snap.action:'')+'.zip',blob))
-          .catch(err=>toast(err.message))
-          .finally(()=>{if(b.isConnected)$('#binding').innerHTML=binding();});
-        break;
-      }
-
+      case 'zip':return enqueue('Shell Binder',async (snap,job)=>{
+        const blob=await prod.bind(snap,lookup(snap.sheet,snap),model.plan(snap),images,job.report,job.signal);
+        job.signal.throwIfAborted();
+        download(snap.metadata.slug+(snap.single?'-'+snap.action:'')+'.zip',blob);
+        return {message:'Reviewed files exported.'};
+      });
       case 'step':goToStep(id);break;
       case 'handoff':
         if(p.single||!passed(selected()))return;
@@ -1455,6 +1505,7 @@
     }
   });
   document.addEventListener('input',({target:t})=>{
+    if(t.closest('#contents,#writing,#branches')&&!t.closest('#generator'))editorRevision++;
     if(t.dataset.search==='projects')listProjects(t.value);
     if(t.dataset.meta){
       p.metadata[t.dataset.meta]=t.value;
@@ -1520,7 +1571,12 @@
         $('#poseNote').value=p.poseNotes?.[p.action]?.[value]||'';
         return;
       case 'action':p.action=value;if(pack()?.clips[value]){playing=false;p.clip=value;}break;
-      case 'take':return importTakes(Array.from(t.files)).catch(err=>toast(err.message));
+      case 'take':{
+        const files=Array.from(t.files);
+        t.value='';
+        if(files.length)enqueue('Check playback',(project,job)=>importTakes(project,files,job,true));
+        return;
+      }
       case 'finish':p.finish[p.action]=value;break;
       case 'stageSelect':{
         const slots=model.sheets(p),wardrobe=lookup(slots.wardrobe);
@@ -1541,38 +1597,37 @@
       case 'override':if(value)p.overrides[p.action]=+value;else delete p.overrides[p.action];break;
       case 'clip':case 'sample':chooseClip(value);return;
       case 'walkFile':case 'file':{
-        const file=t.files[0],project=p;
-        const stage=t.id==='walkFile'?'motion':p.stage;
+        const file=t.files[0],stride=t.id==='walkFile',destination=panel;
+        const stage=stride?'motion':p.stage;
         if(stage==='motion'&&!locked())return toast('Approve a turnaround before adding action sheets.');
         if(!file)return;
-        const review=t.id==='walkFile'&&t.closest('.walkReview');
-        if(review)review.inert=true;
-        try{
-          const action=p.action,design=p.design,walkKeys=prod.walkLock(p,action);
-          if(t.id==='walkFile'&&file.type!=='image/png')return toast('Use a transparent PNG.');
-          const kinds={wardrobe:'Brainstorm',structure:'Two-view study',style:'Styled turnaround',motion:'Action sheet'};
+        t.value='';
+        if(stride&&file.type!=='image/png')return toast('Use a transparent PNG.');
+        const kinds={wardrobe:'Brainstorm',structure:'Two-view study',style:'Styled turnaround',motion:'Action sheet'};
+        return enqueue('Import '+file.name,async (project,job)=>{
+          job.report('Saving '+file.name);
+          const action=project.action,walkKeys=prod.walkLock(project,action);
           const version=await images.save(file,kinds[stage]);
-          if(stage==='structure'&&model.concept(board))version.wardrobe=model.concept(board);
+          job.signal.throwIfAborted();
+          const subject=lookup(project.sheet,project);
+          if(stage==='structure'&&model.concept(subject))version.wardrobe=model.concept(subject);
           if(version.kind==='Action sheet'){
             version.action=action;
-            version.approved=design.sha256;
-            if(t.id==='walkFile')version.name=action+(walkKeys?'-breakdowns.png':'-keys.png');
+            version.approved=project.design.sha256;
+            if(stride)version.name=action+(walkKeys?'-breakdowns.png':'-keys.png');
             if(prod.stride({key:action})&&version.name===action+'-breakdowns.png')version.walkKeys=walkKeys;
           }
-          await addSheet(project,version);
-          checkpoint('Added '+version.name,project);
-          if(project!==p)return;
-          toast('Sheet saved locally.');
-        }catch(err){toast(err.message);return;}
-        finally{if(review)review.inert=false;}
-        break;
+          await addSheet(project,version,false,job);
+          await checkpoint('Added '+version.name,project);
+          return {destination,message:'Sheet saved locally.'};
+        });
       }
       default:return;
     }
     update();
   });
   document.addEventListener('keydown',ev=>{
-    if($('#branches').open||$('#writing').open||$('#viewer').open||$('#generator').open||$('#newShell').open)return;
+    if($('#taskHistory').open||$('#branches').open||$('#writing').open||$('#viewer').open||$('#generator').open||$('#newShell').open)return;
     const key=ev.key.toLowerCase();
     if(key==='escape'&&$('#moreActions').getAttribute('aria-expanded')==='true'){
       $('#moreActions').setAttribute('aria-expanded','false');$('#moreActions').focus();return;

@@ -361,6 +361,7 @@ def cmd_test(args: argparse.Namespace) -> int:
             [node, "--test", *(str(file) for file in tests),
              "tools/atelier/tests/walk.cjs", "tools/atelier/tests/resolution.cjs",
              "tools/atelier/tests/typing.cjs", "tools/atelier/tests/keyframe-video.cjs",
+             "apps/desktop/tests/test_atelier_tasks.js",
              "tools/atelier/workflow/graph.test.cjs"],
             label="ShellLoom, review and project workflow",
             env={**os.environ, "NODE_PATH": str(modules)},

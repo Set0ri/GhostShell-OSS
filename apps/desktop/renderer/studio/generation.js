@@ -107,6 +107,7 @@ const AtelierGeneration=(()=>{
     if(response.headers.get('content-type')?.startsWith('image/png'))return new Uint8Array(await result.arrayBuffer());
     const base64=JSON.parse(await result.text()).data?.[0]?.b64_json;
     if(typeof base64!=='string')throw Error('Expected a PNG or data[0].b64_json.');
+    if(Uint8Array.fromBase64)return Uint8Array.fromBase64(base64);
     const binary=atob(base64),data=new Uint8Array(binary.length);
     for(let i=0;i<data.length;i++)data[i]=binary.charCodeAt(i);
     return data;

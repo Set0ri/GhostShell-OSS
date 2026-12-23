@@ -20,6 +20,7 @@ const replies={
 };
 for(const [key,val] of Object.entries(replies))ipcMain.handle(key,()=>val);
 const drawings=[];
+let releaseDrawing;
 const assertJob=({stage,refs,prompt})=>{
   assert(['wardrobe','structure','style'].includes(stage));
   assert(refs.every(r=>r.data instanceof Uint8Array&&r.data.length>0));
@@ -56,6 +57,7 @@ ipcMain.handle('atelier',async (evt,request)=>{
   }
   assert.equal(request.op,'generate');
   assertJob(request);
+  if(!drawings.length)await new Promise(resolve=>{releaseDrawing=resolve;});
   const png=require('electron').nativeImage.createFromBitmap(Buffer.from([20,40,60,80,100].flatMap(b=>[b,180,50*drawings.length,255])),{width:5,height:1});
   drawings.push(new Uint8Array(png.toPNG()));
   return {image:drawings.at(-1)};
@@ -89,12 +91,20 @@ async function run(){
   await main("window.ghostShellApp.applyTheme('CATPPUCCIN_DUSK');document.querySelector('[data-tab=tab-studio]').click()");
   await until(()=>wc.mainFrame.frames.some(f=>f.url.endsWith('studio.html')));
   const studio=js=>wc.mainFrame.frames.find(f=>f.url.includes('studio.html')).executeJavaScript(js);
+  // Keep the drawing harness usable on a fresh clone without private style sheets.
+  const mockStyles=()=>studio(`(()=>{
+    const read=window.fetch.bind(window);
+    window.fetch=(url,options)=>typeof url==='string' && url.startsWith('studio/media/')
+      ? read('../../../assets/characters/ghostshell/idle.png',options) : read(url,options);
+  })()`);
+  await mockStyles();
   const reload=async(search='')=>{
     await main(`new Promise(resolve=>{
       const frame=document.querySelector('#studioFrame');
       frame.addEventListener('load',()=>resolve(true),{once:true});
       frame.src=frame.src.split('?')[0]+${JSON.stringify(search)};
     })`);
+    await mockStyles();
   };
   const click=selector=>studio(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const edit=(selector,value,event='input')=>studio(`(()=>{
@@ -121,11 +131,15 @@ async function run(){
     await ready('#restoreVersion');
     assert(await studio("document.querySelector('#checkpoint button').scrollWidth<=document.querySelector('#checkpoint button').clientWidth"));
   };
+  const finished=async(limit)=>{
+    await until(()=>studio("!document.querySelector('#taskList [data-state=running],#taskList [data-state=queued]')"),limit);
+    assert.equal(await studio("document.querySelector('#taskSummary').dataset.state"),'done',await studio("document.querySelector('#taskList').textContent"));
+  };
   const generate=async(inGraph=false)=>{
     await click(inGraph?'#branchGenerate':'#contents [data-do=generate]');
     await until(()=>studio("document.querySelector('#generator').open&&!document.querySelector('#runJob').disabled"));
     await click('#runJob');
-    await until(()=>studio("!document.querySelector('#generator').open||!!document.querySelector('#jobMessage').textContent"));
+    await finished();
     assert.equal(await studio("document.querySelector('#jobMessage').textContent"),'');
     await until(()=>studio("document.querySelector('#contents .full img')?.naturalWidth>0"));
   };
@@ -174,7 +188,32 @@ async function run(){
   await wait(300);
   if(process.env.STUDIO_SCREEN)fs.writeFileSync(process.env.STUDIO_SCREEN+'.job.png',(await win.capturePage()).toPNG());
   await studio("document.querySelector('#runJob').click()");
-  await until(()=>studio("!document.querySelector('#generator').open||!!document.querySelector('#jobMessage').textContent"));
+  await until(()=>!!releaseDrawing);
+  assert(await studio("!document.querySelector('#generator').open&&document.querySelector('#taskSummary progress').offsetWidth>0"));
+  await wait(200);
+  if(process.env.STUDIO_SCREEN)fs.writeFileSync(process.env.STUDIO_SCREEN+'.active.png',(await win.capturePage()).toPNG());
+  await click('#contents [data-do=generate]');
+  await until(()=>studio("document.querySelector('#generator').open&&!document.querySelector('#runJob').disabled"));
+  await click('#runJob');
+  await click('#taskSummary');
+  assert(await studio("document.querySelector('#taskHistory').open&&!!document.querySelector('#taskList [data-state=running] button')"));
+  assert.match(await studio("document.querySelector('#taskSummary').textContent"),/1 queued/);
+  await click('#taskList [data-state=queued] button');
+  await ready('#taskList [data-state=cancelled]');
+  await click('#closeTasks');
+  await click('#project');
+  await click('#results [data-id=R22]');
+  await click('#binder .handle');
+  await main("window.ghostShellApp.switchTab('tab-shelldex')");
+  releaseDrawing();
+  await finished();
+  await main("window.ghostShellApp.switchTab('tab-studio')");
+  assert.equal(await studio("document.querySelector('#title').textContent"),'Shell Binder');
+  assert.match(await studio("document.querySelector('#project').textContent"),/Brio/);
+  assert.equal(drawings.length,1);
+  await click('#taskSummary');
+  await click('#taskList [data-state=done] button');
+  console.log('PASS generation continues across tabs and opens the saved result on request');
   assert.equal(await studio("document.querySelector('#jobMessage').textContent"),'');
   assert(await studio("document.querySelector('#contents [data-do=version]')!==null"));
   const original=await studio("document.querySelector('#contents .full img').dataset.art");
@@ -262,7 +301,11 @@ async function run(){
   await click('#tools [data-do=layout]');
   await reload('?shell=R22');
   await click('#sheet .handle');
-  await until(()=>studio("document.querySelector('#contents .full img')?.naturalWidth>0"));
+  if(hd || fs.existsSync(path.join(renderer,'studio/media/R22.webp'))) {
+    await until(()=>studio("document.querySelector('#contents .full img')?.naturalWidth>0"));
+  } else {
+    await until(()=>studio("document.querySelector('#contents .full .missing')?.textContent.includes('R22') || document.querySelector('#contents .full img')?.naturalWidth>0"));
+  }
   await pageShot('turnaround');
   await click('#contents [data-do=review]');
   await pageShot('review');
@@ -293,7 +336,13 @@ async function run(){
     await click('[data-id=motion][data-do=generate]');
     await until(()=>studio("document.querySelector('#generator').open&&!document.querySelector('#runJob').disabled"));
     await studio("document.querySelector('#runJob').click()");
-    await until(()=>studio("!document.querySelector('#generator').open||!!document.querySelector('#jobMessage').textContent"),1300);
+    await until(()=>studio("document.querySelector('#taskSummary progress').value===2||document.querySelector('#taskSummary').dataset.state==='failed'"));
+    assert.equal(await studio("document.querySelector('#taskSummary progress').max"),4);
+    if(process.env.STUDIO_SCREEN){
+      await wait(250);
+      fs.writeFileSync(process.env.STUDIO_SCREEN+'.render.png',(await win.capturePage()).resize({width:1180}).toPNG());
+    }
+    await finished(1300);
     assert.equal(await studio("document.querySelector('#jobMessage').textContent"),'');
     await until(()=>studio("document.querySelector('.compare img')?.naturalWidth===1440"));
     assert(await studio("!!document.querySelector('[data-do=sign]')"));

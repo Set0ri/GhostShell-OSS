@@ -74,6 +74,10 @@ async function run(){
       const base=url.pathname.startsWith('/atelier/') ? path.resolve(renderer,'../../../atelier') : renderer;
       const file=path.resolve(base,'.'+(base===renderer?url.pathname:url.pathname.slice('/atelier'.length)));
       if(!file.startsWith(base+path.sep))return route.abort();
+      // The public checkout omits the optional Look Book. Supply only the
+      // missing style inputs to the intercepted drawing provider.
+      if(req.resourceType()==='fetch' && url.pathname.startsWith('/studio/media/') && !fs.existsSync(file))
+        return route.fulfill({contentType:'image/png',body:png});
       if(!fs.existsSync(file))return route.fulfill({status:404});
       return route.fulfill({path:file});
     });
@@ -145,6 +149,7 @@ async function run(){
       await page.fill('#accessToken','temporary');
       await page.click('#runJob');
       await page.waitForSelector('#generator',{state:'hidden',timeout:8000});
+      await page.waitForSelector('#taskSummary[data-state=done]');
     };
     await generate();
     assert.equal(await page.locator('[data-do=favorite]').count(),5);
@@ -280,6 +285,7 @@ async function run(){
     await shot('atelier-small-branches');
     await page.setViewportSize({width:1200,height:830});
     await page.locator('#branchInspect').blur();
+    await page.waitForSelector('#branchTree:not(.stacked)');
     await shot('atelier-desktop-branches');
     const bounds=await page.locator('.branchSheet').evaluateAll(cards=>cards.map(c=>c.getBoundingClientRect().toJSON()));
     assert(bounds[3].right<bounds[1].left);
@@ -298,11 +304,14 @@ async function run(){
     await page.waitForSelector('#jobPreset');
     await page.fill('#accessToken','temporary');
     await page.tap('#runJob');
-    await page.waitForSelector('#jobMessage:not(:empty)');
-    assert.match(await page.innerText('#jobMessage'),/503/);
+    await page.waitForSelector('#taskSummary[data-state=failed]');
+    await page.tap('#taskSummary');
+    assert.match(await page.innerText('#taskList [data-state=failed]'),/503/);
+    await page.tap('#closeTasks');
     assert.equal(await page.inputValue('#branchFeedback'),'Try silver leaves.');
     assert.equal(await page.inputValue('#accessToken'),'');
     assert.equal(await page.locator('.branchSheet').count(),4);
+    await page.tap('#branchGenerate');
     await page.fill('#accessToken','temporary');
     await page.tap('#runJob');
     await page.waitForSelector('#branches[open] .freshSheet[data-number="5"]');
@@ -451,6 +460,40 @@ async function run(){
       assert.doesNotMatch(list,/walk\.|pack\/manifest/);
       console.log('PASS isolated Run keys, breakdowns, frame review and single-action Binder ZIP');
     }
+    // Hold the second frame sheet until the user stops the job. The first
+    // must be durable, the remainder must never be requested.
+    if(!await page.isVisible('#action'))await page.click('#creationSteps [data-id=loom]');
+    await page.selectOption('#action','idle');
+    await page.selectOption('#finish','original');
+    if(!await page.isVisible('#override'))await page.click('.budget summary');
+    await page.selectOption('#override','5');
+    let pages=0,release;
+    const pending=new Promise(resolve=>{release=resolve;});
+    await page.route(host+'/edits',async route=>{
+      if(++pages===1)return route.fulfill({contentType:'image/png',body:png});
+      await pending;
+      await route.abort();
+    });
+    await page.click('#contents [data-id=motion][data-do=generate]');
+    await page.fill('#accessToken','temporary');
+    await page.click('#runJob');
+    await page.waitForSelector('#taskSummary[data-state=running] progress[value="1"]');
+    assert(await page.locator('#taskSummary progress').evaluate(el=>el.max>2));
+    await page.tap('#taskSummary');
+    assert.equal(await page.getAttribute('#taskList li:first-child','data-state'),'running');
+    await shot('atelier-phone-jobs');
+    await page.tap('#taskList [data-state=running] button');
+    await page.waitForSelector('#taskList [data-state=cancelled]');
+    release();
+    assert.equal(pages,2);
+    await page.click('#taskList [data-state=cancelled] button:first-child');
+    await page.waitForSelector('#contents .row[data-do=view]');
+    assert.equal(await page.locator('#contents .row[data-do=view]').count(),1);
+    assert.match(await page.innerText('#contents .row[data-do=view]'),/idle-01.png/);
+    await page.reload();
+    assert.equal(await page.locator('#taskList li').count(),0);
+    assert(await page.evaluate(()=>Object.values(localStorage).some(s=>s.includes('idle-01.png'))));
+    console.log('PASS cancelling a multi-page drawing preserves only completed sheets across reload');
     assert(!await page.evaluate(()=>JSON.stringify(localStorage).includes('temporary')));
     assert.deepEqual(errors,[]);
     console.log('PASS phone layout, API generation, front/back approval, Look Book, four-view review and token isolation.');

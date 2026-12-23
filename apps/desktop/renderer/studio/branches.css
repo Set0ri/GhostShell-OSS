@@ -140,8 +140,6 @@
 #branches #providerHint,#branches #generatorConfig details{grid-column:1/-1;font-size:12px}
 #branches #generator .fields{justify-content:end}
 #branches #generator .fields button{min-width:120px}
-#branches #generator:has(#jobProgress:not([hidden])) :is(#generatorConfig,#runJob){display:none}
-#branches #generator #jobProgress{margin-top:0}
 #branches #jobMessage{font-size:13px}
 
 @media(max-width:900px){

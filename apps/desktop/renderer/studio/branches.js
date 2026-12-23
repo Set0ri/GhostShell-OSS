@@ -198,7 +198,9 @@ function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign,s
     feedback.blur();
     run.disabled=true;
     try{
+      const submitted=draft;
       await generate(draft,label(selected),version=>{
+        if(!dialog.open||draft!==submitted)return;
         dirty=true;
         if(!comparison.hidden)compare(false);
         build(version);
@@ -315,17 +317,18 @@ function studioBranches({model,icon,image,selectedDesign,restoreArt,openDesign,s
     tree.innerHTML=nodes.map(card).join('')+'<svg class="branchWires" aria-hidden="true"></svg>';
     for(const el of tree.querySelectorAll('.branchSheet'))nodes[Number(el.dataset.number)-1].el=el;
     get('Count').textContent=nodes.length+(nodes.length===1?' sheet':' sheets');
-    choose(result?nodes.find(n=>n.art===result):active,result?0:active.art.favorite||0);
+    const focus=nodes.find(n=>n.art.id===result?.id);
+    choose(focus||active,focus?0:active.art.favorite||0);
     layout();
   }
-  function open(p){
+  function open(p,branchId){
     if(dialog.open||!p.versions.some(v=>v.kind==='Brainstorm'))return;
     project=p;
     dirty=false;
     resizeGraph();
     for(const event of ['resize','scroll'])visual?.addEventListener(event,resizeGraph);
     dialog.showModal();
-    build();
+    build(branchId&&{id:branchId});
     resize.observe(viewport);
   }
   return {open};

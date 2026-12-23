@@ -75,7 +75,13 @@ In Atelier, **Use style** updates your draft and **Plan four views** returns to 
 
 Open **Atelier → Turnaround → Generate sheet**. The dialog shows the current sheet, the reference codes and the brief. Check these before starting. Each run saves a new iteration in this draft. Approve the front and back study, choose the style in **Look Book**, then generate and review the four views. Existing approved editions can go straight to action work.
 
-In **ShellLoom**, select the action and drawing multiplier. **Generate** requests only the selected action, one PNG page at a time, even if your export scope is the full chart. Each additional page gets the preceding page for continuity. Progress shows completed pages. Cancel stops outstanding work and keeps the pages already saved. A remote service might finish a submitted request after you cancel.
+### Background jobs
+
+After you start a job, you can switch tabs or work on another draft. Select the progress bar in Atelier to see the active job, queued work and finished results. Jobs run one at a time, in order. The bar counts completed pages, build steps or files. It moves without a percentage while waiting for a single image. **Cancel** stops a running job or removes a queued request. **Open** returns to the source draft. If a newer edit conflicts with the result, **Open** takes you to a separate version in that draft’s history.
+
+Generation, sheet imports, ShellLoom builds, playback checks, drawing kits, Shell Binder exports and local installation share this queue. Keep the app or browser page open until the queue finishes. Reloading or quitting ends the session. Saved pages stay in the draft. Review and approval still require your input.
+
+In **ShellLoom**, select the action and drawing multiplier. **Generate** requests only the selected action, one PNG page at a time, even if your export scope is the full chart. Each additional page gets the preceding page for continuity. Atelier saves each finished page, even if you cancel the rest. A remote service might finish a submitted request after you cancel.
 
 With the production tools available, leave **Build and check** enabled to open both checked animations in **Shell Review**. **Build from saved sheets** retries the build without requesting images again. Without those tools, keep the drawings and export the drawing kit for an equipped workstation. Inspect every pose, both directions and the loop seam. Only a human can approve playback.
 

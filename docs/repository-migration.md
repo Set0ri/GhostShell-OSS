@@ -125,13 +125,13 @@ NODE_PATH="$PWD/apps/desktop/node_modules" node --test \
 ## 5. ShellLoom and card assets
 
 Use [the checked build entry](../tools/atelier/build.cjs) for a new take from
-an approved kit. The [public source record](../tools/atelier/releases/atelier-flow-4-public.json)
+an approved kit. The [public source record](../tools/atelier/releases/atelier-flow-5-public.json)
 covers the Atelier editor, action gates, Review, Binder and the relocated build under `atelier/shellloom/hd24/`. The original studio record
 stays intact for replay with its recorded paths. Never refresh a historical digest
 to make a changed build pass. Approval and installation are separate from verification.
 
 ```sh
-node tools/atelier/verify-source.cjs tools/atelier/releases/atelier-flow-4-public.json
+node tools/atelier/verify-source.cjs tools/atelier/releases/atelier-flow-5-public.json
 NODE_PATH="$PWD/apps/desktop/node_modules" node tools/atelier/build.cjs "$KIT"
 ```
 
