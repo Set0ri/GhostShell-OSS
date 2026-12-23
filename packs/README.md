@@ -14,7 +14,9 @@ Run `python scripts/oss/check_shelldex.py` from the app root to verify all asset
 
 ## First-run collection
 
-The desktop **Starters** tab shows installed editions in [preset order](../apps/desktop/renderer/js/shell_editions.js). ShellDex marks the 42 public starter entries with a star, including the [17 new arrivals](https://github.com/Set0ri/Shelldex#playback-pending-17). The 15 built-in companions ship with the app. Downloadable starters become available after installation. Opening the catalog leaves the local library and saved selection unchanged.
+On a new desktop profile, **Starters** opens with the first available shell in the [44-edition preset](../apps/desktop/renderer/js/shell_editions.js). It starts with Oden, Milk, GhostShell and Ghost. A saved selection outside this preset opens in **All**. Variations can share a card.
+
+The [public catalog](../shared/shelldex/registry.json) covers 42 of these editions. The two Boa Hancock editions, Ink Pond and Amber Dream, appear only with matching local packs. Their artwork stays local. All 15 built-in companions are available offline through **All**. The app never downloads a pack just to fill a starter slot.
 
 The [roster](../apps/desktop/renderer/js/shell_roster.js) checks the required actions, timed WebPs and any alternate forms for each edition. **All** keeps other installed editions accessible. Starter status and human playback approval are tracked separately. An entry marked **Playback pending** still needs human review.
 

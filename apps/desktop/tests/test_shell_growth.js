@@ -128,7 +128,7 @@ async function run() {
   assert.equal(packArtwork(pet, 'idle.gif'), 'adult--idle.webp');
   assert.match(Growth.hover(pet), /Lv 9/);
   assert.equal(Growth.lineage(pet).match(/data-age-state/g).length, 5);
-  assert.match(Growth.lineage(pet), /--reached:60%[\s\S]*nightbud\.png[\s\S]*data-age="baby"/);
+  assert.match(Growth.lineage(pet), /--reached:60%[\s\S]*nightbud\.webp[\s\S]*data-age="baby"/);
   assert.match(Growth.lineage(pet), /Next evolution at Lv 14/);
   assert.match(Growth.lineage(pet), /<li class="growth-origin"><img [^>]*alt="Egg"[^>]*><\/li>/);
   assert.match(Growth.lineage(pet), /data-replay-age="0"/);
@@ -154,7 +154,7 @@ async function run() {
   for (const render of [Growth.lineage, Growth.badge, Growth.face]) {
     assert.doesNotMatch(render(milkShell).replace(/<[^>]*>/g, ''), /ready|evolve/i);
   }
-  assert.match(Growth.lineage(milkShell), /--reached:20%[\s\S]*snowdrop\.png[\s\S]*data-age="baby"/);
+  assert.match(Growth.lineage(milkShell), /--reached:20%[\s\S]*snowdrop\.webp[\s\S]*data-age="baby"/);
   assert.equal(packArtwork(milkShell, 'idle.gif'), 'baby--idle.webp');
   let requested;
   window.ghostShellApi = {evolveShell: id => { requested = id; }};

@@ -518,8 +518,10 @@ class WardrobeComponent {
     if (available.some(s => globalThis.Growth?.get(s))) {
       categories.splice(hasStarters ? 2 : 1, 0, { id: 'Evolving', label: 'Evolving' });
     }
-    if (!this.initialFilterSet && hasStarters && available.some(s => s.packSource && WardrobeRoster.releaseMember(s)) &&
-        available.some(s => s.id === this.app?.currentShellId && WardrobeRoster.releaseMember(s))) {
+    // A fresh offline library has starters even before the first pack is installed.
+    // Keep returning users' saved selections visible when they are outside the preset.
+    if (!this.initialFilterSet && hasStarters && (!this.app?.currentShellId ||
+        available.some(s => s.id === this.app.currentShellId && WardrobeRoster.releaseMember(s)))) {
       this.activeCategory = 'Starters';
     }
     this.initialFilterSet = true;

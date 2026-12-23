@@ -352,7 +352,7 @@ function hasEvolutionPrint(id) {
 }
 
 function firstFormPortrait(dex, id) {
-  return (dex.assetRoot || 'assets') + '/../../../shared/shelldex/portraits/' + id.replace(/_shimeji$/, '') + '.png';
+  return (dex.assetRoot || 'assets') + '/../../../../shared/shelldex/portraits/' + id.replace(/_shimeji$/, '') + '.png';
 }
 
 function renderPanorama(dialog, dex, print, shell, pack, number, island, edition, local, url) {
@@ -397,7 +397,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
     const baby = firstFormPortrait(dex, shell.id);
     identity.insertAdjacentHTML('beforeend', `
       <ol class="pack-levels" aria-label="Evolution milestones">
-        <li><span><img alt="" src="${dex.assetRoot || 'assets'}/shelldex/hatch/${egg.art}.png"></span>Egg</li>
+        <li><span><img alt="" src="${dex.assetRoot || 'assets'}/shelldex/hatch/${egg.art}.webp"></span>Egg</li>
         ${ShellGrowth.stages.map(({level}, i) => `<li>
           <span>${i ? icon('sparkles',16) : `<img alt="" src="${baby}">`}</span>Lv ${level}</li>`).join('')}
       </ol>`);

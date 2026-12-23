@@ -164,7 +164,7 @@ async function checkHub({ check, byId, settle, checkStage }) {
     check(!byId(id).firstElementChild, id + ' waits for first use');
   }
 
-  document.querySelector('#categoryChips [data-cat=Starters]').click();
+  check(hub.wardrobe.activeCategory === 'Starters', 'the starter roster opens by default on a fresh profile');
   const starters = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')].map(el => el.dataset.shellId);
   check(starters.slice(0, pinned.length).join() === pinned.join(), 'installed featured shells lead Starters');
   document.querySelector('#categoryChips [data-cat=All]').click();
@@ -1339,6 +1339,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     check(stops.length === 6 && stops[0].querySelector('img[alt=Egg]') && !stops[0].querySelector('button') &&
       stops[1].querySelector('[data-age="baby"]') && stops[1].querySelector('[data-replay-age="0"]'),
       'the static egg precedes the first replayable form');
+    await stops[0].querySelector('img[alt=Egg]').decode();
     const [egg, baby, next] = stops.map(el => el.getBoundingClientRect());
     check(egg.right < baby.left && baby.right < next.left &&
       Math.abs(egg.top + egg.height / 2 - baby.top - baby.height / 2) < 2, 'egg and portraits share a row');

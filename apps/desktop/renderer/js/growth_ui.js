@@ -140,7 +140,7 @@ globalThis.Growth = (() => {
     const p = get(shell);
     if (!p) return '';
     const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
-    const origin = `<li class="growth-origin"><img src="assets/shelldex/hatch/${egg.art}.png" alt="Egg" draggable="false"></li>`;
+    const origin = `<li class="growth-origin"><img src="assets/shelldex/hatch/${egg.art}.webp" alt="Egg" draggable="false"></li>`;
     const path = stages.map((s, i) => {
       const state = i === p.index ? 'current' : i < p.index ? 'past' : 'future';
       const next = i === p.index + 1 && !p.ready;

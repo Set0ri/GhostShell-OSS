@@ -7,6 +7,13 @@ const hd = firstRelease.filter(row => row.requireWebp);
 assert.equal(releaseIds.length, editions.length);
 assert.equal(new Set(releaseIds).size, releaseIds.length);
 assert.deepEqual(firstRelease.map(({ actions, ...entry }) => entry), editions);
+// The two locally installed editions keep their own slots without creating
+// non-functional download buttons or changing the shared catalog.
+const catalog = require('../../../shared/shelldex/registry.json');
+const publicIds = new Set([...catalog.included, ...catalog.shells].map(row => row.id));
+const localIds = ['boa_hancock_ink_pond_shimeji', 'boa_hancock_amber_dream_shimeji'];
+assert.deepEqual(releaseIds.filter(id => !publicIds.has(id)), localIds);
+assert.deepEqual(releaseIds.slice(-4), ['kaajal_shimeji', ...localIds, 'mother_shimeji']);
 const nikaId = 'black_nika_4x_shimeji';
 const toonId = 'luffy_gear5_toon_6x_shimeji';
 const together = { active_shell_id: nikaId, deployed_shells: [nikaId, toonId] };
@@ -103,8 +110,12 @@ function search(query) {
   return picker.getFilteredCompanions().map(s => s.id);
 }
 const legacy = data.findCompanion('luffy_shimeji');
-assert.equal(data.findCompanion('Luffy'), legacy);
-assert.equal(data.findCompanion('Hina').id, 'viper_shimeji');
+// A local checkout may already have the HD packs before the fixture registers them.
+for (const [name, id, classic] of [['Luffy', 'luffy_reed_hd_v2_shimeji', legacy.id],
+  ['Hina', 'viper_lantern_3x_shimeji', 'viper_shimeji']]) {
+  const current = data.findCompanion(id);
+  assert.equal(data.findCompanion(name).id, releaseMember(current) ? id : classic);
+}
 for (const slug of ['aria_reef_3x', 'chopper_lit_hd_v2', 'luffy_reed_hd_v2', 'viper_lantern_3x', 'orbi_pink_3x', 'orbi_navy_3x', 'rubber_pirate']) {
   const row = firstRelease.find(s => s.id === slug + '_shimeji');
   const dir = path.join(__dirname, '..', '..', '..', 'packs', 'installed', slug);
