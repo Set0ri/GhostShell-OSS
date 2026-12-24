@@ -37,9 +37,9 @@ const replies = {
   'install-shell-module': {success: true, ok: true, slug: 'automata_blade'},
   'browse-shelldex': {offline:true, packs:[
     {name:'Daybreak', slug:'automata_blade', installed:false, localPreview:true, author:'Local example', sizeBytes:1500000,
-      status:'Needs work', tags:['paper'], actions:['wave','walk','cheer'], downloads:4,
+      status:'Approved', tags:['paper'], actions:['wave','walk','cheer'], downloads:4,
       rangeActions:['wave','walk'], generation:{image_model:'Example A'}},
-    {name:'Nightfall', slug:'rubber_pirate', localPreview:true, installed:true, sizeBytes:1200000}
+    {name:'Nightfall', slug:'rubber_pirate', status:'Needs work', localPreview:true, installed:true, sizeBytes:1200000}
   ]},
   'get-available-characters': [...assets, ...packs, ...installed],
   'list-shell-modules': {
@@ -1177,6 +1177,15 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   check(browser.open && browser.textContent.includes('saved catalog') &&
     installed.querySelector('.card-deployed-pill') && !installed.querySelector('[data-install]'),
     'saved catalog protects installed editions');
+  installed.querySelector('.card-info-btn').click();
+  const detail = document.querySelector('.dex-pack-detail');
+  const warning = detail.querySelector('.pack-review');
+  const warningName = detail.querySelector('#packName');
+  check(warning?.title === 'Needs work' && warningName.offsetLeft + warningName.offsetWidth < warning.offsetLeft &&
+    warning.offsetLeft + warning.offsetWidth < detail.querySelector('.pack-number').offsetLeft,
+    'unfinished reviews show a warning between the name and number');
+  detail.close();
+  await settle(() => !detail.querySelector('.dex-print'));
   const size = byId('wardrobeUnifiedSheet').dataset.previewSize;
   const target = size === 'large' ? 'compact' : 'large';
   browser.querySelector('[data-size="' + target + '"]').click();
@@ -1189,7 +1198,6 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   check(cards().length === 1 && cards()[0].textContent.includes('1.5 MB'),
     'community search finds the creator and shows the download size');
   cards()[0].querySelector('.card-info-btn').click();
-  const detail = document.querySelector('.dex-pack-detail');
   check(detail.open && detail.textContent.includes('Local example'), 'card shows pack credits before installation');
   const view = selector => detail.querySelector(selector);
   check(view('.dex-print') && detail.dataset.side === '0' && view('.pack-meta').inert &&
@@ -1200,16 +1208,25 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   check(!view('[data-preview], input[type=range], input[type=search]') &&
     getComputedStyle(view('.pack-actions')).visibility === 'hidden', 'artwork and details never have a player or timeline');
   view('.pack-face').click();
-  check(detail.dataset.side === '1' && !view('.pack-meta').inert && view('.pack-review').title === 'Needs work' &&
-    !view('.pack-more').open, 'Panorama opens with the summary collapsed');
+  check(detail.dataset.side === '1' && !view('.pack-meta').inert && !view('.pack-review') &&
+    !view('.pack-more').open, 'Panorama opens with the summary collapsed and no approval badge');
   const playingIdle = () => view('.pack-stage .is-playing .dex-actor img')?.src.endsWith('/idle.gif');
   await settle(playingIdle);
-  check(view('.pack-index #packName') && !view('[data-next-action],[data-prev-action]'),
-    'details pair the name and number with a single action picker');
   const panorama = view('.pack-meta');
   // Measure the tray in the card plane, after the perspective turn finishes.
   await Promise.all(panorama.getAnimations().map(animation => animation.finished));
   const summary = view('.pack-more summary');
+  const title = view('#packName');
+  const name = title.getBoundingClientRect();
+  const number = view('.pack-number').getBoundingClientRect();
+  const face = panorama.getBoundingClientRect();
+  check(title.textContent === 'Daybreak' && name.width && name.left > face.left && name.left < face.left + face.width * .1 &&
+    name.right < number.left && Math.abs(name.top + name.height / 2 - number.top - number.height / 2) < 1,
+    'the name sits in the top left, aligned with the number');
+  check(view('[data-choose-action]').offsetWidth && !view('[data-next-action],[data-prev-action]'),
+    'details keep a single action picker');
+  check(number.right > face.right - face.width * .1 && number.bottom < face.top + face.height * .1,
+    'the number stays in the top right corner');
   check(summary.textContent.includes('Actions') && !summary.textContent.includes('Rarity') &&
     summary.querySelector('[data-stat=motion] svg path') && getComputedStyle(summary.querySelector('small')).visibility === 'hidden' &&
     summary.firstElementChild.dataset.stat === 'receive' &&
@@ -1227,6 +1244,8 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
     'Panorama gives the artwork the full width and most of the card');
   view('.pack-more summary').click();
   const tabs = [...detail.querySelectorAll('.pack-pages button')];
+  const expandedName = title.getBoundingClientRect();
+  check(expandedName.left === name.left && expandedName.top === name.top, 'expanding the tray keeps the name in place');
   const model = view('.pack-facts [aria-label^="Image model"]');
   check(view('.pack-more').open && model.textContent.includes('Example A') && model.querySelector('svg') &&
     view('.pack-facts').textContent.includes('Local example') && !view('.pack-identity').textContent.includes('Local example') &&
@@ -1244,6 +1263,8 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   check(view('.pack-facts:not([hidden])').ariaLabel === 'Pack' && document.activeElement === tabs[1],
     'arrow keys switch sections within the icon tray');
   check(view('.pack-facts:not([hidden])').textContent.includes('1.5 MB'), 'ZIP size remains visible under Pack');
+  check(view('.pack-facts:not([hidden]) [aria-label="Review"]').textContent.includes('Approved'),
+    'the review status is available under Pack');
   check(!/\b(activities|activity|actions?|downloads?|clips?)\b/i.test(view('.pack-facts:not([hidden])').textContent),
     'Pack does not repeat the tray counts');
   view('.pack-pages button:last-child').click();
@@ -1359,7 +1380,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     const [level, xp, track] = [...lineage().querySelector('.growth-amount').children].map(el => el.getBoundingClientRect());
     const cardName = details.querySelector('.pack-index h2');
     const meterTitle = () => lineage().querySelector('.growth-card-title')?.textContent;
-    check(!cardName.getClientRects().length && details.querySelector('.pack-index > span').getClientRects().length &&
+    check(!cardName.getClientRects().length && details.querySelector('.pack-number').getClientRects().length &&
       meterTitle() === cardName.textContent + ' Lvl 1' && details.querySelector('.pack-actions').getBoundingClientRect().bottom < level.top,
       'evolution details pairs the name and level below the action picker and keeps the number in the corner');
     check(level.right < xp.left && level.bottom <= track.top + 1 && xp.bottom <= track.top + 1 &&

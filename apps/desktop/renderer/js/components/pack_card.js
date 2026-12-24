@@ -33,7 +33,8 @@ function openPackFilm(film) {
 function panoramaFace() {
   return `<section class="pack-meta" tabindex="0" aria-label="Shell details. Press Enter to show card back." inert>
           <div class="pack-stage"></div>
-          <header class="pack-identity"></header>
+          <header class="pack-index"></header>
+          <div class="pack-identity"></div>
           <div class="pack-actions" role="group" aria-label="Action preview"></div>
           <div class="pack-info"></div>
         </section>`;
@@ -194,7 +195,7 @@ function formatPackSize(pack) {
 }
 
 // Each section shows its values in place, including selectable IDs and credits.
-function renderPackInfo(info, pack, shell, island, edition, local, review, evolving) {
+function renderPackInfo(info, pack, shell, island, edition, local, {title, review, evolving}) {
   const icon = globalThis.HudIcons.renderHudIcon;
   const escape = ShellPrintView.escapeHtml;
   const keys = pack.actions?.length ? pack.actions : local ? pack.localActions || [] : [];
@@ -210,8 +211,6 @@ function renderPackInfo(info, pack, shell, island, edition, local, review, evolv
   const tags = [pack.category || shell.category, edition?.rarity,
     pack.archetype || shell.archetype, ...(pack.tags || [])].filter(Boolean).map(tag =>
       /^[a-z0-9_]+$/i.test(tag) ? panoramaActionLabel(tag.toLowerCase()) : tag);
-  // Use the printed name. The installed family may have a different alias.
-  const title = ShellPrintView.cardName(pack.name);
   const date = credits.generated_on || (pack.date !== '2026-01-01' && pack.date);
   const calendar = /^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(date + 'T00:00:00Z');
   const shortDate = calendar && Number.isFinite(calendar.getTime())
@@ -277,8 +276,6 @@ function renderPackInfo(info, pack, shell, island, edition, local, review, evolv
     </span>`;
   };
   const start = evolving || !pages[0].rows.length ? 2 : 0;
-  info.parentElement.querySelector('.pack-index').insertAdjacentHTML('afterbegin',
-    `<h2 id="packName" title="${escape(pack.name)}">${escape(title)}</h2>`);
   info.innerHTML = `
     <details class="pack-more">
       <summary aria-label="${escape(caption ? caption + ' · ' : '')}Credits and specifications">
@@ -369,15 +366,19 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   meta.classList.toggle('has-milestones', catalog);
   dialog.style.setProperty('--pack-tint', edition?.glow || island.accent);
   const stage = find('.pack-stage');
+  // Use the printed name. The installed family may have a different alias.
+  const title = ShellPrintView.cardName(pack.name);
+  const nameSize = Math.max(5.5, Math.min(7.9, 130 / title.length));
   const review = pack.status || 'Unspecified';
-  const stamp = review === 'Approved' ? 'checkCircle' : review === 'Needs work' ? 'pencil' : 'activity';
+  const stamp = review === 'Needs work' ? 'pencil' : review === 'Playback pending' ? 'activity' : null;
+  find('.pack-index').innerHTML = `
+    <h2 id="packName" title="${escapeHtml(pack.name)}" style="--name-size:${nameSize}cqw">${escapeHtml(title)}</h2>
+    ${!growth && !catalog && stamp ? `<span class="pack-review" role="img"
+      aria-label="Review stage · ${escapeHtml(review)}" title="${escapeHtml(review)}">${icon(stamp,18)}</span>` : ''}
+    <span class="pack-number">#${number}</span>`;
   meta.style.setProperty('--scene', print.style.getPropertyValue('--scene'));
   stage.style.setProperty('--horizon', edition?.floor || island.stageFloor);
-  stage.innerHTML = `
-    <header class="pack-index"><span>#${number}</span></header>
-    ${!growth && !catalog && review !== 'Unspecified' ? `<span class="pack-review" role="img"
-      aria-label="Review stage · ${escapeHtml(review)}" title="${escapeHtml(review)}">${icon(stamp,18)}</span>` : ''}`;
-  stage.append(print.querySelector('.dex-card-sprite-box').cloneNode(true));
+  stage.replaceChildren(print.querySelector('.dex-card-sprite-box').cloneNode(true));
   preparePortrait(dex, stage, pack, true);
   // Keep the full pack counts, but never preview a later age's idle, hatch
   // or transformation in the action carousel. Adolescence uses the base clips.
@@ -390,7 +391,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
     previews = {...pack, localActions: shared.map(file => file.slice(0, -4))};
     source = key => getShellAssetBasePath(shell) + '/' + packArtwork(shell, key + '.gif');
   }
-  renderPackInfo(info, pack, shell, island, edition, local, review, !!growth || catalog);
+  renderPackInfo(info, pack, shell, island, edition, local, {title, review, evolving: !!growth || catalog});
   const player = bindPackActions(find('.pack-actions'), stage, previews, source, url);
   if (catalog) {
     const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
@@ -403,7 +404,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
       </ol>`);
   }
   if (growth) {
-    identity.insertAdjacentHTML('beforeend', Growth.lineage(shell, find('.pack-index h2').textContent));
+    identity.insertAdjacentHTML('beforeend', Growth.lineage(shell, title));
     Growth.paintLineage(identity, shell, dex.app);
   }
   function updateForm() {
@@ -545,6 +546,7 @@ function createPackCard({app, dialog, shellId, action, localArt, portraitSource,
     center();
     front.replaceChildren();
     find('.pack-stage').replaceChildren();
+    find('.pack-index').replaceChildren();
     find('.pack-actions').replaceChildren();
     info.replaceChildren();
     matches = catalog = [];
