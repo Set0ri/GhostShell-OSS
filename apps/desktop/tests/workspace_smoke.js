@@ -173,11 +173,24 @@ async function checkHub({ check, byId, settle, checkStage }) {
   }
 
   check(hub.wardrobe.activeCategory === 'Starters', 'the starter roster opens by default on a fresh profile');
-  const starters = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')].map(el => el.dataset.shellId);
+  const starterCards = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')];
+  const starters = starterCards.map(el => el.dataset.shellId);
   check(starters.slice(0, pinned.length).join() === pinned.join(), 'installed featured shells lead Starters');
+  function checkDownloads(tiles) {
+    for (const tile of tiles) {
+      const shell = hub.companions.find(s => s.id === tile.dataset.shellId);
+      const stat = tile.querySelector('.card-shell-stat');
+      const expected = shell.catalogDownloads == null ? '0' : getShellFeedMeta(shell).downloadsCompact;
+      check(stat.offsetWidth && stat.scrollWidth <= stat.clientWidth &&
+        stat.querySelector('[data-shell-icon="download"]') && stat.textContent.trim() === expected,
+        shell.id + ' keeps its download count visible alongside any edition controls');
+    }
+  }
+  checkDownloads(starterCards);
   document.querySelector('#categoryChips [data-cat=All]').click();
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
+  checkDownloads(gallery);
   const orbis = gallery.filter(tile => tile.dataset.shellId.startsWith('orbi_'));
   check(orbis.length === 2 && orbis.map(tile => tile.querySelector('.card-shell-name').textContent.trim())
     .sort().join() === 'Orbi Navy,Orbi Pink', 'Navy and Pink each get their own named card');

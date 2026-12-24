@@ -150,6 +150,28 @@ test('the engine and app roots work without checkout-specific aliases', () => {
   }
 });
 
+test('only the local Atelier page may load saved drawings from object URLs', () => {
+  const {pathToFileURL} = require('node:url');
+  const {installContentSecurity} = require('../apps/desktop/host/content_security');
+  const studio = pathToFileURL(path.resolve(__dirname, '../apps/desktop/renderer/studio.html')).href;
+  let handler;
+  installContentSecurity({onHeadersReceived(fn) { handler = fn; }});
+  function policy(url) {
+    let value;
+    handler({url, responseHeaders:{}}, ({responseHeaders}) => {
+      value = responseHeaders['Content-Security-Policy'][0];
+    });
+    return value;
+  }
+  const editor = policy(studio);
+  assert.equal(policy(studio + '?view=branches#concept'), editor);
+  assert.match(editor, /img-src [^;]*blob:/);
+  assert.doesNotMatch(editor.replace(/img-src [^;]+;/, ''), /blob:/);
+  for (const url of [new URL('index.html', studio).href, 'file:///tmp/studio.html', 'https://example.org/studio.html']) {
+    assert.doesNotMatch(policy(url), /blob:/);
+  }
+});
+
 test('the reviewed ShellLoom implementation is available outside a studio checkout', () => {
   const {verify, released} = require('../tools/atelier/verify-source.cjs');
   const release = require(released);
@@ -166,7 +188,8 @@ test('the reviewed ShellLoom implementation is available outside a studio checko
     'tools/atelier/keyframe-video.cjs', 'tools/atelier/check-motion-video.py', 'tools/atelier/tests/keyframe-video.cjs']) {
     assert.match(release.sha256[file], /^[a-f0-9]{64}$/);
   }
-  assert.equal(verify(released), 69);
+  assert.match(release.sha256['apps/desktop/host/content_security.js'], /^[a-f0-9]{64}$/);
+  assert.equal(verify(released), 70);
 });
 
 test('every edition uses the same verified card-back files on all clients', () => {

@@ -796,9 +796,7 @@ class WardrobeComponent {
 
   _sortCompanions(list) {
     const mode = this.currentSort.id;
-    const getMeta = WardrobeDataModule.getShellFeedMeta
-      || ((s) => ({ downloadsNum: s.deployCountNum || 1200, publishedMs: s.publishedMs || 0 }));
-
+    const getMeta = WardrobeDataModule.getShellFeedMeta;
     const copy = list.slice();
     copy.sort((a, b) => {
       if (mode === 'quality_desc' && WardrobeLibrary) {
@@ -859,6 +857,20 @@ class WardrobeComponent {
     const pinnedItems = visible.filter(s => PINNED_IDS.includes(s.id)).sort(WardrobeRoster?.featuredFirst);
     const unpinnedItems = visible.filter(s => !PINNED_IDS.includes(s.id));
     return [...pinnedItems, ...unpinnedItems];
+  }
+
+  updateDownloadCounts(packs) {
+    // Reuse the verified counters from Browse without changing local pack data.
+    const counts = new Map(packs.map(pack => [pack.slug, pack.downloads]));
+    let changed = false;
+    for (const shell of this._getAllCompanions()) {
+      if (!counts.has(shell.storeSlug)) continue;
+      const count = counts.get(shell.storeSlug);
+      if (shell.catalogDownloads === count) continue;
+      shell.catalogDownloads = count;
+      changed = true;
+    }
+    if (changed) this.updateGrid();
   }
 
   _matchesCategoryFilter(shellCat, filterCat) {
@@ -1116,12 +1128,6 @@ class WardrobeComponent {
       : focused?.classList.contains('card-info-btn') ? '.card-info-btn'
       : focused?.classList.contains('card-edit-btn') ? '.card-edit-btn' : '.card-shell-name';
 
-    const getMeta = WardrobeDataModule.getShellFeedMeta || ((s) => ({
-      downloadsCompact: s.deploy_count || '1.2K',
-      downloadsExact: s.deploy_count || '1,200',
-      relativeDate: '2w ago',
-      exactDate: 'Oct 2026'
-    }));
     const getRest = WardrobeDataModule.getStaticRestSpriteInfo || ((s) => ({
       url: s.avatar || `../../../assets/characters/${s.assetDir || 'ghostshell'}/idle.gif`,
       needsCanvasFreeze: false
@@ -1149,11 +1155,10 @@ class WardrobeComponent {
         ? true
         : this.app.isShellLightingEnabled(shell.id);
 
-      const meta = getMeta(shell);
-      const localOnly = shell.catalogDownloads == null &&
-        ['installed', 'local_imported'].includes(shell.packSource) && !shell.downloadUrl;
-      const downloadTitle = localOnly ? 'Installed locally' :
-        meta.downloadsExact + (meta.downloadsNum === 1 ? ' download' : ' downloads');
+      const meta = WardrobeDataModule.getShellFeedMeta(shell);
+      const downloadTitle = shell.catalogDownloads == null
+        ? '0 recorded downloads · No public counter'
+        : meta.downloadsExact + (meta.downloadsNum === 1 ? ' download' : ' downloads');
       const restSprite = getRest(shell);
       // Some older shells have a small shime1 frame and a sharper idle portrait
       // alongside it. Only use a preview explicitly listed for this same folder.
@@ -1220,7 +1225,7 @@ class WardrobeComponent {
                 })}
               </button>`,
         footer: `<span class="card-shell-stat" role="img" title="${downloadTitle}" aria-label="${downloadTitle}">
-              ${DOWNLOAD_ICON_SVG}<span>${localOnly ? 'Local' : meta.downloadsCompact}</span>
+              ${DOWNLOAD_ICON_SVG}<span>${meta.downloadsCompact}</span>
             </span>
             ${form ? `<button type="button" class="card-form-toggle" title="Switch to ${form.labels[form.next]}"
               aria-label="Switch to ${form.labels[form.next]}"><span aria-hidden="true">⇄</span><span class="form-label">${form.labels[form.next]}</span></button>` : ''}

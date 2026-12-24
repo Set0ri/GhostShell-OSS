@@ -3200,16 +3200,7 @@ app.whenReady().then(() => {
     });
     session.defaultSession.setPermissionCheckHandler(() => false);
     require('./mascot_vectors').installMascotVectors(session.defaultSession.webRequest);
-    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-      callback({
-        responseHeaders: {
-          ...details.responseHeaders,
-          'Content-Security-Policy': [
-            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:; font-src 'self' data:; connect-src 'self' ws: http://127.0.0.1:* http://localhost:* https:; media-src 'self' file: data:;"
-          ]
-        }
-      });
-    });
+    require('./host/content_security').installContentSecurity(session.defaultSession.webRequest);
   }
 
   if (process.platform === 'darwin') {

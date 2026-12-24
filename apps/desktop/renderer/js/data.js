@@ -1950,17 +1950,16 @@ function formatExactCalendarDate(publishedMs) {
 function getShellFeedMeta(shell, nowMs = FEED_ANCHOR_EPOCH_MS) {
   if (!shell) {
     return {
-      downloadsNum: 1200,
-      downloadsCompact: '1.2K',
-      downloadsExact: '1,200',
+      downloadsNum: 0,
+      downloadsCompact: '0',
+      downloadsExact: '0',
       publishedMs: nowMs - 30 * 86400000,
       relativeDate: '1mo ago',
       exactDate: formatExactCalendarDate(nowMs - 30 * 86400000)
     };
   }
-  const downloadsNum = shell.catalogDownloads ?? (typeof shell.deployCountNum === 'number'
-    ? shell.deployCountNum
-    : parseDeployCount(shell.deploy_count || shell.deployCount));
+  // Deploy counts are legacy sample data. Only ShellDex measures downloads.
+  const downloadsNum = shell.catalogDownloads ?? 0;
   const daysAgo = typeof SHELL_RELEASE_DAYS_MAP[shell.id] === 'number'
     ? SHELL_RELEASE_DAYS_MAP[shell.id]
     : 45;
@@ -1977,7 +1976,7 @@ function getShellFeedMeta(shell, nowMs = FEED_ANCHOR_EPOCH_MS) {
   };
 }
 
-// Enrich ALL_COMPANIONS in-place with deterministic numeric downloads & timestamps
+// Preserve legacy deployment metadata separately from ShellDex downloads.
 for (let i = 0; i < ALL_COMPANIONS.length; i++) {
   const c = ALL_COMPANIONS[i];
   if (c && typeof c === 'object') {

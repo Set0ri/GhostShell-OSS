@@ -57,6 +57,9 @@ assert.equal(applyShellCatalog({ shells: [{ slug: 'other_pack', id }] }), 0, 're
 assert.equal(applyShellCatalog({ installedPackDirs: [slug], strictInstalledPackDirs: [slug], shells: [pack] }), 1);
 const shell = findCompanion(id);
 assert.equal(context.window.getShellFeedMeta(shell).downloadsCompact, '0');
+const uncounted = { ...shell, catalogDownloads: undefined, deployCountNum: 120000 };
+assert.equal(context.window.getShellFeedMeta(uncounted).downloadsNum, 0, 'popularity ignores sample deployments');
+assert.equal(context.window.getShellFeedMeta(uncounted).downloadsCompact, '0');
 assert.equal(shell.name, sample.name);
 assert(!roster.releaseMember(shell), 'the required form must be complete');
 const complete = { ...pack, catalogDownloads: 1234, capabilities: { clips, motion: { ...motion, forms: { mist: files('mist--', '.webp') } } } };

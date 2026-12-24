@@ -71,6 +71,7 @@ async function run(){
   const win=new BrowserWindow({show:false,frame:false,width:1180,height:780,
     webPreferences:{partition:'shell-studio-smoke',backgroundThrottling:false,sandbox:true,preload:path.join(renderer,'../preload.js')}});
   const wc=win.webContents;
+  require('../host/content_security').installContentSecurity(wc.session.webRequest);
   wc.session.webRequest.onBeforeRequest({urls:['https://*/*','http://*/*']},(details,next)=>next({cancel:true}));
   const main=js=>wc.executeJavaScript(js);
   wc.on('console-message',evt=>{if(evt.level==='error')console.warn(evt.message.slice(0,150));});
@@ -217,6 +218,7 @@ async function run(){
   assert.equal(await studio("document.querySelector('#jobMessage').textContent"),'');
   assert(await studio("document.querySelector('#contents [data-do=version]')!==null"));
   const original=await studio("document.querySelector('#contents .full img').dataset.art");
+  await until(()=>studio("document.querySelector('#wardrobe .nodeBody img')?.naturalWidth===5"));
   await history();
   await edit('#checkpoint input','Warm palette');
   await click('#checkpoint button');
@@ -224,6 +226,7 @@ async function run(){
   console.log('PASS named version saved alongside automatic checkpoints');
   await click('#wardrobe .handle');
   await click('#contents [data-do=branches]');
+  await until(()=>studio("document.querySelectorAll('#branches .branchVariants img').length===5 && [...document.querySelectorAll('#branches .branchVariants img')].every(img=>img.naturalWidth===5)"));
   await click('.branchSheet[data-number="1"] [data-design="2"]');
   await edit('#branchFeedback','Blue trim');
   await generate(true);
