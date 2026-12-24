@@ -165,8 +165,20 @@ async function checkHub({ check, byId, settle, checkStage }) {
   }
 
   check(hub.wardrobe.activeCategory === 'Starters', 'the starter roster opens by default on a fresh profile');
-  const starters = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')].map(el => el.dataset.shellId);
+  const starterCards = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')];
+  const starters = starterCards.map(el => el.dataset.shellId);
   check(starters.slice(0, pinned.length).join() === pinned.join(), 'installed featured shells lead Starters');
+  for (const tile of starterCards) {
+    const shell = hub.companions.find(s => s.id === tile.dataset.shellId);
+    const stat = tile.querySelector('.card-shell-stat');
+    if (shell.catalogDownloads == null) {
+      check(stat.textContent.trim() === 'Starter' && stat.querySelector('[data-shell-icon="sparkles"]'),
+        shell.id + ' shows its starter status without a published download count');
+    } else {
+      check(stat.textContent.trim() === getShellFeedMeta(shell).downloadsCompact,
+        shell.id + ' keeps its published download count');
+    }
+  }
   document.querySelector('#categoryChips [data-cat=All]').click();
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
