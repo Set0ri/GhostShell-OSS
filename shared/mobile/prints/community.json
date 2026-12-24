@@ -705,5 +705,13 @@
     "rarity": "Epic",
     "glow": "#ffc6de",
     "story": "The first snowflake lands on her bow. A pink spark drifts up to meet the next one."
+  },
+  "brio_lantern_ink": {
+    "number": 101,
+    "art": "ghostshell",
+    "title": "Brio · Lantern Ink",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
   }
 }
