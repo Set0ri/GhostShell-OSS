@@ -384,11 +384,8 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   const title = ShellPrintView.cardName(pack.name);
   const nameSize = Math.max(5.5, Math.min(7.9, 130 / title.length));
   const review = pack.status || 'Unspecified';
-  const stamp = review === 'Needs work' ? 'pencil' : review === 'Playback pending' ? 'activity' : null;
   find('.pack-index').innerHTML = `
     <h2 id="packName" title="${escapeHtml(pack.name)}" style="--name-size:${nameSize}cqw">${escapeHtml(title)}</h2>
-    ${!growth && !catalog && stamp ? `<span class="pack-review" role="img"
-      aria-label="Review stage · ${escapeHtml(review)}" title="${escapeHtml(review)}">${icon(stamp,18)}</span>` : ''}
     <span class="pack-number">#${number}</span>`;
   meta.style.setProperty('--scene', print.style.getPropertyValue('--scene'));
   stage.style.setProperty('--horizon', edition?.floor || island.stageFloor);

@@ -101,7 +101,8 @@ const SurfaceMotion = (() => {
     const visibleTop = monitor?.localBounds.y ?? 0;
     if (r.y < visibleTop || r.y > p.floorY + 0.48 * h || r.x + r.width < left || r.x > right) return null;
     // The palms in both Pastoral ledge drawings meet the sill at 76%.
-    const hang = r.y - (monitor?.localWorkArea.y ?? visibleTop) < (p.assetDir === 'ruby_pastoral_hd' ? 0.76 : 0.59) * h;
+    const seatHeight = p.assetDir === 'ruby_pastoral_hd' || p.shell?.capabilities?.motion?.overheadGrip ? 0.76 : 0.59;
+    const hang = r.y - (monitor?.localWorkArea.y ?? visibleTop) < seatHeight * h;
     const clips = p.shell?.capabilities?.clips || library?.record(p.shell)?.files;
     const rig = library?.record(p.shell)?.rig;
     const overhead = rig || clips?.ceiling || clips?.grab_ceiling || clips?.climb_ceiling;
@@ -141,7 +142,11 @@ const SurfaceMotion = (() => {
         seat != null ? [r.x + seat * r.width] : [edge + (onLeft ? 1 : -1) * width * 0.54, (lo + hi) / 2, lo, hi];
       for (const candidate of values) {
         const mid = clamp(candidate, lo, hi);
-        if (blocked(p, w, mid, r.y, width * 0.31, h * 0.34)) continue;
+        // A seated Brio spans 6–90% of the sprite and sits at 76%.
+        // Only the boots can be occluded by a window below the sill.
+        const seated = !hang && p.shell?.capabilities?.motion?.overheadGrip;
+        const centerY = seated ? r.y - 0.28 * h : r.y;
+        if (blocked(p, w, mid, centerY, width * 0.31, h * (seated ? 0.44 : 0.34))) continue;
         const t = {
           x: mid - width * 0.5,
           y,
@@ -235,7 +240,12 @@ const SurfaceMotion = (() => {
     for (const w of p.desktopWindows) {
       if (!w.hwnd || cx < w.x || cx > w.x + w.width) continue;
       const goal = target(p, w, null, null, (cx - w.x) / w.width);
-      if (!goal || Math.abs(goal.x - p.x) > tolerance || Math.abs(goal.y - p.y) > tolerance) continue;
+      if (!goal || Math.abs(goal.x - p.x) > tolerance) continue;
+      // Dragging centers the shell on the pointer. On a high title bar
+      // the glove is much higher than that center, unlike a seated pose.
+      const pointOnBar = goal.hang && p.shell?.capabilities?.motion?.overheadGrip &&
+        Math.abs(p.y + p.height / 2 - bounds(p, w, null).y) <= tolerance;
+      if (!pointOnBar && Math.abs(goal.y - p.y) > tolerance) continue;
       return { win: w, goal, panel: null };
     }
     return null;

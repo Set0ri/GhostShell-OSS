@@ -1438,6 +1438,11 @@ class CompanionInstance {
     }
 
     this.physics.on('stateChange', (newState, oldState) => {
+      // Direct action-menu visits need the same moving-window tracker
+      // as drag placement and automatic visits.
+      if (newState === 'ledge_dangle' && this.physics.surfaceRoute && this.shell?.capabilities?.motion?.overheadGrip) {
+        this.manager?.overlayApp?._followWindow?.(this);
+      }
       if (
         this._dockOnTouchdown &&
         this.physics.y >= this.physics.floorY - 2 &&

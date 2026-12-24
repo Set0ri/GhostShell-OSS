@@ -193,7 +193,9 @@ class PackPlayback {
   select(file, physics) {
     if (file !== this.target) {
       const { poses, bridges } = this.motion;
-      const from = poses[this.target]?.[1];
+      const previous = this.target;
+      const elapsed = this.elapsed;
+      const from = poses[previous]?.[1];
       const to = poses[file]?.[0];
       const cut = this.motion.cuts?.[this.target + '>' + file];
       const interrupted = this.route.length > 0;
@@ -207,6 +209,21 @@ class PackPlayback {
         const into = bridges['stand>' + to];
         if (direct) this.route = [direct];
         else if (out && into && !interrupted && !physics.isDragging) this.route = [out, into];
+      }
+      const first = this.route[0];
+      if (!interrupted && first?.phases) {
+        const period = this.motion.durations[previous];
+        const at = elapsed % period;
+        let nearest = Math.min(at, period - at);
+        for (const phase of first.phases) {
+          if (phase.source !== previous) continue;
+          const delta = Math.abs(phase.at - at);
+          const gap = Math.min(delta, period - delta);
+          if (gap < nearest) {
+            nearest = gap;
+            this.route[0] = phase;
+          }
+        }
       }
       if (physics.customActionHoldRemainingMs > 0) {
         for (const step of this.route) physics.customActionHoldRemainingMs += step.ms;
@@ -228,7 +245,7 @@ class PackPlayback {
   }
 
   advance(ms) {
-    if (!this.route.length && !this.idleFile) return;
+    if (!this.route.length && !this.idleFile && !this.motion.phaseAware) return;
     this.elapsed += ms;
     while (this.route.length && this.elapsed + 0.001 >= this.route[0].ms) {
       this.elapsed -= this.route.shift().ms;
@@ -983,6 +1000,14 @@ class ShimejiPhysicsEngine {
     Motion.ledge(this.x, this.y, clampedX, clampedY, this.gravity || 0.45);
     this.vx = Motion.frame[2];
     this.vy = Motion.frame[3];
+    if (kind === 'top_ledge' && this.shell?.capabilities?.motion?.overheadGrip) {
+      // The standard ledge impulse caps out below the rim on tall screens.
+      // Compensate for one 100 ms semi-implicit integration step at the apex.
+      const g = Math.max(0.2, this.gravity);
+      const height = Math.max(0, this.y - clampedY);
+      this.vy = -(Math.sqrt(2 * g * (height + 4)) + 3 * g);
+      this.vx = (clampedX - this.x) / Math.max(1, Math.sqrt(2 * height / g));
+    }
     this.isFacingRight = (clampedX >= this.x);
     this._activeClimbWindow = null;
     this.activeWindowLedge = null;
@@ -1057,6 +1082,32 @@ class ShimejiPhysicsEngine {
     return { vx: this.vx, vy: this.vy, state: this.state };
   }
 
+  _overheadY() {
+    // Use the taskbar/menu edge, not the roaming safety gutter. Both
+    // ceiling loops have 28–29 transparent rows above the loaded glove.
+    return (this.activeMonitorWorkArea?.y ?? this.ceilingY) - this.height * (29 / 512);
+  }
+
+  // A loaded hand travels 156 mm across the 804 mm camera frame in
+  // one second. Move the shell by the opposite amount to keep it planted.
+  _tickOverhead(dt) {
+    this.vx = this.vy = 0;
+    const t = this.stateTimer;
+    if (!this._gripCommand) {
+      // Catch, traverse, rest, look back, then make a return pass.
+      this._ceilingHoldStill = t < 1500 || (t >= 4750 && t < 6250);
+      if (t >= 6250 && t - dt * 1000 < 6250) this.isFacingRight = !this.isFacingRight;
+    }
+    if (!this._ceilingHoldStill && !this._playback?.route.length) {
+      this.x += (this.isFacingRight ? 1 : -1) * this.width * (156 / 804) * dt;
+      if (this.x <= this.leftWallX || this.x >= this.rightWallX) {
+        this.x = Math.max(this.leftWallX, Math.min(this.rightWallX, this.x));
+        this.isFacingRight = this.x === this.leftWallX;
+      }
+    }
+    if (!this.qaHoldMode && t >= (this._gripCommand ? 6000 : 9500)) this.ceilingDrop();
+  }
+
   ceilingDrop(options = {}) {
     const isNearLeft = this.x <= (this.rightWallX - this.leftWallX) / 2;
     const jumpSpeed = options.jumpSpeed !== undefined ? options.jumpSpeed : 3.0;
@@ -1074,6 +1125,7 @@ class ShimejiPhysicsEngine {
       this.currentFallbackGif = 'fall.gif';
       this.currentActionName = 'Falling';
     }
+    this._releasingGrip = !!this.shell?.capabilities?.motion?.overheadGrip;
     return { vx: this.vx, vy: this.vy, state: this.state };
   }
 
@@ -1152,6 +1204,10 @@ class ShimejiPhysicsEngine {
       this.frontAir = !!this.frontFlight || (newState === ShimejiState.FALL && this._usesFrontFall());
     }
 
+    if (newState === ShimejiState.CEILING_CRAWL && this.shell?.capabilities?.motion?.overheadGrip) {
+      this.y = this._overheadY();
+      if (!this._gripCommand) this._ceilingHoldStill = true;
+    }
     if (this.state === newState) {
       if (!this._inStartActionDef) {
         this._syncActionForState(newState);
@@ -1159,6 +1215,11 @@ class ShimejiPhysicsEngine {
       return;
     }
     const oldState = this.state;
+    if (oldState === ShimejiState.CEILING_CRAWL && this.shell?.capabilities?.motion?.overheadGrip) {
+      this._ceilingHoldStill = false;
+      this._gripCommand = null;
+    }
+    this._releasingGrip = false;
     this.state = newState;
     this.stateTimer = 0;
     this._syncActionForState(newState);
@@ -1600,7 +1661,9 @@ class ShimejiPhysicsEngine {
     }
 
     // 1. Advance discrete pose frames and velocities from XML Action Definition
-    if (this.currentActionDef && this.currentActionDef.poses && this.currentActionDef.poses.length > 0) {
+    const ownSurfaceTiming = this.shell?.capabilities?.motion?.overheadGrip &&
+      (this.state === ShimejiState.CEILING_CRAWL || this.state === ShimejiState.LEDGE_DANGLE);
+    if (!ownSurfaceTiming && this.currentActionDef && this.currentActionDef.poses && this.currentActionDef.poses.length > 0) {
       const curPose = this.currentActionDef.poses[this.poseFrameIndex];
       if (curPose) {
         this.currentPoseFrame = curPose.image;
@@ -1859,6 +1922,11 @@ class ShimejiPhysicsEngine {
         break;
 
       case ShimejiState.CEILING_CRAWL: {
+        if (this.shell?.capabilities?.motion?.overheadGrip) {
+          this.y = this._overheadY();
+          this._tickOverhead(dt);
+          break;
+        }
         this.y = Math.max(0, this.ceilingY);
         this.vy = 0;
         if (!this._ceilingHoldStill) {
@@ -2436,6 +2504,18 @@ class ShimejiPhysicsEngine {
 
     const { releaseVx, releaseVy, gentle, target } = this.dragLanding();
     if (target && Travel.begin(this, target, false, true)) return;
+    // A gentle release at the work-area rim catches even with no window
+    // underneath. Preserve throws, pinning, and explicit movement settings.
+    if (gentle && this.shell?.capabilities?.motion?.overheadGrip && this.ceilingWalkEnabled &&
+        !this.isPinned && !this.isSnoozed && this.y <= this._overheadY() + this.height * 0.22) {
+      this.vx = this.vy = 0;
+      this.actionQueue = [];
+      this._gripCommand = null;
+      this.isFacingRight = this.x < (this.leftWallX + this.rightWallX) / 2;
+      this.setState(ShimejiState.CEILING_CRAWL);
+      this._emitTick();
+      return;
+    }
     const clips = this.shell?.capabilities?.clips;
     // A held release on a buoyant HD shell should fall straight away, without
     // replaying the upward pickup velocity or entering the long glide action.
@@ -2509,6 +2589,16 @@ class ShimejiPhysicsEngine {
       this.qaHoldMode = options.qaHold;
     }
     this._qaRepeatAction = this.qaHoldMode ? action : null;
+    const grip = this.shell?.capabilities?.motion?.overheadGrip;
+    if (grip) {
+      this._pendingLedgeTarget = null;
+      if (action === 'ceiling' || action === 'HoldOntoCeiling' || action === 'GrabCeiling') action = 'hang_ceiling';
+      if (['climb_ceiling', 'ceiling_crawl', 'ClimbCeiling', 'ClimbAlongCeiling'].includes(action))
+        action = this.isFacingRight ? 'ceiling_crawl_right' : 'ceiling_crawl_left';
+      if (action === 'ledge_sit' || action === 'SitDangleLegs')
+        action = this._pickTargetWindow(options.targetWindow || options.windowTitle || null) ? 'jump_to_window_ledge' : 'dangle_legs';
+      if (action === 'ceiling_drop') action = 'drop_from_ceiling';
+    }
     if (this.wardrobe) action = this.wardrobe.request(action, options);
     if (MotionLibrary?.record(this.shell)) {
       this._rigRequest = MotionLibrary.record(this.shell).rig ? String(action).replace(/^clip_/, '').toLowerCase() : null;
@@ -2559,7 +2649,7 @@ class ShimejiPhysicsEngine {
       if (key === 'crawl') action = 'crawl_floor';
       if (key === 'resting') action = 'Stand';
     }
-    if ((Travel.isYor(this) || this.wardrobe || MotionLibrary?.record(this.shell)) && ['climb_window', 'climb_window_left', 'climb_window_right', 'jump_to_window_ledge'].includes(action)) {
+    if ((grip || Travel.isYor(this) || this.wardrobe || MotionLibrary?.record(this.shell)) && ['climb_window', 'climb_window_left', 'climb_window_right', 'jump_to_window_ledge'].includes(action)) {
       const win = this._pickTargetWindow(options.targetWindow || options.windowTitle || null);
       const side = action.endsWith('_right') ? 'right' : action.endsWith('_left') ? 'left' : null;
       const goal = win && Travel.target(this, win, null, side);
@@ -2774,6 +2864,7 @@ class ShimejiPhysicsEngine {
           break;
 
         case 'ceiling_crawl_left':
+          if (grip) { this._gripCommand = 'move'; this.stateTimer = 0; }
           this.currentActionDef = null;
           this.currentPoseFrame = null;
           this.actionQueue = [];
@@ -2787,6 +2878,7 @@ class ShimejiPhysicsEngine {
           break;
 
         case 'ceiling_crawl_right':
+          if (grip) { this._gripCommand = 'move'; this.stateTimer = 0; }
           this.currentActionDef = null;
           this.currentPoseFrame = null;
           this.actionQueue = [];
@@ -2800,6 +2892,7 @@ class ShimejiPhysicsEngine {
           break;
 
         case 'hang_ceiling':
+          if (grip) { this._gripCommand = 'hold'; this.stateTimer = 0; }
           this.currentActionDef = null;
           this.currentPoseFrame = null;
           this.actionQueue = [];

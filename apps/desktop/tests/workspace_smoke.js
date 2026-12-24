@@ -39,7 +39,7 @@ const replies = {
     {name:'Daybreak', slug:'automata_blade', installed:false, localPreview:true, author:'Local example', sizeBytes:1500000,
       status:'Approved', tags:['paper'], actions:['wave','walk','cheer'], downloads:4,
       rangeActions:['wave','walk'], generation:{image_model:'Example A'}},
-    {name:'Nightfall', slug:'rubber_pirate', status:'Needs work', localPreview:true, installed:true, sizeBytes:1200000},
+    {name:'Nightfall', slug:'rubber_pirate', status:'Playback pending', localPreview:true, installed:true, sizeBytes:1200000},
     ...['navy','pink'].flatMap(color => {
       const slug = 'orbi_' + color;
       const name = color === 'navy' ? 'Orbi Navy' : 'Orbi Pink';
@@ -1292,11 +1292,11 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
     'saved catalog protects installed editions');
   installed.querySelector('.card-info-btn').click();
   const detail = document.querySelector('.dex-pack-detail');
-  const warning = detail.querySelector('.pack-review');
-  const warningName = detail.querySelector('#packName');
-  check(warning?.title === 'Needs work' && warningName.offsetLeft + warningName.offsetWidth < warning.offsetLeft &&
-    warning.offsetLeft + warning.offsetWidth < detail.querySelector('.pack-number').offsetLeft,
-    'unfinished reviews show a warning between the name and number');
+  const header = detail.querySelector('.pack-index');
+  check(header.children.length === 2 && header.querySelector('#packName + .pack-number'),
+    'pending playback leaves only the name and number in the header');
+  check(detail.querySelector('[aria-label="Pack"] [aria-label="Review"]').textContent.includes('Playback pending'),
+    'pending playback remains visible in the Pack facts');
   detail.close();
   await settle(() => !detail.querySelector('.dex-print'));
   const size = byId('wardrobeUnifiedSheet').dataset.previewSize;
@@ -1323,7 +1323,7 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   check(!view('[data-preview], input[type=range], input[type=search]') &&
     getComputedStyle(view('.pack-actions')).visibility === 'hidden', 'artwork and details never have a player or timeline');
   view('.pack-face').click();
-  check(detail.dataset.side === '1' && !view('.pack-meta').inert && !view('.pack-review') &&
+  check(detail.dataset.side === '1' && !view('.pack-meta').inert && view('.pack-index').children.length === 2 &&
     !view('.pack-more').open, 'Panorama opens with the summary collapsed and no approval badge');
   const playingIdle = () => view('.pack-stage .is-playing .dex-actor img')?.src.endsWith('/idle.gif');
   await settle(playingIdle);

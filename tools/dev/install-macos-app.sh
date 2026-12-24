@@ -28,6 +28,12 @@ fi
 BUILD_DIR="$(mktemp -d)"
 trap 'rm -rf "$BUILD_DIR"' EXIT
 
+# The native tracker is also bundled by tools/release/package-desktop.py.
+# Source checkouts without Swift retain the JavaScript window query.
+if command -v swiftc >/dev/null && swiftc -O "$DESKTOP_DIR/host/window_play.swift" -o "$BUILD_DIR/window-play"; then
+  install -m 755 "$BUILD_DIR/window-play" "$DESKTOP_DIR/host/window-play"
+fi
+
 ICON_1024="$BUILD_DIR/icon_1024.png"
 ICONSET_DIR="$BUILD_DIR/AppIcon.iconset"
 ICNS_PATH="$BUILD_DIR/AppIcon.icns"

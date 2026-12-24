@@ -1,5 +1,6 @@
 # Build outputs & caches
 node_modules/
+/apps/desktop/host/window-play
 dist/
 build/
 **/build/
