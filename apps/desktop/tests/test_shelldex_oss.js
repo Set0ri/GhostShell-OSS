@@ -799,16 +799,34 @@ async function main() {
     assert.ok(await evalJs(() => {
       const tray = document.querySelector('.shelldex-header-controls');
       return tray.querySelectorAll('[data-shelldex-mode]').length === 3 &&
-        tray.querySelectorAll('[data-zoom]').length === 3 &&
+        !tray.querySelector('[data-zoom]') &&
         !!tray.querySelector('#shelldexIslandTitle') && !!tray.querySelector('#btnDockDeployShell, #btnDockHatchEgg') &&
         !document.querySelector('.shelldex-island-dock, .shelldex-gallery-bar');
-    }), 'All island controls should live in the top tray');
+    }), 'The tray keeps navigation and actions separate from island zoom');
+    const camera = () => evalJs(() => {
+      const panel = document.querySelector('.shelldex-island-body');
+      const group = panel.querySelector('.island-camera');
+      const bounds = panel.getBoundingClientRect();
+      const r = group.getBoundingClientRect();
+      return {
+        buttons: group.querySelectorAll('[data-zoom]').length,
+        right: bounds.right - r.right, top: r.top - bounds.top,
+        zoom: window.ghostShellApp.shelldex.getCameraState().targetZoom,
+      };
+    });
+    const initial = await camera();
+    assert.ok(initial.buttons === 3 && initial.top > 0 && initial.top < 24 && initial.right > 0 && initial.right < 24);
+    await clickAt('[data-zoom="in"]');
+    assert.ok((await camera()).zoom > initial.zoom);
+    await clickAt('[data-zoom="reset"]');
+    assert.deepStrictEqual(await camera(), initial, 'Reset returns to the original zoom with the camera fixed');
     console.log('[PASS] Floating island grid, tray and direct selection verified');
 
     // Compact size and reduced motion must still give the player their companion.
     await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 520, deviceScaleFactor: 1, mobile: false });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await switchView('gallery');
+    assert.ok(await evalJs(() => !document.querySelector('.island-camera')), 'No zoom controls in the grid');
     assert.deepStrictEqual(await gridLayout(), { fits: true, black: true, columns: 3, motion: false, reduced: true });
     await send('Emulation.setDeviceMetricsOverride', { width: 600, height: 835, deviceScaleFactor: 1, mobile: false });
     assert.deepStrictEqual(await gridLayout(), { fits: true, black: true, columns: 2, motion: false, reduced: true });

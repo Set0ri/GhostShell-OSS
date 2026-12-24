@@ -771,15 +771,17 @@ class ShelldexComponent extends DexPrintView {
           </div>
           <div class="shelldex-tools">
             ${typeof window !== 'undefined' && window.ghostShellApi?.browseShellDex
-              ? `<button type="button" id="browseShellDex" aria-label="Browse community shells">
-                  ${dexIcons.renderHudIcon('download', 17)}<span>Browse community shells</span>
+              ? `<button type="button" id="browseShellDex" aria-haspopup="dialog"
+                  aria-label="Browse community shells" title="Browse and download community shells">
+                  ${dexIcons.renderHudIcon('download', 17)}<span>Browse community<span class="shelldex-browse-suffix"> shells</span></span>
                 </button>` : ''}
             <button type="button" class="shelldex-new-egg-btn" id="btnShelldexNewEgg"
-              aria-expanded="${this.eggPickerOpen}" title="New egg" aria-label="New egg">
+              aria-expanded="${this.eggPickerOpen}">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="egg">
                 <path d="M14.5 5C13.3 3.4 11.8 2.5 10.3 2.5 6 2.5 2.5 9 2.5 14a7.8 7.8 0 1 0 15.6 0v-1.5h-2a3 3 0 0 1-3-3v-2A3 3 0 0 1 14.5 5Z"/>
                 <path d="M18.5 2.5v7m-3.5-3.5h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
               </svg>
+              <span>New egg</span>
             </button>
           </div>
         </div>
@@ -1495,11 +1497,6 @@ class ShelldexComponent extends DexPrintView {
           <span id="shelldexIslandTitle" aria-live="polite">${escapeHtml(isl.name)}</span>
           <button type="button" data-action="next-island" aria-label="Next island" title="Next island (])">${dexIcons.renderHudIcon('chevronRight')}</button>
         </div>
-        <div class="island-camera" role="group" aria-label="Island zoom">
-          <button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">${dexIcons.renderHudIcon('minus')}</button>
-          <button type="button" data-zoom="reset" title="Reset view" aria-label="Reset view">${dexIcons.renderHudIcon('expand')}</button>
-          <button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">${dexIcons.renderHudIcon('plus')}</button>
-        </div>
         ${egg
           ? `<button type="button" id="btnDockHatchEgg" ${missingPack ? 'disabled' : ''}>${missingPack ? 'Pack missing' : eggAction}</button>`
           : `<button type="button" class="shell-deploy" id="btnDockDeployShell" title="${label}" aria-label="${label}">${dexIcons.renderDeployLabel(deployed)}</button>`}
@@ -1552,6 +1549,11 @@ class ShelldexComponent extends DexPrintView {
             </div>
           </div>
         </div>
+      </div>
+      <div class="island-camera" role="group" aria-label="Island zoom">
+        <button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">${dexIcons.renderHudIcon('minus')}</button>
+        <button type="button" data-zoom="reset" title="Reset view" aria-label="Reset view">${dexIcons.renderHudIcon('expand')}</button>
+        <button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">${dexIcons.renderHudIcon('plus')}</button>
       </div>
     `;
   }

@@ -1409,7 +1409,11 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   await settle(() => !browser.isConnected);
   check(trigger.offsetWidth > 0 && trigger.ownerDocument.activeElement === trigger, 'closing restores the visible Atelier trigger');
   hub.switchTab('tab-shelldex');
-  check(byId('browseShellDex').textContent.trim() === 'Browse community shells', 'collection uses the same browser');
+  for (const [id, label] of [['browseShellDex', 'Browse community shells'], ['btnShelldexNewEgg', 'New egg']]) {
+    const button = byId(id);
+    check(button.innerText.trim() === label && button.querySelector('span')?.offsetWidth > 0,
+      `Shelldex shows “${label}” next to its icon without hovering`);
+  }
 }
 
 async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
