@@ -191,6 +191,16 @@ async function checkHub({ check, byId, settle, checkStage }) {
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
   checkDownloads(gallery);
+  for (const slug of ['nightlight_pastoral_hd', 'milk_pastoral_hd']) {
+    const tile = gallery.find(el => el.dataset.shellId === slug + '_shimeji');
+    if (!tile || window.isCompanionAssetAvailable(tile.dataset.shellId)) continue;
+    tile.querySelector('.card-shell-name').click();
+    const loop = () => document.querySelector('.dex-local-card .pack-face .is-playing .dex-actor img');
+    await settle(loop);
+    check(loop().src.endsWith('/portraits/' + slug + '.gif'), 'an uninstalled evolving shell previews its first Idle');
+    loop().closest('dialog').close();
+    await settle(() => !document.querySelector('.dex-local-card'));
+  }
   const orbis = gallery.filter(tile => tile.dataset.shellId.startsWith('orbi_'));
   check(orbis.length === 2 && orbis.map(tile => tile.querySelector('.card-shell-name').textContent.trim())
     .sort().join() === 'Orbi Navy,Orbi Pink', 'Navy and Pink each get their own named card');

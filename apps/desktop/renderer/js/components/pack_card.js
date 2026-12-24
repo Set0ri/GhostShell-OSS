@@ -409,7 +409,10 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   // The Dex has its own front actor for sprite strips, hatching and replay.
   const frontBox = find('.pack-face .dex-card-sprite-box');
   const stageBox = stage.querySelector('.dex-card-sprite-box');
-  const player = bindPackActions(find('.pack-actions'), previews, source, url);
+  // The store thumbnail may be a single frame. Pair the first-form portrait
+  // with its published loop while the full pack is still uninstalled.
+  const firstIdle = catalog && !local ? firstFormPortrait(dex, shell.id).replace(/\.png$/, '.gif') : null;
+  const player = bindPackActions(find('.pack-actions'), previews, source, url, firstIdle);
   if (catalog) {
     const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
     const baby = firstFormPortrait(dex, shell.id);
@@ -661,7 +664,7 @@ async function openLocalCard(app, shell, roster = [shell], initial = 0) {
 
 // Only the visible face owns a clip. Keep the portrait until Idle decodes
 // so missing previews never leave an empty island.
-function bindPackActions(root, pack, local, portrait) {
+function bindPackActions(root, pack, local, portrait, idleSample) {
   const icon = globalThis.HudIcons.renderHudIcon;
   const find = selector => root.querySelector(selector);
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
@@ -683,8 +686,7 @@ function bindPackActions(root, pack, local, portrait) {
   const clips = new Set(available.filter(key => /^[a-z0-9][a-z0-9_-]{0,79}$/.test(key)));
   // A community pack can ship a small idle sample separately from its other
   // previews. Only use the known preview directory or an existing idle URL.
-  let idleSample;
-  if (!local) {
+  if (!local && !idleSample) {
     if (pack.localPreview && pack.localActions?.includes('idle') && /^[a-z0-9_]+$/.test(pack.slug)) {
       idleSample = '../../../assets/store_previews/' + pack.slug + '/idle.gif';
     } else if (!pack.previewRef && /\/preview\.png$/.test(portrait)) {
