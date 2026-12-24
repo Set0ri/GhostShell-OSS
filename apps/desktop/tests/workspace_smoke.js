@@ -201,6 +201,12 @@ async function checkHub({ check, byId, settle, checkStage }) {
     check(picker.querySelectorAll('canvas').length === 2 && !picker.textContent.trim() &&
       stat.getBoundingClientRect().left < picker.getBoundingClientRect().left,
       'the portrait pill has no subtitle and downloads sit at bottom left');
+    const stage = tile.querySelector('.card-sprite-stage');
+    const sheet = getComputedStyle(stage, '::before');
+    const face = tile.querySelector('.card-avatar-circle');
+    check(sheet.content !== 'none' && parseFloat(sheet.width) < face.offsetWidth &&
+      parseFloat(sheet.height) < face.offsetHeight && getComputedStyle(face).backgroundImage.includes('linear-gradient'),
+      'a narrower sheet peeks out above the solid preview without showing through it');
     const choices = [...picker.querySelectorAll('.portrait-choice')];
     check(choices.every(button => button.offsetWidth && button.offsetHeight) &&
       picker.scrollWidth <= picker.clientWidth && !picker.querySelector('[aria-expanded]') &&

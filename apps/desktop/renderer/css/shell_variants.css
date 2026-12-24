@@ -14,7 +14,7 @@
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-primary) 6%,transparent) !important;
 }
 :is(#wardrobeUnifiedSheet,#packSheet) :is(#wardrobeGrid,#packGrid).wardrobe-grid .pastel-shell-card:is(:hover,:focus-within,.active-card) {
-  background:color-mix(in srgb, var(--accent) 9%,var(--bg-card)) !important;
+  background:var(--bg-well-inset) !important;
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 34%,transparent) !important;
 }
 :is(#wardrobeUnifiedSheet,#packSheet)[data-preview-size="large"] :is(#wardrobeGrid,#packGrid).wardrobe-grid .pastel-shell-card {
@@ -30,18 +30,41 @@
   min-height:0; padding-top:5px;
 }
 :is(#wardrobeGrid,#packGrid) .card-avatar-circle { grid-area:1/1; z-index:1; }
-:is(#wardrobeGrid,#packGrid)[data-casing="adaptive"] .card-avatar-circle { width:100%; }
-:is(#wardrobeGrid,#packGrid) .pastel-shell-card:has(.portrait-picker) .card-sprite-stage::before,
-:is(#wardrobeGrid,#packGrid) .pastel-shell-card:has(.portrait-picker) .card-sprite-stage::after {
-  grid-area:1/1; width:89%; align-self:stretch; translate:0 -5px; border-radius:12px;
-  background:color-mix(in srgb,var(--shell-aura-color) 56%,#ced7eb);
-  box-shadow:inset 0 0 0 1px #ffffff52; opacity:.85;
+/* A solid face hides the lower edges of the sheets behind it, including in dark themes. */
+:is(#wardrobeUnifiedSheet,#packSheet) :is(#wardrobeGrid,#packGrid)[data-casing="adaptive"] {
+  .card-avatar-circle {
+    width:100%; isolation:isolate; border-radius:12px;
+    background:radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--shell-aura-color) 24%, #f2f3f7), transparent 74%),
+      linear-gradient(160deg, color-mix(in srgb, var(--shell-aura-color) 32%, #e7ebf4),
+        color-mix(in srgb, var(--shell-aura-color) 15%, #e3e6f0));
+    box-shadow:inset 0 2px 9px #232f4926, inset 0 -1.5px 0 #ffffffdc, 0 9px 17px -7px #080c203d;
+  }
+  .card-avatar-circle::before {
+    content:""; display:block; position:absolute; inset:0; width:auto; height:auto; border-radius:inherit;
+    background:url("../../../../assets/textures/thermoptic_weave.jpg") repeat 0 0 / 96px 96px;
+    opacity:.135; mix-blend-mode:multiply; mask-image:none; transform:none; pointer-events:none; z-index:0;
+  }
+  .card-avatar-circle::after {
+    content:""; position:absolute; inset:auto 16% 11% 16%; width:auto; height:1.5px;
+    background:linear-gradient(90deg,transparent,var(--shell-aura-color),transparent);
+    transform:none; opacity:.5; pointer-events:none; z-index:1;
+  }
+  .card-floor-shadow { opacity:.55; }
+  .pastel-shell-card:hover .card-avatar-circle { transform:scale(1.02); }
 }
-:is(#wardrobeGrid,#packGrid):is([data-casing="alcove"],[data-casing="adaptive"]) .pastel-shell-card:has(.portrait-picker) .card-sprite-stage::before {
-  content:"";
+:is(#wardrobeUnifiedSheet,#packSheet)[data-preview-size="compact"] :is(#wardrobeGrid,#packGrid)[data-casing="adaptive"] {
+  .card-avatar-circle { height:98px; }
+}
+:is(#wardrobeGrid,#packGrid):is([data-casing="alcove"],[data-casing="adaptive"]) .pastel-shell-card:has(.portrait-picker) .card-sprite-stage {
+  &::before, &::after {
+    grid-area:1/1; align-self:start; width:89%; height:26px; translate:0 -5px; border-radius:12px;
+    background:color-mix(in srgb,var(--shell-aura-color) 53%,#c4cbdd);
+    box-shadow:inset 0 1px #ffffff66, 0 -1px 4px #15102513;
+  }
+  &::before { content:""; }
 }
 :is(#wardrobeGrid,#packGrid):is([data-casing="alcove"],[data-casing="adaptive"]) .pastel-shell-card:has(.portrait-picker.has-more) .card-sprite-stage::after {
-  content:""; width:77%; translate:0 -10px; opacity:.55; z-index:-1;
+  content:""; width:78%; translate:0 -9px; opacity:.65; z-index:-1;
 }
 .portrait-picker {
   position:relative; display:flex; align-items:center; gap:5px; flex:0 0 auto;
@@ -72,7 +95,7 @@
 }
 .portrait-picker button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 @container portrait-header (max-width:186px) {
-  .portrait-picker { gap:4px; }
+  .portrait-picker { gap:6px; padding-block:5px; }
   .portrait-picker .portrait-choice { width:22px; height:22px; }
   .card-top-bar .portrait-picker.has-more { gap:3px; max-width:max(79px, 54%); }
   .card-top-bar .portrait-picker.has-more .portrait-choice { width:21px; height:21px; }
