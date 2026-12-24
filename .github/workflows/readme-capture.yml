@@ -1,0 +1,118 @@
+name: README platform captures
+on:
+  push:
+    branches: [codex/readme-platform-captures]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim,x86_64-apple-ios,aarch64-apple-ios
+      - run: brew install xcodegen
+      - run: bash apps/ios/build-simulator.sh
+      - name: Capture the iPhone preview and its UI tests
+        run: |
+          mkdir -p shots
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = [d for k,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in ds if d["name"].startswith("iPhone")]
+          print(next((d for d in devices if d["name"].endswith(" Pro")), devices[0])["udid"])')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" apps/ios/build/Build/Products/Debug-iphonesimulator/GhostShell.app
+          xcrun simctl status_bar "$device" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl launch "$device" com.ghostshell.oss.companion -live YES -shell ghostshell -nightMode NO
+          sleep 6
+          xcrun simctl io "$device" screenshot shots/preview.png
+          xcrun simctl ui "$device" appearance dark
+          xcrun simctl launch --terminate-running-process "$device" com.ghostshell.oss.companion -live YES -shell ghostshell -nightMode YES
+          sleep 4
+          xcrun simctl io "$device" screenshot shots/night.png
+          xcrun simctl ui "$device" appearance light
+          xcrun simctl io "$device" recordVideo --codec=h264 shots/tour.mov &
+          pid=$!
+          result=0
+          xcodebuild test -project apps/ios/GhostShell.xcodeproj -scheme GhostShell \
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath apps/ios/build \
+            -parallel-testing-enabled NO -only-testing:Tour/Tour/testGallery \
+            -only-testing:Tour/Tour/testCompanions -only-testing:Tour/Tour/testSwarmAndLab || result=$?
+          kill -INT "$pid" || true
+          wait "$pid" || true
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tour-iphone
+          path: shots/
+          retention-days: 2
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: gradle/actions/setup-gradle@v3
+      - run: cargo install cargo-ndk --locked
+      - name: Assemble Android
+        run: |
+          cd apps/android
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug
+      - name: Capture the Android app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          target: google_apis
+          disk-size: 6G
+          disable-animations: false
+          emulator-boot-timeout: 480
+          script: python3 readme-android.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tour-android
+          path: shots/
+          retention-days: 2
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: npm --prefix apps/desktop run setup
+      - run: npm --prefix apps/desktop run build:runtime
+      - name: Capture the Windows client
+        working-directory: apps/desktop
+        run: .\node_modules\.bin\electron.cmd readme-windows.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tour-windows
+          path: apps/desktop/shots/
+          retention-days: 2

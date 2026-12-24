@@ -1,0 +1,53 @@
+'use strict';
+const {app,BrowserWindow}=require('electron');
+const fs=require('node:fs');
+const path=require('node:path');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const dir=path.resolve(__dirname,'shots');
+fs.mkdirSync(dir,{recursive:true});
+app.commandLine.appendSwitch('force-device-scale-factor','1');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.disableHardwareAcceleration();
+require('./main.js');
+app.whenReady().then(async()=>{
+  await sleep(3300);
+  const win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('index.html'));
+  win.setSize(1170,795);
+  const wc=win.webContents;
+  const js=s=>wc.executeJavaScript(s);
+  const click=s=>js('document.querySelector('+JSON.stringify(s)+').click()');
+  const shot=async(name,area)=>{
+    const image=await wc.capturePage(area);
+    if(image.isEmpty())throw Error('empty frame');
+    fs.writeFileSync(path.join(dir,name+'.png'),image.toPNG());
+  };
+  await sleep(1150);
+  await shot('light');
+  await js("window.ghostShellApp.applyTheme('CATPPUCCIN_DUSK')");
+  await sleep(800);
+  await shot('dusk');
+  const area=await js("(()=>{const b=document.querySelector('#stageHeroBox').getBoundingClientRect(); return {x:Math.floor(b.x),y:Math.floor(b.y),width:Math.round(b.width),height:Math.round(b.height)}})()");
+  const times=[];
+  const start=Date.now();
+  for(let i=0;i<68;i++){
+    const t=Date.now();
+    if([6,22,38].includes(i))await click('#btnStageNext');
+    if(i===52)await js("window.ghostShellApp.stage.setState('cheer')");
+    times.push(t-start);
+    await shot('step'+i,area);
+    await sleep(Math.max(0,94-(Date.now()-t)));
+  }
+  fs.writeFileSync(path.join(dir,'times.json'),JSON.stringify(times));
+  await shot('collection');
+  await click('#stageChooseIsland');
+  await sleep(650);
+  await shot('picker');
+  await click('[data-island="sakura_falls"]');
+  await sleep(1100);
+  await shot('falls');
+  await click('#stageShellName');
+  await sleep(700);
+  await shot('card');
+  app.exit(0);
+}).catch(e=>{console.error(e);app.exit(1)});
