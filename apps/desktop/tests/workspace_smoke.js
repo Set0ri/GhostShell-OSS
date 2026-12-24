@@ -168,20 +168,21 @@ async function checkHub({ check, byId, settle, checkStage }) {
   const starterCards = [...document.querySelectorAll('#wardrobeGrid [data-shell-id]')];
   const starters = starterCards.map(el => el.dataset.shellId);
   check(starters.slice(0, pinned.length).join() === pinned.join(), 'installed featured shells lead Starters');
-  for (const tile of starterCards) {
-    const shell = hub.companions.find(s => s.id === tile.dataset.shellId);
-    const stat = tile.querySelector('.card-shell-stat');
-    if (shell.catalogDownloads == null) {
-      check(stat.textContent.trim() === 'Starter' && stat.querySelector('[data-shell-icon="sparkles"]'),
-        shell.id + ' shows its starter status without a published download count');
-    } else {
-      check(stat.textContent.trim() === getShellFeedMeta(shell).downloadsCompact,
-        shell.id + ' keeps its published download count');
+  function checkDownloads(tiles) {
+    for (const tile of tiles) {
+      const shell = hub.companions.find(s => s.id === tile.dataset.shellId);
+      const stat = tile.querySelector('.card-shell-stat');
+      const expected = shell.catalogDownloads == null ? '0' : getShellFeedMeta(shell).downloadsCompact;
+      check(stat.offsetWidth && stat.scrollWidth <= stat.clientWidth &&
+        stat.querySelector('[data-shell-icon="download"]') && stat.textContent.trim() === expected,
+        shell.id + ' keeps its download count visible alongside any edition controls');
     }
   }
+  checkDownloads(starterCards);
   document.querySelector('#categoryChips [data-cat=All]').click();
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
+  checkDownloads(gallery);
   const files = gallery.map(el => hub.companions.find(c => c.id === el.dataset.shellId));
   const featured = ShellRoster.featuredIds.filter(id => files.some(s => s.id === id));
   check(files.slice(0, featured.length).map(s => s.id).join() === featured.join(), 'featured shells lead All');

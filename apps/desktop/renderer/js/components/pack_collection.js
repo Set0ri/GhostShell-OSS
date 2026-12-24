@@ -266,6 +266,7 @@ async function openPackCollection(app, opener = document.activeElement) {
       if (!dialog.open) return;
       if (!Array.isArray(response?.packs)) throw Error();
       const next = response.packs.filter(p => /^[a-z0-9_]+$/.test(p.slug));
+      app.wardrobe?.updateDownloadCounts(next);
       const switched = offline !== response.offline;
       offline = response.offline;
       if (switched || !packs.length || JSON.stringify(packs) !== JSON.stringify(next)) {

@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-18",
+  "asOf": "2026-12-24",
   "editions": {
     "automata_blade": {
       "sha256": "53bd0eb7f050f0d094b65502edf13f7bd4650ec6d8d865954e270b2c1b4697a6",
@@ -236,7 +236,7 @@
       "actions": 114,
       "generation": {},
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/antigravity_3x.zip",
-      "downloads": 1
+      "downloads": 6
     },
     "aria_reef_3x": {
       "sha256": "8a21560c9192819e942655521d85c96310608bf85a99eaeef5dd660a8519758d",
@@ -248,7 +248,7 @@
         "animation_pipeline": "Pastoral timing, three exposures per source frame, Sharp and RIFE v4.6"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/aria_reef_3x.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "chopper_lit_hd_v2": {
       "sha256": "d684b0b2dc1a1b0d4c874b2ecacda79c52d65e21d556780f1ff3d1d199aff860",
@@ -260,7 +260,7 @@
         "animation_pipeline": "ShellLoom HD · Pose transitions v2"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/chopper_lit_hd_v2.zip",
-      "downloads": 2
+      "downloads": 8
     },
     "kaori_pastoral_3x": {
       "sha256": "ccb6435ecc9df9f477d3c5b31e1b62214cfe2e2eb9e89ef79c31775cbc0cc5ba",
@@ -272,14 +272,14 @@
         "animation_pipeline": "ShellLoom HD · Pastoral charts · 3× frames with RIFE v4.6"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/kaori_pastoral_3x.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "korra_stormglass_4x": {
       "sha256": "e28323ead9f1207f037525285d47f00eb22b7987f51430c83eec38112af8c9bf",
       "actions": 124,
       "generation": {},
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/korra_stormglass_4x.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "lucy_netrunner_hd": {
       "sha256": "24dbbd00893126de8f74a90705142d97e3e2794a474b2888208dc27bb192cf26",
@@ -291,14 +291,14 @@
         "animation_pipeline": "ShellLoom-latest · HD"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/lucy_netrunner_hd.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "luffy_gear5_reed_6x": {
       "sha256": "b45723d02504638f2467170e39d852318994c2c37fdf63662653d6c1a0db18a2",
       "actions": 114,
       "generation": {},
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/luffy_gear5_reed_6x.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "luffy_gear5_toon_6x": {
       "sha256": "63e6ddafca1aaf79c8699e1842140db176c53ea9e52fc06436173aa7066168d6",
@@ -310,7 +310,7 @@
         "animation_pipeline": "ShellLoom HD · full drawings · 4× · RIFE 4.6"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/luffy_gear5_toon_6x.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "luffy_reed_hd_v2": {
       "sha256": "22d57b73e0b53e06d4370f2d867f175eb42e803bfb46b88a4c1908a1bec8f667",
@@ -322,21 +322,21 @@
         "animation_pipeline": "ShellLoom HD · Pose transitions v2"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/luffy_reed_hd_v2.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "orbi_navy_3x": {
       "sha256": "3c81cdc90187a6d7a512276cd3cc0117b6bff146eef214f90914b78768e2342a",
       "actions": 114,
       "generation": {},
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/orbi_navy_3x.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "orbi_pink_3x": {
       "sha256": "6b3f412feee468ba8a25d9bdb4b2a450ce4e1e63ecd68f21677b7a1b228fed3d",
       "actions": 114,
       "generation": {},
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/orbi_pink_3x.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "raven_etching_4x": {
       "sha256": "5b85f4564a57551882b9a0067df8f8ec34a6e1458907340caf4a7f9cd6e0ff74",
@@ -348,7 +348,7 @@
         "animation_pipeline": "Four exposures per timing slot, RIFE v4.6"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/raven_etching_4x.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "raven_paper_4x": {
       "sha256": "2d681157e96a500f7688a21df518fd521fc224451284e169c6d884b787f8933a",
@@ -360,14 +360,14 @@
         "animation_pipeline": "Four exposures per timing slot, RIFE v4.6"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/raven_paper_4x.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "shadow_wolf_3x": {
       "sha256": "b0f7c5ae0e4c7dde8f26d10336304c87ece9f5aaa6701a9cb5d1bb810c66bb30",
       "actions": 114,
       "generation": {},
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/shadow_wolf_3x.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "viper_lantern_3x": {
       "sha256": "f9924b80b419f7d2a7285716a8067b802a61bc535704bb1189de2e0821d5bf62",
@@ -379,7 +379,7 @@
         "animation_pipeline": "ShellLoom HD · Pastoral charts · 3× frames with RIFE v4.6"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/viper_lantern_3x.zip",
-      "downloads": 3
+      "downloads": 9
     },
     "yor_plugsuit": {
       "sha256": "e3885af0c08d7c6d9a5f6c81bde39c2aabd984ef8e728c8da8a8f5658f831660",
@@ -391,7 +391,7 @@
         "animation_pipeline": "ShellLoom HD · Encounters"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/yor_plugsuit.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "yor_plugsuit_hd": {
       "sha256": "21c4c4c4cf4bd97fbd0d9fd9ef2366087c60925535ea6e55597c39007824fe2d",
@@ -403,7 +403,7 @@
         "animation_pipeline": "ShellLoom HD · Encounters"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/yor_plugsuit_hd.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "yor_thorn_dress_hd": {
       "sha256": "d7b0df3ddb60f2b1790ba65db6bd347a0754294ad8c4201d877530dded6006d4",
@@ -415,7 +415,7 @@
         "animation_pipeline": "ShellLoom HD · Encounters"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/yor_thorn_dress_hd.zip",
-      "downloads": 2
+      "downloads": 8
     },
     "zero_two_mesh_hd_v2": {
       "sha256": "ecebc29b09b5e5ddaf021ccb36162cbf82985bce07ff60e18e8d3a33d11569fb",
@@ -427,7 +427,7 @@
         "animation_pipeline": "ShellLoom HD · Pose transitions v2"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/zero_two_mesh_hd_v2.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "milk_pastoral_hd": {
       "sha256": "135a088134a887a486e057d45e87db038ed7881f85eb7c9ba2c3e69e16191024",
@@ -439,7 +439,7 @@
         "animation_pipeline": "ShellLoom HD · Pastoral V · 3× Ruby timing · RIFE 4.6 · Grove"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/milk_pastoral_hd.zip",
-      "downloads": 1
+      "downloads": 58
     },
     "nightlight_pastoral_hd": {
       "sha256": "e5abd4e5ae6bc76c224d2562f20d0953c52a89de18b67c4a4b0d45d88ec0c07f",
@@ -451,7 +451,7 @@
         "animation_pipeline": "ShellLoom HD · Pastoral V · 3× Ruby timing · RIFE 4.6 · Grove"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/nightlight_pastoral_hd.zip",
-      "downloads": 4
+      "downloads": 60
     },
     "ruby_pastoral_hd": {
       "sha256": "4a8921600c17944467484dddc099ad9c701089292d9c4e1f6e4394bc33a99452",
@@ -463,76 +463,132 @@
         "animation_pipeline": "ShellLoom HD · 1024 × 1024 · RIFE 4.6 · 3× and 6× · 173 actions"
       },
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/ruby_pastoral_hd.zip",
-      "downloads": 1
+      "downloads": 7
     },
     "ignis_papercraft_3x": {
       "sha256": "21a103da9144adcf3483b49f0e9d03d8bce18756b32c50cc7e4610429c3d0c61",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/ignis_papercraft_3x.zip",
+      "downloads": 4
     },
     "black_nika_4x": {
       "sha256": "8a36804087a4c37d5470628143752289bb8a67dbda21e1a9835eeef86f516942",
-      "actions": 115
+      "actions": 115,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/black_nika_4x.zip",
+      "downloads": 4
     },
     "mote_24fps": {
       "sha256": "5270390c389b5bd89c6a685a0755b9441b1de884307895bbc1c70d6fafbcde10",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/mote_24fps.zip",
+      "downloads": 4
     },
     "brio_24fps": {
       "sha256": "b6eadfd135ea6119995d014cd516b7e312806a0e0259b3a6f23ffca09475c022",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/brio_24fps.zip",
+      "downloads": 4
     },
     "olo_24fps": {
       "sha256": "75fdde22664ef6ec9b3309b807e613a4b03018dfe7c664d2d19e16fdd3562ef3",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/olo_24fps.zip",
+      "downloads": 4
     },
     "cc_paper_lily_3x": {
       "sha256": "b72da648d69989c8f417aa01247dab890434c9de329ca96a6ec921c80f17e02a",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/cc_paper_lily_3x.zip",
+      "downloads": 4
     },
     "makima_24fps": {
       "sha256": "c8860402005c12bfa7c85a4b87adc1c4fd505209c29ce08a0c4846f075f7c45e",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/makima_24fps.zip",
+      "downloads": 4
     },
     "reze_paper_violet_3x": {
       "sha256": "00bf679806d1629f9c4d27c0e3f7c9f887a2cb0a1d22fae87d9932946968d1c2",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/reze_paper_violet_3x.zip",
+      "downloads": 4
     },
     "starlight_witch_paper_3x": {
       "sha256": "f2422f3b71e83e364a05caa55e120256d30345d6141050529cae07d6af5198d3",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/starlight_witch_paper_3x.zip",
+      "downloads": 4
     },
     "cyber_ta_v12b_3x": {
       "sha256": "5599acc172efedd398e63a20300b297db47d3c96002f51b037c82c77fe973c4f",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/cyber_ta_v12b_3x.zip",
+      "downloads": 4
     },
     "gojo_infinity_3x": {
       "sha256": "0d8319811f1d2805170229fdbc375eaf1cfb255a58d9d05c421fe7bec371d541",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/gojo_infinity_3x.zip",
+      "downloads": 4
     },
     "yoruichi_sunset_arc_3x": {
       "sha256": "aefe64926f48b32211580698e281b8be5748995015ae50d4955d5888c6b58e21",
-      "actions": 122
+      "actions": 122,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/yoruichi_sunset_arc_3x.zip",
+      "downloads": 4
     },
     "nami_east_blue_3x": {
       "sha256": "6069c8b0b8fd0904f2acfe90791c95087fad05cef1dadbc67a1b9c315f98a7db",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/nami_east_blue_3x.zip",
+      "downloads": 4
     },
     "nami_scarlet_3x": {
       "sha256": "bb7992b943467f4e866f93f153c89e4abbdaa8bd7896760f1f7b6e269cae2e7c",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/nami_scarlet_3x.zip",
+      "downloads": 4
     },
     "nami_sunwash_3x": {
       "sha256": "773be339a499d618fdac722d9cb1ae75322bb56d21771550ecb204ac93319f9f",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/nami_sunwash_3x.zip",
+      "downloads": 4
     },
     "ekko_firelight_3x": {
       "sha256": "59872c55fe150a3ade936a04100a51b27528da87b500269637e8d2d419d68b0b",
-      "actions": 114
+      "actions": 114,
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/ekko_firelight_3x.zip",
+      "downloads": 4
     },
     "nezuko_snow_blossom_3x": {
       "sha256": "52b961261f5354f9f0b19ac83291cc4e3d2d3ee50be4138d38c564cb982ed985",
       "actions": 114,
-      "generation": {}
+      "generation": {},
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/nezuko_snow_blossom_3x.zip",
+      "downloads": 4
+    },
+    "kaajal": {
+      "sha256": "ac274394274a81bb4d54fc1ac4b22e1ef4d8898792f12952691a233197cdd0cf",
+      "actions": 118,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · General · 24 fps"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.19/kaajal.zip",
+      "downloads": 4
+    },
+    "mother": {
+      "sha256": "e676f5d6ab8d9c2bd134169bffefa4d6c219e3551bb9adf3542e092b3cef3ddd",
+      "actions": 114,
+      "generation": {
+        "generated_by": "OpenAI Codex",
+        "image_tool": "OpenAI ImageGen",
+        "animation_pipeline": "ShellLoom HD · General · 24 fps"
+      },
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.19/mother.zip",
+      "downloads": 4
     }
   }
 }

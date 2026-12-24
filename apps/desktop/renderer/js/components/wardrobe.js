@@ -17,7 +17,7 @@ const WardrobeLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
  *      - Green ghost in its shell at the top right of deployed cards
  *      - Hover-reveal `✎` Character Card button top-right
  *      - Non-blocking centered `Deploy` / `Recall` pill docked beneath the shell's feet on `:hover`
- *      - Minimal stats footer: `shortName` on left + `[⬇ SVG] 28.9K · 2w ago` on right
+ *      - Download count, optional edition controls and shell info in the footer
  */
 
 const WardrobeIcons = typeof window !== 'undefined' && window.HudIcons
@@ -179,20 +179,6 @@ const SORT_STATES = [
 ];
 
 const DOWNLOAD_ICON_SVG = `<svg class="stat-dl-icon hud-svg-icon" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="download"><path fill-rule="evenodd" d="M12 2.25a.75.75 0 0 1 .75.75v11.69l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3a.75.75 0 0 1 .75-.75Zm-9 13.5a.75.75 0 0 1 .75.75v2.25a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5V16.5a.75.75 0 0 1 1.5 0v2.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V16.5a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd"/></svg>`;
-
-function collectionStat(shell, meta, isInstalled) {
-  // A pack can belong to Starters before ShellDex publishes a download count.
-  if (shell.catalogDownloads == null) {
-    if (isInstalled && WardrobeRoster?.releaseMember?.(shell)) {
-      return { icon: WardrobeIcons.renderHudIcon('sparkles', 12), label: 'Starter', title: 'Part of the default starter roster' };
-    }
-    if (['installed', 'local_imported'].includes(shell.packSource) && !shell.downloadUrl) {
-      return { icon: DOWNLOAD_ICON_SVG, label: 'Local', title: 'Installed locally' };
-    }
-  }
-  const title = meta.downloadsExact + (meta.downloadsNum === 1 ? ' download' : ' downloads');
-  return { icon: DOWNLOAD_ICON_SVG, label: meta.downloadsCompact, title };
-}
 
 const SHELL_SIGNATURE_AURAS = {
   ghostshell_shimeji: '#2DD4BF',
@@ -759,9 +745,7 @@ class WardrobeComponent {
 
   _sortCompanions(list) {
     const mode = this.currentSort.id;
-    const getMeta = WardrobeDataModule.getShellFeedMeta
-      || ((s) => ({ downloadsNum: s.deployCountNum || 1200, publishedMs: s.publishedMs || 0 }));
-
+    const getMeta = WardrobeDataModule.getShellFeedMeta;
     const copy = list.slice();
     copy.sort((a, b) => {
       if (mode === 'quality_desc' && WardrobeLibrary) {
@@ -822,6 +806,20 @@ class WardrobeComponent {
     const pinnedItems = visible.filter(s => PINNED_IDS.includes(s.id)).sort(WardrobeRoster?.featuredFirst);
     const unpinnedItems = visible.filter(s => !PINNED_IDS.includes(s.id));
     return [...pinnedItems, ...unpinnedItems];
+  }
+
+  updateDownloadCounts(packs) {
+    // Reuse the verified counters from Browse without changing local pack data.
+    const counts = new Map(packs.map(pack => [pack.slug, pack.downloads]));
+    let changed = false;
+    for (const shell of this._getAllCompanions()) {
+      if (!counts.has(shell.storeSlug)) continue;
+      const count = counts.get(shell.storeSlug);
+      if (shell.catalogDownloads === count) continue;
+      shell.catalogDownloads = count;
+      changed = true;
+    }
+    if (changed) this.updateGrid();
   }
 
   _matchesCategoryFilter(shellCat, filterCat) {
@@ -1078,12 +1076,6 @@ class WardrobeComponent {
       : focused?.classList.contains('card-info-btn') ? '.card-info-btn'
       : focused?.classList.contains('card-edit-btn') ? '.card-edit-btn' : '.card-shell-name';
 
-    const getMeta = WardrobeDataModule.getShellFeedMeta || ((s) => ({
-      downloadsCompact: s.deploy_count || '1.2K',
-      downloadsExact: s.deploy_count || '1,200',
-      relativeDate: '2w ago',
-      exactDate: 'Oct 2026'
-    }));
     const getRest = WardrobeDataModule.getStaticRestSpriteInfo || ((s) => ({
       url: s.avatar || `../../../assets/characters/${s.assetDir || 'ghostshell'}/idle.gif`,
       needsCanvasFreeze: false
@@ -1111,8 +1103,10 @@ class WardrobeComponent {
         ? true
         : this.app.isShellLightingEnabled(shell.id);
 
-      const meta = getMeta(shell);
-      const stat = collectionStat(shell, meta, isInstalled);
+      const meta = WardrobeDataModule.getShellFeedMeta(shell);
+      const downloadTitle = shell.catalogDownloads == null
+        ? '0 recorded downloads · No public counter'
+        : meta.downloadsExact + (meta.downloadsNum === 1 ? ' download' : ' downloads');
       const restSprite = getRest(shell);
       // Some older shells have a small shime1 frame and a sharper idle portrait
       // alongside it. Only use a preview explicitly listed for this same folder.
@@ -1177,12 +1171,12 @@ class WardrobeComponent {
                   download: !isInstalled, label: isDownloading ? 'Downloading…' : undefined
                 })}
               </button>`,
-        footer: `${WardrobeVariants.controls(group)}
-            ${form ? `<button type="button" class="card-form-toggle" title="Switch to ${form.labels[form.next]}"
-              aria-label="Switch to ${form.labels[form.next]}"><span aria-hidden="true">⇄</span>${form.labels[form.next]}</button>` : ''}
-            <span class="card-shell-stat" title="${stat.title}">
-              ${stat.icon}<span>${stat.label}</span>
+        footer: `<span class="card-shell-stat" role="img" title="${downloadTitle}" aria-label="${downloadTitle}">
+              ${DOWNLOAD_ICON_SVG}<span>${meta.downloadsCompact}</span>
             </span>
+            ${WardrobeVariants.controls(group)}
+            ${form ? `<button type="button" class="card-form-toggle" title="Switch to ${form.labels[form.next]}"
+              aria-label="Switch to ${form.labels[form.next]}"><span aria-hidden="true">⇄</span><span class="form-label">${form.labels[form.next]}</span></button>` : ''}
             <button class="card-info-btn" type="button" aria-label="Shell information" aria-expanded="false">
               ${COLLECTION_INFO_ICON}
             </button>
