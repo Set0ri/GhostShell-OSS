@@ -1639,7 +1639,12 @@ function packTargetClip(shell, state, physics) {
     const signature = named(packPerformance(shell)?.signature);
     if (signature) return signature;
   }
+  const grip = shell.capabilities.motion?.overheadGrip;
   const route = physics?.surfaceRoute;
+  if (grip && (key === 'fall' || key === 'balloon') && physics?._releasingGrip &&
+      physics.stateTimer < shell.capabilities.motion.durations?.[clips.ceiling_drop]) return clips.ceiling_drop;
+  if (grip && key === 'hang_ceiling') return clips.ceiling;
+  if (grip && /^ceiling_crawl(?:_left|_right)?$/.test(key)) return clips.climb_ceiling;
   if (key === 'climb' && route?.gesture && named(route.gesture)) return named(route.gesture);
   if (key === 'jump' && route?.phase === 'mantle' && route.pullUpSeconds && named('pull_up')) return named('pull_up');
   // A controlled descent has its own drawing. Normal jumps and falls keep
@@ -1666,12 +1671,14 @@ function packTargetClip(shell, state, physics) {
   }
   if (key === 'run' && physics.currentFallbackGif === 'dash.gif') return named('dash') || named('run') || clips.idle;
   // The physics engine calls its ceiling state "crawl" and floor movement "floor_crawl".
+  if (key === 'crawl' && grip) return physics._ceilingHoldStill ? clips.ceiling : clips.climb_ceiling;
   if (key === 'crawl') return named('ceiling') || named('crawl') || clips.idle;
   if (key === 'floor_crawl') return named('crawl') || clips.idle;
   if (key === 'ledge_dangle') {
-    if (physics.surfaceRoute?.goal.hang) return named('ceiling') || named('sit') || clips.idle;
+    if (physics.surfaceRoute?.goal?.hang) return named('ceiling') || named('sit') || clips.idle;
     if (physics.perchTypingClip && physics.surfaceRoute?.phase === 'perch') return physics.perchTypingClip;
     if (physics.surfaceRoute?.gesture) return named(physics.surfaceRoute.gesture) || named('sit') || clips.idle;
+    if (grip && clips.ledge_sit) return clips.ledge_sit;
     return named('ledge_dangle') || named('sit') || clips.idle;
   }
   if (key === 'land') return named('landing') || clips.idle;

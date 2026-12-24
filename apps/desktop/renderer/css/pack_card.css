@@ -277,8 +277,6 @@
   font: 550 max(11px, 3cqw)/1 ui-monospace, monospace;
   letter-spacing: .1em;
 }
-.pack-review { display: grid; place-items: center; flex: none; width: 6.8cqw; height: 6.8cqw; border-radius: 50%; background: #08171996; backdrop-filter: blur(8px); }
-.pack-review svg { width: 4.5cqw; height: 4.5cqw; }
 .pack-identity {
   position: absolute;
   inset: auto 5cqw 26cqw;

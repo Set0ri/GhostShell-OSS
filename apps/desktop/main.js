@@ -1331,15 +1331,26 @@ function readWindowList() {
   const mac = process.platform === 'darwin';
   if (isTestRun || (!mac && (process.platform !== 'win32' || !fs.existsSync(trackerScript)))) return Promise.resolve([]);
   const generation = windowTrackingGeneration;
-  const args = mac ? ['-l', 'JavaScript', '-e', MAC_WINDOW_JXA_SCRIPT] : [trackerScript, '--once', '--physical-windows'];
+  const native = path.join(desktopDir, 'host', 'window-play');
   pendingWindowQuery = new Promise(resolve => {
-    execFile(mac ? 'osascript' : 'python', args, { windowsHide: true, timeout: 1800 }, (error, stdout) => {
-      if (generation !== windowTrackingGeneration || error) return resolve([]);
-      try {
-        const parsed = JSON.parse(String(stdout).trim());
-        resolve(desktopWindows(mac ? parsed : parsed.windows, screen));
-      } catch (_) { resolve([]); }
-    });
+    function query(useNative) {
+      const file = useNative ? native : mac ? 'osascript' : 'python';
+      const args = useNative ? ['ledges', JSON.stringify({pid:process.pid})]
+        : mac ? ['-l', 'JavaScript', '-e', MAC_WINDOW_JXA_SCRIPT] : [trackerScript, '--once', '--physical-windows'];
+      execFile(file, args, { windowsHide: true, timeout: 1800 }, (error, stdout) => {
+        if (generation !== windowTrackingGeneration || !canTrackWindows()) return resolve(null);
+        if (!error) {
+          try {
+            const parsed = JSON.parse(String(stdout).trim());
+            const rows = mac ? parsed : parsed.windows;
+            if (Array.isArray(rows)) return resolve(desktopWindows(rows, screen));
+          } catch (_) { /* Fall back for older native helpers. */ }
+        }
+        if (useNative) return query(false);
+        resolve(null);
+      });
+    }
+    query(mac && fs.existsSync(native));
   }).finally(() => {
     if (generation === windowTrackingGeneration) pendingWindowQuery = null;
   });
@@ -1351,6 +1362,13 @@ async function refreshWindowList() {
   const generation = windowTrackingGeneration;
   const windows = await readWindowList();
   if (generation !== windowTrackingGeneration || !canTrackWindows()) return [];
+  // Do not mistake a timed-out helper for a closed window. Limit stale
+  // geometry to one short grace period. A real empty array clears at once.
+  if (windows === null) {
+    if (process.platform === 'darwin' && Date.now() - latestMacWindowsFetchedAtMs < 5500) return latestDesktopWindows;
+    publishWindows([]);
+    return [];
+  }
   latestMacWindowsFetchedAtMs = Date.now();
   publishWindows(windows);
   return windows;

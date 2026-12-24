@@ -133,7 +133,14 @@ async function saveCopy(dir, parent, slug, height, progress) {
   try {
     const result = await prepare(dir, work, height, {progress});
     const m = require('./pack_clips').readPackManifest(dir);
-    const sprites = Object.fromEntries(Object.keys(result.checksums).filter(f => f.endsWith('.gif')).map(f => [f.slice(0,-4),f]));
+    // A private transition stays private when exporting a new resolution.
+    const hidden = new Set();
+    for (const bridge of Array.isArray(m.motion?.bridges) ? m.motion.bridges : []) {
+      hidden.add(bridge?.file);
+      for (const phase of Array.isArray(bridge?.phases) ? bridge.phases : []) hidden.add(phase?.file);
+    }
+    const sprites = Object.fromEntries(Object.keys(result.checksums)
+      .filter(f => f.endsWith('.gif') && !hidden.has(f)).map(f => [f.slice(0,-4),f]));
     const manifest = {schema_version:1, slug, name:m.name || slug, author:m.author, license:m.license,
       generation:m.generation, sprites:{...sprites,...m.sprites}, motion:m.motion, ...result};
     await fs.promises.writeFile(path.join(work,'manifest.json'), JSON.stringify(manifest,null,2) + '\n');

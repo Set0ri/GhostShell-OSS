@@ -61,9 +61,42 @@ func change(_ req: Record, _ restore: Bool) -> Record {
     receipt["ok"]=true
     return receipt
 }
+// Read-only window tracking needs neither Accessibility control nor a
+// screen capture. Return desktop points and the same z-order as the JXA path.
+func ledges(excluding pid: Int32) throws -> [Record] {
+    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                kCGNullWindowID) as? [Record] else {
+        throw CocoaError(.fileReadUnknown)
+    }
+    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    var rows: [Record] = []
+    for w in list {
+        guard w["kCGWindowLayer"] as? Int == 0,
+              let id = w["kCGWindowNumber"] as? Int, id > 0,
+              let process = w["kCGWindowOwnerPID"] as? Int32, process != pid,
+              let owner = w["kCGWindowOwnerName"] as? String,
+              !["Window Server", "Dock", "Control Center"].contains(owner),
+              !owner.lowercased().contains("ghostshell"),
+              let bounds = w["kCGWindowBounds"] as? NSDictionary,
+              let frame = CGRect(dictionaryRepresentation: bounds),
+              frame.width >= 160, frame.height >= 100 else { continue }
+        let x = Int(frame.minX.rounded()), y = Int(frame.minY.rounded())
+        let width = Int(frame.width.rounded()), height = Int(frame.height.rounded())
+        let name = w["kCGWindowName"] as? String ?? ""
+        let title = name.isEmpty ? owner : (name.contains(owner) ? name : owner + " - " + name)
+        rows.append(["hwnd": id, "owner": owner, "title": String(title.prefix(80)),
+                     "x": x, "y": y, "width": width, "height": height, "topLedgeY": y,
+                     "leftEdgeX": x, "rightEdgeX": x + width, "isForeground": front == process,
+                     "zIndex": rows.count])
+        if rows.count == 12 { break }
+    }
+    return rows
+}
+
 let op=CommandLine.arguments[1]
 let req=(try JSONSerialization.jsonObject(with:Data(CommandLine.arguments[2].utf8))) as! Record
 let result:Any
-if op=="list" {result=windows()}
+if op=="ledges", let pid = req["pid"] as? Int32 { result = try ledges(excluding: pid) }
+else if op=="list" {result=windows()}
 else {result=change(req,op=="restore")}
 FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:result))

@@ -13,7 +13,7 @@ const catalog = require('../../../shared/shelldex/registry.json');
 const publicIds = new Set([...catalog.included, ...catalog.shells].map(row => row.id));
 const localIds = ['boa_hancock_ink_pond_shimeji', 'boa_hancock_amber_dream_shimeji'];
 assert.deepEqual(releaseIds.filter(id => !publicIds.has(id)), localIds);
-assert.deepEqual(releaseIds.slice(-4), ['kaajal_shimeji', ...localIds, 'mother_shimeji']);
+assert.deepEqual(releaseIds.slice(-5), ['kaajal_shimeji', ...localIds, 'mother_shimeji', 'brio_lantern_ink_shimeji']);
 const nikaId = 'black_nika_4x_shimeji';
 const toonId = 'luffy_gear5_toon_6x_shimeji';
 const together = { active_shell_id: nikaId, deployed_shells: [nikaId, toonId] };
@@ -224,7 +224,8 @@ for (const entry of hd) {
   // A search by form name finds both the costume and its independent starter.
   const hits = entry.id === nikaId ? installedHd.filter(id => id === toonId || id === nikaId) : [entry.id];
   if (entry.id === etchingId && hasPaper) hits.push(paperId);
-  assert.deepEqual(search(entry.name), hits);
+  // The family search is checked after both Brio editions have been registered.
+  if (slug !== 'brio_24fps') assert.deepEqual(search(entry.name), hits);
   const actions = data.getPackActionNames(shell);
   assert.equal(new Set(actions).size, entry.physical || entry.required, slug);
   if (slug === 'raven_etching_4x') {
@@ -315,6 +316,8 @@ if (installedHd.includes(nikaId)) {
 }
 assert.equal(data.findCompanion('luffy_gear5'), legacyGear);
 console.log('HD picker checked on', installedHd.length, 'installed packs.', hd.length - installedHd.length, 'absent.');
+const brioEditions = installedHd.filter(id => ['brio_24fps_shimeji', 'brio_lantern_ink_shimeji'].includes(id));
+if (brioEditions.length) assert.deepEqual(search('Brio'), brioEditions);
 picker.activeCategory = 'All';
 assert.deepEqual(search('Hina Classic'), ['viper_shimeji']);
 assert.equal(data.findCompanion('Hina').id, 'viper_lantern_3x_shimeji');

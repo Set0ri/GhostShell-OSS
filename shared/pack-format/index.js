@@ -72,10 +72,29 @@ function readPackMotion(dir, manifest, clips) {
       return null;
     }
   }
+  const declared = new Set(timedWebp);
+  const step = b => ({
+    file: b.webp === b.file.slice(0, -4) + '.webp' && declared.has(b.webp) && files.has(b.webp)
+      ? b.webp : b.file,
+    ms: b.ms
+  });
+  let phaseAware = false;
   for (const b of Array.isArray(spec.bridges) ? spec.bridges : []) {
     if (!keys.has(b?.from) || !keys.has(b?.to) || !files.has(b.file) ||
         !/^[a-z0-9_-]+\.gif$/.test(b.file) || !Number.isInteger(b.ms) || b.ms < 40 || b.ms > 500) continue;
-    bridges[b.from + '>' + b.to] = { file: b.file, ms: b.ms };
+    const bridge = step(b);
+    // Variants are outgoing source times, never extra action keys. An
+    // incomplete variant is optional and cannot invalidate the base GIF.
+    for (const v of Array.isArray(b.phases) ? b.phases.slice(0, 8) : []) {
+      if (!pose(v?.source)) continue;
+      const source = v.source + '.gif';
+      if (poses[source]?.[1] !== b.from || !durations[source] || !Number.isInteger(v.at) ||
+          v.at <= 0 || v.at >= durations[source] || v.ms !== b.ms ||
+          !files.has(v.file) || !/^[a-z0-9_-]+\.gif$/.test(v.file)) continue;
+      (bridge.phases ||= []).push({ source, at: v.at, ...step(v) });
+      phaseAware = true;
+    }
+    bridges[b.from + '>' + b.to] = bridge;
   }
   // A form is a timed replacement for the same physical action, with the
   // same clock. Only expose declared siblings of real, timed root clips.
@@ -110,7 +129,10 @@ function readPackMotion(dir, manifest, clips) {
       seq.every(role => pose(role) && !['climb','pull_up','ledge_dangle'].includes(role)));
     if (valid.length) sequences[family] = valid;
   }
-  return { poses, durations, cuts, bridges, ...(Object.keys(sequences).length ? { sequences } : {}), ...(Object.keys(alternates).length ? { alternates } : {}),
+  return { poses, durations, cuts, bridges,
+    ...(phaseAware ? { phaseAware } : {}),
+    ...(spec.overheadGrip === true && clips.ceiling && clips.climb_ceiling ? { overheadGrip: true } : {}),
+    ...(Object.keys(sequences).length ? { sequences } : {}), ...(Object.keys(alternates).length ? { alternates } : {}),
     ...(idleVariants.size > 1 ? { idleVariants: [...idleVariants] } : {}),
     ...(Object.keys(forms).length ? { forms } : {}), floatOnFall: spec.floatOnFall === true && !!clips.balloon };
 }

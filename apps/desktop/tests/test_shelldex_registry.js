@@ -58,6 +58,24 @@ test('included and downloadable Orbi styles agree with their respective app char
   }
 });
 
+test('local playback approval follows only the installed, matching archive across refreshes', async t => {
+  const store = new ShellDex(temp(t));
+  const pending = {...entry, status:'Playback pending'};
+  const local = {shells:[{...entry, localOnly:true, name:'Studio', status:'Approved'}]};
+  const browse = (available = new Set([entry.slug])) =>
+    store.community(local, available, new Set()).find(shell => shell.slug === entry.slug);
+  await store.refresh(async () => Response.json(registry(pending)));
+  assert.deepEqual(browse(), {...pending, status:'Approved'});
+  assert.deepEqual(browse(new Set()), pending);
+  assert.equal(store.current().shells[0].status, 'Playback pending');
+  const updated = {...pending, sha256:'a'.repeat(64)};
+  await store.refresh(async () => Response.json(registry(updated)));
+  assert.deepEqual(browse(), updated);
+  const flagged = {...pending, status:'Needs work'};
+  await store.refresh(async () => Response.json(registry(flagged)));
+  assert.deepEqual(browse(), flagged);
+});
+
 test('one catalog covers included artwork, downloads and locally installed private shells', async t => {
   const store = new ShellDex(temp(t));
   const builtin = catalog.included.find(row => row.slug === 'aria');

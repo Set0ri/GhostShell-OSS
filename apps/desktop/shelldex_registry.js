@@ -118,8 +118,14 @@ class ShellDex {
     }
     // Keep unpublished records local and prevent a download from replacing one.
     for (const shell of local.shells) {
-      if (shell.localOnly && available.has(shell.slug) && !rows.has(shell.slug)) {
+      if (!shell.localOnly || !available.has(shell.slug)) continue;
+      const listed = rows.get(shell.slug);
+      if (!listed) {
         rows.set(shell.slug, shell);
+      } else if (shell.status === 'Approved' && listed.status === 'Playback pending' &&
+          shell.sha256 && shell.sha256 === listed.sha256) {
+        // A studio review can precede the public feed. Keep it specific to this archive.
+        rows.set(shell.slug, {...listed, status:shell.status});
       }
     }
     if (installed.length && shipped) {
