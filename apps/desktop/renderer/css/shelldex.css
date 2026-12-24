@@ -408,6 +408,8 @@
 /* Keep the thumbnail on the same pixels throughout hover. Only the
    enlarged card switches to separate textures for the island and sky. */
 .dex-specimen-card .dex-print { content-visibility: auto; pointer-events: none; }
+/* The generic finish stays on the detailed print, out of the collection title. */
+.dex-specimen-card .dex-print[data-art="classic"] .dex-rank { display: none; }
 .dex-specimen-card:is(:hover,:focus-visible) .dex-print {
   box-shadow: 0 14px 26px -8px #0d183748, 0 0 0 2px color-mix(in srgb, var(--accent) 42%, transparent);
 }
@@ -1486,7 +1488,6 @@
 #packGrid .card-top-bar { min-height: 29px; }
 #packGrid .card-shell-name { flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.15; }
 #packGrid .card-shell-name > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-#packGrid .card-shell-name small { color: var(--text-secondary); font-size: 11px; font-weight: 550; }
 #packGrid .pack-idle { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   #packGrid .pastel-shell-card:is(:hover, :focus-within) .pack-idle { display: block; }

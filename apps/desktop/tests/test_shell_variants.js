@@ -9,16 +9,27 @@ const roster = [
 ].map(id => ({id, name:'Custom'}));
 const groups = styles.group(roster, 'nami_scarlet_3x_shimeji',
   item => item.id === 'orbi_pink', item => item.id === 'raven_paper_4x');
-assert.equal(groups.length, 8);
+assert.equal(groups.length, 9);
 assert.deepEqual(groups.map(g => g.current.id), [
-  'nami_scarlet_3x_shimeji', 'orbi_pink', 'ghostshell_shimeji', 'raven_paper_4x',
-  'ghostshell_ghost_shimeji', 'luffy_reed_hd_v2', 'custom-a', 'custom-b'
+  'nami_scarlet_3x_shimeji', 'orbi_navy', 'ghostshell_shimeji', 'raven_paper_4x',
+  'ghostshell_ghost_shimeji', 'orbi_pink', 'luffy_reed_hd_v2', 'custom-a', 'custom-b'
 ]);
 assert.deepEqual(groups.flatMap(g => g.members).sort((a,b) => roster.indexOf(a)-roster.indexOf(b)), roster);
 assert.deepEqual(groups[0].members.map(s => styles.lookup(s.id).style), ['East Blue', 'Scarlet', 'Sunwash']);
-assert.match(styles.controls(groups[0]), /Nami, Scarlet, 2 of 3/);
-assert.match(styles.controls(groups[0]), /Choose Nami style/);
-assert.equal(styles.controls(groups[2]), '');
+assert.equal(styles.portraits(groups[2]), '');
+const tray = styles.portraits(groups[0]);
+assert.deepEqual([...tray.matchAll(/title="([^"]+)"/g)].map(m => m[1]), ['East Blue', 'Scarlet', 'Sunwash']);
+assert.equal(tray.match(/aria-pressed="true"/g).length, 1);
+assert.match(tray, /Nami · Scarlet" aria-pressed="true"\s+tabindex="0"/);
+assert.doesNotMatch(tray, /aria-expanded|aria-haspopup|<select|portrait-toggle/);
+const twins = ['orbi_navy', 'orbi_pink', 'orbi_pink_3x', 'orbi_navy_3x'].map(slug => ({id:slug+'_shimeji'}));
+const orbis = styles.group(twins, twins[0].id, s => s === twins[2]);
+assert.deepEqual(orbis.map(g => g.members), [[twins[3],twins[0]], [twins[2],twins[1]]]);
+assert.deepEqual(orbis.map(g => g.current), [twins[0],twins[2]]);
+assert.doesNotMatch(styles.portraits(orbis[0]), /Pink|Sugar Orbit/);
+styles.remember(twins[1].id);
+styles.remember(twins[3].id);
+assert.deepEqual(styles.group(twins).map(g => g.current), [twins[3],twins[1]]);
 assert.equal(styles.keywords('raven_paper_4x'), 'Raven Paper Craft');
 assert.equal(styles.keywords('black_nika_4x_shimeji'), 'Luffy Black Nika');
 assert.equal(styles.key('weather_navigator'), 'Nami');
@@ -27,6 +38,6 @@ styles.remember(roster[0].id);
 assert.equal(styles.group(roster, 'nami_scarlet_3x_shimeji')[0].current, roster[0]);
 const filtered = styles.group(roster.filter(s => styles.keywords(s.id).includes('Scarlet')));
 assert.equal(filtered[0].current.id, 'nami_scarlet_3x_shimeji');
-assert.equal(styles.controls(filtered[0]), '');
+assert.equal(styles.portraits(filtered[0]), '');
 assert.equal(styles.group(roster)[0].current, roster[0]);
 console.log('Style grouping, active IDs, preview choices and filtering passed');

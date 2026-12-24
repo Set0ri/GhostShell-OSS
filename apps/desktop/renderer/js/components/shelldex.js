@@ -918,7 +918,8 @@ class ShelldexComponent extends DexPrintView {
     const editionName = shell.id === 'yor_plugsuit_hd_shimeji' || shell.id === dexRoster.starters.yor
       ? shell.shortName : edition?.name;
     return super._renderPrint(shell, number, island, edition, rest,
-      form ? form.labels[form.selected] : editionName || shell.shortName || shell.name, getHoverIdleFallbackUrl(shell));
+      form ? form.labels[form.selected] : editionName || dexStyles.lookup(shell.id)?.name || shell.shortName || shell.name,
+      getHoverIdleFallbackUrl(shell));
   }
 
   _renderDexView(allShells, pendingEggs) {
@@ -964,7 +965,7 @@ class ShelldexComponent extends DexPrintView {
 
     this._styleGroups = dexStyles.group(cards, selected.id, item => this.app?.isShellDeployed?.(item.id));
     const slots = this._styleGroups.map((group, i) => group.members.length === 1 ? group.current.card :
-      `<div class="style-stack" data-style-slot="${i}">${group.current.card}${dexStyles.controls(group)}</div>`);
+      `<div class="style-stack" data-style-slot="${i}">${group.current.card}${dexStyles.portraits(group)}</div>`);
 
     return `
       <div class="shelldex-dex-main">
@@ -1062,7 +1063,7 @@ class ShelldexComponent extends DexPrintView {
     const selected = old.classList.contains('is-selected');
     group.current = next;
     const fresh = slot.cloneNode(false);
-    fresh.innerHTML = next.card + dexStyles.controls(group);
+    fresh.innerHTML = next.card + dexStyles.portraits(group);
     const card = fresh.firstElementChild;
     const { number, island } = this.getHabitat(next.id);
     card.querySelector('.dex-print').outerHTML = this._renderPrint(next.shell, number, island, this._edition(next.shell));
@@ -1080,7 +1081,7 @@ class ShelldexComponent extends DexPrintView {
   _bindStyleSlot(slot, group) {
     dexStyles.bind(slot, group, (next, keyboard, direction) => {
       this._showStyle(slot, group, next, keyboard, direction);
-    });
+    }, (item, canvas) => drawStylePortrait(item.shell, canvas));
   }
 
   // Keep the grid, caret and already decoded sprite frames in place during search.
@@ -1320,13 +1321,13 @@ class ShelldexComponent extends DexPrintView {
         const label = document.createElement('strong');
         label.textContent = dexStyles.lookup(group.current.id).name;
         const holder = document.createElement('div');
-        holder.innerHTML = dexStyles.controls(group);
+        holder.innerHTML = dexStyles.portraits(group);
         picker.replaceChildren(label, holder);
         dexStyles.bind(holder, group, (item, keyboard, delta) => {
           cards[index] = this._showStyle(slot, group, item);
           show(index, delta, null, Number(dialog.dataset.side));
-          if (keyboard) picker.querySelector('.style-cycle')?.focus({preventScroll:true});
-        });
+          if (keyboard) picker.querySelector('.portrait-choice[aria-pressed=true]')?.focus({preventScroll:true});
+        }, (item, canvas) => drawStylePortrait(item.shell, canvas));
       }
 
       // The front keeps its original print. Details follows the player's current form.

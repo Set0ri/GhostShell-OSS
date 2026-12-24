@@ -531,13 +531,13 @@ function createPackCard({app, dialog, shellId, action, localArt, portraitSource,
     back.textContent = '';
     find('[data-previous]').hidden = find('[data-next]').hidden = matches.length === 1;
     find('.pack-install').innerHTML = action(pack);
-    configure?.(find('.pack-options'), pack, next => {
+    configure?.(find('.pack-options'), pack, (next, keyboard) => {
       // Other editions can be outside the current search. Keep arrows in the
       // result set and never change a deployment when comparing designs.
       const position = matches.indexOf(next);
       if (position >= 0) index = position;
       show(next, Number(dialog.dataset.side));
-      find('[data-variation]')?.focus({preventScroll:true});
+      if (keyboard) find('.portrait-choice[aria-pressed=true]')?.focus({preventScroll:true});
     });
   }
   function dispose() {

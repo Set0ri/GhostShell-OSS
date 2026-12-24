@@ -45,6 +45,19 @@ test('the public snapshot has no private rows, executable metadata or default li
   assert.deepEqual(upgrades.map(s => s.slug).sort(), ['kaajal', 'mother']);
 });
 
+test('included and downloadable Orbi styles agree with their respective app characters', () => {
+  const styles = require('../../../shared/shelldex/variants');
+  const orbis = [...catalog.included, ...catalog.shells].filter(row => row.slug.startsWith('orbi_'));
+  assert.equal(orbis.length, 4);
+  for (const {id, family, variation} of orbis) {
+    assert.equal(family, styles.lookup(id).name);
+    assert.equal(variation, styles.lookup(id).style);
+  }
+  for (const variation of [undefined, '<img>', '']) {
+    assert.throws(() => validate({...catalog, included:[{...orbis[0], variation}]}), /Invalid ShellDex variation/);
+  }
+});
+
 test('one catalog covers included artwork, downloads and locally installed private shells', async t => {
   const store = new ShellDex(temp(t));
   const builtin = catalog.included.find(row => row.slug === 'aria');

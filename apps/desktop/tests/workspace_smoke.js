@@ -39,7 +39,15 @@ const replies = {
     {name:'Daybreak', slug:'automata_blade', installed:false, localPreview:true, author:'Local example', sizeBytes:1500000,
       status:'Approved', tags:['paper'], actions:['wave','walk','cheer'], downloads:4,
       rangeActions:['wave','walk'], generation:{image_model:'Example A'}},
-    {name:'Nightfall', slug:'rubber_pirate', status:'Needs work', localPreview:true, installed:true, sizeBytes:1200000}
+    {name:'Nightfall', slug:'rubber_pirate', status:'Needs work', localPreview:true, installed:true, sizeBytes:1200000},
+    ...['navy','pink'].flatMap(color => {
+      const slug = 'orbi_' + color;
+      const name = color === 'navy' ? 'Orbi Navy' : 'Orbi Pink';
+      const base = {slug, name, included:true, installed:true};
+      const hd = {slug:slug + '_3x', name:name + (color === 'navy' ? ' · Blue Hour' : ' · Sugar Orbit'),
+        installed:true, sizeBytes:53000000};
+      return installed.includes(hd.slug) ? [base, hd] : [base];
+    })
   ]},
   'get-available-characters': [...assets, ...packs, ...installed],
   'list-shell-modules': {
@@ -183,6 +191,45 @@ async function checkHub({ check, byId, settle, checkStage }) {
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
   checkDownloads(gallery);
+  const orbis = gallery.filter(tile => tile.dataset.shellId.startsWith('orbi_'));
+  check(orbis.length === 2 && orbis.map(tile => tile.querySelector('.card-shell-name').textContent.trim())
+    .sort().join() === 'Orbi Navy,Orbi Pink', 'Navy and Pink each get their own named card');
+  for (const tile of orbis) {
+    const picker = tile.querySelector('.card-top-bar .portrait-picker');
+    if (!picker) continue; // The higher-resolution pack is optional.
+    const stat = tile.querySelector('.card-footer-meta .card-shell-stat');
+    check(picker.querySelectorAll('canvas').length === 2 && !picker.textContent.trim() &&
+      stat.getBoundingClientRect().left < picker.getBoundingClientRect().left,
+      'the portrait pill has no subtitle and downloads sit at bottom left');
+    const stage = tile.querySelector('.card-sprite-stage');
+    const sheet = getComputedStyle(stage, '::before');
+    const face = tile.querySelector('.card-avatar-circle');
+    check(sheet.content !== 'none' && parseFloat(sheet.width) < face.offsetWidth &&
+      parseFloat(sheet.height) < face.offsetHeight && getComputedStyle(face).backgroundImage.includes('linear-gradient'),
+      'a narrower sheet peeks out above the solid preview without showing through it');
+    const choices = [...picker.querySelectorAll('.portrait-choice')];
+    check(choices.every(button => button.offsetWidth && button.offsetHeight) &&
+      picker.scrollWidth <= picker.clientWidth && !picker.querySelector('[aria-expanded]') &&
+      choices.map(button => button.title).join() ===
+        (tile.dataset.shellId.includes('navy') ? 'Blue Hour,Classic' : 'Sugar Orbit,Classic'),
+      'both portraits are directly available in the top tray');
+    choices.find(button => button.getAttribute('aria-pressed') === 'true').click();
+    check(tile.isConnected && !tile.querySelector('.portrait-comparison'), 'current portrait keeps the preview visible');
+    const selection = hub.currentShellId;
+    const family = ShellVariants.key(tile.dataset.shellId);
+    const sibling = [...byId('wardrobeGrid').children].find(el =>
+      el.dataset.shellId.startsWith('orbi_') && el !== tile);
+    const findTile = () => [...byId('wardrobeGrid').children].find(el => ShellVariants.key(el.dataset.shellId) === family);
+    picker.querySelector('[aria-pressed=false]').click();
+    const next = findTile();
+    check(next.dataset.shellId !== tile.dataset.shellId && sibling.isConnected && hub.currentShellId === selection &&
+      next.querySelector('.card-deploy-btn').dataset.actionShellId === next.dataset.shellId,
+      'switching one character updates its actions without selecting or replacing the other');
+    next.querySelector('.portrait-choice[aria-pressed=true]').dispatchEvent(
+      new KeyboardEvent('keydown', {key:'ArrowLeft', bubbles:true}));
+    check(findTile().dataset.shellId === tile.dataset.shellId && document.activeElement ===
+      findTile().querySelector('.portrait-choice[aria-pressed=true]'), 'arrows wrap and focus follows the portrait');
+  }
   const files = gallery.map(el => hub.companions.find(c => c.id === el.dataset.shellId));
   const featured = ShellRoster.featuredIds.filter(id => files.some(s => s.id === id));
   check(files.slice(0, featured.length).map(s => s.id).join() === featured.join(), 'featured shells lead All');
@@ -263,20 +310,23 @@ async function checkStageStyles({ check, byId, settle, fits, checkStage }) {
     const name = hub.stage._getShellCardInfo(shell).displayName;
     check(name && !/[()[\]]/.test(name) && name.split(/\s+/).length <= 2, 'short pedestal title for ' + shell.id);
   }
-  const orbis = ShellVariants.group(items).find(g => ShellVariants.key(g.current.id) === 'Orbi').members;
-  hub.selectShell(orbis[0].id);
+  const groups = ShellVariants.group(items);
+  const family = groups.find(g => ShellVariants.key(g.current.id) === 'Orbi Navy' && g.members.length > 1)
+    || groups.find(g => g.members.length > 1);
+  const name = ShellVariants.key(family.current.id);
+  hub.selectShell(family.members[0].id);
   const style = byId('stageChooseVariant');
   const tray = style.closest('.stage-tray');
   check(fits(tray) && tray.contains(style), 'variations are in the stage tray');
-  check(byId('stageShellName').textContent === 'Orbi' && byId('workspaceShell').textContent === 'Orbi',
+  check(byId('stageShellName').textContent === name && byId('workspaceShell').textContent === name,
     'the pedestal and header use the family name');
   style.click();
   const buttons = [...slot.querySelectorAll('button')];
-  check(fits(slot) && buttons.length === orbis.length, 'all installed styles on pedestal');
+  check(fits(slot) && buttons.length === family.members.length, 'all installed styles on pedestal');
   buttons[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
   check(document.activeElement === buttons.at(-1), 'keyboard reaches the last variation');
   buttons.at(-1).click();
-  check(hub.currentShellId === orbis.at(-1).id && !slot.matches(':popover-open') &&
+  check(hub.currentShellId === family.members.at(-1).id && !slot.matches(':popover-open') &&
     document.activeElement === style, 'style choice applies and returns focus to the tray');
   check(!sprite.parentElement.querySelector('.shell-gift, .shell-pose') &&
     !sprite.parentElement.getAnimations({ subtree: true }).some(a => Number.isFinite(a.effect.getComputedTiming().endTime)),
@@ -1172,7 +1222,34 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   atelier().click();
   const browser = document.querySelector('.dex-packs');
   const cards = () => browser.querySelectorAll('#packGrid .pastel-shell-card');
-  await settle(() => cards().length === 2 && !browser.querySelector('[data-refresh]').disabled);
+  await settle(() => cards().length === 4 && !browser.querySelector('[data-refresh]').disabled);
+  const orbis = [...cards()].filter(tile => tile.dataset.shellId.startsWith('orbi_'));
+  check(orbis.length === 2, 'community downloads group Navy and Pink independently');
+  for (const tile of orbis) {
+    const picker = tile.querySelector('.portrait-picker');
+    if (!picker) continue;
+    const choices = picker.querySelectorAll('.portrait-choice');
+    check(choices.length === 2 && !tile.querySelector('.card-shell-name small'), 'only the chosen character’s editions appear');
+    const old = tile.dataset.shellId;
+    picker.querySelector('[aria-pressed=false]').click();
+    check(!tile.isConnected && !document.querySelector('.dex-pack-detail[open]') &&
+      [...cards()].some(c => c.dataset.shellId !== old && ShellVariants.key(c.dataset.shellId) === ShellVariants.key(old)),
+      'the community tray previews an edition without opening or installing it');
+  }
+  const multi = [...cards()].find(tile => tile.querySelector('.portrait-picker'));
+  if (multi) {
+    multi.querySelector('.card-info-btn').click();
+    const viewer = document.querySelector('.dex-pack-detail[open]');
+    const tray = viewer.querySelector(':scope > .portrait-picker');
+    check(tray && tray.getBoundingClientRect().bottom <= viewer.querySelector('.dex-detail-stage').getBoundingClientRect().top &&
+      !viewer.querySelector('select[data-variation]'), 'community details put the style tray above the print');
+    const other = tray.querySelector('[aria-pressed=false]');
+    other.click();
+    check(document.activeElement.title === other.title && document.activeElement.matches('.portrait-choice[aria-pressed=true]') &&
+      hub.currentShellId === original, 'the detail tray keeps focus and leaves the active shell alone');
+    viewer.close();
+    await settle(() => !viewer.querySelector('.dex-print'));
+  }
   const installed = browser.querySelector('[data-shell-id="rubber_pirate_shimeji"]');
   check(browser.open && browser.textContent.includes('saved catalog') &&
     installed.querySelector('.card-deployed-pill') && !installed.querySelector('[data-install]'),
@@ -1343,6 +1420,13 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   const search = byId('shelldexSearchInput');
   const dialog = byId('dexDetails');
   const prints = [...grid.querySelectorAll('[data-dex-shell]')];
+  const orbis = prints.filter(card => card.dataset.dexShell.startsWith('orbi_'));
+  check(orbis.length === 2, 'the Dex keeps both Orbi characters visible');
+  for (const card of orbis) {
+    const picker = card.closest('.style-stack')?.querySelector('.portrait-picker');
+    if (!picker) continue;
+    check(picker.querySelectorAll('canvas').length === 2, 'both editions have a portrait in the Dex');
+  }
   const [first, second] = prints;
   const pinned = ShellRoster.featuredIds.filter(id => prints.some(card => card.dataset.dexShell === id));
   check(prints.slice(0, pinned.length).map(card => card.dataset.dexShell).join() === pinned.join(),
@@ -1577,9 +1661,10 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     'diorama removes the duplicate painting');
   byId('btnDexClose').click();
   await settle(() => !habitat.childElementCount);
-  // Orbi's colors now share a single card. Search across distinct families.
-  input(search, 'Ghost');
+  input(search, 'Orbi');
   const results = grid.querySelectorAll('[data-dex-shell]:not([hidden])');
+  check(results.length === 2 && results[0].querySelector('.dex-card-name').textContent !==
+    results[1].querySelector('.dex-card-name').textContent, 'Orbi search returns two independently named characters');
   results[0].click();
   check(dialog.open && !byId('btnDexNext').hidden, 'multiple results enable navigation');
   byId('btnDexAbout').click();
@@ -1592,7 +1677,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   byId('btnDexNext').click();
   byId('btnDexClose').click();
   await settle(() => document.activeElement === results[1]);
-  check(first.isConnected && search.value === 'Ghost', 'return to the last viewed shell without rebuilding the shelf');
+  check(first.isConnected && search.value === 'Orbi', 'return to the last viewed shell without rebuilding the shelf');
   input(search, '');
   byId('btnShelldexNewEgg').click();
   check(byId('shelldexEggPopover'), 'egg picker opens');

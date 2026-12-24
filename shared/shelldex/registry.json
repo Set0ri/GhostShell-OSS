@@ -1382,7 +1382,9 @@
         "accent": "#536fae",
         "text": "#151d40"
       },
-      "clipFiles": 114
+      "clipFiles": 114,
+      "family": "Orbi Navy",
+      "variation": "Blue Hour"
     },
     {
       "slug": "orbi_pink_3x",
@@ -1405,7 +1407,9 @@
         "accent": "#ffb3bf",
         "text": "#642748"
       },
-      "clipFiles": 114
+      "clipFiles": 114,
+      "family": "Orbi Pink",
+      "variation": "Sugar Orbit"
     },
     {
       "slug": "raven_etching_4x",
@@ -4506,13 +4510,17 @@
       "slug": "orbi_navy",
       "id": "orbi_navy_shimeji",
       "name": "Orbi Navy",
-      "status": "Approved"
+      "status": "Approved",
+      "family": "Orbi Navy",
+      "variation": "Classic"
     },
     {
       "slug": "orbi_pink",
       "id": "orbi_pink_shimeji",
       "name": "Orbi Pink",
-      "status": "Approved"
+      "status": "Approved",
+      "family": "Orbi Pink",
+      "variation": "Classic"
     },
     {
       "slug": "starlight_witch",

@@ -8,13 +8,14 @@ import org.junit.Test
 class ShellStylesTest {
     @Test fun familiesRetainIdentityAndChoices() {
         val ids = listOf("ghostshell", "orbi_navy", "orbi_pink", "ghostshell_ghost", "luffy_shimeji",
-            "luffy_gear5_24fps_shimeji", "luffy_24fps", "custom", "custom_3x")
+            "luffy_gear5_24fps_shimeji", "luffy_24fps", "custom", "custom_3x", "orbi_pink_3x", "orbi_navy_3x")
         val results = styleSlots(ids, "orbi_pink", mapOf("Luffy" to "luffy_24fps"))
-        assertEquals(listOf("ghostshell", "orbi_pink", "ghostshell_ghost", "luffy_24fps", "custom", "custom_3x"),
+        assertEquals(listOf("ghostshell", "orbi_navy_3x", "orbi_pink", "ghostshell_ghost", "luffy_24fps", "custom", "custom_3x"),
             results.map { it.id })
         assertEquals("orbi_navy", results[1].step(-1))
         assertEquals("orbi_navy", results[1].step(1))
-        assertEquals(3, results[3].ids.size)
+        assertEquals("orbi_pink_3x", results[2].step(1))
+        assertEquals(3, results[4].ids.size)
         assertEquals(ids.sorted(), results.flatMap { it.ids }.sorted())
     }
 

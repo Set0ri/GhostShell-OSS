@@ -200,18 +200,23 @@ async function openPackCollection(app, opener = document.activeElement) {
     return `<button class="card-deploy-btn" data-install="${pack.slug}" aria-label="${label} ${escapeHtml(pack.name)}"
       ${busy || ready(pack) ? 'disabled' : ''}>${icon(ready(pack) ? 'check' : busy ? 'refresh' : 'download', 13)}${label}</button>`;
   }
-  function renderCard(pack, index) {
-    if (cards.has(pack)) return cards.get(pack);
+  function drawPackPortrait(pack, canvas) {
+    drawStylePortrait({id:shellId(pack), aura:pack.aura, style:style(pack).style}, canvas, portraitSource(pack));
+  }
+  function renderCard(group, index) {
+    const {pack} = group.current;
+    const portraits = WardrobeVariants.portraits(group);
+    if (!portraits && cards.has(pack)) return cards.get(pack);
     const name = escapeHtml(pack.name);
-    const [title, ...edition] = pack.name.replace(/ · ShellLoom(?: HD)?(?: v\d+)?$/, '').split(' · ');
+    const title = style(pack)?.name || pack.name.split(' · ', 1)[0];
     const license = pack.included ? 'GhostShell' : pack.license === 'Custom / Local BYO' ? 'BYO' : pack.license === 'CC-BY-4.0' ? 'CC BY 4.0' : 'Terms';
     const template = document.createElement('template');
     template.innerHTML = collectionCard({
       id: shellId(pack), aura:aura(pack),
       title: `<button type="button" class="card-shell-name" aria-haspopup="dialog" aria-label="${name}" title="${name}">
-        <span>${escapeHtml(title)}</span>${edition.length ? `<small>${escapeHtml(edition.join(' · '))}</small>` : ''}
+        <span>${escapeHtml(title)}</span>
       </button>`,
-      badge: ready(pack) ? `<span class="card-deployed-pill" title="Installed" aria-label="Installed">${icon('check',13)}</span>` : '',
+      badge: (ready(pack) ? `<span class="card-deployed-pill" title="Installed" aria-label="Installed">${icon('check',13)}</span>` : '') + portraits,
       art: portrait(pack, index < 6 ? 'eager' : 'lazy'),
       action: ready(pack) ? '' : action(pack),
       footer: `<span class="card-shell-stat" title="Download size">${DOWNLOAD_ICON_SVG} ${formatSize(pack)}</span>
@@ -220,7 +225,14 @@ async function openPackCollection(app, opener = document.activeElement) {
     });
     const card = template.content.firstElementChild;
     bindPortrait(card, pack);
-    cards.set(pack, card);
+    if (portraits) {
+      WardrobeVariants.bind(card, group, (next, keyboard, direction) => {
+        group.current = next;
+        const fresh = renderCard(group, index);
+        card.replaceWith(fresh);
+        WardrobeVariants.reveal(fresh, keyboard, direction);
+      }, ({pack}, canvas) => drawPackPortrait(pack, canvas));
+    } else cards.set(pack, card);
     return card;
   }
   const compare = {
@@ -248,9 +260,13 @@ async function openPackCollection(app, opener = document.activeElement) {
       chip.classList.toggle('active', chip.dataset.filter === filter);
       chip.setAttribute('aria-pressed', chip.dataset.filter === filter);
     }
-    find('#packCount').textContent = matches.length;
+    // Filter editions first so an installed style can't mask a matching download.
+    const groups = WardrobeVariants.group(matches.map(pack => ({
+      id: pack.archived ? 'archive:' + pack.slug : shellId(pack), pack
+    })));
+    find('#packCount').textContent = groups.length;
     find('.collection-empty').hidden = matches.length > 0;
-    grid.replaceChildren(...matches.map(renderCard));
+    grid.replaceChildren(...groups.map(renderCard));
     if (previous) {
       const row = grid.querySelector('[data-shell-id="' + previous + '"]');
       const target = row?.querySelector(focused.matches('.card-info-btn') ? '.card-info-btn' : '.card-shell-name');
@@ -293,19 +309,15 @@ async function openPackCollection(app, opener = document.activeElement) {
   };
   let selectedHeight = height;
   function configure(root, pack, selectPack) {
+    details.querySelector(':scope > .portrait-picker')?.remove();
     root.replaceChildren();
     if (pack.archived) return;
     const variants = variations(pack);
     if (variants.length > 1) {
-      const label = document.createElement('label');
-      label.textContent = 'Variation';
-      const picker = document.createElement('select');
-      picker.dataset.variation = '';
-      for (const p of variants) picker.add(new Option(style(p).style,p.slug));
-      picker.value = pack.slug;
-      picker.onchange = () => selectPack(variants.find(p => p.slug === picker.value));
-      label.append(picker);
-      root.append(label);
+      const group = {members:variants, current:pack};
+      details.insertAdjacentHTML('afterbegin', WardrobeVariants.portraits(group, style));
+      WardrobeVariants.bindPortraits(details.firstElementChild, group,
+        (index, keyboard) => selectPack(variants[index], keyboard), drawPackPortrait);
     }
     const sizeLabel = document.createElement('label');
     sizeLabel.innerHTML = `Resolution<select data-resolution>${sizes}</select>`;
