@@ -6,7 +6,7 @@
 
 **A little companion that walks along your windows, lives on a painted island and can speak for your coding agent.**
 
-Windows · macOS · Android · iOS coming soon
+[Windows](#windows) · [macOS](#on-your-desktop) · [Android](#android) · [iOS preview](#ios-preview)
 
 [Download GhostShell](https://github.com/Set0ri/GhostShell-OSS/releases/latest) · [Set up an agent](#give-your-agent-a-shell) · [Browse all 100 shells](docs/shells.md) · [Create a shell](#create-a-shell)
 
@@ -21,8 +21,6 @@ Windows · macOS · Android · iOS coming soon
 
 A *shell* is an animated character. Choose one in **Deploy**, preview a movement, then press **Deploy** to bring it onto your desktop. **Recall** brings it back. All 15 built-in shells work offline without an API key.
 
-Try moving a window while your companion sits on the edge. Turn on **Swarm** to let several shells meet, or choose **Settings → Activity → Still** for a quiet desk. [How movement and encounters work](docs/physical-behavior.md)
-
 <table>
 <tr>
 <td width="40%"><img src="docs/media/tour/sakura-falls.gif" width="100%" alt="GhostShell jumping beneath the waterfall as petals drift across Sakura Falls"></td>
@@ -31,6 +29,46 @@ Try moving a window while your companion sits on the edge. Turn on **Swarm** to 
 </table>
 
 The island button opens **66 paintings**. Search by name or effect, from fireflies to falling petals. The stacked cards beside it switch variations. Each shell remembers its island.
+
+## On your desktop
+
+Click a deployed shell to open its floating controls. The gear lets you pin it in place, give it a treat or put it to sleep. The speech bubble opens a reply box beside your shell, so you can chat without switching windows.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/floating-dock.gif" width="48%" alt="GhostShell’s floating dock opens to show quick controls, then the camera and attachment tools">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/reply.webp" width="48%" alt="GhostShell asks for a race above the floating message field on a rooftop at dusk">
+</p>
+
+Try moving a window while your shell sits on its edge. Close the window and watch it drop. For a quiet desk, choose **Settings → Activity → Still**.
+
+<details>
+<summary>Watch a shell follow a moving window</summary>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/ledge.gif" width="78%" alt="In a behavior demo, GhostShell jumps onto a test window, rides the moving ledge and lands when it closes">
+</p>
+
+</details>
+
+## Swarm
+
+Turn on **Swarm** above the collection. Try **Gather**, **Sky drop** or **Cheer** on the [preview stage](#windows). Press **Deploy Crew** to bring the whole group onto your desktop.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/swarm-menu.webp" width="48%" alt="The right-click menu shows Stack Tower, Run Sprint Race and Play Leapfrog beside three deployed shells">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/leapfrog.gif" width="48%" alt="GhostShell, Ignis and Ghost take turns jumping over one another by the sea">
+</p>
+
+Right-click a deployed shell and scroll to **Group Play**. Try **Play Leapfrog**, start a sprint race or see how many shells you can balance in **Stack Tower**. Nearby shells can also [meet on their own](docs/physical-behavior.md).
+
+<details>
+<summary>Watch three shells build a moving tower</summary>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/tower.gif" width="86%" alt="GhostShell walks along the waterfront with Ignis and Ghost riding above it">
+</p>
+
+</details>
 
 ## Build a collection
 
@@ -85,15 +123,61 @@ These Atelier screenshots use a sample project with local test drawings. You can
 2. **Motion** — Plan each action in [ShellLoom](docs/shellloom.md). Walk and run have separate key poses and timing. For longer actions, the optional [video study tool](docs/keyframe-video.md) previews 2–7 seconds from eight reviewed drawings.
 3. **Review** — Watch the loops, check foot contacts and approve the takes you want. Shell Binder exports the approved scope. [Save a local edition](docs/shell-studio.md#save-to-the-local-registry) or [prepare a contribution](CONTRIBUTING.md).
 
+## Platform tour
+
+### Windows
+
+Choose **Edit crew** to swap companions. Click the scene name to switch from dusk to moonrise, or drag a shell to the edge of the stage to make it climb.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/windows-crew-picker.webp" width="48%" alt="The Edit crew window in the Windows app with GhostShell, Ghost and Orbi Navy selected">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/windows-swarm.webp" width="48%" alt="Windows Deploy view with the three companions on a sunset stage above the collection">
+</p>
+
+<img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/windows-stage.gif" width="100%" alt="The Windows Swarm stage at moonrise as the crew gathers, falls from the sky and cheers">
+
+### Android
+
+Preview a crew on the Swarm stage. Allow **Display over other apps** to take it to your Home screen or another app. Tap a shell to open its tools, or drag it to **×** to recall just that shell.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/android-solo.webp" width="31%" alt="Android Solo view with GhostShell above the Shelldex collection">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/android-stage.gif" width="31%" alt="Three shells on the Android Swarm stage as the sunset changes to moonlight">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/android-tray.gif" width="31%" alt="GhostShell opens the floating tray over Android Clock and is dragged to the recall target">
+</p>
+
+### iOS preview
+
+Swipe through Shelldex, then deploy a shell inside GhostShell. Hold it to open the tools. On iOS 17 or later, tap the Home Screen widget to play an action. You can [match the widget to your wallpaper](apps/ios/README.md#match-a-home-screen-wallpaper).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/ios-shelldex.webp" width="31%" alt="Orbi Navy on the Blue Hour card in the iPhone Shelldex">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/ios-tools.gif" width="31%" alt="Orbi Pink deploys in the iOS app and opens its floating controls">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/ios-widget.gif" width="31%" alt="GhostShell jumps inside the iPhone Home Screen widget after Play is tapped">
+</p>
+
+<details>
+<summary>Watch GhostShell snooze and wake on Dynamic Island</summary>
+
+Choose **Lock Screen** in the Deploy menu to start a Live Activity on supported devices.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/af94ac89a2e2c65f4e566ad6eab8dd18f6ddc918/ios-activity.gif" width="64%" alt="The expanded Live Activity switches from Deployed to Snoozing and back on an iPhone">
+</p>
+
+</details>
+
+<sub>Desktop overlays are shown against GhostShell’s own scenery. The phone captures show Android 2.0.12 on an emulator and the iOS 1.1.0 preview in Simulator.</sub>
+
 ## Install and run
 
 | Platform | Start here |
 | --- | --- |
 | Windows and macOS | Unzip the [portable build](https://github.com/Set0ri/GhostShell-OSS/releases/latest) and open GhostShell. The developer builds are unsigned. [Desktop setup](docs/install-companions.md#windows-and-macos) |
 | Android | [Install the Android app](apps/android/README.md) and grant overlay access when prompted. |
-| iPhone and iPad | [Build the iOS preview on a Mac](apps/ios/README.md). Companions stay inside the app. |
+| iPhone and iPad | [Build the iOS preview on a Mac](apps/ios/README.md). Explore the in-app stage, widgets and Live Activities. |
 
-The screenshots show the current source checkout with optional packs installed. Pack downloads require Python 3 on desktop. [Release notes](https://github.com/Set0ri/GhostShell-OSS/releases) list what’s in each packaged build.
+Some screenshots include optional packs. Pack downloads require Python 3 on desktop. [Release notes](https://github.com/Set0ri/GhostShell-OSS/releases) list what’s in each packaged build.
 
 ## Building from source
 
