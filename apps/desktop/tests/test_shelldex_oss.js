@@ -756,9 +756,28 @@ async function main() {
     assert.strictEqual(await escape(), 'btnRevealContinue', 'Escape skips the animation');
     assert.strictEqual(await escape(), 'shelldexActiveVessel', 'Escape returns to the companion');
 
-    // 5. Open Zero-Text Gallery Grid & verify all 6 islands + click-back
-    await evalJs(() => document.querySelector('[data-action="open-gallery"]').click());
+    // All views share one tray. Switching views should keep the current island.
+    const switchView = mode => clickAt(`.shelldex-header-controls [data-shelldex-mode="${mode}"]`);
+    await switchView('dex');
+    await switchView('gallery');
     await delay(900);
+    const gridLayout = () => evalJs(() => {
+      const grid = document.getElementById('shelldexGalleryGrid');
+      const scenes = [...grid.querySelectorAll('.shelldex-gallery-scene')];
+      return {
+        columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+        black: getComputedStyle(grid.parentElement).backgroundColor === 'rgb(0, 0, 0)',
+        fits: scenes.length === 6 && scenes.every(scene => {
+          const r = scene.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight &&
+            r.left >= 0 && r.right <= innerWidth;
+        }),
+        motion: scenes.some(scene => getComputedStyle(scene).animationName !== 'none'),
+        reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      };
+    });
+    const wide = await gridLayout();
+    assert.ok(wide.fits && wide.black && wide.columns === 3 && wide.motion !== wide.reduced, JSON.stringify(wide));
     const galleryAudit = await evalJs(() => {
       const tiles = Array.from(document.querySelectorAll('#shelldexGalleryGrid .shelldex-gallery-tile'));
       const nonEmptyTextTiles = tiles.filter((t) => t.textContent.trim().length > 0).length;
@@ -773,15 +792,29 @@ async function main() {
     assert.strictEqual(galleryAudit.loadedScapes, 6, 'All 6 gallery scapes must load');
     await snap('04_shelldex_gallery_grid.png');
 
-    await evalJs(() => document.querySelector('[data-gallery-island="sakura_falls"]').click());
+    await clickAt('[data-gallery-island="sakura_falls"]');
     await delay(200);
     const jumpedTitle = await evalJs(() => document.getElementById('shelldexIslandTitle')?.textContent?.trim());
     assert.strictEqual(jumpedTitle, 'Sakura Falls');
-    console.log('[PASS] Zero-text Gallery Grid (6 islands) & click jump verified');
+    assert.ok(await evalJs(() => {
+      const tray = document.querySelector('.shelldex-header-controls');
+      return tray.querySelectorAll('[data-shelldex-mode]').length === 3 &&
+        tray.querySelectorAll('[data-zoom]').length === 3 &&
+        !!tray.querySelector('#shelldexIslandTitle') && !!tray.querySelector('#btnDockDeployShell, #btnDockHatchEgg') &&
+        !document.querySelector('.shelldex-island-dock, .shelldex-gallery-bar');
+    }), 'All island controls should live in the top tray');
+    console.log('[PASS] Floating island grid, tray and direct selection verified');
 
     // Compact size and reduced motion must still give the player their companion.
     await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 520, deviceScaleFactor: 1, mobile: false });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await switchView('gallery');
+    assert.deepStrictEqual(await gridLayout(), { fits: true, black: true, columns: 3, motion: false, reduced: true });
+    await send('Emulation.setDeviceMetricsOverride', { width: 600, height: 835, deviceScaleFactor: 1, mobile: false });
+    assert.deepStrictEqual(await gridLayout(), { fits: true, black: true, columns: 2, motion: false, reduced: true });
+    await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 520, deviceScaleFactor: 1, mobile: false });
+    await switchView('island');
+    assert.strictEqual(await evalJs(() => document.getElementById('shelldexIslandTitle').textContent), 'Sakura Falls');
     const compact = await evalJs(async () => {
       const dex = window.ghostShellApp.shelldex;
       document.querySelector('#btnShelldexNewEgg').click();

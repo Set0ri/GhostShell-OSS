@@ -504,26 +504,15 @@ class ShelldexComponent extends DexPrintView {
   }
 
   setViewMode(mode) {
-    this.viewMode = mode === 'island' ? 'island' : 'dex';
+    this.viewMode = mode === 'gallery' || mode === 'island' ? 'island' : 'dex';
+    if (this.viewMode === 'island') this.islandSubMode = mode === 'gallery' ? 'gallery' : 'single';
     this.eggPickerOpen = false;
     this.render();
-    if (this.viewMode === 'island') {
-      this._ensureRafLoop();
-    } else {
-      this._stopRafLoop();
-    }
     return this.viewMode;
   }
 
   setIslandSubMode(subMode) {
-    this.islandSubMode = subMode === 'gallery' ? 'gallery' : 'single';
-    this.eggPickerOpen = false;
-    this.render();
-    if (this.viewMode === 'island' && this.islandSubMode === 'single') {
-      this._ensureRafLoop();
-    } else {
-      this._stopRafLoop();
-    }
+    this.setViewMode(subMode === 'gallery' ? 'gallery' : 'island');
     return this.islandSubMode;
   }
 
@@ -724,15 +713,17 @@ class ShelldexComponent extends DexPrintView {
     if (!this.container || this.revealState) return;
     const allShells = this._getAllShells();
     const pendingEggs = this._getPendingEggEntries();
+    const single = this.viewMode === 'island' && this.islandSubMode === 'single' && !this.eggPickerOpen
+      ? this._activeIslandDetails(allShells) : null;
 
     this.container.innerHTML = `
       <div class="shelldex-shell-root">
-        ${this._renderTopBar(allShells, pendingEggs)}
+        ${this._renderTopBar(allShells, pendingEggs, single)}
         ${this.eggPickerOpen ? this._renderEggCreatorPopover() : `
-          <div class="shelldex-body">
+          <div class="shelldex-body${this.viewMode === 'island' ? ' shelldex-island-body' : ''}">
             ${this.viewMode === 'dex'
               ? this._renderDexView(allShells, pendingEggs)
-              : this._renderIslandView(allShells)}
+              : single ? this._renderSingleIslandStage(single) : this._renderIslandGalleryGrid()}
           </div>`}
       </div>
     `;
@@ -752,7 +743,13 @@ class ShelldexComponent extends DexPrintView {
     }
   }
 
-  _renderTopBar(allShells, pendingEggs) {
+  _renderTopBar(allShells, pendingEggs, single) {
+    const current = this.viewMode === 'island' && this.islandSubMode === 'gallery' ? 'gallery' : this.viewMode;
+    const viewButton = (mode, icon, label, title) => `
+      <button type="button" class="shelldex-mode-btn ${current === mode ? 'is-active' : ''}"
+        data-shelldex-mode="${mode}" aria-pressed="${current === mode}" title="${title}" aria-label="${title}">
+        ${dexIcons.renderHudIcon(icon, 17)}<span>${label}</span>
+      </button>`;
     const eggBadge = pendingEggs.length > 0
       ? `<button type="button" class="shelldex-egg-pill" data-action="jump-first-egg" title="Open egg">${pendingEggs.length} ${pendingEggs.length === 1 ? 'egg' : 'eggs'}</button>`
       : '';
@@ -762,48 +759,29 @@ class ShelldexComponent extends DexPrintView {
         <div class="shelldex-title-cluster">
           <h1 class="shelldex-title">Shelldex</h1>
           <span class="shelldex-count-pill" id="shelldexTotalBadge" aria-live="polite">${dexStyles.group(allShells).length}</span>
-          ${typeof window !== 'undefined' && window.ghostShellApi?.browseShellDex
-            ? `<button type="button" class="hud-pill-button" id="browseShellDex">${dexIcons.renderHudIcon('download', 15)} Browse community shells</button>` : ''}
           ${eggBadge}
         </div>
 
-        <div class="shelldex-header-controls">
+        <div class="shelldex-header-controls" role="group" aria-label="Shelldex controls">
+          ${single ? this._renderIslandControls(single) : ''}
           <div class="shelldex-mode-switch" role="group" aria-label="Shelldex view">
-            <button
-              type="button"
-              class="shelldex-mode-btn ${this.viewMode === 'dex' ? 'is-active' : ''}"
-              data-shelldex-mode="dex"
-              aria-pressed="${this.viewMode === 'dex' ? 'true' : 'false'}"
-            >
-              <svg class="hud-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="dashboard">
-                <path fill-rule="evenodd" d="M3 6a3 3 0 0 1 3-3h2.25a3 3 0 0 1 3 3v2.25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Zm9.75 0a3 3 0 0 1 3-3H18a3 3 0 0 1 3 3v2.25a3 3 0 0 1-3 3h-2.25a3 3 0 0 1-3-3V6ZM3 15.75a3 3 0 0 1 3-3h2.25a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2.25Zm9.75 0a3 3 0 0 1 3-3H18a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3h-2.25a3 3 0 0 1-3-3v-2.25Z" clip-rule="evenodd"/>
+            ${viewButton('dex', 'shelldex', 'Collection', 'Collection')}
+            ${viewButton('gallery', 'dashboard', 'Islands', 'All islands')}
+            ${viewButton('island', 'island', 'Single', 'Single island')}
+          </div>
+          <div class="shelldex-tools">
+            ${typeof window !== 'undefined' && window.ghostShellApi?.browseShellDex
+              ? `<button type="button" id="browseShellDex" aria-label="Browse community shells">
+                  ${dexIcons.renderHudIcon('download', 17)}<span>Browse community shells</span>
+                </button>` : ''}
+            <button type="button" class="shelldex-new-egg-btn" id="btnShelldexNewEgg"
+              aria-expanded="${this.eggPickerOpen}" title="New egg" aria-label="New egg">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="egg">
+                <path d="M14.5 5C13.3 3.4 11.8 2.5 10.3 2.5 6 2.5 2.5 9 2.5 14a7.8 7.8 0 1 0 15.6 0v-1.5h-2a3 3 0 0 1-3-3v-2A3 3 0 0 1 14.5 5Z"/>
+                <path d="M18.5 2.5v7m-3.5-3.5h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
               </svg>
-              <span>Collection</span>
-            </button>
-            <button
-              type="button"
-              class="shelldex-mode-btn ${this.viewMode === 'island' ? 'is-active' : ''}"
-              data-shelldex-mode="island"
-              aria-pressed="${this.viewMode === 'island' ? 'true' : 'false'}"
-            >
-              <svg class="hud-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="globe">
-                <path fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25Zm0 8.625a1.125 1.125 0 1 0 0 2.25 1.125 1.125 0 0 0 0-2.25Z" clip-rule="evenodd"/>
-              </svg>
-              <span>Islands</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            class="shelldex-new-egg-btn ${this.eggPickerOpen ? 'is-active' : ''}"
-            id="btnShelldexNewEgg" aria-expanded="${this.eggPickerOpen}"
-            title="Place a new onboarding egg on an island or forge a custom shell"
-          >
-            <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="egg">
-              <path d="M12 2.5c-4.2 0-7.5 5.4-7.5 11.2 0 4.3 3.2 7.8 7.5 7.8s7.5-3.5 7.5-7.8C19.5 7.9 16.2 2.5 12 2.5Z"/>
-            </svg>
-            <span>New egg</span>
-          </button>
         </div>
       </header>
     `;
@@ -1496,28 +1474,43 @@ class ShelldexComponent extends DexPrintView {
     this._openPrint(card, transfer);
   }
 
-  _renderIslandView() {
-    if (this.islandSubMode === 'gallery') {
-      return this._renderIslandGalleryGrid();
-    }
-    return this._renderSingleIslandStage();
-  }
-
-  _renderSingleIslandStage() {
+  _activeIslandDetails(allShells) {
     const isl = this._getIslandById(this.activeIslandId);
     const occ = this.state.occupants[isl.id] || { kind: 'shell', shellId: isl.defaultShellId };
     const isEgg = occ.kind === 'egg';
     const egg = isEgg ? this._getStarterEggById(occ.eggId) : null;
     const eggAction = this._needsFirstChoice(isl.id) ? 'Choose an egg' : 'Hatch Egg';
-    const missingPack = egg && !this._getAllShells().some(candidate => candidate.id === egg.hatchShellId);
+    const missingPack = egg && !allShells.some(candidate => candidate.id === egg.hatchShellId);
     const shell = !isEgg ? this._getShellById(occ.shellId || isl.defaultShellId) : null;
+    return { isl, shell, egg, eggAction, missingPack };
+  }
+
+  _renderIslandControls({ isl, shell, egg, eggAction, missingPack }) {
+    const deployed = shell && this.app?.isShellDeployed?.(shell.id);
+    const label = deployed ? 'Recall' : 'Deploy';
+    return `
+      <div class="shelldex-island-controls">
+        <div class="shelldex-island-stepper" role="group" aria-label="Change island">
+          <button type="button" data-action="prev-island" aria-label="Previous island" title="Previous island ([)">${dexIcons.renderHudIcon('chevronLeft')}</button>
+          <span id="shelldexIslandTitle" aria-live="polite">${escapeHtml(isl.name)}</span>
+          <button type="button" data-action="next-island" aria-label="Next island" title="Next island (])">${dexIcons.renderHudIcon('chevronRight')}</button>
+        </div>
+        <div class="island-camera" role="group" aria-label="Island zoom">
+          <button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">${dexIcons.renderHudIcon('minus')}</button>
+          <button type="button" data-zoom="reset" title="Reset view" aria-label="Reset view">${dexIcons.renderHudIcon('expand')}</button>
+          <button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">${dexIcons.renderHudIcon('plus')}</button>
+        </div>
+        ${egg
+          ? `<button type="button" id="btnDockHatchEgg" ${missingPack ? 'disabled' : ''}>${missingPack ? 'Pack missing' : eggAction}</button>`
+          : `<button type="button" class="shell-deploy" id="btnDockDeployShell" title="${label}" aria-label="${label}">${dexIcons.renderDeployLabel(deployed)}</button>`}
+      </div>
+    `;
+  }
+
+  _renderSingleIslandStage({ isl, shell, egg, eggAction, missingPack }) {
     const idleInfo = shell ? this._resolveIdleSprite(shell) : null;
     const stripClass = this._stripClassForInfo(idleInfo);
-    const isDeployed = shell && this.app && typeof this.app.isShellDeployed === 'function'
-      ? this.app.isShellDeployed(shell.id)
-      : false;
-
-    const vesselMarkup = isEgg
+    const vesselMarkup = egg
       ? `
         <button
           type="button"
@@ -1549,41 +1542,14 @@ class ShelldexComponent extends DexPrintView {
       `;
 
     return `
-      <div class="shelldex-island-stage-wrap">
-        <div class="shelldex-stage-viewport" id="shelldexStageViewport">
-          <div class="shelldex-stage-frame" id="shelldexStageFrame">
-            <div class="shelldex-stage-parallax" id="shelldexStageParallax">
-              <img class="shelldex-stage-scape" src="${isl.scapeUrl}" alt="${escapeHtml(isl.name)}" draggable="false" />
-              <canvas class="shelldex-firefly-canvas" id="shelldexFireflyCanvas"></canvas>
-              <div class="shelldex-vessel-layer">
-                ${vesselMarkup}
-              </div>
+      <div class="shelldex-stage-viewport" id="shelldexStageViewport">
+        <div class="shelldex-stage-frame" id="shelldexStageFrame">
+          <div class="shelldex-stage-parallax" id="shelldexStageParallax">
+            <img class="shelldex-stage-scape" src="${isl.scapeUrl}" alt="${escapeHtml(isl.name)}" draggable="false" />
+            <canvas class="shelldex-firefly-canvas" id="shelldexFireflyCanvas"></canvas>
+            <div class="shelldex-vessel-layer">
+              ${vesselMarkup}
             </div>
-          </div>
-
-          <div class="island-camera" role="group" aria-label="Island zoom">
-            <button type="button" data-zoom="out" aria-label="Zoom out">${dexIcons.renderHudIcon('minus', 16)}</button>
-            <button type="button" data-zoom="reset" title="Reset the view">Reset</button>
-            <button type="button" data-zoom="in" aria-label="Zoom in">${dexIcons.renderHudIcon('plus', 16)}</button>
-          </div>
-          <div class="shelldex-island-dock">
-            <button type="button" class="shelldex-dock-icon-btn" data-action="prev-island" aria-label="Previous Island" title="Previous Island ([)">${dexIcons.renderHudIcon('chevronLeft', 16)}</button>
-            <span class="shelldex-dock-island-name" id="shelldexIslandTitle">${escapeHtml(isl.name)}</span>
-            <button type="button" class="shelldex-dock-icon-btn" data-action="next-island" aria-label="Next Island" title="Next Island (])">${dexIcons.renderHudIcon('chevronRight', 16)}</button>
-
-            <span class="shelldex-dock-sep" aria-hidden="true"></span>
-
-            <button type="button" class="shelldex-dock-pill-btn" data-action="open-gallery" title="Open All Islands Gallery Grid">
-              <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="dashboard">
-                <path fill-rule="evenodd" d="M3 6a3 3 0 0 1 3-3h2.25a3 3 0 0 1 3 3v2.25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Zm9.75 0a3 3 0 0 1 3-3H18a3 3 0 0 1 3 3v2.25a3 3 0 0 1-3 3h-2.25a3 3 0 0 1-3-3V6ZM3 15.75a3 3 0 0 1 3-3h2.25a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2.25Zm9.75 0a3 3 0 0 1 3-3H18a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3h-2.25a3 3 0 0 1-3-3v-2.25Z" clip-rule="evenodd"/>
-              </svg>
-              <span>Gallery</span>
-            </button>
-
-            ${isEgg
-              ? `<button type="button" class="shelldex-dock-accent-btn" id="btnDockHatchEgg" ${missingPack ? 'disabled' : ''}>${missingPack ? 'Pack missing' : eggAction}</button>`
-              : `<button type="button" class="shell-deploy shelldex-dock-pill-btn ${isDeployed ? 'is-deployed' : ''}" id="btnDockDeployShell">${dexIcons.renderDeployLabel(isDeployed)}</button>`
-            }
           </div>
         </div>
       </div>
@@ -1592,7 +1558,7 @@ class ShelldexComponent extends DexPrintView {
 
   _renderIslandGalleryGrid() {
     // Strictly zero text on gallery tiles — just feathered floating islands + eggs/shells
-    const tilesHtml = SHELLDEX_ISLANDS.map((isl) => {
+    const tilesHtml = SHELLDEX_ISLANDS.map((isl, index) => {
       const occ = this.state.occupants[isl.id] || { kind: 'shell', shellId: isl.defaultShellId };
       const isEgg = occ.kind === 'egg';
       const egg = isEgg ? this._getStarterEggById(occ.eggId) : null;
@@ -1607,24 +1573,22 @@ class ShelldexComponent extends DexPrintView {
           type="button"
           class="shelldex-gallery-tile ${isActive ? 'is-active' : ''}"
           data-gallery-island="${isl.id}"
-          aria-label="${escapeHtml(isl.name)}"
+          aria-label="${escapeHtml(isl.name)}" aria-current="${isActive}"
+          style="--island-light: ${isl.fireflyColor}; --island-phase: ${-index * 1.7}s;"
         >
-          <img class="shelldex-gallery-scape" src="${isl.scapeUrl}" alt="" draggable="false" />
-          ${isEgg
-            ? `<span class="shelldex-gallery-vessel is-egg" style="${anchor}">${renderEggArt(egg, 'gallery-egg')}</span>`
-            : `<img class="shelldex-gallery-vessel is-shell ${stripClass}" src="${idleInfo.url}" style="${anchor}" alt="" draggable="false" />`}
+          <span class="shelldex-gallery-scene">
+            <img class="shelldex-gallery-scape" src="${isl.scapeUrl}" alt="" draggable="false" />
+            ${isEgg
+              ? `<span class="shelldex-gallery-vessel is-egg" style="${anchor}">${renderEggArt(egg, 'gallery-egg')}</span>`
+              : `<img class="shelldex-gallery-vessel is-shell ${stripClass}" src="${idleInfo.url}" style="${anchor}" alt="" draggable="false" />`}
+          </span>
         </button>
       `;
     }).join('');
 
     return `
-      <div class="shelldex-gallery-wrap">
-        <div class="shelldex-gallery-grid" id="shelldexGalleryGrid">
-          ${tilesHtml}
-        </div>
-        <div class="shelldex-gallery-bar">
-          <button type="button" class="shelldex-dock-pill-btn" data-action="close-gallery">Single Island</button>
-        </div>
+      <div class="shelldex-gallery-grid" id="shelldexGalleryGrid">
+        ${tilesHtml}
       </div>
     `;
   }
@@ -1753,7 +1717,10 @@ class ShelldexComponent extends DexPrintView {
     this.container.querySelectorAll('[data-shelldex-mode]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.setViewMode(btn.getAttribute('data-shelldex-mode'));
+        const mode = btn.dataset.shelldexMode;
+        if (btn.getAttribute('aria-pressed') === 'true' && !this.eggPickerOpen) return;
+        this.setViewMode(mode);
+        this.container.querySelector(`[data-shelldex-mode="${mode}"]`)?.focus({ preventScroll: true });
       });
     });
 
@@ -1870,32 +1837,12 @@ class ShelldexComponent extends DexPrintView {
       });
     });
 
-    const prevIslBtn = this.container.querySelector('[data-action="prev-island"]');
-    if (prevIslBtn) {
-      prevIslBtn.addEventListener('click', (e) => {
+    for (const [action, delta] of [['prev-island', -1], ['next-island', 1]]) {
+      const selector = `[data-action="${action}"]`;
+      this.container.querySelector(selector)?.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.cycleIsland(-1);
-      });
-    }
-    const nextIslBtn = this.container.querySelector('[data-action="next-island"]');
-    if (nextIslBtn) {
-      nextIslBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.cycleIsland(1);
-      });
-    }
-    const openGalBtn = this.container.querySelector('[data-action="open-gallery"]');
-    if (openGalBtn) {
-      openGalBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.setIslandSubMode('gallery');
-      });
-    }
-    const closeGalBtn = this.container.querySelector('[data-action="close-gallery"]');
-    if (closeGalBtn) {
-      closeGalBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.setIslandSubMode('single');
+        this.cycleIsland(delta);
+        this.container.querySelector(selector)?.focus({ preventScroll: true });
       });
     }
 
@@ -1903,6 +1850,7 @@ class ShelldexComponent extends DexPrintView {
       tile.addEventListener('click', (e) => {
         e.stopPropagation();
         this.selectIsland(tile.getAttribute('data-gallery-island'), true);
+        if (e.detail === 0) this.container.querySelector('#shelldexActiveVessel')?.focus();
       });
     });
 
@@ -1950,12 +1898,12 @@ class ShelldexComponent extends DexPrintView {
       }, { passive: false });
 
       viewport.addEventListener('dblclick', (ev) => {
-        if (ev.target && ev.target.closest('.shelldex-island-dock, .shelldex-island-vessel, .island-camera')) return;
+        if (ev.target && ev.target.closest('.shelldex-island-vessel')) return;
         this.setZoom(SHELLDEX_DEFAULT_ZOOM, { resetPan: true });
       });
 
       viewport.addEventListener('pointerdown', (ev) => {
-        if (ev.target && ev.target.closest('.shelldex-island-dock, .shelldex-island-vessel, .island-camera')) return;
+        if (ev.target && ev.target.closest('.shelldex-island-vessel')) return;
         this._dragPan = {
           startX: ev.clientX,
           startY: ev.clientY,
@@ -2014,7 +1962,10 @@ class ShelldexComponent extends DexPrintView {
         if (this.eggPickerOpen) return;
         if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
         if (this.viewMode === 'island' && this.islandSubMode === 'single') {
-          if (e.key === '[') this.cycleIsland(-1);
+          if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+            this.setIslandSubMode('gallery');
+            this.container.querySelector('[data-gallery-island][aria-current="true"]')?.focus();
+          } else if (e.key === '[') this.cycleIsland(-1);
           else if (e.key === ']') this.cycleIsland(1);
         }
       });
