@@ -30,6 +30,20 @@ function archive(value, filename) {
   return {zipFile, downloadUrl:canonical, sizeBytes, sha256};
 }
 
+// A family can span both included artwork and downloadable editions.
+function variation(entry) {
+  const result = {};
+  if (entry.family === undefined && entry.variation === undefined) return result;
+  for (const key of ['family', 'variation']) {
+    const text = entry[key];
+    if (typeof text !== 'string' || !text.trim() || !/^[^<>"\x00-\x1f]{1,64}$/.test(text)) {
+      throw Error('Invalid ShellDex variation.');
+    }
+    result[key] = text.trim();
+  }
+  return result;
+}
+
 // The public catalog is data. Never forward a contributor's paths, HTML,
 // installation flags, scripts or capability claims to a renderer.
 function validate(registry) {
@@ -62,15 +76,7 @@ function validate(registry) {
         return {height, ...archive(item, slug + '-' + height + 'p.zip')};
       });
     }
-    if (entry.family !== undefined || entry.variation !== undefined) {
-      for (const key of ['family', 'variation']) {
-        const text = entry[key];
-        if (typeof text !== 'string' || !text.trim() || !/^[^<>"\x00-\x1f]{1,64}$/.test(text)) {
-          throw Error('Invalid ShellDex variation.');
-        }
-        row[key] = text.trim();
-      }
-    }
+    Object.assign(row, variation(entry));
     // A publisher can add a portrait without changing the app. Never accept
     // an arbitrary image URL or a path from the remote registry.
     if (entry.previewRef != null) {
@@ -124,7 +130,8 @@ function validate(registry) {
       throw Error('Invalid included ShellDex entries.');
     }
     const ids = new Set(shells.map(row => row.id));
-    result.included = registry.included.map(({slug, id, name, status, downloadUrl, zipFile, localOnly}) => {
+    result.included = registry.included.map(entry => {
+      const {slug, id, name, status, downloadUrl, zipFile, localOnly} = entry;
       if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_]{0,79}$/.test(slug) || seen.has(slug) ||
           typeof id !== 'string' || !/^[a-z0-9][a-z0-9_]{0,99}$/.test(id) || ids.has(id) ||
           downloadUrl != null || zipFile != null || localOnly ||
@@ -134,7 +141,7 @@ function validate(registry) {
       }
       seen.add(slug);
       ids.add(id);
-      return {slug, id, name, status};
+      return {slug, id, name, status, ...variation(entry)};
     });
   }
   return result;

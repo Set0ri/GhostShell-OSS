@@ -16,10 +16,8 @@
       sun_liberator: ['Sun Liberator', 'sun'], luffy: ['Straw Hat', 'pixel'],
       luffy_24fps: ['Straw Hat · 24 fps', 'bolt'], luffy_gear5_24fps: ['Gear 5', 'sun']
     },
-    Orbi: {
-      orbi_navy_3x: ['Blue Hour', 'moon'], orbi_pink_3x: ['Sugar Orbit', 'flower'],
-      orbi_navy: ['Navy', 'moon'], orbi_pink: ['Pink', 'flower']
-    },
+    'Orbi Navy': { orbi_navy_3x: ['Blue Hour', 'moon'], orbi_navy: ['Classic', 'moon'] },
+    'Orbi Pink': { orbi_pink_3x: ['Sugar Orbit', 'flower'], orbi_pink: ['Classic', 'flower'] },
     Raven: {
       raven_etching_4x: ['Raven', 'moon'], raven_paper_4x: ['Paper Craft', 'paper'],
       shadow_mystic: ['Shadow Mystic', 'star'], raven_24fps: ['Classic', 'pixel']
@@ -130,6 +128,106 @@
         icon(entry.icon) + '<span>' + entry.style + '</span></button>' +
       '<button type="button" class="style-list" aria-label="Choose ' + entry.name +
         ' style" aria-expanded="false" aria-haspopup="menu">' + icon('down') + '</button></span>';
+  }
+
+  // Keep the selected portrait in the pill even for large families. The
+  // comparison view stays within the same card, clear of the next row.
+  function portraits({ members, current }) {
+    if (members.length < 2 || !lookup(current.id)) return '';
+    const {name} = lookup(current.id);
+    const start = Math.max(0, members.indexOf(current) - 1);
+    const buttons = members.slice(start, start+2).map((item, offset) => {
+      const {style} = lookup(item.id);
+      return `<button type="button" class="portrait-choice" data-index="${start+offset}"
+        title="${style}" aria-label="${name} · ${style}" aria-pressed="${item === current}">
+        <canvas width="64" height="64" aria-hidden="true"></canvas>
+        ${item === current ? icon('check') : ''}
+      </button>`;
+    });
+    return `<div class="portrait-picker${members.length > 2 ? ' has-more' : ''}" role="group" aria-label="Styles for ${name}">
+      ${buttons.join('')}
+      <button type="button" class="portrait-toggle" title="Compare styles"
+        aria-label="Compare ${members.length} styles for ${name}" aria-expanded="false">
+        ${members.length > 2 ? '<span>+' + (members.length-2) + '</span>' : ''}${icon('down')}
+      </button>
+    </div>`;
+  }
+
+  function bindPortraits(card, bar, members, index, choose, artwork) {
+    const toggle = bar.querySelector('.portrait-toggle');
+    const stage = card.querySelector('.card-sprite-stage') || card;
+    let panel;
+    const togglePanel = () => panel ? close() : open();
+    for (const button of bar.querySelectorAll('.portrait-choice')) {
+      const i = Number(button.dataset.index);
+      artwork(members[i], button.querySelector('canvas'));
+      button.addEventListener('click', event => {
+        if (i === index) togglePanel();
+        else choose(i, event.detail === 0);
+      });
+    }
+    function close() {
+      if (!panel) return;
+      const old = panel;
+      panel = null;
+      old.remove();
+      toggle.setAttribute('aria-expanded', 'false');
+      if (dismissMenu === close) dismissMenu = null;
+    }
+    function open() {
+      if (panel) return;
+      dismissMenu?.();
+      dismissMenu = close;
+      panel = document.createElement('div');
+      panel.className = 'portrait-comparison';
+      panel.setAttribute('role', 'group');
+      panel.setAttribute('aria-label', bar.getAttribute('aria-label'));
+      members.forEach((item, i) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.index = i;
+        button.setAttribute('aria-pressed', i === index);
+        const label = document.createElement('span');
+        label.textContent = button.title = lookup(item.id).style;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 256;
+        artwork(item, canvas, true);
+        button.append(canvas, label);
+        button.addEventListener('click', e => {
+          if (i !== index) return choose(i, e.detail === 0);
+          close();
+          toggle.focus({preventScroll:true});
+        });
+        panel.append(button);
+      });
+      panel.addEventListener('click', e => e.stopPropagation());
+      stage.append(panel);
+      toggle.setAttribute('aria-expanded', 'true');
+      panel.children[index].focus({preventScroll:true});
+      const selected = panel.children[index];
+      panel.scrollTop = selected.offsetTop - (panel.clientHeight - selected.offsetHeight)/2;
+    }
+    bar.addEventListener('click', e => e.stopPropagation());
+    toggle.addEventListener('click', togglePanel);
+    card.addEventListener('focusout', e => {
+      if (!bar.contains(e.relatedTarget) && !panel?.contains(e.relatedTarget)) close();
+    });
+    card.addEventListener('keydown', e => {
+      if (!bar.contains(e.target) && !panel?.contains(e.target)) return;
+      const row = panel && members.length === 2 ? 1 : 2;
+      const delta = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-row, ArrowDown:row}[e.key];
+      if (!delta && !(panel && e.key === 'Escape')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        close();
+        toggle.focus({preventScroll:true});
+      } else if (panel) {
+        const i = Number(e.target.dataset.index ?? index);
+        panel.children[(i + delta + members.length) % members.length].focus();
+      } else if (Math.abs(delta) === 2) open();
+      else choose(index + delta, true);
+    });
   }
 
   let dismissMenu;
@@ -266,7 +364,7 @@
 
   // Bind once per visible card. Vertical gestures belong to the collection.
   let wheelUntil = 0;
-  function bind(card, group, onPreview) {
+  function bind(card, group, onPreview, artwork) {
     const { members, current } = group;
     const n = members.length;
     if (n < 2 || !lookup(current.id) || !card?.addEventListener) return;
@@ -280,6 +378,8 @@
     }
     const bar = card.querySelector('.shell-styles');
     if (bar) bindMenu(bar, members, i, choose);
+    const picker = card.querySelector('.portrait-picker');
+    if (picker) bindPortraits(card, picker, members, i, choose, artwork);
     let origin;
     card.addEventListener('dragstart', e => e.preventDefault());
     card.addEventListener('pointerdown', e => {
@@ -322,14 +422,14 @@
     }, { passive: false });
   }
   function reveal(card, keyboard, direction) {
-    if (keyboard) card.querySelector('.style-cycle')?.focus({preventScroll:true});
+    if (keyboard) card.querySelector('.style-cycle, .portrait-choice[aria-pressed=true]')?.focus({preventScroll:true});
     const art = card.querySelector('.card-avatar-circle, .dex-print, .shell-sprite-stage');
     if (art?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       art.animate([{opacity:.4,translate:direction*10+'px 0'},{opacity:1,translate:'none'}],
         {duration:185,easing:'cubic-bezier(.2,.8,.2,1)'});
     }
   }
-  const api = { catalog, lookup, key, keywords, group, controls, remember, bind, reveal };
+  const api = { catalog, lookup, key, keywords, group, controls, portraits, remember, bind, reveal };
   if (typeof module !== 'undefined') module.exports = api;
   root.ShellVariants = api;
 })(globalThis);

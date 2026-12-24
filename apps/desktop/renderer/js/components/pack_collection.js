@@ -200,18 +200,20 @@ async function openPackCollection(app, opener = document.activeElement) {
     return `<button class="card-deploy-btn" data-install="${pack.slug}" aria-label="${label} ${escapeHtml(pack.name)}"
       ${busy || ready(pack) ? 'disabled' : ''}>${icon(ready(pack) ? 'check' : busy ? 'refresh' : 'download', 13)}${label}</button>`;
   }
-  function renderCard(pack, index) {
-    if (cards.has(pack)) return cards.get(pack);
+  function renderCard(group, index) {
+    const {pack} = group.current;
+    const portraits = WardrobeVariants.portraits(group);
+    if (!portraits && cards.has(pack)) return cards.get(pack);
     const name = escapeHtml(pack.name);
-    const [title, ...edition] = pack.name.replace(/ · ShellLoom(?: HD)?(?: v\d+)?$/, '').split(' · ');
+    const title = style(pack)?.name || pack.name.split(' · ', 1)[0];
     const license = pack.included ? 'GhostShell' : pack.license === 'Custom / Local BYO' ? 'BYO' : pack.license === 'CC-BY-4.0' ? 'CC BY 4.0' : 'Terms';
     const template = document.createElement('template');
     template.innerHTML = collectionCard({
       id: shellId(pack), aura:aura(pack),
       title: `<button type="button" class="card-shell-name" aria-haspopup="dialog" aria-label="${name}" title="${name}">
-        <span>${escapeHtml(title)}</span>${edition.length ? `<small>${escapeHtml(edition.join(' · '))}</small>` : ''}
+        <span>${escapeHtml(title)}</span>
       </button>`,
-      badge: ready(pack) ? `<span class="card-deployed-pill" title="Installed" aria-label="Installed">${icon('check',13)}</span>` : '',
+      badge: (ready(pack) ? `<span class="card-deployed-pill" title="Installed" aria-label="Installed">${icon('check',13)}</span>` : '') + portraits,
       art: portrait(pack, index < 6 ? 'eager' : 'lazy'),
       action: ready(pack) ? '' : action(pack),
       footer: `<span class="card-shell-stat" title="Download size">${DOWNLOAD_ICON_SVG} ${formatSize(pack)}</span>
@@ -220,7 +222,15 @@ async function openPackCollection(app, opener = document.activeElement) {
     });
     const card = template.content.firstElementChild;
     bindPortrait(card, pack);
-    cards.set(pack, card);
+    if (portraits) {
+      WardrobeVariants.bind(card, group, (next, keyboard, direction) => {
+        group.current = next;
+        const fresh = renderCard(group, index);
+        card.replaceWith(fresh);
+        WardrobeVariants.reveal(fresh, keyboard, direction);
+      }, ({pack, id}, canvas, full) =>
+        drawStylePortrait({id, aura:pack.aura}, canvas, full, portraitSource(pack)));
+    } else cards.set(pack, card);
     return card;
   }
   const compare = {
@@ -248,9 +258,13 @@ async function openPackCollection(app, opener = document.activeElement) {
       chip.classList.toggle('active', chip.dataset.filter === filter);
       chip.setAttribute('aria-pressed', chip.dataset.filter === filter);
     }
-    find('#packCount').textContent = matches.length;
+    // Filter editions first so an installed style can't mask a matching download.
+    const groups = WardrobeVariants.group(matches.map(pack => ({
+      id: pack.archived ? 'archive:' + pack.slug : shellId(pack), pack
+    })));
+    find('#packCount').textContent = groups.length;
     find('.collection-empty').hidden = matches.length > 0;
-    grid.replaceChildren(...matches.map(renderCard));
+    grid.replaceChildren(...groups.map(renderCard));
     if (previous) {
       const row = grid.querySelector('[data-shell-id="' + previous + '"]');
       const target = row?.querySelector(focused.matches('.card-info-btn') ? '.card-info-btn' : '.card-shell-name');

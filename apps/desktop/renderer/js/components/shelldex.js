@@ -918,7 +918,8 @@ class ShelldexComponent extends DexPrintView {
     const editionName = shell.id === 'yor_plugsuit_hd_shimeji' || shell.id === dexRoster.starters.yor
       ? shell.shortName : edition?.name;
     return super._renderPrint(shell, number, island, edition, rest,
-      form ? form.labels[form.selected] : editionName || shell.shortName || shell.name, getHoverIdleFallbackUrl(shell));
+      form ? form.labels[form.selected] : editionName || dexStyles.lookup(shell.id)?.name || shell.shortName || shell.name,
+      getHoverIdleFallbackUrl(shell));
   }
 
   _renderDexView(allShells, pendingEggs) {
@@ -964,7 +965,7 @@ class ShelldexComponent extends DexPrintView {
 
     this._styleGroups = dexStyles.group(cards, selected.id, item => this.app?.isShellDeployed?.(item.id));
     const slots = this._styleGroups.map((group, i) => group.members.length === 1 ? group.current.card :
-      `<div class="style-stack" data-style-slot="${i}">${group.current.card}${dexStyles.controls(group)}</div>`);
+      `<div class="style-stack" data-style-slot="${i}">${group.current.card}${dexStyles.portraits(group)}</div>`);
 
     return `
       <div class="shelldex-dex-main">
@@ -1062,7 +1063,7 @@ class ShelldexComponent extends DexPrintView {
     const selected = old.classList.contains('is-selected');
     group.current = next;
     const fresh = slot.cloneNode(false);
-    fresh.innerHTML = next.card + dexStyles.controls(group);
+    fresh.innerHTML = next.card + dexStyles.portraits(group);
     const card = fresh.firstElementChild;
     const { number, island } = this.getHabitat(next.id);
     card.querySelector('.dex-print').outerHTML = this._renderPrint(next.shell, number, island, this._edition(next.shell));
@@ -1080,7 +1081,7 @@ class ShelldexComponent extends DexPrintView {
   _bindStyleSlot(slot, group) {
     dexStyles.bind(slot, group, (next, keyboard, direction) => {
       this._showStyle(slot, group, next, keyboard, direction);
-    });
+    }, (item, canvas, full) => drawStylePortrait(item.shell, canvas, full));
   }
 
   // Keep the grid, caret and already decoded sprite frames in place during search.

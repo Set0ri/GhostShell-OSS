@@ -17,7 +17,7 @@ const WardrobeLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
  *      - Green ghost in its shell at the top right of deployed cards
  *      - Hover-reveal `✎` Character Card button top-right
  *      - Non-blocking centered `Deploy` / `Recall` pill docked beneath the shell's feet on `:hover`
- *      - Minimal stats footer: `shortName` on left + `[⬇ SVG] 28.9K · 2w ago` on right
+ *      - Portrait picker beside the name, downloads and shell info in the footer
  */
 
 const WardrobeIcons = typeof window !== 'undefined' && window.HudIcons
@@ -112,6 +112,51 @@ function previewGridIcon(columns) {
 const CollectionPrint = typeof ShellPrintView !== 'undefined' ? ShellPrintView : require('./shell_print.js');
 const COLLECTION_INFO_ICON = CollectionPrint.infoIcon;
 const drawCollectionFrame = CollectionPrint.drawCollectionFrame;
+
+// Freeze a single drawing, including GIFs, so the picker never plays a second
+// idle loop. Measure the ink rather than assuming every pack has equal margins.
+function drawStylePortrait(shell, canvas, full, source = WardrobeDataModule.getStaticRestSpriteInfo(shell).url) {
+  canvas.style.setProperty('--shell-aura-color', resolveShellSignatureAura(shell));
+  const img = new Image();
+  img.referrerPolicy = 'no-referrer';
+  if (source.startsWith('https:')) img.crossOrigin = 'anonymous';
+  const ctx = canvas.getContext('2d');
+  const side = canvas.width;
+  img.onload = () => {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    if (full) {
+      const scale = side / Math.max(w,h);
+      ctx.drawImage(img, (side-w*scale)/2, (side-h*scale)/2, w*scale, h*scale);
+      return;
+    }
+    ctx.drawImage(img, 0, 0, side, side);
+    const pixels = ctx.getImageData(0, 0, side, side).data;
+    let top = side, bottom = 0, left = side, right = 0;
+    for (let y = 0; y < side; y++) {
+      for (let x = 0; x < side; x++) {
+        if (pixels[(y*side+x)*4+3] < 64) continue;
+        top = Math.min(top,y);
+        bottom = y;
+        left = Math.min(left,x);
+        right = Math.max(right,x);
+      }
+    }
+    if (bottom <= top) return;
+    const height = (bottom-top+1)*h/side;
+    const width = (right-left+1)*w/side;
+    const crop = width > height*.95 ? height : Math.max(height*.39, Math.min(width*.72, height*.52));
+    const center = (left+right+1)*w/(side*2);
+    ctx.clearRect(0, 0, side, side);
+    ctx.drawImage(img, center-crop/2, top*h/side, crop, crop, 0, 0, side, side);
+  };
+  img.onerror = () => {
+    ctx.fillStyle = '#35405c';
+    ctx.font = `bold ${side/2}px system-ui`;
+    ctx.textAlign = 'center';
+    ctx.fillText(WardrobeVariants.lookup(shell.id).style[0], side/2, side*.68);
+  };
+  img.src = source;
+}
 
 function collectionSizeButtons(current, id, grid) {
   return `<div id="${id}" role="group" aria-label="Shell preview size">
@@ -233,6 +278,12 @@ const SHELL_SIGNATURE_AURAS = {
   menhera_chan: '#F472B6',
   orbi_pink_shimeji: '#F9A8D4',
   orbi_navy_shimeji: '#6366F1',
+  orbi_pink_3x_shimeji: '#F492A9',
+  orbi_navy_3x_shimeji: '#527BD0',
+  aria_reef_3x_shimeji: '#26B4AB',
+  viper_lantern_3x_shimeji: '#E77786',
+  ignis_papercraft_3x_shimeji: '#F17736',
+  kaori_pastoral_3x_shimeji: '#E8AA49',
   hot_ta_shimeji: '#EC4899',
   vesper_shimeji: '#A855F7',
   ignis_shimeji: '#F97316',
@@ -1061,6 +1112,7 @@ class WardrobeComponent {
     const focusedCard = focused?.closest?.('.pastel-shell-card');
     const focusId = focusedCard?.dataset.shellId;
     const focusClass = focused?.classList.contains('card-deploy-btn') ? '.card-deploy-btn'
+      : focused?.closest?.('.portrait-picker, .portrait-comparison') ? '.portrait-choice[aria-pressed=true]'
       : focused?.classList.contains('card-info-btn') ? '.card-info-btn'
       : focused?.classList.contains('card-edit-btn') ? '.card-edit-btn' : '.card-shell-name';
 
@@ -1100,6 +1152,8 @@ class WardrobeComponent {
       const meta = getMeta(shell);
       const localOnly = shell.catalogDownloads == null &&
         ['installed', 'local_imported'].includes(shell.packSource) && !shell.downloadUrl;
+      const downloadTitle = localOnly ? 'Installed locally' :
+        meta.downloadsExact + (meta.downloadsNum === 1 ? ' download' : ' downloads');
       const restSprite = getRest(shell);
       // Some older shells have a small shime1 frame and a sharper idle portrait
       // alongside it. Only use a preview explicitly listed for this same folder.
@@ -1116,6 +1170,7 @@ class WardrobeComponent {
 
       const form = WardrobeDataModule.namedPackForm?.(shell);
       const variant = WardrobeVariants.lookup(shell.id);
+      const portraits = WardrobeVariants.portraits(group);
       const cardTitleName = WardrobeLibrary.shortTitle(shell, this.app?.cardStore?.getCard?.(shell));
       const signatureAura = resolveShellSignatureAura(shell, isShellLit);
       const getBaseFn = WardrobeDataModule.getShellAssetBasePath || (typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : null);
@@ -1132,11 +1187,11 @@ class WardrobeComponent {
               <span>${cardTitleName.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>
             </button>
             ${globalThis.Growth?.badge(shell) || ''}`,
-        badge: isCardDeployed
+        badge: (isCardDeployed
               ? `<span class="card-deployed-pill" role="img" aria-label="Deployed" title="Deployed">${WardrobeIcons.DEPLOYED_MARK_SVG}</span>`
               : (!isInstalled
                 ? `<span class="card-pack-pill" title="Downloadable modular pack">${isDownloading ? 'Installing' : 'Pack'}</span>`
-                : `<span class="card-deployed-spacer"></span>`),
+                : '')) + portraits,
         art: `${restSprite.needsCanvasFreeze ? `<canvas class="card-static-canvas" aria-hidden="true"></canvas>` : ''}
               <img
                 class="card-avatar-img card-static-img"
@@ -1164,15 +1219,11 @@ class WardrobeComponent {
                   download: !isInstalled, label: isDownloading ? 'Downloading…' : undefined
                 })}
               </button>`,
-        footer: `${WardrobeVariants.controls(group)}
-            ${form ? `<button type="button" class="card-form-toggle" title="Switch to ${form.labels[form.next]}"
-              aria-label="Switch to ${form.labels[form.next]}"><span aria-hidden="true">⇄</span>${form.labels[form.next]}</button>` : ''}
-            <span
-              class="card-shell-stat"
-              title="${localOnly ? 'Installed locally' : meta.downloadsExact + (meta.downloadsNum === 1 ? ' download' : ' downloads')}"
-            >
+        footer: `<span class="card-shell-stat" role="img" title="${downloadTitle}" aria-label="${downloadTitle}">
               ${DOWNLOAD_ICON_SVG}<span>${localOnly ? 'Local' : meta.downloadsCompact}</span>
             </span>
+            ${form ? `<button type="button" class="card-form-toggle" title="Switch to ${form.labels[form.next]}"
+              aria-label="Switch to ${form.labels[form.next]}"><span aria-hidden="true">⇄</span><span class="form-label">${form.labels[form.next]}</span></button>` : ''}
             <button class="card-info-btn" type="button" aria-label="Shell information" aria-expanded="false">
               ${COLLECTION_INFO_ICON}
             </button>
@@ -1228,7 +1279,7 @@ class WardrobeComponent {
             WardrobeVariants.reveal(fresh, keyboard, direction);
           };
           visible.set(WardrobeVariants.key(shell.id), { group, change });
-          WardrobeVariants.bind(card, group, change);
+          WardrobeVariants.bind(card, group, change, drawStylePortrait);
         }
         if (info && shell) {
           info.setAttribute('aria-label', 'About ' + shell.name);

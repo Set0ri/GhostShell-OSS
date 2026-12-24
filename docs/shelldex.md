@@ -7,6 +7,7 @@
 These controls are in the development checkout. The desktop builds published on December 15 use the store and a fixed catalog. The Android preview and iOS Simulator build from that release include the offline artwork.
 
 - On Mac and Windows, open **Shelldex → Browse packs**. The saved catalog opens first. GhostShell checks the public registry when you open the browser or choose Refresh. Search for a name, category or creator. Check the size and terms, then choose Install. Existing companions stay available offline. Opening the catalog never installs a pack.
+- In the desktop collection, choose a portrait beside the name to preview a style. The arrow opens a comparison inside the card. Orbi Navy has Classic and Blue Hour. Orbi Pink has Classic and Sugar Orbit. These two characters can deploy independently.
 - Android and iOS search the public catalog bundled with the build. Open search in Shelldex and enter a name to find community editions alongside local results. Community links open the gallery. Only the local collection can be deployed on mobile.
 - Desktop installation needs Python 3. For an offline source installation, put the matching ZIP in `Shelldex/zips/` beside the GhostShell OSS checkout. Matching size and SHA-256 are required. The installer extracts into a temporary directory, checks the manifest and starter actions and refuses to replace an installed directory.
 

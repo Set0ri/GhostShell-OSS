@@ -594,8 +594,8 @@ img.is-performing { visibility: hidden; }
 :is(#wardrobeUnifiedSheet, #packSheet)[data-preview-size="large"] :is(#wardrobeGrid, #packGrid) .card-hover-cta-slot { bottom: 8px; }
 :is(#wardrobeGrid, #packGrid) .card-shell-stat { opacity: 1; font-size: 11px; flex: 0 1 auto; }
 :is(#wardrobeGrid, #packGrid) .card-footer-meta { gap: 3px; justify-content: flex-start; }
-#wardrobeGrid .card-footer-meta { flex: 0 0 28px; }
-#wardrobeGrid .card-shell-stat { order: -1; flex: none; }
+#wardrobeGrid .card-footer-meta { flex: 0 0 28px; container: shell-footer / inline-size; }
+#wardrobeGrid .card-shell-stat { flex: none; margin-right: 4px; font-variant-numeric: tabular-nums; }
 #wardrobeGrid .card-edit-btn { flex-shrink: 0; }
 #wardrobeGrid .card-info-btn { margin-left: auto; transition: opacity .16s ease; }
 @media (hover: hover) {
@@ -911,6 +911,7 @@ img.is-performing { visibility: hidden; }
 
 /* A reversible form stays with its parent in the collection and the Dex. */
 #wardrobeGrid .card-form-toggle {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -924,4 +925,13 @@ img.is-performing { visibility: hidden; }
   cursor: pointer;
 }
 #wardrobeGrid .card-form-toggle:hover { color: var(--text-primary); }
-#wardrobeGrid .card-form-toggle + .card-shell-stat, #dexDetails #btnDexForm[hidden] { display: none; }
+#wardrobeGrid .form-label { overflow: hidden; text-overflow: ellipsis; }
+/* Narrow cards keep the count and form switch in one row. */
+@container shell-footer (max-width: 197px) {
+  #wardrobeGrid .form-label { display: none; }
+  #wardrobeGrid .card-form-toggle { justify-content: center; width: 26px; height: 26px; padding: 0; font-size: 16px; }
+}
+@container shell-footer (max-width: 151px) {
+  #wardrobeGrid .card-shell-stat { margin-right: 0; }
+}
+#dexDetails #btnDexForm[hidden] { display: none; }
