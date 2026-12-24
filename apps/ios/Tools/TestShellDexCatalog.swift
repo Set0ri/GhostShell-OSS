@@ -69,6 +69,15 @@ struct TestShellDexCatalog {
         precondition(catalog.entry("ghostshell")?.status != nil)
         if CommandLine.arguments.contains("--check-bundle") {
             try verifyGrowth()
+            // A bundled shell may also have a public HD edition with a verified counter.
+            struct Counter: Decodable {
+                let sha256: String
+                let downloadUrl: String?
+                let downloads: Int?
+            }
+            let statsFile = file.deletingLastPathComponent().appendingPathComponent("stats.json")
+            struct Snapshot: Decodable { let editions: [String: Counter] }
+            let snapshot = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: statsFile))
             let community = catalog.shells.map { Shell($0.slug, $0.name, $0.category ?? "ShellDex") }
             let all = Shell.catalog + community.filter { !$0.isLocal }
             precondition(Set(all.map(\.cardNumber)).count == all.count)
@@ -76,15 +85,18 @@ struct TestShellDexCatalog {
                 let actions = shell.cardActions
                 let facts = PrintFacts(shell, actions: actions)
                 precondition(!facts.highlights.contains { $0.label == "Rarity" }, shell.id)
-                if shell.isLocal && !shell.isGrowingShell {
-                    precondition(!facts.highlights.contains { $0.label.hasPrefix("Download") }, shell.id)
+                let counters = facts.highlights.filter { $0.label.hasPrefix("Download") }
+                if let entry = catalog.entry(shell.id), let url = entry.downloadUrl,
+                   let saved = snapshot.editions[shell.id], saved.sha256 == entry.sha256,
+                   saved.downloadUrl == url, let count = saved.downloads, count >= 0 {
+                    precondition(counters.map(\.value) == [count.formatted()], shell.id)
+                    precondition(facts.highlights.first?.label == (count == 1 ? "Download" : "Downloads"), shell.id)
+                } else {
+                    precondition(counters.isEmpty, shell.id)
                 }
                 precondition(shell.entry != nil && shell.printInfo.number != nil && shell.image("art") != nil, shell.id)
                 precondition(facts.pages.count == 3 && !facts.pages[1].isEmpty && !facts.pages[2].isEmpty, shell.id)
                 precondition(!facts.pages[1].contains { ["Actions", "Downloads", "Clips", "Forms"].contains($0.0) }, shell.id)
-                if let index = facts.highlights.firstIndex(where: { $0.label.hasPrefix("Download") }) {
-                    precondition(index == 0, shell.id)
-                }
                 if shell.id == "nightlight_pastoral_hd" {
                     precondition(facts.highlights.map(\.label) == ["Downloads", "Actions", "Forms"], shell.id)
                     precondition(facts.highlights.last?.value == "5", shell.id)
