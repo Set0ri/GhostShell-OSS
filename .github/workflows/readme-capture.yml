@@ -6,7 +6,8 @@ permissions:
   contents: read
 jobs:
   iphone:
-    runs-on: macos-26
+    if: contains(github.event.head_commit.message, '[iphone]')
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +17,10 @@ jobs:
         with:
           targets: aarch64-apple-ios-sim,x86_64-apple-ios,aarch64-apple-ios
       - run: brew install xcodegen
+      - name: Select Xcode 26 if available
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          if [ -n "$xcode" ]; then echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"; fi
       - run: bash apps/ios/build-simulator.sh
       - name: Capture the iPhone preview and its UI tests
         run: |
@@ -37,6 +42,7 @@ jobs:
           xcrun simctl ui "$device" appearance light
           xcrun simctl io "$device" recordVideo --codec=h264 shots/tour.mov &
           pid=$!
+          sleep 6
           result=0
           xcodebuild test -project apps/ios/GhostShell.xcodeproj -scheme GhostShell \
             -destination "platform=iOS Simulator,id=$device" -derivedDataPath apps/ios/build \
@@ -52,6 +58,7 @@ jobs:
           path: shots/
           retention-days: 2
   android:
+    if: contains(github.event.head_commit.message, '[android]')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -90,6 +97,7 @@ jobs:
           path: shots/
           retention-days: 2
   windows:
+    if: contains(github.event.head_commit.message, '[windows]')
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

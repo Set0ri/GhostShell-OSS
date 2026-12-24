@@ -23,22 +23,48 @@ app.whenReady().then(async()=>{
     fs.writeFileSync(path.join(dir,name+'.png'),image.toPNG());
   };
   await sleep(1150);
+  await js("document.querySelector('#tutorialBtnClose')?.click()");
+  await sleep(1300);
   await shot('light');
   await js("window.ghostShellApp.applyTheme('CATPPUCCIN_DUSK')");
   await sleep(800);
   await shot('dusk');
-  const area=await js("(()=>{const b=document.querySelector('#stageHeroBox').getBoundingClientRect(); return {x:Math.floor(b.x),y:Math.floor(b.y),width:Math.round(b.width),height:Math.round(b.height)}})()");
-  const times=[];
-  const start=Date.now();
-  for(let i=0;i<68;i++){
-    const t=Date.now();
-    if([6,22,38].includes(i))await click('#btnStageNext');
-    if(i===52)await js("window.ghostShellApp.stage.setState('cheer')");
-    times.push(t-start);
-    await shot('step'+i,area);
-    await sleep(Math.max(0,94-(Date.now()-t)));
+  const region=sel=>js("(()=>{const b=document.querySelector('"+sel+"').getBoundingClientRect();return {x:Math.floor(b.x),y:Math.floor(b.y),width:Math.round(b.width),height:Math.round(b.height)}})()");
+  async function film(label, selector, events){
+    const area=await region(selector);
+    const times=[];
+    const start=Date.now();
+    for(let i=0;i<57;i++){
+      const t=Date.now();
+      if(events[i])await events[i]();
+      times.push(Date.now()-start);
+      const image=await wc.capturePage(area);
+      fs.writeFileSync(path.join(dir,label+i+'.jpg'),image.toJPEG(95));
+      await sleep(Math.max(1,85-(Date.now()-t)));
+    }
+    fs.writeFileSync(path.join(dir,label+'.json'),JSON.stringify(times));
   }
-  fs.writeFileSync(path.join(dir,'times.json'),JSON.stringify(times));
+  await js("window.ghostShellApp.setSwarmMode(true)");
+  await sleep(1500);
+  await shot('swarm');
+  await click('#btnSwarmScene');
+  await sleep(900);
+  await shot('night');
+  await film('crew','#swarmStageView',{
+    4:()=>click('#btnSwarmGather'),
+    17:()=>click('#btnSwarmDrop'),
+    33:()=>click('#btnSwarmCheer'),
+    46:()=>click('#btnSwarmGather')
+  });
+  await click('#btnSwarmEdit');
+  await sleep(710);
+  await shot('crew-picker');
+  await js("document.querySelector('#swarmPicker footer button').click();window.ghostShellApp.setSwarmMode(false)");
+  await sleep(1200);
+  await film('hero','#stageHeroBox',{
+    7:()=>click('#btnStageNext'), 19:()=>click('#btnStageNext'), 31:()=>click('#btnStageNext'),
+    42:()=>js("window.ghostShellApp.stage.setState('cheer')")
+  });
   await shot('collection');
   await click('#stageChooseIsland');
   await sleep(650);
