@@ -201,14 +201,14 @@ async function checkHub({ check, byId, settle, checkStage }) {
     check(picker.querySelectorAll('canvas').length === 2 && !picker.textContent.trim() &&
       stat.getBoundingClientRect().left < picker.getBoundingClientRect().left,
       'the portrait pill has no subtitle and downloads sit at bottom left');
-    const trigger = picker.querySelector('.portrait-toggle');
-    trigger.click();
-    const panel = tile.querySelector('.portrait-comparison');
-    check(panel.children.length === 2 && panel.closest('.card-sprite-stage') &&
-      panel.textContent.includes('Classic') && panel.textContent.includes(
-        tile.dataset.shellId.includes('navy') ? 'Blue Hour' : 'Sugar Orbit'), 'compare only this Orbi’s styles');
-    panel.children[0].dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
-    check(!panel.isConnected && document.activeElement === trigger, 'Escape closes comparison and restores focus');
+    const choices = [...picker.querySelectorAll('.portrait-choice')];
+    check(choices.every(button => button.offsetWidth && button.offsetHeight) &&
+      picker.scrollWidth <= picker.clientWidth && !picker.querySelector('[aria-expanded]') &&
+      choices.map(button => button.title).join() ===
+        (tile.dataset.shellId.includes('navy') ? 'Blue Hour,Classic' : 'Sugar Orbit,Classic'),
+      'both portraits are directly available in the top tray');
+    choices.find(button => button.getAttribute('aria-pressed') === 'true').click();
+    check(tile.isConnected && !tile.querySelector('.portrait-comparison'), 'current portrait keeps the preview visible');
     const selection = hub.currentShellId;
     const family = ShellVariants.key(tile.dataset.shellId);
     const sibling = [...byId('wardrobeGrid').children].find(el =>
@@ -1222,14 +1222,27 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   for (const tile of orbis) {
     const picker = tile.querySelector('.portrait-picker');
     if (!picker) continue;
-    picker.querySelector('.portrait-toggle').click();
-    const choices = tile.querySelectorAll('.portrait-comparison button');
+    const choices = picker.querySelectorAll('.portrait-choice');
     check(choices.length === 2 && !tile.querySelector('.card-shell-name small'), 'only the chosen character’s editions appear');
     const old = tile.dataset.shellId;
-    tile.querySelector('.portrait-comparison [aria-pressed=false]').click();
+    picker.querySelector('[aria-pressed=false]').click();
     check(!tile.isConnected && !document.querySelector('.dex-pack-detail[open]') &&
       [...cards()].some(c => c.dataset.shellId !== old && ShellVariants.key(c.dataset.shellId) === ShellVariants.key(old)),
-      'comparing community styles changes the targeted edition without opening or installing it');
+      'the community tray previews an edition without opening or installing it');
+  }
+  const multi = [...cards()].find(tile => tile.querySelector('.portrait-picker'));
+  if (multi) {
+    multi.querySelector('.card-info-btn').click();
+    const viewer = document.querySelector('.dex-pack-detail[open]');
+    const tray = viewer.querySelector(':scope > .portrait-picker');
+    check(tray && tray.getBoundingClientRect().bottom <= viewer.querySelector('.dex-detail-stage').getBoundingClientRect().top &&
+      !viewer.querySelector('select[data-variation]'), 'community details put the style tray above the print');
+    const other = tray.querySelector('[aria-pressed=false]');
+    other.click();
+    check(document.activeElement.title === other.title && document.activeElement.matches('.portrait-choice[aria-pressed=true]') &&
+      hub.currentShellId === original, 'the detail tray keeps focus and leaves the active shell alone');
+    viewer.close();
+    await settle(() => !viewer.querySelector('.dex-print'));
   }
   const installed = browser.querySelector('[data-shell-id="rubber_pirate_shimeji"]');
   check(browser.open && browser.textContent.includes('saved catalog') &&

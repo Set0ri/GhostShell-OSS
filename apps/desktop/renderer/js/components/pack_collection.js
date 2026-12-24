@@ -200,6 +200,9 @@ async function openPackCollection(app, opener = document.activeElement) {
     return `<button class="card-deploy-btn" data-install="${pack.slug}" aria-label="${label} ${escapeHtml(pack.name)}"
       ${busy || ready(pack) ? 'disabled' : ''}>${icon(ready(pack) ? 'check' : busy ? 'refresh' : 'download', 13)}${label}</button>`;
   }
+  function drawPackPortrait(pack, canvas) {
+    drawStylePortrait({id:shellId(pack), aura:pack.aura, style:style(pack).style}, canvas, portraitSource(pack));
+  }
   function renderCard(group, index) {
     const {pack} = group.current;
     const portraits = WardrobeVariants.portraits(group);
@@ -228,8 +231,7 @@ async function openPackCollection(app, opener = document.activeElement) {
         const fresh = renderCard(group, index);
         card.replaceWith(fresh);
         WardrobeVariants.reveal(fresh, keyboard, direction);
-      }, ({pack, id}, canvas, full) =>
-        drawStylePortrait({id, aura:pack.aura}, canvas, full, portraitSource(pack)));
+      }, ({pack}, canvas) => drawPackPortrait(pack, canvas));
     } else cards.set(pack, card);
     return card;
   }
@@ -307,19 +309,15 @@ async function openPackCollection(app, opener = document.activeElement) {
   };
   let selectedHeight = height;
   function configure(root, pack, selectPack) {
+    details.querySelector(':scope > .portrait-picker')?.remove();
     root.replaceChildren();
     if (pack.archived) return;
     const variants = variations(pack);
     if (variants.length > 1) {
-      const label = document.createElement('label');
-      label.textContent = 'Variation';
-      const picker = document.createElement('select');
-      picker.dataset.variation = '';
-      for (const p of variants) picker.add(new Option(style(p).style,p.slug));
-      picker.value = pack.slug;
-      picker.onchange = () => selectPack(variants.find(p => p.slug === picker.value));
-      label.append(picker);
-      root.append(label);
+      const group = {members:variants, current:pack};
+      details.insertAdjacentHTML('afterbegin', WardrobeVariants.portraits(group, style));
+      WardrobeVariants.bindPortraits(details.firstElementChild, group,
+        (index, keyboard) => selectPack(variants[index], keyboard), drawPackPortrait);
     }
     const sizeLabel = document.createElement('label');
     sizeLabel.innerHTML = `Resolution<select data-resolution>${sizes}</select>`;

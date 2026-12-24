@@ -115,7 +115,7 @@ const drawCollectionFrame = CollectionPrint.drawCollectionFrame;
 
 // Freeze a single drawing, including GIFs, so the picker never plays a second
 // idle loop. Measure the ink rather than assuming every pack has equal margins.
-function drawStylePortrait(shell, canvas, full, source = WardrobeDataModule.getStaticRestSpriteInfo(shell).url) {
+function drawStylePortrait(shell, canvas, source = WardrobeDataModule.getStaticRestSpriteInfo(shell).url) {
   canvas.style.setProperty('--shell-aura-color', resolveShellSignatureAura(shell));
   const img = new Image();
   img.referrerPolicy = 'no-referrer';
@@ -124,11 +124,6 @@ function drawStylePortrait(shell, canvas, full, source = WardrobeDataModule.getS
   const side = canvas.width;
   img.onload = () => {
     const w = img.naturalWidth, h = img.naturalHeight;
-    if (full) {
-      const scale = side / Math.max(w,h);
-      ctx.drawImage(img, (side-w*scale)/2, (side-h*scale)/2, w*scale, h*scale);
-      return;
-    }
     ctx.drawImage(img, 0, 0, side, side);
     const pixels = ctx.getImageData(0, 0, side, side).data;
     let top = side, bottom = 0, left = side, right = 0;
@@ -153,7 +148,7 @@ function drawStylePortrait(shell, canvas, full, source = WardrobeDataModule.getS
     ctx.fillStyle = '#35405c';
     ctx.font = `bold ${side/2}px system-ui`;
     ctx.textAlign = 'center';
-    ctx.fillText(WardrobeVariants.lookup(shell.id).style[0], side/2, side*.68);
+    ctx.fillText((shell.style || WardrobeVariants.lookup(shell.id).style)[0], side/2, side*.68);
   };
   img.src = source;
 }
@@ -1124,7 +1119,7 @@ class WardrobeComponent {
     const focusedCard = focused?.closest?.('.pastel-shell-card');
     const focusId = focusedCard?.dataset.shellId;
     const focusClass = focused?.classList.contains('card-deploy-btn') ? '.card-deploy-btn'
-      : focused?.closest?.('.portrait-picker, .portrait-comparison') ? '.portrait-choice[aria-pressed=true]'
+      : focused?.closest?.('.portrait-picker') ? '.portrait-choice[aria-pressed=true]'
       : focused?.classList.contains('card-info-btn') ? '.card-info-btn'
       : focused?.classList.contains('card-edit-btn') ? '.card-edit-btn' : '.card-shell-name';
 
@@ -1194,9 +1189,7 @@ class WardrobeComponent {
             ${globalThis.Growth?.badge(shell) || ''}`,
         badge: (isCardDeployed
               ? `<span class="card-deployed-pill" role="img" aria-label="Deployed" title="Deployed">${WardrobeIcons.DEPLOYED_MARK_SVG}</span>`
-              : (!isInstalled
-                ? `<span class="card-pack-pill" title="Downloadable modular pack">${isDownloading ? 'Installing' : 'Pack'}</span>`
-                : '')) + portraits,
+              : '') + portraits,
         art: `${restSprite.needsCanvasFreeze ? `<canvas class="card-static-canvas" aria-hidden="true"></canvas>` : ''}
               <img
                 class="card-avatar-img card-static-img"
@@ -1227,6 +1220,7 @@ class WardrobeComponent {
         footer: `<span class="card-shell-stat" role="img" title="${downloadTitle}" aria-label="${downloadTitle}">
               ${DOWNLOAD_ICON_SVG}<span>${meta.downloadsCompact}</span>
             </span>
+            ${!isInstalled ? `<span class="card-pack-pill" title="Downloadable modular pack">${isDownloading ? 'Installing' : 'Pack'}</span>` : ''}
             ${form ? `<button type="button" class="card-form-toggle" title="Switch to ${form.labels[form.next]}"
               aria-label="Switch to ${form.labels[form.next]}"><span aria-hidden="true">⇄</span><span class="form-label">${form.labels[form.next]}</span></button>` : ''}
             <button class="card-info-btn" type="button" aria-label="Shell information" aria-expanded="false">
