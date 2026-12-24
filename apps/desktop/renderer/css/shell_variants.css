@@ -100,21 +100,22 @@
   .card-top-bar .portrait-picker.has-more { gap:3px; max-width:max(79px, 54%); }
   .card-top-bar .portrait-picker.has-more .portrait-choice { width:21px; height:21px; }
 }
-.dex-style-picker:not([hidden]) {
-  display:flex; align-items:center; gap:12px; margin:0 0 12px 4px; color:white;
-  font-size:19px; letter-spacing:-.03em; text-shadow:0 1px 5px #090f2830;
+/* Keep the tray on the card, aligned with the serial on both illustrated faces. */
+.dex-zoom > .portrait-picker {
+  position:absolute; z-index:3; top:calc(8cqw + max(11px, 3cqw)); right:calc(6.2cqw + max(15px, 4.2cqw)); translate:50% 0;
+  --portrait-size:clamp(26px, 8cqw, 34px);
+  flex-direction:column; max-height:min(50%, 5 * var(--portrait-size) + 46px); overflow:hidden auto; overscroll-behavior:contain;
+  gap:8px; padding:7px; border-radius:999px; cursor:default;
+  background:#101728c9; color:white; backdrop-filter:blur(14px);
+  box-shadow:inset 0 0 0 1px #ffffff29, 0 3px 12px #060b1b38;
 }
-.dex-style-picker > div { min-width:0; }
-.dex-style-picker .portrait-picker, .dex-pack-detail > .portrait-picker {
-  background:#141824e6; color:white;
+.dex-zoom > .portrait-picker .portrait-choice {
+  width:var(--portrait-size); height:var(--portrait-size);
 }
-.dex-pack-detail > .portrait-picker { margin:0 auto 10px; }
-.dex-pack-detail.pack-download:has(> .portrait-picker) {
-  width:min(416px, 100vw - 130px, (100dvh - 230px) / 1.5);
-}
-@media (max-width:515px) {
-  .dex-pack-detail.pack-download:has(> .portrait-picker) { width:min(100vw - 36px, (100dvh - 275px) / 1.5); }
-}
+.dex-zoom > .portrait-picker .portrait-choice[aria-pressed="true"] { box-shadow:0 0 0 2px #d1bdff; }
+.dex-zoom > .portrait-picker .portrait-choice svg { color:#201835; background:#d1bdff; }
+dialog[data-side="1"] .dex-zoom > .portrait-picker { top:13cqw; max-height:min(40%, 4 * var(--portrait-size) + 38px); }
+dialog[data-side="2"] .dex-zoom > .portrait-picker { display:none; }
 #dexDetails #btnDexFlip {
   display:grid; place-items:center; position:absolute; top:14px; right:14px; width:38px; height:38px;
   color:white; background:#10152699; border-radius:50%; backdrop-filter:blur(14px);
@@ -123,7 +124,3 @@
 #dexDetails.is-flipped .dex-detail-header { padding-right:42px; }
 #dexDetails .dex-detail-actions { gap:6px; margin-top:12px; }
 #dexDetails .dex-detail-actions button { background:#141824a6; padding:0 18px; opacity:1; }
-#dexDetails:has(.dex-style-picker:not([hidden])) {
-  width:min(416px, 100vw - 146px, (100vh - 154px) / 1.5);
-  bottom:48px;
-}

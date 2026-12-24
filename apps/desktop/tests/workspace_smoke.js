@@ -230,6 +230,31 @@ async function checkHub({ check, byId, settle, checkStage }) {
     check(findTile().dataset.shellId === tile.dataset.shellId && document.activeElement ===
       findTile().querySelector('.portrait-choice[aria-pressed=true]'), 'arrows wrap and focus follows the portrait');
   }
+  const stacked = document.querySelector('#wardrobeGrid [data-shell-id]:has(.portrait-picker)');
+  if (stacked) {
+    const before = hub.currentShellId;
+    stacked.querySelector('.card-shell-name').click();
+    const local = () => document.querySelector('.dex-local-card[open]');
+    await settle(local);
+    const idle = () => local().querySelector('.pack-face .is-playing .dex-actor img');
+    await settle(idle);
+    const source = idle().src;
+    const tray = local().querySelector('.dex-zoom > .portrait-picker');
+    const serial = local().querySelector('.dex-card-num').getBoundingClientRect();
+    const box = tray.getBoundingClientRect();
+    check(getComputedStyle(tray).flexDirection === 'column' && box.top > serial.bottom &&
+      Math.abs(box.left + box.width/2 - serial.left - serial.width/2) < 6, 'vertical tray sits below the serial');
+    tray.querySelector('[aria-pressed=true]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown', bubbles:true}));
+    await settle(() => idle() && idle().src !== source);
+    check(/^#\d+$/.test(local().querySelector('.dex-card-num').textContent) &&
+      local().dataset.side === '0' && hub.currentShellId === before &&
+      document.activeElement.matches('.portrait-choice[aria-pressed=true]'), 'changing edition updates Idle and keeps focus');
+    local().querySelector('button[data-side="2"]').click();
+    check(!local().querySelector('.portrait-picker').offsetWidth && !local().querySelector('.dex-actor'),
+      'the engraved back hides the tray and releases the actor');
+    local().close();
+    await settle(() => !document.querySelector('.dex-local-card'));
+  }
   const files = gallery.map(el => hub.companions.find(c => c.id === el.dataset.shellId));
   const featured = ShellRoster.featuredIds.filter(id => files.some(s => s.id === id));
   check(files.slice(0, featured.length).map(s => s.id).join() === featured.join(), 'featured shells lead All');
@@ -1240,9 +1265,10 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   if (multi) {
     multi.querySelector('.card-info-btn').click();
     const viewer = document.querySelector('.dex-pack-detail[open]');
-    const tray = viewer.querySelector(':scope > .portrait-picker');
-    check(tray && tray.getBoundingClientRect().bottom <= viewer.querySelector('.dex-detail-stage').getBoundingClientRect().top &&
-      !viewer.querySelector('select[data-variation]'), 'community details put the style tray above the print');
+    const tray = viewer.querySelector('.dex-zoom > .portrait-picker');
+    check(tray && getComputedStyle(tray).flexDirection === 'column' &&
+      tray.getBoundingClientRect().top > viewer.querySelector('.dex-card-num').getBoundingClientRect().bottom &&
+      !viewer.querySelector('select[data-variation]'), 'community details place the portrait tray below the serial');
     const other = tray.querySelector('[aria-pressed=false]');
     other.click();
     check(document.activeElement.title === other.title && document.activeElement.matches('.portrait-choice[aria-pressed=true]') &&
@@ -1277,8 +1303,10 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   cards()[0].querySelector('.card-info-btn').click();
   check(detail.open && detail.textContent.includes('Local example'), 'card shows pack credits before installation');
   const view = selector => detail.querySelector(selector);
-  check(view('.dex-print') && detail.dataset.side === '0' && view('.pack-meta').inert &&
-    !view('.dex-actor'), 'card opens on the print with previews off');
+  const frontIdle = () => view('.pack-face .is-playing .dex-actor img')?.src.endsWith('/idle.gif');
+  await settle(frontIdle);
+  check(detail.dataset.side === '0' && view('.pack-meta').inert && !view('.pack-stage .dex-actor') &&
+    !view('.portrait-picker'), 'a single edition opens directly on Idle without a tray');
   const sides = [...detail.querySelectorAll('button[data-side]')];
   check(sides.length === 3 && sides.every(b => b.querySelector('svg') && b.ariaLabel && !b.textContent.trim()),
     'all three card views have accessible icon controls');
@@ -1289,6 +1317,7 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
     !view('.pack-more').open, 'Panorama opens with the summary collapsed and no approval badge');
   const playingIdle = () => view('.pack-stage .is-playing .dex-actor img')?.src.endsWith('/idle.gif');
   await settle(playingIdle);
+  check(!view('.pack-face .dex-actor'), 'only the visible face plays');
   const panorama = view('.pack-meta');
   // Measure the tray in the card plane, after the perspective turn finishes.
   await Promise.all(panorama.getAnimations().map(animation => animation.finished));
@@ -1394,7 +1423,8 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   view('[data-choose-action]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
   await settle(() => view('.pack-stage .is-playing'));
   sides[0].click();
-  check(!view('.dex-actor') && view('.pack-meta').inert, 'jumping to the front also stops playback');
+  await settle(frontIdle);
+  check(!view('.pack-stage .dex-actor') && view('.pack-meta').inert, 'returning to the print replaces the chosen action with Idle');
   const install = detail.querySelector('[data-install]');
   check(install.textContent.trim() === 'Install shell', 'installation has an explicit action');
   const resolution = detail.querySelector('[data-resolution]');
@@ -1447,6 +1477,7 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     document.querySelector('[data-dex-cat=Evolving]').click();
     check(prints.every(card => !card.hidden === evolving.includes(card)), 'only Evolving shells appear');
     evolving[0].click();
+    await settle(() => byId('dexDetailHabitat').querySelector('.is-playing .dex-idle')?.src.includes('/baby--idle.'));
     dialog.querySelector('button[data-side="1"]').click();
     const details = dialog.querySelector('.pack-meta');
     const lineage = () => details.querySelector('.growth-lineage');
@@ -1607,7 +1638,8 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   habitat.click();
   await settle(() => dialog.querySelector('.pack-more'));
   check(dialog.dataset.side === '1' && habitat.inert && byId('dexReverse').inert, 'ShellDex opens Panorama before the back');
-  check(dialog.querySelector('.pack-stage .pack-weather') === weather, 'Panorama reuses the front weather layer');
+  check(!habitat.querySelector('.dex-actor') && dialog.querySelector('.pack-stage .pack-weather') === weather,
+    'Panorama releases the front actor and reuses the weather layer');
   dialog.querySelector('.pack-more summary').click();
   check(dialog.querySelector('.pack-pages').children.length === 3, 'ShellDex shares all metadata tabs');
   dialog.querySelector('.pack-identity').click();
@@ -1671,6 +1703,14 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     results[1].querySelector('.dex-card-name').textContent, 'Orbi search returns two independently named characters');
   results[0].click();
   check(dialog.open && !byId('btnDexNext').hidden, 'multiple results enable navigation');
+  if (results[0].closest('.style-stack')) {
+    const current = dex.selectedShellId;
+    dialog.querySelector('.portrait-choice[aria-pressed=false]').click();
+    await settle(() => habitat.querySelector('.is-playing .dex-idle'));
+    check(dex.selectedShellId !== current && ShellVariants.key(dex.selectedShellId) === ShellVariants.key(current) &&
+      !habitat.querySelector('.shell-pose') && dialog.dataset.side === '0', 'Dex switches edition within the character on Idle');
+    dialog.querySelector('.portrait-choice[aria-pressed=false]').click();
+  }
   byId('btnDexAbout').click();
   check(!byId('dexDetailBio').hidden && byId('dexDetailBio').textContent, 'show biography');
   byId('btnDexPrevious').click();
@@ -1678,6 +1718,9 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     'previous wraps within filtered results and resets the biography');
   dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   check(dex.selectedShellId === results[0].dataset.dexShell, 'arrow keys wrap inside the dialog');
+  await settle(() => habitat.querySelector('.is-playing .dex-idle'));
+  check(!habitat.querySelector('.shell-pose, .shell-gift') && dialog.querySelectorAll('.dex-actor').length === 1,
+    'paging starts only the new front idle');
   byId('btnDexNext').click();
   byId('btnDexClose').click();
   await settle(() => document.activeElement === results[1]);
@@ -1812,6 +1855,12 @@ async function checkQuickTour({ check, byId, fits, settle }) {
 
 async function checkReducedMotion({ check, byId, settle }) {
   const hub = window.ghostShellApp;
+  await hub.openShellCard(hub.getCurrentShell());
+  const local = document.querySelector('.dex-local-card[open]');
+  await settle(() => local.querySelector('.pack-face .dex-rest-img')?.naturalWidth);
+  check(!local.querySelector('.dex-actor'), 'reduced motion keeps the local print still');
+  local.close();
+  await settle(() => !local.isConnected);
   hub.stage.triggerJump();
   check(!byId('stageMascotImg').getAnimations().some(a => a.id === 'stageFeedback'), 'reduced motion skips hop');
   hub.switchTab('tab-shelldex');

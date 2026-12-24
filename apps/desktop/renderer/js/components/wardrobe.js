@@ -882,17 +882,21 @@ class WardrobeComponent {
     return Array.isArray(aliases[filterCat]) && aliases[filterCat].includes(cat);
   }
 
-  getFilteredCompanions() {
+  getBrowsableCompanions(baseAll = this._getAllCompanions()) {
     const isLiveBrowserWindow = Boolean(
       this.filterAvailableOnly ||
       (typeof window !== 'undefined' && window.location && (window.location.protocol === 'file:' || window.location.protocol === 'http:') && !window.__TEST_MODE__)
     );
     const isAvailFn = WardrobeDataModule.isCompanionAssetAvailable || ((typeof isCompanionAssetAvailable === 'function') ? isCompanionAssetAvailable : null);
-    const baseAll = this._getAllCompanions();
-    const activeBasePool = (isLiveBrowserWindow && isAvailFn)
+    return (isLiveBrowserWindow && isAvailFn)
       ? baseAll.filter(s => isAvailFn(s) || Boolean(s.isModularPack) || (this.app && (s.id === this.app.currentShellId || (typeof this.app.isShellDeployed === 'function' && this.app.isShellDeployed(s.id)))))
       : baseAll;
+  }
 
+  getFilteredCompanions() {
+    const baseAll = this._getAllCompanions();
+    const activeBasePool = this.getBrowsableCompanions(baseAll);
+    const isAvailFn = WardrobeDataModule.isCompanionAssetAvailable;
     // Shell names can put a variant after a separator, e.g. Kaori · Ember Koi.
     const terms = this.searchQuery.toLowerCase().split(/[\s·]+/).filter(Boolean);
     const filtered = activeBasePool.filter(shell => {

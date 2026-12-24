@@ -280,11 +280,16 @@ class ShelldexComponent extends DexPrintView {
       const dialog = this.container?.querySelector?.('#dexDetails[open]');
       if (dialog) {
         if (this.motionPreference.matches) {
-          this._stopGreeting?.();
           dialog.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
         }
         const shell = this._getShellById(this.selectedShellId);
-        this._setPrintMotion(dialog.querySelector('.dex-print'), shell);
+        const print = dialog.querySelector('.dex-print');
+        this._setPrintIdle(print, shell, dialog.dataset.side === '0');
+        if (this.motionPreference.matches) {
+          print.classList.remove('has-depth');
+          print.querySelectorAll('.dex-dust, .dex-plane').forEach(node => node.remove());
+          print.querySelector('.dex-float').style.removeProperty('--isle');
+        } else this._preparePrintScene(print, dexPrints.get(shell.id));
         if (globalThis.Growth?.get(shell)) this._growthPortrait(dialog, shell, this._edition(shell));
       }
       this._stopRafLoop();
@@ -890,7 +895,7 @@ class ShelldexComponent extends DexPrintView {
     if (!print) return;
     this._growthPortrait(dialog, shell, edition);
     this._freezeGifCanvas(print);
-    this._setPrintMotion(print, shell);
+    this._setPrintIdle(print, shell, dialog.dataset.side === '0');
   }
 
   _renderPrint(shell, number, island, edition, rest = this._resolveRestSprite(shell)) {
@@ -986,7 +991,6 @@ class ShelldexComponent extends DexPrintView {
       </div>
 
       <dialog id="dexDetails" aria-labelledby="dexDetailName" closedby="any">
-        <div class="dex-style-picker" hidden></div>
         <div class="dex-detail-stage">
           <button type="button" class="dex-round" id="btnDexClose" title="Close (Esc)" aria-label="Close shell details" autofocus>
             ${dexIcons.renderHudIcon('close', 18)}
@@ -1133,16 +1137,13 @@ class ShelldexComponent extends DexPrintView {
     });
   }
 
-  _setPrintMotion(print, shell) {
+  _setPrintIdle(print, shell, active) {
+    this._stopGreeting?.();
+    this._stopGreeting = null;
     const box = print.querySelector('.dex-card-sprite-box');
-    if (this.motionPreference?.matches) {
-      print.classList.remove('has-depth');
-      print.querySelectorAll('.dex-dust, .dex-plane').forEach(node => node.remove());
-      print.querySelector('.dex-float').style.removeProperty('--isle');
-      box.querySelector('.dex-actor')?.remove();
-      box.classList.remove('is-playing');
-      return;
-    }
+    box.querySelector('.dex-actor')?.remove();
+    box.classList.remove('is-playing');
+    if (!active || this.motionPreference?.matches) return;
     const idle = this._resolveIdleSprite(shell);
     const image = new Image();
     image.className = `dex-idle ${this._stripClassForInfo(idle)}`;
@@ -1157,17 +1158,18 @@ class ShelldexComponent extends DexPrintView {
     box.append(actor);
     image.src = idle.url;
     this._registerStripSprites(print);
-    this._preparePrintScene(print, dexPrints.get(shell.id));
   }
 
-  _revealPrint(print, shell, opening = false, collecting = false) {
-    this._stopGreeting?.();
+  _revealPrint(print, shell, {opening, collecting, replay}) {
     if (this.motionPreference?.matches) return;
     const sprite = print.querySelector('.dex-card-sprite-box');
-    const delay = collecting ? dexHatch.collectDuration : opening ? 260 : 80;
-    this._stopGreeting = ShellGreeting.play(
-      sprite.querySelector('.dex-actor'), sprite.querySelector('.dex-idle'), shell, delay, collecting
-    );
+    // Ordinary browsing starts on Idle. A hatch or explicit replay still greets.
+    if (collecting || replay) {
+      this._stopGreeting = ShellGreeting.play(
+        sprite.querySelector('.dex-actor'), sprite.querySelector('.dex-idle'), shell,
+        collecting ? dexHatch.collectDuration : 80, collecting
+      );
+    }
     if (!opening) return;
     if (!collecting) sprite.animate({ opacity: [0, 1] }, { duration: 220, delay: 215, fill: 'backwards' });
     print.querySelector('.dex-card-foot').animate([
@@ -1273,10 +1275,11 @@ class ShelldexComponent extends DexPrintView {
       transferFlight = null;
     };
 
-    let player, metadata;
+    let player, metadata, currentShell;
     const turn = bindShellFaces(dialog, this, habitat, reverse, side => {
       stopTransfer();
       center();
+      this._setPrintIdle(habitat.firstElementChild, currentShell, side === 0);
       player?.setSide(side);
       if (side !== 2) {
         bio.hidden = true;
@@ -1293,22 +1296,14 @@ class ShelldexComponent extends DexPrintView {
       const edition = this._edition(shell);
       this._showPrintInfo(dialog, shell, island, edition);
       previous.hidden = next.hidden = cards.length < 2;
-      const picker = dialog.querySelector('.dex-style-picker');
+      currentShell = shell;
       const slot = card.closest('[data-style-slot]');
-      picker.hidden = !slot;
-      if (slot) {
-        const group = this._styleGroups[Number(slot.dataset.styleSlot)];
-        const label = document.createElement('strong');
-        label.textContent = dexStyles.lookup(group.current.id).name;
-        const holder = document.createElement('div');
-        holder.innerHTML = dexStyles.portraits(group);
-        picker.replaceChildren(label, holder);
-        dexStyles.bind(holder, group, (item, keyboard, delta) => {
-          cards[index] = this._showStyle(slot, group, item);
-          show(index, delta, null, Number(dialog.dataset.side));
-          if (keyboard) picker.querySelector('.portrait-choice[aria-pressed=true]')?.focus({preventScroll:true});
-        }, (item, canvas) => drawStylePortrait(item.shell, canvas));
-      }
+      const group = slot && this._styleGroups[Number(slot.dataset.styleSlot)];
+      setCardPortraits(dialog, group, item => {
+        dexStyles.remember(item.id);
+        cards[index] = this._showStyle(slot, group, item);
+        show(index, 0, null, Number(dialog.dataset.side));
+      }, (item, canvas) => drawStylePortrait(item.shell, canvas));
 
       // The front keeps its original print. Details follows the player's current form.
       const printed = dexPrints.get(shell.id);
@@ -1340,11 +1335,11 @@ class ShelldexComponent extends DexPrintView {
       rest.classList.remove('frozen-hidden');
       print.querySelector('canvas')?.classList.remove('ready');
       this._freezeGifCanvas(print);
-      this._setPrintMotion(print, shell);
+      this._preparePrintScene(print, printed);
       turn(back === true ? 2 : Number(back), false);
       if (back === true && edition?.growth) about.click();
       zoom.getAnimations().forEach(animation => animation.cancel());
-      this._revealPrint(print, shell, !dialog.open, !!transfer);
+      this._revealPrint(print, shell, {opening: !dialog.open, collecting: !!transfer});
       if (!dialog.open) {
         const origin = card.getBoundingClientRect();
         dialog.showModal();
@@ -1383,7 +1378,7 @@ class ShelldexComponent extends DexPrintView {
       if (p?.index && GrowthEffects.reveal(shell, p, this.app)) return;
       turn(0);
       habitat.focus({ preventScroll: true });
-      this._revealPrint(habitat.firstElementChild, this._getShellById(this.selectedShellId));
+      this._revealPrint(habitat.firstElementChild, currentShell, {replay:true});
     });
     const open = (card, transfer, back) => {
       cards = Array.from(grid.querySelectorAll('[data-dex-shell]:not([hidden])'));
@@ -1417,7 +1412,8 @@ class ShelldexComponent extends DexPrintView {
       this._stopGreeting?.();
       this._stopGreeting = null;
       player?.dispose();
-      player = metadata = null;
+      player = metadata = currentShell = null;
+      zoom.querySelector(':scope > .portrait-picker')?.remove();
       for (const child of dialog.querySelector('.pack-meta').children) child.replaceChildren();
       habitat.replaceChildren();
       const card = cards[index];

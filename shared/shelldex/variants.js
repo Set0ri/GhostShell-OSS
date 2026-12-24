@@ -122,7 +122,7 @@
     return `<div class="portrait-picker${members.length > 2 ? ' has-more' : ''}" role="group" aria-label="Styles for ${name}">${buttons.join('')}</div>`;
   }
 
-  function bindPortraits(bar, group, select, artwork) {
+  function bindPortraits(bar, group, select, artwork, {vertical = false} = {}) {
     const {members, current} = group;
     const index = members.indexOf(current);
     const buttons = bar.querySelectorAll('.portrait-choice');
@@ -134,7 +134,8 @@
     }
     bar.addEventListener('click', e => e.stopPropagation());
     bar.addEventListener('keydown', e => {
-      const target = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:members.length-1}[e.key];
+      const steps = vertical ? {ArrowUp:index-1, ArrowDown:index+1} : {ArrowLeft:index-1, ArrowRight:index+1};
+      const target = { ...steps, Home:0, End:members.length-1 }[e.key];
       if (target === undefined) return;
       e.preventDefault();
       e.stopPropagation();
@@ -143,9 +144,13 @@
     });
     // Cards can still be in a template when bound. Only scroll the tray, never the grid.
     requestAnimationFrame(() => {
-      if (!bar.isConnected || bar.scrollWidth <= bar.clientWidth) return;
+      if (!bar.isConnected) return;
       const active = buttons[index];
-      bar.scrollLeft = active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2;
+      if (vertical && bar.scrollHeight > bar.clientHeight) {
+        bar.scrollTop = active.offsetTop - (bar.clientHeight - active.offsetHeight) / 2;
+      } else if (!vertical && bar.scrollWidth > bar.clientWidth) {
+        bar.scrollLeft = active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2;
+      }
     });
   }
 

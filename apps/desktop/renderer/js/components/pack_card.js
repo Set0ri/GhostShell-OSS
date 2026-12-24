@@ -103,6 +103,20 @@ function bindBackDesign(dialog, dex, back, tab) {
   };
 }
 
+// Keep edition buttons outside the face button so choosing a style never flips the card.
+function setCardPortraits(dialog, group, select, artwork, describe) {
+  const zoom = dialog.querySelector('.dex-zoom');
+  zoom.querySelector(':scope > .portrait-picker')?.remove();
+  if (!group) return;
+  const html = ShellVariants.portraits(group, describe);
+  if (!html) return;
+  zoom.insertAdjacentHTML('beforeend', html);
+  ShellVariants.bindPortraits(zoom.lastElementChild, group, (index, keyboard) => {
+    select(group.members[index]);
+    if (keyboard) zoom.querySelector('.portrait-choice[aria-pressed=true]')?.focus({preventScroll:true});
+  }, artwork, {vertical:true});
+}
+
 function bindShellFaces(dialog, dex, front, back, onTurn) {
   const find = selector => dialog.querySelector(selector);
   const meta = find('.pack-meta');
@@ -392,7 +406,10 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
     source = key => getShellAssetBasePath(shell) + '/' + packArtwork(shell, key + '.gif');
   }
   renderPackInfo(info, pack, shell, island, edition, local, {title, review, evolving: !!growth || catalog});
-  const player = bindPackActions(find('.pack-actions'), stage, previews, source, url);
+  // The Dex has its own front actor for sprite strips, hatching and replay.
+  const frontBox = find('.pack-face .dex-card-sprite-box');
+  const stageBox = stage.querySelector('.dex-card-sprite-box');
+  const player = bindPackActions(find('.pack-actions'), previews, source, url);
   if (catalog) {
     const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
     const baby = firstFormPortrait(dex, shell.id);
@@ -436,7 +453,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
     : '<canvas width="960" height="540"></canvas>';
   const weather = StageIslandEffects.mount(layer);
   function setSide(side) {
-    player.setVisible(side === 1);
+    player.setTarget(side === 0 ? frontBox : side === 1 ? stageBox : null);
     if (side === 2) {
       weather.show(null);
       layer.remove();
@@ -510,7 +527,7 @@ function createPackCard({app, dialog, shellId, action, localArt, portraitSource,
     player = null;
     turn(initial, false);
     const id = shellId(pack);
-    const local = dex._getAllShells().find(shell => shell.id === id);
+    const local = pack.shell || dex._getAllShells().find(shell => shell.id === id);
     const shell = local || {id, assetDir:pack.slug, name:pack.name, shortName:pack.name.split(' · ')[0], isModularPack:true};
     // Browse shows the edition as printed, independently of personal XP or level.
     const edition = SHELLDEX_PRINTS.get(id);
@@ -531,13 +548,12 @@ function createPackCard({app, dialog, shellId, action, localArt, portraitSource,
     back.textContent = '';
     find('[data-previous]').hidden = find('[data-next]').hidden = matches.length === 1;
     find('.pack-install').innerHTML = action(pack);
-    configure?.(find('.pack-options'), pack, (next, keyboard) => {
+    configure?.(find('.pack-options'), pack, next => {
       // Other editions can be outside the current search. Keep arrows in the
       // result set and never change a deployment when comparing designs.
       const position = matches.indexOf(next);
       if (position >= 0) index = position;
       show(next, Number(dialog.dataset.side));
-      if (keyboard) find('.portrait-choice[aria-pressed=true]')?.focus({preventScroll:true});
     });
   }
   function dispose() {
@@ -545,6 +561,7 @@ function createPackCard({app, dialog, shellId, action, localArt, portraitSource,
     player = null;
     center();
     front.replaceChildren();
+    find('.dex-zoom > .portrait-picker')?.remove();
     find('.pack-stage').replaceChildren();
     find('.pack-index').replaceChildren();
     find('.pack-actions').replaceChildren();
@@ -600,6 +617,10 @@ async function openLocalCard(app, shell, roster = [shell], initial = 0) {
   const entries = await localCardCatalog();
   if (origin !== app.currentTab || !dialog.isConnected) return dialog.remove();
   const packs = roster.map(item => localCardPack(item, entries));
+  // The arrow roster is filtered and contains one card per family. Offer all
+  // its editions, including downloadable previews, even from the stage.
+  const editions = app.wardrobe.getBrowsableCompanions();
+  const groups = ShellVariants.group(editions);
   const selected = packs.find(pack => pack.id === shell.id);
   if (!selected) return dialog.remove();
   let current;
@@ -607,6 +628,15 @@ async function openLocalCard(app, shell, roster = [shell], initial = 0) {
     app, dialog, shellId: pack => pack.id,
     localArt: pack => pack.installed && getShellAssetBasePath(pack.shell),
     portraitSource: pack => app.shelldex._resolveRestSprite(pack.shell).url,
+    configure(root, pack, selectPack) {
+      const group = groups.find(g => g.members.some(item => item.id === pack.id));
+      if (group) group.current = group.members.find(item => item.id === pack.id);
+      setCardPortraits(dialog, group, item => {
+        const next = localCardPack(item, entries);
+        packs[packs.indexOf(pack)] = next;
+        selectPack(next);
+      }, drawStylePortrait);
+    },
     action(pack) {
       current = pack;
       const label = globalThis.HudIcons.renderDeployLabel(app.isShellDeployed?.(pack.id), { download: !pack.installed });
@@ -626,12 +656,12 @@ async function openLocalCard(app, shell, roster = [shell], initial = 0) {
     dialog.remove();
     if (origin === app.currentTab && opener?.isConnected) opener.focus({preventScroll:true});
   }, {once:true});
-  inspector.open(selected, packs, packs, initial);
+  inspector.open(selected, packs, editions, initial);
 }
 
-// Only the visible Panorama owns a playing clip. The portrait stays underneath
-// while it decodes, and doubles as the fallback for packs without Idle.
-function bindPackActions(root, stage, pack, local, portrait) {
+// Only the visible face owns a clip. Keep the portrait until Idle decodes
+// so missing previews never leave an empty island.
+function bindPackActions(root, pack, local, portrait) {
   const icon = globalThis.HudIcons.renderHudIcon;
   const find = selector => root.querySelector(selector);
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
@@ -666,7 +696,6 @@ function bindPackActions(root, stage, pack, local, portrait) {
   const actions = ShellPanorama.featuredPackActions(ShellPanorama.previews(clips), shell);
   const labels = actions.map(key => typeof packActionLabel === 'function'
     ? packActionLabel(key, shell) : performance?.labels[key] || panoramaActionLabel(key));
-  const box = stage.querySelector('.dex-card-sprite-box');
   root.hidden = actions.length < 2;
   root.innerHTML = `
     <button type="button" data-choose-action aria-expanded="false" aria-haspopup="listbox" title="Choose action">
@@ -674,7 +703,7 @@ function bindPackActions(root, stage, pack, local, portrait) {
     </button>
     <div class="pack-action-menu" hidden></div>`;
   const name = find('.pack-action-name');
-  let index = 0, actor, visible;
+  let index = 0, actor, box;
   const film = local && clips.has(performance?.signature) && performance.opening;
   const trigger = find('[data-choose-action]');
   const picker = bindActionPicker(trigger, () => {
@@ -685,9 +714,9 @@ function bindPackActions(root, stage, pack, local, portrait) {
   }, () => actions[index], item => show(item.index));
   let prefix = '', lastKey = 0;
   function clear() {
+    actor?.parentElement?.classList.remove('is-playing');
     actor?.remove();
     actor = null;
-    box.classList.remove('is-playing');
   }
   async function show(at) {
     picker.close(false);
@@ -700,7 +729,7 @@ function bindPackActions(root, stage, pack, local, portrait) {
     trigger.setAttribute('aria-label', 'Choose action, ' + label);
     name.removeAttribute('aria-busy');
     const idle = key === 'idle';
-    if (!visible || (idle && preference.matches)) return;
+    if (!box || (idle && preference.matches)) return;
     const sample = idle && idleSample;
     if (!local && !sample && !clips.has(key)) return;
     const range = useRanges && !sample;
@@ -764,22 +793,22 @@ function bindPackActions(root, stage, pack, local, portrait) {
       if (match >= 0) show(match);
     }
   };
-  const motionChanged = () => { if (visible) show(index); };
-  preference.addEventListener('change', motionChanged);
-  function setVisible(next) {
-    if (visible === next) return;
-    visible = next;
-    if (!visible) pending.clear();
+  const refresh = () => { if (box) show(index); };
+  preference.addEventListener('change', refresh);
+  function setTarget(next) {
+    if (box === next) return;
+    box = next;
+    if (!box) pending.clear();
     show(0);
   }
   return {
-    setVisible,
-    refresh() { if (visible) show(index); },
+    setTarget,
+    refresh,
     dispose() {
       picker.close(false);
       root.onkeydown = null;
-      preference.removeEventListener('change', motionChanged);
-      setVisible(false);
+      preference.removeEventListener('change', refresh);
+      setTarget(null);
     }
   };
 }
