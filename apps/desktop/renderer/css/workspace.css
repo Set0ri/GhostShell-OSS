@@ -562,7 +562,8 @@ img.is-performing { visibility: hidden; }
 
 /* Enlarge only the collection. Leave room below the artwork for Deploy and Recall. */
 :is(#wardrobeUnifiedSheet, #packSheet)[data-preview-size="large"] :is(#wardrobeGrid, #packGrid).wardrobe-grid {
-  --preview-side: clamp(152px, 20cqw, 216px);
+  /* Give the resting image, frozen canvas and hidden hover frame the same whole-pixel size. */
+  --preview-side: clamp(152px, round(nearest, 20cqw, 1px), 216px);
   grid-template-columns: repeat(auto-fill, minmax(min(100%, max(244px, var(--preview-side) + 60px)), 1fr));
   gap: 10px;
 }
