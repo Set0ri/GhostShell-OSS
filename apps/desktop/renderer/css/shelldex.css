@@ -870,6 +870,7 @@
   text-align: center;
   background: linear-gradient(transparent, #080a1e8c 34%, #07091bed 100%);
 }
+.dex-zoom .dex-print[data-print] .dex-card-foot { padding-block: 9%; }
 .dex-print[data-print] .dex-rank {
   color: var(--foil, var(--light, var(--glow)));
   font-size: max(9px, 3.1cqw);

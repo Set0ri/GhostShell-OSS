@@ -251,26 +251,34 @@
 .pack-stage .is-thumbnail:not(.is-playing) { width: 26cqw; }
 .pack-initial { display: grid; place-items: center; height: 100%; border-radius: 50%; font-size: 10cqw; background: #152038; color: white; }
 .is-playing .pack-initial { visibility: hidden; }
-.pack-index, .pack-review {
+.pack-index {
   display: flex;
   align-items: center;
+  gap: 2cqw;
   position: absolute;
-  top: 4cqw;
+  inset: 4cqw 6.2cqw auto;
   height: 6.8cqw;
   color: white;
   text-shadow: 0 1px 5px #030b1888;
 }
-.pack-index {
-  right: 6.2cqw;
-  max-width: 76%;
-  gap: 2.6cqw;
+.pack-index h2 {
+  min-width: 0;
+  margin: 0;
+  font: 400 var(--name-size)/1.06 Baskerville, Georgia, serif;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.pack-number {
+  flex: none;
+  margin-left: auto;
+  opacity: .84;
   font: 550 max(11px, 3cqw)/1 ui-monospace, monospace;
   letter-spacing: .1em;
 }
-.pack-index > span { opacity: .84; }
-.pack-review { left: 5cqw; justify-content: center; width: 6.8cqw; border-radius: 50%; background: #08171996; backdrop-filter: blur(8px); }
+.pack-review { display: grid; place-items: center; flex: none; width: 6.8cqw; height: 6.8cqw; border-radius: 50%; background: #08171996; backdrop-filter: blur(8px); }
 .pack-review svg { width: 4.5cqw; height: 4.5cqw; }
-.pack-review [data-shell-icon="checkCircle"] { color: #a4ffdf; }
 .pack-identity {
   position: absolute;
   inset: auto 5cqw 26cqw;
@@ -278,14 +286,6 @@
   justify-items: center;
 }
 .pack-identity:empty { display: none; }
-.pack-index h2 {
-  margin: 0;
-  font: 400 6.2cqw/1.06 Baskerville, Georgia, serif;
-  letter-spacing: .01em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
 .has-milestones:not(:has(.pack-more[open])) .pack-stage { --feet: 66cqw; height: 94cqw; }
 .has-milestones:not(:has(.pack-more[open])) .dex-card-sprite-box { width: 58cqw; }
 .has-milestones .pack-actions:not([hidden]) { top: 71cqw; }
