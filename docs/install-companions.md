@@ -63,6 +63,16 @@ python3 scripts/package-desktop.py dist
 
 On macOS, install Command Line Tools. On Windows, install the Visual C++ build tools. The Windows launcher `Start-GhostShell.bat -Mode desktop` and `python3 scripts/dev.py run` start the same desktop. Older `v1` and `v2` launch flags are aliases.
 
+#### Visual Scan on macOS
+
+Visual Scan can find window edges without screen access. To find panels inside a window, it inspects a temporary image locally. It doesn't save or send the image.
+
+1. Enable **Window sensing** in GhostShell’s **Settings → General**, open a window and run **Visual Scan**. If prompted, choose **Open Settings**.
+2. In **Privacy & Security → Screen & System Audio Recording**, enable the app shown in the prompt. Use **+** to add the exact copy if it's missing. Quit and reopen that app, then scan again.
+3. If macOS still denies access after an update or lists an older build, choose **Repair Access…** in the Visual Scan prompt. Check the app name and confirm **Reset & Open Settings**. Add the current copy with **+**, enable it and reopen it.
+
+Repair clears only the Screen Recording decision for copies sharing the displayed app ID. macOS still requires your approval. Source runs under Electron and apps with an unrecognized ID only offer manual setup. If access is restricted by your organization, contact your administrator.
+
 ### Android
 
 Use the preview APK on an arm64-v8a or x86_64 Android 8+ device. For developer installation, connect a test phone with USB debugging enabled, authorize that computer and run `adb install -r GhostShell-Android-preview.apk`. If Android reports a signing-key conflict, preserve your existing installation and data. Use a separate test device or build with the matching key.

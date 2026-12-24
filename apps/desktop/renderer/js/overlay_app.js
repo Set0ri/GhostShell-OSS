@@ -8320,8 +8320,9 @@ class OverlayApp {
       active._lastSurfaceScan = {key, index: next % visit.count, time: Date.now()};
       const where = visit.panel ? 'the panel' : 'the window';
       const motion = visit.climb ? 'Climbing' : 'Jumping to';
+      const needsAccess = api.platform === 'darwin' && result.screenAccessStatus && result.screenAccessStatus !== 'granted';
       const extra = result.boundsOnly
-        ? ' Window edges only. Screen Recording access enables panel detection.'
+        ? (needsAccess ? ' Window edges only. Screen Recording access enables panel detection.' : ' Window edges only this time.')
         : visit.count > 1 ? ' Scan again for another edge.' : '';
       tell(motion + ' ' + where + '.' + extra);
       this._followWindow(active);

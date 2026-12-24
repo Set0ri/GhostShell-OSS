@@ -2964,6 +2964,7 @@ ipcMain.handle('capture-screen-thumbnail', async (event, options = {}) => {
     // Clip and Live Share ask once at session start, never once per frame.
     const allowed = await mediaAccess.screen({
       interactive: options.userInitiated === true,
+      surfaceScan: options.surfaceScan === true,
       confirmed: modalityId === 'liveshare' || modalityId === 'video',
       detail: options.surfaceScan && process.platform === 'win32'
         ? 'Inspect the current display locally to find panel edges. No image will be sent.' : undefined
