@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const root = fs.realpathSync(path.resolve(__dirname, '../..'));
-const released = path.join(__dirname, 'releases/atelier-flow-5-public.json');
+const released = path.join(__dirname, 'releases/atelier-flow-5-previews-public.json');
 
 function verify(file = released) {
   const {sha256} = JSON.parse(fs.readFileSync(file, 'utf8'));

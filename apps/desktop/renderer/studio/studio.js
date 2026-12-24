@@ -116,7 +116,7 @@
     }
     const fallback=document.createElement('span');
     fallback.className='missing';
-    fallback.textContent=id?`${id} · ${refs.get(id)?.group||'Add art'}`:'Preview unavailable';
+    fallback.textContent=refs.has(id)?`${id} · ${refs.get(id).group||'Add art'}`:'Preview unavailable';
     el.replaceWith(fallback);
   },true);
   function select(id) {

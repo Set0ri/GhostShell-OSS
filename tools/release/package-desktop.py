@@ -28,6 +28,7 @@ runtime = ['apps/desktop/main.js', 'apps/desktop/package.json', 'apps/desktop/co
            'shared/pack-format/index.js', 'shared/shelldex/index.js', 'integrations/mcp/protocol.cjs',
            'shared/shelldex/card/prints.js', 'shared/shelldex/card/panorama.js',
            'apps/desktop/host/component_surfaces.js',
+           'apps/desktop/host/content_security.js',
            'apps/desktop/host/display_panels.js',
            'apps/desktop/host/window_geometry.js',
            'apps/desktop/host/typing_activity.js',
