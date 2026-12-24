@@ -309,16 +309,10 @@ async function openPackCollection(app, opener = document.activeElement) {
   };
   let selectedHeight = height;
   function configure(root, pack, selectPack) {
-    details.querySelector(':scope > .portrait-picker')?.remove();
     root.replaceChildren();
+    const group = pack.archived ? null : {members:variations(pack), current:pack};
+    setCardPortraits(details, group, selectPack, drawPackPortrait, style);
     if (pack.archived) return;
-    const variants = variations(pack);
-    if (variants.length > 1) {
-      const group = {members:variants, current:pack};
-      details.insertAdjacentHTML('afterbegin', WardrobeVariants.portraits(group, style));
-      WardrobeVariants.bindPortraits(details.firstElementChild, group,
-        (index, keyboard) => selectPack(variants[index], keyboard), drawPackPortrait);
-    }
     const sizeLabel = document.createElement('label');
     sizeLabel.innerHTML = `Resolution<select data-resolution>${sizes}</select>`;
     const picker = sizeLabel.querySelector('select');
