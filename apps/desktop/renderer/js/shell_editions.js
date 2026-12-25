@@ -46,5 +46,6 @@ const ShellStarters = Object.freeze([
   {"id":"boa_hancock_amber_dream_shimeji","name":"Boa Hancock · Amber Dream","profile":"adult_stage_hd","required":114,"requireWebp":true,"displayNameOverride":true},
   {"id":"mother_shimeji","name":"Mother","profile":"general_hd","required":114,"requireWebp":true,"displayNameOverride":true,"bundled":true},
   {"id":"brio_lantern_ink_shimeji","name":"Brio · Lantern Ink","profile":"general_hd","required":114,"requireWebp":true,"displayNameOverride":true},
+  {"id":"mote_ginkgo_shimeji","name":"Mote · Ginkgo","profile":"general_hd","required":114,"requireWebp":true,"displayNameOverride":true},
 ].map(Object.freeze));
 if (typeof module !== 'undefined') module.exports = ShellStarters;

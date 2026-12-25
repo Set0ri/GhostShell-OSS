@@ -72,7 +72,7 @@ Right-click a deployed shell and scroll to **Group Play**. Try **Play Leapfrog**
 
 ## Build a collection
 
-**Starters** is the preinstalled collection. New desktop production builds include 43 public editions, led by Oden, Milk, GhostShell and Ghost. Multiple editions share one card. Switch styles using the portraits under the card number.
+**Starters** is the preinstalled collection. New desktop production builds include 44 public editions, led by Oden, Milk, GhostShell and Ghost. Multiple editions share one card. Switch styles using the portraits under the card number.
 
 Open **ShellDex → Browse community shells** to preview other characters, see their terms and choose a download resolution. You can follow the transfer on the card. Completed downloads join **All**. Your installed shells and saved selection stay on this device.
 
