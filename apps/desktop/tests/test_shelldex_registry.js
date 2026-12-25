@@ -45,6 +45,26 @@ test('the public snapshot has no private rows, executable metadata or default li
   assert.deepEqual(upgrades.map(s => s.slug).sort(), ['kaajal', 'mother']);
 });
 
+test('Mote editions share a picker while retaining their own selection and card number', () => {
+  const styles = require('../../../shared/shelldex/variants');
+  const prints = require('../../../shared/mobile/prints/community.json');
+  const editions = catalog.shells.filter(row => row.family === 'Mote');
+  assert.equal(editions.length, 2);
+  for (const active of editions) {
+    const groups = styles.group([...editions].reverse(), active.id);
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0].current.id, active.id);
+    assert.deepEqual(groups[0].members.map(({id, slug, variation}) => {
+      assert.equal(styles.key(id), 'Mote');
+      assert.equal(styles.lookup(id).style, variation);
+      return [id, variation, prints[slug].number];
+    }), [
+      ['mote_24fps_shimeji', 'Classic', 84],
+      ['mote_ginkgo_shimeji', 'Ginkgo', 102],
+    ]);
+  }
+});
+
 test('included and downloadable Orbi styles agree with their respective app characters', () => {
   const styles = require('../../../shared/shelldex/variants');
   const orbis = [...catalog.included, ...catalog.shells].filter(row => row.slug.startsWith('orbi_'));
