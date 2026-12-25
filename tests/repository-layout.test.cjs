@@ -177,9 +177,9 @@ test('portable releases preload only the public starter set', () => {
   const catalog = require('../shared/shelldex/registry.json');
   const {builtins, archives} = preset(catalog);
   assert.deepEqual(builtins, ['ghostshell','ghostshell_ghost','orbi_navy','orbi_pink','aria']);
-  assert.equal(archives.length, 38);
+  assert.equal(archives.length, 39);
   const slugs = new Set(archives.map(row => row.slug));
-  for (const slug of ['brio_lantern_ink','kaajal','mother','nightlight_pastoral_hd','milk_pastoral_hd']) assert.ok(slugs.has(slug));
+  for (const slug of ['brio_lantern_ink','mote_24fps','mote_ginkgo','kaajal','mother','nightlight_pastoral_hd','milk_pastoral_hd']) assert.ok(slugs.has(slug));
   for (const slug of ['boa_hancock_ink_pond','boa_hancock_amber_dream','yor_thorn_dress_hd']) assert.ok(!slugs.has(slug));
   assert.throws(() => preset({...catalog, shells:catalog.shells.filter(row=>row.slug!=='mother')}), /Missing public starter/);
 });
