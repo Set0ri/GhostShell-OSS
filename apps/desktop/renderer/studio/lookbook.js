@@ -26,7 +26,7 @@ const ShellLookBook = (() => {
   function write(key,value){
     try{localStorage.setItem(key,JSON.stringify(value));}catch{ /* Local file storage can be disabled. */ }
   }
-  const highlights=['R26','R08','R07','R11','R09','R03','R14','B40','R01','R21','R25','R05','R06','R19','R10','R17','R18','R22','R20','R04'];
+  const highlights=['R22','R26','R08','R07','R11','R09','R03','R14','B40','R01','R21','R25','R05','R06','R19','R10','R17','R18','R20','R04'];
   const collections=['One Piece films','All-time anime','Films 2020–25','Boa Hancock studies'];
   // Non-standard crops match the original Atelier contact sheets.
   const framing={Q15:[1.8,.22],T13:[1.8,.22],T19:[2.36,.33],T23:[1.2,.1],T24:[1.2,.1],
@@ -99,10 +99,12 @@ const ShellLookBook = (() => {
     query.value=state.query||'';
     character.value=state.character||'';
     kind.value=state.kind||'';
+    const previewFor=r=>r.id==='R22'?'studio/example/R22.webp':
+      ['D06','P01'].includes(r.id)?'../../../'+r.source:'studio/media/'+encodeURIComponent(r.id)+'.webp';
     function figure(r,full=false){
       const portrait=!full && r.center>0 && r.center<.45 && r.kind==='Turnaround';
       const original=full && r.source && r.kind!=='Installed frame';
-      const preview='studio/media/'+encodeURIComponent(r.id)+'.webp';
+      const preview=previewFor(r);
       const url=original?'../../../'+r.source:preview;
       return `<span class="lb-art${portrait?' lb-crop':''}" data-code="${escape(r.id)}">
         <img data-art="${escape(r.id)}" alt="${escape(r.name+' · '+r.label)}" src="${escape(url)}" ${original?'data-original="true"':''} ${full?'':'loading="lazy"'} decoding="async">
@@ -126,7 +128,7 @@ const ShellLookBook = (() => {
       const r=refs.get(img.dataset.art);
       if(!img.dataset.retry&&r.source){
         img.dataset.retry='true';
-        img.src=img.dataset.original?'studio/media/'+encodeURIComponent(r.id)+'.webp':'../../../'+r.source;
+        img.src=img.dataset.original?previewFor(r):'../../../'+r.source;
       }else{
         img.hidden=true;
         img.nextElementSibling.hidden=false;

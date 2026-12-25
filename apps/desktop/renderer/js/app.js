@@ -275,6 +275,7 @@ class GhostShellApp {
           try {
             const modRes = await window.ghostShellApi.listShellModules();
             if (modRes) {
+              this.productionLibrary = modRes.productionLibrary === true;
               AppDataModule.applyShellCatalog(modRes);
               if (AppDataModule.ALL_COMPANIONS && AppDataModule.ALL_COMPANIONS.length) {
                 this.companions = AppDataModule.ALL_COMPANIONS;

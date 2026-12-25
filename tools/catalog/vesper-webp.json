@@ -1,0 +1,194 @@
+{
+  "revision": "70e3465033811d0cdba0c047ec46b635445a73ad",
+  "assets": {
+    "characters/vesper/astral_nova.webp": {
+      "sha256": "0c069b4b6a1951b9c1bc58701fb4c0dbb58725f27004cda390f79fea1255db64",
+      "size_bytes": 404328,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/balloon.webp": {
+      "sha256": "42dea0abb058d32f50055e9c87c8843211f0bda853a5495b6ccd94affe705b52",
+      "size_bytes": 279868,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/blush.webp": {
+      "sha256": "bd84f553e96ce993f9752faddfc60758180ece74f3b9a486410144ed2b1b6f7a",
+      "size_bytes": 263210,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/ceiling.webp": {
+      "sha256": "e6987342250ca013717bce75d6e013904f70611e7e22ceb00e9a881dd694587c",
+      "size_bytes": 275920,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/cheer.webp": {
+      "sha256": "8a692ea663bde78fac96b40cb575504f92e2731a157341f45ac7f2d7207266f9",
+      "size_bytes": 331964,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/climb.webp": {
+      "sha256": "a9bc9dc25440d04a5aae0d43176b29fa30550ea91f1c5838eadbf95e064c0dc3",
+      "size_bytes": 275838,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/crawl.webp": {
+      "sha256": "32f79b54776fa1a770834ed3e9492c5319b1950f34d87a034421c5b9c309d7d6",
+      "size_bytes": 288782,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/dash.webp": {
+      "sha256": "37656819fa99d60cee3efae36f3f191186e4fce8552bdaaeb684687e3df3a490",
+      "size_bytes": 231172,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/dragged.webp": {
+      "sha256": "410e931bb469a81c478c48cd4a6f8d8d8f75c57418b8fcc24ce30b5a7c3f6f19",
+      "size_bytes": 286456,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/fall.webp": {
+      "sha256": "3c28a47503e4f04b582996fa841c8075fb2a62e41346e489a86324b9a9f8aee0",
+      "size_bytes": 281284,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/idle.webp": {
+      "sha256": "e412cea6a6c2d0a90d899e2a925760ec60cd3b92024a6d44186f3a322887d69b",
+      "size_bytes": 424898,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/jump.webp": {
+      "sha256": "be31b03b22fedce89a4205b1731e3e4fb40e330d837c3f4ad731ba85549e57b6",
+      "size_bytes": 284942,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/land.webp": {
+      "sha256": "745ca27e397decb17be1b707c0f667c873eaeb07d40350a20178afb66a6cfb5d",
+      "size_bytes": 281566,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/landing.webp": {
+      "sha256": "745ca27e397decb17be1b707c0f667c873eaeb07d40350a20178afb66a6cfb5d",
+      "size_bytes": 281566,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/peek.webp": {
+      "sha256": "38a39b27b97920f49d9fcd2e1aa93e24585ebbec7ada1af394231a249d453049",
+      "size_bytes": 288932,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/run.webp": {
+      "sha256": "a9a0b710112a5dcb73b2c73ab09b6ac64321fd061fc5de1349c5cd1341641e6e",
+      "size_bytes": 273394,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/sit.webp": {
+      "sha256": "4dec7d1d550f8fea5152a942dd94eff1b87395def6cb0b448bc604feb42a29c4",
+      "size_bytes": 440364,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/sleep.webp": {
+      "sha256": "cec68ba2178a233147d9dbe94c945e9506a3bea428c67b7cac45e60cb2d149f8",
+      "size_bytes": 433496,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/special.webp": {
+      "sha256": "0c069b4b6a1951b9c1bc58701fb4c0dbb58725f27004cda390f79fea1255db64",
+      "size_bytes": 404328,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/star_eyes.webp": {
+      "sha256": "75c6522dcbf7e8f3d91eb96d65220d9fc22f4e42890118276f1d3d7bb6d5fe66",
+      "size_bytes": 284524,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    },
+    "characters/vesper/walk.webp": {
+      "sha256": "05ed5f9989c59472e341479fdb9c36c3a9a9c7cf85f55e7bc7aabe5c937cd7ae",
+      "size_bytes": 287762,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/webp",
+      "author": "Set0ri",
+      "license": "CC-BY-4.0"
+    }
+  }
+}

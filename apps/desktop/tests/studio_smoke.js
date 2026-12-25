@@ -145,6 +145,14 @@ async function run(){
     await until(()=>studio("document.querySelector('#contents .full img')?.naturalWidth>0"));
   };
   await until(()=>studio("document.querySelectorAll('#cards article').length===6"));
+  assert.equal(await studio("document.querySelector('#project span').textContent"),'Brio');
+  await until(()=>studio("document.querySelector('#sheet .hero img')?.naturalWidth>0 && document.querySelector('#sprites img')?.naturalWidth>0"));
+  await click('#player');
+  await until(()=>studio("document.querySelector('#movie')?.naturalWidth>0"));
+  await click('#player');
+  await click('#sheet .handle');
+  assert.equal(await studio("document.querySelectorAll('#creationSteps .stepNode').length"),6);
+  await click('#creationSteps [data-do=close]');
   await studio("window.confirm=()=>false");
   await until(()=>studio("document.documentElement.dataset.theme==='CATPPUCCIN_DUSK'"));
   const palette = () => studio(`['#stage','.brand','.solid'].map(s=>getComputedStyle(document.querySelector(s)).backgroundColor)`);

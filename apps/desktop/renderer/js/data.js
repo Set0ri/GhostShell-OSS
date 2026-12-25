@@ -1252,8 +1252,15 @@ const releaseDisplayNames = Object.freeze({
 
 // Initial IPC snapshots, install notifications and overlay refreshes all use
 // the same source precedence. Partial updates leave omitted directories alone.
+let productionLibrary = false;
 function applyShellCatalog(snapshot) {
   if (!snapshot) return 0;
+  if (snapshot.productionLibrary && Array.isArray(snapshot.availableDirs)) {
+    // The host knows the actual starter set and completed installs. Discard
+    // the renderer's development fallbacks before applying its inventory.
+    productionLibrary = true;
+    AVAILABLE_ASSET_DIRS.clear();
+  }
   if (snapshot.slug) markPackInstalled(snapshot.slug);
   if (Array.isArray(snapshot.availableDirs)) setAvailableAssetDirs(snapshot.availableDirs);
   if (Array.isArray(snapshot.localImportedPackDirs)) setLocalImportedPackDirs(snapshot.localImportedPackDirs);
@@ -1288,7 +1295,7 @@ function registerModularShellCatalog(shells) {
     // A bundled shell can have a historical ID (Toko retains its original save ID).
     // Keep deployments and favorites attached to the same catalog object.
     const bundled = isStrictSource && mod.capabilities?.clips &&
-      (COMPANIONS.find(c => c.assetDir === slug) || EXTENDED_COMPANIONS.find(c => c.assetDir === slug));
+      (COMPANIONS.find(c => c.assetDir === slug) || EXTENDED_COMPANIONS.find(c => resolvePhysicalCharDir(c.assetDir) === slug));
     // A shared character ID in an import must not collapse the two Yor forms.
     const yorEdition = slug === 'yor_plugsuit_hd' || slug === 'yor_thorn_dress_hd';
     const edition = catalogRoster.editionForPack(slug);
@@ -1297,7 +1304,7 @@ function registerModularShellCatalog(shells) {
     // Refuse conflicting identities before changing any artwork, capabilities
     // or theme. Re-reading the same installation updates its object in place.
     const reserved = !edition && catalogRoster.releaseIds.includes(id);
-    if (reserved || (existing && (existing.id !== id || (existing.storeSlug || existing.assetDir) !== slug))) {
+    if (reserved || (existing && (existing.id !== id || (existing.storeSlug || resolvePhysicalCharDir(existing.assetDir)) !== slug))) {
       console.warn('[GhostShell] Conflicting shell registration', slug, id);
       continue;
     }
@@ -1436,6 +1443,7 @@ function isCompanionAssetAvailable(shellOrId) {
   if (shell.id === 'toko_shimeji') return true;
   const rawDir = String(shell.assetDir || '').trim().toLowerCase();
   if (!rawDir || catalogRoster.resolve(rawDir) !== rawDir) return false;
+  if (productionLibrary) return AVAILABLE_ASSET_DIRS.has(resolvePhysicalCharDir(rawDir));
   const dir = resolvePhysicalCharDir(rawDir);
   if (AVAILABLE_ASSET_DIRS.has(rawDir) || AVAILABLE_ASSET_DIRS.has(dir)) return true;
   if (typeof require === 'function' && typeof __dirname === 'string') {

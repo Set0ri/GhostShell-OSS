@@ -97,3 +97,6 @@ motion-study-*/
 # Pinned Shelldex starter deliveries (tools/release/prepare_starters.py)
 /assets/characters/mother/*.gif
 /assets/characters/kaajal/*.gif
+
+# Optional archived alternate encodings, see packs/README.md
+/assets/characters/vesper/*.webp

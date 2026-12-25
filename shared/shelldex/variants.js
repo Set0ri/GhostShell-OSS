@@ -168,7 +168,9 @@
       onPreview(next, keyboard, (i+1)%n === members.indexOf(next) ? 1 : -1);
     }
     const picker = card.querySelector('.portrait-picker');
-    if (picker) bindPortraits(picker, group, choose, artwork);
+    if (picker) bindPortraits(picker, group, choose, artwork, {
+      vertical: card.classList.contains('style-stack')
+    });
     let origin;
     card.addEventListener('dragstart', e => e.preventDefault());
     card.addEventListener('pointerdown', e => {
