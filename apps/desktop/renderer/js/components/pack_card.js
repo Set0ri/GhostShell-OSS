@@ -631,11 +631,15 @@ async function openLocalCard(app, shell, roster = [shell], initial = 0) {
     configure(root, pack, selectPack) {
       const group = groups.find(g => g.members.some(item => item.id === pack.id));
       if (group) group.current = group.members.find(item => item.id === pack.id);
-      setCardPortraits(dialog, group, item => {
-        const next = localCardPack(item, entries);
+      setCardPortraits(dialog, group && collectionStyles(group), item => {
+        if (selectCollectionOutfit(app, item)) {
+          ShellVariants.remember(item.id);
+          app.wardrobe._revealStyle?.(item.id, true);
+        }
+        const next = localCardPack(item.shell, entries);
         packs[packs.indexOf(pack)] = next;
         selectPack(next);
-      }, drawStylePortrait);
+      }, drawCollectionStyle, describeCollectionStyle);
     },
     action(pack) {
       current = pack;
@@ -654,7 +658,11 @@ async function openLocalCard(app, shell, roster = [shell], initial = 0) {
   };
   dialog.addEventListener('close', () => {
     dialog.remove();
-    if (origin === app.currentTab && opener?.isConnected) opener.focus({preventScroll:true});
+    if (origin !== app.currentTab) return;
+    // An outfit change can replace the collection tile while the dialog is open.
+    const target = opener?.isConnected ? opener : document.querySelector(
+      '#wardrobeGrid [data-shell-id="' + CSS.escape(current.id) + '"] .card-shell-name');
+    target?.focus({preventScroll:true});
   }, {once:true});
   inspector.open(selected, packs, editions, initial);
 }

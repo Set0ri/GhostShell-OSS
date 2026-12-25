@@ -1599,9 +1599,9 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     else if (e.key.startsWith('ghostshell.form.')) activeForms.delete(e.key);
   });
 }
-function packArtwork(shell, gif) {
+function packArtwork(shell, gif, form = packForm(shell)) {
   const motion = shell?.capabilities?.motion;
-  return motion?.forms?.[packForm(shell)]?.[gif] || motion?.alternates?.[gif] || gif;
+  return motion?.forms?.[form]?.[gif] || motion?.alternates?.[gif] || gif;
 }
 
 // Reversible forms share the existing per-pack slots and saved shell ID.

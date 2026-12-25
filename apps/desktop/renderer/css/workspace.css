@@ -910,28 +910,6 @@ img.is-performing { visibility: hidden; }
   input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
 
-/* A reversible form stays with its parent in the collection and the Dex. */
-#wardrobeGrid .card-form-toggle {
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 6px;
-  border: 0;
-  border-radius: 8px;
-  color: var(--menu-highlight);
-  background: var(--menu-selected);
-  font: 600 11px/1.35 system-ui, sans-serif;
-  white-space: nowrap;
-  cursor: pointer;
-}
-#wardrobeGrid .card-form-toggle:hover { color: var(--text-primary); }
-#wardrobeGrid .form-label { overflow: hidden; text-overflow: ellipsis; }
-/* Narrow cards keep the count and form switch in one row. */
-@container shell-footer (max-width: 197px) {
-  #wardrobeGrid .form-label { display: none; }
-  #wardrobeGrid .card-form-toggle { justify-content: center; width: 26px; height: 26px; padding: 0; font-size: 16px; }
-}
 @container shell-footer (max-width: 151px) {
   #wardrobeGrid .card-shell-stat { margin-right: 0; }
 }

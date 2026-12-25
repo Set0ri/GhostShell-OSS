@@ -32,6 +32,7 @@ const WardrobeDataModule = (typeof ALL_COMPANIONS !== 'undefined' && typeof PAST
       ALL_COMPANIONS,
       namedPackForm: typeof namedPackForm === 'function' ? namedPackForm : null,
       packForm: typeof packForm === 'function' ? packForm : null,
+      packArtwork: typeof packArtwork === 'function' ? packArtwork : null,
       PASTEL_CARD_THEMES,
       isCompanionAssetAvailable: typeof isCompanionAssetAvailable === 'function' ? isCompanionAssetAvailable : null,
       getAvailableCompanions: typeof getAvailableCompanions === 'function' ? getAvailableCompanions : null,
@@ -112,6 +113,41 @@ function previewGridIcon(columns) {
 const CollectionPrint = typeof ShellPrintView !== 'undefined' ? ShellPrintView : require('./shell_print.js');
 const COLLECTION_INFO_ICON = CollectionPrint.infoIcon;
 const drawCollectionFrame = CollectionPrint.drawCollectionFrame;
+
+// A named outfit gets its own portrait, but the roster, deployment and card
+// navigation still have just one entry for the underlying shell.
+function collectionStyles(group) {
+  const members = group.members.flatMap(shell => {
+    const id = shell.id;
+    const outfit = WardrobeDataModule.namedPackForm?.(shell);
+    if (!outfit) return [{ id, shell }];
+    return Object.entries(outfit.labels).map(([form, label]) =>
+      ({ id, shell, form, label, selected: form === outfit.selected }));
+  });
+  const current = members.find(item => item.shell === group.current && (!item.form || item.selected));
+  return { members, current };
+}
+
+function describeCollectionStyle(item) {
+  const edition = WardrobeVariants.lookup(item.id);
+  return item.form ? { ...edition, style: item.label } : edition;
+}
+
+function drawCollectionStyle({ shell, form }, canvas) {
+  if (!form) return drawStylePortrait(shell, canvas);
+  const idle = WardrobeDataModule.packArtwork(shell, 'idle.gif', form);
+  drawStylePortrait(shell, canvas, WardrobeDataModule.getShellAssetBasePath(shell) + '/' + idle);
+}
+
+function selectCollectionOutfit(app, { shell, form }) {
+  if (!form || WardrobeDataModule.packForm(shell) === form) return false;
+  WardrobeDataModule.packForm(shell, form);
+  if (app?.currentShellId === shell.id) {
+    app.stage?.update();
+    app.header?.update();
+  }
+  return true;
+}
 
 // Freeze a single drawing, including GIFs, so the picker never plays a second
 // idle loop. Measure the ink rather than assuming every pack has equal margins.
@@ -907,7 +943,9 @@ class WardrobeComponent {
       } else if (!this._matchesCategoryFilter(shell.category, this.activeCategory)) return false;
       if (!terms.length) return true;
       const text = [shell.name, shell.shortName, WardrobeVariants.keywords(shell.id), formatCleanShellTitle(shell, baseAll), shell.category, WardrobeDataModule.namedPackForm?.(shell)?.keywords, globalThis.Growth?.get(shell) ? 'Evolving' : ''].join(' ').toLowerCase();
-      return terms.every(term => text.includes(term));
+      // Initials such as C.C. should match with or without punctuation.
+      const compact = text.replaceAll('.', '');
+      return terms.every(term => text.includes(term) || compact.includes(term));
     });
 
     if (this.activeCategory === 'Starters' && this.currentSort.id === 'quality_desc') {
@@ -1142,6 +1180,7 @@ class WardrobeComponent {
         ? window.isCompanionAssetAvailable
         : null);
 
+    const trays = new Map();
     const renderCard = group => {
       const shell = group.current;
       const isActive = Boolean(this.app && shell.id === this.app.currentShellId);
@@ -1172,9 +1211,10 @@ class WardrobeComponent {
                 ? 'sprite-strip-10fps'
                 : (idleSprite.is8FpsStrip ? 'sprite-strip-8fps' : '')));
 
-      const form = WardrobeDataModule.namedPackForm?.(shell);
       const variant = WardrobeVariants.lookup(shell.id);
-      const portraits = WardrobeVariants.portraits(group);
+      const styles = collectionStyles(group);
+      trays.set(group, styles);
+      const portraits = WardrobeVariants.portraits(styles, describeCollectionStyle);
       const cardTitleName = WardrobeLibrary.shortTitle(shell, this.app?.cardStore?.getCard?.(shell));
       const signatureAura = resolveShellSignatureAura(shell, isShellLit);
       const getBaseFn = WardrobeDataModule.getShellAssetBasePath || (typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : null);
@@ -1225,8 +1265,6 @@ class WardrobeComponent {
               ${DOWNLOAD_ICON_SVG}<span>${meta.downloadsCompact}</span>
             </span>
             ${!isInstalled ? `<span class="card-pack-pill" title="Downloadable modular pack">${isDownloading ? 'Installing' : 'Pack'}</span>` : ''}
-            ${form ? `<button type="button" class="card-form-toggle" title="Switch to ${form.labels[form.next]}"
-              aria-label="Switch to ${form.labels[form.next]}"><span aria-hidden="true">⇄</span><span class="form-label">${form.labels[form.next]}</span></button>` : ''}
             <button class="card-info-btn" type="button" aria-label="Shell information" aria-expanded="false">
               ${COLLECTION_INFO_ICON}
             </button>
@@ -1269,9 +1307,10 @@ class WardrobeComponent {
         const group = entries[index];
         const shell = group.current;
         this._pulseDeployment(card, shell.id);
-        if (group.members.length > 1) {
-          const change = (next, keyboard, direction) => {
-            if (group.current === next) return;
+        const styles = trays.get(group);
+        if (styles.members.length > 1) {
+          const change = (next, keyboard, direction, outfitChanged = false) => {
+            if (group.current === next && !outfitChanged) return;
             this._closeInfo?.();
             group.current = next;
             const template = document.createElement('template');
@@ -1282,7 +1321,9 @@ class WardrobeComponent {
             WardrobeVariants.reveal(fresh, keyboard, direction);
           };
           visible.set(WardrobeVariants.key(shell.id), { group, change });
-          WardrobeVariants.bind(card, group, change, drawStylePortrait);
+          WardrobeVariants.bind(card, styles, (item, keyboard, direction) => {
+            change(item.shell, keyboard, direction, selectCollectionOutfit(this.app, item));
+          }, drawCollectionStyle);
         }
         if (info && shell) {
           info.setAttribute('aria-label', 'About ' + shell.name);
@@ -1300,14 +1341,6 @@ class WardrobeComponent {
           card.querySelector(focusClass)?.focus({ preventScroll: true });
         }
         card.addEventListener('click', (e) => {
-          if (e.target.closest('.card-form-toggle')) {
-            const form = WardrobeDataModule.namedPackForm(shell);
-            WardrobeDataModule.packForm(shell, form.next);
-            this.app.selectShell(shell.id);
-            this.updateGrid();
-            document.getElementById('wardrobeGrid')?.querySelector('[data-shell-id="' + shell.id + '"] .card-form-toggle')?.focus({ preventScroll: true });
-            return;
-          }
           if (e.target.closest('.growth-badge [data-evolve]')) return globalThis.Growth.request(shell.id);
           if (e.target.closest('.growth-badge')) return this.app.shelldex.openLineage(shell.id);
           if (e.target.closest('.card-deploy-btn') || e.target.closest('.card-edit-btn')) return;
@@ -1357,15 +1390,18 @@ class WardrobeComponent {
     };
     grid.innerHTML = groups.map(renderCard).join('');
     bindCards(grid, groups);
-    this._revealStyle = id => {
+    this._revealStyle = (id, outfitChanged = false) => {
       const slot = visible.get(WardrobeVariants.key(id));
       const match = slot?.group.members.find(item => item.id === id);
-      if (match) slot.change(match, false, 1);
+      if (match) slot.change(match, false, 1, outfitChanged);
     };
   }
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { WardrobeComponent, shellInfoRows, CASING_VARIANTS, SORT_STATES, CATEGORY_FILTERS, DOWNLOAD_ICON_SVG, formatCleanShellTitle, resolveShellSignatureAura };
+  module.exports = {
+    WardrobeComponent, shellInfoRows, CASING_VARIANTS, SORT_STATES, CATEGORY_FILTERS, DOWNLOAD_ICON_SVG,
+    formatCleanShellTitle, resolveShellSignatureAura, collectionStyles, describeCollectionStyle, selectCollectionOutfit
+  };
 }
 window.WardrobeComponent = WardrobeComponent;

@@ -17,8 +17,10 @@ const installed = fs.existsSync(installedRoot)
   ? fs.readdirSync(installedRoot).filter(slug => fs.existsSync(path.join(installedRoot, slug, 'idle.gif'))) : [];
 const extra = installed.map(slug => {
   const dir = path.join(installedRoot, slug);
+  const manifest = readPackManifest(dir);
+  const clips = readPackClips(dir, manifest);
   return { slug, id: slug + '_shimeji', name: slug, shortName: slug, packSource: 'installed', installed: true,
-    assetBasePath: '../../../packs/installed/' + slug, capabilities: { clips: readPackClips(dir) } };
+    assetBasePath: '../../../packs/installed/' + slug, capabilities: { clips, motion: readPackMotion(dir, manifest, clips) } };
 });
 // Exercise real form selection when the optional Oden and Milk packs are present.
 for (const slug of ['nightlight_pastoral_hd', 'milk_pastoral_hd']) {
@@ -328,6 +330,34 @@ async function checkHub({ check, byId, settle, checkStage }) {
   check(byId('stageMascotImg').src.endsWith('/ghostshell_ghost/wave.gif'), 'selection uses the native wave');
   check(byId('workspaceShell').textContent === hub.getCurrentShell().shortName, 'title follows selection');
   const search = byId('wardrobeSearch');
+  // With only one matching pack the two C.C. outfits must still be selectable.
+  if (hub.companions.some(s => s.assetDir === 'cc_paper_lily_3x' && s.packSource === 'installed')) {
+    const active = hub.currentShellId;
+    search.value = 'cc Lily gown';
+    search.dispatchEvent(new Event('input'));
+    const tile = () => byId('wardrobeGrid').querySelector('[data-shell-id="cc_paper_lily_3x_shimeji"]');
+    await settle(tile);
+    const options = () => [...tile().querySelectorAll('.card-top-bar .portrait-choice')];
+    check(options().map(b => b.title).join() === 'Lily gown,White pilot suit' &&
+      !tile().querySelector('.card-form-toggle'), 'one header tray for both C.C. outfits');
+    options()[0].click();
+    options()[1].click();
+    check(tile().querySelector('.card-hover-idle-img').src.endsWith('/legendary--idle.webp') &&
+      options()[1] === document.activeElement && hub.currentShellId === active,
+      'the suit updates the same card without selecting a new companion');
+    tile().querySelector('.card-shell-name').focus();
+    tile().querySelector('.card-shell-name').click();
+    await settle(viewer);
+    const current = () => viewer().querySelector('.dex-zoom > .portrait-picker [aria-pressed=true]');
+    check(current().title === 'White pilot suit', 'the local card opens with the collection outfit');
+    current().dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowUp', bubbles:true}));
+    await settle(() => viewer().querySelector('.pack-face .is-playing .dex-actor img')?.src.endsWith('/idle.webp'));
+    check(current().title === 'Lily gown' && options()[0].getAttribute('aria-pressed') === 'true' &&
+      hub.currentShellId === active, 'switching back updates the collection and card front together');
+    viewer().close();
+    await settle(() => !document.querySelector('.dex-local-card'));
+    check(document.activeElement === tile().querySelector('.card-shell-name'), 'focus returns to the refreshed tile');
+  }
   search.value = 'no-match-000000';
   search.dispatchEvent(new Event('input'));
   document.querySelector('.collection-empty button').click();
