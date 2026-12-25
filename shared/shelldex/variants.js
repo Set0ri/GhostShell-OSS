@@ -16,6 +16,7 @@
       sun_liberator: ['Sun Liberator', 'sun'], luffy: ['Straw Hat', 'pixel'],
       luffy_24fps: ['Straw Hat · 24 fps', 'bolt'], luffy_gear5_24fps: ['Gear 5', 'sun']
     },
+    Mote: { mote_24fps: ['Classic', 'pixel'], mote_ginkgo: ['Ginkgo', 'flower'] },
     'Orbi Navy': { orbi_navy_3x: ['Blue Hour', 'moon'], orbi_navy: ['Classic', 'moon'] },
     'Orbi Pink': { orbi_pink_3x: ['Sugar Orbit', 'flower'], orbi_pink: ['Classic', 'flower'] },
     Raven: {
