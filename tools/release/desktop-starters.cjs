@@ -40,6 +40,14 @@ function verifyStarter(directory, slug) {
 
 async function bundle(app, mirror) {
   const {archives} = preset();
+  // The six classic thumbnails remain visible before the first connection.
+  // Store previews separately so the library cannot mistake them for installs.
+  for (const slug of require('../../apps/desktop/shelldex_classics').classics.keys()) {
+    const dir = path.join(app, 'assets/store_previews', slug);
+    fs.mkdirSync(dir, {recursive:true});
+    fs.copyFileSync(path.resolve(__dirname, '../../assets/characters', slug, 'idle.png'),
+      path.join(dir, 'preview.png'), fs.constants.COPYFILE_EXCL);
+  }
   const root = path.join(app, 'packs', 'local_imported');
   // Bound disk usage to one additional archive. A mirror is a cache, never a
   // substitute for the size, checksum and manifest checks.

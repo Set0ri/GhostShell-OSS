@@ -160,6 +160,9 @@ async function openPackCollection(app, opener = document.activeElement) {
       : legacy + pack.slug + '/preview.png';
     const local = localArt(pack);
     if (pack.included) return local + '/idle.png';
+    if (!local && pack.classicPreview) return pack.classicPreview === 'source'
+      ? '../../../assets/characters/' + pack.slug + '/idle.png'
+      : '../../../assets/store_previews/' + pack.slug + '/preview.png';
     return local ? local + (pack.installedPreview ? '/preview.png' : '/idle.gif') : remote;
   }
   function portrait(pack, loading = 'eager') {
@@ -186,7 +189,9 @@ async function openPackCollection(app, opener = document.activeElement) {
     // Load idle playback only on intent. A failed GIF must leave the still visible.
     // No full pack is fetched to play a preview.
     const local = localArt(pack);
-    const idle = local ? local + '/idle.gif' : still.replace(/\/preview\.png$/, '/idle.gif');
+    const idle = local ? local + '/idle.gif' : /^[a-f0-9]{40}$/.test(pack.classicRef)
+      ? 'https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/' + pack.classicRef + '/assets/characters/' + pack.slug + '/idle.gif'
+      : still.replace(/\/preview\.png$/, '/idle.gif');
     if (!local && idle === still) return;
     let hover;
     const play = () => {

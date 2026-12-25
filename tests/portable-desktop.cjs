@@ -34,6 +34,11 @@ assert.ok(fs.readdirSync(plates).includes('logo.png'));
 const registry = load('shelldex_registry');
 const catalog = registry.read(registry.snapshot);
 const library = load('agent.cjs').library();
+for (const slug of load('shelldex_classics').classics.keys()) {
+  const preview = fs.readFileSync(path.join(root, 'assets/store_previews', slug, 'preview.png'));
+  assert.equal(require('node:crypto').createHash('sha256').update(preview).digest('hex'),
+    inventory['characters/' + slug + '/idle.png'].sha256);
+}
 assert.equal(registry.snapshot, path.join(root, 'shared/shelldex/registry.json'));
 assert.equal(typeof load('pack_clips').readPackClips, 'function');
 assert.equal(typeof load('agent.cjs').rpc, 'function');

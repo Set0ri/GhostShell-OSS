@@ -318,3 +318,27 @@ test('resizing an installed shell releases the source and output handles and pre
     assert.deepEqual(m.delay, before.delay);
   }
 });
+
+test('optional classics install verified actions without admitting retired or unknown packs', async t => {
+  const {classics, installClassic} = require('../shelldex_classics');
+  const dest = temp(t);
+  assert.deepEqual([...classics.keys()].sort(), ['antigravity','cyber_ta','cyra','ignis','starlight_witch','viper']);
+  for (const {row, files} of classics.values()) {
+    assert.ok(['walk','run','idle'].every(s => row.actions.includes(s)));
+    for (const file of files) {
+      const data = fs.readFileSync(path.join(__dirname,'../../../assets',file));
+      assert.equal(createHash('sha256').update(data).digest('hex'), require('../../../assets/PROVENANCE.json').assets[file].sha256);
+    }
+  }
+  await assert.rejects(installClassic('vesper', dest, 256), /Missing classic/);
+  await assert.rejects(installClassic('cyra', dest, 256, null, async () => new Response('bad')), /mismatch/);
+  assert.deepEqual(fs.readdirSync(dest), []);
+  const row = classics.get('cyra').row;
+  const result = await installClassic('cyra', dest, 512, null, async url => {
+    assert.ok(url.startsWith('https://raw.githubusercontent.com/Set0ri/GhostShell-OSS/' + row.classicRef + '/assets/characters/cyra/'));
+    return new Response(fs.readFileSync(path.join(__dirname, '../../../assets/characters/cyra',path.basename(url))));
+  });
+  assert.equal(result.actions, row.actions.length);
+  const clips = require('../pack_clips').readPackClips(path.join(dest,'cyra'));
+  assert.deepEqual(Object.keys(clips).sort(), [...row.actions].sort());
+});

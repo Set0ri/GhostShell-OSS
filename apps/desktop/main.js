@@ -54,6 +54,7 @@ if (app && !isSingleShotUtility && typeof app.requestSingleInstanceLock === 'fun
 }
 const settingsPath = process.env.GHOSTSHELL_SETTINGS_PATH || (app ? path.join(app.getPath('userData'), 'desktop_settings.json') : path.join(desktopDir, 'desktop_settings.json'));
 
+const { classics, installClassic } = require('./shelldex_classics');
 const { ShellDex, mergeCatalog, cardMetadata, downloadStats, previewAction, install: installPack } = require('./shelldex_registry');
 const shellDex = new ShellDex(path.dirname(settingsPath));
 const delivery = require('../../shared/shelldex/downloads');
@@ -2096,6 +2097,7 @@ function shellModuleSnapshot() {
             : '../../../assets/store_previews/' + slug);
         return {
           ...s,
+          id: productionLibrary && isStrict && classics.has(slug) ? classics.get(slug).row.id : s.id,
           catalogDownloads: listing && downloadStats(listing, shellDex.downloads).downloads,
           installed: Boolean(packSource || installedSet.has(slug)),
           packSource,
@@ -2233,6 +2235,11 @@ ipcMain.handle('browse-shelldex', async (event, refresh) => {
     .filter(file => file.isDirectory()).map(file => file.name));
   const catalog = shellDex.community(readModularStoreRegistry(), available,
     productionLibrary ? new Set([...bundled].filter(slug => starterAssets.has(slug))) : bundled);
+  if (productionLibrary) {
+    for (const {row} of classics.values()) {
+      if (!catalog.some(s => s.slug === row.slug)) catalog.push(row);
+    }
+  }
   const packs = catalog
     .map(entry => {
       const {slug, id, name, category, author, sizeBytes, license, status, previewRef, palette, bio, clipFiles, included, localOnly} = entry;
@@ -2251,11 +2258,12 @@ ipcMain.handle('browse-shelldex', async (event, refresh) => {
         } catch { /* The edition may have been removed while browsing. */ }
       }
       return {slug, id, name, category, author, sizeBytes, license, status, previewRef, included, localOnly,
-        ...cardMetadata(entry, shellDex.downloads), localActions,
+        ...cardMetadata(entry, shellDex.downloads), localActions, classicRef:entry.classicRef,
         installedHeight:delivery.heights.includes(prepared?.height) ? prepared.height : undefined,
         upscaled:prepared?.upscaled === true,
         installed: Boolean(included || alreadyInstalled(slug, available)), archived: !included && roster.resolve(slug) !== slug,
         aura: palette?.accent, bio, clipFiles,
+        classicPreview: entry.classicRef ? (portableDesktop ? 'preview' : 'source') : undefined,
         installedPreview: available.has(slug) && fs.existsSync(path.join(packDir, 'preview.png')),
         localPreview};
     });
@@ -2271,9 +2279,10 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
   }
 
   const repoRoot = path.join(desktopDir, '..', '..');
-  // Only install an entry in the same validated public catalog used for browsing.
+  // Only install validated ZIPs or the pinned classic sources shown in Browse.
   const entry = shellDex.current()?.shells.find(s => s.slug === slug && roster.resolve(slug) === slug);
-  if (!entry) {
+  const classic = !entry && productionLibrary && classics.has(slug);
+  if (!entry && !classic) {
     return { success: false, error: 'This shell is unavailable. Refresh the community catalog.' };
   }
 
@@ -2282,10 +2291,16 @@ ipcMain.handle('install-shell-module', async (event, slugArg) => {
   }
   try {
     const height = delivery.check(slugArg?.height ?? delivery.defaultHeight);
-    const archive = delivery.archiveFor(entry,height);
-    const siblingZip = ['Shelldex','GhostShell-shell-packs'].map(dir =>
-      path.join(repoRoot, '..', dir, archive.zipFile)).find(file => fs.existsSync(file));
-    const resolution = await installPack(entry, installedRoot, siblingZip, fetch, height, shellProgress(event,slug,height));
+    const progress = shellProgress(event, slug, height);
+    let resolution;
+    if (classic) {
+      resolution = await installClassic(slug, installedRoot, height, progress);
+    } else {
+      const archive = delivery.archiveFor(entry,height);
+      const siblingZip = ['Shelldex','GhostShell-shell-packs'].map(dir =>
+        path.join(repoRoot, '..', dir, archive.zipFile)).find(file => fs.existsSync(file));
+      resolution = await installPack(entry, installedRoot, siblingZip, fetch, height, progress);
+    }
 
     const {shells} = shellModuleSnapshot();
     const installedPackDirs = listInstalledPackDirs();

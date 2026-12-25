@@ -23,3 +23,13 @@ For extra shells, open **ShellDex → Browse community shells**. Select **Instal
 ## Offline starter artwork
 
 The first source build checks the manifests and retrieves the [94 MB starter ZIP](https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.19/mother-kaajal-starters.zip) for Mother and Kaajal. Run `python3 tools/release/prepare_starters.py` from the root to do this ahead of time. For offline builds, set `GHOSTSHELL_STARTER_ZIP` to a local copy or place the archive at `../Shelldex/zips/mother-kaajal-starters.zip`. The build verifies the archive and all 232 GIFs. Finished apps contain the animations. Optional HD installs keep the same IDs.
+
+### Classic downloads and archives
+
+The six optional classics in Browse use their original public action files. GhostShell verifies each download against the sizes and SHA-256 digests in [asset provenance](../assets/PROVENANCE.json) before installation. The older Kaori and Vesper editions remain retired.
+
+Vesper’s 21 alternate WebPs are preserved at [the archived revision](https://github.com/Set0ri/GhostShell-OSS/tree/70e3465033811d0cdba0c047ec46b635445a73ad/assets/characters/vesper). The GIFs and pose frames remain here. [Archive provenance](../tools/catalog/vesper-webp.json) records every WebP digest. To recover a separate ZIP from a full clone, run this from the repository root.
+
+```sh
+git archive --format=zip -o vesper-originals.zip 70e3465033811d0cdba0c047ec46b635445a73ad -- 'assets/characters/vesper/*.webp'
+```
