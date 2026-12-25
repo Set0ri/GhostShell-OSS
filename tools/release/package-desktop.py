@@ -1,6 +1,5 @@
 """Build a portable desktop app from tracked files and a pinned Electron install."""
 import json
-import prepare_starters
 import os
 import platform
 import plistlib
@@ -39,6 +38,8 @@ runtime = ['apps/desktop/main.js', 'apps/desktop/package.json', 'apps/desktop/co
            'apps/desktop/host/window_play.swift']
 paths = ['assets', 'apps/desktop', 'shared', 'tools/taskbar_tracker.py', *runtime,
          'LICENSE', 'LICENSE-ASSETS.md', 'TRADEMARKS.md']
+starter_tool = root / 'tools/release/desktop-starters.cjs'
+builtins = set(json.loads(subprocess.check_output(['node', starter_tool, '--builtins'], cwd=root)))
 tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', *paths], cwd=root).decode().split('\0')
 missing = [name for name in runtime if name not in tracked or not (root/name).is_file()]
 if missing:
@@ -67,6 +68,10 @@ subprocess.run(['node', 'scripts/restore-hatch.cjs'], cwd=desktop, check=True)
 for painting in json.loads((desktop/'scripts/hatch.json').read_text(encoding='utf-8')):
     tracked.append('apps/desktop/renderer/assets/shelldex/hatch/' + painting)
 for name in tracked:
+    # Only the preset's classic characters ship from the source tree. Every
+    # other starter is expanded from a verified, pinned ShellDex archive.
+    if name.startswith('assets/characters/') and name.split('/')[2] not in builtins:
+        continue
     # Optional portraits load only when the user opens the pack browser.
     if name.startswith('assets/store_previews/'):
         continue
@@ -83,7 +88,7 @@ for artifact in ('ghostshell.node', 'kinematics.js'):
     shutil.copyfile(desktop/'target'/artifact, native/artifact)
 if mac:
     subprocess.run(['codesign', '--force', '--sign', '-', native/'ghostshell.node'], check=True)
-prepare_starters.bundle(app)
+subprocess.run(['node', starter_tool, app], cwd=root, check=True)
 # Ship the public snapshot only. The studio's two local registries can
 # include unpublished packs and are never copied into portable builds.
 snapshot = app/'shared/shelldex/registry.json'

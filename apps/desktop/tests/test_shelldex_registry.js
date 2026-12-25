@@ -257,10 +257,15 @@ test('install streams verified data, validates the extracted pack and preserves 
   await assert.rejects(install({...pack,sha256:'0'.repeat(64)}, dest, archive), /mismatch/);
   await assert.rejects(install({...pack,sizeBytes:1}, dest, archive), /size/);
   assert.deepEqual(fs.readdirSync(dest), []);
+  const progress = [];
   await install(pack, dest, null, async url => {
     assert.equal(url, pack.downloadUrl);
     return new Response(fs.readFileSync(archive));
-  });
+  }, undefined, (done, total, phase = 'prepare') => progress.push({done, total, phase}));
+  assert.deepEqual([...new Set(progress.map(e => e.phase))], ['download','unpack','prepare','ready']);
+  assert.deepEqual(progress[0], {done:0, total:pack.sizeBytes, phase:'download'});
+  assert.equal(progress.filter(e => e.phase === 'download').at(-1).done, pack.sizeBytes);
+  assert.deepEqual(progress.at(-1), {done:1,total:1,phase:'ready'});
   assert.deepEqual(fs.readdirSync(dest), [pack.slug]);
   await assert.rejects(install(pack, dest, archive), /already installed/);
   const file = path.join(dest,pack.slug,'manifest.json');

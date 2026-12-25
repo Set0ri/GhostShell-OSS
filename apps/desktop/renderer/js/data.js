@@ -1252,8 +1252,15 @@ const releaseDisplayNames = Object.freeze({
 
 // Initial IPC snapshots, install notifications and overlay refreshes all use
 // the same source precedence. Partial updates leave omitted directories alone.
+let productionLibrary = false;
 function applyShellCatalog(snapshot) {
   if (!snapshot) return 0;
+  if (snapshot.productionLibrary && Array.isArray(snapshot.availableDirs)) {
+    // The host knows the actual starter set and completed installs. Discard
+    // the renderer's development fallbacks before applying its inventory.
+    productionLibrary = true;
+    AVAILABLE_ASSET_DIRS.clear();
+  }
   if (snapshot.slug) markPackInstalled(snapshot.slug);
   if (Array.isArray(snapshot.availableDirs)) setAvailableAssetDirs(snapshot.availableDirs);
   if (Array.isArray(snapshot.localImportedPackDirs)) setLocalImportedPackDirs(snapshot.localImportedPackDirs);
@@ -1436,6 +1443,7 @@ function isCompanionAssetAvailable(shellOrId) {
   if (shell.id === 'toko_shimeji') return true;
   const rawDir = String(shell.assetDir || '').trim().toLowerCase();
   if (!rawDir || catalogRoster.resolve(rawDir) !== rawDir) return false;
+  if (productionLibrary) return AVAILABLE_ASSET_DIRS.has(rawDir);
   const dir = resolvePhysicalCharDir(rawDir);
   if (AVAILABLE_ASSET_DIRS.has(rawDir) || AVAILABLE_ASSET_DIRS.has(dir)) return true;
   if (typeof require === 'function' && typeof __dirname === 'string') {

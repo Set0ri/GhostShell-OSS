@@ -76,15 +76,26 @@
   let fullPage=read('layout')==='page';
   const trail=[];
   const canvas=studioCanvas($('#stage'),positions=>{p.positions=positions;save();},open);
+  // Brio is a worked example, separate from the user's drafts and approval ledger.
+  const example='R22';
   const current=()=>refs.get(p.id);
-  const pack=()=>library.packs[current()?.pack];
+  const pack=()=>{
+    const a=library.packs[current()?.pack];
+    if(p.id!==example||window.parent.isCompanionAssetAvailable?.(current().pack))return a;
+    return {...a,clips:{idle:'.gif',walk:'.gif'}};
+  };
   const variants=()=>groups.filter(r=>r.name===p.name);
   const edition=r=>r.group+' · '+r.label;
   const lookup=(id,project=p)=>refs.get(id)||project.versions.find(v=>v.id===id)||(id===project.inspiration?.id?project.inspiration:null);
-  const reference=id=>refs.has(id)?'studio/media/'+id+'.webp':'';
+  const sampleUrl=name=>'studio/'+(name===example||name.startsWith(example+'-')?'example/':'media/')+name+'.webp';
+  const reference=id=>['D06','P01'].includes(id)?'../../../'+refs.get(id).source:
+    refs.has(id)?sampleUrl(id):'';
   const src=id=> refs.has(id)?'../../../'+refs.get(id).source:reference(id);
   const movie=k=>{
-    const a=pack(),folder='../../../'+a.dir;
+    if(p.id===example&&['idle','walk'].includes(k))return 'studio/example/'+k+'.gif';
+    const a=pack();
+    const slug=current().pack.replace(/_shimeji$/,'');
+    const folder=window.parent.getShellAssetBasePath?.(slug)||'../../../'+a.dir;
     return folder+'/'+k+a.clips[k];
   };
   const image=(id,portrait=false,lazy=false,r=lookup(id))=>{
@@ -121,9 +132,15 @@
   },true);
   function select(id) {
     const item=custom.find(a=>a.id===id);
-    if(!refs.has(id)&&!item)id='R26';
+    if(!refs.has(id)&&!item)id=example;
     images.clear();
-    p=read('project.'+id)||model.create(id,item?.name);
+    const saved=read('project.'+id);
+    p=saved||model.create(id,item?.name);
+    if(!saved&&id===example){
+      p.wardrobeNotes='Acorn cap, a single green leaf, a lacquered teal visor and a tiny travel pack.';
+      p.notes='Keep the cap and boots the same size from every angle. Let the leaf settle after each step.';
+      p.single=true;
+    }
     if(!p.metadata&&current()?.pack){
       const same=groups.filter(item=>item.pack===current().pack);
       p.metadata={slug:current().pack.replace(/_shimeji$/,'')+(same.length>1?'_'+p.id.toLowerCase():'')};
@@ -146,7 +163,7 @@
   }
   function strip(key) {
     const s=pack()?.samples[key];
-    return s?`<img class="strip" alt="${e(readable(key))} · frames ${s.frames.map(n=>n+1).join(', ')}" src="studio/media/${s.name}.webp">`:'';
+    return s?`<img class="strip" alt="${e(readable(key))} · frames ${s.frames.map(n=>n+1).join(', ')}" src="${sampleUrl(s.name)}">`:'';
   }
   function playback() {
     const a=pack(),clip=p.clip;
@@ -154,7 +171,7 @@
     if(!a||!preview)return;
     const sample=a.samples[clip];
     if(!playing&&sample){
-      preview.innerHTML=`<div class="still" style="background-image:url(studio/media/${sample.name}.webp);background-size:${sample.frames.length*100}% 100%"></div>`;
+      preview.innerHTML=`<div class="still" style="background-image:url(${sampleUrl(sample.name)});background-size:${sample.frames.length*100}% 100%"></div>`;
     }else if(!playing){
       preview.innerHTML=`<span class="playPrompt">${icon('play')}Play ${e(readable(clip))}</span>`;
     }else{
@@ -242,6 +259,18 @@
   }
   function showSteps(){
     const nav=$('#creationSteps');
+    if(p.id===example&&['outfits','sheet','loom','sprites','review','binder'].includes(panel)){
+      const steps=['outfits','book','sheet','loom','review','binder'];
+      const selected=panel==='sprites'?'loom':panel;
+      nav.hidden=false;
+      nav.innerHTML=`<div class="stepLabel"><button data-do="close">${icon('graph')}Graph</button>
+        <span>Brio · Example · Step ${steps.indexOf(selected)+1} of ${steps.length}</span></div>
+        <div class="stepStrip">${steps.map((id,i)=>`<button class="stepNode" data-do="${id}"
+          title="${titles[id]}" aria-label="${i+1} · ${titles[id]}"
+          ${selected===id?'aria-current="step" data-state="current"':''}>
+          <span>${icon(id)}</span><small>${titles[id]}</small></button>`).join('')}</div>`;
+      return;
+    }
     nav.hidden=!!current()||!['sheet','loom','sprites','review','binder','outfits','export'].includes(panel);
     if(nav.hidden)return;
     const flow=model.workflow(p,prod);
@@ -294,11 +323,12 @@
     if(!r)return drawFlow();
     const forms=variants().filter(v=>v.pack);
     const looks=forms.length?forms:variants().slice(0,2);
-    const favorites=[...new Set([s?.id,'R16','R05','R14','R03'].filter(Boolean))].slice(0,3);
+    const favorites=[...new Set([s?.id,...(p.id===example?['D06','P01']:['R16','R05','R14','R03'])].filter(Boolean))].slice(0,3);
     const focus=looks.slice(0,2);
     if(r&&!focus.includes(r))focus[0]=r;
     const key=sampleKey(), samples=a?.samples[key];
     const installed=plate && p.id===p.sheet && r?.pack;
+    const label=installed&&p.id===example?'Example':installed?'Installed':'Draft';
     const plan=model.plan(p), state=prod.status(p,plate,plan);
     const take=takeFor(selected());
     const line=(id,text)=>`<button class="gateLine" data-do="${id}">${e(text)}${icon('next')}</button>`;
@@ -311,7 +341,7 @@
         ${zoomInfo(s?.label||loom.chapters.length+' styles')}`, ''),
       card('sheet',`<button class="visual hero" data-do="${plate?'view':'sheet'}" data-id="${e(p.sheet)}" title="${plate?'Inspect artwork':'Start a design study'}">${image(p.sheet)}</button>
         <div class="caption"><div><small>${e(plate?.kind||(p.stage==='wardrobe'?'Brainstorm':'Two-view study'))}</small><b>${e(plate?.label||plate?.name||(p.stage==='wardrobe'?'Explore five designs':'Start with front and back'))}</b></div>
-        <button class="chip" data-do="sheet">${installed?'Installed':'Draft'}${icon('down')}</button></div>
+        <button class="chip" data-do="sheet">${label}${icon('down')}</button></div>
         ${zoomInfo(p.versions.length+' local iterations · '+stages[p.stage])}`,plate?.id&&refs.has(p.sheet)?p.sheet:''),
       card('loom',(take?`<button class="visual motion" data-do="review" aria-label="Review ${e(readable(p.action))}">
           <img data-art="${take.sha256}" alt="${e(readable(p.action))}"></button>
@@ -451,7 +481,8 @@
   function listProjects(q){
     const pending=new Set(library.pending);
     const items=[...custom,...model.list.map(id=>refs.get(id))].filter(r=>matches(r,q));
-    const sections=[['My drafts',items.filter(r=>!refs.has(r.id))],['Installed',items.filter(r=>r.pack)],
+    const sections=[['My drafts',items.filter(r=>!refs.has(r.id))],
+      ['Example',items.filter(r=>r.id===example)],['Installed',items.filter(r=>r.pack&&r.id!==example)],
       ['In review',items.filter(r=>pending.has(r.id)&&!r.pack)]];
     if(q.trim()){
       const drawings=groups.filter(r=>r.kind==='Turnaround'&&!r.pack&&!pending.has(r.id)&&matches(r,q));
@@ -1048,7 +1079,7 @@
     const drawings=p.versions.filter(v=>v.kind==='Action sheet'&&v.action===p.action);
     return drawings.map(v=>`<button class="row" data-do="view" data-id="${v.id}">${image(v.id)}<span>${e(v.name)}</span></button>`).join('')+(s?`<h3>Installed samples</h3>
       <select aria-label="Sampled animation" id="sample">${Object.keys(a.samples).map(c=>opt(c,readable(c),k)).join('')}</select>
-      <div class="sample"><div id="frame" style="background-image:url(studio/media/${s.name}.webp);background-size:${s.frames.length*100}% 100%"></div></div>
+      <div class="sample"><div id="frame" style="background-image:url(${sampleUrl(s.name)});background-size:${s.frames.length*100}% 100%"></div></div>
       ${strip(k)}<input type="range" min="0" max="${s.frames.length-1}" value="0" id="scrub" aria-label="Sample frame">
       <p id="position">Frame 1 of ${s.count} · ${s.ms/1000} s</p>`:'')+
       `<h3>Production sheets · ${e(readable(action.key))}</h3><p>${pages.reduce((n,page)=>n+page.count,0)} drawings · ${action.ms/1000} s · ${pages.length} ${pages.length===1?'sheet':'sheets'}</p>
@@ -1652,6 +1683,9 @@
     if(op){ev.preventDefault();command(op);}
   });
   const requested=query.get('shell');
-  select(refs.has(requested)?requested:groups.find(r=>r.pack&&r.pack===requested)?.id||read('last')||'R26');
+  const last=read('last');
+  // Earlier builds wrote R26 even on first paint, before the user made a project.
+  const resume=last==='R26'&&!read('project.R26')?null:last;
+  select(refs.has(requested)?requested:groups.find(r=>r.pack&&r.pack===requested)?.id||resume||example);
   if(query.get('view')==='book')open('book');
 })();

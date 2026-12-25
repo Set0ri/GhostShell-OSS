@@ -549,13 +549,18 @@
 .dex-rank svg { width: 1.12em; height: 1.12em; }
 .dex-series { position: absolute; font-family: ui-monospace, monospace; }
 .dex-series { right: 7%; bottom: 5.8%; letter-spacing: .06em; }
+.style-stack, .dex-specimen-card, .dex-zoom {
+  --serial-inset: 6.2cqw;
+  --serial-top: 5.5cqw;
+  --serial-size: max(11px, 3cqw);
+}
 .dex-card-num {
   position: absolute;
-  top: 5.5cqw;
-  right: 6.2cqw;
+  top: var(--serial-top, 5.5cqw);
+  right: var(--serial-inset, 6.2cqw);
   isolation: isolate;
   pointer-events: none;
-  font: 550 max(11px, 3cqw)/1 ui-monospace, monospace;
+  font: 550 var(--serial-size, max(11px, 3cqw))/1 ui-monospace, monospace;
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: .1em;
   opacity: .84;
@@ -1572,6 +1577,34 @@
   opacity: 1; transform: none; pointer-events: auto;
 }
 .dex-packs button:disabled, .dex-pack-detail button:disabled { cursor: default; }
+#packGrid .card-hover-cta-slot:has(.pack-transfer) {
+  opacity: 1; transform: none; pointer-events: auto;
+}
+.pack-transfer {
+  display: grid; grid-template-columns: 14px auto; align-items: center; justify-content: center;
+  gap: 4px 6px; padding: 6px 12px 8px; border-radius: 14px;
+  color: white; background: color-mix(in srgb, var(--accent) 34%, #10182c);
+  font: 650 11px/1.2 system-ui; font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 12px #10182c33, inset 0 1px #ffffff24;
+}
+.pack-transfer [role=progressbar] {
+  grid-column: 1 / -1; width: 100%; min-width: 70px; height: 4px;
+  overflow: hidden; border-radius: 4px; background: #ffffff35;
+}
+.pack-transfer [role=progressbar]::before {
+  content: ""; display: block; height: 100%; background: linear-gradient(90deg,#a3efff,#c4ffeb);
+  border-radius: inherit; transform-origin: left; transform: scaleX(var(--fraction,0));
+}
+.pack-transfer [role=progressbar]:not([aria-valuenow])::before { width: 45%; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .pack-transfer [role=progressbar]::before { transition: transform .14s ease-out; }
+  .pack-transfer [role=progressbar]:not([aria-valuenow])::before { animation: pack-wait 1s ease-in-out alternate infinite; }
+  .pack-transfer svg { animation: pack-land 1.15s ease-in-out infinite; }
+  #packGrid .card-deployed-pill { animation: pack-arrive .33s cubic-bezier(.2,.8,.3,1.5); }
+}
+@keyframes pack-wait { to { translate: 125% 0; } }
+@keyframes pack-land { 0%,100% { translate: 0 -1px; } 55% { translate: 0 2px; } }
+@keyframes pack-arrive { from { scale: .8; opacity: 0; } }
 .pack-fallback { position: absolute; color: var(--text-secondary); font-size: 28px; font-weight: 750; }
 .dex-packs footer {
   display: flex; flex: none; align-items: center; justify-content: space-between;

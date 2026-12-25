@@ -79,7 +79,8 @@ async function openPackCollection(app, opener = document.activeElement) {
   let packs = [];
   let visible = [];
   let offline = false;
-  const installing = new Set();
+  // Transfers survive closing the browser, switching editions and filtering the grid.
+  const installing = app.packTransfers ??= new Map();
   const installed = new Set();
   const cards = new WeakMap();
   const details = document.createElement('dialog');
@@ -87,11 +88,35 @@ async function openPackCollection(app, opener = document.activeElement) {
   document.body.append(dialog, details);
   const stopProgress = window.ghostShellApi.onDashboardMessage?.(msg => {
     if (msg.type !== 'shell-resolution-progress' || !installing.has(msg.slug)) return;
-    const name = packs.find(p => p.slug === msg.slug)?.name || msg.slug;
-    status.textContent = `${name} · Preparing ${msg.height}p GIF + WebP · ${msg.done} of ${msg.total} actions`;
+    const transfer = installing.get(msg.slug);
+    Object.assign(transfer, msg);
+    paintProgress(transfer);
   });
+  function paintProgress({slug, phase, done, total, name}) {
+    const stages = {download:'Downloading', verify:'Verifying', unpack:'Unpacking', prepare:'Preparing', ready:'Installed'};
+    const label = stages[phase] || 'Starting';
+    const value = total > 0 ? Math.min(100, Math.floor(100 * done / total)) : null;
+    const caption = name + ' · ' + label;
+    if (status.textContent !== caption) status.textContent = caption;
+    const progress = dialog.querySelector('[data-transfer="' + slug + '"]');
+    if (!progress) return;
+    const meter = progress.querySelector('[role=progressbar]');
+    if (value == null) meter.removeAttribute('aria-valuenow');
+    else meter.setAttribute('aria-valuenow', value);
+    const units = phase === 'prepare' ? done + ' / ' + total + ' actions'
+      : (done / 1e6).toFixed(1) + ' / ' + (total / 1e6).toFixed(1) + ' MB';
+    const detail = value == null || phase === 'ready' ? label : label + ' · ' + units;
+    progress.title = detail;
+    progress.dataset.phase = phase;
+    meter.setAttribute('aria-valuetext', detail);
+    meter.style.setProperty('--fraction', (value ?? 0) / 100);
+    progress.querySelector('span').textContent = value == null || phase === 'ready' ? label : value + '%';
+  }
+  const refreshTransfers = () => load(false);
+  window.addEventListener('shell-transfer-finished', refreshTransfers);
   dialog.addEventListener('close', () => {
     stopProgress?.();
+    window.removeEventListener('shell-transfer-finished', refreshTransfers);
     inspector.dispose();
     details.remove();
     dialog.remove();
@@ -122,7 +147,7 @@ async function openPackCollection(app, opener = document.activeElement) {
   }
   function localArt(pack) {
     if (pack.included) return '../../../assets/characters/' + pack.slug;
-    if (pack.localOnly) return '../../../packs/installed/' + pack.slug;
+    if (pack.localOnly) return WardrobeDataModule.getShellAssetBasePath?.(pack.slug) || '../../../packs/installed/' + pack.slug;
     return ready(pack) && WardrobeDataModule.getShellAssetBasePath?.(pack.slug);
   }
   function portraitSource(pack) {
@@ -192,6 +217,12 @@ async function openPackCollection(app, opener = document.activeElement) {
   function action(pack, detail = false) {
     const busy = installing.has(pack.slug) || app.installingShells?.has(shellId(pack));
     if (pack.archived) return '<span class="card-shell-stat">Archived</span>';
+    if (!detail && installing.has(pack.slug)) {
+      return `<div class="pack-transfer" data-transfer="${pack.slug}">
+        ${icon('download', 14)}<span>Starting</span>
+        <div role="progressbar" aria-label="Installing ${escapeHtml(pack.name)}" aria-valuemin="0" aria-valuemax="100"></div>
+      </div>`;
+    }
     if (detail && ready(pack) && window.ghostShellApi.saveShellCopy) {
       return `<button type="button" class="card-deploy-btn" data-save="${pack.slug}" ${busy?'disabled':''}>
         ${icon('download',13)}${busy ? 'Preparing…' : 'Save copy'}</button>`;
@@ -230,6 +261,7 @@ async function openPackCollection(app, opener = document.activeElement) {
         group.current = next;
         const fresh = renderCard(group, index);
         card.replaceWith(fresh);
+        if (installing.has(next.pack.slug)) paintProgress(installing.get(next.pack.slug));
         WardrobeVariants.reveal(fresh, keyboard, direction);
       }, ({pack}, canvas) => drawPackPortrait(pack, canvas));
     } else cards.set(pack, card);
@@ -267,6 +299,7 @@ async function openPackCollection(app, opener = document.activeElement) {
     find('#packCount').textContent = groups.length;
     find('.collection-empty').hidden = matches.length > 0;
     grid.replaceChildren(...groups.map(renderCard));
+    for (const transfer of installing.values()) paintProgress(transfer);
     if (previous) {
       const row = grid.querySelector('[data-shell-id="' + previous + '"]');
       const target = row?.querySelector(focused.matches('.card-info-btn') ? '.card-info-btn' : '.card-shell-name');
@@ -293,7 +326,7 @@ async function openPackCollection(app, opener = document.activeElement) {
         if (tags.includes(chosen)) category.value = chosen;
         render();
       }
-      if (!installed.size || !online) status.textContent = note();
+      if (!installing.size && (!installed.size || !online)) status.textContent = note();
     } catch {
       status.textContent = 'Couldn’t load the catalog. Try refreshing.';
     } finally {
@@ -336,7 +369,7 @@ async function openPackCollection(app, opener = document.activeElement) {
   async function install(pack, h = height, copy = false) {
     if (pack.archived || ready(pack) !== copy || installing.has(pack.slug)) return;
     if (details.open) details.close();
-    installing.add(pack.slug);
+    installing.set(pack.slug, {slug:pack.slug, name:pack.name, phase:copy ? 'prepare' : 'start', done:0, total:0});
     status.textContent = `${copy ? 'Saving' : 'Installing'} ${pack.name} · ${h}p GIF + WebP…`;
     cards.delete(pack);
     render();
@@ -349,7 +382,10 @@ async function openPackCollection(app, opener = document.activeElement) {
     } finally {
       installing.delete(pack.slug);
     }
-    if (!dialog.open) return;
+    if (!dialog.open) {
+      window.dispatchEvent(new Event('shell-transfer-finished'));
+      return;
+    }
     cards.delete(pack);
     // Refresh can replace the catalog while a download is in flight.
     const current = packs.find(p => p.slug === pack.slug);

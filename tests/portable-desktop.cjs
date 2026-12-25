@@ -37,21 +37,22 @@ const library = load('agent.cjs').library();
 assert.equal(registry.snapshot, path.join(root, 'shared/shelldex/registry.json'));
 assert.equal(typeof load('pack_clips').readPackClips, 'function');
 assert.equal(typeof load('agent.cjs').rpc, 'function');
-// Upgradable companions use one catalog identity for the built-in GIFs and HD download.
-const upgrades = catalog.shells.filter(row => load('renderer/js/shell_roster').editionForPack(row.slug)?.bundled);
-assert.deepEqual(upgrades.map(row => row.slug).sort(), ['kaajal', 'mother']);
-assert.deepEqual([...library.keys()].sort(), [...catalog.included, ...upgrades].map(row => row.slug).sort());
-for (const {slug, actions} of upgrades) {
-  const dir = path.join(root, 'assets/characters', slug);
-  const manifest = require(path.join(dir, 'manifest.json'));
-  assert.deepEqual(Object.keys(manifest.sprites).sort(), [...actions].sort());
-  for (const file of Object.values(manifest.sprites)) {
-    const bytes = fs.readFileSync(path.join(dir, file));
-    assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex'), manifest.checksums[file], file);
-  }
+// The release includes precisely the public preset. Personal packs, cached
+// catalogs and other editions must never leak into the signed application.
+const {preset, verifyStarter} = require('../tools/release/desktop-starters.cjs');
+const {builtins, archives} = preset(catalog);
+const slugList = archives.map(row => row.slug);
+assert.deepEqual([...library.keys()].sort(), [...builtins, ...slugList].sort());
+assert.deepEqual(fs.readdirSync(path.join(root, 'assets/characters')).sort(), [...builtins].sort());
+assert.deepEqual(fs.readdirSync(path.join(root, 'packs')), ['local_imported']);
+const originals = path.join(root, 'packs/local_imported');
+assert.deepEqual(fs.readdirSync(originals).sort(), [...slugList].sort());
+for (const slug of slugList) verifyStarter(path.join(originals, slug), slug);
+for (const slug of builtins) {
+  for (const key of ['idle','walk','run']) assert.ok(library.get(slug).clips.includes(key), slug + '/' + key);
 }
 for (const entry of catalog.shells) registry.cardMetadata(entry);
-for (const folder of ['packs', 'output', 'archive', 'tests', 'tools/atelier', 'apps/desktop/alternate']) {
+for (const folder of ['output', 'archive', 'tests', 'tools/atelier', 'apps/desktop/alternate']) {
   assert.ok(!fs.existsSync(path.join(root, folder)), 'Unexpected studio content in app: ' + folder);
 }
 console.log('Verified portable desktop with', library.size, 'included shells and', catalog.count, 'public packs.');

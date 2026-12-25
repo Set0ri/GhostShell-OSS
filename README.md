@@ -6,7 +6,7 @@
 
 **A little companion that walks along your windows, lives on a painted island and can speak for your coding agent.**
 
-[Windows](#windows) · [macOS](#on-your-desktop) · [Android](#android) · [iOS preview](#ios-preview)
+[Windows](#windows) · [macOS](#on-your-desktop) · [Android](#android) · [iOS preview](#ios-preview) · iPhone and iPad release coming soon
 
 [Download GhostShell](https://github.com/Set0ri/GhostShell-OSS/releases/latest) · [Set up an agent](#give-your-agent-a-shell) · [Browse all 100 shells](docs/shells.md) · [Create a shell](#create-a-shell)
 
@@ -72,9 +72,11 @@ Right-click a deployed shell and scroll to **Group Play**. Try **Play Leapfrog**
 
 ## Build a collection
 
-**Starters** opens with the first available edition in the [44-edition preset](packs/README.md#first-run-collection). Oden and Milk lead when installed. A fresh offline setup starts with GhostShell. Variations share a card, and **All** shows the rest of your library.
+**Starters** is the preinstalled collection. New desktop production builds include 43 public editions, led by Oden, Milk, GhostShell and Ghost. Multiple editions share one card. Switch styles using the portraits under the card number.
 
-Open **Shelldex → Browse packs** to check the size, review status and terms before installing. [ShellDex](https://github.com/Set0ri/Shelldex#readme) offers 87 downloads, including HD upgrades for Mother and Kaajal. Together with the built-ins, that makes **100 distinct public entries**. The starter preset includes 42 of those entries and two local-only editions.
+Open **ShellDex → Browse community shells** to preview other characters, see their terms and choose a download resolution. You can follow the transfer on the card. Completed downloads join **All**. Your installed shells and saved selection stay on this device.
+
+**Atelier** opens with Brio on a fresh workspace. Explore the turnaround and play Idle or Walk. Choose **Create shell** to start a separate draft. [Desktop packaging and local editions](packs/README.md#first-run-collection)
 
 <p align="center">
   <img src="docs/media/tour/milk.webp" width="31%" alt="Milk’s illustrated card on The First Feather">

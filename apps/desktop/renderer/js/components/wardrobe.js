@@ -925,7 +925,7 @@ class WardrobeComponent {
     );
     const isAvailFn = WardrobeDataModule.isCompanionAssetAvailable || ((typeof isCompanionAssetAvailable === 'function') ? isCompanionAssetAvailable : null);
     return (isLiveBrowserWindow && isAvailFn)
-      ? baseAll.filter(s => isAvailFn(s) || Boolean(s.isModularPack) || (this.app && (s.id === this.app.currentShellId || (typeof this.app.isShellDeployed === 'function' && this.app.isShellDeployed(s.id)))))
+      ? baseAll.filter(s => isAvailFn(s) || (!this.app?.productionLibrary && s.isModularPack) || (this.app && (s.id === this.app.currentShellId || (typeof this.app.isShellDeployed === 'function' && this.app.isShellDeployed(s.id)))))
       : baseAll;
   }
 

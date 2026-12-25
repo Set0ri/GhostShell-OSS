@@ -255,7 +255,7 @@ async function checkHub({ check, byId, settle, checkStage }) {
     const serial = local().querySelector('.dex-card-num').getBoundingClientRect();
     const box = tray.getBoundingClientRect();
     check(getComputedStyle(tray).flexDirection === 'column' && box.top > serial.bottom &&
-      Math.abs(box.left + box.width/2 - serial.left - serial.width/2) < 6, 'vertical tray sits below the serial');
+      Math.abs(box.right - serial.right) < 2, 'vertical tray sits below the serial');
     tray.querySelector('[aria-pressed=true]').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown', bubbles:true}));
     await settle(() => idle() && idle().src !== source);
     check(/^#\d+$/.test(local().querySelector('.dex-card-num').textContent) &&
@@ -1500,6 +1500,13 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
     const picker = card.closest('.style-stack')?.querySelector('.portrait-picker');
     if (!picker) continue;
     check(picker.querySelectorAll('canvas').length === 2, 'both editions have a portrait in the Dex');
+  }
+  for (const tray of grid.querySelectorAll('.style-stack > .portrait-picker')) {
+    const serial = tray.parentElement.querySelector('.dex-card-num').getBoundingClientRect();
+    const box = tray.getBoundingClientRect();
+    check(getComputedStyle(tray).flexDirection === 'column' && box.top > serial.bottom &&
+      Math.abs(box.right - serial.right) < 2 && tray.scrollWidth <= tray.clientWidth,
+      'the gallery tray follows the right edge of the serial');
   }
   const [first, second] = prints;
   const pinned = ShellRoster.featuredIds.filter(id => prints.some(card => card.dataset.dexShell === id));

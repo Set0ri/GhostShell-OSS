@@ -172,8 +172,15 @@ function mergeCatalog(catalog, local, protectedSlugs) {
 }
 
 async function install(entry, root, localArchive, request = fetch, height = delivery.defaultHeight, progress) {
-  const {slug} = entry;
   const selected = delivery.archiveFor(entry, height);
+  return installArchive(entry, root, localArchive, request, selected, progress,
+    staging => prepareInstall(staging, height, {published:selected !== entry, progress}));
+}
+
+// Release packaging keeps the original artwork and timings. It uses the same
+// verified, bounded extractor as a user download, without a resolution change.
+async function installArchive(entry, root, localArchive, request = fetch, selected = entry, progress, prepare) {
+  const {slug} = entry;
   const {sizeBytes, sha256, downloadUrl} = selected;
   if (!/^[a-z0-9][a-z0-9_]{0,79}$/.test(slug) || !Number.isSafeInteger(sizeBytes) ||
       sizeBytes < 1 || sizeBytes > 2 ** 31 || !/^[a-f0-9]{64}$/.test(sha256)) throw Error('Missing pack integrity data.');
@@ -185,11 +192,19 @@ async function install(entry, root, localArchive, request = fetch, height = deli
     let archive = localArchive;
     const hash = crypto.createHash('sha256');
     let bytes = 0;
+    let lastUpdate = 0;
+    const phase = archive ? 'verify' : 'download';
+    progress?.(0, sizeBytes, phase);
     async function* verify(stream) {
       for await (const chunk of stream) {
         bytes += chunk.length;
         if (bytes > sizeBytes) throw Error('Incorrect ShellDex pack size.');
         hash.update(chunk);
+        const now = Date.now();
+        if (bytes === sizeBytes || now - lastUpdate >= 100) {
+          progress?.(bytes, sizeBytes, phase);
+          lastUpdate = now;
+        }
         yield chunk;
       }
     }
@@ -203,17 +218,19 @@ async function install(entry, root, localArchive, request = fetch, height = deli
       await pipeline(response.body, verify, fs.createWriteStream(archive, {flags:'wx'}));
     }
     if (bytes !== sizeBytes || hash.digest('hex') !== sha256) throw Error('Pack size or SHA-256 mismatch.');
+    progress?.(0, 0, 'unpack');
     const staging = path.join(work, 'pack');
     await promisify(execFile)(process.platform === 'win32' ? 'python' : 'python3',
       [path.join(__dirname, 'unpack_shell.py'), archive, staging, slug], {windowsHide:true});
-    const resolution = await prepareInstall(staging, height, {published:selected !== entry, progress});
+    const resolution = await prepare?.(staging);
     if (fs.existsSync(dest)) throw Error('This edition is already installed.');
     fs.renameSync(staging, dest);
+    progress?.(1, 1, 'ready');
     return resolution;
   } finally {
     await fs.promises.rm(work, {recursive:true, force:true, maxRetries:3});
   }
 }
 
-module.exports = {ShellDex, source, snapshot, read, save, validate, pull, mergeCatalog, install, cardMetadata, previewAction,
+module.exports = {ShellDex, source, snapshot, read, save, validate, pull, mergeCatalog, install, installArchive, cardMetadata, previewAction,
   releaseAssets, releaseCount, downloadStats};
