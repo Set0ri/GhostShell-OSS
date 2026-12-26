@@ -14,9 +14,11 @@ Run `python scripts/oss/check_shelldex.py` from the app root to verify all asset
 
 ## First-run collection
 
-The [starter preset](../apps/desktop/renderer/js/shell_editions.js) lists 46 editions. Public desktop production packages include all 44 public editions. The two Boa Hancock editions, Ink Pond and Amber Dream, stay local. Starters groups editions by character. A saved selection outside the preset opens in **All**.
+The [starter preset](../apps/desktop/renderer/js/shell_editions.js) lists 48 editions. Public desktop production packages include all 46 public editions. The two Boa Hancock editions, Ink Pond and Amber Dream, stay local. Starters groups editions by character. A saved selection outside the preset opens in **All**.
 
-Run `python3 scripts/package-desktop.py dist` on macOS or Windows with desktop dependencies installed. The build includes five classic shells and retrieves 38 original packs (about 7.8 GB) from the [pinned registry](../shared/shelldex/registry.json). Allow space for both the expanded app and its ZIP. To reuse verified archives, set `GHOSTSHELL_STARTER_ZIPS` to a folder of `<slug>.zip` files. The build checks size, SHA-256, manifest identity and the expected action set before packaging. It never scans developer libraries for release content.
+Run `python3 scripts/package-desktop.py dist` on macOS or Windows with desktop dependencies installed. The build includes five classic shells and retrieves 41 original packs (about 8.3 GB) from the [pinned registry](../shared/shelldex/registry.json). Allow space for both the expanded app and its ZIP. To reuse verified archives, set `GHOSTSHELL_STARTER_ZIPS` to a folder of `<slug>.zip` files. The build checks size, SHA-256, manifest identity and the expected action set before packaging. It never scans developer libraries for release content.
+
+Kirby · Painted has 114 actions. Yor · Plugsuit HD uses the original 59 GIFs and retains its Needs work review status. Its saved ID is separate from Thorn Princess.
 
 For extra shells, open **ShellDex → Browse community shells**. Select **Install shell** to download, verify and prepare the chosen size. Finished installs appear in **All** without changing the starter preset.
 

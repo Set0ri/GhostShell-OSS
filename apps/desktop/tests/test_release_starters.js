@@ -13,7 +13,11 @@ const catalog = require('../../../shared/shelldex/registry.json');
 const publicIds = new Set([...catalog.included, ...catalog.shells].map(row => row.id));
 const localIds = ['boa_hancock_ink_pond_shimeji', 'boa_hancock_amber_dream_shimeji'];
 assert.deepEqual(releaseIds.filter(id => !publicIds.has(id)), localIds);
-assert.deepEqual(releaseIds.slice(-6), ['kaajal_shimeji', ...localIds, 'mother_shimeji', 'brio_lantern_ink_shimeji', 'mote_ginkgo_shimeji']);
+assert.deepEqual(releaseIds.slice(-8), ['kaajal_shimeji', ...localIds, 'mother_shimeji', 'brio_lantern_ink_shimeji', 'mote_ginkgo_shimeji',
+  'kirby_painted_shimeji', 'yor_plugsuit_hd_shimeji']);
+assert.equal(firstRelease.at(-2).required, 114);
+assert.equal(firstRelease.at(-1).required, 59);
+assert(!releaseIds.includes('yor_plugsuit_shimeji'));
 const nikaId = 'black_nika_4x_shimeji';
 const toonId = 'luffy_gear5_toon_6x_shimeji';
 const together = { active_shell_id: nikaId, deployed_shells: [nikaId, toonId] };

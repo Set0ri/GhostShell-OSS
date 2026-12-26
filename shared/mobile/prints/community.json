@@ -721,5 +721,13 @@
     "floor": 55,
     "rarity": "Classic",
     "glow": "#b3e5df"
+  },
+  "kirby_painted": {
+    "number": 103,
+    "art": "ghostshell",
+    "title": "Kirby · Painted",
+    "floor": 55,
+    "rarity": "Classic",
+    "glow": "#b3e5df"
   }
 }

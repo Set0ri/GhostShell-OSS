@@ -69,6 +69,14 @@ const ShellRoster = (() => {
     eye_roll hands_on_hips wake_stretch sprawl read drink check_phone daydream meditate tiptoe
     strut flip sit_crossed kneel recline lie_back toast slow_applause over_shoulder dance`.split(/\s+/);
   const profiles = {
+    // The original Plugsuit HD maps its 110 action names to 59 distinct files.
+    // Require all 59. Its fall_side key is the only one mapped to fall.gif.
+    plugsuit_hd: `idle walk run dash jump landing flip sit dance twirl cheer special wave giggle blush kiss
+    fan_peek tease over_shoulder hair_tuck beckon heart_spell star_eyes climb pull_window
+    peek ceiling dragged crawl sprawl sleep read yawn think eat_popcorn drink_tea toast meat
+    meat_feast meditate duel balloon awakening salute highkick gatling split_clone ready
+    excited pistol dawn_punch pirouette spinslash aura liberation jump_front fall_front
+    landing_front fall_side`.split(/\s+/),
     general: shared.concat(`wave_both spot_star adjust_pin whistle salute secret_signal trace_circle peek_down dust_sleeve
     check_pockets peace_sign star_trail spin hop_turn two_step shuffle shoulder_bounce arm_wave
     overhead_clap heel_tap jazz_dance alternate_idle check_badge tie_scarf toe_tap look_up
