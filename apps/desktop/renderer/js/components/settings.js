@@ -1126,7 +1126,7 @@ class SettingsComponent {
         <div class="settings-input-group">
           <div class="settings-label-split">
             <span class="settings-input-label">On your desktop · ${deployedShellsList.length}</span>
-            <button type="button" class="voice-pill settings-danger-pill" id="btnRecallAllSwarm" ${deployedShellsList.length ? '' : 'hidden'}>Recall all</button>
+            <button type="button" class="voice-pill settings-danger-pill" id="btnRecallAllSwarm" ${deployedShellsList.length ? '' : 'hidden'}>${_settingsIcon('recall')} Recall all</button>
           </div>
           <div class="deployed-swarm-list" id="deployedSwarmRoster">
             ${deployedShellsList.length === 0 ? `
@@ -1152,7 +1152,7 @@ class SettingsComponent {
                     ${this._escapeHtml(sh.special_action_name ? sh.special_action_name : 'Action')}
                   </button>
                   <button type="button" class="swarm-action-btn danger" data-swarm-recall="${sh.id}" title="Recall shell">
-                    Recall
+                    ${_settingsIcon('recall', 12)} Recall
                   </button>
                 </div>
               </div>

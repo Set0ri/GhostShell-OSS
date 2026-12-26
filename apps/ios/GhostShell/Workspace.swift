@@ -110,7 +110,7 @@ struct Preferences: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }.padding(20).background(Color.paper, in: RoundedRectangle(cornerRadius: 21))
-                tip("Deploy", "On your screen", "Tap a shell to chat. Hold for tools or drag to × to recall. Use the arrow beside Deploy to choose where your shell appears.")
+                tip("Deploy", "On your screen", "Tap a shell to chat. Hold for tools or drag to the empty shell to recall. Use the arrow beside Deploy to choose where your shell appears.")
                 Button { showHome = true } label: {
                     HStack {
                         tip("ShellPilot", "Home Screen", "Wallpaper, shell taps and widget positions")
@@ -120,8 +120,12 @@ struct Preferences: View {
                 }.buttonStyle(.plain).accessibilityIdentifier("home.settings")
                     .sheet(isPresented: $showHome) { WidgetSetup(shell: nil) }
                 if !stage.deployed.isEmpty {
-                    Button("Recall all") { stage.replace(with: []) }.padding(15)
-                        .background(Color.paper, in: RoundedRectangle(cornerRadius: 14))
+                    Button { stage.replace(with: []) } label: {
+                        HStack(spacing: 8) {
+                            Glyph("Recall", 20)
+                            Text("Recall all")
+                        }
+                    }.padding(15).background(Color.paper, in: RoundedRectangle(cornerRadius: 14))
                 }
             }.padding(.horizontal, 20).padding(.bottom, 24)
         }

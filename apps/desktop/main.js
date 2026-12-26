@@ -1723,6 +1723,7 @@ function createMacApplicationMenu() {
           },
           {
             label: 'Recall All Companions',
+            icon: loadTrayIcon(false),
             click: () => recallAllFromMenu()
           },
           { type: 'separator' },
@@ -1812,6 +1813,7 @@ function createTray() {
       },
       {
         label: 'Recall All Companions',
+        icon: process.platform === 'darwin' ? loadTrayIcon(false) : undefined,
         click: async () => recallAllFromMenu()
       },
       { type: 'separator' },

@@ -205,7 +205,7 @@ class DossierModalComponent {
           <p class="dossier-bio-text">${this._escape(card.bio)}</p>
           <div class="dossier-actions-row">
             <button class="dossier-special-btn" id="dossierBtnSpecial" type="button">⚡ ${this._escape(shell.special_action_name || 'Signature')}</button>
-            <button class="dossier-deploy-btn ${isDeployed ? 'deployed' : ''}" id="dossierBtnDeploy" type="button">${isDeployed ? 'Recall Shell' : 'Deploy Now'}</button>
+            <button class="dossier-deploy-btn ${isDeployed ? 'deployed' : ''}" id="dossierBtnDeploy" type="button">${isDeployed ? _dossierIcon('recall') + ' Recall Shell' : 'Deploy Now'}</button>
           </div>
         </div>
       `;

@@ -472,7 +472,7 @@ struct DeployButton: View {
             HStack(spacing: 0) {
                 Button(action: primaryAction) {
                     HStack(spacing: onCard ? 4 : 8) {
-                        if !onCard { Glyph(active ? "Recall" : "Deploy") }
+                        if active || !onCard { Glyph(active ? "Recall" : "Deploy", onCard ? 16 : 22) }
                         Text(active ? "Recall" : "Deploy").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .padding(.horizontal, onCard ? 8 : 22).frame(maxWidth: onCard ? .infinity : nil, minHeight: 50).contentShape(Rectangle())

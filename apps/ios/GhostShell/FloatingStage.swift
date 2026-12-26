@@ -104,7 +104,7 @@ struct FloatingStage: View {
                     .transition(.scale(scale: 0.55).combined(with: .opacity))
                 }
                 if drag != nil {
-                    Image(systemName: "xmark").font(.headline.bold()).foregroundStyle(.white)
+                    Glyph("Recall", 28).foregroundStyle(.white)
                         .frame(width: 60, height: 60)
                         .background(nearRecall ? Color.red : Color.black.opacity(0.68), in: Circle())
                         .scaleEffect(nearRecall ? 1.22 : 1)

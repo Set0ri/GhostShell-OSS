@@ -1,7 +1,9 @@
 'use strict';
 const speech = document.querySelector('output');
 const avatar = document.querySelector('img');
-document.querySelector('button').onclick = () => window.close();
+const recall = document.querySelector('button');
+recall.innerHTML = window.HudIcons.renderHudIcon('recall', 18);
+recall.onclick = () => window.close();
 let hide;
 window.renderShell = async ({url, text, reset}) => {
   if (url) {

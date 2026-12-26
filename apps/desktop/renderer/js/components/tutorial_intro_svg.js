@@ -264,7 +264,8 @@ function tourIllustration() {
                 <text x="431" y="90" font-size="15" fill="#115848">Deployed</text>
               </g>
               <rect x="235" y="155" rx="16" width="118" height="32" fill="#d8e9f4"/>
-              <text x="294" y="176" font-size="14" fill="#27425b">Recall shell</text>
+              <g transform="translate(244 162) scale(.75)" fill="#27425b">${tourIcons.HUD_ICON_PATHS.recall}</g>
+              <text x="304" y="176" font-size="14" fill="#27425b">Recall shell</text>
             </g>
           </g>
           <use class="tour-plinth" href="#tourIsle"/>

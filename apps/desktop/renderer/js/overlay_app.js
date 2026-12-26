@@ -5740,6 +5740,8 @@ class OverlayApp {
 
     this.contextMenu = OverlayContextMenuClass ? new OverlayContextMenuClass(this) : null;
     this.dragCloseTargetEl = (typeof document !== 'undefined') ? document.getElementById('dragCloseTarget') : null;
+    const recallIcon = this.dragCloseTargetEl?.querySelector?.('.close-icon-circle');
+    if (recallIcon) recallIcon.innerHTML = _appHudIcon('recall', 18);
     this.isOverDragCloseTarget = false;
 
     // 3. Initialize Autonomous True AI Mode Engine (OODA Loop & Budget Circuit Breakers)

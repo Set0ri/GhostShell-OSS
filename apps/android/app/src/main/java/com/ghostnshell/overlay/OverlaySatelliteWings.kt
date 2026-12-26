@@ -3,6 +3,8 @@ package com.ghostnshell.overlay
 import androidx.compose.ui.graphics.toArgb
 import com.ghostnshell.mobile.PhoneControl
 import com.ghostnshell.mobile.FloatingChrome
+import com.ghostnshell.mobile.TrayDrawing
+import com.ghostnshell.mobile.TrayGlyph
 import com.ghostnshell.mobile.TrayMetrics
 import android.content.Context
 import android.graphics.Bitmap
@@ -309,12 +311,7 @@ class OverlayCloseTargetView(context: Context, private val dp: Float) : View(con
 
     private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val xPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 3.0f * dp
-        strokeCap = Paint.Cap.ROUND
-        color = Color.rgb(248, 250, 252)
-    }
+    private val recallIcon = TrayDrawing(TrayGlyph.RECALL)
 
     fun updateProximity(prox: CloseTargetProximity): Boolean {
         val newlySnapped = prox.isSnapped && !isSnapped
@@ -355,9 +352,9 @@ class OverlayCloseTargetView(context: Context, private val dp: Float) : View(con
         canvas.save()
         canvas.translate(cx, cy)
         canvas.rotate(currentRotation)
-        val r = 9.5f * dp * currentScale.coerceAtMost(1.18f)
-        canvas.drawLine(-r, -r, r, r, xPaint)
-        canvas.drawLine(r, -r, -r, r, xPaint)
+        val side = 28f * dp * currentScale.coerceAtMost(1.18f)
+        canvas.translate(-side / 2f, -side / 2f)
+        recallIcon.draw(canvas, side, Color.rgb(248, 250, 252), 0f)
         canvas.restore()
     }
 }

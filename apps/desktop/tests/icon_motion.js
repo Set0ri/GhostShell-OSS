@@ -3,6 +3,8 @@
 // This runs in the actual Electron renderer. No test-only API in the animation code.
 async function checkIconMotion({ check }) {
   const { HUD_ICON_PATHS, FILLED_TRAY_PATHS, renderHudIcon, renderFilledTrayIcon } = window.HudIcons;
+  check(HUD_ICON_PATHS.recall === HUD_ICON_PATHS.emptyShell.split('<path class="shell-pilot"')[0],
+    'Recall uses the standard shell without the pilot');
   const icons = [
     ...Object.keys(HUD_ICON_PATHS).map(name => renderHudIcon(name)),
     ...Object.keys(FILLED_TRAY_PATHS).filter(n => !['notifBubbleFill', 'snoozeZzzWave'].includes(n))
@@ -38,13 +40,12 @@ async function checkIconMotion({ check }) {
     hover(button);
     check(animations(button).length === tracks.length, 'stacked animations for ' + name);
     if (name === 'recall') {
-      const [ghost, tray] = svg.querySelectorAll('path');
-      check(tray && tracks.some(a => a.effect.target === ghost), 'Recall animates the ghost separately');
-      const start = ghost.getBoundingClientRect().top;
-      const base = tray.getBoundingClientRect().top;
+      const shell = svg.querySelector('path');
+      check(!svg.querySelector('.shell-pilot') && tracks.some(a => a.effect.target.contains(shell)),
+        'Recall keeps the shell empty on hover');
+      const start = shell.getBoundingClientRect().top;
       tracks.forEach(a => { a.currentTime = a.effect.getTiming().duration * 2 / 3; });
-      check(ghost.getBoundingClientRect().top > start && tray.getBoundingClientRect().top === base,
-        'Recall lowers the ghost into a stationary tray');
+      check(shell.getBoundingClientRect().top > start, 'Recall settles the whole shell');
     }
     if (name === 'trayTalk' || name === 'trayVision') {
       const path = svg.querySelector('path');

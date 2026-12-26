@@ -443,7 +443,7 @@ internal fun DeployControl(
             label = if (busy) "Recalling…" else "Recall", onClick = recallOther)
     }
     Text(when {
-        active -> "Tap for tools · Drag to × to recall"
+        active -> "Tap for tools · Drag to the empty shell to recall"
         recallOther != null -> "Deploy replaces the current lineup"
         else -> "Home screen and other apps"
     }, Modifier.padding(top = 7.dp, start = 8.dp, end = 8.dp),

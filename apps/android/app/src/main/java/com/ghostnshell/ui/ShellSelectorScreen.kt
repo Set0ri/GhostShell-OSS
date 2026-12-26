@@ -389,8 +389,10 @@ fun ShellSelectorScreen(
                                     onShellSpawned(selectedRecord.id)
                                 },
                             )
-                            GlassPillButton(
-                                text = "Recall",
+                            com.ghostnshell.mobile.DeployAction(
+                                chrome = theme.chrome,
+                                recall = true,
+                                compact = true,
                                 onClick = {
                                     NativeEngine.executeRpcMap(
                                         engineHandle,

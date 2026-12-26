@@ -3987,6 +3987,14 @@ body.maximized .window-resize-handle {
   color: var(--text-primary);
 }
 
+.dossier-deploy-btn.deployed,
+.swarm-action-btn[data-swarm-recall] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
 .swarm-action-btn:hover {
   background-color: var(--bg-pill-hover);
   transform: translateY(-1px);

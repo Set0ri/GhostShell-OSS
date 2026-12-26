@@ -309,7 +309,7 @@ class OverlayContextMenu {
       {
         id: 'dismiss',
         label: 'Dismiss / Recall Companion',
-        icon: _menuTrayIcon('dismiss', 14),
+        icon: _menuTrayIcon('recall', 14),
         danger: true,
         sub: 'Recall shell from desktop',
         category: 'SYSTEM',

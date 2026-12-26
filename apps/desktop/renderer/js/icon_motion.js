@@ -641,12 +641,9 @@
           fly(7, -8);
           trace('M8 16L2 22M11 20l-2 2', 65);
           break;
-        case 'recall': {
-          // Keep the tray grounded while the ghost settles inside it.
-          const ghost = splitAt('M1.25 14') || first;
-          pose(ghost, [still, move(0, -1.5), move(0, 2.5), still], 510);
+        case 'recall':
+          pose(art, [still, move(0, -1), move(0, 1.5), still], 420);
           break;
-        }
         case 'user':
         case 'users':
           pose(art, [still, turn(9), turn(-3), still], 500, '12px 20px');
