@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "https://github.com/Set0ri/Shelldex",
-  "count": 90,
+  "count": 87,
   "shells": [
     {
       "slug": "automata_blade",
@@ -1054,31 +1054,6 @@
       "clipFiles": 29
     },
     {
-      "slug": "thorn_assassin",
-      "id": "thorn_assassin_shimeji",
-      "zipFile": "zips/thorn_assassin.zip",
-      "downloadUrl": "https://raw.githubusercontent.com/Set0ri/Shelldex/d26941fc8701a7caf29fa01bd137825b444037b1/zips/thorn_assassin.zip",
-      "sizeBytes": 28615671,
-      "sha256": "dfdde77c1b5aa632081993b24a863730ab48d87ca5bb1e093fb4a174098a5dc7",
-      "name": "Thorn Assassin",
-      "shortName": "Thorn",
-      "archetype": "ALOOF_CONFIDENT",
-      "category": "Anime Legends",
-      "specialActionName": "Thorn Stiletto",
-      "quote": "Pardon me—ensuring pristine security for your screen.",
-      "bio": "Graceful rose assassin balancing razor-sharp poise with endearing gentleness.",
-      "author": "Local Migration",
-      "license": "Custom / Local BYO",
-      "status": "Needs work",
-      "palette": {
-        "bg": "#1C1917",
-        "accent": "#E11D48",
-        "text": "#F8FAFC"
-      },
-      "fps": 24,
-      "clipFiles": 31
-    },
-    {
       "slug": "triple_blade_wanderer",
       "id": "triple_blade_wanderer_shimeji",
       "zipFile": "zips/triple_blade_wanderer.zip",
@@ -1504,30 +1479,6 @@
       "clipFiles": 114
     },
     {
-      "slug": "yor_plugsuit",
-      "id": "yor_plugsuit_shimeji",
-      "zipFile": "zips/yor_plugsuit.zip",
-      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/yor_plugsuit.zip",
-      "sizeBytes": 58494804,
-      "sha256": "e3885af0c08d7c6d9a5f6c81bde39c2aabd984ef8e728c8da8a8f5658f831660",
-      "name": "Yor · ShellLoom",
-      "shortName": "Yor",
-      "archetype": "ALOOF_CONFIDENT",
-      "category": "BYO Pack",
-      "specialActionName": "Rose spell",
-      "quote": "I can keep you company while you work.",
-      "bio": "Black suit, gold roses. Refreshed with the HD drawings and original 56 action routes.",
-      "author": "Local Studio",
-      "license": "Custom / Local BYO",
-      "status": "Needs work",
-      "palette": {
-        "bg": "#F1E4D8",
-        "accent": "#B8574D",
-        "text": "#352537"
-      },
-      "clipFiles": 56
-    },
-    {
       "slug": "yor_plugsuit_hd",
       "id": "yor_plugsuit_hd_shimeji",
       "zipFile": "zips/yor_plugsuit_hd.zip",
@@ -1535,8 +1486,8 @@
       "sizeBytes": 59499813,
       "sha256": "21c4c4c4cf4bd97fbd0d9fd9ef2366087c60925535ea6e55597c39007824fe2d",
       "previewRef": "c7b0e1482b45a18cdfbd2394533a52affc08024f",
-      "name": "Yor · Plugsuit HD",
-      "shortName": "Yor",
+      "name": "Yor Plugsuit",
+      "shortName": "Yor Plugsuit",
       "archetype": "ALOOF_CONFIDENT",
       "category": "BYO Pack",
       "specialActionName": "Rose spell",
@@ -1551,30 +1502,6 @@
         "text": "#352537"
       },
       "clipFiles": 59
-    },
-    {
-      "slug": "yor_thorn_dress_hd",
-      "id": "yor_thorn_dress_hd_shimeji",
-      "zipFile": "zips/yor_thorn_dress_hd.zip",
-      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/yor_thorn_dress_hd.zip",
-      "sizeBytes": 14404910,
-      "sha256": "d7b0df3ddb60f2b1790ba65db6bd347a0754294ad8c4201d877530dded6006d4",
-      "name": "Yor · Thorn Princess HD",
-      "shortName": "Yor",
-      "archetype": "ALOOF_CONFIDENT",
-      "category": "BYO Pack",
-      "specialActionName": "Rose spell",
-      "quote": "I can keep you company while you work.",
-      "bio": "A black evening dress lined in crimson. 60 illustrated actions, including typing.",
-      "author": "Local Studio",
-      "license": "Custom / Local BYO",
-      "status": "Needs work",
-      "palette": {
-        "bg": "#F7E8E7",
-        "accent": "#9A243B",
-        "text": "#352537"
-      },
-      "clipFiles": 60
     },
     {
       "slug": "zero_two_mesh_hd_v2",

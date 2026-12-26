@@ -13008,8 +13008,12 @@ runTest('Verify Yor Forger 24fps (yor_forger_24fps_shimeji) 31-action parity, al
 
   assert.strictEqual(COMPANIONS.length, 22, 'Base COMPANIONS length must remain strictly 22');
 
-  const yor = findCompanion('yor_forger_24fps_shimeji');
-  assert.ok(yor, 'findCompanion must resolve yor_forger_24fps_shimeji');
+  // Historical strip playback uses the archived fixture directly. The live catalog
+  // resolves old saved IDs and aliases to the installed Plugsuit instead.
+  const data = require('../renderer/js/data.js');
+  const yor = data.EXTENDED_COMPANIONS.find(s => s.id === 'yor_forger_24fps_shimeji');
+  assert.ok(yor && !data.ALL_COMPANIONS.includes(yor));
+  data.registerModularShellCatalog([{slug:'yor_plugsuit_hd', packSource:'installed', installed:true}]);
   assert.strictEqual(yor.assetDir, 'yor_forger_24fps');
   assert.strictEqual(yor.shortName, 'Yor 24f');
   assert.strictEqual(yor.category, 'Anime Legends');
@@ -13017,7 +13021,7 @@ runTest('Verify Yor Forger 24fps (yor_forger_24fps_shimeji) 31-action parity, al
 
   for (const alias of ['yor_forger_24fps', 'yor_forger', 'yor', 'thorn_princess', '  THORN_PRINCESS  ']) {
     const resolved = findCompanion(alias);
-    assert.ok(resolved && resolved.id === 'yor_forger_24fps_shimeji', `Alias ${alias} must resolve to yor_forger_24fps_shimeji`);
+    assert.strictEqual(resolved?.id, 'yor_plugsuit_hd_shimeji', alias);
   }
 
   assert.ok(PASTEL_CARD_THEMES.yor_forger_24fps_shimeji && PASTEL_CARD_THEMES.yor_forger_24fps);
@@ -13129,7 +13133,11 @@ runTest('Verify Yor Forger 24fps (yor_forger_24fps_shimeji) 31-action parity, al
     const mgr = new MultiCompanionManager(mockOverlayApp);
     mockOverlayApp.companionManager = mgr;
 
-    const inst = mgr.deployCompanion('thorn_princess', { x: 320, y: 500, dropFromTop: false });
+    assert.strictEqual(mgr._deploymentShell('thorn_princess').id, 'yor_plugsuit_hd_shimeji');
+    // Play back the original strips in isolation, outside the live picker.
+    mgr._deploymentShell = () => yor;
+    mgr._resolveCanonicalShellId = () => yor.id;
+    const inst = mgr.deployCompanion(yor.id, { x: 320, y: 500, dropFromTop: false });
     assert.ok(inst && inst.shell.id === 'yor_forger_24fps_shimeji');
     assert.ok(inst.spriteImg.src.endsWith('yor_forger_24fps/sheets/idle_strip.png'));
 

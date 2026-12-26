@@ -3,12 +3,13 @@ const ShellRoster = (() => {
   const retired = new Set(['cosmic_singularity', 'custom_holo_core', 'portrait_skater',
     'live_skater', 'key_wanderer', 'spotlight_dancer']);
   const merged = 'horned_darling_shimeji';
-  // Exact historical editions only. Vesper and Starlight Witch are different
-  // characters. Neither the short name Yor nor Thorn Princess is a Plugsuit ID.
+  // Retired Yor selections converge on the original HD pack. Never match Yoruichi.
+  const yor = 'yor_plugsuit_hd_shimeji';
   const archived = new Map([
     ['kaori', 'kaori_pastoral_3x_shimeji'],
     ['vesper', null],
-    ['yor_plugsuit', 'yor_plugsuit_hd_shimeji'],
+    ['yor_plugsuit', yor], ['yor_thorn_dress_hd', yor],
+    ['yor_forger_24fps', yor], ['thorn_assassin', yor],
   ]);
   function edition(id) {
     return typeof id === 'string' ? id.trim().toLowerCase()
@@ -56,7 +57,7 @@ const ShellRoster = (() => {
   // Quality rankings stay independent of the starter selection.
   const starters = Object.freeze({
     lucy: 'lucy_netrunner_hd_shimeji',
-    yor: 'yor_thorn_dress_hd_shimeji',
+    yor,
     zero: 'zero_two_mesh_hd_v2_shimeji',
   });
   // The full action sets are checked against real on-disk clips. Extras cannot mask a missing slot.
@@ -197,7 +198,7 @@ const ShellRoster = (() => {
     const ready = releaseIds.filter(id => available.has(id));
     // A legacy trio remains the preview on profiles with only the old optional packs.
     const hasCollection = firstRelease.some(entry => entry.profile !== 'classic' &&
-      entry.id !== starters.zero && available.has(entry.id));
+      !Object.values(starters).includes(entry.id) && available.has(entry.id));
     if (hasCollection && ready.length >= 3) return ready.slice(0, 3);
     const preferred = Object.values(starters).filter(id => available.has(id));
     return [...new Set([...preferred, ...ranked.filter(id => available.has(id) && !isArchived(id))])].slice(0, 3);

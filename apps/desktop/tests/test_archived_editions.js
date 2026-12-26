@@ -19,10 +19,11 @@ const vesper = 'vesper_shimeji', witch = 'antigravity_witch_24fps_shimeji';
 const old = 'yor_plugsuit_shimeji', suit = 'yor_plugsuit_hd_shimeji';
 const thorn = 'yor_thorn_dress_hd_shimeji', legacy = 'yor_forger_24fps_shimeji';
 const ghost = 'ghostshell_shimeji';
-const retired = [classic, vesper, old];
+const formerYors = [old, thorn, legacy, 'thorn_assassin_shimeji'];
+const retired = [classic, vesper, ...formerYors];
 const absent = rows => assert(!rows.some(s => roster.isArchived(s.id || s)));
 
-for (const [id, target] of [[classic, koi], [vesper, null], [old, suit]]) {
+for (const [id, target] of [[classic, koi], [vesper, null], ...formerYors.map(id => [id, suit])]) {
   const slug = id.replace(/_shimeji$/, '');
   for (const save of [id, slug, 'builtin/' + id, 'installed/' + slug, 'packs/local_imported/' + slug]) {
     assert.equal(roster.resolve(save), target);
@@ -32,7 +33,7 @@ for (const [id, target] of [[classic, koi], [vesper, null], [old, suit]]) {
   assert.equal(data.registerModularShellCatalog([{ slug: 'other', id }]), 0);
   assert.equal(data.isCompanionAssetAvailable(id), false);
 }
-for (const id of [koi, suit, thorn, legacy, witch, 'yoruichi_24fps_shimeji', ...roster.releaseIds]) {
+for (const id of [koi, suit, witch, 'yoruichi_24fps_shimeji', ...roster.releaseIds]) {
   assert.equal(roster.resolve(id), id);
   assert.equal(roster.readSettings({ active_shell_id: id }, () => false).active_shell_id, id);
 }
@@ -48,7 +49,7 @@ const original = JSON.stringify(raw);
 const cfg = roster.readSettings(raw);
 assert.equal(JSON.stringify(raw), original);
 assert.equal(cfg.active_shell_id, suit);
-assert.deepEqual(cfg.deployed_shells, [suit, thorn, koi, witch]);
+assert.deepEqual(cfg.deployed_shells, [suit, koi, witch]);
 assert.deepEqual(cfg.swarm_preview_ids, [koi, suit]);
 assert.deepEqual(cfg.shell_scale_overrides, { ...raw.shell_scale_overrides, [suit]: .42 });
 assert.deepEqual(cfg.shell_lighting_overrides, { ...raw.shell_lighting_overrides, [suit]: false });
@@ -94,7 +95,7 @@ async function run() {
   const written = JSON.parse(fs.readFileSync(file));
   for (const key of Object.keys(raw)) assert.deepEqual(written[key], raw[key], 'preserve ' + key);
   data.registerModularShellCatalog(modules.shells);
-  assert.equal(data.findCompanion('Yor')?.id, has(thorn) ? thorn : legacy);
+  assert.equal(data.findCompanion('Yor')?.id, has(suit) ? suit : undefined);
   assert.equal(data.findCompanion('Yor Plugsuit')?.id, has(suit) ? suit : undefined);
   if (has(koi)) assert.equal(data.findCompanion(classic).id, koi);
   if (has(suit)) assert.equal(data.findCompanion(old).id, suit);
@@ -104,29 +105,28 @@ async function run() {
     name: 'Yor', packSource: 'installed', installed: true }));
   data.registerModularShellCatalog(forms);
   data.registerModularShellCatalog(forms.slice().reverse());
-  for (const id of [suit, thorn]) {
-    assert.equal(data.ALL_COMPANIONS.filter(s => s.id === id).length, 1);
-    assert.equal(data.findCompanion(id).storeSlug + '_shimeji', id);
-  }
-  assert.equal(data.findCompanion(legacy).id, legacy);
-  assert.equal(data.findCompanion('Yor').id, thorn);
+  absent(data.ALL_COMPANIONS);
+  assert.equal(data.ALL_COMPANIONS.filter(s => s.id === suit).length, 1);
+  assert.equal(data.findCompanion(suit).name, 'Yor Plugsuit');
+  for (const id of formerYors) assert.equal(data.findCompanion(id).id, suit);
+  assert.equal(data.findCompanion('Yor').id, suit);
   assert.equal(data.findCompanion('Yor Plugsuit').id, suit);
   assert.equal(data.findCompanion(old).id, suit);
   const dashboard = Object.create(GhostShellApp.prototype);
   dashboard.deployedShells = new Set();
   dashboard.companions = data.ALL_COMPANIONS;
   dashboard.selectShell('Yor');
-  assert.equal(dashboard.currentShellId, thorn);
+  assert.equal(dashboard.currentShellId, suit);
   dashboard.selectShell(old);
   dashboard.selectShell(vesper);
   assert.equal(dashboard.currentShellId, suit);
   const manager = Object.create(MultiCompanionManager.prototype);
-  assert.equal(manager._resolveCanonicalShellId('Yor'), thorn);
+  assert.equal(manager._resolveCanonicalShellId('Yor'), suit);
   assert.equal(manager._resolveCanonicalShellId('Yor Plugsuit'), suit);
   assert.equal(manager._resolveCanonicalShellId(old), suit);
   const wardrobe = new WardrobeComponent(dashboard);
   wardrobe.searchQuery = 'Yor';
-  assert.equal(wardrobe.getFilteredCompanions()[0].id, thorn);
+  assert.equal(wardrobe.getFilteredCompanions()[0].id, suit);
   wardrobe.searchQuery = 'Yor Plugsuit';
   assert.deepEqual(wardrobe.getFilteredCompanions().map(s => s.id), [suit]);
   wardrobe.searchQuery = 'Starlight Witch';
@@ -144,11 +144,11 @@ async function run() {
   }, configurable: true });
   const dex = new ShelldexComponent(dashboard);
   absent(dex._getAllShells());
-  assert.deepEqual(dex.state.hatchedShellIds, [suit, thorn, witch]);
+  assert.deepEqual(dex.state.hatchedShellIds, [suit, witch]);
   assert.equal(dex.state.occupants.spirit_lagoon.shellId, suit);
   assert.deepEqual(dex.state.occupants.sakura_falls, dex._defaultState().occupants.sakura_falls);
   assert.equal(dex._getShellById(old).id, suit);
-  assert.equal(dex._getShellById(thorn).id, thorn);
+  assert.equal(dex._getShellById(thorn).id, suit);
   console.log('Archive filtering, installed editions, old selections and private profile round trip passed.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

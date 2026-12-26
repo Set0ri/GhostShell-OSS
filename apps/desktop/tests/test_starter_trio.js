@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const roster = require('../renderer/js/shell_roster');
 const { ShelldexComponent, SHELLDEX_STARTER_EGGS } = require('../renderer/js/components/shelldex');
-const expected = ['lucy_netrunner_hd_shimeji','yor_thorn_dress_hd_shimeji','zero_two_mesh_hd_v2_shimeji'];
+const expected = ['lucy_netrunner_hd_shimeji','yor_plugsuit_hd_shimeji','zero_two_mesh_hd_v2_shimeji'];
 const classic = ['ghostshell_shimeji','orbi_pink_shimeji','antigravity_shimeji'];
 const installed = new Set([...classic,...expected]);
 assert.deepEqual(roster.starterSwarm(installed,classic),expected, 'main process can find modular starters');
@@ -25,7 +25,7 @@ const choices=()=>Array.from(dex._renderEggCreatorPopover().matchAll(/data-place
   ([,id])=>SHELLDEX_STARTER_EGGS.find(egg=>egg.id===id));
 const eggs=choices();
 assert.deepEqual(eggs.map(e=>e.hatchShellId), expected);
-assert.deepEqual(eggs.map(e=>e.name), ['Lucy','Yor','Zero Two']);
+assert.deepEqual(eggs.map(e=>e.name), ['Lucy','Yor Plugsuit','Zero Two']);
 for (const [i,egg] of eggs.entries()) {
   assert(dex.placeNewEgg(egg.id));
   const hatched=dex.hatchActiveIslandEgg();

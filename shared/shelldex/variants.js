@@ -23,10 +23,7 @@
       raven_etching_4x: ['Raven', 'moon'], raven_paper_4x: ['Paper Craft', 'paper'],
       shadow_mystic: ['Shadow Mystic', 'star'], raven_24fps: ['Classic', 'pixel']
     },
-    Yor: {
-      yor_thorn_dress_hd: ['Thorn Princess', 'flower'], yor_plugsuit_hd: ['Plugsuit', 'bolt'],
-      thorn_assassin: ['Thorn Assassin', 'pen'], yor_forger_24fps: ['Classic', 'pixel']
-    },
+    'Yor Plugsuit': { yor_plugsuit_hd: ['Plugsuit', 'bolt'] },
     'Zero Two': {
       zero_two_mesh_hd_v2: ['Mesh', 'star'], horned_darling: ['Horned Darling', 'flower'],
       carmine_pilot: ['Carmine Pilot', 'bolt'], zero_two: ['Classic', 'pixel'], zero_two_plugsuit_12fps: ['Plugsuit', 'pen']

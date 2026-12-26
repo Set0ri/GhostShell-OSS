@@ -95,7 +95,7 @@ function selectableShellId(id) {
   if (!dashboardRoster.isArchived(id)) return id;
   return dashboardRoster.activeId(id, target => {
     const shell = AppDataModule.findCompanion?.(target);
-    return shell?.packSource === 'installed' && AppDataModule.isCompanionAssetAvailable?.(shell);
+    return ['installed', 'local_imported'].includes(shell?.packSource) && AppDataModule.isCompanionAssetAvailable?.(shell);
   });
 }
 

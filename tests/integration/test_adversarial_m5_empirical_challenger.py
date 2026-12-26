@@ -416,7 +416,8 @@ class TestMigratedRuntimePacks(unittest.TestCase):
         """Every download must have a unique ID, pinned archive, and both kinds of preview."""
         registry = json.loads((PACKS_DIR.parent / "registry.json").read_text(encoding="utf-8"))
         slugs = {s["slug"] for s in registry["shells"]}
-        self.assertEqual(len(slugs), 70)
+        self.assertEqual(len(slugs), 67)
+        self.assertEqual({s for s in slugs if s.startswith("yor_") or s == "thorn_assassin"}, {"yor_plugsuit_hd"})
         self.assertTrue({"mother", "kaajal"}.issubset(slugs))
         self.assertEqual(len(slugs), len(registry["shells"]))
         self.assertEqual(len(slugs), registry["count"])

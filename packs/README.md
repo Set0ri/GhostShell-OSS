@@ -18,7 +18,7 @@ The [starter preset](../apps/desktop/renderer/js/shell_editions.js) lists 48 edi
 
 Run `python3 scripts/package-desktop.py dist` on macOS or Windows with desktop dependencies installed. The build includes five classic shells and retrieves 41 original packs (about 8.3 GB) from the [pinned registry](../shared/shelldex/registry.json). Allow space for both the expanded app and its ZIP. To reuse verified archives, set `GHOSTSHELL_STARTER_ZIPS` to a folder of `<slug>.zip` files. The build checks size, SHA-256, manifest identity and the expected action set before packaging. It never scans developer libraries for release content.
 
-Kirby · Painted has 114 actions. Yor · Plugsuit HD uses the original 59 GIFs and retains its Needs work review status. Its saved ID is separate from Thorn Princess.
+Kirby · Painted has 114 actions. Yor Plugsuit uses the original 59 GIFs and retains its Needs work review status. Older Yor IDs resolve to this edition when installed.
 
 For extra shells, open **ShellDex → Browse community shells**. Select **Install shell** to download, verify and prepare the chosen size. Finished installs appear in **All** without changing the starter preset.
 

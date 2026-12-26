@@ -8,7 +8,7 @@
 
 [Windows](#windows) · [macOS](#on-your-desktop) · [Android](#android) · [iOS preview](#ios-preview) · iPhone and iPad release coming soon
 
-[Download GhostShell](https://github.com/Set0ri/GhostShell-OSS/releases/latest) · [Set up an agent](#give-your-agent-a-shell) · [Browse all 103 shells](docs/shells.md) · [Create a shell](#create-a-shell)
+[Download GhostShell](https://github.com/Set0ri/GhostShell-OSS/releases/latest) · [Set up an agent](#give-your-agent-a-shell) · [Browse all 100 shells](docs/shells.md) · [Create a shell](#create-a-shell)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/tour/deploy-dark.webp">

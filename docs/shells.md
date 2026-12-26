@@ -156,20 +156,15 @@ Find an edition by name with **Ctrl+F** or **⌘F**. Select its portrait to see 
 <td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-sun_liberator"><img src="../assets/store_previews/sun_liberator/preview.png" alt="Sun Liberator" width="80"><br><strong>Sun Liberator</strong></a><br><sub>93 · 39.9 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-thorn_assassin"><img src="../assets/store_previews/thorn_assassin/preview.png" alt="Thorn Assassin" width="80"><br><strong>Thorn Assassin</strong></a><br><sub>94 · 28.6 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-aria_reef_3x"><img src="../assets/store_previews/aria_reef_3x/preview.png" alt="Toko" width="80"><br><strong>Toko</strong></a><br><sub>95 · 79.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-triple_blade_wanderer"><img src="../assets/store_previews/triple_blade_wanderer/preview.png" alt="Triple Blade Wanderer" width="80"><br><strong>Triple Blade Wanderer</strong></a><br><sub>96 · 1.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-vocal_cyber_idol"><img src="../assets/store_previews/vocal_cyber_idol/preview.png" alt="Vocal Cyber Idol" width="80"><br><strong>Vocal Cyber Idol</strong></a><br><sub>97 · 15.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-aria_reef_3x"><img src="../assets/store_previews/aria_reef_3x/preview.png" alt="Toko" width="80"><br><strong>Toko</strong></a><br><sub>94 · 79.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-triple_blade_wanderer"><img src="../assets/store_previews/triple_blade_wanderer/preview.png" alt="Triple Blade Wanderer" width="80"><br><strong>Triple Blade Wanderer</strong></a><br><sub>95 · 1.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-vocal_cyber_idol"><img src="../assets/store_previews/vocal_cyber_idol/preview.png" alt="Vocal Cyber Idol" width="80"><br><strong>Vocal Cyber Idol</strong></a><br><sub>96 · 15.9 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-weather_navigator"><img src="../assets/store_previews/weather_navigator/preview.png" alt="Weather Navigator" width="80"><br><strong>Weather Navigator</strong></a><br><sub>97 · 1.6 MB</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-weather_navigator"><img src="../assets/store_previews/weather_navigator/preview.png" alt="Weather Navigator" width="80"><br><strong>Weather Navigator</strong></a><br><sub>98 · 1.6 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yor_plugsuit_hd"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/c7b0e1482b45a18cdfbd2394533a52affc08024f/previews/yor_plugsuit_hd.png" alt="Yor · Plugsuit HD" width="80"><br><strong>Yor · Plugsuit HD</strong></a><br><sub>99 · 59.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yor_plugsuit"><img src="../assets/store_previews/yor_plugsuit/preview.png" alt="Yor · ShellLoom-latest" width="80"><br><strong>Yor · ShellLoom-latest</strong></a><br><sub>100 · 58.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yor_thorn_dress_hd"><img src="../assets/store_previews/yor_thorn_dress_hd/preview.png" alt="Yor · Thorn Princess HD" width="80"><br><strong>Yor · Thorn Princess HD</strong></a><br><sub>101 · 14.4 MB</sub></td>
-</tr>
-<tr>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yoruichi_sunset_arc_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/yoruichi_sunset_arc_3x.png" alt="Yoruichi · Sunset arc" width="80"><br><strong>Yoruichi · Sunset arc</strong></a><br><sub>102 · 92.5 MB</sub></td>
-<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-zero_two_mesh_hd_v2"><img src="../assets/store_previews/zero_two_mesh_hd_v2/preview.png" alt="Zero Two · ShellLoom HD v2" width="80"><br><strong>Zero Two · ShellLoom HD v2</strong></a><br><sub>103 · 41.7 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yor_plugsuit_hd"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/c7b0e1482b45a18cdfbd2394533a52affc08024f/previews/yor_plugsuit_hd.png" alt="Yor Plugsuit" width="80"><br><strong>Yor Plugsuit</strong></a><br><sub>98 · 59.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-yoruichi_sunset_arc_3x"><img src="https://raw.githubusercontent.com/Set0ri/Shelldex/d26fab4e61f3ab21876a4d6ba7e707269c6da3a2/previews/yoruichi_sunset_arc_3x.png" alt="Yoruichi · Sunset arc" width="80"><br><strong>Yoruichi · Sunset arc</strong></a><br><sub>99 · 92.5 MB</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Set0ri/Shelldex#shell-zero_two_mesh_hd_v2"><img src="../assets/store_previews/zero_two_mesh_hd_v2/preview.png" alt="Zero Two · ShellLoom HD v2" width="80"><br><strong>Zero Two · ShellLoom HD v2</strong></a><br><sub>100 · 41.7 MB</sub></td>
 </tr>
 </table>
 

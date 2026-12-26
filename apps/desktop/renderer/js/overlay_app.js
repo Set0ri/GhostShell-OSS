@@ -3504,12 +3504,12 @@ class MultiCompanionManager {
   _resolveCanonicalShellId(shellId) {
     if (!shellId) return shellId;
     if (overlayRoster.isArchived(shellId)) {
-      return overlayRoster.activeId(shellId, id => CompanionsData.some(s => s.id === id && s.packSource === 'installed'))
+      return overlayRoster.activeId(shellId, id => CompanionsData.some(s => s.id === id && ['installed', 'local_imported'].includes(s.packSource)))
         || archivedBuiltins.find(s => s.id === shellId)?.id || null;
     }
     const normalizedId = String(shellId).toLowerCase().trim();
     if (CompanionsData.some(shell => shell.id === normalizedId)) return normalizedId;
-    if (['yor', 'yor plugsuit', 'starlight witch'].includes(normalizedId)) {
+    if (['yor', 'yor plugsuit', 'yor plugsuit hd', 'yor_forger', 'thorn_princess', 'starlight witch'].includes(normalizedId)) {
       const find = typeof findCompanion === 'function' ? findCompanion : require('./data.js').findCompanion;
       return find(normalizedId)?.id || null;
     }
@@ -3531,10 +3531,6 @@ class MultiCompanionManager {
       antigravity_witch: 'antigravity_witch_24fps_shimeji',
       android_witch: 'antigravity_witch_24fps_shimeji',
       ag_witch: 'antigravity_witch_24fps_shimeji',
-      yor_forger_24fps: 'yor_forger_24fps_shimeji',
-      yor_forger: 'yor_forger_24fps_shimeji',
-      yor: 'yor_forger_24fps_shimeji',
-      thorn_princess: 'yor_forger_24fps_shimeji',
       yoruichi_24fps: 'yoruichi_24fps_shimeji',
       yoruichi: 'yoruichi_24fps_shimeji',
       yoruichi_shihoin: 'yoruichi_24fps_shimeji',

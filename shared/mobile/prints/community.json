@@ -335,14 +335,6 @@
     "rarity": "Mythic",
     "glow": "#fff0b7"
   },
-  "thorn_assassin": {
-    "number": 56,
-    "art": "thorn_assassin",
-    "title": "Black Dahlia",
-    "floor": 54,
-    "rarity": "Epic",
-    "glow": "#ffa69d"
-  },
   "triple_blade_wanderer": {
     "number": 57,
     "art": "triple_blade_wanderer",
@@ -488,27 +480,10 @@
     "rarity": "Classic",
     "glow": "#b3e5df"
   },
-  "yor_plugsuit": {
-    "number": 75,
-    "art": "ghostshell",
-    "title": "Yor · ShellLoom",
-    "floor": 55,
-    "rarity": "Classic",
-    "glow": "#b3e5df"
-  },
   "yor_plugsuit_hd": {
     "number": 76,
     "art": "midnight_rose",
     "title": "Midnight Rose",
-    "floor": 54,
-    "rarity": "Masterpiece",
-    "glow": "#ffe0aa",
-    "story": "She saved the last rose of the evening for you."
-  },
-  "yor_thorn_dress_hd": {
-    "number": 77,
-    "art": "midnight_rose",
-    "title": "Thorn Princess",
     "floor": 54,
     "rarity": "Masterpiece",
     "glow": "#ffe0aa",

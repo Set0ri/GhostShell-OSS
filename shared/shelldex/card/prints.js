@@ -119,13 +119,12 @@ const SHELLDEX_PRINTS = (() => {
 
   // This optional studio pack uses its own HD poses on the rose terrace.
   catalog.set('yor_plugsuit_hd_shimeji', {
-    art: 'midnight_rose', name: 'Yor', title: 'Midnight Rose', rarity: 'Masterpiece',
+    art: 'midnight_rose', name: 'Yor Plugsuit', title: 'Midnight Rose', rarity: 'Masterpiece',
     affinity: 'Rose', nature: 'Reserved', peak: 'Midnight', motion: 'petal', floor: 54,
     glow: '#ffe0aa', story: 'She saved the last rose of the evening for you.',
   });
 
   // The unlock and collection use exactly the same print for each starter.
-  catalog.set('yor_thorn_dress_hd_shimeji', { ...catalog.get('yor_plugsuit_hd_shimeji'), title:'Thorn Princess' });
   catalog.set('lucy_netrunner_hd_shimeji', {
     name:'Lucy', art:'lunar', title:'Moon Signal', rarity:'Legendary', icon:'moonStar',
     affinity:'Stars', nature:'Curious', peak:'Midnight', motion:'stars', floor:53.4,

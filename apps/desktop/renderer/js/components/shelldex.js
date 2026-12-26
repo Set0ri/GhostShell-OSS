@@ -103,7 +103,7 @@ const pastoralEggs = (typeof ShellGrowth !== 'undefined' ? ShellGrowth : require
 const hdEggs = [
   { id:'lunar_signal', name:'Lucy', art:'moonwell', scene:'stars', accent:'#ADA4FF',
     hatchShellId:dexRoster.starters.lucy, greeting:'I know a quiet spot where we can see the moon.' },
-  { id:'thorn_princess', name:'Yor', art:'north-star', scene:'rose', accent:'#2DD4BF',
+  { id:'thorn_princess', name:'Yor Plugsuit', art:'north-star', scene:'rose', accent:'#2DD4BF',
     hatchShellId:dexRoster.starters.yor, greeting:'Oh! I picked this rose for you.' },
   { id:'darling', name:'Zero Two', art:'aurora-fold', scene:'blossom', accent:'#FFAAC6',
     hatchShellId:dexRoster.starters.zero, greeting:'There you are, darling.' },
@@ -900,8 +900,7 @@ class ShelldexComponent extends DexPrintView {
 
   _renderPrint(shell, number, island, edition, rest = this._resolveRestSprite(shell)) {
     const form = dexForms.namedPackForm(shell);
-    const editionName = shell.id === 'yor_plugsuit_hd_shimeji' || shell.id === dexRoster.starters.yor
-      ? shell.shortName : edition?.name;
+    const editionName = shell.id === dexRoster.starters.yor ? 'Yor Plugsuit' : edition?.name;
     return super._renderPrint(shell, number, island, edition, rest,
       form ? form.labels[form.selected] : editionName || dexStyles.lookup(shell.id)?.name || shell.shortName || shell.name,
       getHoverIdleFallbackUrl(shell));

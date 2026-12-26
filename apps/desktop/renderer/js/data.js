@@ -783,11 +783,9 @@ function findCompanion(shellId) {
   }
   let aliasId = normalized;
   // A display name may follow the installed edition. Saved IDs never change.
-  if (normalized === 'yor' || normalized === 'yor plugsuit') {
-    const preferred = normalized === 'yor' ? catalogRoster.starters.yor : 'yor_plugsuit_hd_shimeji';
-    const installed = ALL_COMPANIONS.find(s => s.id === preferred && s.packSource === 'installed');
-    if (installed) return installed;
-    if (normalized === 'yor plugsuit') return null;
+  if (['yor', 'yor plugsuit', 'yor plugsuit hd', 'yor_forger', 'thorn_princess'].includes(normalized)) {
+    return ALL_COMPANIONS.find(s => s.id === catalogRoster.starters.yor &&
+      (s.packSource === 'installed' || s.packSource === 'local_imported')) || null;
   }
   if (normalized === 'luffy' || normalized === 'hina' || normalized === 'raven') {
     const preferred = { luffy: 'luffy_reed_hd_v2_shimeji', hina: 'viper_lantern_3x_shimeji', raven: 'raven_etching_4x_shimeji' }[normalized];
@@ -815,13 +813,6 @@ function findCompanion(shellId) {
   } else if (normalized === 'antigravity_witch' || normalized === 'android_witch' || normalized === 'ag_witch' ||
     normalized === 'starlight_witch' || normalized === 'starlight witch') {
     aliasId = 'antigravity_witch_24fps_shimeji';
-  } else if (
-    normalized === 'yor_forger_24fps' ||
-    normalized === 'yor_forger' ||
-    normalized === 'yor' ||
-    normalized === 'thorn_princess'
-  ) {
-    aliasId = 'yor_forger_24fps_shimeji';
   } else if (
     normalized === 'raven_24fps' ||
     normalized === 'dc_raven' ||
@@ -1246,7 +1237,7 @@ const releaseDisplayNames = Object.freeze({
   aria: 'Toko Classic',
   aria_reef_3x: 'Toko', viper_lantern_3x: 'Hina', ruby_pastoral_hd: 'Eris',
   nightlight_pastoral_hd: 'Oden', rubber_pirate: 'Luffy (Classic)',
-  yor_plugsuit_hd: 'Yor · Plugsuit HD', yor_thorn_dress_hd: 'Yor · Thorn Princess HD',
+  yor_plugsuit_hd: 'Yor Plugsuit',
   ...catalogRoster.packNames,
 });
 
@@ -1296,10 +1287,8 @@ function registerModularShellCatalog(shells) {
     // Keep deployments and favorites attached to the same catalog object.
     const bundled = isStrictSource && mod.capabilities?.clips &&
       (COMPANIONS.find(c => c.assetDir === slug) || EXTENDED_COMPANIONS.find(c => resolvePhysicalCharDir(c.assetDir) === slug));
-    // A shared character ID in an import must not collapse the two Yor forms.
-    const yorEdition = slug === 'yor_plugsuit_hd' || slug === 'yor_thorn_dress_hd';
     const edition = catalogRoster.editionForPack(slug);
-    const id = edition?.id || bundled?.id || (yorEdition ? null : mod.id) || slug + '_shimeji';
+    const id = edition?.id || bundled?.id || mod.id || slug + '_shimeji';
     const existing = byId.get(id) || bySlug.get(slug);
     // Refuse conflicting identities before changing any artwork, capabilities
     // or theme. Re-reading the same installation updates its object in place.
