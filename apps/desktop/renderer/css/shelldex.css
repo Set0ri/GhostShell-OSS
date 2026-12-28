@@ -480,7 +480,7 @@
   position: absolute;
   top: var(--floor);
   left: 50%;
-  width: 18.25%;
+  width: 42%;
   aspect-ratio: 1;
   translate: -50% -92%;
 }
@@ -499,7 +499,7 @@
   height: 100%;
   pointer-events: none;
   object-fit: contain;
-  filter: drop-shadow(0 1px 1px #13142c47);
+  filter: drop-shadow(0 .8cqw .9cqw #10102580) drop-shadow(0 0 2cqw #fff5);
 }
 .dex-rest-canvas:not(.ready), .dex-rest-img.frozen-hidden, .dex-idle { display: none; }
 .is-playing .dex-idle { display: block; }
@@ -925,15 +925,17 @@
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 12% 8% 6%;
+  padding: 15% 8% 6%;
   align-items: center;
   gap: 1.35cqw;
   text-align: center;
-  background: linear-gradient(transparent, #080a1e8c 34%, #07091bed 100%);
+  color: #fffaf3;
+  text-shadow: 0 1px 4px #040716c9;
+  background: linear-gradient(transparent, #080a1ebd 36%, #07091bec 75%);
 }
 .dex-zoom .dex-print[data-print] .dex-card-foot { padding-block: 9%; }
 .dex-print[data-print] .dex-rank {
-  color: var(--foil, var(--light, var(--glow)));
+  color: color-mix(in srgb, var(--foil, var(--light, var(--glow))) 75%, white);
   font-size: max(9px, 3.1cqw);
   gap: 1.4cqw;
 }
@@ -941,7 +943,8 @@
   font: 400 var(--name-size, 10cqw)/1.06 Baskerville, Georgia, serif;
   letter-spacing: .01em;
 }
-.dex-print[data-finish="Masterpiece"] .dex-card-sprite-box { width: 25%; }
+.dex-print[data-art="ghostshell"] .dex-card-sprite-box,
+.dex-print[data-art="void"] .dex-card-sprite-box { width: 52%; }
 .dex-print[data-finish="Masterpiece"] :is(.dex-sky, .dex-land) {
   filter: saturate(.62) contrast(1.1);
 }

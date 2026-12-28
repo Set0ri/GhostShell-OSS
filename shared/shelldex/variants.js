@@ -105,19 +105,24 @@
 
   // Every edition stays in the header. Long trays scroll independently of the collection.
   function portraits({ members, current }, describe = item => lookup(item.id)) {
-    if (members.length < 2 || !describe(current)) return '';
+    if (members.length < 2 || !current) return '';
+    // An incomplete style tray must not prevent the shell or its neighbors from rendering.
+    const entries = members.map(item => describe(item));
+    const name = entries[members.indexOf(current)]?.name || current.shell?.shortName || current.shell?.name;
+    if (typeof name !== 'string' || !name.trim() ||
+        entries.some(entry => typeof entry?.style !== 'string' || !entry.style.trim())) return '';
     const attr = text => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    const name = attr(describe(current).name);
+    const label = attr(name);
     const buttons = members.map((item, index) => {
-      const style = attr(describe(item).style);
+      const style = attr(entries[index].style);
       return `<button type="button" class="portrait-choice" data-index="${index}"
-        title="${style}" aria-label="${name} · ${style}" aria-pressed="${item === current}"
+        title="${style}" aria-label="${label} · ${style}" aria-pressed="${item === current}"
         tabindex="${item === current ? 0 : -1}">
         <canvas width="64" height="64" aria-hidden="true"></canvas>
         ${item === current ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>' : ''}
       </button>`;
     });
-    return `<div class="portrait-picker${members.length > 2 ? ' has-more' : ''}" role="group" aria-label="Styles for ${name}">${buttons.join('')}</div>`;
+    return `<div class="portrait-picker${members.length > 2 ? ' has-more' : ''}" role="group" aria-label="Styles for ${label}">${buttons.join('')}</div>`;
   }
 
   function bindPortraits(bar, group, select, artwork, {vertical = false} = {}) {

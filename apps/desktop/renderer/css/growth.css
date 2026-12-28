@@ -279,7 +279,7 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
 }
 .dex-print[data-growth] .dex-card-sprite-box {
   width: 55%;
-  top: 56%;
+  top: calc(var(--floor) + 2%);
   filter: drop-shadow(0 2cqw 2.4cqw #04052152);
 }
 .dex-print[data-growth] .dex-card-sprite-box::before {

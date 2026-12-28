@@ -16,6 +16,16 @@ const paintings = ['assets/shelldex/scapes', '../../../shared/scenes/still-world
     .filter(file => file.endsWith('.webp')).map(file => folder + '/' + file));
 assert.deepEqual([...scenes.values()].map(s => s.scapeUrl).sort(), paintings.sort(),
   'Every live island is offered once, including optional and shared prints');
+const artwork = new Map();
+for (const { scapeUrl, sky } of scenes.values()) {
+  for (const asset of [scapeUrl, sky].filter(Boolean)) {
+    const bytes = fs.readFileSync(path.join(root, asset));
+    const digest = require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+    assert(!artwork.has(digest), asset + ' repeats the artwork in ' + artwork.get(digest));
+    artwork.set(digest, asset);
+  }
+}
+
 for (const scene of scenes.values()) {
   assert(effectName(scene), 'Searchable effect for ' + scene.id);
   assert(scene.stageFloor > 0 && scene.stageFloor < 100);
@@ -28,11 +38,32 @@ for (const scene of scenes.values()) {
 const dex = Object.create(ShelldexComponent.prototype);
 dex.state = dex._defaultState();
 const active = starters.map(({ id }) => automatic(id, dex.getHabitat(id, starters).island, dex.state).id);
-assert(new Set(active).size >= 23, 'Starter shells use a range of islands even without manual selection');
+assert.equal(new Set(active).size, starters.length, 'Every starter has a different automatic island');
+const registry = require('../../../shared/shelldex/registry.json');
+assert.equal(new Set([...prints.values()].map(p => p.art)).size, prints.size, 'Each edition has a unique painting');
+for (const {id} of [...registry.included, ...registry.shells, ...starters]) {
+  const print = prints.get(id);
+  assert(print, 'Missing print for ' + id);
+  assert.equal(automatic(id, SHELLDEX_ISLANDS[0], { occupants: {} }).id, print.art, id);
+  for (const layer of scenes.get(print.art).backdrop || []) assert(fs.existsSync(path.join(root, layer)));
+}
+// One Boa tile with two selectable editions. The selected ID decides the island.
+const boas = starters.filter(s => variants.key(s.id) === 'Boa Hancock');
+assert.equal(boas.length, 2);
+const boaGroups = variants.group(boas);
+assert.equal(boaGroups.length, 1);
+assert.deepEqual(boaGroups[0].members.map(s => variants.lookup(s.id).style), ['Ink Pond', 'Amber Dream']);
+for (const [entry, art] of [[boas[0], 'lotus_ink'], [boas[1], 'amber_palace']]) {
+  variants.remember(entry.id);
+  const [tile] = variants.group(boas);
+  assert.equal(tile.current.id, entry.id);
+  assert.equal(automatic(tile.current.id, SHELLDEX_ISLANDS[0], dex.state).id, art);
+}
+
 const home = SHELLDEX_ISLANDS[0];
 assert.equal(automatic('unknown_shimeji', home, dex.state), home);
-assert.equal(automatic('orbi_navy_3x_shimeji', home, dex.state).id, 'orbi_navy');
-assert.equal(automatic('kaori_pastoral_3x_shimeji', home, dex.state).id, 'ink');
+assert.equal(automatic('orbi_navy_3x_shimeji', home, dex.state).id, 'manta');
+assert.equal(automatic('kaori_pastoral_3x_shimeji', home, dex.state).id, 'plum_orchard');
 assert.equal(automatic('milk_pastoral_hd_shimeji', home, dex.state).motion, 'petal');
 const id = 'ghostshell_shimeji';
 assert.equal(automatic(id, home, dex.state).id, 'ghostshell');

@@ -64,6 +64,10 @@ class ShellPrintView {
 
   // CSS URLs resolve from the stylesheet. Image elements use the document root.
   _artUrl(file, css = false) {
+    return ShellPrintView.artUrl(file, css);
+  }
+
+  static artUrl(file, css = false) {
     return `${css ? '../' : ''}../../../shared/scenes/still-worlds/${file}.webp`;
   }
 

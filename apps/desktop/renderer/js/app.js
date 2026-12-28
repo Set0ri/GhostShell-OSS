@@ -103,7 +103,7 @@ class GhostShellApp {
   constructor() {
     this.currentShellId = 'ghostshell_shimeji';
     this.activeCasingId = 'adaptive';
-    this.currentTheme = 'GOOGLE_LIGHT';
+    this.currentTheme = 'CATPPUCCIN_DUSK';
     this.shellSizes = new DashboardSizes();
     this.scale = this.shellSizes.defaultScale;
     this.hoverModalEnabled = true;
@@ -295,6 +295,8 @@ class GhostShellApp {
 
     this.applyTheme(this.currentTheme);
 
+    // Keep navigation usable even if a shell card fails to render.
+    if (this.nav) this.nav.render();
     if (this.header) this.header.render();
     if (this.stage) this.stage.render();
     if (this.wardrobe) this.wardrobe.render();
@@ -303,7 +305,6 @@ class GhostShellApp {
     if (this.dossierModal && typeof this.dossierModal.renderInline === 'function') {
       this.dossierModal.renderInline(this.getCurrentShell());
     }
-    if (this.nav) this.nav.render();
 
     if (this.resizer && typeof this.resizer.init === 'function') {
       this.resizer.init();

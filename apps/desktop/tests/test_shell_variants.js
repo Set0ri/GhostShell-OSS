@@ -17,6 +17,13 @@ assert.deepEqual(groups.map(g => g.current.id), [
 assert.deepEqual(groups.flatMap(g => g.members).sort((a,b) => roster.indexOf(a)-roster.indexOf(b)), roster);
 assert.deepEqual(groups[0].members.map(s => styles.lookup(s.id).style), ['East Blue', 'Scarlet', 'Sunwash']);
 assert.equal(styles.portraits(groups[2]), '');
+// An imported form can have a style but no separate family catalog entry.
+const forms = ['Base', 'Silver'].map(style => ({ shell: { name: 'Day & Night' }, style }));
+const imported = { members: forms, current: forms[0] };
+assert.match(styles.portraits(imported, item => item), /aria-label="Day &amp; Night · Silver"/);
+assert.equal(styles.portraits(imported, item => item === forms[0] ? item : null), '');
+assert.equal(styles.portraits(imported, () => ({style: 7})), '');
+assert.equal(styles.portraits(groups[0], () => ({style: 'Base'})), '');
 const tray = styles.portraits(groups[0]);
 assert.deepEqual([...tray.matchAll(/title="([^"]+)"/g)].map(m => m[1]), ['East Blue', 'Scarlet', 'Sunwash']);
 assert.equal(tray.match(/aria-pressed="true"/g).length, 1);

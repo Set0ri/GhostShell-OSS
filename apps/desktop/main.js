@@ -120,7 +120,7 @@ function installedStarter(id) {
 
 const DEFAULT_SETTINGS = {
   active_shell_id: roster.releaseIds.find(installedStarter) || 'ghostshell_shimeji',
-  theme: 'GOOGLE_LIGHT',
+  theme: 'CATPPUCCIN_DUSK',
   evolution_enabled: true,
   scale: 0.50,
   fps: 24,
@@ -197,7 +197,7 @@ const THEME_WINDOW_BG = {
 };
 
 function getWindowBackgroundColor(theme) {
-  return THEME_WINDOW_BG[theme] || THEME_WINDOW_BG.GOOGLE_LIGHT;
+  return THEME_WINDOW_BG[theme] || THEME_WINDOW_BG[DEFAULT_SETTINGS.theme];
 }
 
 function saveSettings(newSettings) {

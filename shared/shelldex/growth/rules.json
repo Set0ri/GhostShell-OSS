@@ -91,7 +91,7 @@
       "name": "Oden",
       "egg": "nightbud",
       "scene": "grove",
-      "art": "ghostshell",
+      "art": "moonwood",
       "greeting": "I heard you through the shell.",
       "beat": 3.9
     },
@@ -99,7 +99,7 @@
       "name": "Milk",
       "egg": "snowdrop",
       "scene": "blossom",
-      "art": "orbi_pink",
+      "art": "featherfield",
       "greeting": "Did I sleep through breakfast?",
       "beat": 4.16
     }

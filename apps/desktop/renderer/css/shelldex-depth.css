@@ -88,6 +88,11 @@
     inset: -6.5%;
     filter: blur(.32cqw);
   }
+  /* The skyline recedes more slowly than the clouds behind it. */
+  .dex-plane[data-plane="vista"] {
+    --z: -14;
+    inset: -2.8%;
+  }
   .dex-plane[data-plane="sky"]::before {
     content: '';
     position: absolute;

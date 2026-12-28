@@ -1633,7 +1633,9 @@ function namedPackForm(shell) {
   const labels = { adolescent, legendary };
   const selected = packForm(shell);
   const next = selected === 'legendary' ? 'adolescent' : 'legendary';
-  return { labels, selected, next, title: name + ' · ' + labels[selected], keywords: names.join(' ') };
+  // Black Nika has its own starter. Toon's reversible form stays in the Form menu.
+  const switchOnly = shell.assetDir === 'luffy_gear5_toon_6x';
+  return { labels, selected, next, switchOnly, title: name + ' · ' + labels[selected], keywords: names.join(' ') };
 }
 
 // A GIF pack can supply exact actions or explicit fallbacks without a fixed-rate strip.

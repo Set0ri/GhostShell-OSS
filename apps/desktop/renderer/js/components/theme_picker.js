@@ -125,7 +125,7 @@ const ThemePicker = (() => {
     let pinned = false;
 
     function update() {
-      const theme = themes.find(t => t.id === app.currentTheme) || themes[0];
+      const theme = themes.find(t => t.id === app.currentTheme) || themes.find(t => t.id === 'CATPPUCCIN_DUSK');
       cycle.setAttribute('aria-label', theme.label + ' theme. Switch to ' + nextTheme(theme.id).label);
       lighting.checked = app.lightingEnabled !== false;
       for (const option of options) {

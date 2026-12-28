@@ -5,32 +5,24 @@ const StageIslands = (() => {
     const scenes = new Map(habitats.map(island => [island.id, island]));
     const families = new Map();
     for (const [shellId, print] of prints) {
-      const { art, title, floor, motion, glow } = print;
+      const { art, title, floor, motion, glow, planes } = print;
       if (!scenes.has(art)) scenes.set(art, {
         id: art, name: title, motion, accent: glow, printFloor: floor, stageFloor: 50,
         scapeUrl: '../../../shared/scenes/still-worlds/islands/' + art + '.webp',
         sky: '../../../shared/scenes/still-worlds/' + art + '.webp',
+        backdrop: planes?.includes('vista') ? ['vista', 'sky'].map(layer =>
+          '../../../shared/scenes/still-worlds/depth/' + art + '-' + layer + '.webp') : null,
       });
       const family = variants.key(shellId);
       if (!families.has(family)) families.set(family, art);
     }
 
-    // Distinguish variants whose family has several different paintings.
-    const editions = {
-      orbi_pink_3x: 'orbi_pink', orbi_navy_3x: 'orbi_navy',
-      luffy_reed_hd_v2: 'elastic_captain', luffy_gear5_toon_6x: 'sun_liberator',
-      luffy_gear5_reed_6x: 'steam_brawler', black_nika_4x: 'steam_bruiser',
-      ruby_pastoral_hd: 'ruby_idol',
-    };
     function automatic(shellId, home, state) {
       const occupant = state?.occupants?.[home.id];
       if (occupant?.kind === 'shell' && occupant.shellId === shellId) return home;
       const print = prints.get(shellId);
-      const art = print?.art || editions[shellId.replace(/_shimeji$/, '')] || families.get(variants.key(shellId));
-      const scene = scenes.get(art);
-      if (!scene) return home;
-      // Some editions share the same landscape but have different weather.
-      return print ? { ...scene, name: print.title, motion: print.motion, accent: print.glow } : scene;
+      const art = print?.art || families.get(variants.key(shellId));
+      return scenes.get(art) || home;
     }
     return { scenes, automatic };
   }
@@ -197,7 +189,7 @@ const StageIslands = (() => {
         const ready = [sprite.decode(), image.decode()];
         if (changeWorld && scene.sky) {
           const skies = scene.id === 'tide' ? ['sky', 'whale'].map(part =>
-            '../../../shared/scenes/still-worlds/depth/tide-' + part + '.webp') : [scene.sky];
+            '../../../shared/scenes/still-worlds/depth/tide-' + part + '.webp') : scene.backdrop || [scene.sky];
           for (const url of skies) {
             const sky = new Image();
             sky.src = url;
@@ -226,7 +218,9 @@ const StageIslands = (() => {
       root.style.setProperty('--habitat-floor', scene.stageFloor / 100);
       scenery.classList.toggle('is-print', !!scene.sky);
       scenery.style.setProperty('--print-ground', (scene.printFloor || 0) / 100);
-      scenery.style.setProperty('--print-sky', scene.sky ? 'url("' + new URL(scene.sky, document.baseURI).href + '")' : 'none');
+      const skies = scene.backdrop || (scene.sky ? [scene.sky] : []);
+      const layers = skies.map(url => 'url("' + new URL(url, document.baseURI).href + '")');
+      scenery.style.setProperty('--print-sky', layers.join(', ') || 'none');
       scenery.dataset.island = scene.id;
       image.src = scene.scapeUrl;
       if (!picker.open) effects.show(scene);
