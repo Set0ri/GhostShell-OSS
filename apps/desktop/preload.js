@@ -141,7 +141,7 @@ contextBridge.exposeInMainWorld('ghostShellApi', {
   physicalPolicy: () => safeInvoke('physical-policy'),
   windowPlay: params => safeInvoke('window-play', params),
   perceptionSession: params => safeInvoke('perception-session', params),
-  componentSurfaces: () => safeInvoke('component-surfaces'),
+  componentSurfaces: placement => safeInvoke('component-surfaces', placement === true),
   getDesktopWindows: () => safeInvoke('get-desktop-windows'),
   listShellModules: () => safeInvoke('list-shell-modules'),
   browseShellDex: (refresh = false) => safeInvoke('browse-shelldex', refresh),

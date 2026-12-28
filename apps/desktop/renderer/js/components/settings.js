@@ -719,7 +719,7 @@ class SettingsComponent {
           </label>
         </div>
       </div>
-      <div class="settings-section-card" data-settings-category="physics" data-search-text="wall climb ceiling hang crawl window perch ledge scan idle jump glide parachute">
+      <div class="settings-section-card" data-settings-category="physics" data-search-text="wall climb ceiling hang crawl window perch ledge sit dangle paws feet drag visual scan idle jump glide parachute">
         <div class="section-head-row"><h2 class="section-head-title">Exploration</h2></div>
         <div class="settings-subcard">
           <label class="settings-switch-row">
@@ -743,14 +743,14 @@ class SettingsComponent {
           <label class="settings-switch-row">
             <span class="settings-switch-info">
               <span class="settings-switch-title">${_settingsIcon('monitor', 15)} Window sensing</span>
-              <span class="settings-switch-sub">Perch on window edges using positions only. No screenshots.</span>
+              <span class="settings-switch-sub">Drag a shell to a window edge to sit. Uses window positions only.</span>
             </span>
             <input type="checkbox" class="styled-checkbox" id="chkWindowSensing" ${this.settings.window_sensing_enabled !== false ? 'checked' : ''} />
           </label>
           <label class="settings-switch-row">
             <span class="settings-switch-info">
               <span class="settings-switch-title">${_settingsIcon('wind', 15)} Explore when idle</span>
-              <span class="settings-switch-sub">Climb windows and hang from ledges while roaming.</span>
+              <span class="settings-switch-sub">Jump or climb onto ledges to sit and dangle feet or paws.</span>
             </span>
             <input type="checkbox" class="styled-checkbox" id="chkAutoWindowVisits" ${this.settings.auto_window_visits !== false ? 'checked' : ''} ${this.settings.window_sensing_enabled === false ? 'disabled' : ''} />
           </label>
@@ -937,11 +937,11 @@ class SettingsComponent {
         </div>
 
       </div>
-      <div class="settings-section-card" data-settings-category="swarm" data-search-text="behavior speed pace movement frequency zen slow">
+      <div class="settings-section-card" data-settings-category="swarm" data-search-text="behavior speed pace movement frequency zen slow window exploration sit ledge panel component">
         <div class="section-head-row"><h2 class="section-head-title">Activity</h2></div>
         ${[
           ['physical_behavior','Movement','Character follows each shell’s personality. Still leaves manual actions available.',['character','still','chill','balanced','active']],
-          ['window_exploration','Window exploration','Balanced occasionally visits visible cards and dialogs when you pause.',['balanced','edges','adventurous']],
+          ['window_exploration','Window exploration','Choose Edges for windows only. Balanced and Adventurous also include visible cards and dialogs.',['balanced','edges','adventurous']],
           ['social_encounters','Encounters','Let nearby companions greet each other and play together.',['natural','off','frequent']],
           ['visual_comments','Visual comments','During approved Live Share, allow an occasional observation when you’re free.',['passive','proactive']]
         ].map(([key,label,hint,choices])=>`

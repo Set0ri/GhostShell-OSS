@@ -25,6 +25,7 @@ const PhysicalBehavior = (() => {
       motion?.forms &&
       motion.forms[(typeof packForm === 'function' ? packForm : require('../data').packForm)(shell)];
     const files = caps?.clips || library.record(shell)?.files || {};
+    const seat = library.edgeSeatKey(shell);
     const roles = new Map(),
       seen = new Map();
     for (const [alias, file] of Object.entries(files)) {
@@ -35,6 +36,13 @@ const PhysicalBehavior = (() => {
     for (const [file, key] of seen) {
       const name = keyOf(file),
         desc = library.describe(name);
+      // The planner calls a seated perch ledge_dangle. Some packs use
+      // that filename for a hang and supply the seated pose as ledge_sit.
+      if (desc.family === 'ledge_sit' || desc.family === 'ledge_dangle' ||
+          (seat && file === 'sheets/' + seat + '_strip.png')) {
+        if (files[seat] === file) roles.set('ledge_dangle', [seat]);
+        continue;
+      }
       // A fallback mapping such as jump -> walk.gif cannot advertise a jump.
       if (desc.playback !== 'auto' && !movement.has(desc.family)) continue;
       if (movement.has(key) && desc.family !== key) continue;
@@ -182,6 +190,7 @@ const PhysicalBehavior = (() => {
     forgetObservation() {
       this.panels = null;
       for (const c of this.manager.companions.values()) {
+        c.physics.setComponentSurfaces?.(null);
         const a = this.actors.get(c);
         if (a) a.hint = null;
         if (c.physics.surfaceRoute?.automatic && c.physics.surfaceRoute.panel) c.physics.stopSurfaceVisit();
@@ -407,29 +416,34 @@ const PhysicalBehavior = (() => {
       });
       this.parties.add(party);
     }
-    async observe() {
-      if (this.reading || this.nextRead > this.now) return;
+    async observe(immediate = false) {
+      if (this.reading || (!immediate && this.nextRead > this.now)) return;
       this.nextRead = this.now + 0.5;
       const api = globalThis.window?.ghostShellApi;
       if (!api?.componentSurfaces) return;
       this.reading = true;
       try {
+        const placement = () => [...this.manager.companions.values()].some(c =>
+          c.physics?.isDragging || c.physics?.surfaceRoute?.live || c.physics?.surfaceRoute?.placed && c.physics.surfaceRoute.id === -100);
+        const manual = placement();
         const active = () =>
-          this.enabled &&
-          this.app.autoWindowVisits &&
           this.app.windowSensingEnabled &&
           this.settings.window_exploration !== 'edges' &&
-          this.settings.physical_behavior !== 'still' &&
           !this.app.permissionGate?.privacyShieldPaused &&
-          !this.typing &&
-          !this.focused;
-        const fresh = active() ? await api.componentSurfaces().catch(() => null) : null;
+          (manual || (this.enabled && this.app.autoWindowVisits &&
+            this.settings.physical_behavior !== 'still' && !this.typing && !this.focused));
+        const fresh = active() ? await api.componentSurfaces(manual).catch(() => null) : null;
+        if (manual !== placement()) return;
         this.panels = active() && fresh?.items?.length ? { ...fresh, until: this.now + 1.2 } : null;
         const wins = this.manager.latestDesktopWindows || [],
           own = this.panels?.win;
         if (own || wins.some((w) => w.hwnd === -100)) {
           const external = wins.filter((w) => w.hwnd !== -100);
           this.manager.setDesktopWindows(own ? [own, ...external] : external);
+        }
+        for (const c of this.manager.companions.values()) {
+          c.physics?.setComponentSurfaces?.(this.panels);
+          if (c.physics?.isDragging) c._updatePerchGuide?.();
         }
       } finally {
         this.reading = false;
@@ -628,12 +642,14 @@ const PhysicalBehavior = (() => {
         return true;
       }
       if (family === 'perch') {
+        const seats = routes.filter((r) => !r.goal.hang);
+        const targets = seats.length ? seats : routes;
         const panel = this.rng() < (this.settings.window_exploration === 'adventurous' ? 0.48 : 0.17);
-        const subset = routes.filter((r) => Boolean(r.panel) === panel);
+        const subset = targets.filter((r) => Boolean(r.panel) === panel);
         const active = subset.filter((r) => r.win.isForeground);
         const options = active.length && this.rng() < 0.7 ? active : subset;
-        const r = pick(options.length ? options : routes, this.rng);
-        const climb = rep.has('climb') && r.goal.climb && p.wallClimbEnabled;
+        const r = pick(options.length ? options : targets, this.rng);
+        const climb = (seq.includes('climb') || r.goal.hang) && rep.has('climb') && r.goal.climb && p.wallClimbEnabled;
         if (travel.begin(p, r, climb)) {
           p.currentActionAutonomous = true;
           p.surfaceRoute.automatic = true;

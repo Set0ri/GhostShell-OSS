@@ -200,6 +200,8 @@ globalThis.Growth = (() => {
   }
 
   function refreshActor(actor) {
+    // Re-anchor the new form before drawing it, even on a stationary window.
+    if (actor?.physics?.surfaceRoute) actor.physics.refreshSurfaceVisit?.();
     actor?._updateHoverCardContent();
     actor?.physics?._emitTick?.();
   }

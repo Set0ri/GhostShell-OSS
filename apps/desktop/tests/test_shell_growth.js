@@ -136,10 +136,26 @@ async function run() {
   assert.doesNotMatch(Growth.lineage(pet), /data-replay-age="[34]"|Adolescent|Adult/);
   assert.match(Growth.face(pet), /Lv 9.*XP.*growth-track/);
   assert.doesNotMatch(Growth.lineage(pet), /Ancient|Legendary|Mythic/);
-  Growth.toggle({}, false);
+  // Switching between the grown and saved forms must keep the body on
+  // the same edge even if the host never sends another window update.
+  const { ShimejiPhysicsEngine } = require('../renderer/js/physics/shimeji_engine');
+  const physics = new ShimejiPhysicsEngine({ shell: pet, width: 100, height: 100,
+    windowWidth: 1280, windowHeight: 850 });
+  const actor = { shell: pet, physics, _updateHoverCardContent() {} };
+  const overlay = { companionManager: { companions: new Map([[oden, actor]]) } };
+  physics.setDesktopWindows([{ hwnd: 12, isForeground: true, x: 150, y: 220, width: 700, height: 450 }]);
+  physics.startDrag(400, 220);
+  physics.dragTo(400, 220);
+  physics.endDrag();
+  assert.ok(physics.surfaceRoute?.placed);
+  assert.equal(physics.y + 73, 220);
+  Growth.toggle(overlay, false);
+  assert.equal(physics.y + 61, 220);
   assert.equal(packArtwork(pet, 'idle.gif'), 'ancient--idle.webp');
   for (const render of [Growth.hover, Growth.face, Growth.lineage, Growth.badge]) assert.equal(render(pet), '');
-  Growth.toggle({}, true);
+  Growth.toggle(overlay, true);
+  assert.equal(physics.y + 73, 220);
+  assert.equal(physics.x + 50, 400);
   assert.equal(Growth.get(pet).total, xp);
   assert.equal(Growth.get(shell('other')), null);
   Growth.configure({shell_growth:{[milk]:{xp:44,form:'baby'}}});

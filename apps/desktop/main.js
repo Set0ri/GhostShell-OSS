@@ -2706,12 +2706,15 @@ ipcMain.handle('window-play', async (event, request = {}) => {
 });
 
 // Only receive rectangles from our own UI. No page content or accessibility text.
-ipcMain.handle('component-surfaces', async event => {
+ipcMain.handle('component-surfaces', async (event, placement) => {
   validateSenderFrame(event);
+  // Direct placement necessarily moves the mouse. Only automatic
+  // exploration needs a pause. This IPC never takes a screenshot.
   if (!displays.forSender(event.sender) || !canTrackWindows() ||
-      cachedSettings?.window_exploration === 'edges' || electron.powerMonitor.getSystemIdleTime()<3) return null;
+      cachedSettings?.window_exploration === 'edges' ||
+      (placement !== true && electron.powerMonitor.getSystemIdleTime()<3)) return null;
   if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()) {
-    const win = {...mainWindow.getContentBounds(), hwnd:-100, isForeground:true};
+    const win = {...mainWindow.getContentBounds(), hwnd:-100, isForeground:true, zIndex:-1};
     const items = await mainWindow.webContents.executeJavaScriptInIsolatedWorld(812,[{code:`
       Array.from(document.querySelectorAll('dialog[open], [role="dialog"], .modal-content, .settings-card, .card, .slider-group'))
         .filter(el=>!el.contains(document.activeElement) && el.getClientRects().length)

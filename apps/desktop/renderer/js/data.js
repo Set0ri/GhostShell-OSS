@@ -1513,7 +1513,6 @@ const YOR_PLUGSUIT_LABELS = Object.freeze({
   liberation: 'Ascension',
   split_clone: 'Trio',
   pull_window: 'Pull edge',
-  ceiling: 'Ceiling hang',
   dragged: 'Picked up',
   resting: 'Idle',
   crawl: 'Floor crawl',
@@ -1523,7 +1522,28 @@ const YOR_PLUGSUIT_LABELS = Object.freeze({
   landing_front: 'Landing · front',
 });
 
+// The standalone catalog can load labels without the motion library.
+const packLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
+  : (typeof require === 'function' ? require('./shell_library.js') : null);
+
+// Keep saved IDs and pack filenames independent of user-facing commands.
+const desktopActionLabels = Object.freeze({
+  vision: 'Visual Scan',
+  window_sit: 'Sit on an edge', window_climb: 'Climb a window',
+  window_perch: 'Jump to a window', window_release: 'Hop down',
+});
+
 function packActionLabel(id, shell) {
+  if (id === 'ledge_dangle' && packLibrary?.edgeSeatKey(shell) === 'ledge_sit') return 'Hang from an edge';
+  if (id === 'ledge_sit' && packLibrary?.edgeSeatKey(shell) === 'ledge_dangle') {
+    return desktopActionLabels.window_sit + ' · side';
+  }
+  if (['ledge_sit', 'ledge_dangle', 'sit_and_dangle_legs', 'dangle_legs', 'SitDangleLegs', 'SitAndDangleLegs'].includes(id)) {
+    return desktopActionLabels.window_sit;
+  }
+  if (id === 'ceiling' || id === 'hang_ceiling') return 'Hang from the ceiling';
+  if (id === 'climb_ceiling' || id === 'ceiling_crawl') return 'Move along the ceiling';
+  if (id === 'ceiling_drop' || id === 'drop_from_ceiling') return 'Drop from the ceiling';
   const performance = packPerformance(shell);
   if (performance && Object.hasOwn(performance.labels, id)) return performance.labels[id];
   if (shell?.assetDir === 'yoruichi_sunset_arc_3x') {
@@ -1675,8 +1695,7 @@ function packTargetClip(shell, state, physics) {
     if (physics.surfaceRoute?.goal?.hang) return named('ceiling') || named('sit') || clips.idle;
     if (physics.perchTypingClip && physics.surfaceRoute?.phase === 'perch') return physics.perchTypingClip;
     if (physics.surfaceRoute?.gesture) return named(physics.surfaceRoute.gesture) || named('sit') || clips.idle;
-    if (grip && clips.ledge_sit) return clips.ledge_sit;
-    return named('ledge_dangle') || named('sit') || clips.idle;
+    return named(packLibrary?.edgeSeatKey(shell)) || named('ledge_sit') || named('ledge_dangle') || named('sit') || clips.idle;
   }
   if (key === 'land') return named('landing') || clips.idle;
   if (key === 'cheer' || key === 'meat_feast') {
@@ -2339,6 +2358,7 @@ if (typeof module !== 'undefined') {
     getPackActionNames,
     packPerformance,
     packActionLabel,
+    desktopActionLabels,
     resolvePackClip,
     packArtwork,
     packForm,

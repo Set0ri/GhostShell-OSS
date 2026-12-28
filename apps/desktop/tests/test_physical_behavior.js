@@ -75,18 +75,18 @@ packForm(aliased, 'baby');
 assert.deepEqual([...repertoire(aliased).roles.keys()], ['idle']);
 packForm(aliased, 'adolescent');
 
-function setup(count = 1, rng = () => 0.5) {
+function setup(count = 1, rng = () => 0.5, shell = testShell) {
   const companions = new Map();
   for (let i = 1; i <= count; i++) {
     const physics = new Engine({
-      shell: testShell,
+      shell,
       windowWidth: 1700,
       windowHeight: 950,
       x: 420 + i * 100,
       paceFactor: 1
     });
     physics.behaviorCountdown = 60000;
-    companions.set(i, { id: i, physics, shell: testShell });
+    companions.set(i, { id: i, physics, shell });
   }
   const manager = {
     companions,
@@ -110,7 +110,34 @@ function setup(count = 1, rng = () => 0.5) {
   return { body, app, companions, advance, c: companions.get(1), p: companions.get(1).physics };
 }
 
+async function checkSeat(shell, form) {
+  // The first perch sequence jumps straight to the seat, even on a climbable window.
+  const draws = [.99, .5, .9, 0];
+  const { body, c, p, advance } = setup(1, () => draws.shift() ?? .99, shell);
+  p.setDesktopWindows([
+    { hwnd: 1, x: 20, y: 10, width: 480, height: 450, isForeground: true },
+    { hwnd: 2, x: 700, y: 340, width: 670, height: 450 }
+  ]);
+  body.now = 20;
+  body.decide(c);
+  await body.actors.get(c).pending;
+  assert.equal(body.snapshot(c).intent, 'perch', form);
+  assert.equal(p.surfaceRoute.id, 2);
+  assert.ok(p.surfaceRoute.automatic && p.surfaceRoute.goal.climb);
+  const phases = new Set();
+  for (let i = 0; i < 360 && p.surfaceRoute?.phase !== 'perch'; i++) {
+    phases.add(p.surfaceRoute?.phase);
+    advance(1 / 24);
+  }
+  assert.ok(phases.has('leap') && !phases.has('climb'));
+  assert.equal(p.surfaceRoute?.phase, 'perch');
+  const seat = resolvePackClip(shell, p.state, p);
+  const prefix = form && form !== 'adolescent' ? form + '--' : '';
+  assert.equal(seat, form ? prefix + 'ledge_sit.webp' : 'ledge_sit.gif');
+}
+
 async function interactions() {
+  await checkSeat(shellFor(['idle', 'walk', 'jump', 'climb', 'ceiling', 'ledge_sit']));
   {
     const { body, c, p, advance } = setup(1, () => 0.25);
     const plan = (body.actors.get(c).plan = { id: 'explore', duration: 6, queue: ['walk', 'sit'] });
@@ -207,7 +234,9 @@ async function interactions() {
   }
 
   {
-    const { body, c, p, advance } = setup(1, () => 0.99);
+    // The final perch variant includes a climb, so a window nudge has a grip point.
+    const climber = shellFor([...Object.keys(testShell.capabilities.clips), 'pull_up', 'ledge_sit']);
+    const { body, c, p, advance } = setup(1, () => 0.99, climber);
     const nudges = [];
     global.window = { ghostShellApi: { windowPlay: async (request) => nudges.push(request) } };
     p.setDesktopWindows([{ hwnd: 83, x: 320, y: 245, width: 670, height: 450, isForeground: false }]);
@@ -258,6 +287,7 @@ async function interactions() {
         const shell = { id: assetDir + '_shimeji', assetDir, capabilities: { clips, motion } };
         for (const form of new Set(['adolescent', ...Object.keys(motion?.forms || {})])) {
           packForm(shell, form);
+          if (assetDir === 'nightlight_pastoral_hd' && motion?.forms) await checkSeat(shell, form);
           const physics = new Engine({ shell, assetDir, paceFactor: 1, characterId: shell.id });
           const actor = { id: shell.id, shell, physics };
           const director = new Director(
