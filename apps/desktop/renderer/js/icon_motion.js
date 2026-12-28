@@ -9,6 +9,11 @@
   const priority = { entrance: 0, hover: 1, focus: 1, press: 2, live: 3 };
   const playing = new Map();
   const revealed = new WeakSet();
+  const pilotDuration = 350;
+  const pilotApex = .28;
+  const pilotLanding = .8;
+  const deployPresses = new Map();
+  const deployKey = button => button.id || button.dataset.actionShellId || button;
   const glyph = 'svg[data-shell-icon]';
   const unavailable = ':disabled, [aria-disabled="true"], [inert]';
   const control = 'button, a[href], summary, label, .shell-hover-pill, [role="button"], ' +
@@ -44,11 +49,11 @@
 
   // These gestures hold their final pose. Each icon uses one duration so
   // all of its parts can run back together, even halfway through a hover.
-  function holdHover(svg, key) {
+  function holdHover(svg, key, press = false, elapsed = 0) {
     const button = svg.closest(control) || svg.parentElement;
     if (!button) return;
     const previous = playing.get(svg);
-    if (previous) return previous.enter();
+    if (previous) return previous.enter(press);
 
     const [first, second] = svg.children;
     const d = first.getAttribute('d');
@@ -71,12 +76,35 @@
     }
 
     switch (key) {
+      case 'deploy':
       case 'emptyShell': {
-        duration = 350;
+        duration = pilotDuration;
+        if (key === 'deploy') {
+          // Lift the full-size ghost into the rail pilot's position at the
+          // top of its arc. Both controls then use the same drop and settle.
+          const artwork = window.HudIcons.HUD_ICON_PATHS;
+          const layer = add('g', { 'pointer-events': 'none' });
+          layer.innerHTML = artwork.emptyShell;
+          const recalled = svg.dataset.shellIcon === 'recall';
+          if (recalled) layer.firstElementChild.outerHTML = artwork.deploy;
+          const ghost = recalled ? layer.firstElementChild : first;
+          const shell = recalled ? first : layer.firstElementChild;
+          const lifted = move(0, -16) + zoom(.4);
+          play(ghost, {
+            transformOrigin: [middle, middle], transform: [still, lifted, lifted, lifted],
+            opacity: [1, 1, 0, 0], offset: [0, .27, pilotApex, 1], easing: ['ease-in-out', 'linear', 'linear']
+          });
+          play(shell, [
+            { transform: move(0, 6), opacity: 0 },
+            { transform: still, opacity: 1, offset: .32 },
+            { transform: still, opacity: 1 }
+          ]);
+        }
         play(svg.querySelector('.shell-pilot'), [
           { transform: move(0, -10), opacity: 0 },
-          { transform: move(0, -7), opacity: 1, offset: .28, easing: 'cubic-bezier(.32,0,.36,1)' },
-          { transform: move(0, .8), opacity: 1, offset: .8, easing: 'ease-out' },
+          ...(key === 'deploy' ? [{ transform: move(0, -7), opacity: 0, offset: .27 }] : []),
+          { transform: move(0, -7), opacity: 1, offset: pilotApex, easing: 'cubic-bezier(.32,0,.36,1)' },
+          { transform: move(0, .8), opacity: 1, offset: pilotLanding, easing: 'ease-out' },
           { transform: move(0, 0), opacity: 1 }
         ]);
         break;
@@ -197,18 +225,24 @@
     }
 
     const lead = tracks[0];
-    function enter() {
-      if (lead.playbackRate > 0) return;
+    function enter(pressed = false) {
+      press ||= pressed;
+      // A click after a long hover repeats just the landing, without
+      // flashing the full-size ghost back over the shell.
+      const landAgain = pressed && lead.currentTime >= duration * pilotLanding;
+      if (lead.playbackRate > 0 && !landAgain) return;
       for (const track of tracks) {
+        if (landAgain) track.currentTime = duration * pilotApex;
         track.playbackRate = 1;
         if (track.currentTime < duration) track.play();
       }
     }
     function leave() {
+      if (press && lead.playState !== 'finished') return;
       // play() at zero with a negative rate would jump to the final pose.
       if (!lead.currentTime) return stop();
       for (const track of tracks) {
-        track.playbackRate = key === 'emptyShell' ? -.8 : -1.45;
+        track.playbackRate = key === 'emptyShell' || key === 'deploy' ? -.8 : -1.45;
         track.play();
       }
     }
@@ -219,9 +253,14 @@
       for (const extra of extras) extra.remove();
       playing.delete(svg);
     }
-    lead.onfinish = () => { if (lead.playbackRate < 0 && lead.currentTime === 0) stop(); };
+    if (elapsed) for (const track of tracks) track.currentTime = elapsed;
+    lead.onfinish = () => {
+      if (lead.playbackRate < 0 && lead.currentTime === 0) stop();
+      else if (press && lead.playState === 'finished' &&
+               (svg.dataset.shellIcon === 'recall' || !button.matches(':hover'))) stop();
+    };
     button.addEventListener('pointerleave', leave);
-    playing.set(svg, { reason: 'hover', enter, stop });
+    playing.set(svg, { reason: 'hover', enter, stop, lead });
   }
 
   function perform(svg, reason, stagger = 0) {
@@ -230,6 +269,10 @@
     const name = svg.dataset.shellIcon;
     const live = reason === 'live';
     const key = live ? svg.closest('[data-shell-live]').dataset.shellLive : aliases[name] || name;
+    if (key === 'deploy' && svg.closest('.shell-deploy') && window.HudIcons?.HUD_ICON_PATHS) {
+      if (reason === 'hover' || reason === 'press') holdHover(svg, key, reason === 'press');
+      return;
+    }
     const hover = svg.closest('[data-shell-hover]')?.dataset.shellHover;
     if (hover || key === 'emptyShell' || svg.closest('#bottomNavBar button')) {
       if (reason === 'hover') holdHover(svg, hover || key);
@@ -641,6 +684,7 @@
           fly(7, -8);
           trace('M8 16L2 22M11 20l-2 2', 65);
           break;
+        case 'edgeSit':
         case 'recall':
           pose(art, [still, move(0, -1), move(0, 1.5), still], 420);
           break;
@@ -906,6 +950,17 @@
   }, { threshold: .15 });
 
   function watch(node) {
+    if (deployPresses.size && node.isConnected && node.dataset.shellIcon === 'recall' && !playing.has(node)) {
+      const button = node.closest('.shell-deploy');
+      const start = button && deployPresses.get(deployKey(button));
+      if (start != null && !reduced.matches && !node.closest(unavailable)) {
+        const elapsed = performance.now() - start;
+        if (elapsed < pilotDuration) {
+          revealed.add(node);
+          holdHover(node, 'deploy', true, elapsed);
+        }
+      }
+    }
     if (node.isConnected && (!revealed.has(node) || node.closest('[data-shell-live]'))) visibility.observe(node);
     else if (!node.isConnected) {
       visibility.unobserve(node);
@@ -961,9 +1016,25 @@
       return;
     }
     playControl(el, reason);
+    // A successful deployment replaces the SVG (or the whole collection
+    // tile) immediately. Keep the animation clock, never delay the action.
+    if (event.type !== 'click') return;
+    if (el.matches('.shell-deploy')) {
+      const svg = el.querySelector('svg[data-shell-icon="deploy"]');
+      const lead = playing.get(svg)?.lead;
+      if (lead) {
+        const key = deployKey(el);
+        const start = performance.now() - (lead.currentTime || 0);
+        deployPresses.set(key, start);
+        setTimeout(() => {
+          if (deployPresses.get(key) === start) deployPresses.delete(key);
+        }, pilotDuration);
+      }
+      return;
+    }
     // The dock rebuilds the selected tile synchronously when its state changes.
     // A touch or keyboard click has no subsequent mouse-enter on the new tile.
-    if (event.type === 'click' && el?.id && el.querySelector('svg[data-shell-icon]')) {
+    if (el.id && el.querySelector('svg[data-shell-icon]')) {
       requestAnimationFrame(() => {
         if (el.isConnected) return;
         const next = document.getElementById(el.id);

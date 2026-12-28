@@ -59,7 +59,7 @@ button.shell-deploy:where(:not([hidden])),
   }
   &:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   &:disabled { cursor: default; opacity: .65; }
-  & > svg { flex: none; width: 1.28em; height: 1.28em; filter: none; }
+  & > svg { flex: none; width: 1.28em; height: 1.28em; filter: none; overflow: visible; }
 }
 
 .shell-deploy[hidden] { display: none; }

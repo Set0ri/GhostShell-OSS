@@ -1,7 +1,7 @@
 'use strict';
 
 // This runs in the actual Electron renderer. No test-only API in the animation code.
-async function checkIconMotion({ check }) {
+async function checkIconMotion({ check, settle }) {
   const { HUD_ICON_PATHS, FILLED_TRAY_PATHS, renderHudIcon, renderFilledTrayIcon } = window.HudIcons;
   check(HUD_ICON_PATHS.recall === HUD_ICON_PATHS.emptyShell.split('<path class="shell-pilot"')[0],
     'Recall uses the standard shell without the pilot');
@@ -13,6 +13,8 @@ async function checkIconMotion({ check }) {
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;inset:0;z-index:999999;pointer-events:auto';
   host.innerHTML = icons.map(svg => '<button style="width:36px;height:36px">' + svg + '</button>').join('');
+  const action = host.querySelector('[data-shell-icon="deploy"]').closest('button');
+  action.className = 'shell-deploy';
   document.body.append(host);
   const before = host.innerHTML;
   const buttons = [...host.children];
@@ -22,6 +24,7 @@ async function checkIconMotion({ check }) {
   const rects = buttons.map(button => button.getBoundingClientRect());
   for (const button of buttons) hover(button);
   if (reduced) {
+    action.click();
     check(!animations(host).length && host.innerHTML === before, 'reduced motion leaves SVGs untouched');
     host.remove();
     return;
@@ -39,6 +42,19 @@ async function checkIconMotion({ check }) {
     }
     hover(button);
     check(animations(button).length === tracks.length, 'stacked animations for ' + name);
+    if (button === action) {
+      const nav = host.querySelector('[data-shell-icon="emptyShell"]');
+      const pilot = svg.querySelector('.shell-pilot');
+      check(pilot && pilot.getAttribute('d') === nav.querySelector('.shell-pilot').getAttribute('d') &&
+        pilot.previousElementSibling.getAttribute('d') === nav.firstElementChild.getAttribute('d'),
+        'Deploy uses the navigation shell and pilot');
+      const ghost = svg.firstElementChild;
+      const center = el => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+      check(Math.abs(center(ghost) - center(svg)) < .1, 'the ghost lifts straight up');
+      tracks.forEach(a => { a.currentTime = a.effect.getTiming().duration; });
+      check(getComputedStyle(ghost).opacity === '0' && getComputedStyle(pilot).opacity === '1',
+        'the ghost sits in the shell while hovering');
+    }
     if (name === 'recall') {
       const shell = svg.querySelector('path');
       check(!svg.querySelector('.shell-pilot') && tracks.some(a => a.effect.target.contains(shell)),
@@ -68,13 +84,29 @@ async function checkIconMotion({ check }) {
       }
     }
   }
-  const deploy = host.querySelector('[data-shell-icon="emptyShell"]').closest('button');
-  deploy.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  const navDeploy = host.querySelector('[data-shell-icon="emptyShell"]').closest('button');
+  navDeploy.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  action.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
   const tracks = animations(host);
   tracks.forEach(a => a.finish());
   await Promise.allSettled(tracks.map(a => a.finished));
   await new Promise(requestAnimationFrame);
   check(host.innerHTML === before && !animations(host).length, 'all SVGs return to the original markup');
+  action.onclick = () => { action.innerHTML = window.HudIcons.renderDeployLabel(true); };
+  action.click();
+  await Promise.resolve();
+  check(action.querySelector('[data-shell-icon="recall"] .shell-pilot') && animations(action).length,
+    'the landing continues when a quick click immediately replaces Deploy with Recall');
+  await settle(() => !animations(action).length);
+  check(!action.querySelector('.shell-pilot') && action.querySelector('svg').children.length === 1,
+    'the landing leaves only the empty Recall shell');
+  action.innerHTML = window.HudIcons.renderDeployLabel(false);
+  hover(action);
+  animations(action).forEach(a => a.finish());
+  action.click();
+  await Promise.resolve();
+  check(action.querySelector('.shell-pilot') && animations(action).some(a => a.playState === 'running'),
+    'a click after a settled hover replays the landing');
   const btn = buttons[0];
   btn.disabled = true;
   hover(btn);
