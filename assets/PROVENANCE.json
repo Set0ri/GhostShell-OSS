@@ -12078,8 +12078,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/registry.json": {
-      "sha256": "c048077f1d461e0409214359a239d84c3b4eee5b1ab7ff697e3e7b381f219bf9",
-      "size_bytes": 65914,
+      "sha256": "5271bcef263f72d36537f1d13471badd69de1c1ad1760ebcc006ec3c5f90e20c",
+      "size_bytes": 65901,
       "width": null,
       "height": null,
       "mime_type": "application/json",

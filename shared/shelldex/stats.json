@@ -442,16 +442,14 @@
       "downloads": 58
     },
     "nightlight_pastoral_hd": {
-      "sha256": "e5abd4e5ae6bc76c224d2562f20d0953c52a89de18b67c4a4b0d45d88ec0c07f",
+      "sha256": "f9d38f3f83a7c5e7de5c6e52ef6d9c4382dcbf2dbda04f5041386495e9c9cd3c",
       "actions": 169,
       "forms": 5,
       "generation": {
         "generated_by": "OpenAI Codex",
         "generated_on": "2026-12-15",
         "animation_pipeline": "ShellLoom HD · Pastoral V · 3× Ruby timing · RIFE 4.6 · Grove"
-      },
-      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.15/nightlight_pastoral_hd.zip",
-      "downloads": 60
+      }
     },
     "ruby_pastoral_hd": {
       "sha256": "4a8921600c17944467484dddc099ad9c701089292d9c4e1f6e4394bc33a99452",

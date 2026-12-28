@@ -173,6 +173,17 @@ test('Panorama only shows evolution forms for the matching edition', () => {
   }
 });
 
+test('only the indexed Oden archive keeps the original sizes of long growth clips', () => {
+  const oden = catalog.shells.find(row => row.slug === 'nightlight_pastoral_hd');
+  const meta = cardMetadata(oden);
+  assert.equal(meta.originalSizes, true);
+  assert.equal(meta.formCount, 5);
+  assert.ok(meta.actions.includes('ledge_sit'));
+  assert.equal(cardMetadata({...oden, sha256:'0'.repeat(64), originalSizes:true}).originalSizes, false);
+  assert.equal(cardMetadata({...oden, slug:'another_shell'}).originalSizes, false);
+  assert.equal(cardMetadata({...oden, resolutions:[{height:512}]}).originalSizes, false);
+});
+
 test('Panorama counts matching release downloads, distinguishes zero, and retains offline data', async t => {
   const store = new ShellDex(temp(t));
   const row = catalog.shells.find(p => cardMetadata(p).downloads != null);

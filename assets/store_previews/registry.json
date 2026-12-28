@@ -1641,9 +1641,9 @@
       "author": "OpenAI Codex",
       "license": "Custom / Local BYO",
       "zipFile": "zips/nightlight_pastoral_hd.zip",
-      "downloadUrl": "https://github.com/Set0ri/GhostShell-shell-packs/releases/download/shells-2026.12.15/nightlight_pastoral_hd.zip",
-      "sizeBytes": 975014554,
-      "sha256": "e5abd4e5ae6bc76c224d2562f20d0953c52a89de18b67c4a4b0d45d88ec0c07f",
+      "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.28/nightlight_pastoral_hd.zip",
+      "sizeBytes": 1070453986,
+      "sha256": "f9d38f3f83a7c5e7de5c6e52ef6d9c4382dcbf2dbda04f5041386495e9c9cd3c",
       "clipFiles": 169,
       "status": "Approved",
       "starter": true

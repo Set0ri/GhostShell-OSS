@@ -351,6 +351,12 @@ async function openPackCollection(app, opener = document.activeElement) {
     const group = pack.archived ? null : {members:variations(pack), current:pack};
     setCardPortraits(details, group, selectPack, drawPackPortrait, style);
     if (pack.archived) return;
+    if (pack.originalSizes && !ready(pack)) {
+      const hint = document.createElement('small');
+      hint.textContent = 'Original GIF + WebP sizes · ' + formatSize(pack) + ' download';
+      root.append(hint);
+      return;
+    }
     const sizeLabel = document.createElement('label');
     sizeLabel.innerHTML = `Resolution<select data-resolution>${sizes}</select>`;
     const picker = sizeLabel.querySelector('select');
@@ -375,7 +381,8 @@ async function openPackCollection(app, opener = document.activeElement) {
     if (pack.archived || ready(pack) !== copy || installing.has(pack.slug)) return;
     if (details.open) details.close();
     installing.set(pack.slug, {slug:pack.slug, name:pack.name, phase:copy ? 'prepare' : 'start', done:0, total:0});
-    status.textContent = `${copy ? 'Saving' : 'Installing'} ${pack.name} · ${h}p GIF + WebP…`;
+    const quality = !copy && pack.originalSizes ? 'Original sizes' : h + 'p GIF + WebP';
+    status.textContent = `${copy ? 'Saving' : 'Installing'} ${pack.name} · ${quality}…`;
     cards.delete(pack);
     render();
     let result;
@@ -402,7 +409,7 @@ async function openPackCollection(app, opener = document.activeElement) {
         installed.add(pack.slug);
         await load(false);
       }
-      const size = h + 'p GIF + WebP' + (result.resolution?.upscaled ? ' (upscaled)' : '');
+      const size = quality + (result.resolution?.upscaled ? ' (upscaled)' : '');
       status.textContent = copy ? `Saved ${pack.slug}-${h}p · ${size}` : `${pack.name} is ready · ${size}`;
     } else {
       status.textContent = result?.error || 'Installation is already in progress.';

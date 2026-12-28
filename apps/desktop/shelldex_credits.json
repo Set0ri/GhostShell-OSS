@@ -5706,7 +5706,7 @@
    }
   }
  },
- "e5abd4e5ae6bc76c224d2562f20d0953c52a89de18b67c4a4b0d45d88ec0c07f": {
+ "f9d38f3f83a7c5e7de5c6e52ef6d9c4382dcbf2dbda04f5041386495e9c9cd3c": {
   "slug": "nightlight_pastoral_hd",
   "generation": {
    "generated_by": "OpenAI Codex",
@@ -5888,25 +5888,25 @@
   ],
   "samples": {
    "wave": {
-    "offset": 920626320,
+    "offset": 1016065752,
     "size": 272005,
     "deflated": false,
     "sha256": "6e176da4a7b9f39b2bf770cfa4ff64d31b227430921d9e26d989f403735bc0c9"
    },
    "walk": {
-    "offset": 919114636,
+    "offset": 1014554068,
     "size": 421413,
     "deflated": false,
     "sha256": "8cd964ee7723f9e9f1561fa66e69613de055fcd09710d246dc8577dc0f677946"
    },
    "jump": {
-    "offset": 517071279,
+    "offset": 570445853,
     "size": 161115,
     "deflated": false,
     "sha256": "84281439bb9a580ec749496b2053c5be7051fd0abc2bffeb10f0fcae4dcc8b45"
    },
    "cheer": {
-    "offset": 272274810,
+    "offset": 325649384,
     "size": 605485,
     "deflated": false,
     "sha256": "3d7c3b04913d41ac5ecf4bd5e6ca13ea34bc4a387b0bedc3fb4998dedc97e522"

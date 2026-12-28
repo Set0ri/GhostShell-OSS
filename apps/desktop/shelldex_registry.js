@@ -31,11 +31,19 @@ function verifiedEdition(entry) {
   return record?.slug === entry.slug ? record : null;
 }
 
+// Oden's growth sequences include up to 423 frames. Keep the reviewed
+// mixed-size originals, just as the starter installer does. Only the exact
+// archive indexed in this build qualifies, never a flag in a remote catalog.
+function useOriginalSizes(entry) {
+  return !entry.resolutions?.length && verifiedEdition(entry)?.slug === 'nightlight_pastoral_hd';
+}
+
 function cardMetadata(entry, live) {
   const known = verifiedEdition(entry);
   const saved = require('../../shared/shelldex/stats.json').editions[entry.slug];
   return {
     ...downloadStats(entry, live),
+    originalSizes: useOriginalSizes(entry),
     family:entry.family, variation:entry.variation,
     resolutions:entry.resolutions?.map(({height, sizeBytes}) => ({height, sizeBytes})),
     formCount: saved?.sha256 === entry.sha256 ? saved?.forms : undefined,
@@ -173,6 +181,9 @@ function mergeCatalog(catalog, local, protectedSlugs) {
 
 async function install(entry, root, localArchive, request = fetch, height = delivery.defaultHeight, progress) {
   const selected = delivery.archiveFor(entry, height);
+  if (useOriginalSizes(entry)) {
+    return installArchive(entry, root, localArchive, request, selected, progress);
+  }
   return installArchive(entry, root, localArchive, request, selected, progress,
     staging => prepareInstall(staging, height, {published:selected !== entry, progress}));
 }
