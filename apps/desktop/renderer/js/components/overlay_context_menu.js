@@ -15,6 +15,7 @@
 const _MenuIcons = (typeof window !== 'undefined' && window.HudIcons)
   ? window.HudIcons
   : (typeof require !== 'undefined' ? require('./hud_icons.js') : null);
+const _MenuLabels = typeof desktopActionLabels !== 'undefined' ? desktopActionLabels : require('../data.js').desktopActionLabels;
 const _MenuForms = typeof namedPackForm === 'function' ? { namedPackForm, packForm, packArtwork }
   : (typeof require !== 'undefined' ? require('../data.js') : null);
 
@@ -200,9 +201,9 @@ class OverlayContextMenu {
       },
       {
         id: 'vision',
-        label: 'Screen Perception Scan',
+        label: _MenuLabels.vision,
         icon: _menuTrayIcon('trayVision', 14),
-        sub: 'Inspect live desktop screen',
+        sub: 'Find a window or panel edge to sit on',
         category: 'INTELLIGENCE & TOOLS',
         shortcut: 'V'
       },
@@ -319,15 +320,18 @@ class OverlayContextMenu {
 
     if (options?.includeWindowActions && this.overlayApp?.windowSensingEnabled !== false) {
       const category = 'MOTION & KINEMATICS';
-      const actions = [];
+      const actions = [
+        { id: 'window_sit', label: _MenuLabels.window_sit, icon: _menuStrokeIcon('edgeSit', 14),
+          sub: 'Sit on the top edge with feet dangling', category }
+      ];
       if (companion?.physics?.wallClimbEnabled !== false) {
-        actions.push({ id: 'window_climb', label: 'Climb a window', icon: _menuStrokeIcon('monitor', 14),
+        actions.push({ id: 'window_climb', label: _MenuLabels.window_climb, icon: _menuStrokeIcon('monitor', 14),
           sub: 'Find an exposed side and climb to the top', category });
       }
-      actions.push({ id: 'window_perch', label: 'Dangle from a window', icon: _menuStrokeIcon('wind', 14),
-        sub: 'Leap to a clear ledge and follow the window', category });
+      actions.push({ id: 'window_perch', label: _MenuLabels.window_perch, icon: _menuStrokeIcon('wind', 14),
+        sub: 'Land on an edge or hang from a high one', category });
       if (companion?.physics?.surfaceRoute) {
-        actions.push({ id: 'window_release', label: 'Hop down', icon: _menuStrokeIcon('chevronDown', 14),
+        actions.push({ id: 'window_release', label: _MenuLabels.window_release, icon: _menuStrokeIcon('chevronDown', 14),
           sub: 'Return to the desktop floor', category });
       }
       baseActions.splice(baseActions.findIndex(a => a.id === 'climb') + 1, 0, ...actions);
@@ -703,9 +707,10 @@ class OverlayContextMenu {
         return true;
       case 'typing':
         return this.overlayApp.companionManager.handleCompanionAction(comp, 'typing');
+      case 'window_sit':
       case 'window_climb':
       case 'window_perch':
-        this.overlayApp.visitWindow(comp, actionId === 'window_climb');
+        this.overlayApp.visitWindow(comp, actionId === 'window_climb', actionId === 'window_sit');
         return true;
       case 'window_release':
         physics?.stopSurfaceVisit();

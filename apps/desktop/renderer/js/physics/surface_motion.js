@@ -10,6 +10,34 @@ const SurfaceMotion = (() => {
   const library = typeof ShellLibrary !== 'undefined' ? ShellLibrary :
     (typeof require === 'function' ? require('../shell_library.js') : null);
   const isYor = (p) => /^yor_(?:plugsuit(?:_hd)?|thorn_dress_hd)$/.test(p.assetDir);
+  // Contact line (hips or braced hands) as a fraction of the exported
+  // square, including transparent margins. Keep the original art intact.
+  const seatLines = new Map(Object.entries({
+    ghostshell: .82, ghostshell_ghost: .78, orbi_navy: .89, orbi_pink: .89, aria: .85, rubber_pirate: .91,
+    nightlight_pastoral_hd: { adolescent: .72, baby: .75, adult: .73, ancient: .61, legendary: .68 },
+    milk_pastoral_hd: { adolescent: .81, baby: .84, adult: .71, ancient: .76, legendary: .62 },
+    orbi_navy_3x: .72, orbi_pink_3x: .72, aria_reef_3x: .64, viper_lantern_3x: .67,
+    kaori_pastoral_3x: .68, raven_paper_4x: .59, korra_stormglass_4x: .60, shadow_wolf_3x: .73,
+    luffy_gear5_toon_6x: { adolescent: .64, legendary: .65 }, luffy_gear5_reed_6x: .65,
+    ignis_papercraft_3x: .69, raven_etching_4x: .56, black_nika_4x: .65,
+    mote_24fps: .84, brio_24fps: .76, olo_24fps: .79, mote_ginkgo: .72,
+    cc_paper_lily_3x: .59, makima_24fps: .64,
+    reze_paper_violet_3x: .59, starlight_witch_paper_3x: .59, cyber_ta_v12b_3x: .60,
+    gojo_infinity_3x: .65, yoruichi_sunset_arc_3x: .69, nami_east_blue_3x: .58,
+    nami_scarlet_3x: .68, nami_sunwash_3x: .68, ekko_firelight_3x: .68,
+    nezuko_snow_blossom_3x: .77, kaajal: .60, boa_hancock_ink_pond: .60,
+    boa_hancock_amber_dream: .60, mother: .59, brio_lantern_ink: .70, kirby_painted: .74
+  }));
+  function seatHeight(p) {
+    const line = seatLines.get(p.assetDir);
+    if (typeof line === 'object') {
+      const form = typeof packForm === 'function' ? packForm :
+        (typeof require === 'function' ? require('../data.js').packForm : null);
+      const selected = form?.(p.shell);
+      return line[selected] ?? line.adolescent;
+    }
+    return line ?? (isYor(p) ? .59 : .76);
+  }
   const value = (v, d, lo, hi) => (Number.isFinite(+v) ? clamp(Math.round(+v), lo, hi) : d);
   function settings(p, s = {}) {
     p.walkSteps = value(s.yor_walk_steps, p.walkSteps ?? 6, 2, 16);
@@ -100,14 +128,15 @@ const SurfaceMotion = (() => {
     const monitor = p.displayTopology?.monitors?.find((m) => m.id === p.activeMonitorId);
     const visibleTop = monitor?.localBounds.y ?? 0;
     if (r.y < visibleTop || r.y > p.floorY + 0.48 * h || r.x + r.width < left || r.x > right) return null;
-    // The palms in both Pastoral ledge drawings meet the sill at 76%.
-    const seatHeight = p.assetDir === 'ruby_pastoral_hd' || p.shell?.capabilities?.motion?.overheadGrip ? 0.76 : 0.59;
-    const hang = r.y - (monitor?.localWorkArea.y ?? visibleTop) < seatHeight * h;
+    // Reserve the same headroom we use to place the seated sprite.
+    const seatLine = seatHeight(p);
+    const hang = r.y - (monitor?.localWorkArea.y ?? visibleTop) < seatLine * h;
     const clips = p.shell?.capabilities?.clips || library?.record(p.shell)?.files;
     const rig = library?.record(p.shell)?.rig;
     const overhead = rig || clips?.ceiling || clips?.grab_ceiling || clips?.climb_ceiling;
     if (hang && (panel || !overhead || !p.ceilingWalkEnabled)) return null;
-    const y = hang ? r.y - 0.06 * h : r.y - (isYor(p) ? 0.59 : 0.76) * h;
+    const contact = hang ? .06 : seatLine;
+    const y = r.y - contact * h;
     const lo = Math.max(left + width * 0.5, r.x + width * 0.31),
       hi = Math.min(right - width * 0.5, r.x + r.width - width * 0.31);
     if (hi < lo) return null;
@@ -142,14 +171,12 @@ const SurfaceMotion = (() => {
         seat != null ? [r.x + seat * r.width] : [edge + (onLeft ? 1 : -1) * width * 0.54, (lo + hi) / 2, lo, hi];
       for (const candidate of values) {
         const mid = clamp(candidate, lo, hi);
-        // A seated Brio spans 6–90% of the sprite and sits at 76%.
-        // Only the boots can be occluded by a window below the sill.
-        const seated = !hang && p.shell?.capabilities?.motion?.overheadGrip;
-        const centerY = seated ? r.y - 0.28 * h : r.y;
-        if (blocked(p, w, mid, centerY, width * 0.31, h * (seated ? 0.44 : 0.34))) continue;
+        // Test the visible body above the seat as well as the feet below.
+        if (blocked(p, w, mid, hang ? r.y : y + .48 * h, width * .31, h * (hang ? .34 : .44))) continue;
         const t = {
           x: mid - width * 0.5,
           y,
+          contact,
           hang,
           side,
           faceRight,
@@ -208,7 +235,13 @@ const SurfaceMotion = (() => {
   }
   function begin(p, choice, preferClimb = true, placed = false) {
     if (!choice || p.windowSensing === false || p.isDragging || p.isPinned || p.isSnoozed) return false;
-    const { win, panel, goal } = choice;
+    const { win, panel, goal, seatOnly = false } = choice;
+    // A pending group cue or automatic perch must not replace a requested seat.
+    if (seatOnly) {
+      p.interruptPlan?.('sit on an edge');
+      p.groupPlay = null;
+      p._raceSpeedOverride = 0;
+    }
     p.frontFlight = null;
     p.detachFromStack?.(false);
     p.setQaHoldMode(false);
@@ -219,36 +252,70 @@ const SurfaceMotion = (() => {
     p.activeWindowLedge = null;
     p._pendingLedgeTarget = null;
     p.vx = p.vy = 0;
-    p.surfaceRoute = { id: win.hwnd, win, panel, goal, useEdge: preferClimb && goal.climb && p.y > goal.y + 0.45 * p.height };
+    p.surfaceRoute = { id: win.hwnd, win, panel, goal, seatOnly, placed, live: !!choice.live,
+      useEdge: preferClimb && goal.climb && p.paceFactor > 0 && p.y > goal.y + 0.45 * p.height };
     if (placed) {
       perch(p);
       return true;
     }
     const gap = (p.surfaceRoute.useEdge ? goal.handX : goal.x) - p.x;
-    if (Math.abs(gap) > p.width * 1.1 && Math.abs(p.y - p.floorY) < 4) {
+    if (p.paceFactor > 0 && Math.abs(gap) > p.width * 1.1 && Math.abs(p.y - p.floorY) < 4) {
       p.isFacingRight = gap > 0;
       phase(p, 'approach', Math.abs(gap) > p.width * 1.9 ? 'run' : 'walk');
     } else launch(p);
     return true;
   }
-  // A gentle drop keeps its horizontal position. Throws and obscured ledges
-  // retain normal gravity, and the center of a maximized window isn't a seat.
+  // Both sources use window-relative points. Scan results can be shared
+  // across drags until the next scan, a reflow or the end of the scan cycle.
+  function panelSnapshot(p, id, items, lifetime) {
+    const win = p.desktopWindows.find(w => w.hwnd === id);
+    if (!win || !Array.isArray(items) || !items.length || p.windowSensing === false) return null;
+    const valid = items.filter(b => b && [b.x, b.y, b.width, b.height].every(Number.isFinite) &&
+      b.x >= 0 && b.y >= 0 && b.width > 0 && b.height >= 0 && b.x + b.width <= win.width && b.y < win.height);
+    return valid.length ? { id, width: win.width, height: win.height, items: valid.slice(0, 64),
+      until: performance.now() + lifetime } : null;
+  }
+  function currentPanels(p, snapshot) {
+    if (!snapshot || snapshot.until < performance.now()) return false;
+    const w = p.desktopWindows.find(w => w.hwnd === snapshot.id);
+    return !!w && w.width === snapshot.width && w.height === snapshot.height && foreground(p, w);
+  }
+  function foreground(p, win) {
+    // With the overlay itself focused there may be no foreground app window.
+    return win.isForeground || !p.desktopWindows.some(other => other.isForeground);
+  }
+  // The guide and the release must agree. Accept either the pointer on
+  // the edge or the sprite resting on it, even at the largest desktop size.
   function dropTarget(p) {
     if (p.isPinned || p.isSnoozed || p.windowSensing === false || !p.desktopWindows.length) return null;
     const cx = p.x + p.width / 2;
+    const cy = p.y + p.height / 2;
     const tolerance = clamp(p.height * 0.29, 12, 44);
-    for (const w of p.desktopWindows) {
-      if (!w.hwnd || cx < w.x || cx > w.x + w.width) continue;
-      const goal = target(p, w, null, null, (cx - w.x) / w.width);
-      if (!goal || Math.abs(goal.x - p.x) > tolerance) continue;
-      // Dragging centers the shell on the pointer. On a high title bar
-      // the glove is much higher than that center, unlike a seated pose.
-      const pointOnBar = goal.hang && p.shell?.capabilities?.motion?.overheadGrip &&
-        Math.abs(p.y + p.height / 2 - bounds(p, w, null).y) <= tolerance;
-      if (!pointOnBar && Math.abs(goal.y - p.y) > tolerance) continue;
-      return { win: w, goal, panel: null };
+    let best = null, distance = Infinity;
+    function consider(win, panel = null, live = false) {
+      const edge = bounds(p, win, panel);
+      if (cx < edge.x || cx > edge.x + edge.width) return;
+      const goal = target(p, win, panel, null, (cx - edge.x) / edge.width);
+      if (!goal || Math.abs(goal.x - p.x) > tolerance) return;
+      const pointerGap = Math.abs(cy - edge.y);
+      let gap = Math.abs(goal.y - p.y);
+      if (!goal.hang) gap = Math.min(gap, pointerGap, Math.abs(p.y + p.height - edge.y));
+      else if (p.shell?.capabilities?.motion?.overheadGrip) gap = Math.min(gap, pointerGap);
+      if (gap > tolerance) return;
+      const score = (goal.hang ? p.height : 0) + gap + pointerGap * .1;
+      if (score >= distance) return;
+      distance = score;
+      best = { win, panel, goal, edge, live, seatOnly: !goal.hang };
     }
-    return null;
+    for (const w of p.desktopWindows) {
+      if (!w.hwnd) continue;
+      consider(w);
+      for (const snapshot of [p.componentPanels, p.scannedPanels]) {
+        if (snapshot?.id !== w.hwnd || !currentPanels(p, snapshot)) continue;
+        for (const panel of snapshot.items) consider(w, panel, snapshot === p.componentPanels);
+      }
+    }
+    return best;
   }
 
   function release(p, fall = false) {
@@ -269,9 +336,10 @@ const SurfaceMotion = (() => {
     if (!r) return;
     const win = p.desktopWindows.find((w) => w.hwnd === r.id);
     // Internal dividers are sampled once. A resize can completely reflow them.
-    if (!win || (r.panel && (win.width !== r.win.width || win.height !== r.win.height))) return release(p, true);
+    if (!win || (r.panel && (win.width !== r.win.width || win.height !== r.win.height ||
+        !foreground(p, win)))) return release(p, true);
     const next = target(p, win, r.panel, r.goal.side, r.goal.seat);
-    if (!next || (r.useEdge && !next.climb && r.phase !== 'perch')) return release(p, true);
+    if (!next || (r.seatOnly && next.hang) || (r.useEdge && !next.climb && r.phase !== 'perch')) return release(p, true);
     r.win = win;
     if (r.phase === 'perch') {
       // Briefly lean against horizontal window motion, keeping the contact
@@ -335,7 +403,7 @@ const SurfaceMotion = (() => {
       if (u === 1) perch(p);
     } else if (r.phase === 'perch') {
       if (r.lean) r.lean = Math.abs(r.lean) < 0.05 ? 0 : r.lean * Math.exp(-5 * dt);
-      if (r.t >= p.perchSeconds) release(p, true);
+      if (!(r.placed && r.seatOnly) && r.t >= p.perchSeconds) release(p, true);
     }
   }
   // The first four drawings gather weight on the floor. Launch only once
@@ -391,7 +459,10 @@ const SurfaceMotion = (() => {
     speed,
     gait,
     choices,
+    panelSnapshot,
+    currentPanels,
     dropTarget,
+    seatHeight,
     target,
     begin,
     refresh,

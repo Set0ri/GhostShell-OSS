@@ -918,8 +918,10 @@ class ShimejiPhysicsEngine {
   setTravelSettings(settings) {
     Travel.settings(this, settings);
     if (this.windowSensing === false) this.setDesktopWindows([]);
-    else if (this.surfaceRoute) Travel.refresh(this);
+    else this.refreshSurfaceVisit();
   }
+
+  refreshSurfaceVisit() { Travel.refresh(this); }
 
   stopSurfaceVisit() { Travel.release(this, true); }
 
@@ -933,19 +935,40 @@ class ShimejiPhysicsEngine {
     const current = this.surfaceRoute?.id;
     const pool = choices.length > 1 ? choices.filter(c => c.win.hwnd !== current) : choices;
     const climb = preferClimb && pool.find(c => c.goal.climb);
-    return Travel.begin(this, climb || pool[0], preferClimb);
+    return Travel.begin(this, { ...(climb || pool[0]), seatOnly }, preferClimb);
   }
 
-  visitSurface(panels = [], hwnd = null, index = 0) {
-    const choices = Travel.choices(this, panels, hwnd);
+  rememberScan(panels, hwnd) {
+    this.scannedPanels = Travel.panelSnapshot(this, hwnd, panels, 45000);
+  }
+
+  setComponentSurfaces(snapshot) {
+    this.componentPanels = Travel.panelSnapshot(this, snapshot?.id, snapshot?.items, 1200);
+    const route = this.surfaceRoute;
+    if (!route?.live) return;
+    const match = this.componentPanels?.id === route.id && this.componentPanels.items.find(b =>
+      Math.abs(b.x - route.panel.x) < 6 && Math.abs(b.y - route.panel.y) < 6);
+    if (!match) return this.stopSurfaceVisit();
+    route.panel = match;
+    Travel.refresh(this);
+  }
+
+  visitSurface(panels = [], hwnd = null, index = 0, preferClimb = true) {
+    this.rememberScan(panels, hwnd);
+    const choices = Travel.choices(this, this.scannedPanels?.items || [], hwnd);
     if (!choices.length) return null;
+    // Try clear seats first, preserving foreground order within each group.
+    // Repeated scans can still visit overhead edges on tall windows.
+    choices.sort((a, b) => Number(a.goal.hang) - Number(b.goal.hang));
     const choice = choices[index % choices.length];
-    if (!Travel.begin(this, choice)) return null;
+    if (!Travel.begin(this, { ...choice, seatOnly: !choice.goal.hang }, preferClimb || choice.goal.hang)) return null;
     return { panel: !!choice.panel, climb: this.surfaceRoute.useEdge, hang: choice.goal.hang, count: choices.length };
   }
 
   setDesktopWindows(windows) {
     this.desktopWindows = Travel.localWindows(this, windows);
+    if (!Travel.currentPanels(this, this.scannedPanels)) this.scannedPanels = null;
+    if (!Travel.currentPanels(this, this.componentPanels)) this.componentPanels = null;
     if (this.surfaceRoute) {
       Travel.refresh(this);
       return;
@@ -971,7 +994,7 @@ class ShimejiPhysicsEngine {
   _computeWindowLedgeY(win) {
     if (!win) return this.ceilingY;
     const rawTop = Number(win.topLedgeY !== undefined ? win.topLedgeY : win.y || 0);
-    return Math.max(this.ceilingY, Math.min(this.floorY - 24, rawTop - this.height + Math.round(this.height * 0.24)));
+    return Math.max(this.ceilingY, Math.min(this.floorY - 24, rawTop - this.height * Travel.seatHeight(this)));
   }
 
   _pickTargetWindow(titleHint = null) {

@@ -260,7 +260,7 @@ test('LabsComponent QA Bench renders all requested tests, forwards IPC with qaHo
   assert.ok(container.innerHTML.includes('id="labsQaBenchCard"'), 'Labs must render QA Bench card');
   assert.ok(container.innerHTML.includes('id="labsQaArena"'), 'Labs must render bounded live physics arena');
   assert.ok(container.innerHTML.includes('id="labsQaBaseSpriteImg"'), 'Labs must render raw Base Animation comparison image');
-  ['Walk Left', 'Walk Right', 'Move Left', 'Move Right', 'Crawl Floor Left', 'Climb Left Wall', 'Climb Right Wall', 'On Ceiling Left', 'Jump Very High', 'Float All the Way Down', 'Land'].forEach(label => {
+  ['Walk Left', 'Walk Right', 'Move Left', 'Move Right', 'Crawl Floor Left', 'Climb Left Wall', 'Climb Right Wall', 'On Ceiling Left', 'Sit on an edge', 'Jump to a window', 'Jump Very High', 'Float All the Way Down', 'Land'].forEach(label => {
     assert.ok(container.innerHTML.includes(label), `Labs QA Bench must contain button: ${label}`);
   });
 

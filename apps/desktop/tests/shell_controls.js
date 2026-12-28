@@ -15,7 +15,7 @@ function mockBridge(ipcMain) {
   ipcMain.handle('start-dictation', () => { dictation++; return true; });
   ipcMain.handle('get-desktop-windows', () => ({ windows }));
   ipcMain.handle('capture-screen-thumbnail', (_, opts) => opts.surfaceScan
-    ? { success: true, windows, boundsOnly: true }
+    ? { success: true, windows, panelWindowId: 12, panels: [{ x: 90, y: 138, width: 300, height: 90 }] }
     : { success: true, data: 'data:image/jpeg;base64,' + Buffer.from('frame ' + ++frame).toString('base64') });
   ipcMain.handle('true-ai-query', (_, payload) => {
     if (payload.screenshotBase64) queries++;
@@ -331,7 +331,7 @@ async function checkVisionControls({ check, byId, settle }) {
   check(!app.isLiveShareActive && !app.trueAiEngine.isRunning, 'stop live sharing mid-capture');
   tile('Scan');
   await settle(() => c.physics.surfaceRoute || !app.speechBubble.text.includes('Looking'));
-  check(c.physics.surfaceRoute, 'scan starts a ledge visit ' + app.speechBubble.text);
+  check(c.physics.surfaceRoute?.seatOnly, 'scan starts a seated visit ' + app.speechBubble.text);
   c.physics.stopSurfaceVisit();
 
   const start = performance.now();
@@ -414,9 +414,13 @@ async function checkContextActions({ check, byId, settle, fits }) {
   check(p.surfaceRoute.useEdge, 'window climb catches a visible side');
   choose('window_release');
   check(!p.surfaceRoute, 'hop down interrupts the visit');
+  choose('window_sit');
+  await settle(function sitting() { return p.surfaceRoute; });
+  check(p.surfaceRoute.seatOnly && !p.surfaceRoute.goal.hang && !p.surfaceRoute.useEdge, 'sit targets the top of a window');
+  choose('window_release');
   choose('window_perch');
   await settle(function perching() { return p.surfaceRoute; });
-  check(!p.surfaceRoute.useEdge, 'dangle goes directly to the ledge');
+  check(!p.surfaceRoute.useEdge, 'jump goes directly to the ledge');
   p.startDrag(330, 220);
   p.dragTo(330, 220);
   const guide = document.querySelector('.window-perch-guide');
@@ -433,7 +437,18 @@ async function checkContextActions({ check, byId, settle, fits }) {
   app.handleOverlayMessage({ type: 'privacy-shield-updated', paused: false });
   choose('vision');
   await settle(function scanning() { return p.surfaceRoute; });
-  p.stopSurfaceVisit();
+  check(p.surfaceRoute.seatOnly && !p.surfaceRoute.useEdge, 'Visual Scan jumps directly to a seat');
+  const pointer = (el, type, x, y) => el.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }));
+  pointer(c.mascotEl, 'mousedown', p.x + 30, p.y + 30);
+  pointer(window, 'mousemove', 285, 358);
+  check(!guide.hidden && guide.offsetTop === 356, 'guide marks the scanned panel');
+  pointer(window, 'mouseup', 285, 358);
+  p.tick(1 / 24);
+  check(guide.hidden && p.surfaceRoute?.placed && p.surfaceRoute.panel && p.surfaceRoute.seatOnly,
+    'manual placement keeps the selected panel');
+  check(c.spriteImg.src.endsWith('/sit_and_dangle_legs_strip.png'), 'play the seated strip');
+  choose('window_release');
+  check(!p.surfaceRoute, 'Hop down releases a placed shell');
   const peer = manager.deployCompanion('lucy_24fps_shimeji', {x: 520, y: 200, dropFromTop: false, skipGreeting: true});
   peer.physics.stop();
   manager.focusCompanion(c.id);

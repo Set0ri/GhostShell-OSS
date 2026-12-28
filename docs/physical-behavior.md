@@ -6,7 +6,13 @@ A shell can notice a pause, walk toward a window, catch its edge, climb, pull it
 
 ## Controls
 
-- On desktop, open Settings and find Activity. Character uses the shell's movement personality. Still stops automatic plans. Chill, Balanced and Active change how often different actions are selected. Movement speed controls travel separately. Turn off window sensing to discard window geometry. Turn off automatic visits to keep manual visits.
+- **Explore when idle** lets shells jump or climb onto clear ledges. Turn on **Window sensing** in Settings → Exploration and choose a movement mode other than **Still** in Activity. The shell prefers a seat when one is available. Turning off automatic visits leaves manual placement and Visual Scan available.
+- **Visual Scan** looks for an exposed window or panel edge with enough room to sit. The shell jumps to the ledge and swings its feet for the configured perch time. Scan again within 45 seconds with the same window in front to cycle through other edges, including overhead holds when available.
+- **Drag to place** a shell on a window top. Pause until a short line marks the edge, then release. The shell stays there until you move it, choose **Hop down**, start another action or lose the ledge. A throw still sends the shell flying. A high title bar with too little headroom may allow a handhold instead.
+- **Place on a component** by dragging onto a visible card, dialog or supported browser panel. For other apps, run **Visual Scan** first. For 45 seconds, you can place any deployed shell on a detected panel without another capture. The edge follows its window. Resizing the window discards the panel measurements. Scan again after scrolling or changing the layout.
+- **Sit on an edge** in the desktop right-click menu uses window positions only. Both sitting controls and drag placement use the same animation. Orbi Navy Classic, Orbi Pink Classic, Toko Classic and Luffy Classic keep their existing sitting clips.
+
+- In Activity, Character uses the shell's movement personality. Chill, Balanced and Active change how often different actions are selected. Movement speed controls travel separately. Turn off window sensing to discard window geometry.
 - Edges only excludes interior components. Balanced occasionally explores them during a pause. Adventurous tries them more often. Each candidate must have room for the shell, match the current window and stay clear of the pointer. GhostShell can measure its own visible cards and dialogs. The optional browser bridge in `v2/apps/desktop/spatial` supplies rectangles for a matching foreground page. Without either source, interior detection relies on recent frames from an explicitly approved Live Share. A manual visual scan remains a separate request.
 - Natural encounters allow nearby companions to play. Frequent shortens the wait between ordinary encounters. Off prevents new automatic encounters. Manual actions and the existing story and paired animation tools remain available.
 - In Labs, expand Physical behavior for the active sequence, recent choices, current target, weights after filtering, cooldowns and interruptions.
@@ -22,6 +28,8 @@ The [group planner](shared-runtime-plan.md#group-behavior) chooses partners, rol
 Each profile row follows the order of `families`. A zero removes a family. Each eligible family receives a score of `(weight × profile × context) ^ (1 / temperature)`. A weighted draw chooses a family, then the engine prefers a sequence it has not played recently. Adding more clips to one family does not multiply its probability. A small set of shared inputs in `fixtures.json` tests the same decisions on all three platforms.
 
 Desktop reads ShellLoom roles from the actual files in the selected form. Aliases that share a file count once. A walk used as a fallback for a jump cannot qualify for a jump. The physics engine owns wall contacts, landings and timing. Context-specific poses such as an edge peek or a window push require an appropriate surface. A visual push can play with window movement disabled. The social coordinator reserves eligible neighbors and releases a group when one participant is grabbed, pinned, recalled or otherwise unavailable.
+
+The planner's `ledge_dangle` role uses the same seated artwork as **Sit on an edge**. For Oden that is `ledge_sit` in each of his five forms. His hindquarters rest on the ledge and his front paws hang over it. If he grows while sitting where you placed him, the new form's contact point keeps him on the same edge.
 
 A desktop pack may add a short sequence under `motion.sequences` in its manifest. The example uses existing roles.
 
@@ -56,6 +64,8 @@ rustup target add wasm32-unknown-unknown
 npm run build:runtime --prefix apps/desktop
 node apps/desktop/tests/test_runtime_bindings.js
 node apps/desktop/tests/test_physical_behavior.js
+node apps/desktop/tests/test_edge_sitting.js
+node apps/desktop/tests/test_starter_seats.js
 (cd apps/desktop && node_modules/.bin/electron tests/workspace_smoke.js --body-only)
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 # On macOS

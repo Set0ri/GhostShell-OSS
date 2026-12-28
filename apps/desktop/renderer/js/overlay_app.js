@@ -1180,12 +1180,12 @@ class CompanionInstance {
       this._perchGuide.setAttribute('aria-hidden', 'true');
       parent.appendChild(this._perchGuide);
     }
-    const { goal, win } = target;
+    const { goal, edge } = target;
     const guide = this._perchGuide;
-    const width = Math.min(win.width, Math.max(84, p.width * 1.4));
+    const width = Math.min(edge.width, Math.max(84, p.width * 1.4));
     guide.style.width = width + 'px';
-    guide.style.left = Math.max(win.x, Math.min(win.x + win.width - width, goal.x + (p.width - width) / 2)) + 'px';
-    guide.style.top = Math.max(0, win.topLedgeY - 2) + 'px';
+    guide.style.left = Math.max(edge.x, Math.min(edge.x + edge.width - width, goal.x + (p.width - width) / 2)) + 'px';
+    guide.style.top = Math.max(0, edge.y - 2) + 'px';
     guide.hidden = false;
   }
 
@@ -1377,8 +1377,10 @@ class CompanionInstance {
           this.mascotEl.style.pointerEvents = '';
         }
 
-        // Keep parent container upright except gentle ledge dangle sway
-        const isDangling = Boolean(PhysicsState && data.state === PhysicsState.LEDGE_DANGLE);
+        // Seated clips already swing their feet. Keep the contact line still.
+        const route = this.physics?.surfaceRoute;
+        const onEdge = Boolean(PhysicsState && data.state === PhysicsState.LEDGE_DANGLE);
+        const isDangling = onEdge && !!route?.goal.hang;
         if (this.mascotEl.classList) {
           if (typeof this.mascotEl.classList.toggle === 'function') {
             this.mascotEl.classList.toggle('is-ledge-dangling', isDangling);
@@ -1389,12 +1391,10 @@ class CompanionInstance {
           }
         }
         this.mascotEl.style.transform = isDangling ? '' : 'none';
-        const route = this.physics?.surfaceRoute;
         if (route || this.mascotEl.style.rotate || this.mascotEl.style.transformOrigin) {
-          const lean = isDangling ? route?.lean : 0;
+          const lean = onEdge ? route?.lean : 0;
           this.mascotEl.style.rotate = lean ? lean.toFixed(2) + 'deg' : '';
-          this.mascotEl.style.transformOrigin = isDangling && route
-            ? '50% ' + (route.goal.hang ? '6%' : '76%') : '';
+          this.mascotEl.style.transformOrigin = onEdge && route ? '50% ' + route.goal.contact * 100 + '%' : '';
         }
       }
 
@@ -5820,8 +5820,8 @@ class OverlayApp {
       const nowMs = (tick && typeof tick === 'object' && tick.nowMs !== undefined)
         ? tick.nowMs
         : (fallbackNowMs !== undefined ? fallbackNowMs : performance.now());
-      if (this.physicalDirector?.enabled) this.physicalDirector.observe?.();
-      else this._maybeVisitWindow(nowMs);
+      this.physicalDirector?.observe?.();
+      if (!this.physicalDirector?.enabled) this._maybeVisitWindow(nowMs);
       if (this.worldBlackboard && typeof this.worldBlackboard.updateSpatial === 'function') {
         const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1920;
         const winH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 1080;
@@ -6886,7 +6886,9 @@ class OverlayApp {
             // Tuck any open modals cleanly during physical flight (preserving draftText without backoff penalty)
             this.closeAllChromeToIdle({ skipBackoff: true });
             this.companionManager.focusCompanion(comp.id);
+            this._scanTicket = (this._scanTicket || 0) + 1;
             comp.physics.startDrag(e.clientX, e.clientY);
+            this.physicalDirector?.observe?.(true);
             if (typeof comp.syncAttentiveHold === 'function') {
               comp.syncAttentiveHold();
             }
@@ -8254,7 +8256,7 @@ class OverlayApp {
     }
   }
 
-  async visitWindow(companion, preferClimb) {
+  async visitWindow(companion, preferClimb, seatOnly = false) {
     const p = companion?.physics;
     const api = globalThis.window?.ghostShellApi;
     const tell = text => this.speechBubble?.show(text, true, { author: companion?.shell?.shortName, chatPaired: false });
@@ -8270,7 +8272,10 @@ class OverlayApp {
           this.companionManager.companions.get(companion.id) !== companion || p.state !== state) return;
       if (!Array.isArray(info?.windows)) return tell('Window positions are unavailable.');
       this.companionManager.setDesktopWindows(info.windows);
-      if (!p.visitWindow(preferClimb)) return tell('I need a clear edge. Try moving a window down a little.');
+      if (!p.visitWindow(preferClimb, seatOnly)) {
+        return tell(seatOnly ? 'I need room to sit. Move a window down a little or try Visual Scan.'
+          : 'I need a clear edge. Try moving a window down a little.');
+      }
       this._followWindow(companion);
     } catch (_) {
       if (ticket === this._scanTicket) tell('Window positions are unavailable.');
@@ -8301,6 +8306,7 @@ class OverlayApp {
     tell('Looking for a clear window edge…');
     const ticket = this._scanTicket = (this._scanTicket || 0) + 1;
     const stillCurrent = () => ticket === this._scanTicket &&
+      this.windowSensingEnabled && !p.isPinned && !p.isDragging && !p.isSnoozed &&
       active === this.companionManager?.getActiveCompanion() && !this.permissionGate?.privacyShieldPaused;
     try {
       // Let the dock clear before looking for edges. The main process returns
@@ -8318,16 +8324,22 @@ class OverlayApp {
       const key = String(result.panelWindowId || wins[0]?.hwnd || '');
       const last = active._lastSurfaceScan;
       const next = last?.key === key && Date.now()-last.time < 45000 ? last.index+1 : 0;
-      const visit = p.visitSurface(result.panels || [], result.panelWindowId, next);
+      // A scan is explicit. Share just the measured rectangles so the user
+      // can place any deployed shell on the same panel without another capture.
+      const panels = result.panels || [];
+      for (const c of this.companionManager.companions.values()) {
+        if (c !== active) c.physics?.rememberScan?.(panels, result.panelWindowId);
+      }
+      const visit = p.visitSurface(panels, result.panelWindowId, next, false);
       if (!visit) return tell('No clear ledge here. Try moving a window down or making me smaller.');
       active._lastSurfaceScan = {key, index: next % visit.count, time: Date.now()};
       const where = visit.panel ? 'the panel' : 'the window';
-      const motion = visit.climb ? 'Climbing' : 'Jumping to';
+      const motion = visit.hang ? 'I’ll hang from' : 'I’ll sit on';
       const needsAccess = api.platform === 'darwin' && result.screenAccessStatus && result.screenAccessStatus !== 'granted';
       const extra = result.boundsOnly
         ? (needsAccess ? ' Window edges only. Screen Recording access enables panel detection.' : ' Window edges only this time.')
         : visit.count > 1 ? ' Scan again for another edge.' : '';
-      tell(motion + ' ' + where + '.' + extra);
+      tell(motion + ' ' + where + ' edge.' + extra);
       this._followWindow(active);
       return visit;
     } catch (_) {

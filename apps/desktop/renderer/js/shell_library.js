@@ -59,6 +59,16 @@ const ShellLibrary = (() => {
     return strip && entry.strips.includes(key) ? 'sheets/' + key + '_strip.png' : entry.files[key];
   }
 
+  // These earlier editions have two seated views. The front view swings
+  // the feet. Newer packs use ledge_dangle for a two-handed hang.
+  const frontSeats = new Set(['ruby_pastoral_hd', 'zero_two_mesh_hd_v2', 'luffy_reed_hd_v2', 'chopper_lit_hd_v2']);
+  function edgeSeatKey(shell) {
+    const files = shell?.capabilities?.clips || record(shell)?.files;
+    if (frontSeats.has(id(shell)) && files?.ledge_dangle) return 'ledge_dangle';
+    return ['ledge_sit', 'sit_and_dangle_legs', 'ledge_dangle', 'sitdanglelegs', 'sitanddanglelegs',
+      'dangle_legs', 'sit', 'idle'].find(key => own(files, key));
+  }
+
   // Ordered candidates protect surface semantics. Ceiling crawl and floor crawl
   // are different engine states even when only one crawl drawing is available.
   const motion = {
@@ -66,7 +76,7 @@ const ShellLibrary = (() => {
     jump: ['jump', 'jumping', 'fall', 'run', 'walk'], fall: ['fall', 'falling', 'jump'],
     land: ['landing', 'land', 'sit'], dragged: ['dragged', 'pinched', 'fall'],
     climb: ['climb', 'climb_wall', 'grab_wall', 'walk'], crawl: ['ceiling', 'climb_ceiling', 'grab_ceiling', 'crawl', 'climb'],
-    floor_crawl: ['crawl', 'creep', 'walk'], ledge_dangle: ['ledge_dangle', 'sit_and_dangle_legs', 'sit'],
+    floor_crawl: ['crawl', 'creep', 'walk'],
     sit: ['sit'], sleep: ['sleep', 'sit'], balloon: ['balloon', 'fall'],
     cheer: ['cheer', 'wave'], meat_feast: ['meat_feast', 'meat', 'eat_popcorn', 'cheer']
   };
@@ -78,6 +88,9 @@ const ShellLibrary = (() => {
     else if (state === 'jump' && physics?.surfaceRoute?.phase === 'mantle' && physics.surfaceRoute.pullUpSeconds) return file(shell,'pull_up',strip);
     else if (['climb','ledge_dangle'].includes(state) && physics?.surfaceRoute?.gesture) return file(shell, physics.surfaceRoute.gesture, strip);
     else if (state === 'ledge_dangle' && physics?.surfaceRoute?.goal?.hang) state = 'crawl';
+    else if (state === 'ledge_dangle') {
+      return file(shell, edgeSeatKey(shell), strip);
+    }
     else if (state === 'run' && fallback === 'dash') state = 'dash';
     else if (state === 'cheer' || state === 'meat_feast') {
       const key = pick(shell, physics?.currentActionName, fallback === 'idle' ? null : fallback);
@@ -90,7 +103,6 @@ const ShellLibrary = (() => {
 
   // Alternate controller vocabulary used by the 37-action bench plus its six extras.
   const reactions = {
-    SitDangleLegs: ['sit_and_dangle_legs', 'ledge_dangle', 'sit'],
     SitLookUp: ['sit_and_look_up', 'sit'], Sprawl: ['sprawl', 'sleep', 'sit'],
     Yawn: ['yawn', 'sit'], Wave: ['wave', 'cheer'], Cheer: ['cheer', 'wave'],
     Dance: ['dance', 'cheer'], Spin: ['twirl', 'dance', 'dash'], Flip: ['flip', 'jump'],
@@ -109,6 +121,7 @@ const ShellLibrary = (() => {
   };
   function command(shell, action, right) {
     if (typeof action !== 'string' || !record(shell)) return action;
+    if (action === 'SitDangleLegs') return 'clip_' + edgeSeatKey(shell);
     const side = right ? 'right' : 'left';
     if (['Dash','dash','foraging_dash'].includes(action)) return 'dash_' + side;
     if (action === 'CeilingCrawl' || action === 'ceiling') return 'ceiling_crawl_' + side;
@@ -129,6 +142,6 @@ const ShellLibrary = (() => {
     return p.state;
   }
 
-  return { id, shortTitle, record, score, compare, describe, keys, social, pick, file, fromState, role, command, rigAction };
+  return { id, shortTitle, record, score, compare, describe, keys, social, pick, file, edgeSeatKey, fromState, role, command, rigAction };
 })();
 if (typeof module !== 'undefined') module.exports = ShellLibrary;

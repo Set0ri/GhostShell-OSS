@@ -1232,7 +1232,7 @@ class LabsComponent {
       { tool: 'change_pose', param: 'Jumping', label: 'Jump' },
       { tool: 'say_dialogue', param: 'Ready when you are!', label: 'Cheer' },
       { tool: 'recenter', param: 'center', label: 'Return to center' },
-      { tool: 'change_pose', param: 'SitAndDangleLegs', label: 'Sit and dangle legs' }
+      { tool: 'change_pose', param: 'SitAndDangleLegs', label: 'Sit on an edge' }
     ];
 
     const currentCase = testCases[this.toolCycleIndex % testCases.length];
@@ -1455,8 +1455,8 @@ class LabsComponent {
           { id: 'ceiling_crawl_right', label: 'On Ceiling Right', surface: 'Ceiling', hint: 'Locked to y = ceilingY moving right' },
           { id: 'hang_ceiling', label: 'Hang Ceiling', surface: 'Ceiling', hint: 'Stationary ceiling cling check' },
           { id: 'ceiling_drop', label: 'Ceiling Drop', surface: 'Air', hint: 'Detach cleanly into gravity fall' },
-          { id: 'jump_to_top_ledge', label: 'Top Ledge Dangle', surface: 'Ceiling', hint: 'Jump to screen top edge and dangle legs' },
-          { id: 'jump_to_window_ledge', label: 'Jump Window Ledge', surface: 'Window Ledge', hint: 'Leap onto active window top bezel and perch' },
+          { id: 'jump_to_top_ledge', label: 'Sit on the top edge', surface: 'Ceiling', hint: 'Jump to screen top edge and dangle legs' },
+          { id: 'jump_to_window_ledge', label: 'Jump to a window', surface: 'Window Ledge', hint: 'Leap onto active window top bezel and perch' },
           { id: 'climb_window_left', label: 'Climb Window Left', surface: 'Window Edge', hint: 'Scale open window left side and mantle onto ledge' }
         ]
       },
@@ -1479,7 +1479,7 @@ class LabsComponent {
         actions: [
           { id: LABS_IDLE, label: 'Idle', surface: 'Floor', hint: 'Resting loop' },
           { id: 'Sit', label: 'Sit', surface: 'Floor', hint: 'Seated rest posture' },
-          { id: 'SitAndDangleLegs', label: 'Dangle Legs', surface: 'Floor', hint: 'Edge sit / dangle animation' },
+          { id: 'SitAndDangleLegs', label: 'Sit on an edge', surface: 'Floor', hint: 'Edge sit / dangle animation' },
           { id: 'SitAndLookUp', label: 'Look Up', surface: 'Floor', hint: 'Upward gaze seated pose' },
           { id: 'Sprawl', label: 'Sprawl', surface: 'Floor', hint: 'Floor lounge / sprawl pose' },
           { id: 'Pinched', label: 'Pinched / Dragged', surface: 'Air', hint: 'Held suspension check' },
@@ -1633,7 +1633,9 @@ class LabsComponent {
       return dir + '/' + LabsLibrary.file(shell, actId.slice(5));
     }
     if (shell?.capabilities?.clips && dataMod.resolvePackClip) {
-      const file = dataMod.resolvePackClip(shell, actId.replace(/^clip_/, ''));
+      const file = actId === 'SitAndDangleLegs'
+        ? dataMod.resolvePackClip(shell, 'ledge_dangle', {})
+        : dataMod.resolvePackClip(shell, actId.replace(/^clip_/, ''));
       return dir + '/' + file;
     }
     if (qaDef && qaDef.gif) {
