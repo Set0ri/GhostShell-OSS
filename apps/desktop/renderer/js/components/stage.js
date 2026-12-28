@@ -661,7 +661,7 @@ class StageComponent {
       const named = StageForms.namedPackForm(shell);
       const selected = StageForms.packForm(shell);
       const detail = named || globalThis.Growth?.eligible(shell) ? 'Form' : 'Evolution';
-      for (const age of StageForms.evolutionStages) {
+      for (const age of named ? Object.keys(named.labels) : StageForms.evolutionStages) {
         if (age !== 'adolescent' && !forms[age]) continue;
         items.push({
           key: 'form:' + age, form: age, detail, current: selected === age,
@@ -698,8 +698,13 @@ class StageComponent {
       this.setState(key);
       return;
     }
-    StageForms.packForm(shell, form);
-    if (StageForms.namedPackForm(shell)) {
+    const selected = StageForms.packForm(shell, form);
+    if (shell.capabilities?.motion?.transformations && selected === form) {
+      const clip = shell.capabilities.clips.theme_transform;
+      if (selected === 'adolescent') this.setState('resting', { autoReturnToIdle: false });
+      else this.setState('theme_transform', { actionHoldDelayMs: shell.capabilities.motion.durations[clip] });
+      this.app.header?.update();
+    } else if (StageForms.namedPackForm(shell)) {
       // Named outfits keep the current action, including a live desktop action.
       this.update();
       this.app.header?.update();

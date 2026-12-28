@@ -698,6 +698,10 @@ class OverlayContextMenu {
       const target = actionId.slice('pack_form_'.length);
       if (!form || !Object.hasOwn(form.labels, target)) return false;
       _MenuForms.packForm(shell, target);
+      if (shell.capabilities?.motion?.transformations) {
+        const action = target === 'adolescent' ? 'resting' : 'theme_transform';
+        this.overlayApp.companionManager.handleCompanionAction(comp, action, { soloOnly: true });
+      }
       physics?._emitTick?.();
       return true;
     }

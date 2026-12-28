@@ -110,6 +110,29 @@ function readPackMotion(dir, manifest, clips) {
   for (const age of Object.keys(forms)) {
     if (!forms[age]['idle.gif']) delete forms[age];
   }
+  // Reversible transformations share the base shell's action names and clock.
+  // Keep them separate from age progression. Ignore partial or undeclared takes.
+  const transformations = [];
+  if (!Object.keys(forms).length && Array.isArray(spec.transformations)) {
+    const required = ['idle', 'theme_transform', 'theme_move', 'theme_attack'].map(key => clips[key]);
+    for (const item of spec.transformations) {
+      const id = item?.id, name = item?.name;
+      if (typeof id !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id) ||
+          id.length > 48 || ['base', 'baby', 'adolescent', 'adult', 'ancient', 'legendary'].includes(id) ||
+          id in forms || id === 'prototype') continue;
+      if (typeof name !== 'string' || !name.trim() || name.length > 72 || /[<>&"'\x00-\x1f]/.test(name)) continue;
+      const art = {};
+      for (const gif of Object.keys(durations)) {
+        const file = 'form-' + id + '--' + gif.slice(0, -4) + '.webp';
+        if (declared.has(file) && files.has(file)) art[gif] = file;
+      }
+      if (new Set(required).size !== required.length || !required.every(file => art[file])) continue;
+      forms[id] = art;
+      const entry = { id, name: name.trim() };
+      if (['challenge', 'focus', 'celebrate', 'explore'].includes(item.cue)) entry.cue = item.cue;
+      transformations.push(entry);
+    }
+  }
   // Opt in by action name. Only actual timed clips can set the idle clock.
   const idleVariants = new Set();
   if (Array.isArray(spec.idleVariants) && durations[clips.idle]) {
@@ -130,6 +153,7 @@ function readPackMotion(dir, manifest, clips) {
     if (valid.length) sequences[family] = valid;
   }
   return { poses, durations, cuts, bridges,
+    ...(transformations.length ? { transformations } : {}),
     ...(phaseAware ? { phaseAware } : {}),
     ...(spec.overheadGrip === true && clips.ceiling && clips.climb_ceiling ? { overheadGrip: true } : {}),
     ...(Object.keys(sequences).length ? { sequences } : {}), ...(Object.keys(alternates).length ? { alternates } : {}),

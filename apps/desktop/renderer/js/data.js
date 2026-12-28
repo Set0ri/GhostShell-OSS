@@ -1599,11 +1599,13 @@ function packForm(shell, selection) {
   const growing = globalThis.Growth?.get(shell);
   if (growing) return growing.form;
   const key = 'ghostshell.form.' + shell.assetDir;
-  const valid = age => age === 'adolescent' || (evolutionStages.includes(age) && forms[age]?.['idle.gif']);
+  const valid = age => age === 'adolescent' ||
+    ((evolutionStages.includes(age) || shell.capabilities.motion.transformations?.some(t => t.id === age)) &&
+      forms[age]?.['idle.gif']);
   if (valid(selection)) {
     activeForms.set(key, selection);
     try { globalThis.window?.localStorage?.setItem(key, selection); } catch (_) { /* Session only. */ }
-  } else if (!activeForms.has(key)) {
+  } else if (!valid(activeForms.get(key))) {
     let saved;
     try { saved = globalThis.window?.localStorage?.getItem(key); } catch (_) { /* No browser storage. */ }
     activeForms.set(key, valid(saved) ? saved : 'adolescent');
@@ -1627,6 +1629,16 @@ const costumeNames = new Map([
   ['cc_paper_lily_3x', ['C.C.', 'Lily gown', 'White pilot suit']],
 ]);
 function namedPackForm(shell) {
+  const transformations = shell?.capabilities?.motion?.transformations;
+  if (transformations?.length) {
+    const selected = packForm(shell);
+    const labels = { adolescent: 'Base', ...Object.fromEntries(transformations.map(t => [t.id, t.name])) };
+    const keys = Object.keys(labels);
+    const name = shell.shortName || shell.name || shell.assetDir;
+    // Transformations belong to the Form menu, never the edition portrait tray.
+    return { labels, selected, switchOnly: true, next: keys[(keys.indexOf(selected) + 1) % keys.length],
+      title: name + ' · ' + labels[selected], keywords: [name, ...Object.values(labels)].join(' ') };
+  }
   const names = costumeNames.get(shell?.assetDir);
   if (!names || !shell.capabilities?.motion?.forms?.legendary?.['idle.gif']) return null;
   const [name, adolescent, legendary] = names;
