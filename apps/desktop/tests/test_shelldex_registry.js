@@ -177,6 +177,7 @@ test('only the indexed Oden archive keeps the original sizes of long growth clip
   const oden = catalog.shells.find(row => row.slug === 'nightlight_pastoral_hd');
   const meta = cardMetadata(oden);
   assert.equal(meta.originalSizes, true);
+  assert.ok(Number.isSafeInteger(meta.downloads) && meta.downloads >= 0);
   assert.equal(meta.formCount, 5);
   assert.ok(meta.actions.includes('ledge_sit'));
   assert.equal(cardMetadata({...oden, sha256:'0'.repeat(64), originalSizes:true}).originalSizes, false);
