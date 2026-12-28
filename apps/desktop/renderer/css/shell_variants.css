@@ -45,6 +45,15 @@
     transform:none; opacity:.5; pointer-events:none; z-index:1;
   }
   .card-floor-shadow { opacity:.55; }
+  /* Leave room for Deploy below the rule on compact cards. Painted scenes
+     already have a ground plane of their own. */
+  .card-avatar-circle:has(.base-idle):not(:has(.card-landscape)) {
+    --idle-floor:max(16px, 11%);
+    &::after, .card-floor-shadow { bottom:var(--idle-floor); translate:0 50%; }
+    :is(.card-avatar-img,.card-static-canvas) {
+      position:absolute; bottom:var(--idle-floor); translate:0 var(--idle-inset, 0%);
+    }
+  }
   .pastel-shell-card:hover .card-avatar-circle { transform:scale(1.02); }
 }
 :is(#wardrobeUnifiedSheet,#packSheet)[data-preview-size="compact"] :is(#wardrobeGrid,#packGrid)[data-casing="adaptive"] {

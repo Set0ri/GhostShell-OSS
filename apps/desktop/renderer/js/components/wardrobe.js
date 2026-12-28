@@ -199,6 +199,23 @@ function drawStylePortrait(shell, canvas, source = stylePortraitSource(shell)) {
   img.src = source;
 }
 
+// Read the frozen drawing once. Share its foot line with the whole hover
+// loop, including the vertical padding from object-fit: contain.
+function alignBaseIdle(canvas) {
+  const stage = canvas.parentElement;
+  if (stage.querySelector('.card-landscape')) return;
+  const { width, height } = canvas;
+  const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+  const side = Math.max(width, height);
+  for (let i = pixels.length - 1; i >= 0; i -= 4) {
+    if (pixels[i] < 64) continue;
+    const bottom = Math.floor(i / (4 * width)) + 1;
+    const inset = (side - height) / 2 + height - bottom;
+    stage.style.setProperty('--idle-inset', (100 * inset / side) + '%');
+    break;
+  }
+}
+
 function collectionSizeButtons(current, id, grid) {
   return `<div id="${id}" role="group" aria-label="Shell preview size">
     ${PREVIEW_SIZES.map(size => `
@@ -883,6 +900,7 @@ class WardrobeComponent {
           if (drawCollectionFrame(img, canvas)) {
             canvas.classList.add('ready');
             img.classList.add('frozen-hidden');
+            if (canvas.classList.contains('base-idle')) alignBaseIdle(canvas);
           }
         } catch (_) {}
       };
@@ -1213,12 +1231,16 @@ class WardrobeComponent {
       const downloadTitle = shell.catalogDownloads == null
         ? '0 recorded downloads · No public counter'
         : meta.downloadsExact + (meta.downloadsNum === 1 ? ' download' : ' downloads');
-      const restSprite = getRest(shell);
+      // Transformations are actions on one shell. Keep its collection card on
+      // the base idle without writing to the live player's saved form.
+      const baseIdle = isInstalled && shell.capabilities?.motion?.transformations?.length
+        ? stylePortraitSource(shell, 'adolescent') : null;
+      const restSprite = baseIdle ? { url: baseIdle, needsCanvasFreeze: true } : getRest(shell);
       // Some older shells have a small shime1 frame and a sharper idle portrait
       // alongside it. Only use a preview explicitly listed for this same folder.
       const largePortrait = restSprite.url?.endsWith('/shime1.png') &&
         shell.avatar === restSprite.url.replace(/shime1\.png$/, 'preview.png');
-      const idleSprite = getIdle(shell);
+      const idleSprite = baseIdle ? restSprite : getIdle(shell);
       const stripCls = idleSprite.is24FpsStrip
         ? 'sprite-strip-24fps'
         : (idleSprite.is12FpsStrip
@@ -1250,7 +1272,7 @@ class WardrobeComponent {
         badge: (isCardDeployed
               ? `<span class="card-deployed-pill" role="img" aria-label="Deployed" title="Deployed">${WardrobeIcons.DEPLOYED_MARK_SVG}</span>`
               : '') + portraits,
-        art: `${restSprite.needsCanvasFreeze ? `<canvas class="card-static-canvas" aria-hidden="true"></canvas>` : ''}
+        art: `${restSprite.needsCanvasFreeze ? `<canvas class="card-static-canvas${baseIdle ? ' base-idle' : ''}" aria-hidden="true"></canvas>` : ''}
               <img
                 class="card-avatar-img card-static-img"
                 src="${largePortrait && this.previewSize === 'large' ? shell.avatar : restSprite.url}"

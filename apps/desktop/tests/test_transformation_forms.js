@@ -79,6 +79,32 @@ test('the base and 36 transformations share one shell without an edition tray', 
   }
 });
 
+test('the collection shows base at rest and on hover without changing the live form', t => {
+  const motion = fixture(t).read();
+  motion.alternates = { 'idle.gif': 'idle.webp' };
+  const shell = { id: 'preview_shimeji', assetDir: 'preview', name: 'Hero', shortName: 'Hero',
+    isModularPack: true, capabilities: { clips, motion } };
+  const grid = { querySelectorAll: () => [] };
+  global.window = { addEventListener() {} };
+  global.document = { getElementById: id => id === 'wardrobeGrid' ? grid : null };
+  t.after(() => { delete global.document; delete global.window; });
+  const { WardrobeComponent } = require('../renderer/js/components/wardrobe');
+  data.markPackInstalled(shell.assetDir);
+  const wardrobe = new WardrobeComponent({ companions: [shell] });
+  wardrobe.getFilteredCompanions = () => [shell];
+  data.packForm(shell, names[0].id);
+  for (const base of ['idle.webp', 'idle.gif']) {
+    wardrobe.updateGrid();
+    const sources = [...grid.innerHTML.matchAll(/class="card-avatar-img [^"]+"\s+src="([^"]+)"/g)];
+    assert.deepEqual(sources.map(m => path.basename(m[1])), [base, base]);
+    assert.match(grid.innerHTML, /class="card-static-canvas base-idle"/);
+    assert.match(grid.innerHTML, /data-needs-freeze="true"/);
+    assert.equal(data.packForm(shell), names[0].id);
+    assert.equal(data.resolvePackClip(shell, 'idle'), 'form-edition-0--idle.webp');
+    delete motion.alternates['idle.gif'];
+  }
+});
+
 test('missing clips, invalid labels and undeclared variants stay out of the picker', t => {
   const { files, checksums, spec, read } = fixture(t);
   files.pop();
