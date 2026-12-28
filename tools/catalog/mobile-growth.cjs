@@ -6,18 +6,18 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname,'../..');
 const source = path.join(root, 'apps/desktop/renderer');
 const out = path.join(root, 'shared/shelldex/growth');
-const {levels, stages, rewards, names} = require(path.join(source, 'js/shell_growth'));
+const {levels, stages, rewards, names, eggs} = require(path.join(source, 'js/shell_growth'));
 const { scenes } = require('../../shared/scenes/shelldex_hatch');
 const actions = ['idle','wave','walk','jump','cheer','sleep','run','fall','dragged'];
-const eggs = ['nightbud','snowdrop'];
 const shells = {};
 const refresh = process.argv.includes('--refresh');
 for (const [id,name] of names) {
   const slug = id.replace(/_shimeji$/, '');
   const pack = path.join(root, 'packs/local_imported',slug);
   const milk = name === 'Milk';
-  const egg = eggs[Number(milk)];
-  shells[slug] = {name, egg, scene:milk ? 'blossom':'grove', art:milk ? 'orbi_pink':'ghostshell',
+  const recipe = eggs.find(item => item.hatchShellId === id);
+  const egg = recipe.id;
+  shells[slug] = {name, egg, scene:recipe.scene, art:recipe.islandArt,
     greeting:milk ? 'Did I sleep through breakfast?' : 'I heard you through the shell.'};
   const scene = scenes.find(s => s.id === shells[slug].scene);
   shells[slug].beat = scene.beat;

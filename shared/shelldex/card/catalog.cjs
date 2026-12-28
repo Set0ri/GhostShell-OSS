@@ -26,10 +26,11 @@ function projectCatalog({included, shells}, growth) {
   }
   for (const pack of shells) {
     if (bundledUpgrades.has(pack.slug)) continue;
-    const {art, title, floor, rarity, glow, story, affinity, nature, peak} = prints.get(pack.id) || {
-      art:'ghostshell', title:pack.name, floor:index.ghostshell.floor, rarity:'Classic', glow:'#b3e5df'
-    };
-    const card = {number:reserve(pack.slug), art, title, floor, rarity, glow, story};
+    const number = reserve(pack.slug);
+    const print = prints.get(pack.id);
+    if (!print) throw Error('Missing community print for ' + pack.id);
+    const {art, title, floor, rarity, glow, story, affinity, nature, peak} = print;
+    const card = {number, art, title, floor, rarity, glow, story};
     // Publish milestones without exposing artwork for future forms.
     if (growth.names.has(pack.id)) {
       Object.assign(card, {affinity, nature, peak});

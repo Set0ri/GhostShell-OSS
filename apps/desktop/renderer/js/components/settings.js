@@ -1498,7 +1498,7 @@ class SettingsComponent {
     const curShell = (this.app && typeof this.app.getCurrentShell === 'function')
       ? this.app.getCurrentShell()
       : { id: 'luffy_shimeji', name: 'Luffy' };
-    const curTheme = (this.app && this.app.currentTheme) || 'GOOGLE_LIGHT';
+    const curTheme = (this.app && this.app.currentTheme) || 'CATPPUCCIN_DUSK';
     const isDeployed = this.isShellDeployed(curShell.id);
     const pace = this.settings.pace_factor !== undefined ? this.settings.pace_factor : 1.0;
     const isLightingOn = this.settings.lighting_enabled !== false;

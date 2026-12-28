@@ -12,7 +12,7 @@ const { StageComponent } = require('../renderer/js/components/stage');
 const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu');
 const { CompanionInstance } = require('../renderer/js/overlay_app');
 const { GhostShellApp } = require('../renderer/js/app');
-const { WardrobeComponent } = require('../renderer/js/components/wardrobe');
+const { WardrobeComponent, collectionStyles, describeCollectionStyle, selectCollectionOutfit } = require('../renderer/js/components/wardrobe');
 
 // Exercise both surfaces without requiring optional personal artwork on disk.
 const slug = 'luffy_gear5_toon_6x';
@@ -64,6 +64,19 @@ const forms = target => stage._actionChoices(target).filter(item => item.form);
 const activeForm = () => forms(shell).find(item => item.current).label;
 assert.deepEqual(forms(shell).map(item => [item.detail, item.label]), [['Form', 'Gear 5 Toon'], ['Form', 'Black Nika']]);
 assert.equal(activeForm(), 'Gear 5 Toon');
+// Only the standalone starter gets a Black Nika portrait, in either Toon form.
+const starter = { id: 'black_nika_4x_shimeji', assetDir: 'black_nika_4x' };
+function checkVariations() {
+  const members = [shell, starter];
+  const styles = collectionStyles({ members, current: shell });
+  assert.deepEqual(styles.members.map(item => describeCollectionStyle(item).style), ['Gear 5 Toon', 'Black Nika']);
+  assert.equal(styles.current.shell, shell);
+  assert.equal(styles.members[1].shell, starter);
+  assert.equal(collectionStyles({ members, current: starter }).current.shell, starter);
+  assert.equal(collectionStyles({ members: [shell], current: shell }).members.length, 1);
+  assert.equal(selectCollectionOutfit(app, styles.current), false);
+}
+checkVariations();
 assert.equal(shortcut(shell).label, 'Switch to Black Nika');
 assert.equal(menu.dispatchAction(shortcut(shell).id, actor), true);
 assert.equal(saved.get(key), 'legendary');
@@ -72,6 +85,8 @@ assert(collection.getFilteredCompanions().includes(shell));
 assert.equal(data.namedPackForm(shell).title, 'Luffy · Black Nika');
 assert.equal(shortcut(shell).label, 'Switch to Gear 5 Toon');
 assert.equal(activeForm(), 'Black Nika');
+checkVariations();
+assert.equal(saved.get(key), 'legendary');
 assert.match(stage._getAvatarForState(shell, 'walk'), /\/legendary--walk\.webp$/);
 assert.match(actor._getSpriteForState(actor.physics.state), /\/legendary--walk\.webp$/);
 assert.match(data.getStaticRestSpriteInfo(shell).url, /\/legendary--idle\.webp$/);

@@ -9,9 +9,9 @@ const ShellGrowth = (() => {
   ]);
   // These local eggs have their own reveal cels and keep stable save IDs.
   const eggs = [
-    { id: 'nightbud', name: 'Nightbud', art: 'nightbud', scene: 'grove', accent: '#92D7F4',
+    { id: 'nightbud', name: 'Nightbud', islandArt: 'moonwood', art: 'nightbud', scene: 'grove', accent: '#92D7F4',
       hatchShellId: 'nightlight_pastoral_hd_shimeji', greeting: 'I heard you through the shell.' },
-    { id: 'snowdrop', name: 'Snowdrop', art: 'snowdrop', scene: 'blossom', accent: '#FFCE89',
+    { id: 'snowdrop', name: 'Snowdrop', islandArt: 'featherfield', art: 'snowdrop', scene: 'blossom', accent: '#FFCE89',
       hatchShellId: 'milk_pastoral_hd_shimeji', greeting: 'Did I sleep through breakfast?' },
   ];
   const stages = [

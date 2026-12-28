@@ -5456,7 +5456,7 @@ class MultiCompanionManager {
 class OverlayApp {
   constructor() {
     this.currentShellId = 'ghostshell_shimeji';
-    this.currentTheme = 'GOOGLE_LIGHT';
+    this.currentTheme = 'CATPPUCCIN_DUSK';
     this.currentFps = 24;
     this.shellSizes = new OverlaySizes();
     this.currentScale = this.shellSizes.defaultScale;

@@ -5,7 +5,7 @@ const StageLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary : requir
 const StageRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('../shell_roster.js');
 const StageVariants = globalThis.ShellVariants || require('../../../../../shared/shelldex/variants.js');
 const StageForms = typeof namedPackForm === 'function'
-  ? { namedPackForm, packForm, evolutionStages, packPerformance } : require('../data.js');
+  ? { namedPackForm, packForm, packArtwork, evolutionStages, packPerformance } : require('../data.js');
 
 class StageComponent {
   _resolveDir(rawDir) {
@@ -823,10 +823,11 @@ class StageComponent {
     const options = StageVariants.group(members).flatMap(group => group.members).flatMap(item => {
       const current = item.id === shell.id;
       const form = StageForms.namedPackForm(item);
-      if (form) return Object.entries(form.labels).map(([age, name]) =>
+      if (form && !form.switchOnly) return Object.entries(form.labels).map(([age, name]) =>
         ({ item, name, age, active: current && age === form.selected }));
       const name = StageVariants.lookup(item.id)?.style || StageLibrary.shortTitle(item);
-      return [{ item, name, active: current }];
+      const portraitForm = form?.switchOnly ? 'adolescent' : undefined;
+      return [{ item, name, active: current, portraitForm }];
     });
     const signature = options.map(o => [o.item.id, o.age, o.active].join('/')).join('|');
     if (menu.dataset.styles === signature) return;
@@ -840,7 +841,7 @@ class StageComponent {
 
     menu.onbeforetoggle = event => {
       if (event.newState !== 'open' || list.childElementCount) return;
-      for (const { item, name, age, active } of options) {
+      for (const { item, name, age, active, portraitForm = age } of options) {
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('role', 'menuitemradio');
@@ -849,8 +850,8 @@ class StageComponent {
         button.autofocus = active;
         const thumb = new Image();
         thumb.alt = '';
-        const forms = item.capabilities?.motion?.forms;
-        thumb.src = age ? this._resolveAssetBasePath(item) + '/' + (forms[age]?.['idle.gif'] || 'idle.gif')
+        thumb.src = portraitForm
+          ? this._resolveAssetBasePath(item) + '/' + StageForms.packArtwork(item, 'idle.gif', portraitForm)
           : this._getAvatarForState(item, 'resting');
         button.append(thumb, name);
         if (active) button.insertAdjacentHTML('beforeend', HudIcons.renderHudIcon('check', 16));

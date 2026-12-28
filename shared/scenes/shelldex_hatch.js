@@ -870,7 +870,7 @@ const SHELLDEX_HATCH = (() => {
         x: rect.left + rect.width * .5, y: rect.top + rect.height * .55, width: rect.width,
       } : null;
       dialog.dataset.scene = scene.id;
-      const skyFile = scene.id === 'blossom' ? scene.art : 'depth/' + scene.art + '-sky';
+      const skyFile = scene.art === 'orbi_pink' ? scene.art : 'depth/' + scene.art + '-sky';
       dialog.style.setProperty('--hatch-light', scene.color);
       dialog.style.setProperty('--hatch-art', `url('../../../../shared/scenes/still-worlds/${skyFile}.webp')`);
       island.style.backgroundImage = `url('../../../shared/scenes/still-worlds/islands/${scene.art}.webp')`;

@@ -232,7 +232,7 @@ class HeaderComponent {
   }
 
   _getThemeButtonLabel(themeId) {
-    const t = themeId || (this.app && this.app.currentTheme) || 'GOOGLE_LIGHT';
+    const t = themeId || (this.app && this.app.currentTheme) || 'CATPPUCCIN_DUSK';
     if (t === 'GOOGLE_LIGHT') return '● Dark';
     if (t === 'GOOGLE_DARK') return '✨ Neon';
     if (t === 'NEON') return '☕ Catppuccin';

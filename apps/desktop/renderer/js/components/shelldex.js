@@ -102,16 +102,16 @@ const pastoralEggs = (typeof ShellGrowth !== 'undefined' ? ShellGrowth : require
 // Dedicated save IDs keep the original eggs hatchable even after a pack changes.
 const hdEggs = [
   { id:'lunar_signal', name:'Lucy', art:'moonwell', scene:'stars', accent:'#ADA4FF',
-    hatchShellId:dexRoster.starters.lucy, greeting:'I know a quiet spot where we can see the moon.' },
+    islandArt:'moon_signal', hatchShellId:dexRoster.starters.lucy, greeting:'I know a quiet spot where we can see the moon.' },
   { id:'thorn_princess', name:'Yor Plugsuit', art:'north-star', scene:'rose', accent:'#2DD4BF',
     hatchShellId:dexRoster.starters.yor, greeting:'Oh! I picked this rose for you.' },
   { id:'darling', name:'Zero Two', art:'aurora-fold', scene:'blossom', accent:'#FFAAC6',
-    hatchShellId:dexRoster.starters.zero, greeting:'There you are, darling.' },
+    islandArt:'first_blossom', hatchShellId:dexRoster.starters.zero, greeting:'There you are, darling.' },
 ];
 const snowBlossom = {
   id: 'snow_blossom', name: 'Nezuko', art: 'snowdrop', scene: 'blossom', accent: '#ff949b',
   hatchShellId: 'nezuko_snow_blossom_3x_shimeji', greeting: 'Mm-hmm!',
-  islandArt: 'candy_reindeer', sceneName: 'Snow Blossoms',
+  islandArt: 'snow_blossom', sceneName: 'Snow Blossoms',
 };
 const SHELLDEX_STARTER_EGGS = Object.freeze([
   {
@@ -411,24 +411,15 @@ class ShelldexComponent extends DexPrintView {
     const index = catalog.findIndex(shell => shell.id === shellId);
     return {
       number: index < 0 ? null : String(index + 1).padStart(3, '0'),
-      island: this._findHomeIslandForShell(shellId, Math.max(0, index), catalog)
+      island: this._findHomeIslandForShell(shellId, Math.max(0, index))
     };
   }
 
-  _findHomeIslandForShell(shellId, indexInDex, catalog) {
+  _findHomeIslandForShell(shellId, indexInDex) {
     for (const isl of SHELLDEX_ISLANDS) {
       const occ = this.state.occupants[isl.id];
       if (occ && occ.kind === 'shell' && occ.shellId === shellId) {
         return isl;
-      }
-    }
-    // A placed shell keeps its chosen home. Otherwise share Chopper's island
-    // even when the two editions are far apart in the underlying catalog.
-    if (shellId === snowBlossom.hatchShellId) {
-      const shells = catalog || this._getAllShells();
-      for (const id of ['chopper_lit_hd_v2_shimeji', 'chopper_shimeji', 'candy_reindeer_shimeji']) {
-        const index = shells.findIndex(shell => shell.id === id);
-        if (index >= 0) return this._findHomeIslandForShell(id, index);
       }
     }
     return SHELLDEX_ISLANDS[indexInDex % SHELLDEX_ISLANDS.length];
@@ -900,9 +891,10 @@ class ShelldexComponent extends DexPrintView {
 
   _renderPrint(shell, number, island, edition, rest = this._resolveRestSprite(shell)) {
     const form = dexForms.namedPackForm(shell);
+    const formLabel = form?.switchOnly ? form.labels.adolescent : form?.labels[form.selected];
     const editionName = shell.id === dexRoster.starters.yor ? 'Yor Plugsuit' : edition?.name;
     return super._renderPrint(shell, number, island, edition, rest,
-      form ? form.labels[form.selected] : editionName || dexStyles.lookup(shell.id)?.name || shell.shortName || shell.name,
+      formLabel || editionName || dexStyles.lookup(shell.id)?.name || shell.shortName || shell.name,
       getHoverIdleFallbackUrl(shell));
   }
 

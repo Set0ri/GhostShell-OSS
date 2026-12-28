@@ -96,55 +96,77 @@ const SHELLDEX_PRINTS = (() => {
     catalog.set(art + '_shimeji', { art, title, rarity, motion, floor, glow });
   }
 
-  catalog.set('mother_shimeji', {
-    art: 'toko', name: 'Mother', title: 'Coral Hour', rarity: 'Rare', floor: 53,
-    affinity: 'Sun', nature: 'Warm', peak: 'Sunset', motion: 'falls',
-    glow: '#ffb397', story: 'She saves the last dance of the evening for you.',
-  });
-  catalog.set('kaajal_shimeji', {
-    art: 'ink', name: 'Kaajal', title: 'Jade Current', rarity: 'Rare', floor: 53,
-    affinity: 'Earth', nature: 'Steady', peak: 'Dawn', motion: 'wind',
-    glow: '#b1edbc', story: 'Four stones circle her wrist. She listens for the one that hums.',
-  });
-
-  // Match Chopper's landing point and falling snow across editions.
-  const summit = catalog.get('candy_reindeer_shimeji');
-  catalog.set('chopper_lit_hd_v2_shimeji', { ...summit });
-  catalog.set('chopper_shimeji', { ...summit });
-  catalog.set('nezuko_snow_blossom_3x_shimeji', {
-    ...summit, name: 'Nezuko', title: 'Snow Blossoms', rarity: 'Epic',
-    affinity: 'Bloom', nature: 'Protective', peak: 'Midnight',
-    story: 'The first snowflake lands on her bow. A pink spark drifts up to meet the next one.',
-  });
+  // Each edition has its own painted card, alpha island and clean sky.
+  // The floor is the landing line in all three registered 2:3 textures.
+  const landscapes = [
+    ['nightlight_pastoral_hd', 'moonwood', 'The Forest Keeper', 'Legendary', 'firefly', 50, '#bceaff'],
+    ['milk_pastoral_hd', 'featherfield', 'The First Feather', 'Legendary', 'petal', 49, '#ffe2bc'],
+    ['nezuko_snow_blossom_3x', 'snow_blossom', 'Snow Blossoms', 'Epic', 'snow', 50, '#ffccd8'],
+    ['kaajal', 'jade_current', 'Jade Current', 'Rare', 'water', 49, '#b1edbc'],
+    ['mother', 'coral_hour', 'Coral Hour', 'Rare', 'water', 49, '#ffcbab'],
+    ['zero_two_mesh_hd_v2', 'first_blossom', 'First Blossom', 'Legendary', 'petal', 50, '#ffe2ec'],
+    ['luffy_reed_hd_v2', 'foremast', 'Windward', 'Epic', 'wind', 49, '#dbf8ff'],
+    ['luffy_gear5_toon_6x', 'sunwheel', 'Laughing Sun', 'Mythic', 'gilt', 48, '#ffe493'],
+    ['luffy_gear5_reed_6x', 'brass_horizon', 'Full Steam', 'Epic', 'steam', 50, '#ffcf94'],
+    ['black_nika_4x', 'black_sun', 'Black Sun', 'Mythic', 'ember', 45, '#ffab90'],
+    ['chopper_lit_hd_v2', 'mint_summit', 'Peppermint Pass', 'Rare', 'snow', 45, '#adfff7'],
+    ['chopper', 'berry_frost', 'Winter Cap', 'Rare', 'snow', 46, '#ffdfdd'],
+    ['aria_reef_3x', 'reef_song', 'Anemone Bay', 'Rare', 'bubble', 51, '#99f5ff'],
+    ['orbi_navy_3x', 'manta', 'Midnight Current', 'Epic', 'stars', 52, '#b9edff'],
+    ['orbi_pink_3x', 'carousel', 'Carousel Waltz', 'Rare', 'prism', 50, '#ffbfdd'],
+    ['viper_lantern_3x', 'lantern_canal', 'Lantern Drift', 'Epic', 'ember', 46, '#ffb78c'],
+    ['kaori_pastoral_3x', 'plum_orchard', 'Plum Harvest', 'Mythic', 'wind', 46, '#fbe8b1'],
+    ['korra_stormglass_4x', 'stormglass', 'Stormglass', 'Legendary', 'storm', 46, '#92f8ff'],
+    ['raven_paper_4x', 'paper_cranes', 'Folded Sky', 'Epic', 'wind', 48, '#ebcaff'],
+    ['raven_etching_4x', 'rose_window', 'Violet Vespers', 'Mythic', 'ash', 47, '#e5b1ff'],
+    ['shadow_wolf_3x', 'ice_arch', 'Frost Hollow', 'Epic', 'snow', 48, '#c4f5ff'],
+    ['ignis_papercraft_3x', 'paper_fire', 'Festival Flame', 'Epic', 'ember', 45, '#ffcb87'],
+    ['ruby_pastoral_hd', 'garnet', 'Ruby Masquerade', 'Rare', 'gilt', 45, '#ffc3da'],
+    ['lucy_netrunner_hd', 'moon_signal', 'Moon Signal', 'Legendary', 'stars', 45, '#c0ecff'],
+    ['mote_24fps', 'acorn', 'Acorn Hollow', 'Rare', 'firefly', 49, '#cefc9c'],
+    ['brio_24fps', 'storybooks', 'Between Pages', 'Epic', 'gilt', 50, '#ffdf8a'],
+    ['olo_24fps', 'orrery', 'Pocket Planets', 'Rare', 'prism', 49, '#a4f9ff'],
+    ['brio_lantern_ink', 'ink_bridge', 'The Lampkeeper', 'Epic', 'wind', 46, '#ffd1ad'],
+    ['mote_ginkgo', 'golden_ginkgo', 'Ginkgo Grove', 'Epic', 'wind', 44, '#ffe88c'],
+    ['kirby_painted', 'star_cookie', 'Sugar Starlight', 'Rare', 'stars', 44, '#ffbfdf'],
+    ['cc_paper_lily_3x', 'lily_hall', 'Lily Conservatory', 'Legendary', 'petal', 50, '#bdffbb'],
+    ['makima_24fps', 'scales', 'The Last Verdict', 'Legendary', 'ember', 51, '#ffba8e'],
+    ['reze_paper_violet_3x', 'iris_bridge', 'Violet Fuse', 'Epic', 'prism', 51, '#e6bcff'],
+    ['starlight_witch_paper_3x', 'star_map', 'Celestial Atlas', 'Legendary', 'stars', 45, '#ffde92'],
+    ['cyber_ta_v12b_3x', 'clover', 'Clover Circuit', 'Rare', 'prism', 45, '#afffdd'],
+    ['gojo_infinity_3x', 'azure_vortex', 'Beyond the Veil', 'Mythic', 'halo', 46, '#afe7ff'],
+    ['yoruichi_sunset_arc_3x', 'sunset_roof', 'Thunder at Dusk', 'Epic', 'storm', 50, '#ffc7d8'],
+    ['nami_east_blue_3x', 'tangerine', 'Tangerine Coast', 'Rare', 'water', 51, '#ffde89'],
+    ['nami_scarlet_3x', 'scarlet_compass', 'The Scarlet Compass', 'Epic', 'storm', 50, '#ffb6a3'],
+    ['nami_sunwash_3x', 'lemon_terrace', 'Citron Terrace', 'Rare', 'wind', 50, '#fff1a6'],
+    ['ekko_firelight_3x', 'hourglass', 'Borrowed Seconds', 'Legendary', 'firefly', 50, '#97ffce'],
+    ['antigravity_3x', 'cloud_beacon', 'Cloud Beacon', 'Rare', 'wind', 50, '#b9fbff'],
+    ['boa_hancock_ink_pond', 'lotus_ink', 'Serpent Pond', 'Epic', 'water', 52, '#ffbca4'],
+    ['boa_hancock_amber_dream', 'amber_palace', 'Amber Palace', 'Legendary', 'gilt', 51, '#ffe3a1'],
+    ['goku', 'sun_mesa', 'Sunbreak Mesa', 'Legendary', 'halo', 50, '#ffe787'],
+    ['ino_yamanaka', 'iris_garden', 'Iris Garden', 'Epic', 'petal', 46, '#e9ccff'],
+    ['hinata_24fps', 'pearl_gate', 'Pearl Gate', 'Rare', 'water', 48, '#e2d3ff'],
+    ['yor_thorn_dress_hd', 'opal_arcade', 'Opal Arcade', 'Epic', 'prism', 47, '#9effe3'],
+  ];
+  const details = {
+    nightlight_pastoral_hd: { name: "Oden", affinity: "Grove", nature: "Watchful", peak: "Dusk", story: "The three blue marks on his brow shone through the shell before his eyes opened." },
+    milk_pastoral_hd: { name: "Milk", affinity: "Bloom", nature: "Sleepy", peak: "Sunrise", story: "The day she hatched, she stayed in the bottom half of her shell for one more nap." },
+    nezuko_snow_blossom_3x: { name: "Nezuko", affinity: "Bloom", nature: "Protective", peak: "Midnight", story: "The first snowflake lands on her bow. A pink spark drifts up to meet the next one." },
+    kaajal: { name: "Kaajal", affinity: "Earth", nature: "Steady", peak: "Dawn", story: "Four stones circle her wrist. She listens for the one that hums." },
+    mother: { name: "Mother", affinity: "Sun", nature: "Warm", peak: "Sunset", story: "She saves the last dance of the evening for you." },
+    zero_two_mesh_hd_v2: { name: "Zero Two", affinity: "Bloom", nature: "Playful", peak: "Sunrise", story: "She catches the first falling petal and follows the rest." },
+    lucy_netrunner_hd: { name: "Lucy", icon: "moonStar", affinity: "Stars", nature: "Curious", peak: "Midnight", story: "The city goes quiet when she looks up at the moon." },
+    black_nika_4x: { name: 'Black Nika' },
+  };
+  for (const [slug, art, title, rarity, motion, floor, glow] of landscapes) {
+    catalog.set(slug + '_shimeji', { ...details[slug], art, title, rarity, motion, floor, glow, planes: ['sky', 'vista'] });
+  }
 
   // This optional studio pack uses its own HD poses on the rose terrace.
   catalog.set('yor_plugsuit_hd_shimeji', {
     art: 'midnight_rose', name: 'Yor Plugsuit', title: 'Midnight Rose', rarity: 'Masterpiece',
     affinity: 'Rose', nature: 'Reserved', peak: 'Midnight', motion: 'petal', floor: 54,
     glow: '#ffe0aa', story: 'She saved the last rose of the evening for you.',
-  });
-
-  // The unlock and collection use exactly the same print for each starter.
-  catalog.set('lucy_netrunner_hd_shimeji', {
-    name:'Lucy', art:'lunar', title:'Moon Signal', rarity:'Legendary', icon:'moonStar',
-    affinity:'Stars', nature:'Curious', peak:'Midnight', motion:'stars', floor:53.4,
-    glow:'#e4daff', story:'The city goes quiet when she looks up at the moon.',
-  });
-  catalog.set('zero_two_mesh_hd_v2_shimeji', {
-    name:'Zero Two', art:'orbi_pink', title:'First Blossom', rarity:'Legendary',
-    affinity:'Bloom', nature:'Playful', peak:'Sunrise', motion:'petal', floor:54,
-    glow:'#ffe2ec', story:'She catches the first falling petal and follows the rest.',
-  });
-
-  catalog.set('nightlight_pastoral_hd_shimeji', {
-    name: 'Oden', art: 'ghostshell', title: 'The Forest Keeper', rarity: 'Legendary',
-    affinity: 'Grove', nature: 'Watchful', peak: 'Dusk', motion: 'wind', floor: 54,
-    glow: '#bceaff', story: 'The three blue marks on his brow shone through the shell before his eyes opened.',
-  });
-  catalog.set('milk_pastoral_hd_shimeji', {
-    name: 'Milk', art: 'orbi_pink', title: 'The First Feather', rarity: 'Legendary',
-    affinity: 'Bloom', nature: 'Sleepy', peak: 'Sunrise', motion: 'petal', floor: 54,
-    glow: '#ffe2bc', story: 'The day she hatched, she stayed in the bottom half of her shell for one more nap.',
   });
 
   // Additional planes on the open card. Sky and plinth replace the original
@@ -160,7 +182,7 @@ const SHELLDEX_PRINTS = (() => {
     midnight_rose: ['sky'],
   };
   for (const edition of catalog.values()) {
-    edition.planes = dioramas[edition.art];
+    edition.planes ??= dioramas[edition.art];
   }
   return catalog;
 })();

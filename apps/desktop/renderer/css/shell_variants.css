@@ -50,6 +50,27 @@
 :is(#wardrobeUnifiedSheet,#packSheet)[data-preview-size="compact"] :is(#wardrobeGrid,#packGrid)[data-casing="adaptive"] {
   .card-avatar-circle { height:98px; }
 }
+/* Crop the portrait around its painted ground line. Keep custom casings
+   and unillustrated imports on their own materials. */
+.card-landscape { display:none; }
+:is(#wardrobeUnifiedSheet,#packSheet) :is(#wardrobeGrid,#packGrid)[data-casing="adaptive"] .card-avatar-circle:has(.card-landscape) {
+  position:relative;
+  overflow:hidden;
+  .card-landscape {
+    position:absolute; display:block; inset:76% auto auto 50%;
+    width:100%; aspect-ratio:2/3; translate:-50% calc(-1 * var(--floor));
+    background-position:center; background-size:cover;
+    pointer-events:none; z-index:0;
+  }
+  &::before { display:none; }
+  &::after {
+    inset:0; height:auto; border-radius:inherit; opacity:1;
+    background:linear-gradient(transparent 78%,#0b0b253b);
+    box-shadow:inset 0 0 0 1px #ffffff24;
+  }
+  .card-floor-shadow { bottom:17%; opacity:.85; }
+  :is(.card-avatar-img,.card-static-canvas) { filter:drop-shadow(0 1px 2px #100a20aa); }
+}
 :is(#wardrobeGrid,#packGrid):is([data-casing="alcove"],[data-casing="adaptive"]) .pastel-shell-card:has(.portrait-picker) .card-sprite-stage {
   &::before, &::after {
     grid-area:1/1; align-self:start; width:89%; height:26px; translate:0 -5px; border-radius:12px;

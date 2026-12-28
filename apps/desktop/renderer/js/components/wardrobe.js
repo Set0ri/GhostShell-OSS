@@ -120,7 +120,7 @@ function collectionStyles(group) {
   const members = group.members.flatMap(shell => {
     const id = shell.id;
     const outfit = WardrobeDataModule.namedPackForm?.(shell);
-    if (!outfit) return [{ id, shell }];
+    if (!outfit || outfit.switchOnly) return [{ id, shell }];
     return Object.entries(outfit.labels).map(([form, label]) =>
       ({ id, shell, form, label, selected: form === outfit.selected }));
   });
@@ -130,13 +130,22 @@ function collectionStyles(group) {
 
 function describeCollectionStyle(item) {
   const edition = WardrobeVariants.lookup(item.id);
-  return item.form ? { ...edition, style: item.label } : edition;
+  if (!item.form) return edition;
+  // Packs with named transformations need no separate style catalog entry.
+  const name = edition?.name || item.shell.shortName || item.shell.name || item.id;
+  return { ...edition, name, style: item.label };
+}
+
+function stylePortraitSource(shell, form) {
+  // Keep the edition recognizable even when its active form changes.
+  if (!form && WardrobeDataModule.namedPackForm?.(shell)?.switchOnly) form = 'adolescent';
+  if (!form) return WardrobeDataModule.getStaticRestSpriteInfo(shell).url;
+  const idle = WardrobeDataModule.packArtwork(shell, 'idle.gif', form);
+  return WardrobeDataModule.getShellAssetBasePath(shell) + '/' + idle;
 }
 
 function drawCollectionStyle({ shell, form }, canvas) {
-  if (!form) return drawStylePortrait(shell, canvas);
-  const idle = WardrobeDataModule.packArtwork(shell, 'idle.gif', form);
-  drawStylePortrait(shell, canvas, WardrobeDataModule.getShellAssetBasePath(shell) + '/' + idle);
+  drawStylePortrait(shell, canvas, stylePortraitSource(shell, form));
 }
 
 function selectCollectionOutfit(app, { shell, form }) {
@@ -151,7 +160,7 @@ function selectCollectionOutfit(app, { shell, form }) {
 
 // Freeze a single drawing, including GIFs, so the picker never plays a second
 // idle loop. Measure the ink rather than assuming every pack has equal margins.
-function drawStylePortrait(shell, canvas, source = WardrobeDataModule.getStaticRestSpriteInfo(shell).url) {
+function drawStylePortrait(shell, canvas, source = stylePortraitSource(shell)) {
   canvas.style.setProperty('--shell-aura-color', resolveShellSignatureAura(shell));
   const img = new Image();
   img.referrerPolicy = 'no-referrer';
@@ -184,7 +193,8 @@ function drawStylePortrait(shell, canvas, source = WardrobeDataModule.getStaticR
     ctx.fillStyle = '#35405c';
     ctx.font = `bold ${side/2}px system-ui`;
     ctx.textAlign = 'center';
-    ctx.fillText((shell.style || WardrobeVariants.lookup(shell.id).style)[0], side/2, side*.68);
+    const label = shell.style || WardrobeVariants.lookup(shell.id)?.style || shell.shortName || shell.name || '?';
+    ctx.fillText(label[0], side/2, side*.68);
   };
   img.src = source;
 }
@@ -201,11 +211,17 @@ function collectionSizeButtons(current, id, grid) {
 }
 
 function collectionCard({id, aura, classes = '', title, badge = '', art, action, footer}) {
+  // Use the same local, edition-specific painting for Deploy and Browse.
+  const print = typeof SHELLDEX_PRINTS !== 'undefined' && SHELLDEX_PRINTS.get(id);
+  const landscape = print
+    ? `<span class="card-landscape" aria-hidden="true" style="--floor: ${print.floor}%; background-image: url('${CollectionPrint.artUrl(print.art)}')"></span>`
+    : '';
   return `
     <div class="pastel-shell-card ${classes}" data-shell-id="${id}" style="--shell-aura-color: ${aura};">
       <div class="card-top-bar card-top-badges">${title}${badge}</div>
       <div class="card-sprite-stage">
         <div class="card-avatar-circle">
+          ${landscape}
           <span class="card-stage-glow" aria-hidden="true"></span>
           <span class="card-floor-shadow" aria-hidden="true"></span>
           ${art}

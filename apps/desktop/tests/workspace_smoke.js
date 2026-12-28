@@ -193,6 +193,19 @@ async function checkHub({ check, byId, settle, checkStage }) {
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
   checkDownloads(gallery);
+  const paintings = new Set();
+  await Promise.all(gallery.map(async tile => {
+    const print = SHELLDEX_PRINTS.get(tile.dataset.shellId);
+    if (!print) return;
+    const scene = tile.querySelector('.card-landscape');
+    const background = scene && getComputedStyle(scene).backgroundImage;
+    check(background?.endsWith('/' + print.art + '.webp")') && !paintings.has(background),
+      tile.dataset.shellId + ' needs its own matching Deploy painting');
+    paintings.add(background);
+    const image = new Image();
+    image.src = background.slice(5, -2);
+    await image.decode();
+  }));
   for (const slug of ['nightlight_pastoral_hd', 'milk_pastoral_hd']) {
     const tile = gallery.find(el => el.dataset.shellId === slug + '_shimeji');
     if (!tile || window.isCompanionAssetAvailable(tile.dataset.shellId)) continue;
@@ -1213,34 +1226,14 @@ async function checkLabAccess({ check, byId, settle }) {
 
 // Include optional editions even if the corresponding pack isn't installed.
 async function checkStillWorlds({ check }) {
-  // These two HD upgrades use existing islands with deliberate landing heights.
-  const upgrades = {
-    mother_shimeji: { art: 'toko', motion: 'falls', floor: 53 },
-    kaajal_shimeji: { art: 'ink', motion: 'wind', floor: 53 },
-  };
-  const shared = {
-    chopper_shimeji: 'candy_reindeer',
-    chopper_lit_hd_v2_shimeji: 'candy_reindeer',
-    nezuko_snow_blossom_3x_shimeji: 'candy_reindeer',
-    yor_thorn_dress_hd_shimeji: 'midnight_rose',
-    lucy_netrunner_hd_shimeji: 'lunar',
-    zero_two_mesh_hd_v2_shimeji: 'orbi_pink',
-    nightlight_pastoral_hd_shimeji: 'ghostshell',
-    milk_pastoral_hd_shimeji: 'orbi_pink'
-  };
   const scenes = new Set();
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 96;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   for (const [id, { art, motion, floor, planes }] of SHELLDEX_PRINTS) {
-    const upgrade = upgrades[id];
-    if (upgrade) {
-      check(art === upgrade.art && motion === upgrade.motion && floor === upgrade.floor,
-        `${id} must keep its shared island, motion and landing`);
-    } else if (shared[id]) check(art === shared[id] && motion, `${id} must keep its hatch scene and motion`);
-    else check(!scenes.has(art) && motion, `${id} needs a distinct scene and motion`);
-    if (!shared[id] && !upgrade) scenes.add(art);
+    check(!scenes.has(art) && motion, id + ' needs a distinct scene and motion');
+    scenes.add(art);
     const image = new Image();
     image.src = `../../../shared/scenes/still-worlds/islands/${art}.webp`;
     await image.decode();
@@ -1267,9 +1260,7 @@ async function checkStillWorlds({ check }) {
         `${art} ${name} needs an opaque sky or an isolated cutout`);
     }
   }
-  for (const [id, { art }] of Object.entries(upgrades)) {
-    check(SHELLDEX_PRINTS.has(id) && scenes.has(art), `${id} needs its original island and upgrade`);
-  }
+
 }
 
 async function checkCommunityPacks({ check, byId, input, settle }) {
@@ -1718,16 +1709,19 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   first.focus();
   first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   check(document.activeElement === second && second.dataset.dexShell === dex.selectedShellId, 'keyboard selection');
-  // Lucy uses the lunar scene. With no optional packs, test Whale Crossing.
+  // Prefer the most layered painting available in the current collection.
   const ordered = Array.from(grid.querySelectorAll('[data-dex-shell]'));
   check(!ordered.some(card => ShellRoster.isArchived(card.dataset.dexShell)), 'archived editions stay out of the collection');
-  const lunar = ordered.some(card => card.dataset.dexShell === 'lucy_netrunner_hd_shimeji');
-  const target = ordered.findIndex(card => card.dataset.dexShell === (lunar ? 'lucy_netrunner_hd_shimeji' : 'antigravity_shimeji'));
+  const artOf = card => card.querySelector('.dex-print')?.dataset.art;
+  const lunar = ordered.some(card => artOf(card) === 'lunar');
+  const whale = !lunar && ordered.some(card => artOf(card) === 'tide');
+  const target = ordered.findIndex(card => lunar ? artOf(card) === 'lunar' : whale ? artOf(card) === 'tide'
+    : SHELLDEX_PRINTS.get(card.dataset.dexShell)?.planes?.includes('vista'));
   check(target >= 0, 'a layered scene is available');
   ordered[(target + ordered.length - 2) % ordered.length].click();
   byId('btnDexNext').click();
   byId('btnDexNext').click();
-  await settle(() => habitat.querySelector(lunar ? '[data-plane="wisteria"]' : '[data-plane="mist"]'));
+  await settle(() => habitat.querySelector(lunar ? '[data-plane="wisteria"]' : whale ? '[data-plane="mist"]' : '[data-plane="vista"]'));
   // Check the projected motion itself. The background recedes to the left,
   // while the foreground follows the pointer without changing paint order.
   point(.86, .5);
@@ -1735,10 +1729,11 @@ async function checkShelldex({ check, byId, input, checkWidth, fits, settle }) {
   const shift = selector => new DOMMatrix(getComputedStyle(habitat.querySelector(selector)).transform).m41;
   const positions = (lunar ? ['[data-plane="sky"]', '[data-plane="moon"]', '.dex-land', '[data-plane="colonnade"]',
     '.dex-card-sprite-box', '[data-plane="wisteria"]'] :
-    ['[data-plane="sky"]', '[data-plane="whale"]', '.dex-land', '.dex-card-sprite-box', '[data-plane="mist"]']).map(shift);
+    whale ? ['[data-plane="sky"]', '[data-plane="whale"]', '.dex-land', '.dex-card-sprite-box', '[data-plane="mist"]'] :
+    ['[data-plane="sky"]', '[data-plane="vista"]', '.dex-land', '.dex-card-sprite-box']).map(shift);
   check(positions[1] < 0 && positions[2] > 0 &&
     positions.every((value, i) => !i || value > positions[i - 1]) &&
-    getComputedStyle(habitat.querySelector('.dex-land')).backgroundImage.includes(lunar ? 'lunar-plinth.webp' : 'islands/tide.webp') &&
+    getComputedStyle(habitat.querySelector('.dex-land')).backgroundImage.includes(lunar ? 'lunar-plinth.webp' : 'islands/' + artOf(ordered[target]) + '.webp') &&
     !habitat.querySelector(lunar ? '[data-plane="whale"]' : '[data-plane="wisteria"]'), 'parallax levels preserve order without stale artwork');
   check(getComputedStyle(habitat.querySelector('.dex-sky')).display === 'none',
     'diorama removes the duplicate painting');

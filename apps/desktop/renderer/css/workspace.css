@@ -414,7 +414,9 @@
   content: '';
   width: auto;
   height: calc(var(--sky-height) / var(--print-ground));
-  background: var(--print-sky) center / cover;
+  background-image: var(--print-sky);
+  background-position: center;
+  background-size: cover;
   mask-image: linear-gradient(black 40%, transparent var(--print-floor)),
     radial-gradient(ellipse 50% 30% at 50% 30%, black 56%, transparent);
   mask-composite: intersect;
