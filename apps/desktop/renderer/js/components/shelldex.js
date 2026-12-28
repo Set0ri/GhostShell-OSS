@@ -95,7 +95,11 @@ const SHELLDEX_ISLANDS = Object.freeze([
 ]);
 
 const dexForms = typeof namedPackForm === 'function'
-  ? { namedPackForm, packForm } : require('../data.js');
+  ? { namedPackForm, packForm, getBaseCardPreview } : require('../data.js');
+// Only outfits change the print. Named transformations live in the Form menu.
+function dexCardOutfit(shell) {
+  return shell?.capabilities?.motion?.transformations?.length ? null : dexForms.namedPackForm(shell);
+}
 const dexStyles = globalThis.ShellVariants || require('../../../../../shared/shelldex/variants.js');
 const dexRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('../shell_roster.js');
 const pastoralEggs = (typeof ShellGrowth !== 'undefined' ? ShellGrowth : require('../shell_growth.js')).eggs;
@@ -426,6 +430,8 @@ class ShelldexComponent extends DexPrintView {
   }
 
   _resolveRestSprite(shell) {
+    const base = dexForms.getBaseCardPreview(shell);
+    if (base) return base;
     if (shell?.id === 'yor_plugsuit_hd_shimeji') {
       return { url: getShellAssetBasePath(shell) + '/preview.png', needsCanvasFreeze: false };
     }
@@ -445,6 +451,8 @@ class ShelldexComponent extends DexPrintView {
   }
 
   _resolveIdleSprite(shell) {
+    const base = dexForms.getBaseCardPreview(shell);
+    if (base) return base;
     if (typeof window !== 'undefined' && typeof window.getHoverIdleSpriteInfo === 'function') {
       return window.getHoverIdleSpriteInfo(shell);
     }
@@ -890,8 +898,7 @@ class ShelldexComponent extends DexPrintView {
   }
 
   _renderPrint(shell, number, island, edition, rest = this._resolveRestSprite(shell)) {
-    // Keep the shell's name on the front while its Form menu changes the artwork.
-    const form = shell.capabilities?.motion?.transformations?.length ? null : dexForms.namedPackForm(shell);
+    const form = dexCardOutfit(shell);
     const formLabel = form?.switchOnly ? form.labels.adolescent : form?.labels[form.selected];
     const editionName = shell.id === dexRoster.starters.yor ? 'Yor Plugsuit' : edition?.name;
     return super._renderPrint(shell, number, island, edition, rest,
@@ -1203,7 +1210,7 @@ class ShelldexComponent extends DexPrintView {
       ? `Still Worlds · 0${part + 1}` : shell.category || 'Companion';
     const rank = edition?.rarity || 'Classic';
     reverse.dataset.plate = dexPrints.get(shell.id)?.rarity || rank;
-    const form = dexForms.namedPackForm(shell);
+    const form = dexCardOutfit(shell);
     const switcher = find('btnDexForm');
     switcher.hidden = !form;
     if (form) {
@@ -1297,9 +1304,10 @@ class ShelldexComponent extends DexPrintView {
         show(index, 0, null, Number(dialog.dataset.side));
       }, (item, canvas) => drawStylePortrait(item.shell, canvas));
 
-      // The front keeps its original print. Details follows the player's current form.
+      // The front and Details share the same preview, including its action source.
       const printed = dexPrints.get(shell.id);
-      habitat.innerHTML = this._renderPrint(shell, number, island, printed);
+      const preview = this._resolveRestSprite(shell);
+      habitat.innerHTML = this._renderPrint(shell, number, island, printed, preview);
       const print = habitat.firstElementChild;
       player?.dispose();
       player = null;
@@ -1313,9 +1321,8 @@ class ShelldexComponent extends DexPrintView {
       metadata.then(entries => {
         if (!dialog.open || habitat.firstElementChild !== print) return;
         const pack = localCardPack(shell, entries);
-        const url = this._resolveRestSprite(shell).url;
         player = renderPanorama(dialog, this, still, shell, pack,
-          number, island, printed, pack.installed && getShellAssetBasePath(shell), url);
+          number, island, printed, pack.installed && getShellAssetBasePath(shell), preview);
         meta.removeAttribute('aria-busy');
       });
       dialog.dataset.art = print.dataset.art;
@@ -1351,18 +1358,13 @@ class ShelldexComponent extends DexPrintView {
 
     find('btnDexForm').addEventListener('click', () => {
       const shell = this._getShellById(this.selectedShellId);
-      const form = dexForms.namedPackForm(shell);
+      const form = dexCardOutfit(shell);
       if (!form) return;
-      const active = this.app.currentShellId === shell.id;
-      if (active && shell.capabilities?.motion?.transformations && this.app.stage?._chooseAction) {
-        this.app.stage._chooseAction({ form: form.next });
-      } else {
-        dexForms.packForm(shell, form.next);
-        this.app.wardrobe?.updateGrid();
-        if (active) {
-          this.app.stage?.update();
-          this.app.header?.update();
-        }
+      dexForms.packForm(shell, form.next);
+      this.app.wardrobe?.updateGrid();
+      if (this.app.currentShellId === shell.id) {
+        this.app.stage?.update();
+        this.app.header?.update();
       }
       const { number, island } = this.getHabitat(shell.id, catalog);
       cards[index].querySelector('.dex-print').outerHTML = this._renderPrint(shell, number, island, this._edition(shell));

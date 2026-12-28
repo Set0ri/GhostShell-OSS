@@ -33,6 +33,7 @@ const WardrobeDataModule = (typeof ALL_COMPANIONS !== 'undefined' && typeof PAST
       namedPackForm: typeof namedPackForm === 'function' ? namedPackForm : null,
       packForm: typeof packForm === 'function' ? packForm : null,
       packArtwork: typeof packArtwork === 'function' ? packArtwork : null,
+      getBaseCardPreview: typeof getBaseCardPreview === 'function' ? getBaseCardPreview : null,
       PASTEL_CARD_THEMES,
       isCompanionAssetAvailable: typeof isCompanionAssetAvailable === 'function' ? isCompanionAssetAvailable : null,
       getAvailableCompanions: typeof getAvailableCompanions === 'function' ? getAvailableCompanions : null,
@@ -1231,16 +1232,13 @@ class WardrobeComponent {
       const downloadTitle = shell.catalogDownloads == null
         ? '0 recorded downloads · No public counter'
         : meta.downloadsExact + (meta.downloadsNum === 1 ? ' download' : ' downloads');
-      // Transformations are actions on one shell. Keep its collection card on
-      // the base idle without writing to the live player's saved form.
-      const baseIdle = isInstalled && shell.capabilities?.motion?.transformations?.length
-        ? stylePortraitSource(shell, 'adolescent') : null;
-      const restSprite = baseIdle ? { url: baseIdle, needsCanvasFreeze: true } : getRest(shell);
+      const baseIdle = WardrobeDataModule.getBaseCardPreview?.(shell);
+      const restSprite = baseIdle || getRest(shell);
       // Some older shells have a small shime1 frame and a sharper idle portrait
       // alongside it. Only use a preview explicitly listed for this same folder.
       const largePortrait = restSprite.url?.endsWith('/shime1.png') &&
         shell.avatar === restSprite.url.replace(/shime1\.png$/, 'preview.png');
-      const idleSprite = baseIdle ? restSprite : getIdle(shell);
+      const idleSprite = baseIdle || getIdle(shell);
       const stripCls = idleSprite.is24FpsStrip
         ? 'sprite-strip-24fps'
         : (idleSprite.is12FpsStrip

@@ -79,7 +79,7 @@ test('the base and 36 transformations share one shell without an edition tray', 
   }
 });
 
-test('the collection shows base at rest and on hover without changing the live form', t => {
+test('collection and island cards share the base preview without changing the live form', t => {
   const motion = fixture(t).read();
   motion.alternates = { 'idle.gif': 'idle.webp' };
   const shell = { id: 'preview_shimeji', assetDir: 'preview', name: 'Hero', shortName: 'Hero',
@@ -89,6 +89,8 @@ test('the collection shows base at rest and on hover without changing the live f
   global.document = { getElementById: id => id === 'wardrobeGrid' ? grid : null };
   t.after(() => { delete global.document; delete global.window; });
   const { WardrobeComponent } = require('../renderer/js/components/wardrobe');
+  const { ShelldexComponent } = require('../renderer/js/components/shelldex');
+  const dex = Object.create(ShelldexComponent.prototype);
   data.markPackInstalled(shell.assetDir);
   const wardrobe = new WardrobeComponent({ companions: [shell] });
   wardrobe.getFilteredCompanions = () => [shell];
@@ -99,6 +101,13 @@ test('the collection shows base at rest and on hover without changing the live f
     assert.deepEqual(sources.map(m => path.basename(m[1])), [base, base]);
     assert.match(grid.innerHTML, /class="card-static-canvas base-idle"/);
     assert.match(grid.innerHTML, /data-needs-freeze="true"/);
+    const rest = dex._resolveRestSprite(shell);
+    assert.equal(rest.url, sources[0][1]);
+    assert.equal(rest.needsCanvasFreeze, true);
+    assert.equal(dex._resolveIdleSprite(shell).url, rest.url);
+    assert.equal(rest.action('idle'), rest.url);
+    assert.equal(path.basename(rest.action('theme_move')), 'theme_move.gif');
+    assert.equal(data.resolvePackClip(shell, 'theme_move'), 'form-edition-0--theme_move.webp');
     assert.equal(data.packForm(shell), names[0].id);
     assert.equal(data.resolvePackClip(shell, 'idle'), 'form-edition-0--idle.webp');
     delete motion.alternates['idle.gif'];

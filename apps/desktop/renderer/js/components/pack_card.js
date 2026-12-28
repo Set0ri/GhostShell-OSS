@@ -366,7 +366,7 @@ function firstFormPortrait(dex, id) {
   return (dex.assetRoot || 'assets') + '/../../../../shared/shelldex/portraits/' + id.replace(/_shimeji$/, '') + '.png';
 }
 
-function renderPanorama(dialog, dex, print, shell, pack, number, island, edition, local, url) {
+function renderPanorama(dialog, dex, print, shell, pack, number, island, edition, local, rest) {
   const icon = globalThis.HudIcons.renderHudIcon;
   const find = selector => dialog.querySelector(selector);
   const escapeHtml = ShellPrintView.escapeHtml;
@@ -393,7 +393,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   preparePortrait(dex, stage, pack, true);
   // Keep the full pack counts, but never preview a later age's idle, hatch
   // or transformation in the action carousel. Adolescence uses the base clips.
-  let source = local;
+  let source = rest.action || local;
   let previews = pack;
   if (growth || catalog) pack = {...pack, formCount: pack.formCount || ShellGrowth.stages.length};
   if (growth) {
@@ -409,7 +409,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   // The store thumbnail may be a single frame. Pair the first-form portrait
   // with its published loop while the full pack is still uninstalled.
   const firstIdle = catalog && !local ? firstFormPortrait(dex, shell.id).replace(/\.png$/, '.gif') : null;
-  const player = bindPackActions(find('.pack-actions'), previews, source, url, firstIdle);
+  const player = bindPackActions(find('.pack-actions'), previews, source, rest.url, firstIdle);
   if (catalog) {
     const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
     const baby = firstFormPortrait(dex, shell.id);
@@ -534,11 +534,16 @@ function createPackCard({app, dialog, shellId, action, localArt, portraitSource,
     const home = dex.getHabitat(id);
     const {number, island} = home.number ? home : dex.getHabitat(id, catalog);
     const localSource = localArt(pack);
-    const rest = localSource && globalThis.Growth?.get(shell) && dex._resolveRestSprite(shell);
-    const url = rest ? rest.url : !localSource && hasEvolutionPrint(id) ? firstFormPortrait(dex, id) : portraitSource(pack);
-    front.innerHTML = dex._renderPrint(shell, number, island, edition, rest || {url, needsCanvasFreeze:url.endsWith('/idle.gif')});
+    let rest;
+    if (localSource && (globalThis.Growth?.get(shell) || shell.capabilities?.motion?.transformations?.length)) {
+      rest = dex._resolveRestSprite(shell);
+    } else {
+      const url = !localSource && hasEvolutionPrint(id) ? firstFormPortrait(dex, id) : portraitSource(pack);
+      rest = {url, needsCanvasFreeze:url.endsWith('/idle.gif')};
+    }
+    front.innerHTML = dex._renderPrint(shell, number, island, edition, rest);
     const print = find('.dex-print');
-    player = renderPanorama(dialog, dex, print, shell, pack, number, island, edition, localSource, url);
+    player = renderPanorama(dialog, dex, print, shell, pack, number, island, edition, localSource, rest);
     preparePortrait(dex, print, pack, false);
     dex._preparePrintScene(print, edition);
     dialog.dataset.art = print.dataset.art;

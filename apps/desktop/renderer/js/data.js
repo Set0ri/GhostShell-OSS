@@ -1623,6 +1623,15 @@ function packArtwork(shell, gif, form = packForm(shell)) {
   return motion?.forms?.[form]?.[gif] || motion?.alternates?.[gif] || gif;
 }
 
+// Named transformations belong to the live companion. A card's still, idle
+// and action previews all use the same base form, even after a form switch.
+function getBaseCardPreview(shell) {
+  if (!shell?.capabilities?.motion?.transformations?.length || !isCompanionAssetAvailable(shell)) return null;
+  const folder = getShellAssetBasePath(shell);
+  const action = key => folder + '/' + packArtwork(shell, key + '.gif', 'adolescent');
+  return { url: action('idle'), needsCanvasFreeze: true, action };
+}
+
 // Reversible forms share the existing per-pack slots and saved shell ID.
 const costumeNames = new Map([
   ['luffy_gear5_toon_6x', ['Luffy', 'Gear 5 Toon', 'Black Nika']],
@@ -2375,6 +2384,7 @@ if (typeof module !== 'undefined') {
     desktopActionLabels,
     resolvePackClip,
     packArtwork,
+    getBaseCardPreview,
     packForm,
     namedPackForm,
     evolutionStages,
