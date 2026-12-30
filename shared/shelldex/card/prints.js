@@ -145,10 +145,12 @@ const SHELLDEX_PRINTS = (() => {
     ['boa_hancock_amber_dream', 'amber_palace', 'Amber Palace', 'Legendary', 'gilt', 51, '#ffe3a1'],
     ['goku', 'sun_mesa', 'Sunbreak Mesa', 'Legendary', 'halo', 50, '#ffe787'],
     ['ino_yamanaka', 'iris_garden', 'Iris Garden', 'Epic', 'petal', 46, '#e9ccff'],
+    ['ino_apricot_silk', 'apricot_terrace', 'Apricot Terrace', 'Epic', 'petal', 46, '#ffcb98'],
     ['hinata_24fps', 'pearl_gate', 'Pearl Gate', 'Rare', 'water', 48, '#e2d3ff'],
     ['yor_thorn_dress_hd', 'opal_arcade', 'Opal Arcade', 'Epic', 'prism', 47, '#9effe3'],
   ];
   const details = {
+    ino_apricot_silk: { name: 'Ino · Apricot Silk', affinity: 'Bloom', nature: 'Confident', peak: 'Sunrise', story: 'She ties her braid before opening the flower shop. One iris always stays by the door.' },
     nightlight_pastoral_hd: { name: "Oden", affinity: "Grove", nature: "Watchful", peak: "Dusk", story: "The three blue marks on his brow shone through the shell before his eyes opened." },
     milk_pastoral_hd: { name: "Milk", affinity: "Bloom", nature: "Sleepy", peak: "Sunrise", story: "The day she hatched, she stayed in the bottom half of her shell for one more nap." },
     nezuko_snow_blossom_3x: { name: "Nezuko", affinity: "Bloom", nature: "Protective", peak: "Midnight", story: "The first snowflake lands on her bow. A pink spark drifts up to meet the next one." },

@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const families = {
+    'Ino Yamanaka': { ino_apricot_silk: ['Apricot Silk', 'flower'], ino_yamanaka: ['Violet', 'flower'] },
     'Boa Hancock': { boa_hancock_ink_pond: ['Ink Pond', 'pen'], boa_hancock_amber_dream: ['Amber Dream', 'sun'] },
     Nami: {
       nami_east_blue_3x: ['East Blue', 'wave'], nami_scarlet_3x: ['Scarlet', 'flower'],

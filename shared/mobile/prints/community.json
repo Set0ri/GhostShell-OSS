@@ -704,5 +704,14 @@
     "floor": 44,
     "rarity": "Rare",
     "glow": "#ffbfdf"
+  },
+  "ino_apricot_silk": {
+    "number": 106,
+    "art": "apricot_terrace",
+    "title": "Apricot Terrace",
+    "floor": 46,
+    "rarity": "Epic",
+    "glow": "#ffcb98",
+    "story": "She ties her braid before opening the flower shop. One iris always stays by the door."
   }
 }

@@ -2,6 +2,19 @@
 
 const assert = require('node:assert/strict');
 const styles = require('../../../shared/shelldex/variants.js');
+// A new card starts with Apricot Silk. A saved, live or explicitly previewed
+// Violet edition continues to use its own pack and ID.
+{
+  const violet = {id:'ino_yamanaka_shimeji'}, silk = {id:'ino_apricot_silk_shimeji'};
+  const view = active => styles.group([violet, silk], active, () => false, () => true);
+  assert.equal(view().length, 1);
+  assert.deepEqual(view()[0].members, [silk, violet]);
+  assert.equal(view()[0].current, silk);
+  assert.equal(view(violet.id)[0].current, violet);
+  assert.equal(styles.lookup(silk.id).style, 'Apricot Silk');
+  assert.equal(styles.lookup(violet.id).style, 'Violet');
+  assert.equal(styles.group([violet])[0].current, violet);
+}
 const roster = [
   'nami_sunwash_3x_shimeji', 'orbi_navy', 'ghostshell_shimeji', 'nami_east_blue_3x_shimeji',
   'raven_paper_4x', 'ghostshell_ghost_shimeji', 'raven_etching_4x', 'orbi_pink',
