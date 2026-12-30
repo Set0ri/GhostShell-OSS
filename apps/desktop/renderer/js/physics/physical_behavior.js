@@ -21,15 +21,18 @@ const PhysicalBehavior = (() => {
   function repertoire(shell) {
     const caps = shell?.capabilities,
       motion = caps?.motion;
-    const form =
-      motion?.forms &&
-      motion.forms[(typeof packForm === 'function' ? packForm : require('../data').packForm)(shell)];
+    const selected = motion?.forms &&
+      (typeof packForm === 'function' ? packForm : require('../data').packForm)(shell);
+    const form = motion?.forms?.[selected];
     const files = caps?.clips || library.record(shell)?.files || {};
     const seat = library.edgeSeatKey(shell);
+    // Named transformations can use the base seat, just as packArtwork does.
+    // Growth stages still need their own artwork.
+    const sharedSeat = form && motion.transformations?.some(t => t.id === selected) && files[seat];
     const roles = new Map(),
       seen = new Map();
     for (const [alias, file] of Object.entries(files)) {
-      if (typeof file !== 'string' || (form && !form[file])) continue;
+      if (typeof file !== 'string' || (form && !form[file] && file !== sharedSeat)) continue;
       const name = keyOf(file);
       if (!seen.has(file) || alias === name) seen.set(file, alias);
     }

@@ -1186,6 +1186,12 @@ class CompanionInstance {
     guide.style.width = width + 'px';
     guide.style.left = Math.max(edge.x, Math.min(edge.x + edge.width - width, goal.x + (p.width - width) / 2)) + 'px';
     guide.style.top = Math.max(0, edge.y - 2) + 'px';
+    guide.classList?.toggle('can-sit', target.seatOnly);
+    if (target.seatOnly) {
+      // Keep the label below both the held sprite and the contact line.
+      const offset = Math.max(10, p.y + p.height - edge.y + 8);
+      guide.style.setProperty?.('--sit-hint-y', Math.min(offset, p.windowHeight - edge.y - 28) + 'px');
+    }
     guide.hidden = false;
   }
 
@@ -6829,6 +6835,23 @@ class OverlayApp {
     console.log('[GhostShell Overlay] Shimeji Multi-Companion Overlay initialized successfully.');
   }
 
+  async _refreshDragWindows(comp, ticket) {
+    const api = globalThis.window?.ghostShellApi;
+    // The Mac tracker can be several seconds behind a moved window.
+    // Ask for bounds at pickup without starting a screen capture.
+    const current = () => comp.physics.isDragging && ticket === this._scanTicket &&
+      this.windowSensingEnabled && !this.permissionGate?.privacyShieldPaused &&
+      this.companionManager.companions.get(comp.id) === comp;
+    if (api?.platform !== 'darwin' || !api.getDesktopWindows || !current()) return;
+    try {
+      const info = await api.getDesktopWindows();
+      if (current() && Array.isArray(info?.windows)) {
+        this.latestDesktopWindows = info.windows;
+        this.companionManager.setDesktopWindows(info.windows);
+      }
+    } catch (_) { /* Keep the regular tracker bounds if the query failed. */ }
+  }
+
   _bindWindowDragListeners() {
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
 
@@ -6888,6 +6911,7 @@ class OverlayApp {
             this.companionManager.focusCompanion(comp.id);
             this._scanTicket = (this._scanTicket || 0) + 1;
             comp.physics.startDrag(e.clientX, e.clientY);
+            this._refreshDragWindows(comp, this._scanTicket);
             this.physicalDirector?.observe?.(true);
             if (typeof comp.syncAttentiveHold === 'function') {
               comp.syncAttentiveHold();
@@ -6929,7 +6953,7 @@ class OverlayApp {
         if (comp.physics.isDragging) {
           hadActiveDrag = true;
           comp._isPointerDown = false;
-          comp.physics.endDrag();
+          comp.physics.endDrag(e.clientX, e.clientY);
           if (!shouldDismissOverTarget && comp._wasDragged && window.ghostShellApi?.platform === 'darwin' &&
               (e.clientX < 0 || e.clientY < 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight)) {
             window.ghostShellApi.dropOnDisplay?.(comp.id);

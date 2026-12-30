@@ -2495,14 +2495,25 @@ class ShimejiPhysicsEngine {
     const first = this.dragHistory[0];
     const last = this.dragHistory.at(-1);
     if (!first) return { releaseVx: 0, releaseVy: 0, gentle: true, target: Travel.dropTarget(this) };
-    Motion.toss(last.x - first.x, last.y - first.y, last.t - first.t, performance.now() - last.t > 135);
+    const dx = last.x - first.x, dy = last.y - first.y, ms = last.t - first.t;
+    Motion.toss(dx, dy, ms, performance.now() - last.t > 135);
     const releaseVx = Motion.frame[2], releaseVy = Motion.frame[3];
     const gentle = Boolean(Motion.frame[4]);
-    return { releaseVx, releaseVy, gentle, target: gentle ? Travel.dropTarget(this) : null };
+    // The toss impulse saturates even for an ordinary drag. Use pointer
+    // speed for seated drops only, keeping flicks and overhead catches intact.
+    const placing = Math.hypot(dx, dy) <= 0.65 * ms; // 650 desktop points/s
+    const target = gentle || placing ? Travel.dropTarget(this) : null;
+    return { releaseVx, releaseVy, gentle, target: gentle || target?.seatOnly ? target : null };
   }
 
-  endDrag() {
+  endDrag(clientX, clientY) {
     if (!this.isDragging) return;
+    // Mouseup can arrive between move events. Do not add a duplicate
+    // sample on a stationary release, which would discard throw history.
+    const last = this.dragHistory.at(-1);
+    if (Number.isFinite(clientX) && Number.isFinite(clientY) && (clientX !== last?.x || clientY !== last?.y)) {
+      this.dragTo(clientX, clientY);
+    }
     this.isDragging = false;
 
     if (this.displayTopology) {
@@ -2526,7 +2537,11 @@ class ShimejiPhysicsEngine {
     this._dragStartMonitorId = null;
 
     const { releaseVx, releaseVy, gentle, target } = this.dragLanding();
-    if (target && Travel.begin(this, target, false, true)) return;
+    if (target && Travel.begin(this, target, false, true)) {
+      this.isDeploymentDrop = false;
+      this._emitTick();
+      return;
+    }
     // A gentle release at the work-area rim catches even with no window
     // underneath. Preserve throws, pinning, and explicit movement settings.
     if (gentle && this.shell?.capabilities?.motion?.overheadGrip && this.ceilingWalkEnabled &&

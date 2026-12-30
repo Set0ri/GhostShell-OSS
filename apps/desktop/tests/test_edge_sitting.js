@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { ShimejiPhysicsEngine: Engine } = require('../renderer/js/physics/shimeji_engine');
 const { OverlayApp, CompanionInstance } = require('../renderer/js/overlay_app');
-const { Director } = require('../renderer/js/physics/physical_behavior');
+const { Director, repertoire } = require('../renderer/js/physics/physical_behavior');
 const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu');
-const { packActionLabel, resolvePackClip } = require('../renderer/js/data');
+const { packActionLabel, packForm, resolvePackClip } = require('../renderer/js/data');
 const library = require('../renderer/js/shell_library');
 
 const low = { hwnd: 12, x: 220, y: 218, width: 550, height: 460, isForeground: true, zIndex: 0 };
@@ -66,6 +66,106 @@ function drag(p, x, y) {
   p.dragTo(x, y);
   return p.dragLanding().target;
 }
+
+test('a moving drop can seat at the pointer, hips or feet without changing throws elsewhere', () => {
+  for (const offset of [0, 26, 50]) {
+    const { p, c } = fixture();
+    p.setDesktopWindows([low]);
+    const y = low.y - offset;
+    p.isDeploymentDrop = true;
+    p.startDrag(400, y + 15);
+    p.dragHistory[0].t -= 50;
+    p.dragTo(420, y);
+    const { target, gentle } = p.dragLanding();
+    assert(!gentle && target?.seatOnly);
+    const guide = c._perchGuide = { style: {}, classList: { toggle(key, on) { this[key] = on; } } };
+    p.on('tick', () => CompanionInstance.prototype._updatePerchGuide.call(c));
+    p.tick(1 / 60);
+    assert(!guide.hidden && guide.classList['can-sit']);
+    p.endDrag(420, y);
+    assert(guide.hidden);
+    assert.equal(p.isDeploymentDrop, false);
+    assert.equal(settle(p), 'ledge_sit.gif');
+    assert.equal(p.y + 76, low.y);
+    assert.equal(p.x + 50, 420);
+    assert.equal(p.vx, 0);
+    p.startDrag(80, y);
+    p.dragHistory[0].t -= 50;
+    p.dragTo(100, y);
+    p.endDrag();
+    assert.equal(p.surfaceRoute, null);
+    assert(p.vx > 4);
+  }
+});
+
+test('only a named transformation can borrow its base seat without losing its form', () => {
+  const { p, shell } = fixture('seat_forms');
+  shell.capabilities.motion = {
+    poses: {}, bridges: {}, durations: {},
+    transformations: [{ id: 'storm' }],
+    forms: { storm: { 'idle.gif': 'storm-idle.webp' }, baby: { 'idle.gif': 'baby-idle.webp' } }
+  };
+  packForm(shell, 'storm');
+  assert.deepEqual(repertoire(shell).roles.get('ledge_dangle'), ['ledge_sit']);
+  assert(!repertoire(shell).has('walk'));
+  p.setDesktopWindows([low]);
+  drag(p, 420, low.y);
+  p.endDrag();
+  assert.equal(settle(p), 'ledge_sit.gif');
+  assert.equal(packForm(shell), 'storm');
+  packForm(shell, 'baby');
+  assert(!repertoire(shell).has('ledge_dangle'));
+  packForm(shell, 'adolescent');
+});
+
+test('Mac pickup refreshes bounds and mouseup seats at the final point between move events', async t => {
+  const { p, c, app } = fixture();
+  let queries = 0;
+  mockApi(t, { platform: 'darwin', getDesktopWindows: async () => {
+    queries++;
+    return { windows: [low] };
+  } });
+  const handlers = {};
+  window.addEventListener = (name, fn) => { handlers[name] = fn; };
+  app.closeAllChromeToIdle = app.showDragCloseTarget = app.checkDragCloseCollision = app.hideDragCloseTarget = () => {};
+  app.companionManager.focusCompanion = app.companionManager.updateAttachedUI = () => {};
+  c._isPointerDown = true;
+  c._dragStartPos = { x: 380, y: low.y + 65 };
+  app._bindWindowDragListeners();
+  handlers.mousemove({ clientX: 410, clientY: low.y + 35 });
+  await Promise.resolve();
+  assert.equal(queries, 1);
+  assert.equal(p.dragLanding().target, null);
+  p.dragHistory.forEach(sample => { sample.t -= 80; });
+  handlers.mouseup({ clientX: 418, clientY: low.y });
+  t.after(() => clearTimeout(c._ledgeTimer));
+  assert.equal(settle(p), 'ledge_sit.gif');
+  assert.equal(p.x + 50, 418);
+  assert.equal(p.y + 76, low.y);
+});
+
+test('an interrupted or private drag cannot restore window bounds from a late query', async t => {
+  const { p, c, app } = fixture();
+  let reply, queries = 0;
+  mockApi(t, { platform: 'darwin', getDesktopWindows: () => {
+    queries++;
+    return new Promise(resolve => { reply = resolve; });
+  } });
+  p.startDrag(400, low.y);
+  app._scanTicket = 1;
+  const pending = app._refreshDragWindows(c, 1);
+  assert.equal(queries, 1);
+  app._clearWindowMotion();
+  reply({ windows: [low] });
+  await pending;
+  assert.equal(p.desktopWindows.length, 0);
+  app.permissionGate = { privacyShieldPaused: true };
+  await app._refreshDragWindows(c, app._scanTicket);
+  app.permissionGate.privacyShieldPaused = false;
+  app.windowSensingEnabled = false;
+  await app._refreshDragWindows(c, app._scanTicket);
+  assert.equal(queries, 1);
+});
 
 test('a scanned panel can seat another shell at the guide until Hop down, without a second capture', async t => {
   const { app, p } = fixture();

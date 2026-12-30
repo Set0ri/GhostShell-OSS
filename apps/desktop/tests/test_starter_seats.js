@@ -35,16 +35,22 @@ for (const entry of starters) {
   }
   const shell = findCompanion(entry.id);
   assert.equal(shell?.id, entry.id);
-  const key = ordinary.has(slug) ? 'sit' : front.has(slug) ? 'ledge_dangle' :
+  const key = library.edgeSeatKey(shell);
+  const expected = ordinary.has(slug) ? 'sit' : front.has(slug) ? 'ledge_dangle' :
     slug.startsWith('ghostshell') ? 'sit_and_dangle_legs' : 'ledge_sit';
-  assert.equal(library.edgeSeatKey(shell), key, slug);
+  // Private studio additions can use either seated view. Keep the exact
+  // expected clip for every shipped edition.
+  if (entry.localOnly) assert(['ledge_sit', 'ledge_dangle'].includes(key), slug);
+  else assert.equal(key, expected, slug);
   if (ordinary.has(slug)) fallback++;
   checked++;
   const { clips, motion } = shell.capabilities || {};
   const gif = clips?.[key] || library.file(shell, key);
   for (const form of ['adolescent', ...Object.keys(motion?.forms || {})]) {
     packForm(shell, form);
-    const file = form === 'adolescent' ? motion?.alternates?.[gif] || gif : motion.forms[form][gif];
+    const named = motion?.transformations?.some(t => t.id === form);
+    const baseSeat = motion?.alternates?.[gif] || gif;
+    const file = form === 'adolescent' ? baseSeat : motion.forms[form][gif] || (named && baseSeat);
     assert(file, slug + ' ' + form);
     const rep = repertoire(shell);
     if (gif === 'sit.gif') assert(rep.has('sit'), slug);
@@ -59,6 +65,7 @@ for (const entry of starters) {
         assert(!p.surfaceRoute.goal.hang);
         assert(Math.abs(p.y + size * p.surfaceRoute.goal.contact - y) < 0.01);
         const src = sprite();
+        if (named) assert.equal(packForm(shell), form, 'sitting must preserve the selected form');
         assert(src.endsWith('/' + file), slug + ' ' + form + ' ' + src + ' expected ' + file);
         assert(fs.existsSync(path.resolve(renderer, src)), src);
       };
@@ -72,7 +79,9 @@ for (const entry of starters) {
       assert(phases.has('leap'), slug);
       verify(win.y + panel.y);
       for (const y of [win.y, win.y + panel.y]) {
-        p.startDrag(570, y);
+        // Approach the edge without stopping the pointer before release.
+        p.startDrag(550, y + 12);
+        p.dragHistory[0].t -= 50;
         p.dragTo(570, y);
         p.endDrag();
         assert(p.surfaceRoute?.placed && p.surfaceRoute.seatOnly, slug);

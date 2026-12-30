@@ -206,7 +206,7 @@
   z-index: 550;
 }
 
-/* Preview the exact ledge that a slow release will catch. */
+/* Preview the exact ledge that a release will catch. */
 .window-perch-guide {
   position: absolute;
   z-index: 495;
@@ -217,6 +217,20 @@
   box-shadow: 0 0 0 1px rgba(255,255,255,.85), 0 2px 10px rgba(21,27,53,.32);
 }
 .window-perch-guide[hidden] { display: none; }
+.window-perch-guide.can-sit::after {
+  content: "Release to sit";
+  position: absolute;
+  top: var(--sit-hint-y);
+  left: 50%;
+  translate: -50% 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--paper-corner-pill);
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-pill);
+  font: 600 12px/16px system-ui, sans-serif;
+}
 @media (prefers-reduced-motion: no-preference) {
   .window-perch-guide { animation: perch-guide-in .18s ease-out; }
   @keyframes perch-guide-in { from { scale: .45 1; opacity: 0; } }
