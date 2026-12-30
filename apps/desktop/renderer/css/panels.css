@@ -902,8 +902,9 @@
 }
 .labs-qa-base-viewport .qa-view-label { left: 10px; right: auto; }
 .qa-stage :is(.labs-qa-actor, .labs-qa-base-img) {
-  width: calc(61cqh * var(--qa-scale));
-  height: calc(61cqh * var(--qa-scale));
+  --pose-canvas-size: calc(61cqh * var(--qa-scale));
+  width: var(--pose-canvas-size);
+  height: var(--pose-canvas-size);
 }
 .qa-stage img { filter: drop-shadow(0 2px 2px #13153635); }
 .qa-stage .labs-qa-actor-img { width: 100%; height: 100%; }

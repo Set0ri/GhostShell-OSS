@@ -1265,8 +1265,10 @@ const {packPerformance, featuredPackActions} = typeof ShellPanorama !== 'undefin
   ? ShellPanorama : require('../../../../shared/shelldex/card/panorama.js');
 
 function setPackSignature(shell) {
-  const key = packPerformance(shell)?.signature;
-  if (key && shell.capabilities?.clips?.[key]) {
+  const clips = shell.capabilities?.clips;
+  // Some newer packs supply an ultimate without a separate Special alias.
+  const key = packPerformance(shell)?.signature || (clips?.special ? null : 'theme_ultimate');
+  if (key && clips?.[key]) {
     shell.special_action_id = key;
     shell.special_action_name = packActionLabel(key, shell);
   }
@@ -1676,7 +1678,8 @@ function packTargetClip(shell, state, physics) {
   if (physics && physics.isDragging) return named('dragged') || clips.idle;
   const key = String(state || '').toLowerCase();
   if (key === 'special' || key === 'signature') {
-    const signature = named(packPerformance(shell)?.signature);
+    const signature = named(packPerformance(shell)?.signature) || named(shell.special_action_id)
+      || named('special') || named('theme_ultimate');
     if (signature) return signature;
   }
   const grip = shell.capabilities.motion?.overheadGrip;
@@ -2047,10 +2050,12 @@ function getStaticRestSpriteInfo(shell, assetRoot = ASSET_REL_ROOT) {
   if (shell.isModularPack && !isCompanionAssetAvailable(shell)) {
     return { url: `${basePath}/preview.png`, needsCanvasFreeze: false };
   }
-  if (hasShimeFrames(dir)) {
-    return { url: `${basePath}/shime1.png`, needsCanvasFreeze: false };
+  // Toko's idle portrait and action GIFs share a 256px canvas. The raw
+  // 128px shime1 pose would make her twice as large before playback starts.
+  if (dir === 'aria' && !shell.capabilities?.clips) {
+    return { url: `${basePath}/idle.png`, needsCanvasFreeze: false };
   }
-  if (dir === 'aria') {
+  if (hasShimeFrames(dir)) {
     return { url: `${basePath}/shime1.png`, needsCanvasFreeze: false };
   }
   if (shell.isModularPack && isCompanionAssetAvailable(shell)) {

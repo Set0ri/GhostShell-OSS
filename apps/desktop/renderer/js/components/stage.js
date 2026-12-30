@@ -2,7 +2,6 @@
 const StageCrewView = typeof SwarmStage !== 'undefined' ? SwarmStage : require('./swarm_stage.js');
 const StageHudIcons = globalThis.HudIcons || require('./hud_icons.js');
 const StageLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary : require('../shell_library.js');
-const StageRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('../shell_roster.js');
 const StageVariants = globalThis.ShellVariants || require('../../../../../shared/shelldex/variants.js');
 const StageForms = typeof namedPackForm === 'function'
   ? { namedPackForm, packForm, packArtwork, evolutionStages, packPerformance } : require('../data.js');
@@ -314,6 +313,13 @@ class StageComponent {
   }
 
   _stateLabel(state, shell = this.app?.getCurrentShell?.()) {
+    if (StageLibrary.usesClassicClips(shell)) {
+      if (state === 'special') return shell.assetDir === 'aria' ? 'Special' : 'Snow Day Magic';
+      if (state === 'crawl') return 'Floor crawl';
+      if (state === 'jump') return 'Jump';
+      if (state === 'resting') return 'Idle';
+      if (!this.stateLabels[state]) return state.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+    }
     if (!shell?.capabilities?.clips) return this.stateLabels[state] || state;
     const label = typeof packActionLabel === 'function' ? packActionLabel : require('../data.js').packActionLabel;
     if (state === 'special' && shell.special_action_id) return label(shell.special_action_id, shell);
@@ -324,6 +330,9 @@ class StageComponent {
     if (shell && shell.capabilities && shell.capabilities.clips) {
       const names = typeof getPackActionNames === 'function' ? getPackActionNames : require('../data.js').getPackActionNames;
       return names(shell).filter(id => id !== 'idle' && id !== shell.special_action_id && !this.states.includes(id));
+    }
+    if (['ghostshell', 'ghostshell_ghost', 'aria'].includes(shell?.assetDir)) {
+      return StageLibrary.keys(shell).filter(id => id !== 'idle' && !this.states.includes(id));
     }
     const coupleActions = [
       'couple_bump', 'couple_flirt', 'couple_scarf', 'couple_ask_ball',
@@ -634,7 +643,7 @@ class StageComponent {
       <option value="${act}" ${act === this.currentState ? 'selected' : ''}>${this._stateLabel(act, curShell)}</option>
     `).join('');
 
-    const xmlOptions = this.xmlActionOptions.map(act => `
+    const xmlOptions = (curShell?.capabilities?.clips ? [] : this.xmlActionOptions).map(act => `
       <option value="${act}" ${act === this.currentState ? 'selected' : ''}>${act}</option>
     `).join('');
 
@@ -647,9 +656,7 @@ class StageComponent {
         ${standardOptions}
       </optgroup>
       ${charCustomActions.length > 0 ? `<optgroup label="${curShell?.capabilities?.clips ? 'Pack animations' : 'Character & Couple Actions'}">${charCustomOptions}</optgroup>` : ''}
-      <optgroup label="Shimeji-ee XML Actions">
-        ${xmlOptions}
-      </optgroup>
+      ${xmlOptions ? `<optgroup label="Shimeji-ee XML Actions">${xmlOptions}</optgroup>` : ''}
       ${customOption}
     `;
   }
@@ -681,10 +688,15 @@ class StageComponent {
     if (performance) {
       add('special');
       const film = performance.opening;
-      if (film) items.push({key: film.key, label: film.title, film});
+      if (film && shell.capabilities.hasOpening && shell.capabilities.clips[performance.signature]) {
+        items.push({key: film.key, label: film.title, film});
+      }
       for (const key of performance.featured) add(key);
     }
     for (const key of states) add(key);
+    // Manifest packs already enumerate their drawings. Legacy XML commands
+    // have no XML player in these packs and would silently show Idle.
+    if (shell?.capabilities?.clips) return items;
     for (const key of this.xmlActionOptions) {
       items.push({key, label: key.replace(/([a-z])([A-Z])/g, '$1 $2'), detail: 'XML'});
     }
@@ -770,7 +782,33 @@ class StageComponent {
     };
   }
 
+  // Legacy XML shells store a timed sequence of complete drawings. The
+  // first pose is the initial image, not the entire preview.
+  _syncPosePreview(img, src) {
+    clearTimeout(this._poseTimer);
+    this._poseTimer = null;
+    if (!img || !/\/shime\d+\.png$/.test(src) || !this.xmlActionOptions.includes(this.currentState) ||
+        globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const schema = typeof ShimejiActionSchema !== 'undefined'
+      ? ShimejiActionSchema : require('../physics/shimeji_action_schema.js');
+    const poses = schema.resolveActionChain(this.currentState).flatMap(step => step.poses || []);
+    if (poses.length < 2) return;
+    const base = src.slice(0, src.lastIndexOf('/') + 1);
+    let index = 0;
+    const advance = () => {
+      if (!img.isConnected || img.getAttribute('src') !== base + poses[index].image) {
+        this._poseTimer = null;
+        return;
+      }
+      index = (index + 1) % poses.length;
+      img.src = base + poses[index].image;
+      this._poseTimer = setTimeout(advance, poses[index].duration * 1000 / 60);
+    };
+    this._poseTimer = setTimeout(advance, poses[0].duration * 1000 / 60);
+  }
+
   _syncMascotStripClass(imgEl, srcUrl) {
+    this._syncPosePreview(imgEl, srcUrl);
     if (!imgEl || !imgEl.classList || typeof imgEl.classList.toggle !== 'function') return;
     const normUrl = srcUrl ? String(srcUrl) : '';
     const curShell = this.app && typeof this.app.getCurrentShell === 'function' ? this.app.getCurrentShell() : null;
@@ -1224,6 +1262,7 @@ class StageComponent {
     const mascotImg = (typeof document !== 'undefined') ? document.getElementById('stageMascotImg') : null;
     if (mascotImg) {
       this._bindSafeMascotErrorFallback(mascotImg, curShell);
+      this._syncPosePreview(mascotImg, avatarSrc);
     }
     const stageMascot = (typeof document !== 'undefined') ? document.getElementById('stageMascot') : null;
     if (stageMascot && stageMascot.classList) {
@@ -1308,16 +1347,22 @@ class StageComponent {
       const resolve = typeof resolvePackClip === 'function' ? resolvePackClip : require('../data.js').resolvePackClip;
       // The picker previews the literal drawing. Physics may substitute a
       // glide for a balloon when the companion is on the desktop.
-      const starterBalloon = state === 'balloon' && StageRoster.releaseIds.includes(shell.id);
-      if ((starterBalloon || shell.capabilities.motion?.forms) && shell.capabilities.clips[state]) {
+      if (state !== 'special' && Object.hasOwn(shell.capabilities.clips, state)) {
         const art = typeof packArtwork === 'function' ? packArtwork : require('../data.js').packArtwork;
         return dir + '/' + art(shell, shell.capabilities.clips[state]);
       }
       return dir + '/' + resolve(shell, state);
     }
-    // Preserve Snow Day and the paired actions, but use the classic Orbi's
-    // own run, jump and landing files before the generic physics fallbacks.
-    if ((physDir === 'orbi_pink' || physDir === 'orbi_navy') && state !== 'special') {
+    // The classic pilot and ghost have dedicated strips, including Falling.
+    // Neither ships the generic balloon strip used by the XML fallback.
+    if (physDir === 'ghostshell' || physDir === 'ghostshell_ghost') {
+      const key = String(state).replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
+      const file = StageLibrary.file(shell, key, true);
+      if (file) return dir + '/' + file;
+    }
+    // Classic Toko and the Orbis have real action clips outside a pack
+    // manifest. Keep Orbi's Snow Day and twin-specific mappings below.
+    if (StageLibrary.usesClassicClips(shell) && (physDir === 'aria' || state !== 'special')) {
       const file = StageLibrary.file(shell, state);
       if (file) return dir + '/' + file;
     }
@@ -1948,7 +1993,8 @@ class StageComponent {
     const allCustomActions = this._getAllCustomActions();
     const shellCustomActions = this._getCharacterCustomActions(curShell);
 
-    if (allCustomActions.has(this.currentState) && !shellCustomActions.includes(this.currentState)) {
+    const changedAction = selected && !this.states.includes(this.currentState) && !this.xmlActionOptions.includes(this.currentState);
+    if ((changedAction || allCustomActions.has(this.currentState)) && !shellCustomActions.includes(this.currentState)) {
       this.currentState = 'resting';
     }
 
@@ -1964,7 +2010,11 @@ class StageComponent {
     if (img) {
       img.alt = curShell.name;
       if (selected) img.getAnimations?.().find(a => a.id === 'stageFeedback')?.cancel();
-      if (!this._selectionIdle && (!selected || !this._playSelection(img, curShell, nextSrc))) {
+      // Reassigning src on a layout or settings refresh restarts the GIF or
+      // replaces the current XML drawing with frame one.
+      const playing = !selected && StageLibrary.usesClassicClips(curShell) &&
+        (img.getAttribute?.('src') === nextSrc || (this._poseTimer && this.xmlActionOptions.includes(this.currentState)));
+      if (!playing && !this._selectionIdle && (!selected || !this._playSelection(img, curShell, nextSrc))) {
         img.src = nextSrc;
         this._syncMascotStripClass(img, nextSrc);
       }

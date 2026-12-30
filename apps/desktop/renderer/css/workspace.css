@@ -506,6 +506,8 @@ img.is-performing { visibility: hidden; }
   pointer-events: none;
 }
 
+#stageMascotImg { --pose-canvas-size: var(--sprite-size); }
+
 #stageMascot .ground-shadow { bottom: -5px; width: 75%; scale: .5; }
 #stageMascot .pedestal-disc { bottom: -4px; scale: .5; }
 #stageMascot[data-casing="adaptive"] .pedestal-disc { display: none; }

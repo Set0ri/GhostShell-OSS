@@ -434,6 +434,8 @@ class ShimejiPhysicsEngine {
       if (normAction === 'orbi_confetti_cheer' || normAction === 'orbi_binary_orbit' || normAction === 'orbi_sync_dash') {
         return 3800;
       }
+      // Both original Snow Day clips run for 96 frames at 40 ms.
+      if (normAction === 'snow_day_custom' && MotionLibrary?.usesClassicClips(shellOrId)) return 3840;
       if (normAction === 'snow_day_custom' || normAction === 'hello' || normAction === 'cry') {
         return 3200;
       }

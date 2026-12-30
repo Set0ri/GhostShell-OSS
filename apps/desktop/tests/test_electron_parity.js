@@ -222,13 +222,19 @@ runTest('Verify ALL_COMPANIONS and findCompanion resolves Law, Nezuko, Mel, Cait
   assert.strictEqual(findCompanion('vi')?.id, 'vi_shimeji');
   assert.strictEqual(findCompanion('Vi')?.id, 'vi_shimeji');
 
-  assert.strictEqual(findCompanion('orbi_pink_shimeji')?.id, 'orbi_pink_shimeji');
-  assert.strictEqual(findCompanion('orbi_pink')?.id, 'orbi_pink_shimeji');
-  assert.strictEqual(findCompanion('Orbi Pink')?.id, 'orbi_pink_shimeji');
-
-  assert.strictEqual(findCompanion('orbi_navy_shimeji')?.id, 'orbi_navy_shimeji');
-  assert.strictEqual(findCompanion('orbi_navy')?.id, 'orbi_navy_shimeji');
-  assert.strictEqual(findCompanion('Orbi Navy')?.id, 'orbi_navy_shimeji');
+  // Explicit IDs and short slugs keep the selected classic edition. A plain
+  // display name selects that color's full installed release when available.
+  const roster = require('../renderer/js/shell_roster');
+  for (const color of ['Pink', 'Navy']) {
+    const slug = 'orbi_' + color.toLowerCase();
+    const classic = slug + '_shimeji';
+    const hd = ALL_COMPANIONS.find(s => s.id === slug + '_3x_shimeji');
+    assert.strictEqual(findCompanion(classic)?.id, classic);
+    assert.strictEqual(findCompanion(slug)?.id, classic);
+    assert.strictEqual(findCompanion('Orbi ' + color + ' Classic')?.id, classic);
+    const full = hd && ['installed', 'local_imported'].includes(hd.packSource) && roster.releaseMember(hd);
+    assert.strictEqual(findCompanion('Orbi ' + color)?.id, full ? hd.id : classic);
+  }
 
   for (const old of ['vesper_shimeji', 'vesper', 'Vesper']) assert.strictEqual(findCompanion(old), null);
   assert.strictEqual(findCompanion('Starlight Witch')?.id, 'antigravity_witch_24fps_shimeji');

@@ -56,6 +56,12 @@ const ShellLibrary = (() => {
   function file(shell, key, strip = false) {
     const entry = record(shell);
     if (!entry || !own(entry.files, key)) return null;
+    // Classic Toko's strips have 1–6 tiles, outside the strip player's
+    // supported counts. Use the timed GIFs everywhere, including Labs.
+    // The jump strip simply repeats the same numbered pose twice.
+    if (shell?.assetDir === 'aria' && usesClassicClips(shell)) {
+      return key === 'jump' ? 'shime22.png' : entry.files[key];
+    }
     return strip && entry.strips.includes(key) ? 'sheets/' + key + '_strip.png' : entry.files[key];
   }
 
@@ -68,6 +74,11 @@ const ShellLibrary = (() => {
     return ['ledge_sit', 'sit_and_dangle_legs', 'ledge_dangle', 'sitdanglelegs', 'sitanddanglelegs',
       'dangle_legs', 'sit', 'idle'].find(key => own(files, key));
   }
+
+  // These originals have both numbered XML poses and complete local GIFs.
+  // Installed editions with their own manifest must keep using that manifest.
+  const usesClassicClips = shell => !shell?.capabilities?.clips &&
+    ['aria', 'orbi_pink', 'orbi_navy'].includes(shell?.assetDir);
 
   // Ordered candidates protect surface semantics. Ceiling crawl and floor crawl
   // are different engine states even when only one crawl drawing is available.
@@ -92,7 +103,13 @@ const ShellLibrary = (() => {
       return file(shell, edgeSeatKey(shell), strip);
     }
     else if (state === 'run' && fallback === 'dash') state = 'dash';
-    else if (state === 'cheer' || state === 'meat_feast') {
+    if (usesClassicClips(shell) && !physics?.isDragging && !physics?.surfaceRoute) {
+      // Keep the full XML performances for gestures without an authored GIF.
+      if (physics?.currentPoseFrame && /^(SitAnd|SitWith|Sprawl|Divide|Grab|Hold|PullUp|Trip|Bounc)/.test(physics.currentActionName)) {
+        return physics.currentPoseFrame;
+      }
+    }
+    if (state === 'cheer' || state === 'meat_feast') {
       const key = pick(shell, physics?.currentActionName, fallback === 'idle' ? null : fallback);
       if (key) return file(shell, key, strip);
     }
@@ -121,6 +138,13 @@ const ShellLibrary = (() => {
   };
   function command(shell, action, right) {
     if (typeof action !== 'string' || !record(shell)) return action;
+    if (usesClassicClips(shell)) {
+      if (action === 'resting') return 'Stand';
+      if (action === 'sit_down') return 'sit';
+      if (action === 'falling') return 'fall';
+      if (action === 'crawl') return 'crawl_floor';
+      if (action === 'dragged') return 'clip_dragged';
+    }
     if (action === 'SitDangleLegs') return 'clip_' + edgeSeatKey(shell);
     const side = right ? 'right' : 'left';
     if (['Dash','dash','foraging_dash'].includes(action)) return 'dash_' + side;
@@ -142,6 +166,6 @@ const ShellLibrary = (() => {
     return p.state;
   }
 
-  return { id, shortTitle, record, score, compare, describe, keys, social, pick, file, edgeSeatKey, fromState, role, command, rigAction };
+  return { id, shortTitle, usesClassicClips, record, score, compare, describe, keys, social, pick, file, edgeSeatKey, fromState, role, command, rigAction };
 })();
 if (typeof module !== 'undefined') module.exports = ShellLibrary;

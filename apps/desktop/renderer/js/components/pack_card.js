@@ -409,7 +409,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
   // The store thumbnail may be a single frame. Pair the first-form portrait
   // with its published loop while the full pack is still uninstalled.
   const firstIdle = catalog && !local ? firstFormPortrait(dex, shell.id).replace(/\.png$/, '.gif') : null;
-  const player = bindPackActions(find('.pack-actions'), previews, source, rest.url, firstIdle);
+  const player = bindPackActions(find('.pack-actions'), previews, source, rest.url, firstIdle, shell);
   if (catalog) {
     const egg = ShellGrowth.eggs.find(item => item.hatchShellId === shell.id);
     const baby = firstFormPortrait(dex, shell.id);
@@ -674,7 +674,7 @@ async function openLocalCard(app, shell, roster = [shell], initial = 0) {
 
 // Only the visible face owns a clip. Keep the portrait until Idle decodes
 // so missing previews never leave an empty island.
-function bindPackActions(root, pack, local, portrait, idleSample) {
+function bindPackActions(root, pack, local, portrait, idleSample, shell = pack.shell || pack) {
   const icon = globalThis.HudIcons.renderHudIcon;
   const find = selector => root.querySelector(selector);
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
@@ -703,7 +703,6 @@ function bindPackActions(root, pack, local, portrait, idleSample) {
       idleSample = portrait.replace(/preview\.png$/, 'idle.gif');
     } else if (/\/idle\.gif$/.test(portrait)) idleSample = portrait;
   }
-  const shell = pack.shell || pack;
   const performance = ShellPanorama.packPerformance(shell);
   const actions = ShellPanorama.featuredPackActions(ShellPanorama.previews(clips), shell);
   const labels = actions.map(key => typeof packActionLabel === 'function'
@@ -716,7 +715,7 @@ function bindPackActions(root, pack, local, portrait, idleSample) {
     <div class="pack-action-menu" hidden></div>`;
   const name = find('.pack-action-name');
   let index = 0, actor, box;
-  const film = local && clips.has(performance?.signature) && performance.opening;
+  const film = local && shell.capabilities?.hasOpening && clips.has(performance?.signature) && performance.opening;
   const trigger = find('[data-choose-action]');
   const picker = bindActionPicker(trigger, () => {
     const items = actions.map((key, i) => ({key, label: labels[i], index: i}));

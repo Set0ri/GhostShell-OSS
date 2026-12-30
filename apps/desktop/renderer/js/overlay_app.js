@@ -188,11 +188,14 @@ async function measureSpriteBounds(img) {
   const strip = /_strip\.png$/i.test(src) && w > h;
   const frames = strip ? Math.round(w / h) : 1;
   const frameW = w / frames;
-  const scale = size / Math.max(frameW, h);
+  // Match the native Toko pose padding in overlay.css so the floating
+  // controls track the same head and foot positions as the GIFs.
+  const tokoPose = /\/aria\/shime\d+\.png$/.test(src);
+  const scale = tokoPose ? 1 : size / Math.max(frameW, h);
   const dw = frameW * scale;
   const dh = h * scale;
   for (let i = 0; i < frames; i++) {
-    ctx.drawImage(img, i * frameW, 0, frameW, h, (size - dw) / 2, (size - dh) / 2, dw, dh);
+    ctx.drawImage(img, i * frameW, 0, frameW, h, (size - dw) / 2, tokoPose ? 108 : (size - dh) / 2, dw, dh);
   }
   await includeGifFrames(src, ctx, dw, dh);
   const { data } = ctx.getImageData(0, 0, size, size);
@@ -931,9 +934,12 @@ class CompanionInstance {
     }
   }
 
-  _usesIndexedPose() {
+  _usesIndexedPose(state = this.physics?.state) {
     if (!OverlayLibrary?.record(this.shell)) return false;
     const p = this.physics;
+    // Prefer the live state's complete clip over its first XML pose.
+    // Unrelated pose requests still use the legacy pose/preview resolver.
+    if (state === p?.state && OverlayLibrary.usesClassicClips(this.shell)) return true;
     return OverlayLibrary.record(this.shell).rig || this.shell.isModularPack || p?.surfaceRoute ||
       (p?.state === PhysicsState.CHEER && OverlayLibrary.file(this.shell, p.currentActionName));
   }
@@ -946,7 +952,7 @@ class CompanionInstance {
 
     const dir = this._baseAssetDir(physDir);
 
-    if (!this.shell.capabilities?.clips && this._usesIndexedPose() &&
+    if (!this.shell.capabilities?.clips && this._usesIndexedPose(state) &&
         (state !== PhysicsState.MEAT_FEAST || OverlayLibrary.record(this.shell).rig)) {
       const source = OverlayLibrary.fromState(this.shell, state, this.physics, uses24FpsSpriteStripsFunc(physDir));
       if (source) return dir + '/' + source;

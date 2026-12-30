@@ -1950,8 +1950,13 @@ function inspectPackCapabilities(packDir) {
   const { readPackManifest, readPackClips, readPackMotion } = require('./pack_clips.js');
   const manifest = readPackManifest(packDir);
   const clips = hasIdleStrip ? null : readPackClips(packDir, manifest);
+  // Optional films are local sidecars, separate from the sprite archive.
+  // Only trust filenames from the built-in performance catalog.
+  const opening = require('../../shared/shelldex/card/panorama.js').packPerformance({slug: path.basename(packDir)})?.opening;
+  const film = opening && fs.statSync(path.resolve(__dirname, '../../packs/openings', opening.file), {throwIfNoEntry:false});
   return {
     clips,
+    hasOpening: Boolean(film?.isFile() && film.size > 0),
     atelierStarter: manifest.pack === 'local_atelier' && fs.existsSync(path.join(packDir, '.atelier-starter.json'))
       ? manifest.generation?.profile : undefined,
     motion: readPackMotion(packDir, manifest, clips),

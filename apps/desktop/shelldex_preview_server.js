@@ -28,6 +28,7 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ogg': 'audio/ogg',
+  '.mp4': 'video/mp4',
   '.ico': 'image/x-icon',
 };
 

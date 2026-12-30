@@ -916,6 +916,17 @@ body.maximized .window-resize-handle {
   cursor: pointer;
 }
 
+/* Classic Toko's numbered poses are 128px drawings. Match the original
+   GIF canvas (256px with ground at y=236) before applying view zoom.
+   Overlay and swarm images fill a square parent. The hero and Labs
+   supply the actual square size when the viewport is wider. */
+:is(#stageMascotImg, .shimeji-sprite-img, .swarm-stage-actor-img,
+    .labs-qa-actor-img, .labs-qa-base-img)[src*="/aria/shime"] {
+  --pose-unit: calc(var(--pose-canvas-size, 100%) / 256);
+  box-sizing: border-box;
+  padding: calc(108 * var(--pose-unit)) calc(64 * var(--pose-unit)) calc(20 * var(--pose-unit));
+}
+
 .mascot-avatar-img {
   width: 110px;
   height: 110px;
