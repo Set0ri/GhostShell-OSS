@@ -19,6 +19,24 @@ A shell can notice a pause, walk toward a window, catch its edge, climb, pull it
 - Android uses the existing Movement settings cascade. Idle is the stationary preset. Screen exploration and Encounters are system settings. Screen edges and in-app ledges work locally. Shared screen ledges require an active Android projection. During a share, Chat offers a separate opt-in for proactive observations with a configured provider.
 - On iOS the settings apply inside GhostShell. The floating stage uses visible shell cards, nearby actors and available animated GIFs. Reduce Motion, a drag, pinning, opening tools and leaving the active scene suspend automatic motion. There is no cross-app analysis or window control on iOS. The widget, Live Activity and Picture in Picture keep their own lifecycles.
 
+## Air rides on desktop
+
+Click Ino, open the **gear** menu and select the carpet in the bottom-middle slot. The same button switches to **Land** in flight. It replaces **Center** when the shell can ride. Right-click and choose **Recenter on Screen** to center her. The middle sun button toggles **Living Light**.
+
+Right-click Ino for **Iris carpet**. Choose **Rose silk** (the default) or **Flower scroll**. You can switch designs during flight. Set **Carpet size** from 50% to 150% before or during flight. You can also drag either end of the carpet to resize it. With an end focused, use the arrow keys to adjust in 5% steps. The design and size update live and are remembered locally for this edition. At 100% the carpet returns to its original size. Ino keeps her own size.
+
+Choose **Ride Iris carpet** to stand or **Ride seated** to swing her feet. The carpet rises and glides back and forth on the current display. Drag Ino or the middle of the carpet and release to hover at a chosen spot. The same menu offers **Hover here**, **Resume flight**, **Sit and dangle**, **Stand up** and **Land** as appropriate. Pinning, snoozing, changing shells or starting another movement ends the ride.
+
+To add a ride, place its transparent SVG in `apps/desktop/renderer/assets/rides/` and add a profile for the pack slug in [air_ride.js](../apps/desktop/renderer/js/physics/air_ride.js). Profiles can share artwork and override contact points per edition.
+
+- `icon` selects a filled tray icon. `sizeLabel` names the slider.
+- `art` names the default asset without its extension. An optional `designs` map pairs asset names with menu labels. `width` is a multiple of the sprite width. `depth` reserves room for the artwork below the deck in sprite heights.
+- `standing` and `seated` measure the feet and seat from the top of the full sprite. `surface` and `edge` measure the corresponding points from the top of the SVG. Use fractions of the full height, including transparent space.
+- `speed` is peak sprite widths per second at normal pace. `bob` is in sprite heights and `period` in seconds.
+- Map `clips.stand` to a looping pack action. The optional `sit` enables seated controls. The optional `board` and `land` use pack durations. The first half of an optional `lower` clip leads into the seat. The renderer plays the original whole-body clips.
+
+Run `node apps/desktop/tests/test_air_ride.js` and check foot and hand placement in both directions, at the edges and after dragging.
+
 ## Decisions and playback
 
 The [Rust body director](../v2/crates/ghostnshell-ffi/src/host_runtime/body.rs) embeds [the policy](../shared/behavior/policy.json) at build time. Desktop calls it in process through Node-API, Android through JNI and iOS through a static library. At a decision boundary, the client supplies the current clips, legal targets, profile, clock, four draws and previous memory. The director returns a family, ordered roles, duration and proposed memory. A client can discard an interrupted plan without spending its cooldown. Rendering and checks for moving surfaces stay local.

@@ -160,6 +160,37 @@ class OverlayContextMenu {
     return { x: clampedX, y: clampedY };
   }
 
+  getRideButton(companion) {
+    const p = companion?.physics;
+    const vehicle = p?.rideProfile;
+    if (!vehicle || p.isPinned || p.isSnoozed || companion.evolution || companion._scene || companion._pairSession) return null;
+    const active = !!p.airRide;
+    const label = active ? 'Land' : 'Ride ' + vehicle.label;
+    return {id: active ? 'ride_land' : 'ride_stand', active, label, icon: vehicle.icon || 'wind'};
+  }
+
+  // Store the artwork size separately from the character's profile scale.
+  _rideKey(companion, setting) {
+    return 'ghostshell.ride' + setting + '.' + (companion.shell.assetDir || companion.id);
+  }
+
+  saveRideScale(companion) {
+    try {
+      globalThis.window?.localStorage?.setItem(this._rideKey(companion, 'Scale'), String(companion.physics.rideScale));
+    } catch { /* Keep the current size in memory if persistence is unavailable. */ }
+  }
+
+  _loadRideSettings(companion) {
+    const p = companion.physics;
+    if (p.airRide) return;
+    try {
+      const scale = Number(globalThis.window?.localStorage?.getItem(this._rideKey(companion, 'Scale')));
+      if (scale >= .5 && scale <= 1.5) p.setRideScale(scale);
+      const design = globalThis.window?.localStorage?.getItem(this._rideKey(companion, 'Design'));
+      if (design && Object.hasOwn(p.rideProfile?.designs || {}, design)) companion.rideDesign = design;
+    } catch { /* Storage can be unavailable in a temporary session. */ }
+  }
+
   /**
    * Returns canonical Shell UI Rig action list with 100% vector SVG icons (zero raw Unicode emojis).
    */
@@ -631,6 +662,25 @@ class OverlayContextMenu {
       const scenes = this.overlayApp?.companionManager?.stories?.menu(companion) || [];
       for (const entry of scenes) baseActions.push({ category:'TOGETHER', icon:_menuStrokeIcon('heart',14), sub:'Shared scene', ...entry });
     }
+    const toggle = this.getRideButton(companion);
+    if (toggle) {
+      const {airRide: ride, rideProfile: vehicle, canRideSeated} = companion.physics;
+      const moves = [];
+      const add = (id, label, icon, sub) => moves.push({id, label, icon: _menuTrayIcon(icon, 14),
+        sub, category: vehicle.label.toUpperCase(), rideControl: true});
+      if (!ride) {
+        add(toggle.id, toggle.label, toggle.icon, 'Fly across the screen');
+        if (canRideSeated) add('ride_sit', 'Ride seated', 'edgeSit', 'Dangle feet from the edge');
+      } else if (ride.phase !== 'descend' && ride.phase !== 'land') {
+        if (ride.phase === 'fly') {
+          if (canRideSeated) add(ride.sit ? 'ride_stand' : 'ride_sit',
+            ride.sit ? 'Stand up' : 'Sit and dangle', 'edgeSit', vehicle.label);
+          add('ride_pause', ride.hold ? 'Resume flight' : 'Hover here', 'wind', 'Drag to hover anywhere');
+        }
+        add(toggle.id, toggle.label, 'chevronDown', 'Return to the desktop floor');
+      }
+      baseActions.unshift(...moves);
+    }
     return baseActions;
   }
 
@@ -706,6 +756,14 @@ class OverlayContextMenu {
       return true;
     }
     switch (actionId) {
+      case 'ride_stand':
+      case 'ride_sit':
+      case 'ride_pause':
+      case 'ride_land':
+        if (!this.getRideButton(comp)) return false;
+        if (comp._typing) this.overlayApp.companionManager.typing.stop(comp);
+        this._loadRideSettings(comp);
+        return physics?.rideCommand?.(actionId) || false;
       case 'descend':
         this.overlayApp.companionManager.handleCompanionAction(comp, 'descend', {soloOnly:true});
         return true;
@@ -1050,6 +1108,23 @@ class OverlayContextMenu {
       if (act.category && act.category !== lastCategory) {
         lastCategory = act.category;
         catHeader = `<div class="shimeji-context-category-header">${act.category}</div>`;
+        if (act.rideControl) {
+          this._loadRideSettings(companion);
+          const pct = Math.round(companion.physics.rideScale * 100);
+          const {designs, art, sizeLabel} = companion.physics.rideProfile;
+          if (designs) {
+            const selected = companion.rideDesign || art;
+            const choices = Object.entries(designs).map(([key, name]) =>
+              `<button type="button" data-design="${key}" aria-pressed="${selected === key}">${name}</button>`);
+            catHeader += `<div class="ride-designs" role="group" aria-label="Ride design">${choices.join('')}</div>`;
+          }
+          const label = sizeLabel || 'Ride size';
+          catHeader += `<label class="context-scale ride-scale">
+            <span>${label}</span><output>${pct}%</output>
+            <input aria-label="${label}" type="range" min="50" max="150" step="5"
+                   value="${pct}" aria-valuetext="${pct}%">
+          </label>`;
+        }
         if (act.category === 'SHELL DISPLAY & SIZE') {
           const pct = Math.round((companion.scale ?? this.overlayApp?.currentScale ?? 0.5) * 200);
           catHeader += `<label class="context-scale">
@@ -1135,7 +1210,31 @@ class OverlayContextMenu {
         this.container.querySelector?.('.context-pages [aria-pressed="true"]')?.focus?.();
       });
     });
-    const slider = this.container.querySelector?.('.context-scale input');
+    const designs = this.container.querySelectorAll?.('.ride-designs button');
+    designs?.forEach(button => {
+      button.addEventListener('click', event => {
+        event.stopPropagation();
+        const key = button.dataset.design;
+        if (!Object.hasOwn(companion.physics.rideProfile?.designs || {}, key)) return;
+        companion.rideDesign = key;
+        companion.physics._emitTick();
+        designs.forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+        try {
+          globalThis.window?.localStorage?.setItem(this._rideKey(companion, 'Design'), key);
+        } catch { /* The current selection can still be used for this session. */ }
+      });
+    });
+    const rideSlider = this.container.querySelector?.('.ride-scale input');
+    if (rideSlider?.addEventListener) {
+      rideSlider.addEventListener('input', () => {
+        const pct = Number(rideSlider.value);
+        rideSlider.setAttribute('aria-valuetext', pct + '%');
+        rideSlider.closest('label').querySelector('output').textContent = pct + '%';
+        companion.physics.setRideScale(pct / 100);
+      });
+      rideSlider.addEventListener('change', () => this.saveRideScale(companion));
+    }
+    const slider = this.container.querySelector?.('.context-scale:not(.ride-scale) input');
     if (slider?.addEventListener) {
       // Preview against the clicked actor. Only persist a committed value.
       slider.addEventListener('input', () => {

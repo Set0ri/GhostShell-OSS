@@ -15304,6 +15304,32 @@ runTest('System 88.1: Hover nameplate strips technical FPS suffixes (Lucy 24f ->
   assert.ok(!hoverPillKt.includes('.border('), 'Android MascotHoverPill.kt must strictly obey Zero Borders policy');
 });
 
+runTest('Hover status keeps the persona and activity without the edition', () => {
+  for (const [id, name, expected] of [
+    ['ino_apricot_silk_shimeji', 'Ino · Apricot Silk', 'Ino'],
+    ['nami_east_blue_3x_shimeji', 'Nami · East Blue', 'Nami'],
+    ['luffy_gear5_toon_6x_shimeji', 'Gear 5 Toon', 'Luffy'],
+    ['orbi_pink_shimeji', 'Orbi Pink Classic', 'Orbi Pink'],
+    ['local', 'Mary-Jane 24fps (HD)', 'Mary-Jane']
+  ]) {
+    const comp = new CompanionInstance({ id, name, shortName: name }, null, { characterId: id });
+    comp.hoverCard = { innerHTML: '' };
+    comp.statusDot = {};
+    comp.physics.isPinned = true;
+    comp._updateStatusIndicators();
+    comp._updateHoverCardContent();
+    assert.ok(comp.hoverCard.innerHTML.includes('>' + expected + '<'));
+    assert.ok(comp.hoverCard.innerHTML.includes('>Pinned<'));
+    assert.ok(comp.statusDot.title.startsWith(expected + ' • '));
+    comp.unreadCount = 3;
+    comp.isBubbleCollapsed = true;
+    comp._updateHoverCardContent();
+    assert.ok(comp.hoverCard.innerHTML.includes('>' + expected + '<'));
+    assert.ok(comp.hoverCard.innerHTML.includes('>3<'));
+    assert.equal(comp.shell.name, name);
+  }
+});
+
 // --- System 89: Damped Sub-Linear Scaling of L1a Chat Bubble, Green Dot & Unread Number ---
 console.log('\n--- System 89: Damped Sub-Linear Scaling of L1a Chat Bubble, Green Dot & Unread Number ---');
 
