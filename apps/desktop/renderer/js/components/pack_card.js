@@ -773,6 +773,7 @@ function bindPackActions(root, pack, local, portrait, idleSample, shell = pack.s
         if (!ShellPrintView.drawCollectionFrame(img, canvas)) throw Error('No frame');
         current.append(canvas);
       } else current.append(img);
+      if (typeof ClipScale !== 'undefined') ClipScale.apply(current.firstElementChild, url);
       name.removeAttribute('aria-busy');
       box.append(current);
       box.classList.add('is-playing');

@@ -528,6 +528,12 @@ class CompanionInstance {
 
   async _onSpriteLoaded() {
     const src = this.spriteImg.currentSrc || this.spriteImg.src;
+    // Pin a perched actor to the window edge even when this drawing uses a
+    // different camera. Keep unscaled bounds in the shared measurement cache.
+    const p = this.physics;
+    const perched = p?.state === 'ledge_dangle' || p?.surfaceRoute?.phase === 'perch';
+    const contact = perched && !p?.perchTypingClip ? p?.surfaceRoute?.goal?.contact : p?.airRide?.contact;
+    const calibration = typeof ClipScale !== 'undefined' && ClipScale.apply(this.spriteImg, src, contact);
     if (!this._boundsBySrc.has(src)) {
       // Unreadable images retain the catalog crown and frame edges.
       this._boundsBySrc.set(src, measureSpriteBounds(this.spriteImg).catch(() => null));
@@ -535,7 +541,7 @@ class CompanionInstance {
     const pending = this._boundsBySrc.get(src);
     const bounds = await pending;
     if (this.spriteImg.src !== src || this._boundsBySrc.get(src) !== pending) return;
-    this.spriteBounds = bounds;
+    this.spriteBounds = calibration ? ClipScale.bounds(bounds, calibration) : bounds;
     this._syncHeadCrownOffset();
     if (this.isFocused) {
       this.manager.updateAttachedUI(this.physics.x, this.physics.y, this.physics.isDragging);
