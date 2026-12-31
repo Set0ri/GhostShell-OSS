@@ -1689,6 +1689,11 @@ function packTargetClip(shell, state, physics) {
   if (grip && key === 'hang_ceiling') return clips.ceiling;
   if (grip && /^ceiling_crawl(?:_left|_right)?$/.test(key)) return clips.climb_ceiling;
   if (key === 'climb' && route?.gesture && named(route.gesture)) return named(route.gesture);
+  // A route may request its own grip. Otherwise follow the vertical motion.
+  if (key === 'climb' && shell.assetDir === 'ino_apricot_silk') {
+    if (physics?._climbDirection > 0 && named('climb_down')) return named('climb_down');
+    if (physics?._climbDirection === 0 && named('cling')) return named('cling');
+  }
   if (key === 'jump' && route?.phase === 'mantle' && route.pullUpSeconds && named('pull_up')) return named('pull_up');
   // A controlled descent has its own drawing. Normal jumps and falls keep
   // their existing trajectory and pose, even on packs with a glide.
@@ -1868,6 +1873,8 @@ function getSpriteFacingScaleX(assetDir, state, isFacingRight, isMultiCharVignet
   const normDir = String(assetDir || '').toLowerCase().trim();
   const normState = String(state || '').toLowerCase().trim();
   const facingRight = Boolean(isFacingRight);
+  // Apricot Silk uses a right-facing profile for travel and wall contact.
+  if (normDir === 'ino_apricot_silk') return facingRight ? 1 : -1;
   // Oden and Soot were drawn facing Milk on their right.
   if (normDir === 'nightlight_pastoral_hd') return facingRight ? 1 : -1;
   const isClimbState = (
