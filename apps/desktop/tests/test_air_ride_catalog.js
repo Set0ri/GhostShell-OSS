@@ -9,6 +9,8 @@ const inventory = require('../renderer/js/shell_inventory');
 const starters = require('../renderer/js/shell_editions');
 const { ALL_COMPANIONS } = require('../renderer/js/data');
 const { ShimejiPhysicsEngine: Engine } = require('../renderer/js/physics/shimeji_engine');
+const {ActionDockWingComponent} = require('../renderer/js/components/action_dock');
+const {OverlayContextMenu} = require('../renderer/js/components/overlay_context_menu');
 const Ride = require('../renderer/js/physics/air_ride');
 const variants = require('../../../shared/shelldex/variants');
 const registry = require('../../../shared/shelldex/registry.json');
@@ -29,6 +31,12 @@ function advance(p, seconds) {
 async function run() {
   const folder = path.resolve(__dirname, '../renderer/assets/rides');
   const families = new Map(), images = new Map();
+  const menu = new OverlayContextMenu({});
+  const container = {innerHTML:'', querySelector:() => null};
+  let active;
+  const dock = new ActionDockWingComponent({
+    container, expandedMode:'controls', getRideButton:() => menu.getRideButton(active)
+  });
   for (const id of roster) {
     const shell = {id: id + '_shimeji', assetDir: id};
     const p = new Engine({shell, width:120, height:120, windowWidth:860, windowHeight:680, x:150});
@@ -37,6 +45,11 @@ async function run() {
     p.isExternallyDriven = true;
     const skin = p.rideProfile;
     assert.ok(skin, id);
+    active = {shell, physics:p};
+    dock.render();
+    assert.doesNotMatch(container.innerHTML, /dockQuickCenter/, id);
+    assert.match(container.innerHTML, /id="dockBtnRide"[^>]*aria-disabled="false"[^>]*>\s*<svg[^>]*data-shell-icon="trayCarpet"/, id);
+    assert.ok(container.innerHTML.includes('aria-label="Ride ' + skin.label + '"'), id);
     if (expected[id]) assert.equal(skin.art, expected[id]);
     const family = variants.lookup(id)?.name;
     if (family) {

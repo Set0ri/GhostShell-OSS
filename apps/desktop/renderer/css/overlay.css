@@ -1590,6 +1590,12 @@ body.is-muted .shimeji-speech-bubble {
   transform: rotate(30deg);
 }
 
+.wing-matrix-btn[aria-disabled="true"] {
+  opacity: .48;
+  cursor: default;
+  transform: none;
+}
+
 .wing-matrix-btn.is-danger { color: var(--accent-rose); }
 .wing-matrix-btn.is-danger:hover,
 .dock-dismiss-btn:hover {

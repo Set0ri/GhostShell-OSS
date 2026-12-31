@@ -227,10 +227,19 @@ quickRide();
 elapse(pilot,2);
 assert.equal(closed,2);
 assert.equal(pilot.airRide,null);
-pilot.isPinned=true;
-dock.render();
-assert.doesNotMatch(container.innerHTML,/dockBtnRide/);
-assert.deepEqual(controls(), ['signature','pin','snooze','size','light','theme','treat','center','dismiss']);
+for (const [state, hint] of [['isPinned', 'Unpin to ride'], ['isSnoozed', 'Wake to ride']]) {
+  pilot[state] = dock[state] = true;
+  dock.render();
+  assert.equal(controls()[7], 'ride');
+  assert.doesNotMatch(container.innerHTML, /dockQuickCenter/);
+  assert.ok(container.innerHTML.includes('aria-label="' + hint + '"'));
+  assert.match(container.innerHTML, /id="dockBtnRide"[^>]*aria-disabled="true"/);
+  quickRide();
+  assert.equal(pilot.airRide, null);
+  pilot[state] = dock[state] = false;
+  dock.render();
+  assert.match(container.innerHTML, /id="dockBtnRide"[^>]*aria-disabled="false"/);
+}
 console.log('Nested ride control and independent ride scaling passed.');
 
 const {CompanionInstance} = require('../renderer/js/overlay_app');

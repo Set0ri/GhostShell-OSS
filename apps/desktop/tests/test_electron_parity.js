@@ -3463,7 +3463,7 @@ runTest('Verify Action Dock Settings button toggles 3x3 controls drawer without 
   assert.ok(expandedHtml.includes('id="dockQuickLighting"'), 'Must include Living Light action');
   assert.ok(expandedHtml.includes('id="dockQuickTheme"'), 'Must include Theme action');
   assert.ok(expandedHtml.includes('id="dockQuickTreat"'), 'Must include Drop Treat cycle tile');
-  assert.ok(expandedHtml.includes('id="dockQuickCenter"'), 'Must include Center action');
+  assert.ok(expandedHtml.includes('id="dockBtnRide"'), 'Must include air ride action');
   assert.ok(expandedHtml.includes('id="dockBtnDismiss"'), 'Must include Dismiss Shell action');
 
   // 2. Click Settings button again to collapse back to 46px spine
@@ -4496,7 +4496,7 @@ runTest('Verify ActionDockWingComponent renders canonical 3x3 Settings matrix wi
   assert.ok(mockContainer.innerHTML.includes('id="dockQuickLighting"'), 'Must render Living Light tile');
   assert.ok(mockContainer.innerHTML.includes('id="dockQuickTheme"'), 'Must render Theme tile');
   assert.ok(mockContainer.innerHTML.includes('id="dockQuickTreat"'), 'Must render Treat tile');
-  assert.ok(mockContainer.innerHTML.includes('id="dockQuickCenter"'), 'Must render Center tile');
+  assert.ok(mockContainer.innerHTML.includes('id="dockBtnRide"'), 'Must render air ride tile');
   assert.ok(mockContainer.innerHTML.includes('id="dockBtnDismiss"'), 'Must render Dismiss tile');
   assert.strictEqual(/[\u{1F300}-\u{1FAFF}]/u.test(mockContainer.innerHTML), false, 'Must contain zero raw Unicode emojis');
 });
@@ -6597,7 +6597,7 @@ runTest('Verify ActionDockWingComponent renders canonical two-tone 46x126 spine 
   assert.ok(html.includes('wing-controls-panel'), 'Must render lighter outward wing-controls-panel');
   assert.ok(html.includes('wing-icon-matrix cols-3'), 'Settings drawer must render 3x3 icon matrix');
   assert.ok(html.includes('sr-only'), 'Matrix tiles must keep text labels sr-only for icon-only minimalism');
-  assert.ok(html.includes('data-tip="Center"'), 'Matrix buttons must carry data-tip for shared floating tooltip');
+  assert.ok(html.includes('data-tip="Air ride unavailable"'), 'Matrix buttons must carry data-tip for shared floating tooltip');
   assert.ok(html.includes('data-tip="Theme'), 'Theme button must carry data-tip');
   assert.ok(html.includes('wing-floating-tip'), 'Must include shared 22px .wing-floating-tip element');
   assert.ok(!html.includes('dockBtnClose'), 'Canonical Vision/Settings drawers must have NO Close x button');

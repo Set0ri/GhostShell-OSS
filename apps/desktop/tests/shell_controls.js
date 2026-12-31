@@ -120,6 +120,8 @@ async function checkShellControls({ check, byId, settle, fits }) {
   click('dockQuickLighting');
   click('dockQuickPin');
   check(p.isPinned && byId('dockQuickPin').getAttribute('aria-pressed') === 'true', 'pin');
+  click('dockBtnRide');
+  check(!p.airRide && byId('dockBtnRide').dataset.tip === 'Unpin to ride', 'pinned ride hint');
   click('dockQuickPin');
   check(!p.isPinned, 'unpin');
   byId('dockQuickTreat').dispatchEvent(new WheelEvent('wheel', { deltaY: 1 }));
@@ -127,9 +129,19 @@ async function checkShellControls({ check, byId, settle, fits }) {
     click('dockQuickTreat');
     check(Array.from(app.itemSpawner.items.values()).at(-1)?.type === type, 'drop ' + type);
   }
-  p.x = 10;
-  click('dockQuickCenter');
-  check(Math.abs(p.x + p.width / 2 - innerWidth / 2) < 12, 'center on monitor');
+  check(!byId('dockQuickCenter') && byId('dockBtnRide').querySelector('[data-shell-icon="trayCarpet"]'), 'ghost ride tile');
+  click('dockBtnRide');
+  check(p.airRide && !app.actionDock.isVisible, 'board from settings');
+  for (let i = 0; i < 120; i++) p.tick(1 / 60);
+  window.openShellRail();
+  click('dockBtnSettings');
+  check(byId('dockBtnRide').dataset.tip === 'Land', 'ride tile becomes Land');
+  click('dockBtnRide');
+  check(p.airRide.phase === 'descend', 'land starts descent');
+  for (let i = 0; i < 240 && p.airRide; i++) p.tick(1 / 60);
+  check(!p.airRide && p.y === p.floorY, 'land from settings');
+  window.openShellRail();
+  click('dockBtnSettings');
   click('dockQuickSignature');
   check(p.currentActionName === 'special' || p.state === 'meat_feast', 'signature reaches physics ' + p.state);
   click('dockQuickSnooze');

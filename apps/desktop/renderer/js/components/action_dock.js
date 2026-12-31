@@ -12,7 +12,7 @@
  *      - NO Close (x) button in Vision or Settings.
  *      - NO resting icon circles (background: transparent at rest; circle highlight ONLY on :hover, :focus-visible, .is-active).
  *      - Vision (2x3, 132x126px): [Voice Command, Screen Snap, Attach File | Live Share, 8s Clip, Visual Scan]
- *      - Settings (3x3, 172x126px): [Signature, Pin Spot, Snooze | Size (75%/100%/145%), Living Light, Theme | Drop Treat (Meat/Coin/Cake), Center, Dismiss]
+ *      - Settings (3x3, 172x126px): [Signature, Pin Spot, Snooze | Size (75%/100%/145%), Living Light, Theme | Drop Treat (Meat/Coin/Cake), Air Ride, Dismiss]
  *      - Shared floating .wing-floating-tip (22px) micro-tooltips on hover.
  */
 
@@ -274,6 +274,8 @@ class ActionDockWingComponent {
     const visionActive = this.expandedMode === 'vision';
     const controlsActive = this.expandedMode === 'controls';
     const ride = controlsActive && this.getRideButton?.();
+    const rideLabel = ride?.label || (this.isPinned ? 'Unpin to ride' :
+      this.isSnoozed ? 'Wake to ride' : 'Air ride unavailable');
 
     const drawerHtml = visionActive ? `
       <div class="dock-main-area wing-expand-area is-open mode-vision" id="dockMainArea" data-drawer-mode="vision">
@@ -332,16 +334,12 @@ class ActionDockWingComponent {
               ${_filledTrayIcon(treat.icon, 17)}
               <span class="sr-only">Drop ${treat.label}</span>
             </button>
-            ${ride ? `
-            <button class="dock-quick-card wing-matrix-btn ${ride.active ? 'is-active' : ''}" id="dockBtnRide"
-                    type="button" data-ctrl-act="ride" data-action="ride" data-tip="${ride.label}" aria-label="${ride.label}">
-              ${_filledTrayIcon(ride.icon, 19)}
-              <span class="sr-only">${ride.label}</span>
-            </button>` : `
-            <button class="dock-quick-card wing-matrix-btn" id="dockQuickCenter" type="button" data-ctrl-act="center" data-action="center" data-tip="Center" aria-label="Center Shell">
-              ${_filledTrayIcon('center', 17)}
-              <span class="sr-only">Center</span>
-            </button>`}
+            <button class="dock-quick-card wing-matrix-btn ${ride?.active ? 'is-active' : ''}" id="dockBtnRide"
+                    type="button" data-ctrl-act="ride" data-action="ride" aria-disabled="${!ride}"
+                    data-tip="${rideLabel}" aria-label="${rideLabel}">
+              ${_filledTrayIcon('trayCarpet', 19)}
+              <span class="sr-only">${rideLabel}</span>
+            </button>
             <button class="dock-quick-card wing-matrix-btn dock-dismiss-btn is-danger" id="dockBtnDismiss" type="button" data-ctrl-act="dismiss" data-action="dismiss" data-tip="Recall" aria-label="Recall Shell">
               ${_filledTrayIcon('recall', 17)}
               <span class="sr-only">Recall</span>
@@ -493,11 +491,11 @@ class ActionDockWingComponent {
       }
     }
 
-    // Settings tiles and optional ride control
+    // Keep the ride tile focusable so its availability hint is accessible.
     const btnRide = this.container.querySelector('#dockBtnRide');
     btnRide?.addEventListener('click', (event) => {
       event.stopPropagation();
-      this.onAction('ride');
+      if (btnRide.getAttribute('aria-disabled') !== 'true') this.onAction('ride');
     });
 
     const btnSig = this.container.querySelector('#dockQuickSignature');
@@ -586,14 +584,6 @@ class ActionDockWingComponent {
         const refreshed = this.container.querySelector('#dockQuickTreat');
         if (refreshed) this._showFloatingTip(refreshed);
       }, { passive: false });
-    }
-
-    const btnCenter = this.container.querySelector('#dockQuickCenter');
-    if (btnCenter) {
-      btnCenter.addEventListener('click', (e) => {
-        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        this.onAction('center');
-      });
     }
 
     const btnDismiss = this.container.querySelector('#dockBtnDismiss');

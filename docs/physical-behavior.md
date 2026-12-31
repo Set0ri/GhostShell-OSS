@@ -22,7 +22,7 @@ A shell can notice a pause, walk toward a window, catch its edge, climb, pull it
 
 ## Air rides on desktop
 
-Open a shell’s **gear** menu and click the little ghost on a flying board. The same button switches to **Land** in flight. It replaces **Center** for eligible riders. Right-click and choose **Recenter on Screen** to center the shell.
+Open a shell’s **gear** menu and click the little ghost on a flying board. The same button switches to **Land** in flight. The bottom middle button stays in place while a shell is pinned, asleep or busy. Hover or focus it for the availability hint. To center the shell, use the right-click menu or type `/center`.
 
 Each shell family has one craft painted in the style of its default edition. Goku rides Golden Nimbus, Zero Two rides the Pistil mech, and Kirby rides the Wish star. All three Ino editions ride the Flower Scroll under **Iris carpet**. Editions share the painting and remember their own sizes.
 
