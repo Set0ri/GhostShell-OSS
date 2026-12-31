@@ -9023,14 +9023,14 @@
    }
   }
  },
- "ead5b4de32d8e5d798b29f07215288ae5e8dd2afad167c6d9930ef061f13a59b": {
+ "fe86da8666fe3bcf7b3330e299b4ab573b2390d706e1090f1fb24875153f7fae": {
   "slug": "ino_apricot_silk",
   "generation": {
    "generated_by": "OpenAI Codex",
    "image_tool": "OpenAI ImageGen",
-   "animation_pipeline": "ShellLoom S4 · 96 Hz timing · 24 fps · 1440 masters · 512 WebP and 256 GIF"
+   "animation_pipeline": "ShellLoom S4 · minimum 16 drawings · 96 Hz timing · 24 fps or 48 fps for short clips · 1440 masters · 512 WebP and 256 GIF"
   },
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "tags": [],
   "actions": [
    "adjust_straps",
@@ -9150,28 +9150,28 @@
   ],
   "samples": {
    "wave": {
-    "offset": 32321454,
-    "size": 238479,
+    "offset": 47040107,
+    "size": 263571,
     "deflated": true,
-    "sha256": "71579e4480e2a87c4f14267f0e50ed686f4856fa47ac87cbc915f47b0585f65f"
+    "sha256": "51dfe73d9a7f346f35d6d6202186e5a2a74f2778f414463605407833ab54b4fa"
    },
    "walk": {
-    "offset": 8651988,
+    "offset": 8652013,
     "size": 128203,
     "deflated": true,
     "sha256": "04a8e46b32183242d11c57bba6aec7b61a19c0eb76637e3978339968a8dad686"
    },
    "jump": {
-    "offset": 15019457,
-    "size": 74806,
+    "offset": 17109976,
+    "size": 147557,
     "deflated": true,
-    "sha256": "167aa8e49a8efef05f4ddcb67dde73115db194a1eb0c54604c2ad2fb86adbbea"
+    "sha256": "d1ddaa2a7cbd8225f1fdbbe038a4550d849a3971a2b5eeef684434c30583985e"
    },
    "cheer": {
-    "offset": 34846985,
-    "size": 82493,
+    "offset": 49893799,
+    "size": 152729,
     "deflated": true,
-    "sha256": "7fc832110915d47240a9fa5fdf09a42ec7126e649c93929d0237a99db14f7fa5"
+    "sha256": "4cdca53289d62da342391cecd503e1c725fb8ee671904601f0c1e16418be6b42"
    }
   }
  }
