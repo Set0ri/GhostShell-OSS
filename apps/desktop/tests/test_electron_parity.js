@@ -9,6 +9,14 @@
  */
 
 const assert = require('assert');
+
+function assertRideMenu(menu, actor) {
+  const actions = menu.getActionList(actor);
+  assert.strictEqual(actions.filter(a => !a.rideControl).length, 17, 'Flight preserves all canonical actions');
+  const rides = actor.physics.canRideSeated ? ['ride_stand', 'ride_sit'] : ['ride_stand'];
+  assert.deepStrictEqual(actions.filter(a => a.rideControl).map(a => a.id), rides);
+}
+
 const path = require('path');
 const fs = require('fs');
 const dialogue = require('../../../engine/crates/ghostnshell-ai/src/dialogue.json');
@@ -11079,12 +11087,14 @@ runTest('Verify Luffy 24fps <-> Gear 5 24fps live Overlay & Stage transformation
       },
       speechBubble: { show: () => {} }
     });
-    assert.strictEqual(ctxMenu.getActionList(inst).length, 17, 'Default getActionList(inst) must preserve 17 canonical actions');
+    assertRideMenu(ctxMenu, inst);
+    assert.strictEqual(inst.physics.rideProfile.art, 'straw-hat');
     const specialActions = ctxMenu.getActionList(inst, { includeCharacterSpecials: true });
     assert.ok(specialActions.some(a => a.id === 'gear_5_transform' && a.shortcut === 'G'));
     mgr.transformLuffyGear5(inst, { toggleBack: true }); // now Gear 5
     assert.strictEqual(inst.shell.id, 'luffy_gear5_24fps_shimeji');
     const g5SpecialMenu = ctxMenu.getActionList(inst, { includeCharacterSpecials: true });
+    assert.strictEqual(inst.physics.rideProfile.art, 'straw-hat');
     assert.ok(g5SpecialMenu.some(a => a.id === 'gear_5_transform' && a.label.includes('Revert')));
     ctxMenu.dispatchAction('meat_feast', inst);
     assert.strictEqual(inst.physics.currentFallbackGif, 'bajrang_dawn_punch.gif', 'Gear 5 meat_feast/special menu item must dispatch bajrang_dawn_punch');
@@ -11505,7 +11515,7 @@ runTest('System 70: Chibi Rei Ayanami 24fps Evangelion strips, runtime actions, 
     }
 
     const ctxMenu = new OverlayContextMenu(mockOverlayApp);
-    assert.strictEqual(ctxMenu.getActionList(inst).length, 17, 'Default OverlayContextMenu length must remain 17');
+    assertRideMenu(ctxMenu, inst);
     const extendedMenu = ctxMenu.getActionList(inst, { includeCharacterSpecials: true });
     assert.ok(extendedMenu.some(a => a.id === 'eva_entry_plug_boarding' && a.shortcut === 'E'));
     assert.strictEqual(ctxMenu.dispatchAction('eva_entry_plug_boarding', inst), true);
@@ -11792,7 +11802,7 @@ runTest('Verify Antigravity Android Witch 24fps (antigravity_witch_24fps_shimeji
     }
 
     const ctxMenu = new OverlayContextMenu(mockOverlayApp);
-    assert.strictEqual(ctxMenu.getActionList(inst).length, 17);
+    assertRideMenu(ctxMenu, inst);
     const extendedMenu = ctxMenu.getActionList(inst, { includeCharacterSpecials: true });
     assert.ok(extendedMenu.some(a => a.id === 'zero_g_hover_wand' && a.shortcut === 'W'));
     assert.strictEqual(ctxMenu.dispatchAction('zero_g_hover_wand', inst), true);
@@ -12935,7 +12945,7 @@ runTest('Verify DC Raven 24fps (raven_24fps_shimeji) 31-action parity, aliases, 
     }
 
     const ctxMenu = new OverlayContextMenu(mockOverlayApp);
-    assert.strictEqual(ctxMenu.getActionList(inst).length, 17);
+    assertRideMenu(ctxMenu, inst);
     const extendedMenu = ctxMenu.getActionList(inst, { includeCharacterSpecials: true });
     assert.ok(extendedMenu.some(a => a.id === 'azarath_soul_levitate' && a.shortcut === 'A'));
     assert.strictEqual(ctxMenu.dispatchAction('azarath_soul_levitate', inst), true);
@@ -13154,7 +13164,7 @@ runTest('Verify Yor Forger 24fps (yor_forger_24fps_shimeji) 31-action parity, al
     }
 
     const ctxMenu = new OverlayContextMenu(mockOverlayApp);
-    assert.strictEqual(ctxMenu.getActionList(inst).length, 17);
+    assertRideMenu(ctxMenu, inst);
     const extendedMenu = ctxMenu.getActionList(inst, { includeCharacterSpecials: true });
     assert.ok(extendedMenu.some(a => a.id === 'thorn_princess_stiletto_dance' && a.shortcut === 'Y'));
     assert.strictEqual(ctxMenu.dispatchAction('thorn_princess_stiletto_dance', inst), true);
@@ -13378,7 +13388,7 @@ runTest('Verify Lucy (Cyberpunk 2077 / Edgerunners Netrunner 24fps) 31-action pa
     }
 
     const ctxMenu = new OverlayContextMenu(mockOverlayApp);
-    assert.strictEqual(ctxMenu.getActionList(inst).length, 17);
+    assertRideMenu(ctxMenu, inst);
     const extendedMenu = ctxMenu.getActionList(inst, { includeCharacterSpecials: true });
     assert.ok(extendedMenu.some(a => a.id === 'lunar_moon_gaze' && a.shortcut === 'L'));
     assert.strictEqual(ctxMenu.dispatchAction('lunar_moon_gaze', inst), true);
@@ -16129,10 +16139,10 @@ runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0,
   timers.forEach(fn => fn());
   assert.deepStrictEqual(leaped.map(m => [m.physics.state,m.physics.vx,m.physics.vy,m.physics.currentActionName]), before);
 
-  // 4. Context menu (strict 17 default + GROUP PLAY opt-in) & slash commands
+  // 4. Context menu (17 base actions, flight controls and GROUP PLAY opt-in) & slash commands
   const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu.js');
   const menu = new OverlayContextMenu(mockOverlayApp);
-  assert.strictEqual(menu.getActionList(a).length, 17, 'Default OverlayContextMenu length must stay 17');
+  assertRideMenu(menu, a);
   const groupMenu = menu.getActionList(a, { includeGroupPlay: true });
   assert.ok(
     groupMenu.some(i => i.id === 'group_stack') &&

@@ -726,7 +726,7 @@ class ShimejiPhysicsEngine {
   }
 
   displayPackClip(file) {
-    if (this.airRide) return this.shell.capabilities.clips[this.airRide.clip] || file;
+    if (this.airRide) return this.airRide.files[this.airRide.clip] || file;
     if (this.wardrobe) file = this.wardrobe.display(file);
     const motion = this.shell?.capabilities?.motion;
     if (!motion) return file;

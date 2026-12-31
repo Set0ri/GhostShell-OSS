@@ -22,21 +22,23 @@ A shell can notice a pause, walk toward a window, catch its edge, climb, pull it
 
 ## Air rides on desktop
 
-Click Ino, open the **gear** menu and select the carpet in the bottom-middle slot. The same button switches to **Land** in flight. It replaces **Center** when the shell can ride. Right-click and choose **Recenter on Screen** to center her. The middle sun button toggles **Living Light**.
+Open a shell’s **gear** menu and click the little ghost on a flying board. The same button switches to **Land** in flight. It replaces **Center** for eligible riders. Right-click and choose **Recenter on Screen** to center the shell.
 
-Right-click Ino for **Iris carpet**. Choose **Rose silk** (the default) or **Flower scroll**. You can switch designs during flight. Set **Carpet size** from 50% to 150% before or during flight. You can also drag either end of the carpet to resize it. With an end focused, use the arrow keys to adjust in 5% steps. The design and size update live and are remembered locally for this edition. At 100% the carpet returns to its original size. Ino keeps her own size.
+Each shell family has one craft painted in the style of its default edition. Goku rides Golden Nimbus, Zero Two rides the Pistil mech, and Kirby rides the Wish star. All three Ino editions ride the Flower Scroll under **Iris carpet**. Editions share the painting and remember their own sizes.
 
-Choose **Ride Iris carpet** to stand or **Ride seated** to swing her feet. The carpet rises and glides back and forth on the current display. Drag Ino or the middle of the carpet and release to hover at a chosen spot. The same menu offers **Hover here**, **Resume flight**, **Sit and dangle**, **Stand up** and **Land** as appropriate. Pinning, snoozing, changing shells or starting another movement ends the ride.
+- Right-click the shell to change **Ride size** (**Carpet size** on Ino) between 50% and 150%. You can also drag either end of a craft or focus it and use the arrow keys in 5% steps.
+- Choose **Ride seated** on packs with a seated pose. Switch back with **Stand up**. The renderer plays each shell’s existing whole-body clips.
+- Drag the rider or the middle of the craft to hover in place, then choose **Resume flight**. Pinning, snoozing, switching shells or starting another movement ends the ride.
 
-To add a ride, place its transparent SVG in `apps/desktop/renderer/assets/rides/` and add a profile for the pack slug in [air_ride.js](../apps/desktop/renderer/js/physics/air_ride.js). Profiles can share artwork and override contact points per edition.
+### Adding a craft
 
-- `icon` selects a filled tray icon. `sizeLabel` names the slider.
-- `art` names the default asset without its extension. An optional `designs` map pairs asset names with menu labels. `width` is a multiple of the sprite width. `depth` reserves room for the artwork below the deck in sprite heights.
-- `standing` and `seated` measure the feet and seat from the top of the full sprite. `surface` and `edge` measure the corresponding points from the top of the SVG. Use fractions of the full height, including transparent space.
-- `speed` is peak sprite widths per second at normal pace. `bob` is in sprite heights and `period` in seconds.
-- Map `clips.stand` to a looping pack action. The optional `sit` enables seated controls. The optional `board` and `land` use pack durations. The first half of an optional `lower` clip leads into the seat. The renderer plays the original whole-body clips.
+Use the first edition in the ShellDex family order as the visual reference. Export one tightly cropped, transparent WebP at least 512 pixels wide to `apps/desktop/renderer/assets/rides/`. Register the family once in [air_ride.js](../apps/desktop/renderer/js/physics/air_ride.js) with `mount(art, label, width, [pixels, height, deck, lip], feet)`.
 
-Run `node apps/desktop/tests/test_air_ride.js` and check foot and hand placement in both directions, at the edges and after dragging.
+- `art` is the filename without its extension. `width` is a multiple of the rider’s frame width.
+- Measure the image width, height, standing surface and front sitting edge in pixels. Measure both contact lines down from the cropped image’s top edge.
+- Map each edition’s physical ID or store slug to its own foot line as a fraction of the full standing frame height. The shared shell library and surface motion code supply the seated clip and contact, including growth forms.
+
+Run `node apps/desktop/tests/test_air_ride.js` and `node apps/desktop/tests/test_air_ride_catalog.js`. Check the rider’s placement in both directions, at the screen edges and after dragging.
 
 ## Decisions and playback
 

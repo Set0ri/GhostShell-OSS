@@ -33,6 +33,10 @@ const dispatch = (p, action) => menu.dispatchAction(action, {physics:p, shell:p.
 
 for (const slug of ['ino_apricot_silk', 'ino_yamanaka', 'ino_apricot_bloom']) {
   const p = actor(slug);
+  assert.equal(p.rideProfile.art, 'flower-scroll');
+  assert.equal(p.rideProfile.designs, undefined);
+  assert.match(menu.getActionList({physics:p, shell:p.shell}).find(a => a.id === 'ride_stand').icon,
+    /data-shell-icon="trayCarpet"/);
   assert.deepEqual(items(p), ['Ride Iris carpet', 'Ride seated']);
   assert.equal(dispatch(p, 'ride_stand'), true);
   assert.equal(clip(p), 'jump_front.webp');
@@ -163,6 +167,28 @@ assert.match(container.innerHTML,/data-shell-icon="trayCarpet"/);
 assert.equal(menu.getRideButton({physics:unlisted}), null);
 assert.equal(menu.getRideButton({...active,_scene:{}}), null);
 assert.equal(menu.getRideButton({physics:two}), null);
+// The per-edition size survives the removal of the old design picker.
+const savedWindow = global.window;
+try {
+  const preferences = new Map([
+    ['ghostshell.rideScale.ino_apricot_silk', '1.2'],
+    ['ghostshell.rideDesign.ino_apricot_silk', 'iris-carpet']
+  ]);
+  global.window = {localStorage: {
+    getItem:key => preferences.get(key), setItem:(key, value) => preferences.set(key, value)
+  }};
+  const saved = actor();
+  const companion = {physics:saved, shell:saved.shell};
+  menu._loadRideScale(companion);
+  near(saved.rideScale, 1.2);
+  assert.equal(companion.rideDesign, undefined);
+  saved.setRideScale(.95);
+  menu.saveRideScale(companion);
+  assert.equal(preferences.get('ghostshell.rideScale.ino_apricot_silk'), '0.95');
+} finally {
+  if (savedWindow === undefined) delete global.window;
+  else global.window = savedWindow;
+}
 const quickRide = () => OverlayApp.prototype.handleQuickAction.call(app,'ride');
 quickRide();
 elapse(pilot,3);

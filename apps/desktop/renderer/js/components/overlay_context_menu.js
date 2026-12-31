@@ -170,24 +170,22 @@ class OverlayContextMenu {
   }
 
   // Store the artwork size separately from the character's profile scale.
-  _rideKey(companion, setting) {
-    return 'ghostshell.ride' + setting + '.' + (companion.shell.assetDir || companion.id);
+  _rideScaleKey(companion) {
+    return 'ghostshell.rideScale.' + (companion.shell.assetDir || companion.id);
   }
 
   saveRideScale(companion) {
     try {
-      globalThis.window?.localStorage?.setItem(this._rideKey(companion, 'Scale'), String(companion.physics.rideScale));
+      globalThis.window?.localStorage?.setItem(this._rideScaleKey(companion), String(companion.physics.rideScale));
     } catch { /* Keep the current size in memory if persistence is unavailable. */ }
   }
 
-  _loadRideSettings(companion) {
+  _loadRideScale(companion) {
     const p = companion.physics;
     if (p.airRide) return;
     try {
-      const scale = Number(globalThis.window?.localStorage?.getItem(this._rideKey(companion, 'Scale')));
+      const scale = Number(globalThis.window?.localStorage?.getItem(this._rideScaleKey(companion)));
       if (scale >= .5 && scale <= 1.5) p.setRideScale(scale);
-      const design = globalThis.window?.localStorage?.getItem(this._rideKey(companion, 'Design'));
-      if (design && Object.hasOwn(p.rideProfile?.designs || {}, design)) companion.rideDesign = design;
     } catch { /* Storage can be unavailable in a temporary session. */ }
   }
 
@@ -774,7 +772,7 @@ class OverlayContextMenu {
       case 'ride_land':
         if (!this.getRideButton(comp)) return false;
         if (comp._typing) this.overlayApp.companionManager.typing.stop(comp);
-        this._loadRideSettings(comp);
+        this._loadRideScale(comp);
         return physics?.rideCommand?.(actionId) || false;
       case 'descend':
         this.overlayApp.companionManager.handleCompanionAction(comp, 'descend', {soloOnly:true});
@@ -1127,16 +1125,9 @@ class OverlayContextMenu {
         lastCategory = act.category;
         catHeader = `<div class="shimeji-context-category-header">${act.category}</div>`;
         if (act.rideControl) {
-          this._loadRideSettings(companion);
+          this._loadRideScale(companion);
           const pct = Math.round(companion.physics.rideScale * 100);
-          const {designs, art, sizeLabel} = companion.physics.rideProfile;
-          if (designs) {
-            const selected = companion.rideDesign || art;
-            const choices = Object.entries(designs).map(([key, name]) =>
-              `<button type="button" data-design="${key}" aria-pressed="${selected === key}">${name}</button>`);
-            catHeader += `<div class="ride-designs" role="group" aria-label="Ride design">${choices.join('')}</div>`;
-          }
-          const label = sizeLabel || 'Ride size';
+          const label = companion.physics.rideProfile.sizeLabel || 'Ride size';
           catHeader += `<label class="context-scale ride-scale">
             <span>${label}</span><output>${pct}%</output>
             <input aria-label="${label}" type="range" min="50" max="150" step="5"
@@ -1226,20 +1217,6 @@ class OverlayContextMenu {
         event.stopPropagation();
         this.show(clientX, clientY, companion, button.dataset.page);
         this.container.querySelector?.('.context-pages [aria-pressed="true"]')?.focus?.();
-      });
-    });
-    const designs = this.container.querySelectorAll?.('.ride-designs button');
-    designs?.forEach(button => {
-      button.addEventListener('click', event => {
-        event.stopPropagation();
-        const key = button.dataset.design;
-        if (!Object.hasOwn(companion.physics.rideProfile?.designs || {}, key)) return;
-        companion.rideDesign = key;
-        companion.physics._emitTick();
-        designs.forEach(option => option.setAttribute('aria-pressed', String(option === button)));
-        try {
-          globalThis.window?.localStorage?.setItem(this._rideKey(companion, 'Design'), key);
-        } catch { /* The current selection can still be used for this session. */ }
       });
     });
     const rideSlider = this.container.querySelector?.('.ride-scale input');

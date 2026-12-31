@@ -263,26 +263,23 @@
   left: 50%;
   z-index: -1;
   pointer-events: none;
-  --ride-tint: hue-rotate(0deg);
 }
-
-.shell-ride[data-tint="violet"] { --ride-tint: hue-rotate(-24deg); }
 
 .shell-ride > img {
   display: block;
   width: 100%;
   height: auto;
-  filter: var(--ride-tint) drop-shadow(0 2px 2px rgba(58, 19, 58, .22));
+  filter: drop-shadow(0 2px 2px rgba(58, 19, 58, .22));
 }
 
 .has-light-profile .shell-ride > img {
-  filter: var(--ride-tint) drop-shadow(0 0 2px rgba(var(--accent-rgb), .74))
+  filter: drop-shadow(0 0 2px rgba(var(--accent-rgb), .74))
     drop-shadow(0 3px 6px rgba(var(--aura-rgb), .58));
 }
 
-.lighting-disabled .shell-ride > img { filter: var(--ride-tint); }
+.lighting-disabled .shell-ride > img { filter: none; }
 
-/* The open air above and below the carpet stays click-through. */
+/* The open air above and below the craft stays click-through. */
 .ride-deck, .ride-handle {
   display: none;
   position: absolute;
@@ -2522,7 +2519,7 @@ body.is-muted .shimeji-speech-bubble {
   user-select:none;
 }
 
-:is(.context-pages, .ride-designs) {
+.context-pages {
   display: flex;
   gap: 3px;
   padding: 3px;
@@ -2530,7 +2527,7 @@ body.is-muted .shimeji-speech-bubble {
   border-radius: 12px;
   background: var(--paper-pill);
 }
-:is(.context-pages, .ride-designs) button {
+.context-pages button {
   flex: 1;
   padding: 7px;
   border-radius: 9px;
@@ -2542,11 +2539,11 @@ body.is-muted .shimeji-speech-bubble {
   cursor: pointer;
   transition: background .14s, color .14s;
 }
-:is(.context-pages, .ride-designs) button:hover { background: var(--paper-pill-hover); }
-:is(.context-pages, .ride-designs) button[aria-pressed="true"] {
+.context-pages button:hover { background: var(--paper-pill-hover); }
+.context-pages button[aria-pressed="true"] {
   background: var(--menu-paper);
   color: var(--menu-highlight);
   box-shadow: var(--shadow-paper-1);
   font-weight: 650;
 }
-:is(.context-pages, .ride-designs) button:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.context-pages button:focus-visible { box-shadow: 0 0 0 2px var(--accent); }

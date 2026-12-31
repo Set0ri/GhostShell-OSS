@@ -533,7 +533,7 @@ class CompanionInstance {
     // different camera. Keep unscaled bounds in the shared measurement cache.
     const p = this.physics;
     const perched = p?.state === 'ledge_dangle' || p?.surfaceRoute?.phase === 'perch';
-    const contact = perched && !p?.perchTypingClip ? p?.surfaceRoute?.goal?.contact : p?.airRide?.contact;
+    const contact = p?.airRide?.contact ?? (perched && !p?.perchTypingClip ? p?.surfaceRoute?.goal?.contact : undefined);
     const calibration = typeof ClipScale !== 'undefined' && ClipScale.apply(this.spriteImg, src, contact);
     if (!this._boundsBySrc.has(src)) {
       // Unreadable images retain the catalog crown and frame edges.
@@ -973,6 +973,11 @@ class CompanionInstance {
 
     const dir = this._baseAssetDir(physDir);
 
+    if (this.physics?.airRide && !this.shell.capabilities?.clips) {
+      const ride = this.physics.airRide;
+      return dir + '/' + ride.files[ride.clip];
+    }
+
     if (!this.shell.capabilities?.clips && this._usesIndexedPose(state) &&
         (state !== PhysicsState.MEAT_FEAST || OverlayLibrary.record(this.shell).rig)) {
       const source = OverlayLibrary.fromState(this.shell, state, this.physics, uses24FpsSpriteStripsFunc(physDir));
@@ -1252,16 +1257,16 @@ class CompanionInstance {
     const p = this.physics, r = p.airRide;
     if (!r) {
       this.rideEl?.remove();
-      this.rideEl = this.rideArt = null;
+      this.rideEl = null;
       return;
     }
-    if (!this.rideArt) {
+    if (!this.rideEl) {
       const el = this.rideEl = document.createElement('div');
       el.className = 'shell-ride';
-      const art = this.rideArt = document.createElement('img');
+      const art = document.createElement('img');
+      art.src = 'assets/rides/' + r.skin.art + '.webp';
       art.alt = '';
       art.draggable = false;
-      if (r.skin.tint) el.dataset.tint = r.skin.tint;
       // Let the central band use the shell's existing drag and context-menu handlers.
       const deck = document.createElement('div');
       deck.className = 'ride-deck';
@@ -1271,12 +1276,6 @@ class CompanionInstance {
     }
     const el = this.rideEl, art = el.style;
     if (el.dataset.phase !== r.phase) el.dataset.phase = r.phase;
-    const design = this.rideDesign && Object.hasOwn(r.skin.designs || {}, this.rideDesign)
-      ? this.rideDesign : r.skin.art;
-    if (el.dataset.design !== design) {
-      el.dataset.design = design;
-      this.rideArt.src = 'assets/rides/' + design + '.svg';
-    }
     if (el.dataset.scale !== String(p.rideScale)) {
       el.dataset.scale = String(p.rideScale);
       art.width = r.skin.width * p.rideScale * 100 + '%';
@@ -1343,12 +1342,12 @@ class CompanionInstance {
         const typingOffset = this.physics.perchTypingClip && !this.physics.surfaceRoute?.goal.hang && data.state === 'ledge_dangle' ? 0.19 * this.physics.height : 0;
         this.mascotEl.style.top = `${data.y - typingOffset}px`;
         this._syncCrownCeilingFlip(data.y, data.x);
-        if (this.physics.airRide || this.rideArt) this._paintRide();
+        if (this.physics.airRide || this.rideEl) this._paintRide();
 
         // Multi-pose frame animation loops with discrete frame indexing
         if (this.spriteImg && this.shell.assetDir) {
           const isFalling = (data.state === PhysicsState.FALL || data.state === PhysicsState.BALLOON || (data.actionName && data.actionName.includes('Fall')) || data.actionName === 'Tripping' || data.actionName === 'Thrown');
-          if (this.shell.capabilities?.clips || this._usesIndexedPose()) {
+          if (this.physics.airRide || this.shell.capabilities?.clips || this._usesIndexedPose()) {
             const clip = this._getSpriteForState(data.state);
             if (this.spriteImg.getAttribute?.('src') !== clip) {
               this.spriteImg.src = clip;
