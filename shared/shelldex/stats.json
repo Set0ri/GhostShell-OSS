@@ -582,6 +582,10 @@
     "ino_apricot_silk": {
       "sha256": "fe86da8666fe3bcf7b3330e299b4ab573b2390d706e1090f1fb24875153f7fae",
       "actions": 114
+    },
+    "ino_apricot_bloom": {
+      "sha256": "13056b93ca6a3686c802936173d1314f6adff4e3ae1b01e93246c71c0f254700",
+      "actions": 114
     }
   }
 }

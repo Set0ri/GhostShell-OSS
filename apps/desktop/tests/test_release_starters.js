@@ -13,12 +13,16 @@ const catalog = require('../../../shared/shelldex/registry.json');
 const publicIds = new Set([...catalog.included, ...catalog.shells].map(row => row.id));
 const localIds = ['boa_hancock_ink_pond_shimeji', 'boa_hancock_amber_dream_shimeji'];
 assert.deepEqual(releaseIds.filter(id => !publicIds.has(id)), localIds);
-assert.deepEqual(releaseIds.slice(-9), ['kaajal_shimeji', ...localIds, 'mother_shimeji', 'brio_lantern_ink_shimeji', 'mote_ginkgo_shimeji',
-  'kirby_painted_shimeji', 'yor_plugsuit_hd_shimeji', 'ino_apricot_silk_shimeji']);
-assert.equal(firstRelease.at(-3).required, 114);
-assert.equal(firstRelease.at(-2).required, 59);
-assert.equal(firstRelease.at(-1).profile, 'adult_stage_hd');
-assert.equal(firstRelease.at(-1).required, 114);
+assert.deepEqual(releaseIds.slice(-10), ['kaajal_shimeji', ...localIds, 'mother_shimeji', 'brio_lantern_ink_shimeji', 'mote_ginkgo_shimeji',
+  'kirby_painted_shimeji', 'yor_plugsuit_hd_shimeji', 'ino_apricot_silk_shimeji', 'ino_apricot_bloom_shimeji']);
+assert.equal(firstRelease.at(-4).required, 114);
+assert.equal(firstRelease.at(-3).required, 59);
+for (const ino of firstRelease.slice(-2)) {
+  assert.equal(ino.profile, 'adult_stage_hd');
+  assert.equal(ino.required, 114);
+  assert.equal(ino.requireWebp, true);
+}
+assert.equal(prints.get('ino_apricot_bloom_shimeji').art, 'lantern_cove');
 assert.equal(prints.get('ino_apricot_silk_shimeji').art, 'apricot_terrace');
 assert(!releaseIds.includes('yor_plugsuit_shimeji'));
 const nikaId = 'black_nika_4x_shimeji';

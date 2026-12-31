@@ -1668,6 +1668,10 @@ function resolvePackClip(shell, state, physics = null) {
   return packArtwork(shell, shown);
 }
 
+function isApricotIno(assetDir) {
+  return assetDir === 'ino_apricot_silk' || assetDir === 'ino_apricot_bloom';
+}
+
 function packTargetClip(shell, state, physics) {
   const clips = shell && shell.capabilities && shell.capabilities.clips;
   if (!clips || !clips.idle) return null;
@@ -1690,7 +1694,7 @@ function packTargetClip(shell, state, physics) {
   if (grip && /^ceiling_crawl(?:_left|_right)?$/.test(key)) return clips.climb_ceiling;
   if (key === 'climb' && route?.gesture && named(route.gesture)) return named(route.gesture);
   // A route may request its own grip. Otherwise follow the vertical motion.
-  if (key === 'climb' && shell.assetDir === 'ino_apricot_silk') {
+  if (key === 'climb' && isApricotIno(shell.assetDir)) {
     if (physics?._climbDirection > 0 && named('climb_down')) return named('climb_down');
     if (physics?._climbDirection === 0 && named('cling')) return named('cling');
   }
@@ -1873,8 +1877,8 @@ function getSpriteFacingScaleX(assetDir, state, isFacingRight, isMultiCharVignet
   const normDir = String(assetDir || '').toLowerCase().trim();
   const normState = String(state || '').toLowerCase().trim();
   const facingRight = Boolean(isFacingRight);
-  // Apricot Silk uses a right-facing profile for travel and wall contact.
-  if (normDir === 'ino_apricot_silk') return facingRight ? 1 : -1;
+  // Both Apricot editions use a right-facing profile for travel and wall contact.
+  if (isApricotIno(normDir)) return facingRight ? 1 : -1;
   // Oden and Soot were drawn facing Milk on their right.
   if (normDir === 'nightlight_pastoral_hd') return facingRight ? 1 : -1;
   const isClimbState = (

@@ -8,7 +8,7 @@
 
 [Windows](#windows) · [macOS](#on-your-desktop) · [Android](#android) · [iOS preview](#ios-preview) · iPhone and iPad release coming soon
 
-[Download GhostShell](https://github.com/Set0ri/GhostShell-OSS/releases/latest) · [Set up an agent](#give-your-agent-a-shell) · [Browse all 101 shells](docs/shells.md) · [Create a shell](#create-a-shell)
+[Download GhostShell](https://github.com/Set0ri/GhostShell-OSS/releases/latest) · [Set up an agent](#give-your-agent-a-shell) · [Browse all 102 shells](docs/shells.md) · [Create a shell](#create-a-shell)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/tour/deploy-dark.webp">
@@ -72,7 +72,7 @@ Right-click a deployed shell and scroll to **Group Play**. Try **Play Leapfrog**
 
 ## Build a collection
 
-**Starters** is the preinstalled collection. New desktop production builds include 47 public editions, led by Oden, Milk, GhostShell and Ghost. Multiple editions share one card. Switch styles using the portraits under the card number.
+**Starters** is the preinstalled collection. New desktop production builds include 48 public editions, led by Oden, Milk, GhostShell and Ghost. Multiple editions share one card. Switch styles using the portraits under the card number.
 
 Open **ShellDex → Browse community shells** to preview other characters, see their terms and choose a download resolution. You can follow the transfer on the card. Completed downloads join **All**. Your installed shells and saved selection stay on this device.
 

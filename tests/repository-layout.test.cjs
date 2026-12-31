@@ -177,9 +177,10 @@ test('portable releases preload only the public starter set', () => {
   const catalog = require('../shared/shelldex/registry.json');
   const {builtins, archives} = preset(catalog);
   assert.deepEqual(builtins, ['ghostshell','ghostshell_ghost','orbi_navy','orbi_pink','aria']);
-  assert.equal(archives.length, 42);
+  assert.equal(archives.length, 43);
   const slugs = new Set(archives.map(row => row.slug));
-  for (const slug of ['ino_apricot_silk', 'kirby_painted','yor_plugsuit_hd','brio_lantern_ink','mote_24fps','mote_ginkgo','kaajal','mother','nightlight_pastoral_hd','milk_pastoral_hd']) assert.ok(slugs.has(slug));
+  for (const slug of ['ino_apricot_bloom','ino_apricot_silk','kirby_painted','yor_plugsuit_hd','brio_lantern_ink','mote_24fps','mote_ginkgo','kaajal','mother','nightlight_pastoral_hd','milk_pastoral_hd']) assert.ok(slugs.has(slug));
+  assert.equal(archives.find(row => row.slug === 'ino_apricot_bloom').variation, 'Apricot Bloom');
   for (const slug of ['boa_hancock_ink_pond','boa_hancock_amber_dream','yor_thorn_dress_hd','yor_plugsuit']) assert.ok(!slugs.has(slug));
   assert.throws(() => preset({...catalog, shells:catalog.shells.filter(row=>row.slug!=='mother')}), /Missing public starter/);
 });
