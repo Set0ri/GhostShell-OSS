@@ -2050,6 +2050,8 @@
       "downloadUrl": "https://github.com/Set0ri/Shelldex/releases/download/shells-2026.12.17/brio_24fps.zip",
       "sizeBytes": 293956066,
       "sha256": "b6eadfd135ea6119995d014cd516b7e312806a0e0259b3a6f23ffca09475c022",
+      "family": "Brio",
+      "variation": "Classic",
       "previewRef": "d26fab4e61f3ab21876a4d6ba7e707269c6da3a2",
       "actions": [
         "adjust_pin",

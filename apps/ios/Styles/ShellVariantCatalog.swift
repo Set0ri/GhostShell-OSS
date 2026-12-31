@@ -22,6 +22,8 @@ let shellStyles: [String: ShellStyle] = [
     "luffy": ShellStyle("Luffy", "Straw Hat", "pixel", 9),
     "luffy_24fps": ShellStyle("Luffy", "Straw Hat · 24 fps", "bolt", 10),
     "luffy_gear5_24fps": ShellStyle("Luffy", "Gear 5", "sun", 11),
+    "brio_lantern_ink": ShellStyle("Brio", "Lantern Ink", "pen", 0),
+    "brio_24fps": ShellStyle("Brio", "Classic", "pixel", 1),
     "mote_24fps": ShellStyle("Mote", "Classic", "pixel", 0),
     "mote_ginkgo": ShellStyle("Mote", "Ginkgo", "flower", 1),
     "orbi_navy_3x": ShellStyle("Orbi Navy", "Blue Hour", "moon", 0),
