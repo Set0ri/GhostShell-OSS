@@ -50,5 +50,6 @@ const ShellStarters = Object.freeze([
   {"id":"kirby_painted_shimeji","name":"Kirby · Painted","profile":"general_hd","required":114,"requireWebp":true,"displayNameOverride":true},
   {"id":"yor_plugsuit_hd_shimeji","name":"Yor Plugsuit","profile":"plugsuit_hd","required":59,"displayNameOverride":true},
   {"id":"ino_apricot_silk_shimeji","name":"Ino · Apricot Silk","profile":"adult_stage_hd","required":114,"requireWebp":true,"displayNameOverride":true},
+  {"id":"ino_apricot_bloom_shimeji","name":"Ino · Apricot Bloom","profile":"adult_stage_hd","required":114,"requireWebp":true,"displayNameOverride":true},
 ].map(Object.freeze));
 if (typeof module !== 'undefined') module.exports = ShellStarters;

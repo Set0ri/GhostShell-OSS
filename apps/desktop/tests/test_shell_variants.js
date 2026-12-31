@@ -2,8 +2,7 @@
 
 const assert = require('node:assert/strict');
 const styles = require('../../../shared/shelldex/variants.js');
-// A new card starts with Apricot Silk. A saved, live or explicitly previewed
-// Violet edition continues to use its own pack and ID.
+// Older installs without Bloom still prefer Silk and retain explicit choices.
 {
   const violet = {id:'ino_yamanaka_shimeji'}, silk = {id:'ino_apricot_silk_shimeji'};
   const view = active => styles.group([violet, silk], active, () => false, () => true);
@@ -15,17 +14,20 @@ const styles = require('../../../shared/shelldex/variants.js');
   assert.equal(styles.lookup(violet.id).style, 'Violet');
   assert.equal(styles.group([violet])[0].current, violet);
 
-  // An optional install keeps the family order and the selected edition.
+  // Bloom leads a fresh card regardless of install order. A user selection wins.
   const bloom = {id:'ino_apricot_bloom_shimeji'};
-  const installed = active => styles.group([bloom, violet, silk], active)[0];
-  assert.deepEqual(installed().members, [silk, violet, bloom]);
-  assert.equal(installed().current, silk);
+  const installed = active => styles.group([silk, violet, bloom], active, () => false, () => true)[0];
+  assert.deepEqual(installed().members, [bloom, silk, violet]);
+  assert.equal(installed().current, bloom);
+  assert.equal(installed(silk.id).current, silk);
+  assert.equal(styles.group([silk, bloom], null, s => s === silk)[0].current, silk);
+  assert.equal(styles.group([silk, bloom], null, null, s => s === silk)[0].current, silk);
   assert.equal(installed(violet.id).current, violet);
   assert.equal(installed(bloom.id).current, bloom);
-  assert.equal(styles.group([bloom, violet])[0].current, violet);
+  assert.equal(styles.group([bloom, violet])[0].current, bloom);
   assert.equal(styles.group([bloom])[0].current, bloom);
   assert.equal(styles.keywords(bloom.id), 'Ino Yamanaka Apricot Bloom');
-  assert.match(styles.portraits(installed()), /Ino Yamanaka · Apricot Bloom" aria-pressed="false"/);
+  assert.match(styles.portraits(installed()), /Ino Yamanaka · Apricot Bloom" aria-pressed="true"/);
 }
 const roster = [
   'nami_sunwash_3x_shimeji', 'orbi_navy', 'ghostshell_shimeji', 'nami_east_blue_3x_shimeji',

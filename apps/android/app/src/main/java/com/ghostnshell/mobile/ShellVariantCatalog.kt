@@ -2,9 +2,9 @@
 package com.ghostnshell.mobile
 
 internal val shellStyles = mapOf(
-    "ino_apricot_silk" to ShellStyle("Ino Yamanaka", "Apricot Silk", "flower", 0),
-    "ino_yamanaka" to ShellStyle("Ino Yamanaka", "Violet", "flower", 1),
-    "ino_apricot_bloom" to ShellStyle("Ino Yamanaka", "Apricot Bloom", "sun", 2),
+    "ino_apricot_bloom" to ShellStyle("Ino Yamanaka", "Apricot Bloom", "sun", 0),
+    "ino_apricot_silk" to ShellStyle("Ino Yamanaka", "Apricot Silk", "flower", 1),
+    "ino_yamanaka" to ShellStyle("Ino Yamanaka", "Violet", "flower", 2),
     "boa_hancock_ink_pond" to ShellStyle("Boa Hancock", "Ink Pond", "pen", 0),
     "boa_hancock_amber_dream" to ShellStyle("Boa Hancock", "Amber Dream", "sun", 1),
     "nami_east_blue_3x" to ShellStyle("Nami", "East Blue", "wave", 0),
