@@ -278,7 +278,6 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
   width: min(45%, max(158px, 33vh), 306px);
 }
 .dex-print[data-growth] .dex-card-sprite-box {
-  width: 55%;
   top: calc(var(--floor) + 2%);
   filter: drop-shadow(0 2cqw 2.4cqw #04052152);
 }
@@ -496,7 +495,6 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
   backdrop-filter: blur(.6cqw);
 }
 .pack-meta.is-growing .dex-card-sprite-box {
-  width: 50cqw;
   filter: drop-shadow(0 1.4cqw 2.3cqw #03051755);
 }
 .pack-meta.is-growing .pack-actions:not([hidden]) {

@@ -459,6 +459,12 @@
 }
 .dex-float { position: absolute; inset: 0; }
 .dex-land { display: none; background-image: var(--isle, none); }
+/* These skies have no painted ground. Keep the separate island visible
+   on static prints, with reduced motion and on the Details face. */
+:is([data-art="lantern_cove"], [data-art="apricot_terrace"]) {
+  .dex-land { display: block; }
+  .pack-stage { --stage-isle: var(--isle); }
+}
 /* Keep the thumbnail on the same pixels throughout hover. Only the
    enlarged card switches to separate textures for the island and sky. */
 .dex-specimen-card .dex-print { content-visibility: auto; pointer-events: none; }
@@ -480,7 +486,7 @@
   position: absolute;
   top: var(--floor);
   left: 50%;
-  width: 42%;
+  width: 30%;
   aspect-ratio: 1;
   translate: -50% -92%;
 }
@@ -943,8 +949,6 @@
   font: 400 var(--name-size, 10cqw)/1.06 Baskerville, Georgia, serif;
   letter-spacing: .01em;
 }
-.dex-print[data-art="ghostshell"] .dex-card-sprite-box,
-.dex-print[data-art="void"] .dex-card-sprite-box { width: 52%; }
 .dex-print[data-finish="Masterpiece"] :is(.dex-sky, .dex-land) {
   filter: saturate(.62) contrast(1.1);
 }

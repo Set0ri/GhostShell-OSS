@@ -391,6 +391,7 @@ function renderPanorama(dialog, dex, print, shell, pack, number, island, edition
     <h2 id="packName" title="${escapeHtml(pack.name)}" style="--name-size:${nameSize}cqw">${escapeHtml(title)}</h2>
     <span class="pack-number">#${number}</span>`;
   meta.style.setProperty('--scene', print.style.getPropertyValue('--scene'));
+  stage.style.setProperty('--isle', print.style.getPropertyValue('--isle'));
   stage.style.setProperty('--horizon', edition?.floor || island.stageFloor);
   stage.replaceChildren(print.querySelector('.dex-card-sprite-box').cloneNode(true));
   preparePortrait(dex, stage, pack, true);

@@ -214,16 +214,17 @@
   inset: 0 0 auto;
   height: 110cqw;
   background: linear-gradient(#060a152b, transparent 52%, var(--pack-paper)),
+    var(--stage-isle, none) center / cover no-repeat,
     var(--scene) center / cover no-repeat;
   mask-image: linear-gradient(black 64%,transparent);
-  background-size: 100% 100%, 100% auto;
-  background-position: center, center var(--scene-top);
+  background-size: 100% 100%, 100% auto, 100% auto;
+  background-position: center, center var(--scene-top), center var(--scene-top);
 }
 :is(.dex-pack-detail,#dexDetails)[data-art="classic"] .pack-stage { background-position: center; background-size: cover; }
 /* Wide paintings fill the stage height. Keep the feet on their painted
    landing as it resizes, with clearance above the action picker. */
 .pack-stage.is-landscape { --landing: min(72%, var(--horizon) * 1%); }
-.pack-stage .dex-card-sprite-box { top: var(--landing); width: 43cqw; }
+.pack-stage .dex-card-sprite-box { top: var(--landing); width: 34cqw; }
 /* Match the original painting's crop. On the front the layer rides with
    the island's parallax. In Details it follows the expanded credits. */
 .pack-weather {
@@ -285,7 +286,6 @@
 }
 .pack-identity:empty { display: none; }
 .has-milestones:not(:has(.pack-more[open])) .pack-stage { --feet: 66cqw; height: 94cqw; }
-.has-milestones:not(:has(.pack-more[open])) .dex-card-sprite-box { width: 58cqw; }
 .has-milestones .pack-actions:not([hidden]) { top: 71cqw; }
 .has-milestones:has(.pack-more[open]) .pack-identity { display: none; }
 .pack-levels {
@@ -479,7 +479,7 @@
 }
 .pack-more[open] summary > svg { transform: rotate(180deg); }
 .pack-meta:has(.pack-more[open]) .pack-stage { --feet: 60cqw; height: 94cqw; }
-.pack-meta:has(.pack-more[open]) .dex-card-sprite-box { width: 37cqw; }
+.pack-meta:has(.pack-more[open]) .dex-card-sprite-box { width: 30cqw; }
 .pack-meta:has(.pack-more[open]) .pack-actions { display: none; }
 .pack-credits {
   display: grid;

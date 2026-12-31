@@ -1902,6 +1902,29 @@ async function checkQuickTour({ check, byId, fits, settle }) {
 
 async function checkReducedMotion({ check, byId, settle }) {
   const hub = window.ghostShellApp;
+  // A static card needs the same painted landing as the animated front.
+  for (const slug of ['ghostshell_ghost', 'nightlight_pastoral_hd', 'milk_pastoral_hd',
+    'ino_apricot_silk', 'ino_apricot_bloom']) {
+    const shell = hub.companions.find(item => item.id === slug + '_shimeji');
+    if (!shell) continue;
+    await openLocalCard(hub, shell);
+    const card = document.querySelector('.dex-local-card[open]');
+    const width = card.querySelector('.dex-zoom').clientWidth;
+    const front = card.querySelector('.pack-face .dex-card-sprite-box');
+    const island = slug.startsWith('ino_apricot_') && '/islands/' + card.dataset.art + '.webp';
+    check(Math.abs(front.offsetWidth - width * .30) <= 1, slug + ' keeps the smaller default size');
+    if (island) {
+      const land = getComputedStyle(card.querySelector('.pack-face .dex-land'));
+      check(land.display !== 'none' && land.backgroundImage.includes(island), slug + ' has a static island');
+    }
+    card.querySelector('button[data-side="1"]').click();
+    const stage = card.querySelector('.pack-stage');
+    check(Math.abs(stage.querySelector('.dex-card-sprite-box').offsetWidth - width * .34) <= 1,
+      slug + ' fits the Details stage');
+    if (island) check(getComputedStyle(stage).backgroundImage.includes(island), slug + ' keeps its island in Details');
+    card.close();
+    await settle(() => !card.isConnected);
+  }
   await hub.openShellCard(hub.getCurrentShell());
   const local = document.querySelector('.dex-local-card[open]');
   await settle(() => local.querySelector('.pack-face .dex-rest-img')?.naturalWidth);
