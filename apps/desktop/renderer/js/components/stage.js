@@ -2078,12 +2078,16 @@ class StageComponent {
     const stageMascot = document.getElementById('stageMascot');
     if (!mascotImg) return;
 
-    // Standard pedestal mascot image base size is 110px at default scale 0.58
-    // Dynamically scales from 12px (at 1% micro) to 240px (at 250% huge)
+    // A small default desktop companion still needs a readable hero preview.
+    // Honor explicit size choices, including the smallest slider setting.
+    const sizes = this.app?.shellSizes;
+    const previewScale = sizes?.overrides && !Object.hasOwn(sizes.overrides, this.app.currentShellId)
+      ? Math.max(this.scale, sizes.defaultScale) : this.scale;
     const scaleRatio = this.scale / 0.58;
-    const baseSize = 110;
-    const targetPx = Math.max(12, Math.min(240, Math.round(baseSize * scaleRatio)));
+    const pixels = scale => Math.max(12, Math.min(240, Math.round(110 * (scale / 0.58))));
+    const targetPx = pixels(previewScale);
 
+    this.container?.style?.setProperty?.('--stage-layout-size', pixels(this.scale) + 'px');
     this.container?.style?.setProperty?.('--stage-sprite-size', `${targetPx}px`);
     mascotImg.style.width = `${targetPx}px`;
     mascotImg.style.height = `${targetPx}px`;

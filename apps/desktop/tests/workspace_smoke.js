@@ -132,13 +132,13 @@ async function checkCollectionSizes({ check, byId, checkWidth, checkStage }) {
   const size = el => parseFloat(getComputedStyle(el).width);
   const sprite = card.querySelector('.card-static-img');
   const compact = size(sprite), count = columns();
-  check(small.getAttribute('aria-pressed') === 'true' && compact === 68, 'original collection is the default');
+  check(small.getAttribute('aria-pressed') === 'true' && compact === (innerHeight <= 640 ? 72 : 84), 'compact previews use the available tile height');
   checkCardLayout();
   large.click();
   checkCardLayout();
   check(large.getAttribute('aria-pressed') === 'true' && small.getAttribute('aria-pressed') === 'false',
     'large preview button shows selection');
-  check(columns() < count && size(sprite) > compact * 2, 'large view enlarges the artwork and reduces columns');
+  check(columns() < count && size(sprite) >= 152 && size(sprite) <= 216, 'large previews fit the grid and reduce columns');
   check(size(card.querySelector('.card-hover-idle-img')) === size(sprite), 'hover and rest previews match');
   const canvas = grid.querySelector('.card-static-canvas');
   if (canvas) check(size(canvas) === size(sprite), 'frozen GIFs enlarge with the rest of the collection');
@@ -200,19 +200,12 @@ async function checkHub({ check, byId, settle, checkStage }) {
   const card = document.querySelector('[data-shell-id="ghostshell_ghost_shimeji"] .card-shell-name');
   const gallery = Array.from(document.querySelectorAll('#wardrobeGrid [data-shell-id]'));
   checkDownloads(gallery);
-  const paintings = new Set();
-  await Promise.all(gallery.map(async tile => {
-    const print = SHELLDEX_PRINTS.get(tile.dataset.shellId);
-    if (!print) return;
-    const scene = tile.querySelector('.card-landscape');
-    const background = scene && getComputedStyle(scene).backgroundImage;
-    check(background?.endsWith('/' + print.art + '.webp")') && !paintings.has(background),
-      tile.dataset.shellId + ' needs its own matching Deploy painting');
-    paintings.add(background);
-    const image = new Image();
-    image.src = background.slice(5, -2);
-    await image.decode();
-  }));
+  for (const tile of gallery) {
+    const stage = tile.querySelector('.card-avatar-circle');
+    check(!stage.querySelector('.card-landscape') && getComputedStyle(stage).backgroundImage.includes('linear-gradient') &&
+      getComputedStyle(stage, '::before').backgroundImage.includes('thermoptic_weave.jpg'),
+      tile.dataset.shellId + ' keeps its tinted woven backdrop without an island');
+  }
   for (const slug of ['nightlight_pastoral_hd', 'milk_pastoral_hd']) {
     const tile = gallery.find(el => el.dataset.shellId === slug + '_shimeji');
     if (!tile || window.isCompanionAssetAvailable(tile.dataset.shellId)) continue;
@@ -1286,6 +1279,11 @@ async function checkCommunityPacks({ check, byId, input, settle }) {
   const browser = document.querySelector('.dex-packs');
   const cards = () => browser.querySelectorAll('#packGrid .pastel-shell-card');
   await settle(() => cards().length === 4 && !browser.querySelector('[data-refresh]').disabled);
+  for (const tile of cards()) {
+    const stage = tile.querySelector('.card-avatar-circle');
+    check(!stage.querySelector('.card-landscape') && getComputedStyle(stage, '::before').backgroundImage.includes('thermoptic_weave.jpg'),
+      'Browse uses the woven collection backdrop without an island');
+  }
   const orbis = [...cards()].filter(tile => tile.dataset.shellId.startsWith('orbi_'));
   check(orbis.length === 2, 'community downloads group Navy and Pink independently');
   for (const tile of orbis) {
@@ -2195,15 +2193,18 @@ async function main() {
           if (Math.abs(center(id) - center('stageHeroBox')) > 1) throw new Error(id + ' must be centered on the stage');
         }
         const sprite = document.getElementById('stageMascotImg');
-        if (Math.abs(rect('stageMascotImg').width - sprite.offsetWidth * .66) > 1) {
+        if (Math.abs(rect('stageMascotImg').width - sprite.offsetWidth) > 1) {
           throw new Error('Unexpected hero preview scale ' + rect('stageMascotImg').width + ' / ' + sprite.offsetWidth);
         }
         const hero = rect('stageHeroBox'), shell = rect('stageMascotImg');
-        // Hanging roots need a little more clearance than the landscape paintings.
-        // Allow the whole scene to float together by .85% of the art height.
+        // The larger preview grows from the painted ground, independent of the sky crop.
+        const stage = document.getElementById('stageHeroBox');
+        const style = getComputedStyle(stage);
+        const layout = parseFloat(style.getPropertyValue('--stage-layout-size'));
         const horizon = document.getElementById('stageIsland').closest('.stage-scenery.is-print') ? .47 : .49;
-        if (Math.abs(shell.y + shell.height / 2 - hero.y - hero.height * horizon) > 4) {
-          throw new Error('Shell must stay near the optical center of the stage');
+        const ground = hero.top + hero.height * horizon + .33 * Math.min(layout, hero.height * .81 * .42);
+        if (!Number.isFinite(ground) || Math.abs(shell.bottom - ground) > 4 || shell.top < hero.top) {
+          throw new Error('Hero preview must stay on the original ground line and fit above it');
         }
         const caption = document.querySelector('.stage-caption').getBoundingClientRect();
         const message = document.querySelector('.stage-message').getBoundingClientRect();
