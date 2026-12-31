@@ -8,6 +8,9 @@ import android.view.Surface
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -29,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.Role
@@ -44,6 +48,57 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.drop
 import kotlin.math.abs
+import kotlin.math.log2
+
+// One transient level per preview. Each face fits that level to its own floor.
+internal val LocalCharacterZoom = compositionLocalOf { 0f }
+
+@Stable
+internal class CharacterZoom {
+    var level by mutableFloatStateOf(0f)
+    var pinching by mutableStateOf(false)
+
+    @Composable
+    fun amount(): State<Float> = animateFloatAsState(
+        level, if (pinching || !shellMotionEnabled()) snap() else tween(260),
+        label = "Character zoom",
+    )
+
+    @Composable
+    fun Button(chrome: FloatingChrome, surface: Color) {
+        val active = level > 0f
+        CircleAction(
+            if (active) Icons.Rounded.ZoomOut else Icons.Rounded.ZoomIn,
+            if (active) "Reset character zoom" else "Zoom in on character",
+            if (active) chrome.selectedText else chrome.ink,
+            if (active) chrome.selection else surface,
+        ) { level = if (active) 0f else 1f }
+    }
+}
+
+// Leave the first finger to the card, pager or stage. After a pinch, consume
+// both releases so lifting the last finger cannot flip the card or jump.
+internal fun Modifier.characterPinch(zoom: CharacterZoom, enabled: Boolean) =
+    if (!enabled) this else pointerInput(zoom) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.changes.count { it.pressed } >= 2) {
+                        zoom.pinching = true
+                        val factor = event.calculateZoom()
+                        if (factor.isFinite() && factor > 0f) {
+                            zoom.level = (zoom.level + log2(factor)).coerceIn(0f, 1f)
+                        }
+                    }
+                    if (zoom.pinching) event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            } finally {
+                zoom.pinching = false
+            }
+        }
+    }
 
 /** A relative pose avoids a permanent tilt from the angle the phone is held at.
  * Game rotation excludes magnetic north. No camera, tracking service or raw gyro integration. */
@@ -153,7 +208,9 @@ private fun PrintPager(
                     !expanded -> "Expand card"
                     else -> "Show " + face.next().name.lowercase()
                 }) { onTap(index) }
-            print(index, card, if (focused) face else CardFace.Front, pose, expanded)
+            CompositionLocalProvider(LocalCharacterZoom provides (if (focused) LocalCharacterZoom.current else 0f)) {
+                print(index, card, if (focused) face else CardFace.Front, pose, expanded)
+            }
         }
     }
 }
@@ -300,15 +357,21 @@ internal fun ExpandedDeck(
                 }
                 CircleAction(Icons.Rounded.Close, "Close details", chrome.ink, chrome.pill, onClose)
             }
-            CompositionLocalProvider(LocalBackSettings provides backSettings, LocalHatchDeploy provides hatchDeploy) {
-                PrintPager(pager, ids, true, Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp),
+            val zoom = remember(slot.id) { CharacterZoom() }
+            val amount by zoom.amount()
+            CompositionLocalProvider(LocalBackSettings provides backSettings, LocalHatchDeploy provides hatchDeploy,
+                LocalCharacterZoom provides amount) {
+                PrintPager(pager, ids, true, Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp)
+                    .characterPinch(zoom, face != CardFace.Back),
                     face, tilt, { face = face.next() }, print)
             }
             // Swipe the pager for adjacent cards, leaving one full-size touch target per control.
-            Row(Modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 10.dp)
+            val tight = config.screenWidthDp < 370
+            Row(Modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = if (tight) 4.dp else 10.dp)
                 .shadow(7.dp, CircleShape, ambientColor = Color(0x64101A2C), spotColor = Color(0x70101A2C))
                 .background(chrome.elevated).padding(5.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(if (tight) 2.dp else 6.dp)) {
+                if (face == CardFace.Back) Spacer(Modifier.size(48.dp)) else zoom.Button(chrome, chrome.pill)
                 Row(Modifier.clip(CircleShape).background(chrome.pill)) {
                     CardFace.entries.forEach { option ->
                         val symbol = when (option) {

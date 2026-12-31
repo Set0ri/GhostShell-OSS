@@ -355,6 +355,18 @@ class OverlayContextMenu {
         { id: 'window_sit', label: _MenuLabels.window_sit, icon: _menuStrokeIcon('edgeSit', 14),
           sub: 'Sit on the top edge with feet dangling', category }
       ];
+      if (companion?.physics?.ceilingWalkEnabled !== false) {
+        const route = companion?.physics?.surfaceRoute;
+        if (route?.goal?.hang) {
+          for (const [id, icon, direction] of [['ledge_left', 'arrowLeft', -1], ['ledge_hold', 'pause', 0], ['ledge_right', 'arrowRight', 1]]) {
+            actions.push({ id, label: _MenuLabels[id], icon: _menuStrokeIcon(icon, 14), category,
+              active: route.direction === direction, sub: direction ? 'Move along this edge' : 'Stay in place on this edge' });
+          }
+        } else {
+          actions.push({ id: 'window_hang', label: _MenuLabels.window_hang, icon: _menuStrokeIcon('edgeHang', 14),
+            sub: 'Hang below the edge and move along it', category });
+        }
+      }
       if (companion?.physics?.wallClimbEnabled !== false) {
         actions.push({ id: 'window_climb', label: _MenuLabels.window_climb, icon: _menuStrokeIcon('monitor', 14),
           sub: 'Find an exposed side and climb to the top', category });
@@ -769,10 +781,16 @@ class OverlayContextMenu {
         return true;
       case 'typing':
         return this.overlayApp.companionManager.handleCompanionAction(comp, 'typing');
+      case 'ledge_left':
+      case 'ledge_hold':
+      case 'ledge_right':
+        if (this.overlayApp.permissionGate?.privacyShieldPaused || !this.overlayApp.windowSensingEnabled) return false;
+        return physics?.moveAlongEdge(actionId === 'ledge_left' ? -1 : actionId === 'ledge_right' ? 1 : 0);
+      case 'window_hang':
       case 'window_sit':
       case 'window_climb':
       case 'window_perch':
-        this.overlayApp.visitWindow(comp, actionId === 'window_climb', actionId === 'window_sit');
+        this.overlayApp.visitWindow(comp, actionId);
         return true;
       case 'window_release':
         physics?.stopSurfaceVisit();

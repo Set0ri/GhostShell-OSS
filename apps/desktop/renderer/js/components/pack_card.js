@@ -122,6 +122,7 @@ function bindShellFaces(dialog, dex, front, back, onTurn) {
   const meta = find('.pack-meta');
   const info = find('.pack-info');
   const faces = [front, meta, back];
+  const zoom = typeof CharacterZoom !== 'undefined' && CharacterZoom.mount(dialog);
   const buttons = [...dialog.querySelectorAll('button[data-side]')];
 
   const setBackTab = bindBackDesign(dialog, dex, back, buttons[2]);
@@ -136,6 +137,8 @@ function bindShellFaces(dialog, dex, front, back, onTurn) {
     setBackTab(side === 2);
     onTurn(side);
     dialog.dataset.side = side;
+    // New cards choose their face just before populating the artwork.
+    if (zoom) queueMicrotask(() => zoom.show(next, !animate));
     dialog.classList.toggle('is-flipped', side !== 0);
     faces.forEach((face, i) => {
       face.getAnimations().forEach(motion => motion.cancel());

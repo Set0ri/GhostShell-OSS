@@ -97,6 +97,32 @@ const ShellLibrary = (() => {
     return shell?.capabilities?.hasShime1 ? pose : standing;
   }
 
+  // These editions have a separate dangle drawing with lower hands
+  // or a seated pose. Their ceiling loop matches the travelling grip.
+  const ceilingHolds = new Set(['goku', 'korra_stormglass_4x', 'orbi_navy_3x', 'orbi_pink_3x']);
+
+  // Use the artwork for the actual contact. Both Apricot editions plant
+  // their feet at the start of climb_ceiling, but stay airborne in ceiling.
+  function edgeGrip(shell, wardrobeOff = false, requested = true) {
+    const files = shell?.capabilities?.clips || record(shell)?.files;
+    if (!files) return null;
+    const key = id(shell);
+    const apricot = key === 'ino_apricot_bloom' || key === 'ino_apricot_silk';
+    const dedicated = (requested || apricot) && files.ledge_dangle && files.ledge_dangle !== files.sit &&
+      files.ledge_sit && !frontSeats.has(key) && !ceilingHolds.has(key) && !shell?.capabilities?.motion?.overheadGrip;
+    const hold = dedicated ? 'ledge_dangle' :
+      ['ceiling', 'grab_ceiling', 'climb_ceiling'].find(k => files[k]);
+    if (!hold || wardrobeOff) {
+      // The early shells without any overhead drawings can ride a suspended
+      // seat. Leave their own animated seated artwork and outfit intact.
+      return requested && files.sit ? { hold: 'sit', move: 'sit', sling: true, contact: 0 } : null;
+    }
+    const move = apricot ? 'ceiling' : files.climb_ceiling ? 'climb_ceiling' : 'ceiling';
+    const contact = key === 'orbi_navy_3x' || key === 'orbi_pink_3x' ? .23 :
+      key === 'ghostshell' || key === 'ghostshell_ghost' ? .19 : .06;
+    return { hold, move: files[move] ? move : hold, contact };
+  }
+
   // These originals have both numbered XML poses and complete local GIFs.
   // Installed editions with their own manifest must keep using that manifest.
   const usesClassicClips = shell => !shell?.capabilities?.clips &&
@@ -120,7 +146,11 @@ const ShellLibrary = (() => {
     if (physics?.isDragging) state = 'dragged';
     else if (state === 'jump' && physics?.surfaceRoute?.phase === 'mantle' && physics.surfaceRoute.pullUpSeconds) return file(shell,'pull_up',strip);
     else if (['climb','ledge_dangle'].includes(state) && physics?.surfaceRoute?.gesture) return file(shell, physics.surfaceRoute.gesture, strip);
-    else if (state === 'ledge_dangle' && physics?.surfaceRoute?.goal?.hang) state = 'crawl';
+    else if (state === 'ledge_dangle' && physics?.surfaceRoute?.goal?.hang) {
+      const route = physics.surfaceRoute;
+      const grip = route.goal.grip || edgeGrip(shell);
+      return file(shell, route.direction ? grip?.move : grip?.hold, strip);
+    }
     else if (state === 'ledge_dangle') {
       return legacyEdgeSeat(shell)?.file ?? file(shell, edgeSeatKey(shell), strip);
     }
@@ -188,6 +218,6 @@ const ShellLibrary = (() => {
     return p.state;
   }
 
-  return { id, shortTitle, usesClassicClips, record, score, compare, describe, keys, social, pick, file, edgeSeatKey, legacyEdgeSeat, fromState, role, command, rigAction };
+  return { id, shortTitle, usesClassicClips, record, score, compare, describe, keys, social, pick, file, edgeSeatKey, legacyEdgeSeat, edgeGrip, fromState, role, command, rigAction };
 })();
 if (typeof module !== 'undefined') module.exports = ShellLibrary;

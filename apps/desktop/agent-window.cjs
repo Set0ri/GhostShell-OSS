@@ -32,18 +32,18 @@ process.on('message',async command=>{
     if (command.url) {
       clearTimeout(idleTimer);
       await display({url:command.url,reset:command.name==='shell_deploy'});
-      state={id:command.id,action:command.action};
+      state={id:command.id,action:command.action,...(command.form ? {form:command.form} : {})};
+      idleURL=command.idleURL;
       if (command.name==='shell_deploy') {
-        idleURL=command.url;
         move(command.corner || 'bottom-right');
         win.showInactive();
-      } else {
+      } else if (command.action!=='idle') {
         idleTimer=setTimeout(async()=>{
           if (!win.isDestroyed()) {
             state.action='idle';
             await display({url:idleURL});
           }
-        },1000*(command.seconds || 3));
+        },command.seconds ? command.seconds*1000 : command.durationMs || 3000);
       }
     }
     if (process.connected) process.send({...state,deployed:win.isVisible(),bounds:win.getBounds()});

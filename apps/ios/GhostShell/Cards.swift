@@ -8,7 +8,62 @@ extension Shell {
     }
 }
 
+private enum CharacterZoomKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    var characterZoom: CGFloat {
+        get { self[CharacterZoomKey.self] }
+        set { self[CharacterZoomKey.self] = newValue }
+    }
+}
+
+// Keep the live gesture separate from the settled level so cancellation
+// restores the previous framing and never commits a partial swipe.
+struct CharacterZoom<Swipe: Gesture>: ViewModifier {
+    @Binding var level: CGFloat
+    let enabled: Bool
+    let swipe: Swipe
+    @GestureState private var pinch: CGFloat = 1
+
+    private func amount(_ factor: CGFloat) -> CGFloat {
+        min(1, max(0, level + log2(max(0.01, factor))))
+    }
+
+    func body(content: Content) -> some View {
+        let magnify = MagnificationGesture()
+            .updating($pinch) { factor, value, _ in value = factor }
+            .onEnded { factor in if enabled { level = amount(factor) } }
+        content.environment(\.characterZoom, enabled ? amount(pinch) : 0)
+            .simultaneousGesture(magnify.exclusively(before: swipe))
+    }
+}
+
+struct CharacterZoomButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Binding var level: CGFloat
+    var onCard = false
+    var body: some View {
+        Button {
+            withAnimation(reduced ? nil : .easeInOut(duration: 0.26)) { level = level > 0 ? 0 : 1 }
+        } label: {
+            Image(systemName: level > 0 ? "minus.magnifyingglass" : "plus.magnifyingglass")
+                .font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44)
+                .background {
+                    if onCard { Circle().fill(.white.opacity(level > 0 ? 0.21 : 0.09)) }
+                    else { Circle().fill(.regularMaterial) }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(level > 0 ? "Reset character zoom" : "Zoom in on character")
+        .accessibilityIdentifier("characterZoom")
+    }
+}
+
 struct ShellCard: View {
+    @Environment(\.characterZoom) private var zoom
     @ObservedObject private var growth = MobileGrowth.shared
     let shell: Shell
     var large: Bool
@@ -22,7 +77,9 @@ struct ShellCard: View {
             let info = shell.printInfo
             let rank = expanded ? info.rarity : (growth.visible(shell.id)?.age.rarity ?? info.rarity)
             let floor = height * CGFloat(info.floor ?? 54) / 100
-            let actor = width * (large ? 0.195 : 0.32)
+            let base = width * (large ? 0.195 : 0.32)
+            let safe = min(width * 0.9, base * 3.5, (floor - width * 0.11) / 0.92)
+            let actor = base + max(0, safe - base) * zoom
             ZStack(alignment: .bottom) {
                 Color.black
                 Artwork(shell: shell, type: "art").scaledToFill()
@@ -148,6 +205,7 @@ struct CardViewer: View {
     @AppStorage("catchLight") private var catchLight = true
     @State private var shell: Shell
     @State private var face = CardFace.front
+    @State private var zoom: CGFloat = 0
     @State private var shown = CardFace.front
     @State private var angle = 0.0
     @State private var tilt = CGSize.zero
@@ -250,7 +308,7 @@ struct CardViewer: View {
                 .rotation3DEffect(.degrees(angle + Double(tilt.width) * 8), axis: (0, 1, 0))
                 .rotation3DEffect(.degrees(-Double(tilt.height) * 8), axis: (1, 0, 0))
                 .offset(x: offset)
-                .simultaneousGesture(swipe(width))
+                .modifier(CharacterZoom(level: $zoom, enabled: face != .back, swipe: swipe(width)))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("cards")
                 .accessibilityAdjustableAction { direction in
@@ -259,6 +317,7 @@ struct CardViewer: View {
                 }
         }
         .task(id: face) { await turn() }
+        .onChange(of: shell.id) { _ in zoom = 0 }
     }
 
     private var header: some View {
@@ -282,7 +341,10 @@ struct CardViewer: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 5) {
+            CharacterZoomButton(level: $zoom, onCard: true)
+                .opacity(face == .back ? 0 : 1)
+                .allowsHitTesting(face != .back).accessibilityHidden(face == .back)
             HStack(spacing: 0) {
                 ForEach(CardFace.allCases, id: \.self) { item in
                     let icon = Image(systemName: item.symbol).frame(width: 44, height: 44)

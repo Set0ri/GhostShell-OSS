@@ -265,7 +265,8 @@ internal fun ShellPanorama(id: String, title: String, number: Int, edition: JSON
         fun type(amount: Float) = with(density) { (u * amount).toSp() }
         val floor = (edition?.optDouble("floor", 54.0) ?: 54.0).toFloat() * 1.5f
         val feet = minOf(floor, when { expanded -> 60f; evolving -> 68f; else -> 77f })
-        val actor = when { expanded -> 37f; evolving -> 50f; else -> 43f }
+        val base = when { expanded -> 37f; evolving -> 50f; else -> 43f }
+        val actor = base + ((feet - 15f) / .92f - base).coerceAtLeast(0f) * LocalCharacterZoom.current
         val stage = when { expanded -> 94; evolving -> 89; else -> 110 }
         if (scene != null) Image(scene, null, Modifier.fillMaxSize().offset(y = u * (feet - floor)), contentScale = ContentScale.Crop)
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(u * (150 - stage)).background(paper))

@@ -18,6 +18,15 @@ const PhysicalBehavior = (() => {
   const movement = new Set(['walk', 'run', 'jump', 'climb', 'pull_up', 'ledge_dangle']);
   const floor = ['idle', 'walk', 'run', 'sit', 'cheer', 'sleep', 'land'];
   const keyOf = (file) => file.replace(/\.gif$/i, '');
+  // A one-shot transformation finishes in the selected form. Let it settle
+  // before moving. Only a challenge calls for an attack.
+  function transformationSequence(cue) {
+    const beats = ['theme_transform', 'idle'];
+    if (cue === 'focus') return beats;
+    beats.push('theme_move');
+    if (cue === 'challenge') beats.push('theme_attack');
+    return [...beats, 'idle'];
+  }
   function repertoire(shell) {
     const caps = shell?.capabilities,
       motion = caps?.motion;
@@ -147,6 +156,13 @@ const PhysicalBehavior = (() => {
     cancel(c, reason) {
       const a = this.actors.get(c);
       if (!a) return;
+      a.transformCue = null;
+      if (c.physics.performingForm) {
+        c.physics.performingForm = null;
+        c.physics.continuePerformance = null;
+        if (reason === 'quiet' && c.physics.currentActionAutonomous && c.physics.customActionHoldRemainingMs > 0)
+          c.physics._completeCustomActionHoldToIdle();
+      }
       a.pending = null;
       if (a.party) this.release(a.party, reason);
       if (a.plan) {
@@ -195,12 +211,16 @@ const PhysicalBehavior = (() => {
       for (const c of this.manager.companions.values()) {
         c.physics.setComponentSurfaces?.(null);
         const a = this.actors.get(c);
-        if (a) a.hint = null;
+        if (a) {
+          a.hint = null;
+          a.transformCue = null;
+        }
         if (c.physics.surfaceRoute?.automatic && c.physics.surfaceRoute.panel) c.physics.stopSurfaceVisit();
       }
     }
     hint(c, decision) {
       const a = this.actors.get(c);
+      if (a) a.transformCue = null;
       if (!a || !Number.isFinite(decision.confidence) || decision.confidence < 0.6 || decision.confidence > 1)
         return;
       const id = {
@@ -216,6 +236,18 @@ const PhysicalBehavior = (() => {
         think: 'habit'
       }[decision.intent || decision.companion_action];
       if (typeof id === 'string') a.hint = { id, until: this.now + 60 };
+      if (a.plan?.id === 'transform' && id === 'rest') this.cancel(c, 'quiet');
+      if (c.shell?.capabilities?.motion?.transformations && this.enabled && this.settings.physical_behavior !== 'still' &&
+          !this.typing && !this.focused && !c.physics.isZenMode && this.available(c) && !this.form(c)) {
+        // Restrict observations to a semantic cue. Never trust a model's file
+        // name or schedule an action after the context has gone quiet.
+        const cue = { gaming: 'challenge', cheer: 'celebrate', friendly: 'celebrate',
+          think: 'focus', coding: 'focus', explore: 'explore', walk: 'explore' };
+        const key = decision.intent || (['gaming', 'coding'].includes(decision.activity_class)
+          ? decision.activity_class : decision.companion_action);
+        a.transformCue = decision.confidence >= 0.75 && Object.hasOwn(cue, key)
+          ? { id: cue[key], until: this.now + 20 } : null;
+      }
     }
     tick(dt) {
       this.now += dt;
@@ -247,6 +279,10 @@ const PhysicalBehavior = (() => {
         if (a.pending && !this.available(c)) this.cancel(c, 'input');
         const plan = a.plan;
         if (!plan) continue;
+        if (plan.id === 'transform' && (this.typing || this.focused || p.isZenMode)) {
+          this.cancel(c, 'quiet');
+          continue;
+        }
         if (plan.shell && (plan.shell !== c.shell || plan.form !== this.form(c))) {
           this.cancel(c, 'form changed');
           if (p.surfaceRoute?.automatic) p.stopSurfaceVisit();
@@ -546,6 +582,35 @@ const PhysicalBehavior = (() => {
       const duration = (c.shell.capabilities?.motion?.durations?.[plan.gesture + '.gif'] || 1500) / 1000;
       r.gesture = r.t < 1 + duration ? plan.gesture : null;
     }
+    tryTransformation(c, a, rep) {
+      const variants = rep.motion?.transformations;
+      const p = c.physics;
+      if (!variants?.length || rep.form || this.typing || this.focused || p.isZenMode || p.cadenceMode === 'Mute' ||
+          p.isWardrobeBusy || p.state !== 'idle' || this.now < (a.nextTransform ?? 0)) return false;
+      let cue = a.transformCue?.until > this.now ? a.transformCue.id : null;
+      // A short training routine can also run with screen observation off.
+      if (!cue && this.now >= 90 && c.consciousness?.drives?.playfulness >= 0.8 &&
+          c.consciousness?.drives?.energy >= 0.65 && this.rng() < 0.08) cue = 'challenge';
+      if (!cue) return false;
+      const matching = variants.filter(v => v.cue === cue);
+      if (!matching.length) return false;
+      const selected = pick(matching.length > 1 ? matching.filter(v => v.id !== a.lastForm) : matching, this.rng);
+      a.transformCue = null;
+      a.lastForm = p.performingForm = selected.id;
+      a.nextTransform = this.now + 150;
+      a.plan = { id: 'transform', shell: c.shell, form: rep.form, duration: rep.motion.durations[rep.files.idle] / 1000,
+        queue: transformationSequence(cue) };
+      // Consume consecutive action beats on the hold boundary. Going through
+      // a normal idle decision here flashes the resting pose between them.
+      p.continuePerformance = () => {
+        const plan = a.plan;
+        if (plan?.id !== 'transform' || !plan.queue.length || plan.queue[0] === 'idle' ||
+            plan.shell !== c.shell || plan.form !== this.form(c) || !this.available(c) ||
+            this.typing || this.focused || p.isZenMode) return false;
+        return this.play(c, plan);
+      };
+      return this.play(c, a.plan);
+    }
     decide(c) {
       const a = this.actors.get(c),
         p = c.physics;
@@ -560,6 +625,9 @@ const PhysicalBehavior = (() => {
         return true;
       }
       if (!rep.has('idle')) return false;
+      if (a.plan?.id === 'transform' && (!a.plan.queue.length || rep.form !== a.plan.form ||
+          this.typing || this.focused || p.isZenMode)) this.cancel(c, 'transformation finished');
+      if (!a.plan?.queue?.length && this.tryTransformation(c, a, rep)) return true;
       if (p.wardrobe && (p.wardrobe.off || (!this.focused && !this.typing && !a.plan?.queue?.length))) {
         const action = p.wardrobe.choose(p);
         if (action) {
@@ -737,6 +805,6 @@ const PhysicalBehavior = (() => {
       };
     }
   }
-  return { Director, repertoire };
+  return { Director, repertoire, transformationSequence };
 })();
 if (typeof module !== 'undefined') module.exports = PhysicalBehavior;

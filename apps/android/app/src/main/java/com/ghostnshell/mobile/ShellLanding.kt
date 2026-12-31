@@ -159,6 +159,8 @@ internal fun ShellLanding(
 ) {
     val scope = rememberCoroutineScope()
     val hop = remember { Animatable(0f) }
+    val zoom = remember(id, active) { CharacterZoom() }
+    val zoomAmount by zoom.amount()
     val motion = shellMotionEnabled()
     val growth = rememberGrowth()
     var greeting by remember(id) { mutableStateOf(false) }
@@ -228,7 +230,7 @@ internal fun ShellLanding(
             horizontalAlignment = Alignment.CenterHorizontally) {
             // Measure the scene directly so a settled swipe updates the title, gesture handlers and
             // layers together, even when the grid cell's constraints have not changed.
-            Box(Modifier.fillMaxWidth().stageHeight(compact), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().stageHeight(compact).characterPinch(zoom, !active), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(25.dp))
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
                     val p = position()
@@ -246,7 +248,7 @@ internal fun ShellLanding(
                         1f to Color.Transparent), blendMode = BlendMode.DstIn)
                 }
                 Canvas(Modifier.fillMaxSize()) { drawPlinth(background) }
-                if (onIslands != null || onControls != null) Row(
+                if (!active || onIslands != null || onControls != null) Row(
                     Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -260,6 +262,7 @@ internal fun ShellLanding(
                     }
                     Spacer(Modifier.weight(1f))
                     if (onControls != null) CircleAction(Icons.Rounded.Tune, "Stage controls", chrome.ink, glass, onControls)
+                    if (!active) zoom.Button(chrome, glass)
                 }
                 if (previousId != null) {
                     Box(Modifier.align(Alignment.CenterStart).padding(start = 6.dp)) {
@@ -312,7 +315,8 @@ internal fun ShellLanding(
                                 // Keep the Mech Pilot's feet planted as the smaller sprite slides in.
                                 transformOrigin = TransformOrigin(.5f, .88f)
                                 val body = if (shell.removeSuffix("_shimeji").removeSuffix("_mech").equals("ghostshell", true)) ShellSizing.DEFAULT / ShellSizing.REFERENCE else 1f
-                                scaleX = body * (1f - abs(offset) * .12f) * (1f - flight * .42f)
+                                val focus = if (page == 0) zoomAmount * (1f - hop.value.coerceIn(0f, 1f) * .55f) else 0f
+                                scaleX = (body + (1.39f - body) * focus) * (1f - abs(offset) * .12f) * (1f - flight * .42f)
                                 scaleY = scaleX
                             }) {
                                 if (page == 0 && growth.current(shell) != null && !active) {

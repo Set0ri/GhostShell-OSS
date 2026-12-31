@@ -255,7 +255,18 @@ struct ModePicker: View {
     }
 }
 
+private struct PedestalActorZoom: ViewModifier {
+    @Environment(\.characterZoom) private var zoom
+    let height: CGFloat
+    func body(content: Content) -> some View {
+        // Leave the mode picker and the pedestal clear of the enlarged actor.
+        content.frame(width: 144, height: height)
+            .scaleEffect(1 + zoom * (146 / height - 1), anchor: .bottom)
+    }
+}
+
 struct Pedestal: View {
+    @State private var zoom: CGFloat = 0
     private var departed: Bool { stage.deployed.contains(stage.selected) }
     @EnvironmentObject private var stage: Stage
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -289,7 +300,7 @@ struct Pedestal: View {
                             ShellActor(shell: stage.selected, action: stage.actions[stage.selected.id] ?? "idle",
                                        paused: departed)
                                 .id(stage.selected.id)
-                                .frame(width: 144, height: stage.selected.id == "ghostshell" ? 84 : 122)
+                                .modifier(PedestalActorZoom(height: stage.selected.id == "ghostshell" ? 84 : 122))
                                 .padding(.bottom, 15).contentShape(Rectangle())
                                 .scaleEffect(departed && !reduced ? 0.58 : 1)
                                 .offset(y: departed && !reduced ? -62 : 0).opacity(departed ? 0 : 1)
@@ -319,12 +330,18 @@ struct Pedestal: View {
                 .frame(width: proxy.size.width, height: proxy.size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 27))
                 .contentShape(Rectangle())
-                .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in
-                    if abs(value.translation.width) > max(42, abs(value.translation.height) * 1.4) {
-                        step(value.translation.width < 0 ? 1 : -1)
-                    }
-                })
+                .modifier(CharacterZoom(level: $zoom, enabled: !departed, swipe:
+                    DragGesture(minimumDistance: 20).onEnded { value in
+                        if abs(value.translation.width) > max(42, abs(value.translation.height) * 1.4) {
+                            step(value.translation.width < 0 ? 1 : -1)
+                        }
+                    }))
+                .onChange(of: stage.selected.id) { _ in zoom = 0 }
+                .onChange(of: departed) { _ in zoom = 0 }
                 .overlay(alignment: .top) { ModePicker().padding(.top, 10) }
+                .overlay(alignment: .topTrailing) {
+                    if !departed { CharacterZoomButton(level: $zoom).padding(10) }
+                }
             }.frame(height: 236)
             VStack(spacing: 3) {
                 Text(stage.selected.name).font(.system(.title, design: .rounded, weight: .bold))

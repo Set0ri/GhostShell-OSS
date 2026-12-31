@@ -169,8 +169,11 @@ internal fun ShellPrint(
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 0.56f to Color.Transparent, 1f to Color(0xb0040612))))
         }
-        val actor = width * (if (edition == null) .56f else .195f)
+        val base = width * (if (edition == null) .56f else .195f)
         val floor = height * ((edition?.getDouble("floor")?.toFloat() ?: 64f) / 100f)
+        val lift = if (art == "void" || art == "tide") -.1f else 0f
+        val safe = minOf(width * .9f, base * 3.5f, (floor - width * .11f) / (.92f - lift))
+        val actor = base + (safe.coerceAtLeast(base) - base) * LocalCharacterZoom.current
         Box(Modifier.align(Alignment.TopCenter).offset(y = floor - actor * .92f).size(actor).graphicsLayer {
             val pose = tilt?.value ?: Offset.Zero
             translationX = pose.x * size.width * .085f
@@ -180,7 +183,6 @@ internal fun ShellPrint(
                 drawOval(if (art == "void") glow.copy(.23f) else Color.Black.copy(.28f),
                     Offset(size.width * .19f, size.height * .87f), size.copy(size.width * .62f, size.height * .1f))
             }
-            val lift = if (art == "void" || art == "tide") -.1f else 0f
             if (portrait != null) Image(portrait, title, Modifier.fillMaxSize().offset(y = actor * lift),
                 colorFilter = if (art == "ink") ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(.08f) }) else null)
             else ShellMark(Modifier.fillMaxSize().padding(actor * .14f))

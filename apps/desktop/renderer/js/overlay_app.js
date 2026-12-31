@@ -1340,7 +1340,7 @@ class CompanionInstance {
         this.mascotEl.style.left = `${data.x}px`;
         // Ruby's keycaps sit at 95% of the frame. Her resting hands meet a
         // window ledge at 76%. Keep that contact without changing the route.
-        const typingOffset = this.physics.perchTypingClip && data.state === 'ledge_dangle' ? 0.19 * this.physics.height : 0;
+        const typingOffset = this.physics.perchTypingClip && !this.physics.surfaceRoute?.goal.hang && data.state === 'ledge_dangle' ? 0.19 * this.physics.height : 0;
         this.mascotEl.style.top = `${data.y - typingOffset}px`;
         this._syncCrownCeilingFlip(data.y, data.x);
         if (this.physics.airRide || this.rideArt) this._paintRide();
@@ -1519,6 +1519,9 @@ class CompanionInstance {
         if (this.mascotEl.classList) {
           if (typeof this.mascotEl.classList.toggle === 'function') {
             this.mascotEl.classList.toggle('is-ledge-dangling', isDangling);
+            const sling = isDangling && route.goal.grip?.sling;
+            this.mascotEl.classList.toggle('has-ledge-seat', !!sling);
+            if (sling) this.mascotEl.style.setProperty?.('--ledge-seat-y', route.goal.grip.seatLine * 100 + '%');
           } else if (isDangling && typeof this.mascotEl.classList.add === 'function') {
             this.mascotEl.classList.add('is-ledge-dangling');
           } else if (!isDangling && typeof this.mascotEl.classList.remove === 'function') {
@@ -8423,7 +8426,7 @@ class OverlayApp {
     }
   }
 
-  async visitWindow(companion, preferClimb, seatOnly = false) {
+  async visitWindow(companion, actionId) {
     const p = companion?.physics;
     const api = globalThis.window?.ghostShellApi;
     const tell = text => this.speechBubble?.show(text, true, { author: companion?.shell?.shortName, chatPaired: false });
@@ -8439,8 +8442,10 @@ class OverlayApp {
           this.companionManager.companions.get(companion.id) !== companion || p.state !== state) return;
       if (!Array.isArray(info?.windows)) return tell('Window positions are unavailable.');
       this.companionManager.setDesktopWindows(info.windows);
-      if (!p.visitWindow(preferClimb, seatOnly)) {
-        return tell(seatOnly ? 'I need room to sit. Move a window down a little or try Visual Scan.'
+      if (actionId === 'window_hang') {
+        if (!p.hangFromEdge()) return tell('I need a clear edge with space underneath.');
+      } else if (!p.visitWindow(actionId === 'window_climb', actionId === 'window_sit')) {
+        return tell(actionId === 'window_sit' ? 'I need room to sit. Move a window down a little or try Visual Scan.'
           : 'I need a clear edge. Try moving a window down a little.');
       }
       this._followWindow(companion);

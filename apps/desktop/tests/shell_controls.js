@@ -418,6 +418,18 @@ async function checkContextActions({ check, byId, settle, fits }) {
   await settle(function sitting() { return p.surfaceRoute; });
   check(p.surfaceRoute.seatOnly && !p.surfaceRoute.goal.hang && !p.surfaceRoute.useEdge, 'sit targets the top of a window');
   choose('window_release');
+  choose('window_hang');
+  await settle(function hanging() { return p.surfaceRoute?.goal.hang; });
+  for (let i = 0; i < 1200 && p.surfaceRoute?.phase !== 'perch'; i++) p.tick(1 / 60);
+  check(p.surfaceRoute?.phase === 'perch', 'hang reaches the window edge');
+  for (const [action, direction] of [['ledge_left', -1], ['ledge_hold', 0], ['ledge_right', 1]]) {
+    choose(action);
+    const x = p.x, y = p.y;
+    for (let i = 0; i < 24; i++) p.tick(1 / 24);
+    check(Math.sign(p.x - x) === direction && p.y === y, action + ' stays on the ledge');
+  }
+  choose('window_release');
+  check(!p.surfaceRoute, 'release a manual hang');
   choose('window_perch');
   await settle(function perching() { return p.surfaceRoute; });
   check(!p.surfaceRoute.useEdge, 'jump goes directly to the ledge');

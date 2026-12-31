@@ -5,10 +5,10 @@ const safe = /^[a-z0-9][a-z0-9_-]{0,95}$/;
 const str = {type:'string', minLength:1, maxLength:96, pattern:safe.source};
 const corner = {type:'string', enum:['bottom-right','bottom-left','top-right','top-left']};
 const specs = [
-  ['shell_list', 'List installed IDs. Pass an ID to see its playable GIF actions.', {id:str}],
+  ['shell_list', 'List installed IDs. Pass an ID for actions, transformations and their supported actions.', {id:str}],
   ['shell_deploy', 'Show one personal desktop companion for this connection. Defaults to ghostshell.', {id:str, corner}],
   ['shell_status', 'Check this connection’s companion and current action.', {}],
-  ['shell_act', 'Play one installed clip. Returns to idle after the requested duration.', {action:str, seconds:{type:'integer',minimum:1, maximum:30}}, ['action']],
+  ['shell_act', 'Play an action. Use theme_transform with a listed form ID to change form. Subsequent actions return to that form’s idle. Use idle with form "base" to reset.', {action:str, form:str, seconds:{type:'integer',minimum:1, maximum:30}}, ['action']],
   ['shell_say', 'Display your own short plain-text message in a bubble for eight seconds.', {text:{type:'string',minLength:1,maxLength:240}}, ['text']],
   ['shell_move', 'Move this companion to a corner of the primary work area.', {corner}, ['corner']],
   ['shell_recall', 'Close your companion and leave other apps and sessions running.', {}]

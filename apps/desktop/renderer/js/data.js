@@ -1531,12 +1531,13 @@ const packLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
 // Keep saved IDs and pack filenames independent of user-facing commands.
 const desktopActionLabels = Object.freeze({
   vision: 'Visual Scan',
-  window_sit: 'Sit on an edge', window_climb: 'Climb a window',
+  window_sit: 'Sit on an edge', window_hang: 'Hang from an edge', window_climb: 'Climb a window',
+  ledge_left: 'Move left', ledge_hold: 'Hold still', ledge_right: 'Move right',
   window_perch: 'Jump to a window', window_release: 'Hop down',
 });
 
 function packActionLabel(id, shell) {
-  if (id === 'ledge_dangle' && packLibrary?.edgeSeatKey(shell) === 'ledge_sit') return 'Hang from an edge';
+  if (id === 'ledge_dangle' && packLibrary?.edgeSeatKey(shell) === 'ledge_sit') return desktopActionLabels.window_hang;
   if (id === 'ledge_sit' && packLibrary?.edgeSeatKey(shell) === 'ledge_dangle') {
     return desktopActionLabels.window_sit + ' · side';
   }
@@ -1665,6 +1666,12 @@ function namedPackForm(shell) {
 function resolvePackClip(shell, state, physics = null) {
   const file = packTargetClip(shell, state, physics);
   const shown = file && physics?.displayPackClip ? physics.displayPackClip(file) : file;
+  // An autonomous performance belongs to this companion only. It never
+  // writes to the shared form selection or overrides a hand-picked costume.
+  const live = physics?.performingForm;
+  if (live && packForm(shell) === 'adolescent' && shell?.capabilities?.motion?.forms?.[live]) {
+    return packArtwork(shell, shown, live);
+  }
   return packArtwork(shell, shown);
 }
 
@@ -1727,7 +1734,10 @@ function packTargetClip(shell, state, physics) {
   if (key === 'crawl') return named('ceiling') || named('crawl') || clips.idle;
   if (key === 'floor_crawl') return named('crawl') || clips.idle;
   if (key === 'ledge_dangle') {
-    if (physics.surfaceRoute?.goal?.hang) return named('ceiling') || named('sit') || clips.idle;
+    if (route?.goal?.hang) {
+      const grip = route.goal.grip || packLibrary?.edgeGrip(shell);
+      return named(route.direction ? grip?.move : grip?.hold) || named('ceiling') || clips.idle;
+    }
     if (physics.perchTypingClip && physics.surfaceRoute?.phase === 'perch') return physics.perchTypingClip;
     if (physics.surfaceRoute?.gesture) return named(physics.surfaceRoute.gesture) || named('sit') || clips.idle;
     return named(packLibrary?.edgeSeatKey(shell)) || named('ledge_sit') || named('ledge_dangle') || named('sit') || clips.idle;

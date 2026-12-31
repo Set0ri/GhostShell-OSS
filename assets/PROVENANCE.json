@@ -6,7 +6,7 @@
   "default_author": "Set0ri",
   "copyright": "Copyright (c) 2024-2026 Set0ri & GhostShell Contributors",
   "generated_at": "2026-11-30T02:15:49.239842+00:00",
-  "total_assets": 1516,
+  "total_assets": 1526,
   "assets": {
     "brand/final_exo_hood/ghostnshell_exo_hood.ico": {
       "sha256": "0d0e97fc9da509a2a6d6cb87246889b8a20033300b07d2e9bc3971a80f7d7bb0",
@@ -12078,8 +12078,8 @@
       "license": "CC-BY-4.0"
     },
     "store_previews/registry.json": {
-      "sha256": "5271bcef263f72d36537f1d13471badd69de1c1ad1760ebcc006ec3c5f90e20c",
-      "size_bytes": 65901,
+      "sha256": "a553abb202489118701c33a9083310b36a2a92c6269c860305772b73f0750c5d",
+      "size_bytes": 73437,
       "width": null,
       "height": null,
       "mime_type": "application/json",
@@ -13650,6 +13650,96 @@
       "height": null,
       "mime_type": "text/plain",
       "author": "Set0ri & GhostShell Contributors · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "store_previews/ino_apricot_bloom/dance.gif": {
+      "sha256": "348464063db4f9e2bcd8e216ba2121700902d6e4ad328938558c225b95fd90b8",
+      "size_bytes": 900746,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/gif",
+      "author": "Monkey D. Zer0",
+      "license": "Custom / GhostShell and ShellDex distribution"
+    },
+    "store_previews/ino_apricot_bloom/idle.gif": {
+      "sha256": "773043eac01e13351993bde311e4fd6ae2dd5c1a22c4ff4a422c6f1a709371f0",
+      "size_bytes": 747151,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/gif",
+      "author": "Monkey D. Zer0",
+      "license": "Custom / GhostShell and ShellDex distribution"
+    },
+    "store_previews/ino_apricot_bloom/preview.png": {
+      "sha256": "f7e0beaf7dcfd2617799766c865edc9a28b7b1a0c75f1d51cb7318da1b69c5cb",
+      "size_bytes": 129145,
+      "width": 512,
+      "height": 512,
+      "mime_type": "image/png",
+      "author": "Monkey D. Zer0",
+      "license": "Custom / GhostShell and ShellDex distribution"
+    },
+    "store_previews/ino_apricot_bloom/run.gif": {
+      "sha256": "a49837d95c6f7bae78fa5c691e4511549f0e1b8bb0b03418c814014deba3c457",
+      "size_bytes": 99056,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/gif",
+      "author": "Monkey D. Zer0",
+      "license": "Custom / GhostShell and ShellDex distribution"
+    },
+    "store_previews/ino_apricot_bloom/walk.gif": {
+      "sha256": "0fb551827b56622fd3a460df4e8c1637e80e6e994573a30bf117a96984306f71",
+      "size_bytes": 230394,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/gif",
+      "author": "Monkey D. Zer0",
+      "license": "Custom / GhostShell and ShellDex distribution"
+    },
+    "store_previews/ino_apricot_bloom/wave.gif": {
+      "sha256": "5bbd34c904a15f8340ab6a71e3f3c6d513e27e33ad694bae19971cf8a3dd3a5e",
+      "size_bytes": 979216,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/gif",
+      "author": "Monkey D. Zer0",
+      "license": "Custom / GhostShell and ShellDex distribution"
+    },
+    "store_previews/ino_apricot_silk/idle.gif": {
+      "sha256": "09f40be163ea6f922d8497159136395ae892cc56164b69d4b221575eb7a22ef4",
+      "size_bytes": 774655,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/gif",
+      "author": "GhostShell Studio · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "store_previews/ino_apricot_silk/preview.png": {
+      "sha256": "45d8c501fce6de0c56fcfb5d10c1723c1d01d34943e29076162ffcaf9ceadde6",
+      "size_bytes": 93079,
+      "width": 512,
+      "height": 512,
+      "mime_type": "image/png",
+      "author": "GhostShell Studio · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "store_previews/ino_apricot_silk/run.gif": {
+      "sha256": "d36a0950f3af14dbb97590fab068f268a8656dd0361e0c9facc74d1b0348b7f7",
+      "size_bytes": 153838,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/gif",
+      "author": "GhostShell Studio · Codex",
+      "license": "Custom / Local BYO"
+    },
+    "store_previews/ino_apricot_silk/walk.gif": {
+      "sha256": "4d635225929f8f97ecd6c56c5e2b954e7b1c86e1a3b1fb588949a8eaf890af48",
+      "size_bytes": 223890,
+      "width": 256,
+      "height": 256,
+      "mime_type": "image/gif",
+      "author": "GhostShell Studio · Codex",
       "license": "Custom / Local BYO"
     }
   }

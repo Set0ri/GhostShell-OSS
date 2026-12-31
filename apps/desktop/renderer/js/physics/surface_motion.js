@@ -136,7 +136,7 @@ const SurfaceMotion = (() => {
     );
   }
   // Find a visible segment on the top edge. Avoid landing behind overlapping windows.
-  function target(p, w, panel = null, sideHint = null, seat = null) {
+  function target(p, w, panel = null, sideHint = null, seat = null, forceHang = false) {
     const r = bounds(p, w, panel),
       h = p.height,
       width = p.width;
@@ -150,13 +150,15 @@ const SurfaceMotion = (() => {
     if (r.y < visibleTop || r.y > p.floorY + 0.48 * h || r.x + r.width < left || r.x > right) return null;
     // Reserve the same headroom we use to place the seated sprite.
     const seatLine = seatHeight(p);
-    const hang = r.y - (monitor?.localWorkArea.y ?? visibleTop) < seatLine * h;
+    const hang = forceHang || r.y - (monitor?.localWorkArea.y ?? visibleTop) < seatLine * h;
     const clips = p.shell?.capabilities?.clips || library?.record(p.shell)?.files;
     const rig = library?.record(p.shell)?.rig;
-    const overhead = rig || clips?.ceiling || clips?.grab_ceiling || clips?.climb_ceiling;
-    if (hang && (panel || !overhead || !p.ceilingWalkEnabled)) return null;
-    const contact = hang ? .06 : seatLine;
+    const grip = hang ? library?.edgeGrip(p.shell, p.wardrobe?.off, forceHang) : null;
+    if (hang && ((!forceHang && panel) || !grip || !p.ceilingWalkEnabled)) return null;
+    if (grip?.sling) grip.seatLine = seatLine;
+    const contact = hang ? grip.contact : seatLine;
     const y = r.y - contact * h;
+    if (hang && y > p.floorY) return null;
     const lo = Math.max(left + width * 0.5, r.x + width * 0.31),
       hi = Math.min(right - width * 0.5, r.x + r.width - width * 0.31);
     if (hi < lo) return null;
@@ -192,11 +194,12 @@ const SurfaceMotion = (() => {
       for (const candidate of values) {
         const mid = clamp(candidate, lo, hi);
         // Test the visible body above the seat as well as the feet below.
-        if (blocked(p, w, mid, hang ? r.y : y + .48 * h, width * .31, h * (hang ? .34 : .44))) continue;
+        if (blocked(p, w, mid, y + .48 * h, width * .31, h * .44)) continue;
         const t = {
           x: mid - width * 0.5,
           y,
           contact,
+          grip,
           hang,
           side,
           faceRight,
@@ -256,10 +259,9 @@ const SurfaceMotion = (() => {
   function begin(p, choice, preferClimb = true, placed = false) {
     if (!choice || p.windowSensing === false || p.isDragging || p.isPinned || p.isSnoozed) return false;
     p.cancelRide?.();
-    const { win, panel, goal, seatOnly = false } = choice;
-    // A pending group cue or automatic perch must not replace a requested seat.
-    if (seatOnly) {
-      p.interruptPlan?.('sit on an edge');
+    const { win, panel, goal, seatOnly = false, manualHang = false } = choice;
+    if (seatOnly || manualHang) {
+      p.interruptPlan?.(manualHang ? 'hang from an edge' : 'sit on an edge');
       p.groupPlay = null;
       p._raceSpeedOverride = 0;
     }
@@ -274,6 +276,7 @@ const SurfaceMotion = (() => {
     p._pendingLedgeTarget = null;
     p.vx = p.vy = 0;
     p.surfaceRoute = { id: win.hwnd, win, panel, goal, seatOnly, placed, live: !!choice.live,
+      manualHang, direction: 0,
       useEdge: preferClimb && goal.climb && p.paceFactor > 0 && p.y > goal.y + 0.45 * p.height };
     if (placed) {
       perch(p);
@@ -359,7 +362,7 @@ const SurfaceMotion = (() => {
     // Internal dividers are sampled once. A resize can completely reflow them.
     if (!win || (r.panel && (win.width !== r.win.width || win.height !== r.win.height ||
         !foreground(p, win)))) return release(p, true);
-    const next = target(p, win, r.panel, r.goal.side, r.goal.seat);
+    const next = target(p, win, r.panel, r.goal.side, r.goal.seat, r.manualHang);
     if (!next || (r.seatOnly && next.hang) || (r.useEdge && !next.climb && r.phase !== 'perch')) return release(p, true);
     r.win = win;
     if (r.phase === 'perch') {
@@ -373,12 +376,62 @@ const SurfaceMotion = (() => {
     }
     r.goal = next;
   }
+  // Preserve the exact contact when switching from sitting to hanging.
+  // Otherwise start near the middle so either direction is available.
+  function hang(p) {
+    const r = p.surfaceRoute;
+    if (r?.phase === 'perch') {
+      const goal = target(p, r.win, r.panel, r.goal.side, r.goal.seat, true);
+      return !!goal && begin(p, { ...r, goal, seatOnly: false, manualHang: true }, false, true);
+    }
+    const wins = p.desktopWindows.slice().sort((a, b) =>
+      Number(b.isForeground) - Number(a.isForeground) || a.zIndex - b.zIndex);
+    for (const win of wins) {
+      if (!win.hwnd) continue;
+      const goal = target(p, win, null, null, .5, true) || target(p, win, null, null, null, true);
+      if (goal) return begin(p, { win, panel: null, goal, manualHang: true }, false);
+    }
+    return false;
+  }
+
+  function steer(p, direction) {
+    const r = p.surfaceRoute;
+    if (!r?.goal.hang || ![-1, 0, 1].includes(direction) || p.isPinned || p.isDragging ||
+        p.isSnoozed || !p.ceilingWalkEnabled || p.windowSensing === false) return false;
+    p.interruptPlan?.('move along an edge');
+    r.automatic = false;
+    r.manualHang = true;
+    r.direction = direction;
+    if (direction) p.isFacingRight = direction > 0;
+    return true;
+  }
+
+  function traverse(p, r, dt) {
+    if (!p.ceilingWalkEnabled || p.windowSensing === false) return release(p, true);
+    if (!r.direction || p.isAttentiveHold) return;
+    const edge = bounds(p, r.win, r.panel);
+    const stride = p.shell?.capabilities?.motion?.overheadGrip ? 156 / 804 : .55;
+    const x = p.x + r.direction * p.width * stride * dt;
+    // Store the new window-relative contact, so the next bounds update
+    // cannot snap the shell back to the spot where it first grabbed on.
+    const seat = (x + p.width / 2 - edge.x) / edge.width;
+    const next = target(p, r.win, r.panel, r.goal.side, seat, true);
+    if (!next) {
+      r.direction = 0;
+      return;
+    }
+    r.goal = next;
+    p.x = next.x;
+    p.y = next.y;
+    if (Math.abs(p.x - x) > 1e-6) r.direction = 0;
+  }
+
   function perch(p) {
     const r = p.surfaceRoute;
     p.activeWindowLedge = r.win;
     p.x = r.goal.x;
     p.y = r.goal.y;
-    p.isFacingRight = r.goal.side === 'right';
+    p.isFacingRight = r.direction ? r.direction > 0 : r.goal.side === 'right';
     phase(p, 'perch', 'ledge_dangle');
   }
   function tick(p, dt) {
@@ -424,7 +477,8 @@ const SurfaceMotion = (() => {
       if (u === 1) perch(p);
     } else if (r.phase === 'perch') {
       if (r.lean) r.lean = Math.abs(r.lean) < 0.05 ? 0 : r.lean * Math.exp(-5 * dt);
-      if (!(r.placed && r.seatOnly) && r.t >= p.perchSeconds) release(p, true);
+      if (t.hang) traverse(p, r, dt);
+      if (!r.manualHang && !(r.placed && r.seatOnly) && r.t >= p.perchSeconds) release(p, true);
     }
   }
   // The first four drawings gather weight on the floor. Launch only once
@@ -485,6 +539,8 @@ const SurfaceMotion = (() => {
     dropTarget,
     seatHeight,
     target,
+    hang,
+    steer,
     begin,
     refresh,
     release,

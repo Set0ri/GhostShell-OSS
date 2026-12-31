@@ -14,7 +14,7 @@ function preset(catalog = read(snapshot)) {
   const archives = [];
   for (const spec of roster.firstRelease) {
     const slug = spec.assetDir || spec.id.replace(/_shimeji$/, '');
-    if (localOnly.has(slug)) continue;
+    if (spec.localOnly || localOnly.has(slug)) continue;
     if (spec.profile === 'classic' && !spec.modular) {
       if (!catalog.included.some(row => row.slug === slug)) throw Error('Missing classic ' + slug);
       builtins.push(slug);

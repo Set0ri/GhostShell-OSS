@@ -1,0 +1,53 @@
+/* Independent scale preserves the sprite strip transform and the card's parallax. */
+#stageSingleView .stage-middle-row, .dex-zoom .dex-detail-face, .dex-zoom .pack-stage {
+  touch-action: pan-x pan-y;
+}
+#stageMascot .stage-actor {
+  transform-origin: 50% 100%;
+  scale: var(--character-zoom, 1);
+}
+#stageMascot .stage-interact {
+  top: auto;
+  height: max(100%, calc(var(--sprite-size) * var(--sprite-scale) * var(--character-zoom, 1)));
+}
+.dex-zoom .dex-card-sprite-box {
+  transform-origin: 50% 92%;
+  scale: var(--character-zoom, 1);
+}
+#stageSingleView:has(.is-deployed-departed) .character-zoom { display: none; }
+:is(.dex-pack-detail,#dexDetails) .pack-card-controls > .character-zoom {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 39px;
+  height: 39px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #101623b3;
+  box-shadow: inset 0 0 0 1px #fff2;
+  backdrop-filter: blur(16px);
+  color: #fffd;
+  cursor: pointer;
+}
+/* Keep the face tabs stationary while the back is showing. */
+.pack-card-controls > .character-zoom[hidden] { visibility: hidden; }
+:is(.dex-pack-detail,#dexDetails) .pack-card-controls > .character-zoom:is(:hover,:focus-visible,.is-zoomed) {
+  background: #303745d9;
+  color: white;
+}
+#stageSingleView .character-zoom.is-zoomed { background: var(--bg-pill-hover); color: var(--stage-accent); }
+.character-zoom .zoom-plus { transform-origin: 10.4px 10.4px; }
+.character-zoom.is-zoomed .zoom-plus { transform: rotate(90deg); }
+@media (pointer: coarse) {
+  :is(.dex-pack-detail,#dexDetails) .pack-card-controls > .character-zoom { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage-middle-row:not(.zoom-tracking) .stage-actor,
+  .dex-zoom:not(.zoom-tracking) .dex-card-sprite-box {
+    transition: scale .26s cubic-bezier(.22,.78,.19,1);
+  }
+  .character-zoom svg, .character-zoom .zoom-plus { transition: transform .2s ease; }
+  .character-zoom:hover svg { transform: scale(1.1) rotate(-7deg); }
+  .character-zoom:active svg { transform: scale(.92); }
+}

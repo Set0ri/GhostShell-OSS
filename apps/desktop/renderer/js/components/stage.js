@@ -901,9 +901,13 @@ class StageComponent {
         button.onclick = () => {
           menu.hidePopover();
           if (!active) {
-            if (age) StageForms.packForm(item, age);
-            this.app.selectShell(item.id);
-            if (age) this.app.wardrobe?.updateGrid?.();
+            if (item.id === shell.id && age && item.capabilities?.motion?.transformations) {
+              this._chooseAction({ form: age });
+            } else {
+              if (age) StageForms.packForm(item, age);
+              this.app.selectShell(item.id);
+              if (age) this.app.wardrobe?.updateGrid?.();
+            }
           }
           trigger.focus({ preventScroll: true });
         };
@@ -1113,6 +1117,7 @@ class StageComponent {
   }
 
   _syncIdentity(shell, card) {
+    this.characterZoom?.select(shell.id);
     if (typeof document === 'undefined') return;
     const shellChanged = this._shownShellId !== shell.id;
     if (shellChanged || this._isSoloPedestalDeparted(shell)) this._stopGreeting?.();
@@ -1162,6 +1167,7 @@ class StageComponent {
 
     this._stopGreeting?.();
     this.islands?.destroy();
+    this.characterZoom?.destroy();
     this._actionPicker?.close();
     this.container.innerHTML = `
       <div class="stage-single-view ${isSwarm ? 'hidden' : ''}" id="stageSingleView">
@@ -1238,7 +1244,7 @@ class StageComponent {
           <div class="stage-mascot-center ${lightingEnabled ? '' : 'lighting-disabled'}${departed ? ' is-deployed-departed' : ''}${this.activeCasingId && this.activeCasingId !== 'adaptive' ? ` casing-${this.activeCasingId}` : ''}" id="stageMascot"${this.activeCasingId ? ` data-casing="${this.activeCasingId}"` : ''}>
             <div class="ground-shadow"></div>
             <div class="pedestal-disc"></div>
-            <button type="button" class="stage-interact" aria-haspopup="dialog" aria-label="View shell card" title="View shell card"></button>
+            <button type="button" class="stage-interact" aria-haspopup="dialog" aria-label="View shell card"></button>
             <div class="stage-actor">
               <img class="mascot-avatar-img${stripCls}" id="stageMascotImg" src="${avatarSrc}" data-fallback-src="${safeFallbackSrc}" alt="${curShell.name}" aria-hidden="${departed ? 'true' : 'false'}" />
             </div>
@@ -1257,6 +1263,7 @@ class StageComponent {
     `;
 
     if (typeof StageIslands !== 'undefined') this.islands = StageIslands.mount(this.container);
+    if (typeof CharacterZoom !== 'undefined') this.characterZoom = CharacterZoom.mount(this.container, true);
     this._syncIdentity(curShell, cardInfo);
     this._bindEvents();
     const mascotImg = (typeof document !== 'undefined') ? document.getElementById('stageMascotImg') : null;

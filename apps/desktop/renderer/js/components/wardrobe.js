@@ -151,6 +151,10 @@ function drawCollectionStyle({ shell, form }, canvas) {
 
 function selectCollectionOutfit(app, { shell, form }) {
   if (!form || WardrobeDataModule.packForm(shell) === form) return false;
+  if (shell.capabilities?.motion?.transformations && app?.currentShellId === shell.id && app.stage?._chooseAction) {
+    app.stage._chooseAction({ form });
+    return true;
+  }
   WardrobeDataModule.packForm(shell, form);
   if (app?.currentShellId === shell.id) {
     app.stage?.update();
@@ -667,8 +671,8 @@ class WardrobeComponent {
             class="hud-pill-button build-studio-open-pill"
             id="btnOpenBuildStudio"
             type="button"
-            title="Design & Animate Your Own Custom Shell"
-            aria-label="Open Custom Shell Build Studio"
+            title="Build a shell in Atelier"
+            aria-label="Build shell in Atelier"
           >
             <svg class="hud-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="sparkles">
               <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>
@@ -767,13 +771,7 @@ class WardrobeComponent {
     if (btnBuildStudio) {
       btnBuildStudio.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (this.app && this.app.buildStudio && typeof this.app.buildStudio.show === 'function') {
-          this.app.buildStudio.show();
-        } else if (this.app && this.app.buildStudio && typeof this.app.buildStudio.open === 'function') {
-          this.app.buildStudio.open();
-        } else if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('ghostshell:open-build-studio'));
-        }
+        this.app?.switchTab?.('tab-studio');
       });
     }
 

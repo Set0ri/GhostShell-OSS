@@ -510,7 +510,8 @@ img.is-performing { visibility: hidden; }
 
 #stageMascot .ground-shadow { bottom: -5px; width: 75%; scale: .5; }
 #stageMascot .pedestal-disc { bottom: -4px; scale: .5; }
-#stageMascot[data-casing="adaptive"] .pedestal-disc { display: none; }
+/* The island supplies the ground. Keep the soft shadow without the woven disc. */
+#stageMascot:is([data-casing="adaptive"], [data-casing="alcove"]) .pedestal-disc { display: none; }
 #stageMascot .stage-interact {
   position: absolute;
   inset: 0;

@@ -1,0 +1,157 @@
+[
+  {
+    "slug": "hinata_24fps",
+    "id": "hinata_24fps_shimeji",
+    "name": "Hinata Hyuga",
+    "shortName": "Hinata",
+    "archetype": "CALM",
+    "category": "Adventures",
+    "palette": {
+      "bg": "#E4DCF4",
+      "accent": "#AC90CA",
+      "text": "#382450"
+    },
+    "specialActionName": "Gentle Fist",
+    "quote": "",
+    "bio": "A quiet shinobi in lavender. Watch the gold tassel follow each change of stance.",
+    "fps": 24,
+    "downloadUrl": "",
+    "localOnly": true,
+    "author": "Set0ri & GhostShell Contributors · Codex",
+    "license": "Custom / Local BYO",
+    "date": "2026-12-27",
+    "actionCount": 114,
+    "frameCount": 1174,
+    "generation": {
+      "generated_by": "OpenAI Codex",
+      "image_tool": "OpenAI ImageGen",
+      "animation_pipeline": "ShellLoom HD · adult_stage · 24 fps"
+    },
+    "starter": true,
+    "studioStarter": {
+      "scope": "full",
+      "profile": "adult_stage_hd",
+      "manifestSha256": "3b28ea95f9cff394b1fda5b78aed9a3bab729db42c3adaecf330fe4769f223d2"
+    },
+    "status": "Playback pending",
+    "tags": [
+      "Studio",
+      "24 fps",
+      "HD"
+    ],
+    "previewActions": [
+      "idle",
+      "walk",
+      "run",
+      "wave",
+      "wink"
+    ]
+  },
+  {
+    "slug": "goku",
+    "id": "goku_shimeji",
+    "name": "Goku",
+    "shortName": "Goku",
+    "archetype": "HYPERACTIVE",
+    "category": "Adventures",
+    "palette": {
+      "bg": "#FCE0BC",
+      "accent": "#FF9452",
+      "text": "#312955"
+    },
+    "specialActionName": "Spirit Bomb",
+    "quote": "",
+    "bio": "A Saiyan who trains between tasks, with 36 transformations, Kamehameha and Spirit Bomb.",
+    "fps": 24,
+    "downloadUrl": "",
+    "localOnly": true,
+    "author": "Set0ri & GhostShell Contributors · Codex",
+    "license": "Custom / Local BYO",
+    "date": "2026-12-28",
+    "actionCount": 115,
+    "frameCount": 13632,
+    "generation": {
+      "generated_by": "OpenAI Codex",
+      "image_tool": "OpenAI ImageGen",
+      "animation_pipeline": "ShellLoom HD · 1440 masters · 512 WebP and 256 GIF",
+      "profile": "male"
+    },
+    "starter": true,
+    "studioStarter": {
+      "scope": "full",
+      "profile": "male_hd",
+      "manifestSha256": "5a8d1995020bfda95b406bdc6ab49562c05711b829025ca705bbf4bef6e3e01e"
+    },
+    "status": "Approved",
+    "tags": [
+      "Studio",
+      "Saiyan",
+      "SSJ4",
+      "Transformations",
+      "HD"
+    ],
+    "previewActions": [
+      "idle",
+      "theme_transform",
+      "theme_move",
+      "spirit_bomb",
+      "theme_ultimate",
+      "theme_attack"
+    ],
+    "clipFiles": 259,
+    "formCount": 36
+  },
+  {
+    "slug": "ino_yamanaka",
+    "id": "ino_yamanaka_shimeji",
+    "name": "Ino Yamanaka",
+    "shortName": "Ino",
+    "archetype": "CONFIDENT",
+    "category": "Adventures",
+    "palette": {
+      "bg": "#F8D7E6",
+      "accent": "#D98FB4",
+      "text": "#572441"
+    },
+    "specialActionName": "Iris",
+    "quote": "",
+    "bio": "A flower-shop shinobi with a front-facing ledge seat, a swinging ponytail and an iris in hand.",
+    "fps": 24,
+    "downloadUrl": "",
+    "localOnly": true,
+    "author": "Set0ri & GhostShell Contributors · Codex",
+    "license": "Custom / Local BYO",
+    "date": "2026-12-28",
+    "actionCount": 114,
+    "frameCount": 4392,
+    "generation": {
+      "generated_by": "OpenAI Codex",
+      "image_tool": "OpenAI ImageGen",
+      "animation_pipeline": "ShellLoom HD · 1440 masters · 512 WebP and 256 GIF",
+      "profile": "adult_stage"
+    },
+    "starter": true,
+    "studioStarter": {
+      "scope": "full",
+      "profile": "adult_stage_hd",
+      "manifestSha256": "938db027421acf1526f1dd0a7ed64de6880ecb5568a4446ac0d3aa2f962bc4f9"
+    },
+    "status": "Approved",
+    "tags": [
+      "Studio",
+      "Shinobi",
+      "Flowers",
+      "HD"
+    ],
+    "previewActions": [
+      "idle",
+      "ledge_dangle",
+      "ledge_sit",
+      "theme_habit",
+      "theme_move",
+      "wave"
+    ],
+    "clipFiles": 114,
+    "formCount": 0
+  }
+]

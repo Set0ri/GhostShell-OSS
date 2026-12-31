@@ -948,6 +948,10 @@ class ShimejiPhysicsEngine {
 
   stopSurfaceVisit() { Travel.release(this, true); }
 
+  hangFromEdge() { return Travel.hang(this); }
+
+  moveAlongEdge(direction) { return Travel.steer(this, direction); }
+
   visitWindow(preferClimb = true, seatOnly = false) {
     let choices = Travel.choices(this);
     if (seatOnly || (this.wardrobe && choices.some(c => !c.goal.hang))) {
@@ -1329,6 +1333,7 @@ class ShimejiPhysicsEngine {
     this.customActionHoldRemainingMs = 0;
     const next = this.wardrobe?.finish(this.currentActionName);
     if (next) return this.triggerAction(next.action, next.options);
+    if (this.currentActionAutonomous && this.continuePerformance?.()) return;
     this.actionQueue = [];
     this.currentActionDef = null;
     this.currentPoseFrame = null;
@@ -2657,6 +2662,14 @@ class ShimejiPhysicsEngine {
   }
 
   triggerAction(action, options = {}) {
+    // Existing directional controls should follow a held window instead
+    // of dropping the route and teleporting to the monitor ceiling.
+    if (this.surfaceRoute?.goal.hang) {
+      if (action === 'ceiling_crawl_left' || action === 'ledge_left') return this.moveAlongEdge(-1);
+      if (action === 'ceiling_crawl_right' || action === 'ledge_right') return this.moveAlongEdge(1);
+      if (action === 'hang_ceiling' || action === 'ledge_hold') return this.moveAlongEdge(0);
+      if (action === 'ceiling_drop' || action === 'drop_from_ceiling') return this.stopSurfaceVisit();
+    }
     if (this.airRide) {
       if (options?.autonomous || this._choosingBehavior) return false;
       this.cancelRide();
@@ -2713,6 +2726,12 @@ class ShimejiPhysicsEngine {
     if (typeof action === 'string' && MotionLibrary?.record(this.shell)) {
       const preview = action.startsWith('clip_');
       const requested = (preview ? action.slice(5) : action).toLowerCase();
+      // An explicit pack clip wins over another drawing with the same
+      // semantic role. A form may only have artwork for that exact key.
+      if (clips && this.shell.capabilities.motion && Object.hasOwn(clips, requested) &&
+          (preview || (this.shell.capabilities.motion?.transformations && requested.startsWith('theme_')))) {
+        return this._playPackPose(requested, clips[requested], options);
+      }
       const key = requested.startsWith('theme_')
         ? MotionLibrary.keys(this.shell).find(k => MotionLibrary.role(k) === requested)
         : requested;

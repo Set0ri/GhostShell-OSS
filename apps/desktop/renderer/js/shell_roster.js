@@ -163,6 +163,19 @@ const ShellRoster = (() => {
   function releaseMember(shell) {
     const entry = byId.get(shell?.id);
     if (!entry) {
+      // Local Studio previews explicitly list their playable subset. A full
+      // edition still has to supply every action in its named HD profile.
+      const studio = shell?.capabilities?.studioStarter;
+      if (studio && shell.packSource === 'installed') {
+        const { clips, motion } = shell.capabilities;
+        const expected = profiles[studio.profile];
+        if (!Array.isArray(expected)) return false;
+        const keys = studio.scope === 'full' ? expected : studio.actions;
+        return (studio.scope === 'full' || studio.scope === 'preview') &&
+          Array.isArray(keys) && keys.includes('idle') && new Set(keys).size === keys.length &&
+          keys.every(key => expected.includes(key) && clips?.[key] === key + '.gif' &&
+            motion?.alternates?.[key + '.gif'] === key + '.webp');
+      }
       const profile = shell?.capabilities?.atelierStarter;
       if (shell?.packSource !== 'installed' || !['general','male','adult_stage'].includes(profile)) return false;
       const {clips, motion} = shell.capabilities;
@@ -184,6 +197,10 @@ const ShellRoster = (() => {
       // The pack reader only exposes timed WebPs present on disk. A fallback or
       // an alias cannot stand in for a missing drawing in either Toon form.
       const motion = shell.capabilities.motion;
+      if (entry.transformations && (motion?.transformations?.length !== entry.transformations ||
+          motion.transformations.some(t => !t.cue))) return false;
+      if (entry.id === 'goku_shimeji' && (clips.spirit_bomb !== 'spirit_bomb.gif' ||
+          motion?.alternates?.['spirit_bomb.gif'] !== 'spirit_bomb.webp')) return false;
       const form = motion?.forms?.[entry.requiredForm];
       return entry.actions.every(action => {
         const gif = action + '.gif';

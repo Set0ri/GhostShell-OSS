@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readPackMotion } = require('../pack_clips');
 const data = require('../renderer/js/data');
+const library = require('../renderer/js/shell_library');
 const { StageComponent } = require('../renderer/js/components/stage');
 const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu');
 
@@ -126,4 +127,132 @@ test('missing clips, invalid labels and undeclared variants stay out of the pick
   assert.equal(read({ ...clips, theme_attack: clips.idle }).transformations, undefined);
   delete spec.transformations;
   assert.equal(read().forms, undefined);
+});
+
+test('the seated ninja uses the front by default, retaining side and hanging actions', () => {
+  const seat = { idle: 'idle.gif', ledge_dangle: 'front.gif', ledge_sit: 'side.gif', ceiling: 'hang.gif' };
+  const shell = { id: 'ino_yamanaka_shimeji', capabilities: { clips: seat } };
+  assert.equal(library.edgeSeatKey(shell), 'ledge_dangle');
+  assert.equal(data.resolvePackClip(shell, 'ledge_dangle', {}), 'front.gif');
+  assert.equal(data.resolvePackClip(shell, 'ledge_sit'), 'side.gif');
+  assert.match(data.packActionLabel('ledge_sit', shell), /side/i);
+  assert.equal(data.resolvePackClip(shell, 'ledge_dangle', { surfaceRoute: { goal: { hang: true } } }), 'hang.gif');
+  assert.equal(library.edgeSeatKey({ ...shell, id: 'unrelated' }), 'ledge_sit');
+  delete seat.ledge_dangle;
+  assert.equal(library.edgeSeatKey(shell), 'ledge_sit');
+});
+
+const { Director, repertoire } = require('../renderer/js/physics/physical_behavior');
+const { ShimejiPhysicsEngine } = require('../renderer/js/physics/shimeji_engine');
+const policy = require('../../../shared/behavior/policy.json');
+const { session } = require('../agent.cjs');
+
+function player(t) {
+  const { spec, read } = fixture(t);
+  spec.transformations = names.map((v,i)=>({...v, cue:['challenge','focus','celebrate','explore'][i%4]}));
+  const shell = { id:'fighter',assetDir:'fighter',capabilities:{clips,motion:read()} };
+  data.packForm(shell,'adolescent');
+  const p = new ShimejiPhysicsEngine({shell,windowWidth:1700,windowHeight:950,x:410,paceFactor:1});
+  const c = { id:1, physics:p, shell };
+  const app = { companionManager:{companions:new Map([[1,c]])} };
+  const director = new Director(app,policy,()=>0,async()=>null);
+  director.configure({physical_behavior:'balanced'});
+  const actor = director.actors.get(c);
+  const advance = n=>{
+    for(let i=0;i<n*24;i++) {director.tick(1/24);p.tick(1/24);}
+  };
+  return {director,actor,p,c,shell,advance};
+}
+
+test('a challenge plays the form, idle, move, attack and recovery on the real physics clock', t=>{
+  const {director,p,c,shell,advance}=player(t);
+  director.hint(c,{activity_class:'gaming',companion_action:'cheer',confidence:.94});
+  director.decide(c);
+  const clip=()=>data.resolvePackClip(shell,p.state,p);
+  assert.equal(clip(),'form-edition-0--theme_transform.webp');
+  assert.equal(p.customActionHoldRemainingMs,6000);
+  assert.equal(data.resolvePackClip(shell,'idle',{}),'idle.gif');
+  advance(6.4);
+  assert.equal(clip(),'form-edition-0--idle.webp');
+  advance(4);
+  assert.equal(clip(),'form-edition-0--theme_move.webp');
+  for (let frame=0;frame<26;frame++) {
+    advance(1/24);
+    assert.notEqual(clip(),'form-edition-0--idle.webp');
+  }
+  assert.equal(clip(),'form-edition-0--theme_attack.webp');
+  advance(1.2);
+  assert.equal(clip(),'form-edition-0--idle.webp');
+  advance(4.3);
+  assert.equal(clip(),'idle.gif');
+  assert.equal(data.packForm(shell),'adolescent');
+});
+
+test('AI respects quiet, stale observations, user control, input, cooldown and non-repeat', t=>{
+  const {director,actor,p,c,shell}=player(t);
+  const hint=()=>director.hint(c,{intent:'explore',confidence:.9});
+  const attempt=()=>director.tryTransformation(c,actor,repertoire(shell));
+  director.hint(c,{intent:'explore',confidence:.69});
+  assert(!attempt());
+  hint(); director.tick(21);assert(!attempt());
+  p.isDragging=true;hint();p.isDragging=false;assert(!attempt());
+  p.customActionHoldRemainingMs=100;hint();p.customActionHoldRemainingMs=0;assert(!attempt());
+  data.packForm(shell,'edition-2');hint();assert(!attempt());
+  data.packForm(shell,'adolescent');
+  hint();assert(attempt());assert.equal(p.performingForm,'edition-3');
+  director.keyActive=true;director.tick(.1);assert(!p.performingForm);
+  assert.equal(p.state,'idle');
+  assert.equal(p.customActionHoldRemainingMs,0);
+  director.keyActive=false;
+  hint();assert(!attempt());
+  director.tick(151);hint();assert(attempt());assert.equal(p.performingForm,'edition-7');
+  p.triggerAction('clip_theme_move');
+  assert(!p.performingForm);
+  assert.equal(data.resolvePackClip(shell,p.state,p),'theme_move.gif');
+});
+
+test('local training needs playful energy and is disabled in quiet mode', t=>{
+  const {director,actor,p,c,shell}=player(t);
+  const attempt=()=>director.tryTransformation(c,actor,repertoire(shell));
+  c.consciousness={drives:{energy:.9,playfulness:.9}};
+  assert(!attempt());
+  director.now=95;
+  p.isZenMode=true; assert(!attempt());
+  p.isZenMode=false; assert(attempt());
+  assert.equal(p.performingForm,'edition-0');
+  director.configure({physical_behavior:'still'});
+  assert(!p.performingForm);
+});
+
+test('agent discovers complete forms, keeps a session selection and can return to base', async t=>{
+  const {files,spec,checksums}=fixture(t);
+  const base=path.join(__dirname,'virtual'), root=path.join(base,'packs/installed'), pack=path.join(root,'fighter');
+  const file=name=>({name,isFile:()=>true});
+  const readdir=fs.readdirSync,read=fs.readFileSync,lstat=fs.lstatSync;
+  t.mock.method(fs,'existsSync',d=>d===root);
+  t.mock.method(fs,'lstatSync',(f,...args)=>f===root?{isSymbolicLink:()=>false}:f===path.join(pack,'manifest.json')?file('manifest.json'):lstat(f,...args));
+  t.mock.method(fs,'readdirSync',(d,...args)=>d===root?[{name:'fighter',isDirectory:()=>true}]:
+    d===pack?[...files,...Object.values(clips)].map(file):readdir(d,...args));
+  t.mock.method(fs,'readFileSync',(f,...args)=>f===path.join(pack,'manifest.json')?
+    JSON.stringify({sprites:clips,motion:spec,checksums}):read(f,...args));
+  const agent=session(()=>({send:async m=>m,close(){}}),base);
+  const {forms}=await agent.call('shell_list',{id:'fighter'});
+  assert.equal(forms.length,36);
+  await agent.call('shell_deploy',{id:'fighter'});
+  const act=(action,form)=>agent.call('shell_act',{action,...(form?{form}:{})});
+  await assert.rejects(act('theme_transform','../outside'));
+  await assert.rejects(act('theme_transform','missing'));
+  await assert.rejects(act('theme_move','edition-4'));
+  for (const {id} of forms) {
+    const play=await act('theme_transform',id);
+    assert(play.url.endsWith('form-'+id+'--theme_transform.webp'));
+    assert(play.idleURL.endsWith('form-'+id+'--idle.webp'));
+    assert.equal(play.durationMs,6000);
+    assert((await act('theme_attack')).url.endsWith('form-'+id+'--theme_attack.webp'));
+  }
+  assert((await act('idle','base')).url.endsWith('/idle.gif'));
+  assert((await act('theme_attack')).url.endsWith('/theme_attack.gif'));
+  await act('theme_transform','edition-3');
+  await agent.call('shell_deploy',{id:'fighter'});
+  assert((await act('idle')).url.endsWith('/idle.gif'));
 });

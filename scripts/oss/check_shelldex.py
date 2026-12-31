@@ -19,8 +19,13 @@ def check_archives(catalog):
     for row in catalog["shells"]:
         slug = row["slug"]
         check(re.fullmatch(r"[a-z0-9_]+", slug) and row["zipFile"] == "zips/" + slug + ".zip", slug)
-        check(re.fullmatch(r"https://(?:raw\.githubusercontent\.com/Set0ri/(?:Shelldex|GhostShell-shell-packs)/[0-9a-f]{40}/zips/|github\.com/Set0ri/(?:Shelldex|GhostShell-shell-packs)/releases/download/shells-[0-9.]+/)" +
-                           re.escape(slug + ".zip"), row["downloadUrl"]), slug)
+        # A dated release may be dedicated to one edition, such as Apricot Bloom.
+        # Only accept a suffix matching the archive's own slug.
+        repository = r"Set0ri/(?:Shelldex|GhostShell-shell-packs)"
+        tag = r"shells-[0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:-" + re.escape(slug.replace("_", "-")) + r")?"
+        source = (rf"https://(?:raw\.githubusercontent\.com/{repository}/[0-9a-f]{{40}}/zips/|"
+                  rf"github\.com/{repository}/releases/download/{tag}/)")
+        check(re.fullmatch(source + re.escape(slug + ".zip"), row["downloadUrl"]), slug)
 
 
 def release(dex=None, downloads=None):

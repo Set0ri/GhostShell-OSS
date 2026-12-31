@@ -23,6 +23,7 @@ struct PrintPortrait: View {
 }
 
 struct Panorama: View {
+    @Environment(\.characterZoom) private var zoom
     let shell: Shell
     let turn: () -> Void
     @State private var tab = 0
@@ -54,7 +55,8 @@ struct Panorama: View {
     private func scene(_ u: CGFloat) -> some View {
         let floor = CGFloat(shell.printInfo.floor ?? 54) * 1.5
         let feet = min(expanded ? 60 : (evolving ? 68 : 77), floor)
-        let actor = u * (expanded ? 37 : (evolving ? 50 : 43))
+        let base: CGFloat = expanded ? 37 : (evolving ? 50 : 43)
+        let actor = u * (base + max(0, (feet - 15) / 0.92 - base) * zoom)
         let height = u * (expanded ? 94 : (evolving ? 89 : 110))
         let action = actions.indices.contains(index) ? actions[index] : "idle"
         return ZStack(alignment: .top) {

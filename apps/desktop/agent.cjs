@@ -10,6 +10,7 @@ const {createInterface} = require('node:readline');
 const {pathToFileURL} = require('node:url');
 const root = path.resolve(__dirname, '..', '..');
 const {safe, validate, rpc} = require('../../integrations/mcp/protocol.cjs');
+const {readPackManifest,readPackClips,readPackMotion} = require('./pack_clips');
 const folders = ['assets/characters', 'packs/installed', 'packs/local_imported'];
 
 function library(base = root) {
@@ -65,11 +66,26 @@ function windowChannel(onClosed) {
   };
 }
 
+// Read only the installed pack's declared, complete transformations. The
+// caller can request a public ID but never supply a file or an idle URL.
+function variants(pack) {
+  if (!fs.lstatSync(path.join(pack.home,'manifest.json'),{throwIfNoEntry:false})?.isFile()) return [];
+  const manifest=readPackManifest(pack.home);
+  if (!Array.isArray(manifest.motion?.transformations)) return [];
+  const clips=readPackClips(pack.home,manifest);
+  const motion=readPackMotion(pack.home,manifest,clips);
+  return (motion?.transformations || []).map(entry=>{
+    const artwork=motion.forms[entry.id];
+    const actions=Object.keys(clips).filter(key=>artwork[clips[key]] && safe.test(key));
+    return {info:{...entry,actions},artwork,clips,durations:motion.durations};
+  });
+}
+
 function session(open = windowChannel, base = root) {
-  let channel, active;
+  let channel, active, activeForm;
   function close() {
     channel?.close();
-    channel = active = null;
+    channel = active = activeForm = null;
     return {deployed:false};
   }
   async function call(name, args={}) {
@@ -79,7 +95,9 @@ function session(open = windowChannel, base = root) {
       const all=library(base);
       if (!args.id) return {installed:[...all.keys()]};
       if (!all.has(args.id)) throw Error('Unknown shell. Use shell_list.');
-      return {id:args.id, actions:all.get(args.id).clips};
+      const pack=all.get(args.id);
+      const forms=variants(pack).map(v=>v.info);
+      return {id:args.id, actions:pack.clips, ...(forms.length ? {forms} : {})};
     }
     if (name==='shell_status' && !channel) return {deployed:false};
     const command = {name,...args};
@@ -88,18 +106,33 @@ function session(open = windowChannel, base = root) {
       if (!id) throw Error('Use shell_deploy first.');
       const pack=library(base).get(id);
       const action = args.action || 'idle';
-      if (!pack?.clips.includes(action)) throw Error('Unavailable shell or action. Check shell_list.');
+      if (!pack) throw Error('Unavailable shell. Check shell_list.');
       command.id=id;
       command.action=action;
-      command.url=pathToFileURL(path.join(pack.home,action+'.gif')).href;
+      const url=file=>pathToFileURL(path.join(pack.home,file)).href;
+      const form=name==='shell_act' && (args.form || activeForm);
+      if (form && form!=='base') {
+        const v=variants(pack).find(v=>v.info.id===form);
+        if (!v || !v.info.actions.includes(action)) throw Error('Unavailable form or action. Check shell_list or return to base.');
+        if (form!==activeForm && action!=='theme_transform') throw Error('Change form with theme_transform first.');
+        command.form=form;
+        command.url=url(v.artwork[v.clips[action]]);
+        command.idleURL=url(v.artwork[v.clips.idle]);
+        command.durationMs=v.durations[v.clips[action]];
+      } else {
+        if (!pack.clips.includes(action)) throw Error('Unavailable action. Check shell_list.');
+        command.url=url(action+'.gif');
+        command.idleURL=url('idle.gif');
+      }
       if (!channel) {
-        const next=open(()=>{if (channel===next) channel=active=null;});
+        const next=open(()=>{if (channel===next) channel=active=activeForm=null;});
         channel=next;
       }
     }
     if (!channel) throw Error('Use shell_deploy first.');
     const result=await channel.send(command);
     if (name==='shell_deploy') active=command.id;
+    if (command.url) activeForm=command.form==='base' ? null : command.form;
     return result;
   }
   return {call,close};

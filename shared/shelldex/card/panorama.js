@@ -47,6 +47,17 @@ const ShellPanorama = (() => {
   const packPerformances = new Map([
     ['boa_hancock_ink_pond', boaPerformance('Ink Pond')],
     ['boa_hancock_amber_dream', boaPerformance('Amber Dream')],
+    ['goku', {
+      signature: 'spirit_bomb',
+      featured: ['theme_transform', 'spirit_bomb', 'theme_ultimate', 'theme_move', 'theme_attack', 'theme_combo'],
+      labels: { theme_transform: 'Transform', theme_move: 'Flight', theme_attack: 'Attack',
+        theme_ultimate: 'Kamehameha', spirit_bomb: 'Spirit Bomb' }
+    }],
+    ['ino_yamanaka', {
+      signature: 'theme_habit',
+      featured: ['ledge_dangle', 'ledge_sit', 'theme_habit', 'theme_move', 'theme_attack'],
+      labels: { theme_habit: 'Iris', ledge_dangle: 'Sit on an edge', ledge_sit: 'Sit on an edge · side' }
+    }],
     ['kaajal', {
       signature: 'theme_transform',
       opening: { key: 'avatar_opening', title: 'Avatar Opening', file: 'kaajal.mp4' },

@@ -169,6 +169,13 @@ async function checkHub({ check, byId, settle, checkStage }) {
   document.querySelector('.dex-local-card').close();
   await settle(() => !document.querySelector('.dex-local-card'));
   check(byId('stageMascot').dataset.casing === 'adaptive', 'initial casing');
+  for (const casing of ['alcove', 'adaptive']) {
+    hub.stage.setCasing(casing);
+    const mascot = byId('stageMascot');
+    check(mascot.dataset.casing === casing && !mascot.querySelector('.pedestal-disc')?.getClientRects().length,
+      casing + ' hero leaves the island surface clear');
+    check(mascot.querySelector('.ground-shadow')?.offsetWidth > 0, casing + ' hero retains its contact shadow');
+  }
   check(document.querySelectorAll('.nav-pill-btn[aria-current=page]').length === 1, 'current page');
   for (const id of ['settingsContainer', 'labsContainer', 'shelldexContainer']) {
     check(!byId(id).firstElementChild, id + ' waits for first use');

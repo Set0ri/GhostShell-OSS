@@ -67,9 +67,10 @@ const portableDesktop = app?.isPackaged && (!app.getAppPath ||
 const installedRoot = portableDesktop ? path.join(app.getPath('userData'), 'packs')
   : path.join(desktopDir, '..', '..', 'packs', 'installed');
 
-// The signed Mac launchers both load a checkout. Keep the development
-// library independent from the curated inventory used by the Prod launcher.
-const productionLibrary = portableDesktop || (app?.isPackaged && path.basename(process.execPath) === 'GhostShell');
+// Both packaged launchers show the same catalog. Their pack directories
+// and settings remain independent. Source tools can still inspect all art.
+const productionLibrary = portableDesktop || (app?.isPackaged &&
+  ['GhostShell', 'GhostShell-Dev'].includes(path.basename(process.execPath)));
 const starterAssets = new Set(roster.firstRelease
   .filter(row => row.bundled || (row.profile === 'classic' && !row.modular))
   .map(row => row.assetDir || row.id.replace(/_shimeji$/, '')));
@@ -1934,7 +1935,7 @@ function readPngDimensions(filePath) {
   }
 }
 
-function inspectPackCapabilities(packDir) {
+function inspectPackCapabilities(packDir, studioStarter) {
   if (!packDir || !fs.existsSync(packDir)) return null;
   const idleStripPath = path.join(packDir, 'sheets', 'idle_strip.png');
   const walkStripPath = path.join(packDir, 'sheets', 'walk_strip.png');
@@ -1957,6 +1958,11 @@ function inspectPackCapabilities(packDir) {
   return {
     clips,
     hasOpening: Boolean(film?.isFile() && film.size > 0),
+    // Only a locally registered edition with the pinned manifest can join Starters.
+    studioStarter: studioStarter && manifest.pack === 'local_studio' &&
+      manifest.slug === path.basename(packDir) && require('node:crypto').createHash('sha256')
+        .update(JSON.stringify(manifest, null, 2) + '\n').digest('hex') === studioStarter.manifestSha256
+      ? studioStarter : undefined,
     atelierStarter: manifest.pack === 'local_atelier' && fs.existsSync(path.join(packDir, '.atelier-starter.json'))
       ? manifest.generation?.profile : undefined,
     motion: readPackMotion(packDir, manifest, clips),
@@ -2005,6 +2011,14 @@ function readModularStoreRegistry() {
   // offline, even when a cached feed predates the shipped starter.
   for (const [slug, row] of bundledEditions) {
     if (!reg.shells.some(item => item?.slug === slug)) reg.shells.push({ ...row });
+  }
+  // Studio-only starters are discovered on disk. Never advertise them as
+  // downloads or replace a user's existing registration for the same slug.
+  const installed = new Set(listStrictlyInstalledPackDirs());
+  for (const row of require('./studio_starters.json')) {
+    if (installed.has(row.slug) && !reg.shells.some(item => item?.slug === row.slug)) {
+      reg.shells.push({ ...row });
+    }
   }
   reg = mergeCatalog(shellDex.current(), reg, protectedSlugs);
   const shells = Array.isArray(reg.shells) ? reg.shells.filter(s => s && roster.resolve(s.slug) === s.slug &&
@@ -2109,7 +2123,9 @@ function shellModuleSnapshot() {
           installed: Boolean(packSource || installedSet.has(slug)),
           packSource,
           assetBasePath,
-          capabilities: physDir ? inspectPackCapabilities(physDir) : null
+          capabilities: physDir ? inspectPackCapabilities(physDir,
+            isStrict && s.localOnly === true && s.starter === true && !s.downloadUrl
+              ? s.studioStarter : undefined) : null
         };
       })
     : [];

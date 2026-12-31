@@ -236,14 +236,20 @@
   @keyframes perch-guide-in { from { scale: .45 1; opacity: 0; } }
 }
 
-@keyframes shimejiLedgeDangle {
-  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
-  50% { transform: translateY(2px) rotate(1.8deg); }
-}
-
-.shimeji-mascot-container.is-ledge-dangling {
-  transform-origin: 50% 35%;
-  animation: shimejiLedgeDangle 2.4s ease-in-out infinite;
+/* The drawings already swing. Keep the contact fixed to the window.
+   Shells without a grip animation ride in a small suspended seat. */
+.shimeji-mascot-container.has-ledge-seat::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0 12% auto;
+  box-sizing: content-box;
+  height: var(--ledge-seat-y);
+  border: 1.5px solid #d4c5ff;
+  border-top: 0;
+  border-bottom: 4px solid #aa96de;
+  border-radius: 0 0 12% 12%;
+  filter: drop-shadow(0 1px 1px #16102280);
 }
 
 @media (prefers-reduced-motion: reduce) {

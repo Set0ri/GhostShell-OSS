@@ -330,6 +330,11 @@ async function main() {
         serial.bottom < art.top + art.height * .15 && serial.right <= art.right;
     }), 'The serial sits inside the upper right corner of the artwork');
     await snap('01_shelldex_details.png');
+    const zoomLevel = () => evalJs(() =>
+      Number(document.querySelector('#dexDetails .dex-zoom').style.getPropertyValue('--character-zoom')));
+    assert.strictEqual(await zoomLevel(), 1);
+    await clickAt('#dexDetails .pack-card-controls > .character-zoom');
+    assert.ok(await zoomLevel() > 1, 'Front zooms on the first tap');
     await clickAt('#dexDetails .dex-zoom');
     await delay(600);
     assert.ok(await evalJs(() => {
@@ -337,6 +342,20 @@ async function main() {
       return dialog.dataset.side === '1' && !dialog.querySelector('.pack-meta').inert &&
         dialog.querySelector('.pack-more') && !dialog.querySelector('input[type=range],[data-preview]');
     }), 'The first turn opens Panorama');
+    assert.ok(await zoomLevel() > 1, 'Panorama keeps the zoom when turning the card');
+    await clickAt('#dexDetails .character-zoom');
+    assert.strictEqual(await zoomLevel(), 1, 'The magnifier resets to the original framing');
+    await evalJs(() => {
+      const target = document.querySelector('#dexDetails .pack-stage');
+      for (const [type, span] of [['touchstart', 100], ['touchmove', 150], ['touchend', 0]]) {
+        const touches = span ? [0, 1].map(i => new Touch({
+          identifier:i, target, clientX:100 + i * span, clientY:150
+        })) : [];
+        target.dispatchEvent(new TouchEvent(type, {bubbles:true, cancelable:true, touches}));
+      }
+    });
+    assert.ok(await zoomLevel() > 1, 'A pinch expands the preview without flipping the card');
+    await clickAt('#dexDetails .character-zoom');
     const panoramaClip = () => evalJs(async () => {
       const until = performance.now() + 2500;
       while (performance.now() < until) {
@@ -364,6 +383,8 @@ async function main() {
     await clickAt('#dexDetails button[data-side="2"]');
     await delay(500);
     await snap('01c_shelldex_back.png');
+    assert.ok(await evalJs(() => document.querySelector('#dexDetails .character-zoom').hidden),
+      'The foil has no zoom action');
     assert.ok(await evalJs(() => !document.querySelector('#dexDetails .pack-stage .dex-actor')),
       'Turning to the back releases the idle clip');
     assert.ok(await evalJs(() => {
