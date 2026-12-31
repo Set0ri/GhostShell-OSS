@@ -531,7 +531,8 @@ function createPackCard({app, dialog, shellId, action, localArt, portraitSource,
     turn(initial, false);
     const id = shellId(pack);
     const local = pack.shell || dex._getAllShells().find(shell => shell.id === id);
-    const shell = local || {id, assetDir:pack.slug, name:pack.name, shortName:pack.name.split(' · ')[0], isModularPack:true};
+    const shell = local || {id, assetDir:pack.slug, name:pack.name, shortName:pack.name.split(' · ')[0],
+      isModularPack:true, actions:pack.actions};
     // Browse shows the edition as printed, independently of personal XP or level.
     const edition = SHELLDEX_PRINTS.get(id);
     const home = dex.getHabitat(id);
@@ -686,13 +687,14 @@ function bindPackActions(root, pack, local, portrait, idleSample, shell = pack.s
   if (local) {
     base = local;
     available = pack.localActions || [];
-  } else if (pack.previewRef && pack.previewActions?.length) {
+  } else if (pack.previewRef && pack.previewActions?.length && !/\/preview\.png$/.test(portrait)) {
     base = portrait.replace(/\.png$/, '');
     available = pack.previewActions;
   } else if (pack.rangeActions?.length && window.ghostShellApi?.previewShellAction) {
     useRanges = true;
     available = pack.rangeActions;
-  } else if (!pack.previewRef && /\/preview\.png$/.test(portrait)) {
+  } else if (/\/preview\.png$/.test(portrait)) {
+    // Offline cards have a different directory structure and a smaller set of samples.
     base = portrait.replace(/\/preview\.png$/, '');
     available = pack.localActions || [];
   } else available = [];

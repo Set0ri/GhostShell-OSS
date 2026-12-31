@@ -401,6 +401,20 @@ test('seat-only routes select the matching seated artwork and respect older pack
   assert.equal(packActionLabel('ledge_dangle', indexed), 'Hang from an edge');
 });
 
+test('Apricot cards distinguish hanging from sitting before and after installation', () => {
+  const catalog = require('../../../shared/shelldex/registry.json');
+  for (const assetDir of ['ino_apricot_silk', 'ino_apricot_bloom']) {
+    const row = catalog.shells.find(entry => entry.slug === assetDir);
+    assert(row.previewActions.includes('ledge_dangle'));
+    const preview = {assetDir, actions:row.actions};
+    const installed = fixture(assetDir).shell;
+    for (const shell of [preview, installed]) {
+      assert.equal(packActionLabel('ledge_dangle', shell), 'Hang from an edge');
+      assert.equal(packActionLabel('ledge_sit', shell), 'Sit on an edge');
+    }
+  }
+});
+
 test('menu and animation picker agree without changing action IDs', () => {
   const { menu, c, shell } = fixture();
   const list = menu.getActionList(c, { includeWindowActions: true });

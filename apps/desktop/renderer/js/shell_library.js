@@ -72,9 +72,12 @@ const ShellLibrary = (() => {
   ]);
   function edgeSeatKey(shell) {
     const files = shell?.capabilities?.clips || record(shell)?.files;
-    if (frontSeats.has(id(shell)) && files?.ledge_dangle) return 'ledge_dangle';
+    // Before installation, the full catalog action list distinguishes a hang
+    // from a front-facing seat even if only one pose has a preview.
+    const has = key => files ? own(files, key) : Array.isArray(shell?.actions) && shell.actions.includes(key);
+    if (frontSeats.has(id(shell)) && has('ledge_dangle')) return 'ledge_dangle';
     return ['ledge_sit', 'sit_and_dangle_legs', 'ledge_dangle', 'sitdanglelegs', 'sitanddanglelegs',
-      'dangle_legs', 'sit', 'idle'].find(key => own(files, key));
+      'dangle_legs', 'sit', 'idle'].find(has);
   }
 
   // These original imports mix running frames into sit.gif. The full local

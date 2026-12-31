@@ -4838,7 +4838,14 @@
       "sha256": "fe86da8666fe3bcf7b3330e299b4ab573b2390d706e1090f1fb24875153f7fae",
       "family": "Ino Yamanaka",
       "variation": "Apricot Silk",
-      "previewRef": "8112a02de16c084f43fdca6479758ac38d08368e",
+      "previewRef": "1e7a0e95fb3397f82dc44d30677a18cbbecb0cc1",
+      "previewActions": [
+        "idle",
+        "walk",
+        "run",
+        "ledge_sit",
+        "ledge_dangle"
+      ],
       "actions": [
         "adjust_straps",
         "alternate_idle",
@@ -4986,13 +4993,14 @@
       "sha256": "13056b93ca6a3686c802936173d1314f6adff4e3ae1b01e93246c71c0f254700",
       "family": "Ino Yamanaka",
       "variation": "Apricot Bloom",
-      "previewRef": "dd2eb4b9ec27bff9efffabe69724ff8e8354571b",
+      "previewRef": "1e7a0e95fb3397f82dc44d30677a18cbbecb0cc1",
       "previewActions": [
         "idle",
         "walk",
         "run",
         "wave",
-        "dance"
+        "dance",
+        "ledge_dangle"
       ],
       "actions": [
         "adjust_straps",
