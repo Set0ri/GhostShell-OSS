@@ -24,6 +24,8 @@ internal val shellStyles = mapOf(
     "luffy" to ShellStyle("Luffy", "Straw Hat", "pixel", 9),
     "luffy_24fps" to ShellStyle("Luffy", "Straw Hat · 24 fps", "bolt", 10),
     "luffy_gear5_24fps" to ShellStyle("Luffy", "Gear 5", "sun", 11),
+    "brio_lantern_ink" to ShellStyle("Brio", "Lantern Ink", "pen", 0),
+    "brio_24fps" to ShellStyle("Brio", "Classic", "pixel", 1),
     "mote_24fps" to ShellStyle("Mote", "Classic", "pixel", 0),
     "mote_ginkgo" to ShellStyle("Mote", "Ginkgo", "flower", 1),
     "orbi_navy_3x" to ShellStyle("Orbi Navy", "Blue Hour", "moon", 0),

@@ -208,7 +208,6 @@ function drawStylePortrait(shell, canvas, source = stylePortraitSource(shell)) {
 // loop, including the vertical padding from object-fit: contain.
 function alignBaseIdle(canvas) {
   const stage = canvas.parentElement;
-  if (stage.querySelector('.card-landscape')) return;
   const { width, height } = canvas;
   const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
   const side = Math.max(width, height);
@@ -233,17 +232,11 @@ function collectionSizeButtons(current, id, grid) {
 }
 
 function collectionCard({id, aura, classes = '', title, badge = '', art, action, footer}) {
-  // Use the same local, edition-specific painting for Deploy and Browse.
-  const print = typeof SHELLDEX_PRINTS !== 'undefined' && SHELLDEX_PRINTS.get(id);
-  const landscape = print
-    ? `<span class="card-landscape" aria-hidden="true" style="--floor: ${print.floor}%; background-image: url('${CollectionPrint.artUrl(print.art)}')"></span>`
-    : '';
   return `
     <div class="pastel-shell-card ${classes}" data-shell-id="${id}" style="--shell-aura-color: ${aura};">
       <div class="card-top-bar card-top-badges">${title}${badge}</div>
       <div class="card-sprite-stage">
         <div class="card-avatar-circle">
-          ${landscape}
           <span class="card-stage-glow" aria-hidden="true"></span>
           <span class="card-floor-shadow" aria-hidden="true"></span>
           ${art}

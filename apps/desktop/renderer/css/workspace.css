@@ -33,9 +33,10 @@
   --corner-width: calc(50% - var(--scene-height) * .55 - var(--scene-inset));
   --scene-height: min(var(--hero-height) * .81, 39cqw);
   --scene-inset: clamp(16px, min(2.1cqw, 3vh), 30px);
-  --sprite-size: min(var(--stage-sprite-size, 110px), var(--scene-height) * .42);
-  --sprite-scale: .66;
-  --half-shell: calc(var(--sprite-size) * var(--sprite-scale) / 2);
+  --sprite-size: min(var(--stage-sprite-size, 110px), var(--scene-height) * .48);
+  --sprite-scale: 1;
+  /* Keep the painted horizon at its original offset as the preview grows. */
+  --ground-offset: calc(min(var(--stage-layout-size, 110px), var(--scene-height) * .42) * .33);
   overflow: visible;
   min-height: 0;
   padding: 0;
@@ -335,7 +336,7 @@
   left: 50%;
   /* Leave room for hanging roots and the soft shadow below a print. */
   top: var(--shell-center);
-  translate: -50% calc(var(--half-shell) - var(--habitat-floor) * 100%);
+  translate: -50% calc(var(--ground-offset) - var(--habitat-floor) * 100%);
   height: var(--scene-height);
   aspect-ratio: 16 / 9;
   max-width: 100%;
@@ -347,7 +348,7 @@
 .stage-diorama:has(.stage-scenery:not(.is-print)) {
   top: 49%;
   height: min(var(--hero-height) * .72, 31cqw,
-    (var(--hero-height) * .48 + var(--half-shell)) / var(--habitat-floor));
+    (var(--hero-height) * .48 + var(--ground-offset)) / var(--habitat-floor));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -380,7 +381,7 @@
 /* The island and its light canvas share a 16:9 coordinate system. Fit the
    portrait sky independently, from the hero's top inset to the same floor. */
 .stage-scenery.is-print {
-  --sky-height: min(var(--hero-height) * .43 + var(--half-shell), var(--scene-height) * .88);
+  --sky-height: min(var(--hero-height) * .43 + var(--ground-offset), var(--scene-height) * .88);
   --print-floor: calc(var(--print-ground) * 100%);
   overflow: visible;
   mask-image: none;
@@ -476,7 +477,7 @@ img.is-performing { visibility: hidden; }
   z-index: 4;
 }
 .stage-actor .shell-gift {
-  scale: .66;
+  scale: var(--sprite-scale);
   transform-origin: 50% 75%;
 }
 #stageMascot .stage-actor {
@@ -728,7 +729,7 @@ img.is-performing { visibility: hidden; }
     padding: 6px 10px;
     border-radius: 14px;
   }
-  #wardrobeSection #wardrobeGrid .card-avatar-circle { max-height: 78px; }
+  #wardrobeSection #wardrobeGrid .card-avatar-circle { max-height: 78px; --card-sprite-size: 72px; }
 }
 
 /* Keep a readable deployment target even with the rail closed or the stage scrolled away. */

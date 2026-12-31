@@ -45,6 +45,33 @@ test('the public snapshot has no private rows, executable metadata or default li
   assert.deepEqual(upgrades.map(s => s.slug).sort(), ['kaajal', 'mother']);
 });
 
+test('Brio defaults to Lantern Ink and keeps Classic available on the same card', () => {
+  const styles = require('../../../shared/shelldex/variants');
+  const prints = require('../../../shared/mobile/prints/community.json');
+  const editions = catalog.shells.filter(row => row.family === 'Brio');
+  assert.equal(editions.length, 2);
+  const ink = editions.find(row => row.slug === 'brio_lantern_ink');
+  const classic = editions.find(row => row.slug === 'brio_24fps');
+  for (const rows of [[classic, ink], [ink, classic]]) {
+    const groups = styles.group(rows, null, null, () => true);
+    assert.equal(groups.length, 1);
+    const [brio] = groups;
+    assert.equal(brio.current, ink);
+    assert.deepEqual(brio.members.map(({id, slug, variation}) => {
+      assert.equal(styles.key(id), 'Brio');
+      assert.equal(styles.lookup(id).style, variation);
+      return [id, variation, prints[slug].number];
+    }), [
+      ['brio_lantern_ink_shimeji', 'Lantern Ink', 101],
+      ['brio_24fps_shimeji', 'Classic', 85],
+    ]);
+    assert.match(styles.portraits(brio), /Brio · Lantern Ink" aria-pressed="true"/);
+  }
+  assert.equal(styles.group(editions, classic.id)[0].current, classic);
+  assert.equal(styles.group(editions, null, row => row === classic)[0].current, classic);
+  assert.equal(styles.group([classic])[0].current, classic);
+});
+
 test('Mote editions share a picker while retaining their own selection and card number', () => {
   const styles = require('../../../shared/shelldex/variants');
   const prints = require('../../../shared/mobile/prints/community.json');

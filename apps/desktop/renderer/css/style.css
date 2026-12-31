@@ -6465,8 +6465,8 @@ textarea,
 
 :is(#wardrobeGrid, #packGrid) .card-avatar-img,
 :is(#wardrobeGrid, #packGrid) .card-static-canvas {
-  width: 68px;
-  height: 68px;
+  width: var(--card-sprite-size, 84px);
+  height: var(--card-sprite-size, 84px);
   object-fit: contain;
   pointer-events: none;
   position: relative;
