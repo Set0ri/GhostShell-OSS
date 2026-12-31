@@ -713,5 +713,14 @@
     "rarity": "Epic",
     "glow": "#ffcb98",
     "story": "She ties her braid before opening the flower shop. One iris always stays by the door."
+  },
+  "ino_apricot_bloom": {
+    "number": 107,
+    "art": "lantern_cove",
+    "title": "Lantern Cove",
+    "floor": 46,
+    "rarity": "Epic",
+    "glow": "#ffd19a",
+    "story": "On the walk home, she tucks an iris behind her ear. A turn of her head sends petals spinning."
   }
 }

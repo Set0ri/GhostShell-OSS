@@ -180,7 +180,8 @@ test('portable releases preload only the public starter set', () => {
   assert.equal(archives.length, 42);
   const slugs = new Set(archives.map(row => row.slug));
   for (const slug of ['ino_apricot_silk', 'kirby_painted','yor_plugsuit_hd','brio_lantern_ink','mote_24fps','mote_ginkgo','kaajal','mother','nightlight_pastoral_hd','milk_pastoral_hd']) assert.ok(slugs.has(slug));
-  for (const slug of ['boa_hancock_ink_pond','boa_hancock_amber_dream','yor_thorn_dress_hd','yor_plugsuit']) assert.ok(!slugs.has(slug));
+  assert.ok(catalog.shells.some(row => row.slug === 'ino_apricot_bloom' && !row.starter));
+  for (const slug of ['ino_apricot_bloom','boa_hancock_ink_pond','boa_hancock_amber_dream','yor_thorn_dress_hd','yor_plugsuit']) assert.ok(!slugs.has(slug));
   assert.throws(() => preset({...catalog, shells:catalog.shells.filter(row=>row.slug!=='mother')}), /Missing public starter/);
 });
 

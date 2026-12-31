@@ -18,7 +18,7 @@ The [starter preset](../apps/desktop/renderer/js/shell_editions.js) lists 49 edi
 
 Run `python3 scripts/package-desktop.py dist` on macOS or Windows with desktop dependencies installed. The build includes five classic shells and retrieves 42 original packs (about 8.8 GB) from the [pinned registry](../shared/shelldex/registry.json). Allow space for both the expanded app and its ZIP. To reuse verified archives, set `GHOSTSHELL_STARTER_ZIPS` to a folder of `<slug>.zip` files. The build checks size, SHA-256, manifest identity and the expected action set before packaging. It never scans developer libraries for release content.
 
-Ino · Apricot Silk is the default Ino style. Her 114 actions include a two-step run, an iris spell and three typing loops. A saved Violet choice remains available with its original pack.
+Ino · Apricot Silk is the default Ino style. Her 114 actions include a two-step run, an iris spell and three typing loops. Install Apricot Bloom from ShellDex to add 114 transparent 1440p animations as an optional style. A saved Violet choice remains available with its original pack.
 
 Kirby · Painted has 114 actions. Yor Plugsuit uses the original 59 GIFs and retains its Needs work review status. Older Yor IDs resolve to this edition when installed.
 

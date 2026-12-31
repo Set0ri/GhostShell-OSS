@@ -14,6 +14,18 @@ const styles = require('../../../shared/shelldex/variants.js');
   assert.equal(styles.lookup(silk.id).style, 'Apricot Silk');
   assert.equal(styles.lookup(violet.id).style, 'Violet');
   assert.equal(styles.group([violet])[0].current, violet);
+
+  // An optional install keeps the family order and the selected edition.
+  const bloom = {id:'ino_apricot_bloom_shimeji'};
+  const installed = active => styles.group([bloom, violet, silk], active)[0];
+  assert.deepEqual(installed().members, [silk, violet, bloom]);
+  assert.equal(installed().current, silk);
+  assert.equal(installed(violet.id).current, violet);
+  assert.equal(installed(bloom.id).current, bloom);
+  assert.equal(styles.group([bloom, violet])[0].current, violet);
+  assert.equal(styles.group([bloom])[0].current, bloom);
+  assert.equal(styles.keywords(bloom.id), 'Ino Yamanaka Apricot Bloom');
+  assert.match(styles.portraits(installed()), /Ino Yamanaka · Apricot Bloom" aria-pressed="false"/);
 }
 const roster = [
   'nami_sunwash_3x_shimeji', 'orbi_navy', 'ghostshell_shimeji', 'nami_east_blue_3x_shimeji',

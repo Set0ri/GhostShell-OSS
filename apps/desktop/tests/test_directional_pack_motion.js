@@ -28,35 +28,37 @@ console.log('Passed timed left/right walk and run aliases.');
 
 const {getSpriteFacingScaleX} = require('../renderer/js/data.js');
 const wallClips = {climb: 'climb.gif', climb_down: 'climb_down.gif', cling: 'cling.gif', grab_wall: 'grab_wall.gif'};
-const ino = {...shell, id: 'ino_apricot_silk_shimeji', assetDir: 'ino_apricot_silk',
-  capabilities: {clips: {...clips, ...wallClips}, motion}};
-assert.equal(resolvePackClip(ino, 'climb', {_climbDirection: 1, surfaceRoute: {gesture: 'grab_wall'}}), 'grab_wall.gif');
-assert.equal(resolvePackClip(ino, 'climb'), 'climb.gif');
-for (const side of ['left', 'right']) {
-  const sign = side === 'right' ? 1 : -1;
-  for (const action of ['walk_' + side, 'run_' + side, 'climb_' + side + '_wall',
-                        'climb_down_' + side + '_wall', 'grab_' + side + '_wall']) {
-    const actor = new ShimejiPhysicsEngine({shell: ino, x: 430, width: 140, height: 140,
-      windowWidth: 1200, windowHeight: 800, initialCountdown: 60000, speedJitter: 1});
-    actor.isExternallyDriven = true;
-    actor.isDeploymentDrop = false;
-    actor.y = action.endsWith('_wall') ? (actor.ceilingY + actor.floorY) / 2 : actor.floorY;
-    actor.triggerAction(action, {qaHold: true});
-    const {x, y} = actor;
-    actor.tick(.05);
-    if (action.endsWith('_wall')) {
-      const expected = action.startsWith('grab') ? 'cling.gif' :
-        action.startsWith('climb_down') ? 'climb_down.gif' : 'climb.gif';
-      assert.equal(resolvePackClip(ino, actor.state, actor), expected, action);
-      assert.equal(actor.x, side === 'right' ? actor.rightWallX : actor.leftWallX, action);
-      assert.equal(Math.sign(actor.y - y), action.startsWith('grab') ? 0 :
-        action.startsWith('climb_down') ? 1 : -1, action);
-    } else {
-      assert.equal(Math.sign(actor.x - x), sign, action);
+for (const assetDir of ['ino_apricot_silk', 'ino_apricot_bloom']) {
+  const ino = {...shell, id: assetDir + '_shimeji', assetDir,
+    capabilities: {clips: {...clips, ...wallClips}, motion}};
+  assert.equal(resolvePackClip(ino, 'climb', {_climbDirection: 1, surfaceRoute: {gesture: 'grab_wall'}}), 'grab_wall.gif');
+  assert.equal(resolvePackClip(ino, 'climb'), 'climb.gif');
+  for (const side of ['left', 'right']) {
+    const sign = side === 'right' ? 1 : -1;
+    for (const action of ['walk_' + side, 'run_' + side, 'climb_' + side + '_wall',
+                          'climb_down_' + side + '_wall', 'grab_' + side + '_wall']) {
+      const actor = new ShimejiPhysicsEngine({shell: ino, x: 430, width: 140, height: 140,
+        windowWidth: 1200, windowHeight: 800, initialCountdown: 60000, speedJitter: 1});
+      actor.isExternallyDriven = true;
+      actor.isDeploymentDrop = false;
+      actor.y = action.endsWith('_wall') ? (actor.ceilingY + actor.floorY) / 2 : actor.floorY;
+      actor.triggerAction(action, {qaHold: true});
+      const {x, y} = actor;
+      actor.tick(.05);
+      if (action.endsWith('_wall')) {
+        const expected = action.startsWith('grab') ? 'cling.gif' :
+          action.startsWith('climb_down') ? 'climb_down.gif' : 'climb.gif';
+        assert.equal(resolvePackClip(ino, actor.state, actor), expected, action);
+        assert.equal(actor.x, side === 'right' ? actor.rightWallX : actor.leftWallX, action);
+        assert.equal(Math.sign(actor.y - y), action.startsWith('grab') ? 0 :
+          action.startsWith('climb_down') ? 1 : -1, action);
+      } else {
+        assert.equal(Math.sign(actor.x - x), sign, action);
+      }
+      assert.equal(getSpriteFacingScaleX(ino.assetDir, actor.state, actor.isFacingRight), sign, action);
     }
-    assert.equal(getSpriteFacingScaleX(ino.assetDir, actor.state, actor.isFacingRight), sign, action);
+    assert.equal(getSpriteFacingScaleX(ino.assetDir, 'climb', sign === 1, true), 1);
+    assert.equal(getSpriteFacingScaleX('ino_yamanaka', 'walk', sign === 1), -sign);
   }
-  assert.equal(getSpriteFacingScaleX(ino.assetDir, 'climb', sign === 1, true), 1);
-  assert.equal(getSpriteFacingScaleX('ino_yamanaka', 'walk', sign === 1), -sign);
 }
-console.log('Passed Apricot Silk travel and wall orientation on both sides.');
+console.log('Passed Apricot Silk and Bloom travel and wall orientation on both sides.');
