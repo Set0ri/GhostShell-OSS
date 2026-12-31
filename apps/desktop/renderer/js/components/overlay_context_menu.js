@@ -1,17 +1,4 @@
-/**
- * Elevated Matte-Velvet Liquid-Glass Floating Shimeji Context Menu
- * Canonical Shell UI Rig port (1:1 parity with GhostNShell 2.0 context_menu.js & Android Mascot Quick Action Drawer).
- *
- * Strictly enforces:
- *  - Zero Borders Policy (border: none !important)
- *  - ~80% Matte-Velvet Liquid Glass (blur(48px) saturate(128%))
- *  - Zero Raw Unicode Emojis (100% bespoke filled/stroke vector icons via hud_icons.js)
- *  - 3 Canonical Shell Size Presets: 75% (0.375 / 45px), 100% (0.50 / 60px default), 145% (0.725 / 87px)
- *  - Persisted On-Hover Shell Modal toggle (M)
- *  - Silent Snooze / Wake delegation (Z) — zero "Snooze mode active..." speech bubble!
- *  - Safe Delete-only dismiss shortcut (Del triggers ONLY on Delete key, never Backspace).
- */
-
+/** Desktop companion actions, shared shortcuts and in-place detail views. */
 const _MenuIcons = (typeof window !== 'undefined' && window.HudIcons)
   ? window.HudIcons
   : (typeof require !== 'undefined' ? require('./hud_icons.js') : null);
@@ -29,7 +16,21 @@ function _menuTrayIcon(name, size = 14) {
   return `<svg class="ctx-svg-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-shell-icon="status"><circle cx="12" cy="12" r="7"/></svg>`;
 }
 
+const _menuGlyphs = {
+  walk: '<circle cx="14" cy="4" r="1.7" fill="currentColor"/><path d="m5 13 2-4 5-2 3 5 4 1m-7-6-2 7 5 3 1 5m-6-8-2 5-4 2"/>',
+  jump: '<path d="M3 19C4 2 16 1 20 15m-6-2 6 3 1-7M2 21h4m11 0h5"/>',
+  descend: '<path d="M12 3v13m-5-5 5 5 5-5M4 20h16"/>',
+  move: '<path d="M12 2v20M2 12h20M9 5l3-3 3 3m4 4 3 3-3 3m-4 4-3 3-3-3m-4-4-3-3 3-3"/>',
+  keyboard: '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15h6"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 6.5M18 15q4 1 4 5"/>',
+  heart: '<path d="M12 20 4 12C-2 6 6 0 12 6 18 0 26 6 20 12Z"/>'
+};
+
 function _menuStrokeIcon(name, size = 14) {
+  if (Object.hasOwn(_menuGlyphs, name)) {
+    return `<svg class="ctx-svg-icon" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"
+      fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${_menuGlyphs[name]}</svg>`;
+  }
   if (_MenuIcons && typeof _MenuIcons.renderHudIcon === 'function') {
     return _MenuIcons.renderHudIcon(name, size, 'ctx-svg-icon', 2.0);
   }
@@ -41,6 +42,84 @@ function _menuCollectibleIcon(type, size = 15) {
     return _MenuIcons.renderCollectibleSvg(type, size);
   }
   return _menuTrayIcon('treat', size);
+}
+
+// Keep pack-specific bindings separate from standard shortcuts. A collision adds Shift.
+const _menuSpecials = new Map([
+  ['luffy_gear5_24fps', [['gear_5_transform', 'Revert to Straw Hat Luffy', 'G']]],
+  ['luffy_24fps', [['gear_5_transform', 'Awaken Sun God Gear 5', 'G']]],
+  ['rei_ayanami_24fps', [['eva_entry_plug_boarding', 'Board Evangelion Unit-00', 'E']]],
+  ['antigravity_witch_24fps', [['zero_g_hover_wand', 'Cast Zero-G Hover Wand', 'W']]],
+  ['yor_forger_24fps', [['thorn_princess_stiletto_dance', 'Thorn Princess Stiletto Dance', 'Y']]],
+  ['lucy_24fps', [['lunar_moon_gaze', 'Take Me to the Moon', 'L', 'moonStar']]],
+  ['lucy_lounge_12fps', [['lunar_moon_gaze', 'Take Me to the Moon', 'L', 'moonStar']]],
+  ['raven_24fps', [['azarath_soul_levitate', 'Azarath Soul Levitate', 'A']]],
+  ['yoruichi_24fps', [['shunko_raijin_aura', 'Shunko Raijin Thunder Aura', 'Y', 'zap']]],
+  ['zero_two_plugsuit_12fps', [['strelizia_stampede_awakening', 'Strelizia Magma Awakening', '0']]],
+  ['kallen_24fps', [
+    ['guren_cockpit_boarding', 'Board Guren SEITEN Cockpit', 'K'],
+    ['duo_kallen_zero_knight_oath', 'Knight Oath with Zero', 'D'],
+    ['trio_black_knights_command', 'Black Knights Command', 'T']
+  ]],
+  ['cc_24fps', [
+    ['cheese_kun_cuddle', 'Cheese-kun Cuddle & Pizza', 'C'],
+    ['duo_cc_zero_geass_contract', 'Geass Pact with Zero', 'D'],
+    ['trio_ashford_pizza_party', 'Ashford Pizza Hangout', 'T']
+  ]],
+  ['zero_lelouch_24fps', [
+    ['geass_absolute_command', 'Geass Absolute Command', 'Z', 'visionScan'],
+    ['duo_cc_zero_geass_contract', 'Geass Pact with C.C.', 'D'],
+    ['trio_geass_miracle_finale', 'Geass Miracle Finale', 'T']
+  ]]
+]);
+const _menuOrbiMoves = [
+  ['orbi_snow_day_play', 'Snow Day Flurry', 'S'],
+  ['orbi_binary_orbit', 'Binary Orbit Dance', 'O', 'wind'],
+  ['orbi_confetti_cheer', 'Confetti Cheer', 'C'],
+  ['orbi_raincloud_comfort', 'Raincloud Comfort', 'R', 'chat']
+];
+_menuSpecials.set('orbi_pink', _menuOrbiMoves);
+_menuSpecials.set('orbi_navy', _menuOrbiMoves);
+
+const _menuPageTitles = {
+  movement: 'Movement', ride: 'Air ride', together: 'Together', display: 'Size & display',
+  forms: 'Change form', animations: 'More animations'
+};
+
+function _menuText(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+// Pack metadata and partner names can contain punctuation or markup.
+function _menuButton(action, style = '', label = action.label) {
+  const key = action.shiftKey ? 'Shift+' + action.shortcut : action.shortcut;
+  const hint = key ? `<span aria-hidden="true" class="context-item-shortcut">${_menuText(key)}</span>` : '';
+  const tooltip = (action.sub || label) + (key ? ` (${key})` : '');
+  const toggle = style === 'context-switch';
+  const state = toggle ? `role="switch" aria-checked="${!!action.active}"`
+    : action.active !== undefined ? `aria-pressed="${!!action.active}"` : '';
+  const checked = action.active && !style ? _menuStrokeIcon('check', 15) : '';
+  const icon = style === 'context-preset' ? '' : action.icon;
+  const text = style === 'context-icon' ? '' : `<span class="context-item-label">${_menuText(label)}</span>`;
+  return `<button type="button" class="shimeji-context-item ${style}${action.danger ? ' danger-item' : ''}"
+    data-action="${_menuText(action.id)}" ${state} aria-label="${_menuText(label)}" title="${_menuText(tooltip)}">
+    ${icon}${text}${style === 'context-icon' ? '' : hint}${checked}
+  </button>`;
+}
+
+function _menuLink(page, icon, value = '') {
+  return `<button type="button" class="shimeji-context-item context-link" data-page="${page}">
+    ${page === 'ride' ? _menuTrayIcon(icon, 16) : _menuStrokeIcon(icon, 16)}<span class="context-item-label">${_menuText(_menuPageTitles[page])}</span>
+    ${value ? `<span class="context-value">${_menuText(value)}</span>` : ''}
+    ${_menuStrokeIcon('chevronRight', 12)}
+  </button>`;
+}
+
+function _menuGroup(label, actions) {
+  if (!actions.length) return '';
+  return `<section aria-label="${_menuText(label)}"><div class="shimeji-context-category-header">${_menuText(label)}</div>
+    ${actions.map(action => _menuButton(action)).join('')}</section>`;
 }
 
 class OverlayContextMenu {
@@ -76,6 +155,13 @@ class OverlayContextMenu {
     if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
 
     if (this.container) {
+      this.container.addEventListener('click', event => {
+        const button = event.target.closest?.('button');
+        if (!button || !this.isOpen) return;
+        event.stopPropagation();
+        if (button.dataset.page) this._navigate(button.dataset.page);
+        else if (button.dataset.action) this._activate(button.dataset.action);
+      });
       this.container.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -98,34 +184,36 @@ class OverlayContextMenu {
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('keydown', (e) => {
         if (!this.isOpen) return;
-        if (e.key === 'Escape') {
-          this.hide();
+        if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+        const input = e.target?.matches?.('input, textarea, select');
+        if (e.key === 'Escape' || (!input && e.key === 'ArrowLeft' && this.page !== 'actions')) {
+          e.preventDefault();
+          if (this.page === 'actions') this.hide();
+          else this._navigate('actions');
           return;
         }
-        if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.target?.matches?.('input, textarea, select')) return;
+        if (input) return;
+        if (e.key === 'ArrowRight' && e.target?.dataset?.page && this.page === 'actions') {
+          e.preventDefault();
+          this._navigate(e.target.dataset.page);
+          return;
+        }
         if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
-          const rows = Array.from(this.container.querySelectorAll('.shimeji-context-item'));
+          const rows = Array.from(this.container.querySelectorAll('button, input, select'));
           if (!rows.length) return;
           e.preventDefault();
           const i = rows.indexOf(document.activeElement);
+          if (i < 0 && e.key === 'ArrowDown') {
+            this.container.querySelector('.shimeji-context-items :is(button, input, select)')?.focus();
+            return;
+          }
           const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1
             : e.key === 'ArrowDown' ? (i + 1) % rows.length : (i <= 0 ? rows.length : i) - 1;
           rows[next].focus();
           return;
         }
-        if (['Enter', ' '].includes(e.key) && e.target?.matches?.('.shimeji-context-item')) {
-          e.preventDefault();
-          e.target.click();
-          return;
-        }
         const pressed = String(e.key || '').toUpperCase();
-        const actions = this.getActionList(this.currentCompanion, {
-          includeLighting: true,
-          includeItemDrops: true,
-          includeCharacterSpecials: true
-        });
-        // Safe Delete-only match: NEVER trigger Del on Backspace!
-        const match = actions.find((a) => a.shortcut && Boolean(a.shiftKey) === Boolean(e.shiftKey) && (
+        const match = this.actions.find((a) => a.shortcut && Boolean(a.shiftKey) === Boolean(e.shiftKey) && (
           a.shortcut.toUpperCase() === pressed ||
           (a.shortcut === 'Del' && e.key === 'Delete')
         ));
@@ -189,166 +277,43 @@ class OverlayContextMenu {
     } catch { /* Storage can be unavailable in a temporary session. */ }
   }
 
-  /**
-   * Returns canonical Shell UI Rig action list with 100% vector SVG icons (zero raw Unicode emojis).
-   */
+  // Keep shortcuts and action IDs independent of the page displaying them.
   getActionList(companion, options = {}) {
-    const shell = (companion && companion.shell) ? companion.shell : { name: 'Companion', shortName: 'Companion' };
-    const specialName = shell.special_action_name || (shell.assetDir === 'luffy' ? 'Signature Reaction' : 'Signature Power');
-    const isSnoozed = companion && companion.physics ? Boolean(companion.physics.isSnoozed) : false;
-    const isPinned = companion && companion.physics ? Boolean(companion.physics.isPinned) : false;
-    const hoverModalOn = (this.overlayApp && this.overlayApp.hoverModalEnabled !== undefined)
-      ? Boolean(this.overlayApp.hoverModalEnabled)
-      : true;
-    const dndOn = Boolean(this.overlayApp && this.overlayApp.doNotDisturb);
-    const currentScale = companion?.scale ?? this.overlayApp?.currentScale ?? 0.50;
-
+    const shell = companion?.shell || {};
+    const special = shell.special_action_name;
+    const specialName = special && !/^special$/i.test(special) ? special : 'Signature move';
+    const isSnoozed = !!companion?.physics?.isSnoozed;
+    const isPinned = !!companion?.physics?.isPinned;
+    const hoverModalOn = this.overlayApp?.hoverModalEnabled ?? true;
+    const dndOn = !!this.overlayApp?.doNotDisturb;
+    const percent = this._percent(companion);
+    const emotes = 'SIGNATURE & EMOTES';
+    const display = 'SHELL DISPLAY & SIZE';
+    const movement = 'MOTION & KINEMATICS';
+    const action = (id, label, icon, category, shortcut, active) =>
+      ({ id, label, icon: _menuStrokeIcon(icon, 16), category, shortcut, active });
     const baseActions = [
-      {
-        id: 'meat_feast',
-        label: `${specialName}`,
-        icon: _menuTrayIcon('signature', 14),
-        sub: 'Trigger signature move',
-        category: 'SIGNATURE & EMOTES',
-        shortcut: 'F'
-      },
-      {
-        id: 'cheer',
-        label: 'Cheer & High Energy',
-        icon: _menuStrokeIcon('zap', 14),
-        sub: 'Boost workspace morale',
-        category: 'SIGNATURE & EMOTES',
-        shortcut: 'C'
-      },
-      {
-        id: 'talk',
-        label: 'Whisper / Talk',
-        icon: _menuTrayIcon('trayTalk', 14),
-        sub: 'Open floating talk composer',
-        category: 'INTELLIGENCE & TOOLS',
-        shortcut: 'T'
-      },
-      {
-        id: 'vision',
-        label: _MenuLabels.vision,
-        icon: _menuTrayIcon('trayVision', 14),
-        sub: 'Find a window or panel edge to sit on',
-        category: 'INTELLIGENCE & TOOLS',
-        shortcut: 'V'
-      },
-      {
-        id: 'dnd',
-        label: `Do Not Disturb: ${dndOn ? 'ON' : 'OFF'}`,
-        icon: _menuStrokeIcon(dndOn ? 'bellOff' : 'bell', 14),
-        sub: dndOn ? 'Notification bubble & messages muted' : 'Turn off notification bubble & messages',
-        category: 'SHELL DISPLAY & SIZE',
-        shortcut: 'D',
-        active: dndOn
-      },
-      {
-        id: 'hover_modal',
-        label: `On-Hover Shell Modal: ${hoverModalOn ? 'ON' : 'OFF'}`,
-        icon: _menuStrokeIcon(hoverModalOn ? 'check' : 'eye', 14),
-        sub: hoverModalOn ? 'Show minimal name pill on dwell' : 'Hover pill suppressed (L1a active)',
-        category: 'SHELL DISPLAY & SIZE',
-        shortcut: 'M',
-        active: hoverModalOn
-      },
-      {
-        id: 'size_75',
-        label: 'Shell Size · 75% (45px)',
-        icon: _menuTrayIcon('size', 14),
-        sub: 'Compact desktop footprint',
-        category: 'SHELL DISPLAY & SIZE',
-        active: Math.abs(currentScale - 0.375) < 0.03
-      },
-      {
-        id: 'size_100',
-        label: 'Shell Size · 100% (60px)',
-        icon: _menuTrayIcon('size', 14),
-        sub: 'Canonical default sprite size',
-        category: 'SHELL DISPLAY & SIZE',
-        active: Math.abs(currentScale - 0.50) <= 0.03
-      },
-      {
-        id: 'size_145',
-        label: 'Shell Size · 145% (87px)',
-        icon: _menuTrayIcon('size', 14),
-        sub: 'Large showcase presence',
-        category: 'SHELL DISPLAY & SIZE',
-        active: Math.abs(currentScale - 0.725) < 0.04
-      },
-      {
-        id: 'walk',
-        label: 'Patrol Floor',
-        icon: _menuStrokeIcon('activity', 14),
-        sub: 'Roam desktop bottom taskbar',
-        category: 'MOTION & KINEMATICS',
-        shortcut: 'W'
-      },
-      {
-        id: 'climb',
-        label: 'Climb Nearest Wall',
-        icon: _menuStrokeIcon('arrowUp', 14),
-        sub: 'Scale vertical screen edge',
-        category: 'MOTION & KINEMATICS',
-        shortcut: 'K'
-      },
-      {
-        id: 'jump',
-        label: 'Kinematic Leap',
-        icon: _menuStrokeIcon('wind', 14),
-        sub: 'Arcing parabolic hop',
-        category: 'MOTION & KINEMATICS',
-        shortcut: 'J'
-      },
-      {
-        id: 'center',
-        label: 'Recenter on Screen',
-        icon: _menuTrayIcon('center', 14),
-        sub: 'Snap to viewport center',
-        category: 'MOTION & KINEMATICS',
-        shortcut: 'R'
-      },
-      {
-        id: 'sleep',
-        label: isSnoozed ? 'Wake Companion' : 'Snooze / Deep Sleep',
-        icon: _menuTrayIcon('snooze', 14),
-        sub: isSnoozed ? 'Resume silent patrol' : 'Quiet rest with Zzz wave',
-        category: 'STATE & REST',
-        shortcut: 'Z',
-        active: isSnoozed
-      },
-      {
-        id: 'pin',
-        label: isPinned ? 'Unpin Spot' : 'Pin Spot',
-        icon: _menuTrayIcon('pin', 14),
-        sub: isPinned ? 'Resume physics roaming' : 'Anchor coordinates in place',
-        category: 'STATE & REST',
-        shortcut: 'P',
-        active: isPinned
-      },
-      {
-        id: 'settings',
-        label: 'Open Dashboard / Settings',
-        icon: _menuTrayIcon('trayControls', 14),
-        sub: 'Configure GhostShell studio',
-        category: 'SYSTEM',
-        shortcut: 'S'
-      },
-      {
-        id: 'dismiss',
-        label: 'Dismiss / Recall Companion',
-        icon: _menuTrayIcon('recall', 14),
-        danger: true,
-        sub: 'Recall shell from desktop',
-        category: 'SYSTEM',
-        shortcut: 'Del'
-      }
+      action('meat_feast', specialName, 'sparkles', emotes, 'F'),
+      action('cheer', 'Cheer', 'zap', emotes, 'C'),
+      action('talk', 'Talk', 'chat', 'INTELLIGENCE & TOOLS', 'T'),
+      action('vision', _MenuLabels.vision, 'visionScan', 'INTELLIGENCE & TOOLS', 'V'),
+      action('dnd', 'Do not disturb', dndOn ? 'bellOff' : 'bell', display, 'D', dndOn),
+      action('hover_modal', 'Show card on hover', 'eye', display, 'M', hoverModalOn),
+      ...[75, 100, 145].map(size => action('size_' + size, size + '%', 'scale', display, null, percent === size)),
+      action('walk', 'Walk', 'walk', movement, 'W'),
+      action('climb', 'Climb a wall', 'arrowUp', movement, 'K'),
+      action('jump', 'Jump', 'jump', movement, 'J'),
+      action('center', 'Move to center', 'center', movement, 'R'),
+      action('sleep', isSnoozed ? 'Wake Companion' : 'Snooze', isSnoozed ? 'sun' : 'moonStar', 'STATE & REST', 'Z', isSnoozed),
+      action('pin', isPinned ? 'Unpin Spot' : 'Pin here', 'pin', 'STATE & REST', 'P', isPinned),
+      action('settings', 'Settings', 'settings', 'SYSTEM', 'S'),
+      { ...action('dismiss', 'Recall', 'recall', 'SYSTEM', 'Del'), danger: true }
     ];
 
-    if (options?.includeWindowActions && this.overlayApp?.windowSensingEnabled !== false) {
-      const category = 'MOTION & KINEMATICS';
+    const canVisit = !isSnoozed && !isPinned && !this.overlayApp?.permissionGate?.privacyShieldPaused
+      && this.overlayApp?.windowSensingEnabled !== false;
+    if (options.includeWindowActions && canVisit) {
+      const category = movement;
       const actions = [
         { id: 'window_sit', label: _MenuLabels.window_sit, icon: _menuStrokeIcon('edgeSit', 14),
           sub: 'Sit on the top edge with feet dangling', category }
@@ -369,7 +334,7 @@ class OverlayContextMenu {
         actions.push({ id: 'window_climb', label: _MenuLabels.window_climb, icon: _menuStrokeIcon('monitor', 14),
           sub: 'Find an exposed side and climb to the top', category });
       }
-      actions.push({ id: 'window_perch', label: _MenuLabels.window_perch, icon: _menuStrokeIcon('wind', 14),
+      actions.push({ id: 'window_perch', label: _MenuLabels.window_perch, icon: _menuStrokeIcon('jump', 16),
         sub: 'Land on an edge or hang from a high one', category });
       if (companion?.physics?.surfaceRoute) {
         actions.push({ id: 'window_release', label: _MenuLabels.window_release, icon: _menuStrokeIcon('chevronDown', 14),
@@ -378,28 +343,13 @@ class OverlayContextMenu {
       baseActions.splice(baseActions.findIndex(a => a.id === 'climb') + 1, 0, ...actions);
     }
 
-    if (options && options.includeLighting) {
-      const shellId = companion ? (companion.id || (companion.shell && companion.shell.id)) : null;
-      const shellLightingOn = (companion && companion.lightingEnabled !== undefined)
-        ? Boolean(companion.lightingEnabled)
-        : ((this.overlayApp && typeof this.overlayApp.isShellLightingEnabled === 'function')
-          ? this.overlayApp.isShellLightingEnabled(shellId)
-          : ((this.overlayApp && this.overlayApp.lightingEnabled !== undefined) ? Boolean(this.overlayApp.lightingEnabled) : true));
-      const shellLightAction = {
-        id: 'shell_lighting',
-        label: shellLightingOn ? 'Living Light: ON' : 'Living Light: OFF',
-        icon: _menuTrayIcon('light', 14),
-        sub: shellLightingOn ? 'Disable aura, motes & floor pool' : 'Enable aura, motes & floor pool',
-        category: 'STATE & REST',
-        shortcut: 'L',
-        active: shellLightingOn
-      };
-      const pinIdx = baseActions.findIndex((a) => a.id === 'pin');
-      if (pinIdx !== -1) {
-        baseActions.splice(pinIdx + 1, 0, shellLightAction);
-      } else {
-        baseActions.push(shellLightAction);
-      }
+    if (options.includeLighting) {
+      const shellId = companion?.id || shell.id;
+      const lit = companion?.lightingEnabled ?? this.overlayApp?.isShellLightingEnabled?.(shellId)
+        ?? this.overlayApp?.lightingEnabled ?? true;
+      const light = action('shell_lighting', lit ? 'Living Light: ON' : 'Living Light: OFF', 'sun', display, 'L', lit);
+      light.sub = 'Light, particles and floor glow';
+      baseActions.splice(baseActions.findIndex(a => a.id === 'pin') + 1, 0, light);
     }
 
     const standardShortcuts = new Map(baseActions.filter(a => a.shortcut).map(a => [a.shortcut, a]));
@@ -413,244 +363,32 @@ class OverlayContextMenu {
         category: 'SIGNATURE & EMOTES',
         shortcut: 'G'
       });
-    } else if (options && options.includeCharacterSpecials && (shell.assetDir === 'luffy_gear5_24fps' || shell.assetDir === 'luffy_24fps')) {
-      const isGear5Form = shell.assetDir === 'luffy_gear5_24fps';
-      baseActions.splice(1, 0, {
-        id: 'gear_5_transform',
-        label: isGear5Form ? 'Revert to Straw Hat Luffy' : 'Awaken Sun God Gear 5',
-        icon: _menuTrayIcon('signature', 14),
-        sub: isGear5Form ? '24fps Nika to Base Straw Hat form' : '24fps Drums of Liberation metamorphosis',
-        category: 'SIGNATURE & EMOTES',
-        shortcut: 'G'
-      });
-    } else if (options && options.includeCharacterSpecials && shell.assetDir === 'rei_ayanami_24fps') {
-      baseActions.splice(1, 0, {
-        id: 'eva_entry_plug_boarding',
-        label: 'Board Evangelion Unit-00',
-        icon: _menuTrayIcon('signature', 14),
-        sub: '24fps NERV Entry Plug & LCL synchro launch',
-        category: 'SIGNATURE & EMOTES',
-        shortcut: 'E'
-      });
-    } else if (options && options.includeCharacterSpecials && shell.assetDir === 'antigravity_witch_24fps') {
-      baseActions.splice(1, 0, {
-        id: 'zero_g_hover_wand',
-        label: 'Cast Zero-G Hover Wand',
-        icon: _menuTrayIcon('signature', 14),
-        sub: '24fps Android Witch levitating hex-wand flight',
-        category: 'SIGNATURE & EMOTES',
-        shortcut: 'W'
-      });
-    } else if (options && options.includeCharacterSpecials && shell.assetDir === 'yor_forger_24fps') {
-      baseActions.splice(1, 0, {
-        id: 'thorn_princess_stiletto_dance',
-        label: 'Thorn Princess Stiletto Dance',
-        icon: _menuTrayIcon('signature', 14),
-        sub: '24fps twin golden stilettos & crimson rose storm',
-        category: 'SIGNATURE & EMOTES',
-        shortcut: 'Y'
-      });
-    } else if (options && options.includeCharacterSpecials && (shell.assetDir === 'lucy_24fps' || shell.assetDir === 'lucy_lounge_12fps')) {
-      baseActions.splice(1, 0, {
-        id: 'lunar_moon_gaze',
-        label: shell.assetDir === 'lucy_lounge_12fps' ? 'Take Me to the Moon (12fps Lounge)' : 'Take Me to the Moon (24fps)',
-        icon: _menuTrayIcon('snooze', 14),
-        sub: shell.assetDir === 'lucy_lounge_12fps' ? '12fps Night City Lounge Full Moon showcase' : '24fps Edgerunner Full Moon showcase',
-        category: 'SIGNATURE & EMOTES',
-        shortcut: 'L'
-      });
-    } else if (options && options.includeCharacterSpecials && shell.assetDir === 'raven_24fps') {
-      baseActions.splice(1, 0, {
-        id: 'azarath_soul_levitate',
-        label: 'Azarath Soul Levitate',
-        icon: _menuTrayIcon('signature', 14),
-        sub: '24fps dark soul-self levitation',
-        category: 'SIGNATURE & EMOTES',
-        shortcut: 'A'
-      });
-    } else if (options && options.includeCharacterSpecials && shell.assetDir === 'yoruichi_24fps') {
-      baseActions.splice(1, 0, {
-        id: 'shunko_raijin_aura',
-        label: 'Shunko Raijin Thunder Aura',
-        icon: _menuStrokeIcon('zap', 14),
-        sub: '24fps Goddess of Flash golden-violet lightning',
-        category: 'SIGNATURE & EMOTES',
-        shortcut: 'Y'
-      });
-    } else if (options && options.includeCharacterSpecials && shell.assetDir === 'zero_two_plugsuit_12fps') {
-      baseActions.splice(1, 0, {
-        id: 'strelizia_stampede_awakening',
-        label: 'Strelizia Magma Awakening',
-        icon: _menuTrayIcon('signature', 14),
-        sub: '12fps Crimson Pistil Franxx magma aura',
-        category: 'SIGNATURE & EMOTES',
-        shortcut: '0'
-      });
-    } else if (options && options.includeCharacterSpecials && shell.assetDir === 'kallen_24fps') {
-      baseActions.splice(1, 0,
-        {
-          id: 'guren_cockpit_boarding',
-          label: 'Board Guren SEITEN Cockpit',
-          icon: _menuTrayIcon('signature', 14),
-          sub: '24fps Black Knights Ace cockpit & Energy Wings',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'K'
-        },
-        {
-          id: 'duo_kallen_zero_knight_oath',
-          label: 'Duo: Kallen x Zero Knight Oath',
-          icon: _menuTrayIcon('signature', 14),
-          sub: '24fps pairwise Black Knights loyalty oath',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'D'
-        },
-        {
-          id: 'trio_black_knights_command',
-          label: 'Trio: Black Knights Command',
-          icon: _menuTrayIcon('signature', 14),
-          sub: '24fps Kallen, Zero & C.C. 3-hero formation',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'T'
-        }
-      );
-    } else if (options && options.includeCharacterSpecials && shell.assetDir === 'cc_24fps') {
-      baseActions.splice(1, 0,
-        {
-          id: 'cheese_kun_cuddle',
-          label: 'Cheese-kun Cuddle & Pizza',
-          icon: _menuTrayIcon('signature', 14),
-          sub: '24fps Immortal Witch Cheese-kun plushie & Geass contract',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'C'
-        },
-        {
-          id: 'duo_cc_zero_geass_contract',
-          label: 'Duo: C.C. x Zero Geass Pact',
-          icon: _menuTrayIcon('trayVision', 14),
-          sub: '24fps pairwise crimson-gold Geass contract sigil',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'D'
-        },
-        {
-          id: 'trio_ashford_pizza_party',
-          label: 'Trio: Ashford Pizza Hangout',
-          icon: _menuTrayIcon('signature', 14),
-          sub: '24fps C.C., Lelouch & Kallen pizza hangout',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'T'
-        }
-      );
-    } else if (options && options.includeCharacterSpecials && shell.assetDir === 'zero_lelouch_24fps') {
-      baseActions.splice(1, 0,
-        {
-          id: 'geass_absolute_command',
-          label: 'Geass: Absolute Command',
-          icon: _menuTrayIcon('trayVision', 14),
-          sub: '24fps Lelouch vi Britannia crimson Geass decree',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'Z'
-        },
-        {
-          id: 'duo_cc_zero_geass_contract',
-          label: 'Duo: Zero x C.C. Geass Pact',
-          icon: _menuTrayIcon('signature', 14),
-          sub: '24fps pairwise accomplice contract & Geass sigil',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'D'
-        },
-        {
-          id: 'trio_geass_miracle_finale',
-          label: 'Trio: Geass Miracle Finale',
-          icon: _menuTrayIcon('signature', 14),
-          sub: '24fps Zero, Kallen & C.C. airborne 3-hero spectacle',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'T'
-        }
-      );
-    } else if (options && options.includeCharacterSpecials && (shell.assetDir === 'orbi_pink' || shell.assetDir === 'orbi_navy')) {
-      baseActions.splice(1, 0,
-        {
-          id: 'orbi_snow_day_play',
-          label: 'Orbi Twins: Snow Day Flurry',
-          icon: _menuTrayIcon('signature', 14),
-          sub: 'Synchronized twin snowfall emote',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'S'
-        },
-        {
-          id: 'orbi_binary_orbit',
-          label: 'Orbi Twins: Binary Orbit Dance',
-          icon: _menuTrayIcon('trayMotion', 14),
-          sub: 'Twin opposing zero-G orbital bounce',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'O'
-        },
-        {
-          id: 'orbi_confetti_cheer',
-          label: 'Orbi Twins: Confetti Cheer',
-          icon: _menuTrayIcon('signature', 14),
-          sub: 'Synchronized confetti victory cheer',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'C'
-        },
-        {
-          id: 'orbi_raincloud_comfort',
-          label: 'Orbi Twins: Raincloud Comfort',
-          icon: _menuTrayIcon('trayChat', 14),
-          sub: 'Wave and cheer up the raincloud twin',
-          category: 'SIGNATURE & EMOTES',
-          shortcut: 'R'
-        }
-      );
+    } else if (options.includeCharacterSpecials) {
+      const extras = _menuSpecials.get(shell.assetDir) || [];
+      baseActions.splice(1, 0, ...extras.map(([id, label, key, icon = 'sparkles']) =>
+        action(id, label, icon, emotes, key)));
     }
 
-    if (options && options.includeItemDrops) {
-      baseActions.push(...this.getItemDropActions());
-    }
+    if (options.includeItemDrops) baseActions.push(...this.getItemDropActions());
 
-    const deployedCount = (this.overlayApp && this.overlayApp.companionManager && this.overlayApp.companionManager.companions)
-      ? this.overlayApp.companionManager.companions.size
-      : 0;
-    if (options && options.includeGroupPlay && (options.forceGroupPlay || deployedCount >= 2)) {
-      baseActions.push(
-        {
-          id: 'group_stack',
-          label: 'Stack Tower',
-          icon: _menuTrayIcon('users', 14),
-          sub: 'Climb onto each other shoulders',
-          category: 'GROUP PLAY (SWARM)'
-        },
-        {
-          id: 'group_race',
-          label: 'Run Sprint Race',
-          icon: _menuStrokeIcon('zap', 14),
-          sub: 'Dash across the taskbar to win',
-          category: 'GROUP PLAY (SWARM)'
-        },
-        {
-          id: 'group_leapfrog',
-          label: 'Play Leapfrog',
-          icon: _menuStrokeIcon('wind', 14),
-          sub: 'Take turns vaulting over each other',
-          category: 'GROUP PLAY (SWARM)'
-        }
-      );
-    }
-
-    if (options?.includeGroupPlay) {
+    if (options.includeGroupPlay) {
       const manager = this.overlayApp?.companionManager;
-      const peers = manager?.pairPartners?.(companion) || [];
+      if (options.forceGroupPlay || manager?.companions?.size >= 2) {
+        const group = 'GROUP PLAY (SWARM)';
+        baseActions.push(
+          action('group_stack', 'Stack tower', 'users', group),
+          action('group_race', 'Sprint race', 'zap', group),
+          action('group_leapfrog', 'Leapfrog', 'jump', group)
+        );
+      }
+      const peers = options.peers ?? manager?.pairPartners?.(companion) ?? [];
       const peer = peers.includes(this.pairPartner) ? this.pairPartner : peers[0];
       for (const item of manager?.pairOptions?.(companion, peer) || []) {
-        baseActions.push({
-          id: item.id, label: item.label, icon: _menuTrayIcon('users', 14),
-          sub: item.joint ? 'Shared animation' : 'Synchronized poses',
-          category: item.id.startsWith('couple_') ? 'COUPLE' : 'DUO'
-        });
+        const couple = item.id.startsWith('couple_');
+        baseActions.push(action(item.id, item.label, couple ? 'heart' : 'users', couple ? 'COUPLE' : 'DUO'));
       }
     }
-    // Specials are inserted before the standard actions. Do not shadow the
-    // advertised shortcuts for Walk, Settings, Sleep, Living Light, etc.
+
     for (const action of baseActions) {
       const standard = standardShortcuts.get(action.shortcut);
       if (standard && standard !== action) action.shiftKey = true;
@@ -658,19 +396,17 @@ class OverlayContextMenu {
     if (options.includeCharacterSpecials) {
       const performance = typeof packPerformance === 'function' && packPerformance(shell);
       for (const key of performance?.featured || []) {
-        if (!shell.capabilities?.clips?.[key] || key === performance.signature || key.startsWith('typing')) continue;
-        baseActions.push({ id: key, category: 'SIGNATURE & EMOTES', icon: _menuTrayIcon('signature', 14),
-          label: packActionLabel(key, shell), sub: 'Play animation' });
+        if (!shell.capabilities?.clips?.[key] || key === performance.signature || key === 'descend' || key.startsWith('typing')) continue;
+        if (!baseActions.some(a => a.id === key)) baseActions.push(action(key, packActionLabel(key, shell), 'sparkles', emotes));
       }
-      if (companion?.shell?.capabilities?.clips?.descend) {
-        baseActions.push({ id: 'descend', category: 'ACTIVITIES', icon: _menuStrokeIcon('wind', 14),
-          label: companion.shell.assetDir === 'ruby_pastoral_hd' ? 'Poppy glide' : 'Descend',
-          sub: 'Glide gently to the floor' });
+      if (shell.capabilities?.clips?.descend) {
+        const label = shell.assetDir === 'ruby_pastoral_hd' ? 'Poppy glide' : 'Descend';
+        baseActions.push(action('descend', label, 'descend', 'ACTIVITIES'));
       }
-      baseActions.push({ id: 'typing', category: 'ACTIVITIES', icon: _menuStrokeIcon('keyboard', 14), sub: 'Click again to stop',
-        label: companion?._typing ? 'Stop typing' : (companion?.shell?.capabilities?.clips?.typing_3 ? 'Giant keys' : 'Typing on keyboard'), active: !!companion?._typing });
+      const typeLabel = shell.capabilities?.clips?.typing_3 ? 'Type on giant keys' : 'Type on keyboard';
+      baseActions.push(action('typing', companion?._typing ? 'Stop typing' : typeLabel, 'keyboard', 'ACTIVITIES', null, !!companion?._typing));
       const scenes = this.overlayApp?.companionManager?.stories?.menu(companion) || [];
-      for (const entry of scenes) baseActions.push({ category:'TOGETHER', icon:_menuStrokeIcon('heart',14), sub:'Shared scene', ...entry });
+      for (const entry of scenes) baseActions.push({ category: 'TOGETHER', icon: _menuStrokeIcon('heart', 16), ...entry });
     }
     const toggle = this.getRideButton(companion);
     if (toggle) {
@@ -696,31 +432,12 @@ class OverlayContextMenu {
 
   getItemDropActions() {
     return [
-      {
-        id: 'drop_meat',
-        label: 'Drop Meat',
-        icon: _menuCollectibleIcon('meat', 15),
-        sub: 'Tempt companions with pirate meat',
-        category: 'ITEMS & FORAGING',
-        itemType: 'meat'
-      },
-      {
-        id: 'drop_coin',
-        label: 'Drop Gold Coin',
-        icon: _menuCollectibleIcon('coin', 15),
-        sub: 'Spawn gleaming gold coin on floor',
-        category: 'ITEMS & FORAGING',
-        itemType: 'coin'
-      },
-      {
-        id: 'drop_food',
-        label: 'Drop Shortcake',
-        icon: _menuCollectibleIcon('cake', 15),
-        sub: 'Spawn layered strawberry shortcake',
-        category: 'ITEMS & FORAGING',
-        itemType: 'food'
-      }
-    ];
+      ['meat', 'Drop meat', 'meat'],
+      ['coin', 'Drop a gold coin', 'coin'],
+      ['food', 'Drop shortcake', 'cake']
+    ].map(([itemType, label, icon]) => ({
+      id: 'drop_' + itemType, label, itemType, category: 'ITEMS & FORAGING', icon: _menuCollectibleIcon(icon, 22)
+    }));
   }
 
   /**
@@ -1082,143 +799,221 @@ class OverlayContextMenu {
       window.ghostShellApi.setIgnoreMouseEvents(false);
     }
 
+    const previous = this.currentCompanion;
     this.currentCompanion = companion;
-    const peers = this.overlayApp?.companionManager?.pairPartners?.(companion) || [];
-    if (!peers.includes(this.pairPartner)) this.pairPartner = peers[0] || null;
-    const shell = companion.shell || {};
-    const actions = this.getActionList(companion, {
-      includeLighting: true,
-      includeWindowActions: true,
-      includeItemDrops: true,
-      includeCharacterSpecials: true,
-      includeGroupPlay: true
-    });
-
-    const getBaseFn = (typeof getShellAssetBasePath === 'function')
-      ? getShellAssetBasePath
-      : ((typeof require !== 'undefined') ? (() => { try { return require('../data.js').getShellAssetBasePath; } catch (_) { return null; } })() : null);
-    const form = _MenuForms?.namedPackForm(shell);
-    const avatarSrc = form && getBaseFn ? getBaseFn(shell) + '/' + _MenuForms.packArtwork(shell, 'idle.gif') : shell.avatar || (shell.assetDir
-      ? `${getBaseFn ? getBaseFn(shell) : `../../../assets/characters/${shell.assetDir}`}/idle.gif`
-      : '../../../assets/characters/ghostshell/preview.png');
-
-    const subtitle = (shell.name && shell.name.includes('Luffy'))
-      ? 'Monkey D. Luffy · Captain'
-      : `${shell.shortName || shell.name || 'Companion'} · ${shell.category || 'Embodied AI'}`;
-
-    const story = act => act.id.startsWith('story_');
-    const hasScenes = actions.some(story);
-    const ending = actions.find(act => act.id === 'story_stop');
-    if (ending) page = 'together';
-    const onScenes = hasScenes && page === 'together';
-    const shown = actions.filter(act => story(act) === onScenes);
-    const tabs = hasScenes && !ending ? `
-      <div class="context-pages" role="group" aria-label="Companion menu">
-        <button type="button" data-page="actions" aria-pressed="${!onScenes}">Actions</button>
-        <button type="button" data-page="together" aria-pressed="${onScenes}">Together</button>
-      </div>` : '';
-    let lastCategory = '';
-    const itemsHtml = shown.map((act) => {
-      const shortcut = act.shiftKey ? 'Shift+' + act.shortcut : act.shortcut;
-      let catHeader = '';
-      if (act.category && act.category !== lastCategory) {
-        lastCategory = act.category;
-        catHeader = `<div class="shimeji-context-category-header">${act.category}</div>`;
-        if (act.rideControl) {
-          this._loadRideScale(companion);
-          const pct = Math.round(companion.physics.rideScale * 100);
-          const label = companion.physics.rideProfile.sizeLabel || 'Ride size';
-          catHeader += `<label class="context-scale ride-scale">
-            <span>${label}</span><output>${pct}%</output>
-            <input aria-label="${label}" type="range" min="50" max="150" step="5"
-                   value="${pct}" aria-valuetext="${pct}%">
-          </label>`;
-        }
-        if (act.category === 'SHELL DISPLAY & SIZE') {
-          const pct = Math.round((companion.scale ?? this.overlayApp?.currentScale ?? 0.5) * 200);
-          catHeader += `<label class="context-scale">
-            <span>Custom size</span><output>${pct}%</output>
-            <input aria-label="Custom shell size" type="range" min="2" max="500" step="1"
-                   value="${pct}" aria-valuetext="${pct}%">
-          </label>`;
-        }
-        if (act.category === 'DUO') {
-          catHeader += '<label class="duo-partner">Play with <select aria-label="Play with"></select></label>';
-        }
-      }
-      return `
-        ${catHeader}
-        <div role="button" tabindex="0" class="shimeji-context-item ${act.danger ? 'danger-item' : ''} ${act.active ? 'is-active' : ''}" data-action="${act.id}" title="${act.label}${shortcut ? ` (${shortcut})` : ''}">
-          <span class="context-item-icon">${act.icon}</span>
-          <div class="context-item-text">
-            <span class="context-item-label">${act.label}</span>
-            <span class="context-item-sub">${act.sub || ''}</span>
-          </div>
-          ${shortcut ? `<span class="context-item-shortcut">${shortcut}</span>` : (act.active ? `<span class="context-item-shortcut is-check">${_menuStrokeIcon('check', 10)}</span>` : '')}
-        </div>
-      `;
-    }).join('');
-
-    this.container.innerHTML = `
-      <div class="shimeji-context-header">
-        <div class="shimeji-context-avatar-circle">
-          <img src="${avatarSrc}" data-fallback-src="../../../assets/characters/ghostshell/preview.png" alt="${shell.name || 'Mascot'}" class="shimeji-context-avatar" />
-        </div>
-        <div class="shimeji-context-titles">
-          <div class="shimeji-context-name">${form?.title || shell.name || 'Companion'}</div>
-          <div class="shimeji-context-sub">${subtitle}</div>
-        </div>
-      </div>
-      <div class="shimeji-context-divider"></div>
-      ${tabs}
-      <div class="shimeji-context-items">
-        ${itemsHtml}
-      </div>
-    `;
-
-    this.container.style.display = 'flex';
-    if (this.container.classList) this.container.classList.add('visible');
+    if (previous && previous !== companion) previous.syncAttentiveHold?.();
     this.isOpen = true;
-    // Hand keyboard input to the menu immediately, even when a composer was
-    // hidden in the same event and still owns focus until the next layout.
+    this.page = null;
+    this.origin = { x: clientX, y: clientY };
+    this.homeTop = null;
+    this.homeScroll = 0;
     this.container.tabIndex = -1;
-    this.container.focus?.({ preventScroll: true });
+    this.container.style.display = 'flex';
+    this.container.classList?.add('visible');
     companion.syncAttentiveHold?.();
+    this._navigate(page);
+  }
 
-    const viewport = this.overlayApp?.getMonitorViewportBounds?.(clientX, clientY, 1, 1);
-    const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1920;
-    const winH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 1080;
+  _percent(companion) {
+    return Math.round((companion?.scale ?? this.overlayApp?.currentScale ?? 0.5) * 200);
+  }
 
-    const { minX = 0, minY = 0, width = winW, height = winH } = viewport || {};
-    this.container.style.maxHeight = Math.max(0, height - 24) + 'px';
-    this.container.style.maxWidth = Math.max(0, width - 24) + 'px';
-    const itemsEl = this.container.querySelector ? this.container.querySelector('.shimeji-context-items') : null;
-    if (itemsEl && itemsEl.style) {
-      const maxAllowed = Math.max(64, height - (tabs ? 152 : 112));
-      itemsEl.style.maxHeight = `${Math.min(540, maxAllowed)}px`;
-    }
-
-    const applyClamp = () => {
-      if (!this.container || !this.isOpen) return;
-      const menuW = this.container.offsetWidth || 256;
-      const menuH = this.container.offsetHeight || 440;
-      const clamped = OverlayContextMenu.clampPosition(clientX - minX, clientY - minY, menuW, menuH, width, height, 12);
-      this.container.style.left = `${minX + clamped.x}px`;
-      this.container.style.top = `${minY + clamped.y}px`;
-    };
-
-    applyClamp();
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => applyClamp());
-    }
-
-    if (tabs) this.container.querySelectorAll?.('.context-pages button')?.forEach(button => {
-      button.addEventListener('click', event => {
-        event.stopPropagation();
-        this.show(clientX, clientY, companion, button.dataset.page);
-        this.container.querySelector?.('.context-pages [aria-pressed="true"]')?.focus?.();
-      });
+  _readActions() {
+    const companion = this.currentCompanion;
+    this.peers = this.overlayApp?.companionManager?.pairPartners?.(companion) || [];
+    if (!this.peers.includes(this.pairPartner)) this.pairPartner = this.peers[0] || null;
+    this.actions = this.getActionList(companion, {
+      includeLighting: true, includeWindowActions: true, includeItemDrops: true,
+      includeCharacterSpecials: true, includeGroupPlay: true, peers: this.peers
     });
+    this.form = _MenuForms?.namedPackForm(companion.shell);
+    this.byId = new Map(this.actions.map(action => [action.id, action]));
+    this.quickMove = this.byId.get('window_release') || this.byId.get('window_sit') || this.byId.get('walk');
+    this.specials = this.actions.filter(a => a.category === 'SIGNATURE & EMOTES'
+      && !['meat_feast', 'cheer'].includes(a.id) && !a.id.startsWith('pack_form_'));
+    this.scenes = this.actions.filter(a => a.id.startsWith('story_'));
+    this.pairs = this.actions.filter(a => ['DUO', 'COUPLE'].includes(a.category));
+    this.group = this.actions.filter(a => a.id.startsWith('group_'));
+    this.hasPartners = !!(this.group.length || this.pairs.length || this.scenes.length);
+  }
+
+  _identity() {
+    const companion = this.currentCompanion;
+    const shell = companion.shell || {};
+    const base = typeof getShellAssetBasePath === 'function' ? getShellAssetBasePath : _MenuForms?.getShellAssetBasePath;
+    const form = this.form;
+    const fallback = '../../../assets/characters/ghostshell/preview.png';
+    const avatar = form && base ? base(shell) + '/' + _MenuForms.packArtwork(shell, 'idle.gif')
+      : shell.avatar || (shell.assetDir ? (base?.(shell) || '../../../assets/characters/' + shell.assetDir) + '/idle.gif' : fallback);
+    const name = form ? form.title.split(' · ')[0] : shell.name || shell.shortName || 'Companion';
+    const { isPinned, isSnoozed, surfaceRoute } = companion.physics || {};
+    const status = isSnoozed ? 'Snoozing' : isPinned ? 'Pinned' : companion._typing ? 'Typing'
+      : surfaceRoute?.goal?.hang ? 'Hanging' : surfaceRoute ? 'On a ledge' : 'On desktop';
+    const detail = form
+      ? `<button type="button" data-page="forms" aria-label="Change form, ${_menuText(form.labels[form.selected])}"
+          title="Change form · Next form (G)"><span>${_menuText(form.labels[form.selected])}</span>${_menuStrokeIcon('chevronRight', 10)}</button>`
+      : `<span class="context-status">${status}</span>`;
+    return `<div class="shimeji-context-header">
+      <img src="${_menuText(avatar)}" data-fallback-src="${fallback}" alt="" class="shimeji-context-avatar">
+      <div class="shimeji-context-titles">
+        <div class="shimeji-context-name" title="${_menuText(name)}">${_menuText(name)}</div>${detail}
+      </div>
+      ${_menuButton(this.byId.get('pin'), 'context-icon')}
+      ${_menuButton(this.byId.get('sleep'), 'context-icon')}
+    </div>`;
+  }
+
+  _home() {
+    const typing = this.byId.get('typing');
+    const treats = this.actions.filter(a => a.itemType).map(a => _menuButton(a, 'context-icon')).join('');
+    return `${_menuButton(this.byId.get('talk'))}
+      ${_menuButton(this.quickMove)}
+      ${_menuButton(this.byId.get('meat_feast'))}
+      ${_menuButton(this.byId.get('cheer'))}
+      ${!this.specials.length || typing.active ? _menuButton(typing) : ''}
+      ${this.specials.length ? _menuLink('animations', 'film') : ''}
+      ${_menuButton(this.byId.get('vision'))}
+      <div class="shimeji-context-divider"></div>
+      ${_menuLink('movement', 'move')}
+      ${this.actions.some(a => a.rideControl) ? _menuLink('ride', 'trayCarpet', this.currentCompanion.physics.rideProfile.label) : ''}
+      ${this.hasPartners ? _menuLink('together', 'users') : ''}
+      ${_menuLink('display', 'scale', this._percent(this.currentCompanion) + '%')}
+      <div class="context-drops" role="group" aria-label="Drop an item">Drop an item ${treats}</div>`;
+  }
+
+  _ride() {
+    const companion = this.currentCompanion;
+    const actions = this.actions.filter(a => a.rideControl);
+    if (!actions.length) return '';
+    this._loadRideScale(companion);
+    const pct = Math.round(companion.physics.rideScale * 100);
+    const label = _menuText(companion.physics.rideProfile.sizeLabel);
+    return `<label class="context-scale ride-scale">
+      <span>${label}</span><output>${pct}%</output>
+      <input aria-label="${label}" type="range" min="50" max="150" step="5"
+             value="${pct}" aria-valuetext="${pct}%">
+    </label>` + _menuGroup(companion.physics.rideProfile.label, actions);
+  }
+
+  _movement() {
+    const moves = this.actions.filter(a => a !== this.quickMove &&
+      (a.category === 'MOTION & KINEMATICS' || a.id === 'descend'));
+    const onWindow = a => /^(window|ledge)_/.test(a.id);
+    return _menuGroup('Desktop', moves.filter(a => !onWindow(a))) +
+      _menuGroup('Window edges', moves.filter(onWindow));
+  }
+
+  _display() {
+    const pct = this._percent(this.currentCompanion);
+    const presets = this.actions.filter(a => a.id.startsWith('size_'));
+    return `<label class="context-scale">
+        <span>Shell size</span><output>${pct}%</output>
+        <input aria-label="Custom shell size" type="range" min="2" max="500" step="1"
+          value="${pct}" aria-valuetext="${pct}%">
+      </label>
+      <div class="context-presets">${presets.map(a => _menuButton(a, 'context-preset')).join('')}</div>
+      ${_menuButton(this.byId.get('shell_lighting'), 'context-switch', 'Living Light')}
+      <div class="shimeji-context-category-header">All companions</div>
+      ${_menuButton(this.byId.get('hover_modal'), 'context-switch')}
+      ${_menuButton(this.byId.get('dnd'), 'context-switch')}`;
+  }
+
+  _together() {
+    const options = this.peers.map((peer, i) =>
+      `<option value="${i}" ${peer === this.pairPartner ? 'selected' : ''}>${_menuText(peer.shell.shortName || peer.shell.name || peer.id)}</option>`);
+    const partner = this.pairs.length && options.length
+      ? `<label class="duo-partner">Play with <select aria-label="Play with">${options.join('')}</select></label>` : '';
+    const scenes = new Map();
+    for (const scene of this.scenes) {
+      const title = scene.category === 'TOGETHER' ? 'Scenes' : scene.category === 'ALL THREE' ? 'All three'
+        : scene.category.replace(/^WITH /, 'With ');
+      if (!scenes.has(title)) scenes.set(title, []);
+      scenes.get(title).push(scene);
+    }
+    return [...scenes].map(([title, actions]) => _menuGroup(title, actions)).join('') +
+      partner + this.pairs.map(a => _menuButton(a)).join('') + _menuGroup('Group play', this.group);
+  }
+
+  _forms() {
+    const form = this.form;
+    return Object.entries(form.labels).map(([id, label]) => _menuButton({
+      id: 'pack_form_' + id, label, active: form.selected === id,
+      icon: _menuStrokeIcon('sparkles', 16), shortcut: form.next === id ? 'G' : null
+    })).join('');
+  }
+
+  _body(page) {
+    switch (page) {
+      case 'ride': return this._ride();
+      case 'movement': return this._movement();
+      case 'display': return this._display();
+      case 'together': return this._together();
+      case 'forms': return this._forms();
+      case 'animations': return [...this.specials, this.byId.get('typing')].map(a => _menuButton(a)).join('');
+      default: return this._home();
+    }
+  }
+
+
+  _navigate(page, restore) {
+    const { container, currentCompanion: companion } = this;
+    const previous = this.page;
+    const oldScroll = container.querySelector?.('.shimeji-context-items')?.scrollTop || 0;
+    if (previous === 'actions') this.homeScroll = oldScroll;
+    this._readActions();
+    if (this.byId.has('story_stop') && !previous) page = 'together';
+    if ((page === 'together' && !this.hasPartners) || (page === 'forms' && !this.form)) {
+      page = 'actions';
+    }
+    const home = page === 'actions';
+    this.page = page;
+    container.innerHTML = `
+      ${home ? this._identity() : `<button type="button" class="context-back" data-page="actions"
+        aria-label="Back to actions" title="Back (Esc)">${_menuStrokeIcon('chevronLeft', 14)}
+        <strong>${_menuText(_menuPageTitles[page])}</strong>
+        <span>${_menuText(companion.shell?.shortName || companion.shell?.name || '')}</span></button>`}
+      <div class="shimeji-context-items">${this._body(page)}</div>
+      <div class="context-feedback" role="status"></div>
+      <div class="context-footer">
+        ${_menuButton(this.byId.get('settings'))}
+        ${_menuButton(this.byId.get('dismiss'))}
+      </div>`;
+    this._position();
+    const items = container.querySelector?.('.shimeji-context-items');
+    if (items) items.scrollTop = restore ? oldScroll : home ? this.homeScroll : 0;
+    const target = restore || (home && previous ? `[data-page="${previous}"]` : null);
+    const focus = target ? container.querySelector?.(target) : null;
+    if (focus?.focus) focus.focus({ preventScroll: !!restore });
+    else container.focus?.({ preventScroll: true });
+    if (page === 'forms') {
+      items?.querySelector?.('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    if (page === 'display') this._bindScale(companion);
+    if (page === 'ride') this._bindRideScale(companion);
+    const select = container.querySelector?.('.duo-partner select');
+    select?.addEventListener?.('change', () => {
+      this.pairPartner = this.peers[Number(select.value)];
+      this._navigate('together', '.duo-partner select');
+    });
+  }
+
+  _position() {
+    const { x, y } = this.origin;
+    const viewport = this.overlayApp?.getMonitorViewportBounds?.(x, y, 1, 1);
+    const { minX = 0, minY = 0, width = globalThis.innerWidth || 1920, height = globalThis.innerHeight || 1080 } = viewport || {};
+    const el = this.container;
+    el.style.maxHeight = Math.max(0, height - 24) + 'px';
+    el.style.maxWidth = Math.max(0, width - 24) + 'px';
+    // Anchor shorter panels to the top of the menu on the originating display.
+    const clamped = OverlayContextMenu.clampPosition(x - minX, (this.homeTop ?? y) - minY,
+      el.offsetWidth || 256, el.offsetHeight || 440, width, height);
+    el.style.left = `${minX + clamped.x}px`;
+    el.style.top = `${minY + clamped.y}px`;
+    if (this.page === 'actions') this.homeTop = minY + clamped.y;
+  }
+
+  _bindRideScale(companion) {
     const rideSlider = this.container.querySelector?.('.ride-scale input');
     if (rideSlider?.addEventListener) {
       rideSlider.addEventListener('input', () => {
@@ -1229,68 +1024,41 @@ class OverlayContextMenu {
       });
       rideSlider.addEventListener('change', () => this.saveRideScale(companion));
     }
-    const slider = this.container.querySelector?.('.context-scale:not(.ride-scale) input');
-    if (slider?.addEventListener) {
-      // Preview against the clicked actor. Only persist a committed value.
-      slider.addEventListener('input', () => {
-        const pct = Number(slider.value);
-        slider.setAttribute('aria-valuetext', pct + '%');
-        slider.closest('label').querySelector('output').textContent = pct + '%';
-        this.overlayApp.applyShellSizes({ [companion.id]: pct / 200 });
-        for (const preset of this.container.querySelectorAll('[data-action^="size_"]')) {
-          const selected = preset.dataset.action === 'size_' + pct;
-          preset.classList.toggle('is-active', selected);
-          const check = preset.querySelector('.is-check');
-          if (check) check.hidden = !selected;
-        }
-      });
-      slider.addEventListener('change', () => {
-        this.overlayApp.applyScalePreset(Number(slider.value) / 200, companion);
-      });
-    }
-    const select = this.container.querySelector?.('.duo-partner select');
-    if (select && peers.length && typeof document !== 'undefined') {
-      peers.forEach((c, i) => {
-        const option = document.createElement('option');
-        option.value = String(i);
-        option.textContent = c.shell.shortName || c.shell.name || c.id;
-        option.selected = c === this.pairPartner;
-        select.appendChild(option);
-      });
-      select.addEventListener('change', () => {
-        this.pairPartner = peers[Number(select.value)];
-        const scrollTop = itemsEl?.scrollTop || 0;
-        this.show(clientX, clientY, companion);
-        const next = this.container.querySelector('.shimeji-context-items');
-        if (next) next.scrollTop = scrollTop;
-        this.container.querySelector('.duo-partner select')?.focus({ preventScroll: true });
-      });
-    }
-    const items = this.container.querySelectorAll ? this.container.querySelectorAll('.shimeji-context-item') : [];
-    if (items && items.forEach) {
-      items.forEach((item) => {
-        item.addEventListener('click', (e) => {
-          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-          const actId = item.getAttribute('data-action');
-          this._activate(actId);
-        });
-      });
-    }
+  }
+
+  _bindScale(companion) {
+    const slider = this.container.querySelector?.('.context-scale input');
+    slider?.addEventListener?.('input', () => {
+      const pct = Number(slider.value);
+      slider.setAttribute('aria-valuetext', pct + '%');
+      slider.closest('label').querySelector('output').textContent = pct + '%';
+      this.overlayApp.applyShellSizes({ [companion.id]: pct / 200 });
+      for (const preset of this.container.querySelectorAll('[data-action^="size_"]')) {
+        preset.setAttribute('aria-pressed', String(preset.dataset.action === 'size_' + pct));
+      }
+    });
+    slider?.addEventListener?.('change', () => {
+      this.overlayApp.applyScalePreset(Number(slider.value) / 200, companion);
+    });
   }
 
   _activate(id) {
     const companion = this.currentCompanion;
+    if (this.page === 'display' && (id.startsWith('size_') || ['shell_lighting', 'hover_modal', 'dnd'].includes(id))) {
+      this.dispatchAction(id, companion);
+      if (this.isOpen) this._navigate('display', `[data-action="${id}"]`);
+      return;
+    }
     if (id.startsWith('story_') && !this.dispatchAction(id, companion)) {
-      const status = this.container?.querySelector?.('.shimeji-context-sub');
-      if (status) {
-        status.setAttribute('role','status');
-        status.textContent = this.overlayApp?.companionManager?.stories?.reason || 'Wait for free, unpinned partners';
-      }
+      const status = this.container.querySelector('.context-feedback');
+      status.textContent = this.overlayApp?.companionManager?.stories?.reason || 'Wait for free, unpinned partners';
+      this._position();
       return;
     }
     this.hide();
     if (!id.startsWith('story_')) this.dispatchAction(id, companion);
   }
+
 
   hide() {
     if (!this.isOpen) return;
@@ -1301,6 +1069,7 @@ class OverlayContextMenu {
     }
     this.currentCompanion?.syncAttentiveHold?.();
     this.currentCompanion = null;
+    this.peers = [];
     if (this.overlayApp && typeof this.overlayApp.restorePassThroughAfterMenuClose === 'function') {
       this.overlayApp.restorePassThroughAfterMenuClose();
     } else if (typeof window !== 'undefined' && window.ghostShellApi && typeof window.ghostShellApi.setIgnoreMouseEvents === 'function') {

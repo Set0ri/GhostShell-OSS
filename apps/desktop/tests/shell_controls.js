@@ -371,11 +371,24 @@ async function checkContextActions({ check, byId, settle, fits }) {
     new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: name, ...options }));
   const choose = action => {
     open();
-    const item = menu.container.querySelector('[data-action="' + action + '"]');
+    const display = /^(size_|dnd|hover_modal|shell_lighting)/.test(action);
+    const selector = '[data-action="' + action + '"]';
+    if (!menu.container.querySelector(selector)) {
+      const page = display ? 'display' : action.startsWith('group_') ? 'together' : 'movement';
+      window.clickShellControl(menu.container.querySelector('[data-page="' + page + '"]'));
+      check(menu.isOpen && fits(menu.container), page + ' stays on screen');
+    }
+    const item = menu.container.querySelector(selector);
     check(item, 'menu has ' + action);
     item.scrollIntoView({ block: 'center' });
     window.clickShellControl(item);
-    check(!menu.isOpen, 'close after ' + action);
+    if (display) {
+      check(menu.isOpen && menu.page === 'display', 'keep adjusting ' + action);
+      if (action.startsWith('size_')) {
+        check(menu.container.querySelector(selector).getAttribute('aria-pressed') === 'true', 'selected size ' + action);
+      }
+      menu.hide();
+    } else check(!menu.isOpen, 'close after ' + action);
   };
   app.setDisplayTopology(window.DisplayTopology.computeVirtualDesktopTopology([
     { id: 1, bounds: { x: 0, y: 0, width: 400, height: 520 } },
@@ -387,7 +400,34 @@ async function checkContextActions({ check, byId, settle, fits }) {
   key('Delete', { metaKey: true });
   check(menu.isOpen && manager.getActiveCompanion() === c, 'protect against accidental recall');
   key('ArrowDown');
-  check(document.activeElement.dataset.action === 'meat_feast', 'arrow focus');
+  check(document.activeElement.dataset.action === 'talk', 'arrow focus');
+  const movement = () => menu.container.querySelector('[data-page="movement"]');
+  movement().focus();
+  key('ArrowRight');
+  check(menu.page === 'movement' && p.isAttentiveHold, 'navigate without releasing companion');
+  key('Escape');
+  check(menu.isOpen && document.activeElement === movement(), 'restore focus on Back');
+  if (p.rideProfile) {
+    menu.container.querySelector('[data-page="ride"]').click();
+    check(menu.container.querySelector('[data-action="ride_stand"]') && menu.container.querySelector('.ride-scale input'),
+      'Air ride panel includes flight and size controls');
+    key('Escape');
+  }
+  const body = menu.container.querySelector('.shimeji-context-items');
+  check(body.scrollHeight === body.clientHeight, 'all quick actions visible without scrolling');
+  const row = id => menu.container.querySelector('[data-action="' + id + '"]').getBoundingClientRect();
+  for (const [first, second] of [['talk', 'window_sit'], ['settings', 'dismiss']]) {
+    const a = row(first), b = row(second);
+    check(a.left === b.left && a.width === b.width && a.bottom <= b.top, first + ' and ' + second + ' stack vertically');
+  }
+  menu.container.querySelector('[data-page="display"]').click();
+  const scale = menu.container.querySelector('input[type="range"]');
+  scale.value = '137';
+  scale.dispatchEvent(new Event('input'));
+  scale.dispatchEvent(new Event('change'));
+  check(menu.container.querySelector('output').textContent === '137%', 'live size value');
+  key('Escape');
+  check(menu.container.querySelector('[data-page="display"] .context-value').textContent === '137%', 'quick actions reflect new size');
   key('Escape');
   check(!p.isAttentiveHold && !menu.isOpen, 'release hold after Escape');
   app.setDisplayTopology(null);
@@ -493,6 +533,7 @@ async function checkContextActions({ check, byId, settle, fits }) {
   window.clickShellControl('dockBtnDismiss');
   check(!manager.companions.has(c.id) && manager.getActiveCompanion() === peer, 'dock recall focuses remaining companion');
   menu.show(225, 130, peer);
+  menu.container.querySelector('[data-page="animations"]').click();
   const shortcuts = [...menu.container.querySelectorAll('.context-item-shortcut:not(.is-check)')].map(el => el.textContent);
   check(new Set(shortcuts).size === shortcuts.length && shortcuts.includes('Shift+L'), 'specials have unique shortcuts');
   key('l', { shiftKey: true });

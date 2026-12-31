@@ -839,13 +839,19 @@ runTest('Verify 1.0 Desktop Do Not Disturb setting turns off notification bubble
   const fs = require('fs');
   const mainSrc = fs.readFileSync(path.join(__dirname, '../../../apps/desktop/main.js'), 'utf8');
   const settingsSrc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'components', 'settings.js'), 'utf8');
-  const ctxMenuSrc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'components', 'overlay_context_menu.js'), 'utf8');
   const overlaySrc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'overlay_app.js'), 'utf8');
   const talkBarSrc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'components', 'talk_bar.js'), 'utf8');
 
   assert.ok(mainSrc.includes('do_not_disturb: false'), 'main.js DEFAULT_SETTINGS must default do_not_disturb to false');
   assert.ok(settingsSrc.includes('id="chkDoNotDisturb"'), 'Settings UI must expose #chkDoNotDisturb switch row');
-  assert.ok(ctxMenuSrc.includes("id: 'dnd'") && ctxMenuSrc.includes('Do Not Disturb:'), 'OverlayContextMenu must expose Do Not Disturb toggle');
+  const overlay = { doNotDisturb: false, setDoNotDisturb(value) { this.doNotDisturb = value; } };
+  const menu = new OverlayContextMenu(overlay);
+  const companion = { shell: {} };
+  const dnd = () => menu.getActionList(companion).find(a => a.id === 'dnd');
+  assert.strictEqual(dnd().label, 'Do not disturb');
+  assert.strictEqual(dnd().active, false);
+  menu.dispatchAction('dnd', companion);
+  assert.strictEqual(dnd().active, true, 'menu should reflect the notification setting after toggling');
   assert.ok(talkBarSrc.includes("token: '/dnd'"), 'TalkBar must expose /dnd slash command');
   assert.ok(overlaySrc.includes('setDoNotDisturb(') && overlaySrc.includes('if (this.doNotDisturb) return true;'), 'OverlayApp must implement setDoNotDisturb and gate isMuteMode()');
 });

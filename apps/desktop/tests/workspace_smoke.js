@@ -2064,6 +2064,7 @@ async function checkPairMenu({ check, settle }) {
   const green = actor('emerald_empress', 480);
   const play = (a,b,action) => {
     menu.show(120,120,a);
+    menu.container.querySelector('[data-page="together"]').click();
     const select = menu.container.querySelector('.duo-partner select');
     check(select && select.options.length >= (action === 'duo_knight_oath' ? 2 : 1), 'explicit partner picker ' + JSON.stringify(
       [...manager.companions.values()].map(c => [c.id, c.shell.assetDir, c.physics.state, manager.pairPartners(c).length])));
@@ -2093,6 +2094,7 @@ async function checkPairMenu({ check, settle }) {
   const peer = actor('serpent_heiress', 311);
   menu.pairPartner = peer;
   menu.show(120, 120, mage);
+  menu.container.querySelector('[data-page="together"]').click();
   menu.container.querySelector('[data-action="couple_dance"]').click();
   await settle(() => mage.spriteImg.src.includes('couple_dance') && mage.spriteImg.naturalWidth);
   check(peer.mascotEl.style.opacity === '0', 'couple animation has only one visible sprite');

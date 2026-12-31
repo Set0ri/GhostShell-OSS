@@ -983,7 +983,7 @@ runTest('Verify overlay mouse pass-through registers context menu selectors', ()
   assert.ok(code.includes('.shimeji-context-menu'), 'interactiveSelectors must include .shimeji-context-menu');
 });
 
-runTest('Verify OverlayContextMenu DOM generation, header, subtitle, items and hide cleanup', () => {
+runTest('Verify OverlayContextMenu quick actions, Movement navigation and cleanup', () => {
   let passThroughCalledWith = null;
   global.window = {
     innerWidth: 1920,
@@ -1021,13 +1021,35 @@ runTest('Verify OverlayContextMenu DOM generation, header, subtitle, items and h
   assert.strictEqual(mockContainer.style.left, '500px');
   assert.strictEqual(mockContainer.style.top, '400px');
 
-  // Assert DOM contents
-  assert.ok(mockContainer.innerHTML.includes('Monkey D. Luffy · Captain'), 'Header must contain subtitle');
-  assert.ok(mockContainer.innerHTML.includes('Patrol Floor'), 'Items must include Patrol Floor');
-  assert.ok(mockContainer.innerHTML.includes('Climb Nearest Wall'), 'Items must include Climb Nearest Wall');
-  assert.ok(mockContainer.innerHTML.includes('Kinematic Leap'), 'Items must include Kinematic Leap');
-  assert.ok(mockContainer.innerHTML.includes('Dismiss / Recall Companion'), 'Items must include Dismiss');
-  assert.ok(mockContainer.innerHTML.includes('danger-item'), 'Dismiss item must have danger-item class');
+  const home = mockContainer.innerHTML;
+  assert.ok(home.includes('Luffy') && home.includes('data-action="talk"'));
+  assert.ok(home.includes('Sit on an edge') && home.includes('data-page="movement"'));
+  assert.ok(home.includes('danger-item') && home.includes('Recall'), 'Recall stays at the bottom');
+  assert.ok(!home.includes('data-action="walk"') && !home.includes('data-page="together"'));
+  menu._navigate('movement');
+  for (const id of ['walk', 'climb', 'jump', 'window_hang', 'window_perch', 'dismiss']) {
+    assert.ok(mockContainer.innerHTML.includes(`data-action="${id}"`), id);
+  }
+  assert.ok(!mockContainer.innerHTML.includes('data-action="window_sit"'), 'avoid duplicate primary action');
+  menu._navigate('actions');
+  assert.strictEqual(mockContainer.innerHTML, home);
+
+  // A long or user-defined label must remain text, including in tooltips and select options.
+  const peer = { id: 'peer', shell: { shortName: '<friend>' } };
+  const manager = {
+    companions: new Map([['luffy', mockCompanion], ['peer', peer]]),
+    pairPartners: () => [peer],
+    pairOptions: () => [{ id: 'duo_pizza', label: 'Share "pizza" & <cake>' }]
+  };
+  menu.overlayApp = { companionManager: manager };
+  menu._navigate('actions');
+  assert.ok(mockContainer.innerHTML.includes('data-page="together"'));
+  menu._navigate('together');
+  assert.ok(mockContainer.innerHTML.includes('data-action="group_stack"'));
+  assert.ok(mockContainer.innerHTML.includes('data-action="duo_pizza"'));
+  assert.ok(mockContainer.innerHTML.includes('&lt;friend&gt;') && mockContainer.innerHTML.includes('&lt;cake&gt;'));
+  assert.ok(!mockContainer.innerHTML.includes('<cake>') && !mockContainer.innerHTML.includes('<friend>'));
+  menu.overlayApp = null;
 
   // Hide menu
   menu.hide();
@@ -2926,11 +2948,13 @@ runTest('Verify OverlayContextMenu categorized groups, keyboard shortcut mapping
   menu.show(300, 300, mockCompanion);
 
   const html = mockContainer.innerHTML;
-  assert.ok(html.includes('shimeji-context-category-header'), 'Must render category headers');
-  assert.ok(html.includes('MOTION &amp; KINEMATICS') || html.includes('MOTION & KINEMATICS'), 'Must render Motion category');
-  assert.ok(html.includes('SIGNATURE &amp; EMOTES') || html.includes('SIGNATURE & EMOTES'), 'Must render Signature category');
-  assert.ok(html.includes('context-item-shortcut'), 'Must render keyboard shortcut tags');
-  assert.ok(html.includes('>W<') || html.includes('>P<') || html.includes('>Z<'), 'Must include shortcut badges');
+  assert.ok(html.includes('data-page="display"') && html.includes('data-page="movement"'));
+  assert.ok(html.includes('context-item-shortcut') && html.includes('>F<'));
+  menu._navigate('movement');
+  assert.ok(mockContainer.innerHTML.includes('shimeji-context-category-header'));
+  assert.ok(mockContainer.innerHTML.includes('Window edges') && mockContainer.innerHTML.includes('>W<'));
+  menu._navigate('display');
+  assert.ok(mockContainer.innerHTML.includes('Custom shell size') && mockContainer.innerHTML.includes('role="switch"'));
 
   menu.hide();
 });
