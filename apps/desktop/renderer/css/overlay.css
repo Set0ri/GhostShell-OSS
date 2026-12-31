@@ -324,8 +324,10 @@
   opacity: 0;
 }
 
-.shell-ride:hover .ride-handle::before,
-.ride-handle:focus-visible::before, .ride-handle.resizing::before { opacity: 1; }
+/* Pointer hover takes precedence over keyboard focus on the opposite end. */
+.ride-handle:hover::before,
+.ride-handle.resizing::before,
+.shell-ride:not(:hover) .ride-handle:focus-visible::before { opacity: 1; }
 
 .ride-handle.resizing::after {
   content: attr(aria-valuetext);

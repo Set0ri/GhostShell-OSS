@@ -2025,6 +2025,35 @@ async function checkEvolutionOverlay({ check, settle }) {
     'same actor, coordinates and action return with no evolution button');
 }
 
+// Native mouse motion drives :hover and verifies the actual resize hit areas.
+async function checkRideHover(wc) {
+  const targets = await wc.executeJavaScript(`(async () => {
+    const overlay = window.ghostShellOverlay;
+    const rider = overlay.companionManager.getActiveCompanion();
+    const p = rider.physics;
+    overlay.heartbeatClock.stop();
+    p.stop();
+    p.x = innerWidth / 2;
+    p.y = p.floorY;
+    if (!p.rideCommand('ride_stand')) throw new Error('Cannot board for hover check');
+    for (let i = 0; i < 240; i++) p.tick(1 / 60);
+    await rider.rideEl.querySelector('img').decode();
+    return ['.ride-handle.left', '.ride-deck', '.ride-handle.right'].map(selector => {
+      const { x, y, width, height } = rider.rideEl.querySelector(selector).getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    });
+  })()`);
+  for (const [i, expected] of ['left', '', 'right'].entries()) {
+    await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', ...targets[i] });
+    const visible = await wc.executeJavaScript(`[...document.querySelectorAll('.ride-handle')]
+      .filter(el => getComputedStyle(el, '::before').opacity === '1')
+      .map(el => el.classList.contains('left') ? 'left' : 'right').join(',')`);
+    if (visible !== expected) throw new Error('Ride handles at ' + (expected || 'center') + ': ' + visible);
+  }
+  await wc.executeJavaScript('window.ghostShellOverlay.companionManager.getActiveCompanion().physics.cancelRide()');
+  console.log('PASS checkRideHover');
+}
+
 async function checkOverlay({ check, byId, settle }) {
   const overlay = window.ghostShellOverlay;
   await settle(() => overlay.companionManager.getActiveCompanion());
@@ -2439,6 +2468,7 @@ async function main() {
   await run(checkDockMotion);
   await motion('reduce');
   await run(checkDockMotionStopped);
+  await checkRideHover(wc);
   await motion('no-preference');
   await run(checkOverlayScale);
   await motion('reduce');
