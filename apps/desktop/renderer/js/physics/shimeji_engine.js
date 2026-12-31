@@ -9,6 +9,7 @@ const MotionLibrary = typeof ShellLibrary !== 'undefined' ? ShellLibrary
 
 const Travel = (typeof require !== 'undefined') ? require('./surface_motion.js') : SurfaceMotion;
 const Motion = Travel.motion;
+const Rides = typeof require === 'function' ? require('./air_ride.js') : AirRide;
 
 const WardrobeController = typeof require === 'function'
   ? require('./ruby_wardrobe.js') : (typeof RubyWardrobe !== 'undefined' ? RubyWardrobe : null);
@@ -559,6 +560,8 @@ class ShimejiPhysicsEngine {
     this._climbWallSide = null;
     this.desktopWindows = [];
     this.surfaceRoute = null;
+    this.airRide = null;
+    this.rideScale = 1;
     this.frontFlight = null;
     this.frontAir = this.state === ShimejiState.FALL && this._usesFrontFall();
     Travel.settings(this, options);
@@ -705,7 +708,25 @@ class ShimejiPhysicsEngine {
       this.customActionHoldRemainingMs > 0));
   }
 
+  get rideProfile() { return Rides.profile(this.shell); }
+  get canRideSeated() { return Rides.canSit(this); }
+
+  setRideScale(scale) { Rides.resize(this, scale); }
+
+  rideCommand(action) {
+    if (!this.rideProfile || this.isPinned || this.isSnoozed || this.isDragging) return false;
+    if (!this.airRide && (action === 'ride_stand' || (action === 'ride_sit' && this.canRideSeated))) {
+      Travel.release(this);
+    }
+    return Rides.command(this, action);
+  }
+
+  cancelRide() {
+    if (this.airRide) Rides.finish(this);
+  }
+
   displayPackClip(file) {
+    if (this.airRide) return this.shell.capabilities.clips[this.airRide.clip] || file;
     if (this.wardrobe) file = this.wardrobe.display(file);
     const motion = this.shell?.capabilities?.motion;
     if (!motion) return file;
@@ -1330,7 +1351,7 @@ class ShimejiPhysicsEngine {
    * into calm IDLE ('Stand') when the user hovers, presses, or clicks the shell.
    */
   haltLocomotionForAttention() {
-    if (this.surfaceRoute || this.frontFlight) return;
+    if (this.surfaceRoute || this.frontFlight || this.airRide) return;
     if (this.isDragging || this.isSnoozed) return;
     this.actionQueue = [];
     this.vx = 0;
@@ -1588,6 +1609,14 @@ class ShimejiPhysicsEngine {
       return;
     }
 
+    if (this.airRide) {
+      if (this.isPinned || this.isSnoozed || this.surfaceRoute) this.cancelRide();
+      else {
+        Rides.tick(this, dt);
+        this._emitTick();
+        return;
+      }
+    }
     if (this.isPinned) {
       if (!this.isSnoozed && this.customActionHoldRemainingMs > 0) {
         this._advanceCustomHold(dt);
@@ -2460,6 +2489,13 @@ class ShimejiPhysicsEngine {
     this.detachFromStack(false);
     this._raceSpeedOverride = 0;
     this.customActionHoldRemainingMs = 0;
+    if (this.airRide) {
+      this.airRide.grab = [clientX - this.x, clientY - this.y];
+      Rides.drag(this);
+      this.dragHistory = [];
+      this._emitTick();
+      return;
+    }
     this.triggerAction('Pinched');
     this.setState(ShimejiState.BALLOON);
     const held = this.shell?.capabilities?.clips?.dragged;
@@ -2474,8 +2510,8 @@ class ShimejiPhysicsEngine {
 
   dragTo(clientX, clientY) {
     if (!this.isDragging) return;
-    this.x = clientX - (this.width / 2);
-    this.y = clientY - (this.height / 2);
+    this.x = clientX - (this.airRide?.grab?.[0] ?? this.width / 2);
+    this.y = clientY - (this.airRide?.grab?.[1] ?? this.height / 2);
 
     if (this.displayTopology) {
       this._refreshMonitorSurfaceBounds();
@@ -2486,6 +2522,11 @@ class ShimejiPhysicsEngine {
       }
     }
 
+    if (this.airRide) {
+      Rides.drag(this);
+      this._emitTick();
+      return;
+    }
     const now = performance.now();
     this.dragHistory.push({ x: clientX, y: clientY, t: now });
     if (this.dragHistory.length > 5) this.dragHistory.shift();
@@ -2538,6 +2579,11 @@ class ShimejiPhysicsEngine {
     }
     this._dragStartMonitorId = null;
 
+    if (this.airRide) {
+      Rides.drag(this);
+      this._emitTick();
+      return;
+    }
     const { releaseVx, releaseVy, gentle, target } = this.dragLanding();
     if (target && Travel.begin(this, target, false, true)) {
       this.isDeploymentDrop = false;
@@ -2611,6 +2657,10 @@ class ShimejiPhysicsEngine {
   }
 
   triggerAction(action, options = {}) {
+    if (this.airRide) {
+      if (options?.autonomous || this._choosingBehavior) return false;
+      this.cancelRide();
+    }
     // A manual action (including a brief grab between beats) ends this participant's turn.
     this.groupPlay = options?.groupPlay ?? null;
     if (!options?.autonomous && !this._choosingBehavior) this.interruptPlan?.('manual action');

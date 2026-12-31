@@ -255,6 +255,7 @@ const SurfaceMotion = (() => {
   }
   function begin(p, choice, preferClimb = true, placed = false) {
     if (!choice || p.windowSensing === false || p.isDragging || p.isPinned || p.isSnoozed) return false;
+    p.cancelRide?.();
     const { win, panel, goal, seatOnly = false } = choice;
     // A pending group cue or automatic perch must not replace a requested seat.
     if (seatOnly) {

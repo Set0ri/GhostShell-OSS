@@ -16,7 +16,7 @@ const PairPlay = (() => {
     return motion.group({ kind: 'options', actors: [actor(a),actor(b)], ...permissions(manager) }) || [];
   }
 
-  const free = c => c?.physics && !c.physics.isDragging && !c.physics.isSnoozed &&
+  const free = c => c?.physics && !c.physics.airRide && !c.physics.isDragging && !c.physics.isSnoozed &&
     !c.physics.isPinned && !c.physics.isDeploymentDrop && !c.physics.surfaceRoute &&
     !c.physics.frontFlight && !c._scene && !c._typing && !c._hiddenForCoupleVignette && !c._pairSession;
   function partners(manager, anchor) {

@@ -101,6 +101,7 @@ class ActionDockWingComponent {
     this.isRightWing = options.isRightWing !== undefined ? Boolean(options.isRightWing) : false;
 
     this.activeShell = options.activeShell || null;
+    this.getRideButton = options.getRideButton;
     this.onAction = options.onAction || (() => {});
     this.onVisionAction = options.onVisionAction || null;
     this.onScalePresetChange = options.onScalePresetChange || null;
@@ -272,6 +273,7 @@ class ActionDockWingComponent {
 
     const visionActive = this.expandedMode === 'vision';
     const controlsActive = this.expandedMode === 'controls';
+    const ride = controlsActive && this.getRideButton?.();
 
     const drawerHtml = visionActive ? `
       <div class="dock-main-area wing-expand-area is-open mode-vision" id="dockMainArea" data-drawer-mode="vision">
@@ -330,10 +332,16 @@ class ActionDockWingComponent {
               ${_filledTrayIcon(treat.icon, 17)}
               <span class="sr-only">Drop ${treat.label}</span>
             </button>
+            ${ride ? `
+            <button class="dock-quick-card wing-matrix-btn ${ride.active ? 'is-active' : ''}" id="dockBtnRide"
+                    type="button" data-ctrl-act="ride" data-action="ride" data-tip="${ride.label}" aria-label="${ride.label}">
+              ${_filledTrayIcon(ride.icon, 19)}
+              <span class="sr-only">${ride.label}</span>
+            </button>` : `
             <button class="dock-quick-card wing-matrix-btn" id="dockQuickCenter" type="button" data-ctrl-act="center" data-action="center" data-tip="Center" aria-label="Center Shell">
               ${_filledTrayIcon('center', 17)}
               <span class="sr-only">Center</span>
-            </button>
+            </button>`}
             <button class="dock-quick-card wing-matrix-btn dock-dismiss-btn is-danger" id="dockBtnDismiss" type="button" data-ctrl-act="dismiss" data-action="dismiss" data-tip="Recall" aria-label="Recall Shell">
               ${_filledTrayIcon('recall', 17)}
               <span class="sr-only">Recall</span>
@@ -485,7 +493,13 @@ class ActionDockWingComponent {
       }
     }
 
-    // 3x3 Settings Matrix tiles
+    // Settings tiles and optional ride control
+    const btnRide = this.container.querySelector('#dockBtnRide');
+    btnRide?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.onAction('ride');
+    });
+
     const btnSig = this.container.querySelector('#dockQuickSignature');
     if (btnSig) {
       btnSig.addEventListener('click', (e) => {

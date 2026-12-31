@@ -43,6 +43,7 @@ const CompanionsData = (typeof ALL_COMPANIONS !== 'undefined')
   ? ALL_COMPANIONS
   : ((typeof require !== 'undefined' && require('./data.js').ALL_COMPANIONS) || (typeof COMPANIONS !== 'undefined' ? COMPANIONS : (typeof require !== 'undefined' ? require('./data.js').COMPANIONS : [])));
 
+const overlayVariants = globalThis.ShellVariants || require('../../../../shared/shelldex/variants.js');
 const overlayRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('./shell_roster.js');
 // Historical capture/playback can still request an exact built-in ID. Never
 // append these records to the shared catalog or alias one character to another.
@@ -763,18 +764,30 @@ class CompanionInstance {
     return this.getMood();
   }
 
-  _formatHoverPersonaName(rawName) {
-    const cleaned = _stripEmojis(rawName || 'Shell')
+  _formatHoverPersonaName() {
+    const rawName = this.shell.shortName || this.shell.name || 'Shell';
+    const name = _stripEmojis(rawName)
       .replace(/\s*\(.*?\)\s*/g, ' ')
       .replace(/\b\d+f(?:ps)?\b/gi, '')
+      .split(/[·|]|\s+[—–-]\s+/)[0]
       .replace(/\s+/g, ' ')
       .trim();
-    return cleaned || _stripEmojis(rawName || 'Shell');
+    // Some older packs use just the style name or append it without a separator.
+    const edition = overlayVariants.lookup(this.shell.id);
+    if (edition && (name === edition.style || name === `${edition.name} ${edition.style}`)) return edition.name;
+    return name || edition?.name || 'Shell';
+  }
+
+  _rideStatus() {
+    const ride = this.physics?.airRide;
+    if (!ride) return '';
+    if (ride.phase === 'descend' || ride.phase === 'land') return 'Landing';
+    return ride.hold ? 'Hovering' : 'Flying';
   }
 
   _updateHoverCardContent() {
     if (!this.hoverCard) return;
-    const shortName = this._formatHoverPersonaName(this.shell.shortName || this.shell.name || 'Shell');
+    const shortName = this._formatHoverPersonaName();
     const isAppMuted = Boolean(
       (this.manager && this.manager.overlayApp && (typeof this.manager.overlayApp.isMuteMode === 'function' ? this.manager.overlayApp.isMuteMode() : this.manager.overlayApp.isMuted)) ||
       (this.options && (this.options.isMuted || (typeof this.options.isMuteMode === 'function' && this.options.isMuteMode())))
@@ -791,7 +804,8 @@ class CompanionInstance {
 
     const meter = globalThis.Growth?.hover(this.shell) || '';
     // Keep the ready button mounted through status ticks and pointer presses.
-    const status = [shortName, hasUnread, this.unreadCount, meter, this.physics?.isPinned,
+    const flight = this._rideStatus();
+    const status = [shortName, flight, hasUnread, this.unreadCount, meter, this.physics?.isPinned,
       this.physics?.state, this.physics?.isZenMode].join('|');
     if (this._hoverStatus === status && this.hoverCard.innerHTML) return;
     this._hoverStatus = status;
@@ -807,6 +821,7 @@ class CompanionInstance {
     let activeStateLabel = '';
     if (this.physics) {
       if (this.physics.isPinned) activeStateLabel = 'Pinned';
+      else if (flight) activeStateLabel = flight;
       else if (this.physics.state === PhysicsState.CLIMBING_WALL) activeStateLabel = 'Climbing';
       else if (this.physics.state === PhysicsState.CEILING_CRAWL) activeStateLabel = 'Ceiling';
       else if (this.physics.isZenMode) activeStateLabel = 'Zen';
@@ -827,7 +842,7 @@ class CompanionInstance {
       else if (curState === PhysicsState.MEAT_FEAST || curState === PhysicsState.CHEER) stateClass = 'special';
 
       this.statusDot.className = `shimeji-status-dot ${stateClass}`;
-      this.statusDot.title = `${this.shell.shortName || this.shell.name} • ${curState}`;
+      this.statusDot.title = `${this._formatHoverPersonaName()} • ${this._rideStatus() || curState}`;
     }
     const isCardVisible = this.hoverCard && this.hoverCard.classList && (
       typeof this.hoverCard.classList.contains === 'function'
@@ -1177,9 +1192,110 @@ class CompanionInstance {
     }
   }
 
+  _createRideHandle(side) {
+    const p = this.physics, r = p.airRide;
+    const handle = document.createElement('div');
+    handle.className = 'ride-handle ' + (side < 0 ? 'left' : 'right');
+    handle.tabIndex = 0;
+    handle.setAttribute('role', 'slider');
+    handle.setAttribute('aria-label', r.skin.label + ' size, ' + (side < 0 ? 'left' : 'right') + ' end');
+    handle.setAttribute('aria-valuemin', '50');
+    handle.setAttribute('aria-valuemax', '150');
+    handle.title = 'Drag to resize';
+    const save = () => this.manager?.overlayApp?.contextMenu?.saveRideScale(this);
+    let grab = null;
+    handle.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !e.isPrimary || r.phase !== 'fly' || r.resizing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this._clearHoverTimers();
+      this.hideHoverCard();
+      handle.setPointerCapture(e.pointerId);
+      const width = this.mascotEl.getBoundingClientRect().width * r.skin.width;
+      grab = {pointer:e.pointerId, x:e.clientX, scale:p.rideScale, half:Math.max(1, width / 2)};
+      r.resizing = true;
+      handle.classList.add('resizing');
+    });
+    // Both edges scale around the rider. Keep the original grab offset so pressing never jumps.
+    handle.addEventListener('pointermove', e => {
+      if (grab?.pointer !== e.pointerId || p.airRide !== r) return;
+      const scale = grab.scale + side * (e.clientX - grab.x) / grab.half;
+      p.setRideScale(Math.round(scale * 20) / 20);
+    });
+    const finish = e => {
+      if (grab?.pointer !== e.pointerId) return;
+      const before = grab.scale;
+      grab = null;
+      r.resizing = false;
+      handle.classList.remove('resizing');
+      if (p.airRide !== r) return;
+      if (e.type === 'pointercancel') p.setRideScale(before);
+      else save();
+    };
+    handle.addEventListener('pointerup', finish);
+    handle.addEventListener('pointercancel', finish);
+    handle.addEventListener('lostpointercapture', finish);
+    handle.addEventListener('click', e => e.stopPropagation());
+    handle.addEventListener('keydown', e => {
+      const pct = Math.round(p.rideScale * 100);
+      const sizes = {ArrowLeft:pct-5, ArrowDown:pct-5, ArrowRight:pct+5, ArrowUp:pct+5, Home:50, End:150};
+      if (!Object.hasOwn(sizes, e.key) || p.airRide !== r) return;
+      e.preventDefault();
+      e.stopPropagation();
+      p.setRideScale(sizes[e.key] / 100);
+      save();
+    });
+    return handle;
+  }
+
+  _paintRide() {
+    const p = this.physics, r = p.airRide;
+    if (!r) {
+      this.rideEl?.remove();
+      this.rideEl = this.rideArt = null;
+      return;
+    }
+    if (!this.rideArt) {
+      const el = this.rideEl = document.createElement('div');
+      el.className = 'shell-ride';
+      const art = this.rideArt = document.createElement('img');
+      art.alt = '';
+      art.draggable = false;
+      if (r.skin.tint) el.dataset.tint = r.skin.tint;
+      // Let the central band use the shell's existing drag and context-menu handlers.
+      const deck = document.createElement('div');
+      deck.className = 'ride-deck';
+      deck.title = 'Drag to move. Drag either end to resize.';
+      el.append(art, deck, this._createRideHandle(-1), this._createRideHandle(1));
+      this.mascotEl.insertBefore(el, this.spriteImg);
+    }
+    const el = this.rideEl, art = el.style;
+    if (el.dataset.phase !== r.phase) el.dataset.phase = r.phase;
+    const design = this.rideDesign && Object.hasOwn(r.skin.designs || {}, this.rideDesign)
+      ? this.rideDesign : r.skin.art;
+    if (el.dataset.design !== design) {
+      el.dataset.design = design;
+      this.rideArt.src = 'assets/rides/' + design + '.svg';
+    }
+    if (el.dataset.scale !== String(p.rideScale)) {
+      el.dataset.scale = String(p.rideScale);
+      art.width = r.skin.width * p.rideScale * 100 + '%';
+      const pct = Math.round(p.rideScale * 100);
+      for (const handle of el.querySelectorAll('.ride-handle')) {
+        handle.setAttribute('aria-valuenow', pct);
+        handle.setAttribute('aria-valuetext', pct + '%');
+      }
+    }
+    const contact = (r.artContact * 100) + '%';
+    art.top = (r.deck - p.y) + 'px';
+    art.transformOrigin = '50% ' + contact;
+    art.transform = 'translate(-50%, -' + contact + ') rotate(' + r.lean.toFixed(2) + 'deg) scale(' + r.reveal.toFixed(3) + ')';
+    art.opacity = Math.min(1, r.reveal * 2);
+  }
+
   _updatePerchGuide() {
     const p = this.physics;
-    const target = p.isDragging && !this.manager?.overlayApp?.isOverDragCloseTarget && p.dragLanding?.().target;
+    const target = p.isDragging && !p.airRide && !this.manager?.overlayApp?.isOverDragCloseTarget && p.dragLanding?.().target;
     if (!target) {
       if (this._perchGuide) this._perchGuide.hidden = true;
       return;
@@ -1227,6 +1343,7 @@ class CompanionInstance {
         const typingOffset = this.physics.perchTypingClip && data.state === 'ledge_dangle' ? 0.19 * this.physics.height : 0;
         this.mascotEl.style.top = `${data.y - typingOffset}px`;
         this._syncCrownCeilingFlip(data.y, data.x);
+        if (this.physics.airRide || this.rideArt) this._paintRide();
 
         // Multi-pose frame animation loops with discrete frame indexing
         if (this.spriteImg && this.shell.assetDir) {
@@ -1368,7 +1485,7 @@ class CompanionInstance {
         );
         if (this.spriteImg) {
           const physDir = this._physAssetDir();
-          const frontView = this.physics.frontAir || /_front\.gif$/.test(data.fallbackGif || '') ||
+          const frontView = !!this.physics.airRide || this.physics.frontAir || /_front\.gif$/.test(data.fallbackGif || '') ||
             (physDir === 'ruby_pastoral_hd' && (data.isDragging || data.state === PhysicsState.BALLOON));
           const scaleX = frontView ? 1 : getSpriteFacingScaleXFunc(physDir, data.state, data.isFacingRight, isMultiCharVignette);
           if (this.spriteMirrored !== (scaleX < 0)) {
@@ -2459,7 +2576,7 @@ class CompanionInstance {
       clearTimeout(this._hoverBridgeTimer);
       this._hoverBridgeTimer = null;
     }
-    if (this._isPointerDown || !this.canShowHoverCard()) {
+    if (this._isPointerDown || this.physics?.airRide?.resizing || !this.canShowHoverCard()) {
       this._clearHoverTimers();
       this.hideHoverCard();
       return;
@@ -2968,6 +3085,7 @@ class CompanionInstance {
   setPinned(pinned) {
     if (this.physics) {
       const wasPinned = this.physics.isPinned;
+      if (pinned) this.physics.cancelRide?.();
       this.physics.isPinned = Boolean(pinned);
       if (this.physics.isPinned) {
         this.physics.vx = 0;
@@ -3053,6 +3171,7 @@ class CompanionInstance {
     const app = this.manager ? this.manager.overlayApp : null;
 
     if (isSnoozing) {
+      this.physics?.cancelRide?.();
       // Entering Snooze: close all open UI, clear unread & speech, drop unpinned climbers to floor, dim light pool, show 4.8s Zzz wave
       this._clearHoverTimers();
       this.acknowledgeUnread();
@@ -3165,6 +3284,7 @@ class CompanionInstance {
       clearTimeout(this._gear5TransformTimer);
       this._gear5TransformTimer = null;
     }
+    this.physics?.cancelRide?.();
     this.shell = nextShell;
     this.spriteBounds = null;
     this._boundsBySrc.clear();
@@ -4327,6 +4447,10 @@ class MultiCompanionManager {
     if (!comp || !comp.physics) return;
     const normAction = (actionName || '').toLowerCase().trim();
 
+    if (comp.physics.airRide) {
+      if (options.autonomous) return false;
+      comp.physics.cancelRide();
+    }
     if (normAction.startsWith('story_')) return !options.autonomous && this.stories.play(comp, normAction.slice(6));
     if (comp._scene) {
       if (options.autonomous) return false;
@@ -5006,7 +5130,7 @@ class MultiCompanionManager {
     const top = Math.min(...members.map(c => c.physics.y));
     const current = c => !party?.done && c.physics?.groupPlay === token &&
       this.companions?.get(c.id) === c && c.physics && !c.physics.isDragging &&
-      !c.physics.isSnoozed && !c.physics.isPinned && !c._scene && !c._pairSession;
+      !c.physics.airRide && !c.physics.isSnoozed && !c.physics.isPinned && !c._scene && !c._pairSession;
     if (kind === 'stack') {
       if (!party) this._emitGroupDialogue(`Companion Tower! ${names.join(', ')} stacked ${members.length} high on the taskbar!`,
         members.at(-1), members[0].physics.x + 60, top);
@@ -5264,7 +5388,7 @@ class MultiCompanionManager {
 
     const companions = Array.from(this.companions.values()).filter(c =>
       c.physics && !c._scene && !c._pairSession && !c._typing &&
-      !c.physics.surfaceRoute && !c.physics.behaviorReserved &&
+      !c.physics.airRide && !c.physics.surfaceRoute && !c.physics.behaviorReserved &&
       !c.physics.isPinned &&
       !c.physics.isSnoozed &&
       !c.physics.isAttentiveHold &&
@@ -5648,6 +5772,7 @@ class OverlayApp {
       themeMode: this.currentTheme,
       fpsIdx: 2, // 90 FPS
       onAction: (action) => this.handleQuickAction(action),
+      getRideButton: () => this.contextMenu?.getRideButton?.(this.companionManager?.getActiveCompanion()),
       onVisionAction: (vAct) => this.handleVisionTileAction(vAct),
       onScalePresetChange: (targetScale) => this.applyScalePreset(targetScale),
       onFpsChange: (fps) => {
@@ -7157,7 +7282,7 @@ class OverlayApp {
     // On a small shell, mouseout can precede the move that starts a drag.
     // Keep receiving input from the initial press through its release.
     for (const actor of this.companionManager.companions.values()) {
-      if (actor._isPointerDown || actor.physics?.isDragging) return true;
+      if (actor._isPointerDown || actor.physics?.isDragging || actor.physics?.airRide?.resizing) return true;
     }
     return false;
   }
@@ -7274,6 +7399,12 @@ class OverlayApp {
 
     const activeComp = this.companionManager.getActiveCompanion();
     if (!activeComp) return;
+
+    if (action === 'ride') {
+      const toggle = this.contextMenu?.getRideButton(activeComp);
+      if (toggle && this.contextMenu.dispatchAction(toggle.id, activeComp)) this.hideActionDock();
+      return;
+    }
 
     if (action === 'snooze' || action === 'sleep') {
       this.toggleCompanionSnooze(activeComp);
@@ -8274,7 +8405,7 @@ class OverlayApp {
       return (p?.state === 'idle' || (pastoral && p.state === 'sit')) &&
         Math.abs(p.y - p.floorY) < 3 && p.paceFactor > 0 &&
         !c.isAttentiveHoldActive?.() && !c._scene && !c._typing && !c._pairSession && !p.isAttentiveHold && !p.isPinned && !p.isDragging &&
-        !p.isSnoozed && !p.isZenMode && !p.frontFlight && !p.qaHoldMode && !(p.customActionHoldRemainingMs > 0) &&
+        !p.isSnoozed && !p.isZenMode && !p.airRide && !p.frontFlight && !p.qaHoldMode && !(p.customActionHoldRemainingMs > 0) &&
         !p.stackCarrier && !p._raceSpeedOverride && !p.actionQueue?.length;
     });
     // Ruby gets extra seated visits without taking another shell's turn.

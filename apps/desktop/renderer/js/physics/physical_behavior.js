@@ -312,6 +312,7 @@ const PhysicalBehavior = (() => {
         !p.isDragging &&
         !p.isDeploymentDrop &&
         !p.frontFlight &&
+        !p.airRide &&
         !p.surfaceRoute &&
         !p.stackCarrier &&
         !p.neighborArc &&
