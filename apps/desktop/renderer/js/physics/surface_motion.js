@@ -10,26 +10,46 @@ const SurfaceMotion = (() => {
   const library = typeof ShellLibrary !== 'undefined' ? ShellLibrary :
     (typeof require === 'function' ? require('../shell_library.js') : null);
   const isYor = (p) => /^yor_(?:plugsuit(?:_hd)?|thorn_dress_hd)$/.test(p.assetDir);
-  // Contact line (hips or braced hands) as a fraction of the exported
-  // square, including transparent margins. Keep the original art intact.
+  // Fraction of the full rendered square above the ledge, including padding.
+  // Measure the supported body, palms or haunches across the loop. Keep one
+  // line per seated clip so swinging feet and tails never move the actor.
   const seatLines = new Map(Object.entries({
-    ghostshell: .82, ghostshell_ghost: .78, orbi_navy: .89, orbi_pink: .89, aria: .85, rubber_pirate: .91,
-    nightlight_pastoral_hd: { adolescent: .72, baby: .75, adult: .73, ancient: .61, legendary: .68 },
-    milk_pastoral_hd: { adolescent: .81, baby: .84, adult: .71, ancient: .76, legendary: .62 },
-    orbi_navy_3x: .72, orbi_pink_3x: .72, aria_reef_3x: .64, viper_lantern_3x: .67,
-    kaori_pastoral_3x: .68, raven_paper_4x: .59, korra_stormglass_4x: .60, shadow_wolf_3x: .73,
-    luffy_gear5_toon_6x: { adolescent: .64, legendary: .65 }, luffy_gear5_reed_6x: .65,
-    ignis_papercraft_3x: .69, raven_etching_4x: .56, black_nika_4x: .65,
-    mote_24fps: .84, brio_24fps: .76, olo_24fps: .79, mote_ginkgo: .72,
-    cc_paper_lily_3x: .59, makima_24fps: .64,
-    reze_paper_violet_3x: .59, starlight_witch_paper_3x: .59, cyber_ta_v12b_3x: .60,
-    gojo_infinity_3x: .65, yoruichi_sunset_arc_3x: .69, nami_east_blue_3x: .58,
-    nami_scarlet_3x: .68, nami_sunwash_3x: .68, ekko_firelight_3x: .68,
-    nezuko_snow_blossom_3x: .77, kaajal: .60, boa_hancock_ink_pond: .60,
-    boa_hancock_amber_dream: .60, mother: .59, brio_lantern_ink: .70, kirby_painted: .74
+    // Growth stages and switchable forms with their own drawings.
+    nightlight_pastoral_hd: { adolescent: .713, baby: .745, adult: .727, ancient: .608, legendary: .679 },
+    milk_pastoral_hd: { adolescent: .805, baby: .813, adult: .7, ancient: .757, legendary: .596 },
+    luffy_gear5_toon_6x: { adolescent: .6, legendary: .65 },
+    cc_paper_lily_3x: { adolescent: .564, legendary: .582 },
+
+    // Starters and their editions.
+    ghostshell: .82, ghostshell_ghost: .778, luffy_reed_hd_v2: .76, chopper_lit_hd_v2: .76,
+    ruby_pastoral_hd: .76, orbi_navy_3x: .788, orbi_pink_3x: .788, orbi_navy: .802, orbi_pink: .802,
+    aria_reef_3x: .663, aria: .854, viper_lantern_3x: .668, kaori_pastoral_3x: .7,
+    raven_paper_4x: .594, zero_two_mesh_hd_v2: .76, rubber_pirate: .91, korra_stormglass_4x: .616,
+    shadow_wolf_3x: .752, luffy_gear5_reed_6x: .62, ignis_papercraft_3x: .696, raven_etching_4x: .579,
+    black_nika_4x: .65, mote_24fps: .877, brio_24fps: .801, olo_24fps: .867, makima_24fps: .635,
+    reze_paper_violet_3x: .592, starlight_witch_paper_3x: .589, cyber_ta_v12b_3x: .605,
+    gojo_infinity_3x: .633, yoruichi_sunset_arc_3x: .696, nami_east_blue_3x: .57, nami_scarlet_3x: .68,
+    nami_sunwash_3x: .676, ekko_firelight_3x: .655, nezuko_snow_blossom_3x: .79, kaajal: .595,
+    boa_hancock_ink_pond: .596, boa_hancock_amber_dream: .616, mother: .596, brio_lantern_ink: .679,
+    mote_ginkgo: .69, kirby_painted: .748, yor_plugsuit_hd: .59, goku: .604, ino_yamanaka: .602,
+    ino_apricot_silk: .545, ino_apricot_bloom: .589, hinata_24fps: .602,
+
+    // Bundled and optional catalog editions.
+    antigravity: .83, cyber_ta: .76, cyra: .941, ignis: .899, kaori: .9, starlight_witch: .72,
+    vesper: .895, viper: .944, antigravity_3x: .725, lucy_netrunner_hd: .637, automata_blade: .659,
+    bamboo_guardian: .886, candy_reindeer: .927, carmine_pilot: .705, chronobreak_scout: .898,
+    cozy_hoodie_chibi: .767, crimson_ace: .754, elastic_captain: .905, elemental_champion: .897,
+    emerald_empress: .718, flash_goddess: .735, forest_automaton: .944, gilded_stateswoman: .914,
+    hex_sheriff: .908, horned_darling: .933, impact_brawler: .9, lavender_fist: .82,
+    limitless_sorcerer: .934, loose_cannon: .98, lunar_lounger: .614, masked_tactician: .912,
+    moon_guardian: .698, plugsuit_pilot_zero: .745, prism_netrunner: .9, ruby_idol: .853,
+    scarlet_duelist: .902, serpent_duelist: .9, serpent_heiress: .9, shadow_mystic: .674,
+    shadow_wolf: .88, skate_cadet: .938, spatial_surgeon: .897, steam_brawler: .646,
+    steam_bruiser: .646, sun_liberator: .898, triple_blade_wanderer: .905, vocal_cyber_idol: .79
   }));
   function seatHeight(p) {
-    const line = seatLines.get(p.assetDir);
+    const line = seatLines.get(p.assetDir) ?? seatLines.get(library?.id(p.shell || p.assetDir))
+      ?? library?.legacyEdgeSeat(p.shell)?.contact;
     if (typeof line === 'object') {
       const form = typeof packForm === 'function' ? packForm :
         (typeof require === 'function' ? require('../data.js').packForm : null);

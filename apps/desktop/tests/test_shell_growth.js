@@ -148,13 +148,13 @@ async function run() {
   physics.dragTo(400, 220);
   physics.endDrag();
   assert.ok(physics.surfaceRoute?.placed);
-  assert.equal(physics.y + 73, 220);
+  assert.equal(physics.y + 72.7, 220);
   Growth.toggle(overlay, false);
-  assert.equal(physics.y + 61, 220);
+  assert.equal(physics.y + 60.8, 220);
   assert.equal(packArtwork(pet, 'idle.gif'), 'ancient--idle.webp');
   for (const render of [Growth.hover, Growth.face, Growth.lineage, Growth.badge]) assert.equal(render(pet), '');
   Growth.toggle(overlay, true);
-  assert.equal(physics.y + 73, 220);
+  assert.equal(physics.y + 72.7, 220);
   assert.equal(physics.x + 50, 400);
   assert.equal(Growth.get(pet).total, xp);
   assert.equal(Growth.get(shell('other')), null);

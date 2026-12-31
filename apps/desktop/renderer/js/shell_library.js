@@ -65,14 +65,36 @@ const ShellLibrary = (() => {
     return strip && entry.strips.includes(key) ? 'sheets/' + key + '_strip.png' : entry.files[key];
   }
 
-  // These earlier editions have two seated views. The front view swings
-  // the feet. Newer packs use ledge_dangle for a two-handed hang.
-  const frontSeats = new Set(['ruby_pastoral_hd', 'zero_two_mesh_hd_v2', 'luffy_reed_hd_v2', 'chopper_lit_hd_v2']);
+  // These packs use ledge_dangle for a front-facing seat and ledge_sit
+  // for the side view. Other packs may use ledge_dangle for a hang.
+  const frontSeats = new Set([
+    'ruby_pastoral_hd', 'zero_two_mesh_hd_v2', 'luffy_reed_hd_v2', 'chopper_lit_hd_v2', 'ino_yamanaka'
+  ]);
   function edgeSeatKey(shell) {
     const files = shell?.capabilities?.clips || record(shell)?.files;
     if (frontSeats.has(id(shell)) && files?.ledge_dangle) return 'ledge_dangle';
     return ['ledge_sit', 'sit_and_dangle_legs', 'ledge_dangle', 'sitdanglelegs', 'sitanddanglelegs',
       'dangle_legs', 'sit', 'idle'].find(key => own(files, key));
+  }
+
+  // These original imports mix running frames into sit.gif. The full local
+  // sets have a seated drawing. Compact GIF-only editions can rest on their
+  // feet. Keep the file and its support line together for both render paths.
+  const legacySeats = {
+    cola_cyborg: { file: 'shime13.png', contact: .923 },
+    flame_chef: { file: 'shime16.png', contact: .775 },
+    flora_archaeologist: { file: 'shime16.png', contact: .916 },
+    ocean_paladin: { file: 'shime6.png', contact: .9 },
+    slingshot_inventor: { file: 'shime24.png', contact: .91 },
+    soul_bard: { file: 'shime25.png', contact: .928 },
+    weather_navigator: { file: 'shime17.png', contact: .86 }
+  };
+  const standing = { file: 'idle.gif', contact: .946 };
+  function legacyEdgeSeat(shell) {
+    if (shell?.capabilities?.clips) return null;
+    const pose = own(legacySeats, id(shell));
+    if (!pose) return null;
+    return shell?.capabilities?.hasShime1 ? pose : standing;
   }
 
   // These originals have both numbered XML poses and complete local GIFs.
@@ -100,7 +122,7 @@ const ShellLibrary = (() => {
     else if (['climb','ledge_dangle'].includes(state) && physics?.surfaceRoute?.gesture) return file(shell, physics.surfaceRoute.gesture, strip);
     else if (state === 'ledge_dangle' && physics?.surfaceRoute?.goal?.hang) state = 'crawl';
     else if (state === 'ledge_dangle') {
-      return file(shell, edgeSeatKey(shell), strip);
+      return legacyEdgeSeat(shell)?.file ?? file(shell, edgeSeatKey(shell), strip);
     }
     else if (state === 'run' && fallback === 'dash') state = 'dash';
     if (usesClassicClips(shell) && !physics?.isDragging && !physics?.surfaceRoute) {
@@ -166,6 +188,6 @@ const ShellLibrary = (() => {
     return p.state;
   }
 
-  return { id, shortTitle, usesClassicClips, record, score, compare, describe, keys, social, pick, file, edgeSeatKey, fromState, role, command, rigAction };
+  return { id, shortTitle, usesClassicClips, record, score, compare, describe, keys, social, pick, file, edgeSeatKey, legacyEdgeSeat, fromState, role, command, rigAction };
 })();
 if (typeof module !== 'undefined') module.exports = ShellLibrary;

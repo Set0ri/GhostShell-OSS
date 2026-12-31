@@ -197,7 +197,7 @@ test('a scanned panel can seat another shell at the guide until Hop down, withou
   assert.equal(peer.surfaceRoute.phase, 'perch');
   peer.setDesktopWindows([{ ...low, x: low.x + 40, y: low.y + 30 }]);
   assert.equal(peer.x + peer.width / 2, x + 40);
-  assert.equal(peer.y + 59, y + 30);
+  assert.equal(peer.y + 59.4, y + 30);
   peer.stopSurfaceVisit();
   assert.equal(peer.surfaceRoute, null);
   assert.equal(captures, 1);
@@ -259,6 +259,76 @@ test('placement ignores stale, occluded, resized and closed panels, plus throws'
   p.endDrag();
   assert(p.vx > 4);
   assert.equal(p.surfaceRoute, null);
+});
+
+test('seated bodies and braced hands meet the window or panel at the actual clip scale', () => {
+  // Measured support rows in the original exports, including transparent padding.
+  // Check the artwork independently of the engine's reported goal.contact.
+  for (const [slug, row, height, form = 'adolescent'] of [
+    ['nightlight_pastoral_hd', 1027, 1440], ['nightlight_pastoral_hd', 1073, 1440, 'baby'],
+    ['nightlight_pastoral_hd', 1047, 1440, 'adult'], ['nightlight_pastoral_hd', 876, 1440, 'ancient'],
+    ['nightlight_pastoral_hd', 978, 1440, 'legendary'], ['milk_pastoral_hd', 305, 512, 'legendary'],
+    ['luffy_gear5_toon_6x', 307, 512], ['luffy_gear5_toon_6x', 333, 512, 'legendary'],
+    ['cc_paper_lily_3x', 289, 512], ['cc_paper_lily_3x', 298, 512, 'legendary'],
+    ['brio_24fps', 410, 512], ['mote_24fps', 449, 512], ['orbi_navy', 321, 400],
+    ['boa_hancock_ink_pond', 305, 512], ['boa_hancock_amber_dream', 315, 512],
+    ['antigravity_witch_24fps', 184, 256], ['lunar_lounger', 157, 256],
+    ['ino_apricot_bloom', 846, 1440], ['ino_apricot_silk', 279, 512],
+    ['ino_yamanaka', 308, 512], ['goku', 309, 512], ['hinata_24fps', 867, 1440]
+  ]) {
+    const { shell } = fixture(slug);
+    if (form !== 'adolescent') {
+      shell.capabilities.motion = { poses: {}, bridges: {}, durations: {},
+        forms: { [form]: { 'idle.gif': 'form.webp', 'ledge_sit.gif': 'form-seat.webp' } } };
+      packForm(shell, form);
+    }
+    const win = { ...low, y: 310 };
+    for (const size of [60, 196, 300]) {
+      const p = new Engine({ shell, x: 300, width: size, height: size, windowWidth: 1280, windowHeight: 900 });
+      const contact = y => assert(Math.abs(p.y + size * row / height - y) <= 1, slug + ' at ' + size);
+      p.setDesktopWindows([win]);
+      p.rememberScan([panel], win.hwnd);
+      for (const y of [win.y, win.y + panel.y]) {
+        const target = drag(p, 450, y);
+        assert(target?.seatOnly && target.edge.y === y, slug);
+        p.endDrag();
+        assert(p.surfaceRoute?.placed, slug);
+        settle(p);
+        contact(y);
+      }
+      p.setDesktopWindows([{ ...win, y: win.y + 35 }]);
+      contact(win.y + panel.y + 35);
+      p.stopSurfaceVisit();
+      assert(p.visitSurface([panel], win.hwnd, 1, false));
+      settle(p);
+      contact(win.y + panel.y + 35);
+    }
+    if (form !== 'adolescent') packForm(shell, 'adolescent');
+  }
+});
+
+test('original imported seats and their GIF-only editions use the matching support line', () => {
+  for (const [assetDir, frame, contact] of [
+    ['flame_chef', 16, .775], ['weather_navigator', 17, .86], ['soul_bard', 25, .928]
+  ]) {
+    const { p, shell } = fixture(assetDir);
+    shell.capabilities = { hasShime1: true };
+    p.setDesktopWindows([low]);
+    for (const full of [true, false]) {
+      shell.capabilities.hasShime1 = full;
+      drag(p, 450, low.y);
+      p.endDrag();
+      assert.equal(p.surfaceRoute?.phase, 'perch');
+      const source = library.fromState(shell, p.state, p, true);
+      assert.equal(source, full ? 'shime' + frame + '.png' : 'idle.gif');
+      assert(Math.abs(p.y + (full ? contact : .946) * p.height - low.y) < .01);
+      p.stopSurfaceVisit();
+    }
+    assert.equal(library.fromState(shell, 'sit', {}), 'sit.gif');
+    shell.capabilities = { clips: { idle: 'idle.gif', ledge_sit: 'seat.gif' } };
+    assert.equal(library.legacyEdgeSeat(shell), null);
+    assert.equal(library.edgeSeatKey(shell), 'ledge_sit');
+  }
 });
 
 test('ordinary visits and manual window drops use the same seat and never turn into overhead poses', () => {
