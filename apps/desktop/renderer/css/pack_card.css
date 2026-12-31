@@ -213,12 +213,12 @@
   position: absolute;
   inset: 0 0 auto;
   height: 110cqw;
+  /* Match the front's island to its sky, including when the credits move
+     the landing up. Classic cards supply a single landscape. */
   background: linear-gradient(#060a152b, transparent 52%, var(--pack-paper)),
-    var(--stage-isle, none) center / cover no-repeat,
-    var(--scene) center / cover no-repeat;
-  mask-image: linear-gradient(black 64%,transparent);
-  background-size: 100% 100%, 100% auto, 100% auto;
-  background-position: center, center var(--scene-top), center var(--scene-top);
+    var(--isle, none) center var(--scene-top) / 100% auto no-repeat,
+    var(--scene) center var(--scene-top) / 100% auto no-repeat;
+  mask-image: linear-gradient(black var(--landing), transparent);
 }
 :is(.dex-pack-detail,#dexDetails)[data-art="classic"] .pack-stage { background-position: center; background-size: cover; }
 /* Wide paintings fill the stage height. Keep the feet on their painted

@@ -484,15 +484,6 @@ body.zen-growth .shimeji-hover-card:not(.visible) {
 .pack-meta.is-growing .pack-stage {
   --feet: 68cqw;
   height: 89cqw;
-  mask-image: linear-gradient(black 58%,transparent 99%);
-}
-.pack-meta.is-growing .pack-stage::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 48%, color-mix(in srgb,var(--pack-tint) 34%,transparent),transparent 51%),
-    linear-gradient(#08102250, #09112538 46%, var(--pack-paper) 97%);
-  backdrop-filter: blur(.6cqw);
 }
 .pack-meta.is-growing .dex-card-sprite-box {
   filter: drop-shadow(0 1.4cqw 2.3cqw #03051755);

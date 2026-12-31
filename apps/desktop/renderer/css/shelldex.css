@@ -459,12 +459,8 @@
 }
 .dex-float { position: absolute; inset: 0; }
 .dex-land { display: none; background-image: var(--isle, none); }
-/* These skies have no painted ground. Keep the separate island visible
-   on static prints, with reduced motion and on the Details face. */
-:is([data-art="lantern_cove"], [data-art="apricot_terrace"]) {
-  .dex-land { display: block; }
-  .pack-stage { --stage-isle: var(--isle); }
-}
+/* These skies need their island even on a static card front. */
+.dex-print:is([data-art="lantern_cove"], [data-art="apricot_terrace"]) .dex-land { display: block; }
 /* Keep the thumbnail on the same pixels throughout hover. Only the
    enlarged card switches to separate textures for the island and sky. */
 .dex-specimen-card .dex-print { content-visibility: auto; pointer-events: none; }

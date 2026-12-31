@@ -1900,6 +1900,42 @@ async function checkQuickTour({ check, byId, fits, settle }) {
   }
 }
 
+// Page through the same Details dialog, including editions without an installed pack.
+function checkDetailIslands({ check }) {
+  const app = window.ghostShellApp;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'dex-pack-detail';
+  document.body.append(dialog);
+  const portrait = app.shelldex._resolveRestSprite(app.getCurrentShell()).url;
+  const viewer = createPackCard({ app, dialog, shellId: pack => pack.id,
+    action: () => '', localArt: () => null, portraitSource: () => portrait });
+  const cards = Array.from(SHELLDEX_PRINTS, ([id, { art }]) => ({ id, name: art, art }));
+  for (const { id, name } of SHELLDEX_ISLANDS) cards.push({ id: 'classic_' + id, name });
+  try {
+    viewer.open(cards[0], cards, cards, 1);
+    for (const [index, { id, art }] of cards.entries()) {
+      if (index) dialog.querySelector('[data-next]').click();
+      const stage = dialog.querySelector('.pack-stage');
+      const background = getComputedStyle(stage).backgroundImage;
+      if (art) {
+        check(background.includes('/islands/' + art + '.webp') && background.includes('/still-worlds/' + art + '.webp'),
+          id + ' needs its own island and sky in Details');
+      } else {
+        const { island } = app.shelldex.getHabitat(id, cards);
+        check(background.includes(island.scapeUrl) && !background.includes('/islands/'),
+          id + ' needs its classic landscape without the previous island');
+      }
+      const credits = dialog.querySelector('.pack-more');
+      credits.open = true;
+      check(getComputedStyle(stage).backgroundImage === background, id + ' lost its island with credits open');
+      credits.open = false;
+    }
+  } finally {
+    dialog.close();
+    dialog.remove();
+  }
+}
+
 async function checkReducedMotion({ check, byId, settle }) {
   const hub = window.ghostShellApp;
   // A static card needs the same painted landing as the animated front.
@@ -1911,9 +1947,9 @@ async function checkReducedMotion({ check, byId, settle }) {
     const card = document.querySelector('.dex-local-card[open]');
     const width = card.querySelector('.dex-zoom').clientWidth;
     const front = card.querySelector('.pack-face .dex-card-sprite-box');
-    const island = slug.startsWith('ino_apricot_') && '/islands/' + card.dataset.art + '.webp';
+    const island = '/islands/' + card.dataset.art + '.webp';
     check(Math.abs(front.offsetWidth - width * .30) <= 1, slug + ' keeps the smaller default size');
-    if (island) {
+    if (slug.startsWith('ino_apricot_')) {
       const land = getComputedStyle(card.querySelector('.pack-face .dex-land'));
       check(land.display !== 'none' && land.backgroundImage.includes(island), slug + ' has a static island');
     }
@@ -1921,7 +1957,7 @@ async function checkReducedMotion({ check, byId, settle }) {
     const stage = card.querySelector('.pack-stage');
     check(Math.abs(stage.querySelector('.dex-card-sprite-box').offsetWidth - width * .34) <= 1,
       slug + ' fits the Details stage');
-    if (island) check(getComputedStyle(stage).backgroundImage.includes(island), slug + ' keeps its island in Details');
+    check(getComputedStyle(stage).backgroundImage.includes(island), slug + ' keeps its island in Details');
     card.close();
     await settle(() => !card.isConnected);
   }
@@ -2272,6 +2308,7 @@ async function main() {
     await run(checkCommunityPacks);
     await run(checkShelldex);
     await motion('reduce');
+    await run(checkDetailIslands);
     return run(checkReducedMotion);
   }
   if(process.argv.includes('--body-only')){
@@ -2380,6 +2417,7 @@ async function main() {
   const evolvingShell = extra.find(s => s.slug === 'milk_pastoral_hd' || s.slug === 'nightlight_pastoral_hd');
   if (evolvingShell && evolutionRequests.length !== 1) throw Error('Lineage did not request one evolution');
   await motion('reduce');
+  await run(checkDetailIslands);
   await run(checkReducedMotion);
   await run(checkQuickTour);
   await run(checkIconMotion);
