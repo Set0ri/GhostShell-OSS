@@ -14,11 +14,11 @@ Run `python scripts/oss/check_shelldex.py` from the app root to verify all asset
 
 ## First-run collection
 
-The [starter preset](../apps/desktop/renderer/js/shell_editions.js) lists 50 editions. Public desktop production packages include all 48 public editions. The two Boa Hancock editions, Ink Pond and Amber Dream, stay local. Starters groups editions by character. A saved selection outside the preset opens in **All**.
+The [starter preset](../apps/desktop/renderer/js/shell_editions.js) defines all 53 editions included in desktop builds. These include Goku, Hinata Hyuga, both Boa Hancock styles and all three Ino styles. Starters groups editions by character. A saved selection outside the preset opens in **All**.
 
-Run `python3 scripts/package-desktop.py dist` on macOS or Windows with desktop dependencies installed. The build includes five classic shells and retrieves 43 original packs (about 10.9 GB) from the [pinned registry](../shared/shelldex/registry.json). Allow space for both the expanded app and its ZIP. To reuse verified archives, set `GHOSTSHELL_STARTER_ZIPS` to a folder of `<slug>.zip` files. The build checks size, SHA-256, manifest identity and the expected action set before packaging. It never scans developer libraries for release content.
+Run `python3 scripts/package-desktop.py dist` on macOS or Windows with desktop dependencies installed. The build includes five classic shells and retrieves 48 original packs (about 12.6 GB) from the [pinned registry](../shared/shelldex/registry.json). Allow space for both the expanded app and its ZIP. To reuse verified archives, set `GHOSTSHELL_STARTER_ZIPS` to a folder of `<slug>.zip` files. The build checks size, SHA-256, manifest identity and the expected action set before packaging. It never scans developer libraries for release content.
 
-Ino · Apricot Bloom is the default Ino style. Both Bloom and Apricot Silk ship with 114 actions each. Bloom includes a three-second idle loop and the Lantern Cove scene. Existing profiles keep their selected style, including Violet when its original pack is installed.
+Ino · Apricot Bloom is the default Ino style. Both Bloom and Apricot Silk ship with 114 actions each. Bloom includes a three-second idle loop and the Lantern Cove scene. Existing profiles keep their selected style, including Violet.
 
 Kirby · Painted has 114 actions. Yor Plugsuit uses the original 59 GIFs and retains its Needs work review status. Older Yor IDs resolve to this edition when installed.
 

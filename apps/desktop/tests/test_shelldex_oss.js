@@ -898,8 +898,7 @@ async function main() {
 
     await evalJs(() => document.getElementById('dexDetails').close());
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-    // The optional HD artwork stays on the owner's machine. A clean
-    // checkout exercises the same transfer with a bundled character.
+    // A source-only checkout exercises the same transfer with a bundled character.
     const withRose = fs.existsSync(path.join(__dirname, '../../../packs/installed/yor_plugsuit_hd/special.gif'));
     if (withRose) await evalJs(() => {
       const app = window.ghostShellApp;
@@ -914,9 +913,11 @@ async function main() {
       const q = selector => document.querySelector(selector);
       dex.setViewMode('dex');
       q('#btnShelldexNewEgg').click();
+      // Installed Yor opens the HD trio first. Test the complete picker in both setups.
+      if (q('[data-place-egg="thorn_princess"]')) q('[data-action="more-eggs"]').click();
       const choices = [...document.querySelectorAll('[data-place-egg]')];
       if (choices.length !== 5 || choices.filter(c => c.dataset.stone === 'moonwell').length !== 1) {
-        throw Error('The optional pack must not add a sixth egg');
+        throw Error('Expected five eggs with one Moonwell artwork');
       }
       (q('[data-place-egg="midnight_rose"]') || q('[data-place-egg="obsidian_rune"]')).click();
       if (dex.viewMode !== 'dex' || q('#shelldexActiveVessel')) throw Error('Collection hatch switched to Island view');

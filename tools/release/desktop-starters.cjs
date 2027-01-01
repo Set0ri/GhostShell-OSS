@@ -7,14 +7,12 @@ const path = require('node:path');
 const {read, snapshot, installArchive} = require('../../apps/desktop/shelldex_registry');
 const {readPackManifest, readPackClips, readPackMotion} = require('../../apps/desktop/pack_clips');
 const roster = require('../../apps/desktop/renderer/js/shell_roster');
-const localOnly = new Set(['boa_hancock_ink_pond', 'boa_hancock_amber_dream']);
 
 function preset(catalog = read(snapshot)) {
   const builtins = [];
   const archives = [];
   for (const spec of roster.firstRelease) {
     const slug = spec.assetDir || spec.id.replace(/_shimeji$/, '');
-    if (spec.localOnly || localOnly.has(slug)) continue;
     if (spec.profile === 'classic' && !spec.modular) {
       if (!catalog.included.some(row => row.slug === slug)) throw Error('Missing classic ' + slug);
       builtins.push(slug);

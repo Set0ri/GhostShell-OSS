@@ -14,7 +14,7 @@ const { repertoire } = require('../renderer/js/physics/physical_behavior');
 const root = path.resolve(__dirname, '../../..');
 const renderer = path.resolve(__dirname, '../renderer');
 const ordinary = new Set(['orbi_navy', 'orbi_pink', 'aria', 'rubber_pirate']);
-const front = new Set(['ruby_pastoral_hd', 'chopper_lit_hd_v2', 'luffy_reed_hd_v2', 'zero_two_mesh_hd_v2', 'yor_plugsuit_hd']);
+const front = new Set(['ruby_pastoral_hd', 'chopper_lit_hd_v2', 'luffy_reed_hd_v2', 'zero_two_mesh_hd_v2', 'yor_plugsuit_hd', 'ino_yamanaka']);
 const win = { hwnd: 7, isForeground: true, x: 160, y: 210, width: 800, height: 640 };
 const panel = { x: 130, y: 255, width: 480, height: 212 };
 let checked = 0, forms = 0, fallback = 0;
@@ -24,12 +24,18 @@ for (const entry of starters) {
   if (entry.profile !== 'classic' || entry.modular) {
     const packSource = ['installed', 'local_imported'].find(source =>
       fs.existsSync(path.join(root, 'packs', source, slug, 'manifest.json')));
-    if (!packSource && !process.env.GHOSTSHELL_REQUIRE_STARTERS) continue; // Private studio editions are optional in CI.
+    if (!packSource && !process.env.GHOSTSHELL_REQUIRE_STARTERS) continue; // Source-only CI can run without downloaded packs.
     assert(packSource, slug);
     const dir = path.join(root, 'packs', packSource, slug);
     const manifest = readPackManifest(dir);
     const clips = readPackClips(dir, manifest);
-    assert(clips, slug);
+    // The published Luffy Classic archive uses the original sprite strips.
+    // Its seat is resolved through the library and checked on disk below.
+    if (entry.modular && entry.profile === 'classic' && !manifest.sprites) {
+      assert(fs.existsSync(path.join(dir, 'sheets/idle_strip.png')), slug);
+    } else {
+      assert(clips, slug);
+    }
     registerModularShellCatalog([{ slug, name: entry.name, packSource,
       capabilities: { clips, motion: readPackMotion(dir, manifest, clips) } }]);
   }
@@ -38,10 +44,7 @@ for (const entry of starters) {
   const key = library.edgeSeatKey(shell);
   const expected = ordinary.has(slug) ? 'sit' : front.has(slug) ? 'ledge_dangle' :
     slug.startsWith('ghostshell') ? 'sit_and_dangle_legs' : 'ledge_sit';
-  // Private studio additions can use either seated view. Keep the exact
-  // expected clip for every shipped edition.
-  if (entry.localOnly) assert(['ledge_sit', 'ledge_dangle'].includes(key), slug);
-  else assert.equal(key, expected, slug);
+  assert.equal(key, expected, slug);
   if (ordinary.has(slug)) fallback++;
   checked++;
   const { clips, motion } = shell.capabilities || {};

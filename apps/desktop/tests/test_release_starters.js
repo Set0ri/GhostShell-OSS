@@ -7,27 +7,32 @@ const hd = firstRelease.filter(row => row.requireWebp);
 assert.equal(releaseIds.length, editions.length);
 assert.equal(new Set(releaseIds).size, releaseIds.length);
 assert.deepEqual(firstRelease.map(({ actions, ...entry }) => entry), editions);
-// Public availability is independent of the preinstalled desktop preset.
+// Every desktop starter must have a public source and ship in the offline preset.
 const catalog = require('../../../shared/shelldex/registry.json');
 const publicIds = new Set([...catalog.included, ...catalog.shells].map(row => row.id));
 const boaIds = ['boa_hancock_ink_pond_shimeji', 'boa_hancock_amber_dream_shimeji'];
 const fighters = ['goku_shimeji', 'ino_yamanaka_shimeji'];
 assert.deepEqual(releaseIds.filter(id => !publicIds.has(id)), []);
-const optional = [...boaIds, ...fighters, 'hinata_24fps_shimeji'];
-const { archives } = require('../../../tools/release/desktop-starters.cjs').preset(catalog);
-for (const id of optional) {
+const recentStarters = [...boaIds, ...fighters, 'hinata_24fps_shimeji'];
+const { archives, builtins } = require('../../../tools/release/desktop-starters.cjs').preset(catalog);
+const packagedIds = [
+  ...archives.map(row => row.id),
+  ...builtins.map(slug => catalog.included.find(row => row.slug === slug).id)
+];
+assert.deepEqual(packagedIds.sort(), [...releaseIds].sort());
+for (const id of recentStarters) {
   const entry = catalog.shells.find(row => row.id === id);
   assert.ok(entry?.downloadUrl && entry.previewActions.includes('idle'), id);
-  assert.ok(!archives.some(row => row.id === id), id + ' must remain optional');
+  assert.ok(archives.some(row => row.id === id), id + ' must ship offline');
 }
-assert.deepEqual(releaseIds.slice(-12), ['kaajal_shimeji', ...boaIds, 'mother_shimeji', 'brio_lantern_ink_shimeji', 'mote_ginkgo_shimeji',
-  'kirby_painted_shimeji', 'yor_plugsuit_hd_shimeji', ...fighters, 'ino_apricot_silk_shimeji', 'ino_apricot_bloom_shimeji']);
-assert.equal(firstRelease.at(-6).required, 114);
-assert.equal(firstRelease.at(-5).required, 59);
-for (const ino of firstRelease.slice(-2)) {
-  assert.equal(ino.profile, 'adult_stage_hd');
-  assert.equal(ino.required, 114);
-  assert.equal(ino.requireWebp, true);
+assert.deepEqual(releaseIds.slice(-13), ['kaajal_shimeji', ...boaIds, 'mother_shimeji', 'brio_lantern_ink_shimeji', 'mote_ginkgo_shimeji',
+  'kirby_painted_shimeji', 'yor_plugsuit_hd_shimeji', ...fighters, 'ino_apricot_silk_shimeji', 'ino_apricot_bloom_shimeji', 'hinata_24fps_shimeji']);
+assert.equal(firstRelease.find(row => row.id === 'kirby_painted_shimeji').required, 114);
+assert.equal(firstRelease.find(row => row.id === 'yor_plugsuit_hd_shimeji').required, 59);
+for (const entry of firstRelease.slice(-3)) {
+  assert.equal(entry.profile, 'adult_stage_hd');
+  assert.equal(entry.required, 114);
+  assert.equal(entry.requireWebp, true);
 }
 assert.equal(prints.get('ino_apricot_bloom_shimeji').art, 'lantern_cove');
 assert.equal(prints.get('ino_apricot_silk_shimeji').art, 'apricot_terrace');
@@ -107,7 +112,7 @@ global.window = {};
 const fs = require('node:fs');
 const path = require('node:path');
 const data = require('../renderer/js/data');
-// Test both gown menus even on checkouts without the private artwork.
+// Test both gown menus even on checkouts without the downloaded artwork.
 for (const [slug, gown] of [['boa_hancock_ink_pond', 'Ink Pond'], ['boa_hancock_amber_dream', 'Amber Dream']]) {
   const capabilities = fixture(firstRelease.find(row => row.profile === 'adult_stage_hd' && row.required === 114));
   const shell = { assetDir: slug, capabilities };
