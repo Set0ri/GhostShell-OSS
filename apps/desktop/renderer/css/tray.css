@@ -54,9 +54,15 @@ header {
   padding: 13px 15px 14px;
   box-shadow: inset 0 -1px var(--line);
 }
-header img { width: 35px; height: 35px; border-radius: 10px; }
+#home header { flex-wrap: wrap; gap: 10px 8px; padding: 12px 13px; }
+header img { width: 30px; height: 30px; border-radius: 9px; }
+.actions { display: flex; flex-basis: 100%; gap: 7px; }
+.actions button { flex: 1; min-height: 34px; font-weight: 620; }
+[data-action=dashboard] { background: var(--hover); }
+[data-action=dashboard]:hover { background: var(--line); }
+#picker [data-action=dashboard] { width: 36px; height: 36px; }
 h1 { font-size: 16px; font-weight: 660; letter-spacing: -.45px; line-height: 1.2; }
-#status { color: var(--muted); font-size: 12px; margin-top: 2px; }
+#status { color: var(--muted); font-size: 12px; margin-left: auto; }
 #status::before {
   content: "";
   background: currentColor;
@@ -68,7 +74,6 @@ h1 { font-size: 16px; font-weight: 660; letter-spacing: -.45px; line-height: 1.2
 }
 #status.active::before { background: light-dark(#088b67, #61d9b0); }
 [data-action=picker], #starters { background: var(--wash); color: var(--accent); font-weight: 620; }
-[data-action=picker] { margin-left: auto; padding: 0 12px; }
 [data-action=picker]:hover, #starters:hover { background: color-mix(in srgb, var(--wash), var(--accent) 15%); }
 .list { max-height: 260px; overflow-y: auto; scrollbar-width: thin; margin: 6px 8px; }
 .row { height: 51px; gap: 3px; }

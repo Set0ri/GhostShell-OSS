@@ -13,11 +13,12 @@
     <section id="home" aria-label="Desktop">
       <header>
         <img src="../assets/ghostshell.png" alt="">
-        <div>
-          <h1>GhostShell</h1>
-          <p id="status" role="status"></p>
+        <h1>GhostShell</h1>
+        <p id="status" role="status"></p>
+        <div class="actions">
+          <button data-action="dashboard" data-icon="dashboard">Dashboard</button>
+          <button data-action="picker" data-icon="plus" aria-controls="picker">Deploy</button>
         </div>
-        <button data-action="picker" data-icon="plus" aria-controls="picker">Deploy</button>
       </header>
       <div id="crew" class="list"></div>
       <div id="bulk">
@@ -33,12 +34,12 @@
           <span data-icon="search"></span>
           <input type="search" placeholder="Search installed companions" aria-label="Search installed companions" autocomplete="off">
         </label>
+        <button data-action="dashboard" data-icon="dashboard" aria-label="Dashboard" title="Open Dashboard"></button>
       </header>
       <div id="choices" class="list"></div>
     </section>
     <p role="status" id="notice"></p>
     <footer>
-      <button data-action="dashboard" data-icon="dashboard">Dashboard</button>
       <button data-action="shelldex" data-icon="shelldex">Shelldex</button>
       <button data-action="settings" data-icon="settings" aria-label="Settings" title="Settings"></button>
       <button data-action="quit" aria-label="Quit GhostShell" title="Quit GhostShell">

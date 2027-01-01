@@ -73,12 +73,21 @@ async function run() {
   nativeTheme.themeSource = 'dark';
   await open();
   await capture('empty');
+  const top = await js(`Array.from(document.querySelectorAll('#home header button'),
+    b => [b.dataset.action, b.offsetTop])`);
+  assert.deepEqual(top.map(([action]) => action), ['dashboard', 'picker']);
+  assert.equal(top[0][1], top[1][1]);
+  assert.equal(await js("document.querySelectorAll('footer [data-action=dashboard]').length"), 0);
+  await click('#home header [data-action=dashboard]');
+  await wait(() => !popup() && dashboard.isFocused(), 'header opens the dashboard');
+  await open();
   await deploy('GhostShell');
   await wait(() => windowFor('overlay') && !windowFor('overlay').webContents.isLoading(), 'overlay');
   await open();
   await capture('solo');
   await click('[data-action=picker]');
   await capture('deploy');
+  assert.ok(await js("document.querySelector('#picker header [data-action=dashboard]').offsetWidth"));
   await js("document.querySelector('input').value='no-match-xyz';document.querySelector('input').oninput()");
   assert.equal(await js("document.querySelectorAll('#choices .primary').length"), 0);
   await js("document.querySelector('input').value=''; document.querySelector('input').oninput()");
