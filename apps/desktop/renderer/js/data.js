@@ -1596,6 +1596,15 @@ function packActionLabel(id, shell) {
 // from the shell ID, deployment and saved island assignments.
 const evolutionStages = ['baby', 'adolescent', 'adult', 'ancient', 'legendary'];
 const activeForms = new Map();
+// Only the overlay starts Goku in Base. Leave the dashboard's saved choice
+// intact and let a subsequent Form command take over for this deployment.
+function useDeploymentBase(shell, enabled) {
+  if (shell?.assetDir !== 'goku' || !shell.capabilities?.motion?.transformations?.length) return;
+  const key = 'ghostshell.form.' + shell.assetDir;
+  if (enabled) activeForms.set(key, 'adolescent');
+  else if (activeForms.get(key) === 'adolescent') activeForms.delete(key);
+}
+
 function packForm(shell, selection) {
   const forms = shell?.capabilities?.motion?.forms;
   if (!forms) return 'adolescent';
@@ -2412,6 +2421,7 @@ if (typeof module !== 'undefined') {
     packArtwork,
     getBaseCardPreview,
     packForm,
+    useDeploymentBase,
     namedPackForm,
     evolutionStages,
     getSpriteFacingScaleX,

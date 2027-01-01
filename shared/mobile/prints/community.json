@@ -722,5 +722,45 @@
     "rarity": "Epic",
     "glow": "#ffd19a",
     "story": "On the walk home, she tucks an iris behind her ear. A turn of her head sends petals spinning."
+  },
+  "goku": {
+    "number": 104,
+    "art": "sun_mesa",
+    "title": "Sunbreak Mesa",
+    "floor": 50,
+    "rarity": "Legendary",
+    "glow": "#ffe787"
+  },
+  "hinata_24fps": {
+    "number": 108,
+    "art": "pearl_gate",
+    "title": "Pearl Gate",
+    "floor": 48,
+    "rarity": "Rare",
+    "glow": "#e2d3ff"
+  },
+  "boa_hancock_amber_dream": {
+    "number": 109,
+    "art": "amber_palace",
+    "title": "Amber Palace",
+    "floor": 51,
+    "rarity": "Legendary",
+    "glow": "#ffe3a1"
+  },
+  "boa_hancock_ink_pond": {
+    "number": 110,
+    "art": "lotus_ink",
+    "title": "Serpent Pond",
+    "floor": 52,
+    "rarity": "Epic",
+    "glow": "#ffbca4"
+  },
+  "ino_yamanaka": {
+    "number": 105,
+    "art": "iris_garden",
+    "title": "Iris Garden",
+    "floor": 46,
+    "rarity": "Epic",
+    "glow": "#e9ccff"
   }
 }

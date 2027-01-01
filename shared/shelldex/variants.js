@@ -60,7 +60,7 @@
     Franky: { cola_cyborg: ['Cola Cyborg', 'bolt'], franky: ['Classic', 'pixel'] },
     Brook: { soul_bard: ['Soul Bard', 'moon'], brook: ['Classic', 'pixel'] },
     Jinbe: { ocean_paladin: ['Ocean Paladin', 'wave'], jinbe: ['Classic', 'pixel'] },
-    Hinata: { lavender_fist: ['Lavender Fist', 'flower'], hinata: ['Classic', 'pixel'] },
+    Hinata: { lavender_fist: ['Lavender Fist', 'flower'], hinata: ['Classic', 'pixel'], hinata_24fps: ['Hyuga', 'moon'] },
     Roz: { forest_automaton: ['Forest Automaton', 'flower'], roz: ['Classic', 'pixel'] },
     Law: { spatial_surgeon: ['Spatial Surgeon', 'star'], law: ['Classic', 'pixel'] },
     Menhera: { cozy_hoodie_chibi: ['Cozy Hoodie', 'flower'], menhera_chan: ['Classic', 'pixel'] },

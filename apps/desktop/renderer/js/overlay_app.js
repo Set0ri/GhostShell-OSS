@@ -45,6 +45,7 @@ const CompanionsData = (typeof ALL_COMPANIONS !== 'undefined')
 
 const overlayVariants = globalThis.ShellVariants || require('../../../../shared/shelldex/variants.js');
 const overlayRoster = typeof ShellRoster !== 'undefined' ? ShellRoster : require('./shell_roster.js');
+const overlayDeploymentBase = typeof useDeploymentBase === 'function' ? useDeploymentBase : require('./data.js').useDeploymentBase;
 // Historical capture/playback can still request an exact built-in ID. Never
 // append these records to the shared catalog or alias one character to another.
 const archivedBuiltins = (typeof EXTENDED_COMPANIONS !== 'undefined'
@@ -3851,6 +3852,7 @@ class MultiCompanionManager {
       ? (isLuffy ? PhysicsState.BALLOON : PhysicsState.FALL)
       : (initialCoords && initialCoords.state ? initialCoords.state : PhysicsState.IDLE);
 
+    overlayDeploymentBase(shell, true);
     const companion = new CompanionInstance(shell, this, {
       x: spawnX,
       y: spawnY,
@@ -8791,6 +8793,10 @@ class OverlayApp {
       if (targetComp) {
         const opts = msg.options || {};
         if (opts.endPackPreview && (targetComp.shell?.id !== msg.shellId || !targetComp.physics?._qaRepeatAction?.startsWith('clip_'))) return;
+        // Selecting the same saved form again does not fire a storage event.
+        if (msg.action === 'theme_transform' && msg.shellId === targetComp.shell?.id) {
+          overlayDeploymentBase(targetComp.shell, false);
+        }
         if (typeof this.companionManager.handleCompanionAction === 'function') {
           this.companionManager.handleCompanionAction(targetComp, msg.action, opts);
         } else {

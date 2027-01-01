@@ -20,9 +20,12 @@ def check_archives(catalog):
         slug = row["slug"]
         check(re.fullmatch(r"[a-z0-9_]+", slug) and row["zipFile"] == "zips/" + slug + ".zip", slug)
         # A dated release may be dedicated to one edition, such as Apricot Bloom.
-        # Only accept a suffix matching the archive's own slug.
+        # A named batch is valid only for the specific release and its published members.
         repository = r"Set0ri/(?:Shelldex|GhostShell-shell-packs)"
         tag = r"shells-[0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:-" + re.escape(slug.replace("_", "-")) + r")?"
+        if slug in {"goku", "hinata_24fps", "boa_hancock_amber_dream", "boa_hancock_ink_pond", "ino_yamanaka"}:
+            batch = re.escape("shells-2027.01.01-five-editions")
+            tag = rf"(?:{tag}|{batch})"
         source = (rf"https://(?:raw\.githubusercontent\.com/{repository}/[0-9a-f]{{40}}/zips/|"
                   rf"github\.com/{repository}/releases/download/{tag}/)")
         check(re.fullmatch(source + re.escape(slug + ".zip"), row["downloadUrl"]), slug)

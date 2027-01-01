@@ -105,6 +105,7 @@ let shellStyles: [String: ShellStyle] = [
     "jinbe": ShellStyle("Jinbe", "Classic", "pixel", 1),
     "lavender_fist": ShellStyle("Hinata", "Lavender Fist", "flower", 0),
     "hinata": ShellStyle("Hinata", "Classic", "pixel", 1),
+    "hinata_24fps": ShellStyle("Hinata", "Hyuga", "moon", 2),
     "forest_automaton": ShellStyle("Roz", "Forest Automaton", "flower", 0),
     "roz": ShellStyle("Roz", "Classic", "pixel", 1),
     "spatial_surgeon": ShellStyle("Law", "Spatial Surgeon", "star", 0),

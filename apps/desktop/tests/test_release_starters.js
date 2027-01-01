@@ -7,13 +7,20 @@ const hd = firstRelease.filter(row => row.requireWebp);
 assert.equal(releaseIds.length, editions.length);
 assert.equal(new Set(releaseIds).size, releaseIds.length);
 assert.deepEqual(firstRelease.map(({ actions, ...entry }) => entry), editions);
-// These editions ship locally and stay out of the hosted catalog.
+// Public availability is independent of the preinstalled desktop preset.
 const catalog = require('../../../shared/shelldex/registry.json');
 const publicIds = new Set([...catalog.included, ...catalog.shells].map(row => row.id));
-const localIds = ['boa_hancock_ink_pond_shimeji', 'boa_hancock_amber_dream_shimeji'];
+const boaIds = ['boa_hancock_ink_pond_shimeji', 'boa_hancock_amber_dream_shimeji'];
 const fighters = ['goku_shimeji', 'ino_yamanaka_shimeji'];
-assert.deepEqual(releaseIds.filter(id => !publicIds.has(id)), [...localIds, ...fighters]);
-assert.deepEqual(releaseIds.slice(-12), ['kaajal_shimeji', ...localIds, 'mother_shimeji', 'brio_lantern_ink_shimeji', 'mote_ginkgo_shimeji',
+assert.deepEqual(releaseIds.filter(id => !publicIds.has(id)), []);
+const optional = [...boaIds, ...fighters, 'hinata_24fps_shimeji'];
+const { archives } = require('../../../tools/release/desktop-starters.cjs').preset(catalog);
+for (const id of optional) {
+  const entry = catalog.shells.find(row => row.id === id);
+  assert.ok(entry?.downloadUrl && entry.previewActions.includes('idle'), id);
+  assert.ok(!archives.some(row => row.id === id), id + ' must remain optional');
+}
+assert.deepEqual(releaseIds.slice(-12), ['kaajal_shimeji', ...boaIds, 'mother_shimeji', 'brio_lantern_ink_shimeji', 'mote_ginkgo_shimeji',
   'kirby_painted_shimeji', 'yor_plugsuit_hd_shimeji', ...fighters, 'ino_apricot_silk_shimeji', 'ino_apricot_bloom_shimeji']);
 assert.equal(firstRelease.at(-6).required, 114);
 assert.equal(firstRelease.at(-5).required, 59);
@@ -240,7 +247,14 @@ for (const entry of hd) {
   // A search by form name finds both the costume and its independent starter.
   const hits = entry.id === nikaId ? installedHd.filter(id => id === toonId || id === nikaId) : [entry.id];
   if (entry.id === etchingId && hasPaper) hits.push(paperId);
-  // Check the two family searches once all editions have been registered.
+  // A search for Ino Yamanaka includes installed Apricot editions as well as Violet.
+  if (slug === 'ino_yamanaka') {
+    for (const row of firstRelease.filter(r => r.id.startsWith('ino_apricot_'))) {
+      const sibling = data.findCompanion(row.id);
+      if (sibling && releaseMember(sibling)) hits.push(row.id);
+    }
+  }
+  // Check the Brio and Mote family searches once all editions have been registered.
   if (slug !== 'brio_24fps' && slug !== 'mote_24fps') assert.deepEqual(search(entry.name), hits);
   const actions = data.getPackActionNames(shell);
   assert.equal(new Set(actions).size, entry.physical || entry.required, slug);

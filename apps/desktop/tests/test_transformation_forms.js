@@ -59,6 +59,39 @@ test('named transformations keep a single shell, clock and action list', t => {
   assert(!menu.dispatchAction('pack_form_unknown', { shell }));
 });
 
+test('Goku deploys in Base without losing the saved form or locking later transformations', t => {
+  const { OverlayApp } = require('../renderer/js/overlay_app');
+  const app = new OverlayApp();
+  const manager = app.companionManager;
+  const storage = new Map([['ghostshell.form.goku', 'edition-2']]);
+  global.window = { innerWidth: 1440, innerHeight: 900, localStorage: {
+    getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)
+  } };
+  t.after(() => { manager.destroy(); delete global.window; });
+  const motion = fixture(t).read();
+  motion.alternates = { 'idle.gif': 'idle.webp' };
+  const shell = { id: 'goku_shimeji', assetDir: 'goku', name: 'Goku', capabilities: { clips, motion } };
+  t.mock.method(manager, '_deploymentShell', () => shell);
+  const deploy = dropFromTop => manager.deployCompanion(shell.id, { x: 400, y: 500, dropFromTop, skipGreeting: true });
+  assert.equal(data.packForm(shell), 'edition-2');
+  const actor = deploy(false);
+  assert.equal(actor.physics.state, 'idle');
+  assert.match(actor._getSpriteForState('idle'), /\/idle\.webp$/);
+  assert.equal(data.namedPackForm(shell).selected, 'adolescent');
+  assert.equal(storage.get('ghostshell.form.goku'), 'edition-2');
+
+  // Re-selecting the saved form on the dashboard produces no storage event.
+  app.handleDashboardMessage({ type: 'action', shellId: shell.id, action: 'theme_transform' });
+  assert.match(actor._getSpriteForState('idle'), /\/form-edition-2--idle\.webp$/);
+  data.packForm(shell, 'edition-3');
+  assert.equal(deploy(false), actor);
+  assert.match(actor._getSpriteForState('idle'), /\/form-edition-3--idle\.webp$/);
+  manager.recallCompanion(shell.id);
+  const dropped = deploy(true);
+  assert.match(dropped._getSpriteForState('idle'), /\/idle\.webp$/);
+  assert.equal(storage.get('ghostshell.form.goku'), 'edition-3');
+});
+
 test('the base and 36 transformations share one shell without an edition tray', t => {
   const motion = fixture(t).read();
   const shell = { id: 'solo_shimeji', assetDir: 'solo', name: 'A & B', capabilities: { clips, motion } };

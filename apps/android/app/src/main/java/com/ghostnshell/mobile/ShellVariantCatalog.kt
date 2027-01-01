@@ -107,6 +107,7 @@ internal val shellStyles = mapOf(
     "jinbe" to ShellStyle("Jinbe", "Classic", "pixel", 1),
     "lavender_fist" to ShellStyle("Hinata", "Lavender Fist", "flower", 0),
     "hinata" to ShellStyle("Hinata", "Classic", "pixel", 1),
+    "hinata_24fps" to ShellStyle("Hinata", "Hyuga", "moon", 2),
     "forest_automaton" to ShellStyle("Roz", "Forest Automaton", "flower", 0),
     "roz" to ShellStyle("Roz", "Classic", "pixel", 1),
     "spatial_surgeon" to ShellStyle("Law", "Spatial Surgeon", "star", 0),
