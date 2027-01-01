@@ -72,7 +72,12 @@ fn peers(p: &Value, a: &[Value]) -> Vec<usize> {
                 && gesture(other).is_some()
         })
         .collect();
-    ids.sort_by(|&i, &j| distance(i).total_cmp(&distance(j)));
+    // Prefer a new partner among reachable peers, then the closest one.
+    ids.sort_by(|&i, &j| {
+        (a[i]["recentPartner"] == true)
+            .cmp(&(a[j]["recentPartner"] == true))
+            .then_with(|| distance(i).total_cmp(&distance(j)))
+    });
     ids
 }
 
@@ -86,16 +91,21 @@ fn social(p: &Value, a: &[Value]) -> Value {
     if p["kind"] == "greet" {
         return json!({"index":first,"gesture":gesture(&a[first]),"right":x(&a[first])<x(&a[0]),"cooldown":cooldown});
     }
-    selected.truncate(2);
+    let draw = |i: usize| p["draws"][i].as_f64().unwrap_or(1.0);
+    if draw(0) < 0.5 {
+        // A nearer companion may lack the shared drawing. Search before
+        // truncating the cast for a group gesture.
+        if let Some(&peer) = selected.iter().find(|&&i| {
+            (x(&a[i]) - x(&a[0])).abs() < width(&a[0]) && !list(&a[i]["duets"]).is_empty()
+        }) {
+            let duets = list(&a[peer]["duets"]);
+            let i = (draw(1) * duets.len() as f64) as usize;
+            return json!({"mode":"duet","id":duets[i.min(duets.len()-1)],"cooldown":cooldown,"members":[0,peer]});
+        }
+    }
+    selected.truncate(MAX_MEMBERS - 1);
     selected.insert(0, 0);
     let all = |role: &str| selected.iter().all(|&i| has(&a[i], role));
-    let draw = |i: usize| p["draws"][i].as_f64().unwrap_or(1.0);
-    let can_duet = (x(&a[first]) - x(&a[0])).abs() < width(&a[0]) && draw(0) < 0.5;
-    let duets = list(&a[first]["duets"]);
-    if can_duet && !duets.is_empty() {
-        let i = (draw(1) * duets.len() as f64) as usize;
-        return json!({"mode":"duet","id":duets[i.min(duets.len()-1)],"cooldown":55,"members":[0,first]});
-    }
     let major = p["major"] == true
         && draw(2) < 0.4
         && ["walk", "sit", "jump", "cheer"].iter().all(|r| all(r))
@@ -104,11 +114,19 @@ fn social(p: &Value, a: &[Value]) -> Value {
             .all(|&i| (x(&a[i]) - x(&a[0])).abs() < 1.5 * (width(&a[i]) + width(&a[0])));
     let sit = draw(4) < 0.4 && all("sit");
     let mode = if major {
-        if selected.len() == 2 || draw(3) < 0.5 {
-            "stack"
-        } else {
-            "leapfrog"
+        let mut games = vec!["stack", "leapfrog"];
+        if p["races"] == true && all("run") {
+            games.push("race");
         }
+        games.retain(|&game| p["lastMajor"] != game);
+        // Pairs can use the unused sit draw too. Keep the existing group
+        // selector (including the inclusive upper endpoint) for larger casts.
+        let roll = if selected.len() == 2 {
+            (draw(3) + draw(4)).fract()
+        } else {
+            draw(3)
+        };
+        games[((roll * games.len() as f64) as usize).min(games.len() - 1)]
     } else if !sit && selected.len() == 2 && all("walk") && all("run") && draw(5) < 0.5 {
         "follow"
     } else {
@@ -599,6 +617,27 @@ mod tests {
         p["off"] = json!(true);
         assert!(plan(&p).is_null());
     }
+    #[test]
+    fn social_checks_all_duets_and_rotates_major_encounters() {
+        let a = json!({"x":100, "width":60,"roles":["wave","walk","run","cheer","sit","jump"]});
+        let mut p = json!({"kind":"social","actors":[a,a,a],"major":true,"draws":[0.1,0.2,0.1,0.5,0.2,0.3]});
+        p["actors"][1]["x"] = json!(125);
+        p["actors"][2]["x"] = json!(145);
+        p["actors"][2]["duets"] = json!(["duo_pizza"]);
+        assert_eq!(plan(&p)["members"], json!([0, 2]));
+        p["actors"][2]["busy"] = json!(true);
+        let first = plan(&p);
+        assert_eq!(first["major"], true);
+        p["lastMajor"] = first["mode"].clone();
+        let next = plan(&p);
+        assert_eq!(next["major"], true);
+        assert_ne!(first["mode"], next["mode"]);
+        p["actors"][1]["roles"] = json!(["wave"]);
+        assert_eq!(plan(&p)["mode"], "gesture");
+        p["actors"][1]["surface"] = json!("other");
+        assert!(plan(&p).is_null());
+    }
+
     #[test]
     fn games_honor_ownership_and_direction() {
         let mut p =

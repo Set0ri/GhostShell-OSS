@@ -258,6 +258,7 @@ const SurfaceMotion = (() => {
   }
   function begin(p, choice, preferClimb = true, placed = false) {
     if (!choice || p.windowSensing === false || p.isDragging || p.isPinned || p.isSnoozed) return false;
+    p.groupPlay?.cancel?.('surface visit');
     p.cancelRide?.();
     const { win, panel, goal, seatOnly = false, manualHang = false } = choice;
     if (seatOnly || manualHang) {

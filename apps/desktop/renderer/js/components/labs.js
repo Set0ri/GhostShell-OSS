@@ -1186,6 +1186,8 @@ class LabsComponent {
       if (trace && b) trace.textContent = [
         b.intent + ' · ' + b.sequence.join(' → '), b.surfaces + ' windows',
         b.target && 'Target · ' + b.target,
+        b.partner && 'With · ' + b.partner,
+        b.play && ['Last play', b.play.kind, b.play.partner, b.play.outcome].filter(Boolean).join(' · '),
         b.hint && 'Visual preference · ' + b.hint,
         b.recent?.length && 'Recent · ' + b.recent.join(', '),
         ...(b.candidates || []).map(r => r.id + ' · ' + (r.wait ? r.wait + 's cooldown' : r.reason || r.chance + '%')),

@@ -58,7 +58,7 @@ class ShellTyping {
       !p.wardrobe?.preview && !p.wardrobe?.pending && Math.abs(p.y - p.floorY) < 3 &&
       !/^(?:skirt_on|skirt_off|skirt_on_and_dance|dress_again|dress_return|outfit_change|quick_change|striptease|ruby_after_hours|remove_heels|hair_down|tie_hair)$/.test(p.currentActionName);
     const perched = native && p.surfaceRoute?.phase === 'perch' && !p.surfaceRoute.goal?.hang;
-    if (comp._pairSession || comp._scene || p.airRide || p.isDragging || p.isSnoozed || (p.surfaceRoute && !perched) ||
+    if (p.behaviorReserved || comp._pairSession || comp._scene || p.airRide || p.isDragging || p.isSnoozed || (p.surfaceRoute && !perched) ||
         p.stackCarrier || p.frontFlight || p.isDeploymentDrop || p.qaHoldMode ||
         (!perched && !ambient && !['idle','walk','run','sit'].includes(p.state)) ||
         (!manual && ((!ambient && p.customActionHoldRemainingMs > 0) || (!native && p.isAttentiveHold)))) return false;

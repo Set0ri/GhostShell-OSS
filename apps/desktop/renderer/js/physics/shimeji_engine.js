@@ -1806,7 +1806,7 @@ class ShimejiPhysicsEngine {
         const speed = Motion.speed(this.walkSpeed, mode, this._raceSpeedOverride || 0);
         this.x = Motion.travel(this.x, speed, this.isFacingRight, stepScale);
         // Mid-walk autonomous personality quirk (e.g. Zoro pauses and turns, Luffy dashes)
-        if (!this.physicalDecision && !this.qaHoldMode && this.archetype && Math.random() < ((this.archetype.midWalkTurnChance || 0) * 0.003)) {
+        if (!this.behaviorReserved && !this.physicalDecision && !this.qaHoldMode && this.archetype && Math.random() < ((this.archetype.midWalkTurnChance || 0) * 0.003)) {
           if (this.archetype.quirk === 'lost_wanderer') {
             this.isFacingRight = !this.isFacingRight;
             this.setState(ShimejiState.IDLE);
@@ -2206,7 +2206,7 @@ class ShimejiPhysicsEngine {
   }
 
   _decideAutonomousBehavior() {
-    if (this.physicalDecision?.()) return;
+    if (this.behaviorReserved || this.physicalDecision?.()) return;
     if (this.cadenceMode === 'Mute') {
       this.behaviorCountdown = 60000;
       return;
@@ -2675,8 +2675,10 @@ class ShimejiPhysicsEngine {
       this.cancelRide();
     }
     // A manual action (including a brief grab between beats) ends this participant's turn.
+    this.actionGeneration = (this.actionGeneration || 0) + 1;
+    if (this.groupPlay && this.groupPlay !== options?.groupPlay) this.groupPlay.cancel?.('new action');
     this.groupPlay = options?.groupPlay ?? null;
-    if (!options?.autonomous && !this._choosingBehavior) this.interruptPlan?.('manual action');
+    if (!options?.groupPlay && !options?.autonomous && !this._choosingBehavior) this.interruptPlan?.('manual action');
     this.currentActionAutonomous = options?.autonomous === true || this._choosingBehavior === true;
     this.neighborArc = null;
     Travel.release(this);

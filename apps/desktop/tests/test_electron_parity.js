@@ -16138,6 +16138,14 @@ runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0,
   b.physics.startDrag(b.physics.x, b.physics.y);
   assert.strictEqual(b.physics.stackCarrier, null, 'Dragging a stacked companion must cleanly detach it');
   b.physics.endDrag();
+  // Dragging a rider leaves both riders airborne. Wait for actual landings
+  // before asking them to run. A race cannot interrupt either dismount.
+  assert.ok(!mgr.triggerGroupBehavior('group_race', a));
+  function land(rider) {
+    for (let i = 0; i < 240 && !['idle','land'].includes(rider.physics.state); i++) rider.physics.tick(1/60);
+    assert.ok(['idle','land'].includes(rider.physics.state));
+  }
+  [b,c].forEach(land);
 
   // 2. Multi-Shell Sprint Race
   const timers = [];
@@ -16171,6 +16179,7 @@ runTest('Verify generic Stacking, Sprint Races, and Leapfrog across Desktop 1.0,
   timers.forEach(fn => fn());
   assert.deepStrictEqual(leaped.map(m => [m.physics.state,m.physics.vx,m.physics.vy,m.physics.currentActionName]), before);
 
+  land(airborneLeaper);
   // 4. Context menu (17 base actions, flight controls and GROUP PLAY opt-in) & slash commands
   const { OverlayContextMenu } = require('../renderer/js/components/overlay_context_menu.js');
   const menu = new OverlayContextMenu(mockOverlayApp);

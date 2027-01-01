@@ -248,6 +248,8 @@ const AirRide = (() => {
     let r = p.airRide;
     if (!r) {
       if (!sit && action !== 'ride_stand') return false;
+      p.groupPlay?.cancel?.('ride');
+      p.actionGeneration = (p.actionGeneration || 0) + 1;
       p.interruptPlan?.('ride');
       p.detachFromStack?.(false);
       p.setQaHoldMode?.(false);

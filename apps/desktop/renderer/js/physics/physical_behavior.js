@@ -4,6 +4,7 @@
 // Plans contain semantic choices, never filenames supplied by the model.
 const PhysicalBehavior = (() => {
   const library = typeof ShellLibrary !== 'undefined' ? ShellLibrary : require('../shell_library.js');
+  const play = typeof CompanionPlay !== 'undefined' ? CompanionPlay : require('../companion_play');
   const travel = typeof SurfaceMotion !== 'undefined' ? SurfaceMotion : require('./surface_motion.js');
   const profiles = {
     HYPERACTIVE: 'active',
@@ -166,22 +167,27 @@ const PhysicalBehavior = (() => {
       a.pending = null;
       if (a.party) this.release(a.party, reason);
       if (a.plan) {
-        a.interrupted = reason;
+        a.interrupted = reason === 'finished' ? null : reason;
         a.plan = null;
       }
     }
     release(party, reason) {
+      if (party.done) return;
       party.done = true;
+      party.session?.cancel(reason);
       this.parties.delete(party);
       for (const c of party.members) {
         const a = this.actors.get(c),
           p = c.physics;
+        if (a.party !== party) continue;
         a.party = null;
+        if (reason === 'finished') party.learn?.(c);
+        c.lastPlay = {kind:party.mode, partner:party.members.find(m => m !== c)?.id, outcome:reason};
         p.behaviorReserved = false;
         if (p.stackCarrier) p.detachFromStack(true);
         if (c.mascotEl?.style && party.layers) c.mascotEl.style.zIndex = party.layers.get(c);
         if (a.plan?.id === 'social') this.cancel(c, reason);
-        if (p.currentActionAutonomous && !p.isDragging && !p.isPinned && !p.isSnoozed && !p.surfaceRoute) {
+        if (!party.session && p.currentActionAutonomous && !p.isDragging && !p.isPinned && !p.isSnoozed && !p.surfaceRoute) {
           p.customActionHoldRemainingMs = 0;
           if (floor.includes(p.state)) p.setState('idle');
           p.behaviorCountdown = 1800;
@@ -254,8 +260,8 @@ const PhysicalBehavior = (() => {
       if (!this.enabled) return;
       for (const party of this.parties) {
         const lost =
-          this.typing ||
-          this.focused ||
+          !play.automaticAllowed(this.manager) ||
+          this.typing || this.focused ||
           party.members.some(
             (c) =>
               this.manager.companions.get(c.id) !== c ||
@@ -371,18 +377,20 @@ const PhysicalBehavior = (() => {
       };
     }
     peers(c) {
-      if (this.manager.stories?.session || this.focused || this.typing ||
+      if (!this.enabled || this.settings.physical_behavior === 'still' || play.blocked(c) ||
+          this.manager.stories?.session || this.focused || this.typing ||
           this.settings.social_encounters === 'off' || !this.manager.proximityInteractionsEnabled ||
           this.now < this.nextGroup || this.app.resourceGovernor?.isChannelActive('swarm_choreography') === false) return [];
       const candidates = [c];
       for (const other of this.manager.companions.values()) {
         const a = this.actors.get(other), p = other.physics;
-        if (other !== c && a && !p.wardrobe?.off && (p.currentActionAutonomous || p.state === 'idle') &&
+        if (other !== c && a && !play.blocked(other) && !p.wardrobe?.off && (p.currentActionAutonomous || p.state === 'idle') &&
             !a.pending && !a.plan?.queue?.length && this.available(other) &&
             (a.ready.social || 0) <= this.now) candidates.push(other);
       }
       if (candidates.length < 2) return [];
-      const ids = travel.motion.group({ kind: 'peers', actors: candidates.map(m => this.groupActor(m)), tolerance: 8 });
+      const actors = candidates.map(m => ({...this.groupActor(m), recentPartner:this.actors.get(c)?.lastPartner === m.id}));
+      const ids = travel.motion.group({ kind: 'peers', actors, tolerance: 8 });
       return ids?.map(i => candidates[i]) || [];
     }
     follow(party) {
@@ -399,37 +407,58 @@ const PhysicalBehavior = (() => {
       }
     }
     invite(c, peers) {
-      if (!peers.length) return;
+      if (!peers.length || !play.automaticAllowed(this.manager) || !this.enabled ||
+          this.settings.physical_behavior === 'still' || this.settings.social_encounters === 'off') return false;
       const candidates = [c, ...peers];
-      const actors = candidates.map(m => this.groupActor(m));
-      const pair = [repertoire(c.shell), repertoire(peers[0].shell)];
-      actors[1].duets = (this.manager.pairOptions?.(c, peers[0]) || [])
-        .filter(({joint,id}) => joint && id.startsWith('duo_') &&
-          pair.every(r => r.files[joint] && (!r.form || r.form[r.files[joint]]))).map(o => o.id);
-      const input = { kind: 'social', actors, tolerance: 8, major: this.now > this.majorAfter,
-        frequent: this.settings.social_encounters === 'frequent', draws: Array.from({length:6}, () => this.rng()) };
-      let plan = travel.motion.group(input);
-      if (!plan) return;
-      if (plan.mode === 'duet') {
-        const peer = candidates[plan.members[1]];
-        if (this.manager.playPair(c, peer, plan.id)) {
-          c._pairSession.automatic = true;
-          this.nextGroup = this.now + plan.cooldown;
-          for (const m of [c, peer]) this.actors.get(m).ready.social = this.nextGroup;
-          return;
-        }
-        actors[plan.members[1]].duets = [];
-        plan = travel.motion.group(input);
-        if (!plan) return;
-      }
+      if (candidates.some(m => this.manager.companions.get(m.id) !== m || play.blocked(m))) return false;
+      const lead = this.actors.get(c);
+      const rep = repertoire(c.shell);
+      const actors = candidates.map((m, i) => {
+        const actor = this.groupActor(m);
+        if (!i) return actor;
+        actor.recentPartner = lead.lastPartner === m.id;
+        const other = repertoire(m.shell);
+        actor.duets = (this.manager.pairOptions?.(c, m) || [])
+          .filter(({joint,id}) => joint && id.startsWith('duo_') &&
+            [rep, other].every(r => r.files[joint] && (!r.form || r.form[r.files[joint]]))).map(o => o.id);
+        return actor;
+      });
+      const input = {kind:'social', actors, tolerance:8, major:this.now > this.majorAfter,
+        races:true, lastMajor:lead.lastMajor, frequent:this.settings.social_encounters === 'frequent',
+        draws:Array.from({length:6}, () => this.rng())};
+      const plan = travel.motion.group(input);
+      if (!plan) return false;
       const members = plan.members.map(i => candidates[i]);
-      const party = { members, end: this.now + plan.duration,
-        layers: new Map(members.map(m => [m, m.mascotEl?.style?.zIndex || ''])) };
-      this.nextGroup = this.now + plan.cooldown;
+      // Admission spends time immediately. Only a finished activity teaches
+      // future choices, including an authored duet with its own clock.
+      const learn = m => {
+        const a = this.actors.get(m);
+        if (!a || this.manager.companions.get(m.id)!==m) return;
+        a.lastPartner = members.find(other => other !== m)?.id;
+        if (plan.major) a.lastMajor = plan.mode;
+        a.recent = [plan.id || plan.mode, ...a.recent].slice(0,3);
+      };
+      const admit = () => {
+        this.nextGroup = this.now + plan.cooldown;
+        if (plan.major) this.majorAfter = this.now + this.spec.majorEncounterSeconds;
+        for (const m of members) {
+          const a = this.actors.get(m);
+          a.ready.social = this.nextGroup;
+          a.interrupted = null;
+        }
+      };
+      if (plan.mode === 'duet') {
+        if (!this.manager.playPair(c, members[1], plan.id)) return false;
+        c._pairSession.automatic = true;
+        c._pairSession.onComplete = () => members.forEach(learn);
+        admit();
+        return true;
+      }
+      const party = {members, learn, mode:plan.mode, end:this.now + plan.duration};
       if (plan.major) {
-        this.majorAfter = this.now + this.spec.majorEncounterSeconds;
-        const start = plan.mode === 'stack' ? '_triggerStackInteraction' : '_triggerLeapfrogInteraction';
-        this.manager[start](c, members[1], members, party);
+        const start = {stack:'_triggerStackInteraction', race:'_triggerRaceInteraction',
+          leapfrog:'_triggerLeapfrogInteraction'}[plan.mode];
+        if (!this.manager[start]?.(c, members[1], members, party)) return false;
       } else if (plan.mode === 'follow') {
         const lead = candidates[plan.leader];
         party.follow = { lead: lead.physics, tail: members.find(m => m !== lead).physics, right: plan.right };
@@ -452,9 +481,10 @@ const PhysicalBehavior = (() => {
         p.behaviorCountdown = 7000;
         p.behaviorReserved = true;
         a.party = party;
-        a.ready.social = this.nextGroup;
       });
       this.parties.add(party);
+      admit();
+      return true;
     }
     async observe(immediate = false) {
       if (this.reading || (!immediate && this.nextRead > this.now)) return;
@@ -691,9 +721,18 @@ const PhysicalBehavior = (() => {
       const routes = family === 'perch' ? this.routes(p, rep) : [];
       if ((family === 'perch' && !routes.length) || (family === 'social' && !peers.length)) return;
       if (!seq.length || !seq.every(rep.has)) return;
-      a.ready = memory.ready;
-      a.recent = memory.recent;
       a.trace = choice.trace;
+      if (family === 'social') {
+        if (this.invite(c, peers)) return true;
+        a.interrupted = 'invitation declined';
+        p.behaviorCountdown = 900;
+        return false;
+      }
+      const remember = () => {
+        a.ready = memory.ready;
+        a.recent = memory.recent;
+        a.interrupted = null;
+      };
       const plan = (a.plan = {
         id: family,
         shell: c.shell,
@@ -709,10 +748,6 @@ const PhysicalBehavior = (() => {
           type: 'REST_BREAK',
           drivesDelta: { appetite: -0.25 }
         });
-      if (family === 'social') {
-        this.invite(c, peers);
-        return true;
-      }
       if (family === 'perch') {
         const seats = routes.filter((r) => !r.goal.hang);
         const targets = seats.length ? seats : routes;
@@ -737,6 +772,7 @@ const PhysicalBehavior = (() => {
           );
           if (!quiet && !r.panel && gestures.length && this.rng() < 0.6)
             plan.gesture = pick(gestures, this.rng);
+          remember();
           this.nextVisit = a.ready.perch;
           this.app._followWindow(c);
           return true;
@@ -745,7 +781,9 @@ const PhysicalBehavior = (() => {
         p.behaviorCountdown = 1000;
         return true;
       }
-      return this.play(c, plan);
+      const started = this.play(c, plan);
+      if (started) remember();
+      return started;
     }
     play(c, plan) {
       const p = c.physics,
@@ -788,7 +826,9 @@ const PhysicalBehavior = (() => {
         r = c?.physics.surfaceRoute;
       if (!a) return null;
       return {
-        intent: a.plan?.id || 'idle',
+        intent: c.physics.groupPlay?.kind || c._pairSession?.id || a.plan?.id || 'idle',
+        play: c.lastPlay,
+        partner: c.physics.groupPlay?.members.find(m => m !== c)?.id || a.party?.members.find(m => m !== c)?.id,
         sequence: [r?.phase || a.plan?.step, ...(a.plan?.queue || [])].filter(Boolean),
         recent: a.recent,
         candidates: a.trace,

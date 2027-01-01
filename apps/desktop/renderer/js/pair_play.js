@@ -2,6 +2,7 @@
 const PairPlay = (() => {
   const lib = typeof ShellLibrary !== 'undefined' ? ShellLibrary : require('./shell_library.js');
   const motion = typeof GhostMotion !== 'undefined' ? GhostMotion : require('../../target/kinematics.js');
+  const play = typeof CompanionPlay !== 'undefined' ? CompanionPlay : require('./companion_play');
   const pairAction = id => motion.group({ kind: 'pairAction', id });
   function actor(shell, p = {}) {
     const record = lib.record(shell);
@@ -16,13 +17,11 @@ const PairPlay = (() => {
     return motion.group({ kind: 'options', actors: [actor(a),actor(b)], ...permissions(manager) }) || [];
   }
 
-  const free = c => c?.physics && !c.physics.airRide && !c.physics.isDragging && !c.physics.isSnoozed &&
-    !c.physics.isPinned && !c.physics.isDeploymentDrop && !c.physics.surfaceRoute &&
-    !c.physics.frontFlight && !c._scene && !c._typing && !c._hiddenForCoupleVignette && !c._pairSession;
+  const free = (c, anchor) => !play.blocked(c, anchor);
   function partners(manager, anchor) {
-    if (!free(anchor) || !manager?.companions) return [];
+    if (!free(anchor, anchor) || !manager?.companions) return [];
     const members = [anchor, ...Array.from(manager.companions.values()).filter(c => c !== anchor && c.shell !== anchor.shell)];
-    const actors = members.map(c => ({name:lib.record(c.shell) ? lib.id(c.shell) : '', x:c.physics?.x, busy:!free(c)}));
+    const actors = members.map(c => ({name:lib.record(c.shell) ? lib.id(c.shell) : '', x:c.physics?.x, busy:!free(c, anchor)}));
     return (motion.group({kind:'partners', actors}) || []).map(i => members[i]);
   }
 
@@ -70,6 +69,7 @@ const PairPlay = (() => {
       p.y = p.floorY;
       p.customActionHoldRemainingMs = p.behaviorCountdown = duration * 1000 + 500;
       s.keys[i] = key;
+      s.generations[i] = p.actionGeneration;
     });
   }
 
@@ -78,12 +78,13 @@ const PairPlay = (() => {
     s.prop?.remove();
     s.members.forEach((c, i) => {
       const p = c.physics;
+      if (c._pairSession !== s) return;
       delete c._pairSession;
       if (c.mascotEl && s.joint && i === 1) {
         c.mascotEl.style.opacity = s.opacity;
         c.mascotEl.style.pointerEvents = s.pointerEvents;
       }
-      if (!p.isDragging && p.currentActionName === s.keys[i] && p.state === 'cheer') {
+      if (p.actionGeneration === s.generations[i] && !p.isDragging && p.currentActionName === s.keys[i] && p.state === 'cheer') {
         if (s.joint) p.x = clamp(p, p.x + (i - 0.5) * s.width);
         p.triggerAction('Stand', { qaHold: false });
       }
@@ -98,7 +99,7 @@ const PairPlay = (() => {
     const plan = motion.group({ kind: 'pair', actors: members.map(c => actor(c.shell,c.physics)),
       id, ...permissions(manager) });
     if (!plan) return false;
-    const s = { manager, members, id, keys: [], index: 0, elapsed: 0, ...plan };
+    const s = { manager, members, id, generations: [], forms: members.map(play.form), keys: [], index: 0, elapsed: 0, ...plan };
     members.forEach((c, i) => {
       c._pairSession = s;
       c.physics.x = s.origin[i];
@@ -121,12 +122,13 @@ const PairPlay = (() => {
       const s = c._pairSession;
       if (!s || c !== s.members[0]) continue;
       const body=manager.overlayApp?.physicalDirector;
-      if (s.automatic && (!body?.enabled || body.focused || body.typing || body.settings.social_encounters==='off' ||
-          body.settings.physical_behavior==='still' || !manager.proximityInteractionsEnabled)) {
+      if (s.automatic && (!body?.enabled || !play.automaticAllowed(manager))) {
         finish(s);
         continue;
       }
-      if (s.members.some((m,i) => m.physics.isDragging || m.physics.isSnoozed ||
+      if (s.members.some((m,i) => manager.companions.get(m.id) !== m || m._pairSession !== s ||
+          m.physics.actionGeneration !== s.generations[i] || play.form(m) !== s.forms[i] ||
+          m.physics.surfaceRoute || m._typing || m.physics.isDragging || m.physics.isSnoozed ||
           m.physics.isPinned || m.physics.state !== 'cheer' || m.physics.currentActionName !== s.keys[i])) {
         finish(s);
         continue;
@@ -141,7 +143,10 @@ const PairPlay = (() => {
       moveProp(s);
       if (s.elapsed >= s.duration) {
         s.elapsed -= s.duration;
-        if (++s.index === s.beats.length) finish(s);
+        if (++s.index === s.beats.length) {
+          finish(s);
+          s.onComplete?.();
+        }
         else frame(s);
       }
     }

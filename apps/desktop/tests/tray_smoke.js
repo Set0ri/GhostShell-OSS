@@ -84,6 +84,9 @@ async function run() {
   assert.ok(await js("document.querySelectorAll('#bulk button:not([hidden])').length===2"));
   const tabs = await windowFor('index').webContents.executeJavaScript("Array.from(window.ghostShellApp.deployedShells)");
   assert.equal(tabs.length,2);
+  const liveHeader = () => windowFor('index').webContents.executeJavaScript(
+    "[document.getElementById('liveCrewCount').textContent, document.getElementById('btnDeployTop').textContent.trim()]");
+  assert.deepEqual(await liveHeader(), ['2 Deployed', 'Recall all']);
   assert.equal(await windowFor('overlay').webContents.executeJavaScript(
     "document.querySelectorAll('.wing-spine-col .wing-rail-btn').length"), 3);
   nativeTheme.themeSource = 'light';
@@ -100,6 +103,7 @@ async function run() {
   await open();
   await click('#crew .recall');
   await wait(() => js("document.querySelectorAll('#crew .recall').length===1"),'single recall');
+  await wait(async () => (await liveHeader())[0] === '1 Deployed', 'single companion count');
   let menu;
   tray.popUpContextMenu = m => { menu=m; };
   tray.emit('right-click');
@@ -109,6 +113,7 @@ async function run() {
   menu.items.find(i => i.label === 'Recall all companions').click();
   await open();
   assert.ok(await js("document.querySelector('#bulk').hidden && !document.querySelector('#starters').hidden"));
+  await wait(async () => (await liveHeader())[0] === '', 'empty crew count');
   await wait(() => popup()?.isFocused() && js('document.hasFocus()'), 'keyboard focus');
   popup().webContents.sendInputEvent({type:'keyDown', keyCode:'Escape'});
   popup().webContents.sendInputEvent({type:'keyUp', keyCode:'Escape'});

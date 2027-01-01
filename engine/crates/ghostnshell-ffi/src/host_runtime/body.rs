@@ -209,6 +209,13 @@ fn plan(mut input: Input) -> Value {
     let fresh = |seq: &&Sequence| !input.memory.recent.contains(&seq.join("/"));
     if candidates.iter().any(fresh) {
         candidates.retain(fresh);
+    } else if let Some(last) = input.memory.recent.first() {
+        // A small repertoire may fit entirely in recent memory. In that
+        // case keep the alternatives to the immediately preceding routine.
+        let different = |seq: &&Sequence| &seq.join("/") != last;
+        if candidates.iter().any(different) {
+            candidates.retain(different);
+        }
     }
     if favor < 0.66 && candidates.iter().any(|seq| input.favored(seq)) {
         candidates.retain(|seq| input.favored(seq));
@@ -301,6 +308,18 @@ mod tests {
         );
         input["clips"] = json!(["wave", "push_window"]);
         assert_eq!(decide(json!(1), &input)["result"], Value::Null);
+    }
+
+    #[test]
+    fn a_small_repertoire_alternates_when_all_choices_are_recent() {
+        let mut input = request(&["drink", "giggle"]);
+        input["memory"] = json!({"recent":["drink","giggle"]});
+        for _ in 0..10 {
+            let result = decide(json!(1), &input);
+            let last = &input["memory"]["recent"][0];
+            assert_ne!(&result["result"]["sequence"][0], last);
+            input["memory"]["recent"] = result["result"]["memory"]["recent"].clone();
+        }
     }
 
     #[test]

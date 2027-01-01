@@ -69,6 +69,11 @@ const replies = {
   'sensory-get-permissions': { privacyShieldPaused: false },
   'save-settings': { ok: true }
 };
+if (process.argv.includes('--body-only')) {
+  const { CompanionRuntime } = require('../companion_runtime.cjs');
+  const runtime = new CompanionRuntime(process.env.GHOSTSHELL_TEST_HOST);
+  ipcMain.handle('physical-plan', (_, input) => runtime.plan(input));
+}
 const swarmRequests = [];
 const evolutionRequests = [];
 ipcMain.on('shell-evolution', (_, request) => {
@@ -2323,6 +2328,16 @@ async function main() {
     console.log('PASS', fn.name);
   };
 
+  if (process.argv.includes('--controls-only')) {
+    // Match the full suite's viewport for the mock window and ledge targets.
+    win.setContentSize(800, 520);
+    await load('overlay.html');
+    await motion('reduce');
+    await run(checkShellControls);
+    await run(checkComposer);
+    await run(checkVisionControls);
+    return run(checkContextActions);
+  }
   await load('index.html');
   await motion('no-preference');
   if (process.argv.includes('--hero-only')) {
@@ -2377,6 +2392,8 @@ async function main() {
       const phases=new Set();
       for(let tick=0;tick<360;tick++){
         body.tick(1/24);p.tick(1/24);
+        const pending = body.actors.get(actor)?.pending;
+        if (pending) await pending;
         phases.add(p.surfaceRoute?.phase);
       }
       check(phases.has('perch'),'window visit '+JSON.stringify(body.snapshot(actor)));

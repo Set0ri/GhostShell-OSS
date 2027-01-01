@@ -1,3 +1,4 @@
+const LivePlay = typeof CompanionPlay !== 'undefined' ? CompanionPlay : require('./companion_play');
 const TypingController = typeof ShellTyping !== 'undefined' ? ShellTyping : require('./typing.js').ShellTyping;
 const StoryController = typeof ShellStories !== 'undefined' ? ShellStories : require('./relationships.js').ShellStories;
 const StoryClips = typeof ShellStoryClips !== 'undefined' ? ShellStoryClips : require('./story_clips.js');
@@ -3090,6 +3091,11 @@ class CompanionInstance {
       const wasPinned = this.physics.isPinned;
       if (pinned) this.physics.cancelRide?.();
       this.physics.isPinned = Boolean(pinned);
+      if (this.physics.isPinned && !wasPinned) {
+        this.physics.actionGeneration = (this.physics.actionGeneration || 0)+1;
+        this.physics.groupPlay?.cancel('pinned');
+        this.physics.interruptPlan?.('pinned');
+      }
       if (this.physics.isPinned) {
         this.physics.vx = 0;
         this.physics.vy = 0;
@@ -3174,7 +3180,12 @@ class CompanionInstance {
     const app = this.manager ? this.manager.overlayApp : null;
 
     if (isSnoozing) {
-      this.physics?.cancelRide?.();
+      if (this.physics) {
+        this.physics.cancelRide?.();
+        this.physics.actionGeneration = (this.physics.actionGeneration || 0)+1;
+        this.physics.groupPlay?.cancel('snoozed');
+        this.physics.interruptPlan?.('snoozed');
+      }
       // Entering Snooze: close all open UI, clear unread & speech, drop unpinned climbers to floor, dim light pool, show 4.8s Zzz wave
       this._clearHoverTimers();
       this.acknowledgeUnread();
@@ -3810,6 +3821,13 @@ class MultiCompanionManager {
     const baseTop = primaryWorkArea ? primaryWorkArea.y : 0;
 
     let spawnX = baseLeft + 200 + ((count * 220) % baseSpan);
+    const width = primaryWorkArea?.width || (typeof window !== 'undefined' ? window.innerWidth : 1920);
+    if (width < 650 && count < 2) {
+      const size = 120 * (this.overlayApp.shellSizes?.get?.(canonicalId) || this.overlayApp.currentScale || .5);
+      const first = this.companions.values().next().value?.physics;
+      const side = first && first.x + first.width/2 < baseLeft + width/2 ? .75 : .25;
+      spawnX = baseLeft + Math.max(0,Math.min(width-size,width*side-size/2));
+    }
     let spawnY = baseTop - 80;
     let isDeploymentDrop = true;
 
@@ -3958,6 +3976,8 @@ class MultiCompanionManager {
     const comp = this.companions.get(targetKey);
     if (!comp) return;
 
+    comp.physics?.groupPlay?.cancel?.('recalled');
+    this.overlayApp?.physicalDirector?.cancel?.(comp, 'recalled');
     if (comp._scene) this.stories.finish(false);
     if (comp._typing) this.typing.stop(comp);
     if (comp._pairSession) OverlayPairs.finish(comp._pairSession);
@@ -4460,7 +4480,14 @@ class MultiCompanionManager {
       if (options.autonomous) return false;
       this.stories.finish(false);
     }
-    if (normAction === 'typing' || normAction === 'type_on_keyboard') return this.typing.start(comp);
+    if (normAction === 'typing' || normAction === 'type_on_keyboard') {
+      if (!options.autonomous && !comp._typing) {
+        comp.physics.groupPlay?.cancel('new game');
+        comp.physics.interruptPlan?.('typing');
+        if (comp._pairSession) OverlayPairs.finish(comp._pairSession);
+      }
+      return this.typing.start(comp,!options.autonomous);
+    }
     if (comp._typing) {
       if (options.autonomous) return false;
       this.typing.stop(comp);
@@ -4604,7 +4631,7 @@ class MultiCompanionManager {
   }
 
   checkProximityInteraction() {
-    if (!this.proximityInteractionsEnabled || this.companions.size < 2 || this.stories.session) return;
+    if (!LivePlay.automaticAllowed(this) || this.companions.size < 2 || this.stories.session) return;
     const body = this.overlayApp?.physicalDirector;
     if(body?.enabled && (body.parties.size || body.typing || body.focused))return;
     if (this.stories.check()) return;
@@ -4619,7 +4646,7 @@ class MultiCompanionManager {
       const cComp = this.getCcCompanion();
       const zComp = this.getZeroLelouchCompanion();
       const cgTrio = [kComp, cComp, zComp];
-      const allFree = cgTrio.every(c =>
+      const allFree = cgTrio.every(c => !LivePlay.blocked(c) &&
         c && c.physics &&
         !c.physics.isDragging &&
         !c.physics.isSnoozed &&
@@ -5104,7 +5131,15 @@ class MultiCompanionManager {
     if (!plan) return null;
     const members = plan.cues.map(cue => pool[cue.index]);
     const now = performance.now();
-    const token = {};
+    const automatic = !!party || !explicit;
+    if (party && members.length !== pool.length) return null;
+    if (members.some(c => this.companions.get(c.id) !== c || LivePlay.blocked(c, automatic ? null : a) ||
+        !LivePlay.sameFloor(a.physics, c.physics))) return null;
+    const token = LivePlay.reserve(this, kind, members, automatic);
+    if (party) {
+      party.session = token;
+      token.onEnd = reason => this.overlayApp?.physicalDirector?.release(party, reason);
+    }
     this.activeInteraction = kind.toUpperCase();
     for (const [i, c] of members.entries()) {
       const p = c.physics, cue = plan.cues[i];
@@ -5119,11 +5154,11 @@ class MultiCompanionManager {
         p.vy = 0;
         p.isFacingRight = plan.dir > 0;
         if (kind === 'race') {
-          p.triggerAction('Dash', {preserveRaceSpeed:true, groupPlay:token});
+          p.triggerAction('Dash', {preserveRaceSpeed:true, groupPlay:token, autonomous:automatic});
           p._raceSpeedOverride = cue.speed;
           p.vx = cue.vx;
         } else {
-          if (kind === 'stack') p.triggerAction('Walk');
+          if (kind === 'stack') p.triggerAction('Walk', {groupPlay:token, autonomous:automatic});
           else { p.x = cue.x; p.vx = 0; }
           p.behaviorCountdown = cue.hold;
         }
@@ -5132,28 +5167,26 @@ class MultiCompanionManager {
     }
     const names = members.map(c => c.shell?.shortName || c.shell?.name || c.id);
     const top = Math.min(...members.map(c => c.physics.y));
-    const current = c => !party?.done && c.physics?.groupPlay === token &&
-      this.companions?.get(c.id) === c && c.physics && !c.physics.isDragging &&
-      !c.physics.airRide && !c.physics.isSnoozed && !c.physics.isPinned && !c._scene && !c._pairSession;
     if (kind === 'stack') {
+      token.schedule(() => token.cancel('finished'), plan.cues[0].ms);
       if (!party) this._emitGroupDialogue(`Companion Tower! ${names.join(', ')} stacked ${members.length} high on the taskbar!`,
         members.at(-1), members[0].physics.x + 60, top);
     } else if (kind === 'race') {
-      this._emitGroupDialogue(`SPRINT RACE! ${names.join(' vs ')}! Ready... GO!`, members[0], plan.center + 60, top);
-      this._trackGroupTimer(() => {
-        const active = members.filter(current);
+      if (!party) this._emitGroupDialogue(`SPRINT RACE! ${names.join(' vs ')}! Ready... GO!`, members[0], plan.center + 60, top);
+      token.schedule(() => {
+        const active = members;
         const finish = groupPlan('finish', active, {dir:plan.dir});
-        for (const c of members) if (c.physics?.groupPlay === token) c.physics._raceSpeedOverride = 0;
+        token.cancel(finish ? 'finished' : 'interrupted');
         if (!finish) return;
         const winner = active[finish.winner];
-        for (const c of active) c.physics.triggerAction(c === winner ? 'cheer' : 'Sit');
-        this._emitGroupDialogue(`${winner.shell.shortName || winner.shell.name} wins the sprint race! High five!`,
+        for (const c of active) c.physics.triggerAction(c === winner ? 'cheer' : 'Sit', {autonomous:automatic});
+        if (!party) this._emitGroupDialogue(`${winner.shell.shortName || winner.shell.name} wins the sprint race! High five!`,
           winner, winner.physics.x + 60, winner.physics.y);
       }, plan.timers[0]);
     } else {
       let dir = plan.dir;
       const hop = () => {
-        if (!members.every(current)) return;
+        if (!token.current()) return;
         const step = groupPlan('hop', members, {dir});
         if (!step) return;
         dir = step.dir;
@@ -5161,7 +5194,7 @@ class MultiCompanionManager {
           const p = members[cue.index].physics;
           p.isFacingRight = dir > 0;
           if (cue.action !== 'jump') p.y = p.floorY ?? p.y;
-          p.triggerAction(cue.action, {autonomous:!!party, groupPlay:token});
+          p.triggerAction(cue.action, {autonomous:automatic, groupPlay:token});
           if (cue.action === 'jump') {
             p.currentActionName = 'LeapfrogVault';
             p.currentFallbackGif = 'jump.gif';
@@ -5175,10 +5208,10 @@ class MultiCompanionManager {
       const leaper = hop();
       if (!party && leaper) this._emitGroupDialogue(`Leapfrog! ${names.join(' & ')} are vaulting across the taskbar!`,
         leaper, plan.center + 60, leaper.physics.y);
-      for (const delay of plan.timers.slice(0,-1)) this._trackGroupTimer(hop, delay);
-      this._trackGroupTimer(() => {
-        if (!members.every(current)) return;
-        members.forEach(c => c.physics.triggerAction('cheer', {autonomous:!!party}));
+      for (const delay of plan.timers.slice(0,-1)) token.schedule(hop, delay);
+      token.schedule(() => {
+        token.cancel('finished');
+        members.forEach(c => c.physics.triggerAction('cheer', {autonomous:automatic}));
         if (!party) this._emitGroupDialogue('Leapfrog relay complete! High five, team!',
           members[0], members[0].physics.x + 60, members[0].physics.y);
       }, plan.timers.at(-1));
@@ -5193,17 +5226,25 @@ class MultiCompanionManager {
   triggerGroupBehavior(behaviorId, primaryComp = null) {
     const norm = String(behaviorId || '').toLowerCase().trim();
     const anchor = primaryComp || this.getActiveCompanion();
-    const candidates = [...new Set([anchor, ...(this.companions?.values() || [])])].filter(c => c?.physics);
-    const pool = (groupPlan('members', candidates) || []).map(i => candidates[i]);
-    if (pool.length < 2) {
-      this._emitGroupDialogue(
-        'Deploy 2 or more companions to play Stacking, Races, or Leapfrog!',
-        anchor,
-        anchor && anchor.physics ? anchor.physics.x + 60 : 500,
-        anchor && anchor.physics ? anchor.physics.y : 400
-      );
+    if (!anchor || this.companions.get(anchor.id) !== anchor) return null;
+    // A further game command from this same group can switch games. Never
+    // recruit a busy outsider or replace a named lead with a different actor.
+    const prior = anchor.physics.groupPlay;
+    const replacing = prior && !prior.automatic ? prior : null;
+    const others = [...this.companions.values()].filter(c => c !== anchor);
+    const why = LivePlay.blocked(anchor, anchor, replacing);
+    const peers = others.filter(c => !LivePlay.blocked(c, anchor, replacing))
+      .sort((a,b) => Math.abs(a.physics.x-anchor.physics.x) - Math.abs(b.physics.x-anchor.physics.x));
+    if (why || !peers.length) {
+      const reason = why ? LivePlay.name(anchor) + ' · ' + why :
+        others.length ? others.map(c => LivePlay.name(c) + ' · ' + LivePlay.blocked(c, anchor, replacing)).slice(0,3).join(', ')
+          : 'Deploy a second shell in Swarm to play together.';
+      anchor.lastPlay = {kind:norm, outcome:reason};
+      this._emitGroupDialogue(reason, anchor, anchor.physics.x, anchor.physics.y);
       return null;
     }
+    const pool = [anchor, ...peers.slice(0,3)];
+    replacing?.cancel('new game');
 
     if (norm === 'group_stack' || norm === 'stack') {
       return this._triggerStackInteraction(pool[0], pool[1], pool);
@@ -5566,6 +5607,7 @@ class MultiCompanionManager {
       this._greetingTimers.forEach(t => clearTimeout(t));
       this._greetingTimers.clear();
     }
+    for (const s of this.playSessions || []) s.cancel('closed');
     if (this._groupTimers && this._groupTimers.size > 0) {
       this._groupTimers.forEach(t => clearTimeout(t));
       this._groupTimers.clear();
@@ -5940,13 +5982,12 @@ class OverlayApp {
     this.heartbeatClock.subscribe(Stratum.KINEMATICS, 'companions_kinematics', (tick) => {
       if (!this.companionManager || !this.companionManager.companions) return;
       const dtSec = (tick && typeof tick === 'object') ? tick.dtSec : tick;
+      LivePlay.tick(this.companionManager);
       this.physicalDirector?.tick(dtSec);
       this.companionManager.stories?.tick(dtSec);
       this.companionManager.typing?.tick();
       if (!this.resourceGovernor || this.resourceGovernor.isChannelActive('swarm_choreography')) {
-        const director = this.physicalDirector;
-        if (!director?.enabled || (!director.focused && !director.typing && director.settings.social_encounters !== 'off'
-            && director.settings.physical_behavior !== 'still')) this.companionManager.encounters?.tick(dtSec);
+        if (LivePlay.automaticAllowed(this.companionManager)) this.companionManager.encounters?.tick(dtSec);
       }
       if (OverlayPairs && this.companionManager.companions.values) OverlayPairs.tick(this.companionManager, dtSec);
       this.companionManager.companions.forEach((comp) => {

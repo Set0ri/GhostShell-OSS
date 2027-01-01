@@ -1,5 +1,6 @@
 'use strict';
 
+const EncounterPlay = typeof CompanionPlay !== 'undefined' ? CompanionPlay : require('./companion_play');
 const EncounterMotion = typeof GhostMotion !== 'undefined' ? GhostMotion : require('../../target/kinematics.js');
 
 // Predict the next approach from the two walking speeds. Coordinates are in
@@ -45,12 +46,12 @@ class Encounters {
   tick(dt) {
     const m = this.manager;
     this.clock += dt;
-    if (this.clock < this.nextScan || !m.proximityInteractionsEnabled || m.isZenMode ||
+    if (this.clock < this.nextScan || !EncounterPlay.automaticAllowed(m) ||
         m.companions.size < 2) return;
     this.nextScan = this.clock + 0.065;
     const actors = [];
     for (const c of m.companions.values()) {
-      if (Encounters.free(c) && !this.cooling(c)) actors.push(c);
+      if (Encounters.free(c) && !EncounterPlay.blocked(c) && !this.cooling(c)) actors.push(c);
     }
     actors.sort((a,b) => Encounters.center(a.physics) - Encounters.center(b.physics));
     for (let i=0; i<actors.length-1; i++) {

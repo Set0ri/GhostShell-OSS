@@ -541,6 +541,15 @@ async function checkContextActions({ check, byId, settle, fits }) {
   check(!p.surfaceRoute, 'Hop down releases a placed shell');
   const peer = manager.deployCompanion('lucy_24fps_shimeji', {x: 520, y: 200, dropFromTop: false, skipGreeting: true});
   peer.physics.stop();
+  // The heartbeat is stopped in this fixture. Finish the hop off the window
+  // and the new companion's landing before asking for a ground game.
+  for (const actor of [c, peer]) {
+    const body = actor.physics;
+    for (let i = 0; i < 240 && (Math.abs(body.y - body.floorY) > 3 || ['jump','fall','balloon'].includes(body.state)); ++i) {
+      body.tick(1/60);
+    }
+    check(!CompanionPlay.blocked(actor,c), actor.id + ' after landing · ' + CompanionPlay.blocked(actor,c));
+  }
   manager.focusCompanion(c.id);
   for (const name of ['stack', 'race', 'leapfrog']) {
     choose('group_' + name);

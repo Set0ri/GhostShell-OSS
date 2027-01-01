@@ -1057,14 +1057,18 @@ class OverlayContextMenu {
       if (this.isOpen) this._navigate(this.page, `[data-action="${id}"]`);
       return;
     }
-    if (id.startsWith('story_') && !this.dispatchAction(id, companion)) {
-      const status = this.container.querySelector('.context-feedback');
-      status.textContent = this.overlayApp?.companionManager?.stories?.reason || 'Wait for free, unpinned partners';
-      this._position();
+    const checked = id.startsWith('story_') || id === 'typing';
+    if (checked && !this.dispatchAction(id, companion)) {
+      const status = this.container?.querySelector?.('.context-feedback');
+      if (status) {
+        status.textContent = id === 'typing' ? 'Wait until this companion is free to type.'
+          : this.overlayApp?.companionManager?.stories?.reason || 'Wait for free, unpinned partners';
+        this._position();
+      }
       return;
     }
     this.hide();
-    if (!id.startsWith('story_')) this.dispatchAction(id, companion);
+    if (!checked) this.dispatchAction(id, companion);
   }
 
 

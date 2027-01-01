@@ -5,9 +5,12 @@
  * suppresses peripheral clock/cursor jitter, and enforces strict financial budget circuit breakers.
  */
 
+const SwarmPlay = typeof CompanionPlay !== 'undefined' ? CompanionPlay : require('../companion_play');
+
 class TrueAiEngine {
   constructor(overlayApp, options = {}) {
     this.overlayApp = overlayApp;
+    this.generation = 0;
     this.isRunning = false;
     this.cadenceSeconds = Math.max(5, Math.min(60, Number(options.cadenceSeconds) || 10));
     this.isAdaptiveCadence = options.isAdaptiveCadence !== undefined ? Boolean(options.isAdaptiveCadence) : true;
@@ -175,6 +178,7 @@ class TrueAiEngine {
   }
 
   stop(newStatus = 'Stopped') {
+    this.generation++;
     this.isRunning = false;
     this.overlayApp?.stopLiveShare?.();
     this.status = newStatus;
@@ -1306,13 +1310,17 @@ class TrueAiEngine {
   _distributeSwarmActions(primaryComp, decision) {
     if (!this.overlayApp || !this.overlayApp.companionManager) return;
 
-    const companionsMap = this.overlayApp.companionManager.companions;
+    this._clearSwarmTimers();
+    const manager = this.overlayApp.companionManager;
+    const companionsMap = manager.companions;
     const allCompanions = companionsMap ? Array.from(companionsMap.values()) : [];
+    const active = c => c && companionsMap?.get(c.id) === c && !SwarmPlay.blocked(c);
+    if (!active(primaryComp) || !SwarmPlay.automaticAllowed(manager, false)) return;
 
     // 1. Lead Companion executes primary action
     if (primaryComp && primaryComp.physics && !primaryComp.physics.isWardrobeBusy && decision.companion_action) {
       primaryComp.physics.triggerAction(decision.companion_action, {
-        targetWindow: decision.target_window || decision.targetWindow || null
+        autonomous:true, targetWindow: decision.target_window || decision.targetWindow || null
       });
       if (decision.direction === 'left') {
         primaryComp.physics.isFacingRight = false;
@@ -1322,7 +1330,7 @@ class TrueAiEngine {
     }
 
     // 2. Swarm Wingmen: Coordinate complementary actions
-    if (this.swarmCoordinationEnabled && allCompanions.length > 1) {
+    if (this.swarmCoordinationEnabled && allCompanions.length > 1 && SwarmPlay.automaticAllowed(manager)) {
       const wingmen = allCompanions.filter(c => c.id !== (primaryComp ? primaryComp.id : null));
       const leaderAction = decision.companion_action || 'cheer';
       const defaultReactions = this._generateSwarmReactions(leaderAction, wingmen.length);
@@ -1330,24 +1338,22 @@ class TrueAiEngine {
         ? decision.swarm_reactions
         : defaultReactions;
 
-      // Clear any pending wingmen timers from previous cycle
-      this._clearSwarmTimers();
-
+      const snapshot = c => {
+        const body=c.physics, shell=c.shell, form=SwarmPlay.form(c), generation=body.actionGeneration;
+        return () => companionsMap.get(c.id)===c && c.physics===body && c.shell===shell &&
+          SwarmPlay.form(c)===form && body.actionGeneration===generation &&
+          !body.isPinned && !body.isSnoozed && !body.isDragging && !body.groupPlay &&
+          !body.airRide && !body.surfaceRoute && !c._typing && !c._scene && !c._pairSession && !c.evolution;
+      };
+      const leading = snapshot(primaryComp);
       wingmen.forEach((wingman, idx) => {
-        if (!wingman.physics || wingman.physics.isWardrobeBusy) return;
+        if (!active(wingman)) return;
+        const listening = snapshot(wingman);
         const reactionAction = swarmReactions[idx % swarmReactions.length] || 'sit';
-
-        // Orient wingman toward the primary companion
-        if (primaryComp && primaryComp.physics) {
-          wingman.physics.isFacingRight = wingman.physics.x <= primaryComp.physics.x;
-        }
-
-        // Stagger kinematic reactions slightly for delightful organic swarm dynamics
         const timer = setTimeout(() => {
-          // A wardrobe change may have started during the stagger.
-          if (wingman.physics && !wingman.physics.isWardrobeBusy && typeof wingman.physics.triggerAction === 'function') {
-            wingman.physics.triggerAction(reactionAction);
-          }
+          if (!leading() || !listening() || !SwarmPlay.automaticAllowed(manager) || !active(wingman)) return;
+          wingman.physics.isFacingRight = wingman.physics.x <= primaryComp.physics.x;
+          wingman.physics.triggerAction(reactionAction, {autonomous:true});
         }, (idx + 1) * 120);
         this.swarmTimers.push(timer);
       });
@@ -1509,6 +1515,10 @@ class TrueAiEngine {
     this.isCycleBusy = true;
     this.status = 'Observing';
     const cycleStartTime = Date.now();
+    const generation = this.generation;
+    const target = this.overlayApp?.companionManager?.getActiveCompanion?.();
+    const action = target?.physics?.actionGeneration;
+    const selected = SwarmPlay.form(target);
 
     try {
       // Step 1: OBSERVE - Permission-gated & governor-aware sensory capture
@@ -1640,8 +1650,10 @@ class TrueAiEngine {
 
       if (live && live !== this.overlayApp._liveSession) return;
       if(live && queryResult?.revoked){ this.overlayApp.stopLiveShare(); return; }
-      if (body && live && (Date.now()-cycleStartTime > 20000 ||
-          activeComp !== this.overlayApp.companionManager?.getActiveCompanion())) {
+      if (generation !== this.generation || target !== activeComp ||
+          target !== this.overlayApp?.companionManager?.getActiveCompanion?.() ||
+          action !== target?.physics?.actionGeneration || selected !== SwarmPlay.form(target) ||
+          (body && live && Date.now()-cycleStartTime > 20000) || target?.physics?.behaviorReserved) {
         // Count the completed request against the budget but drop its stale decision.
         if (queryResult?.success) {
           this.requestsThisHour++;
