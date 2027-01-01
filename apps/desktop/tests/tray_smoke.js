@@ -66,8 +66,10 @@ async function run() {
   // A synthetic Tray event does not activate the app like a native click.
   // Let the first dashboard key-window transition finish before opening the panel.
   const dashboard = windowFor('index');
+  if (process.platform === 'darwin') app.focus({steal: true});
   dashboard.focus();
-  await wait(() => dashboard.isFocused() && dashboard.webContents.executeJavaScript('document.hasFocus()'), 'dashboard focus');
+  dashboard.webContents.focus();
+  await wait(() => dashboard.isFocused(), 'dashboard focus');
   nativeTheme.themeSource = 'dark';
   await open();
   await capture('empty');
@@ -120,8 +122,11 @@ async function run() {
   assert.ok(await js("document.querySelector('#bulk').hidden && !document.querySelector('#starters').hidden"));
   await wait(async () => (await liveHeader())[0] === '', 'empty crew count');
   await wait(() => popup()?.isFocused() && js('document.hasFocus()'), 'keyboard focus');
-  popup().webContents.sendInputEvent({type:'keyDown', keyCode:'Escape'});
-  popup().webContents.sendInputEvent({type:'keyUp', keyCode:'Escape'});
+  // Wait for the reused panel's first painted frame before injecting a native key.
+  await js('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+  const keys = popup().webContents;
+  keys.sendInputEvent({type:'keyDown', keyCode:'Escape'});
+  keys.sendInputEvent({type:'keyUp', keyCode:'Escape'});
   await wait(() => !popup(),'Escape');
   await open();
   await click('[data-action=settings]');
