@@ -63,6 +63,11 @@ async function run() {
   // Loading can finish before the dashboard's first show takes focus.
   await wait(() => tray && windowFor('index')?.isVisible() && !windowFor('index').webContents.isLoading(), 'visible dashboard');
   await wait(() => windowFor('tray') && !windowFor('tray').webContents.isLoading(),'tray ready');
+  // A synthetic Tray event does not activate the app like a native click.
+  // Let the first dashboard key-window transition finish before opening the panel.
+  const dashboard = windowFor('index');
+  dashboard.focus();
+  await wait(() => dashboard.isFocused() && dashboard.webContents.executeJavaScript('document.hasFocus()'), 'dashboard focus');
   nativeTheme.themeSource = 'dark';
   await open();
   await capture('empty');
