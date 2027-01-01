@@ -114,8 +114,9 @@ struct FloatingStage: View {
                     let point = center(shell, box)
                     let up = point.y > 215
                     let y = up ? point.y - 129 : point.y + 129
+                    let inset = ShellTray.width / 2 + 8
                     ShellTray(shell: shell)
-                        .position(x: min(box.width - 95, max(95, point.x)), y: min(max(68, y), max(68, box.height - 151)))
+                        .position(x: min(box.width - inset, max(inset, point.x)), y: min(max(68, y), max(68, box.height - 151)))
                         .transition(.scale(scale: 0.88, anchor: up ? .bottom : .top).combined(with: .opacity))
                 }
             }
@@ -307,17 +308,27 @@ private struct ArrivalHalo: View {
 }
 
 private struct ShellTray: View {
+    private static let tileWidth: CGFloat = 48
+    private static let spacing: CGFloat = 4
+    private static let padding: CGFloat = 7
+    private static let rowWidth = 4 * tileWidth + 3 * spacing
+    static let width = rowWidth + 2 * padding
+
     @ObservedObject private var growth = MobileGrowth.shared
     @EnvironmentObject private var stage: Stage
     let shell: Shell
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: Self.spacing) {
             if let p = growth.visible(shell.id) {
                 LevelMeter(shell: shell, p: p, award: growth.award?.slug == shell.id ? growth.award : nil,
                            light: .indigo, unit: 3.2)
-                    .frame(width: 174).padding(.vertical, p.ready ? 0 : 6)
+                    .frame(width: Self.rowWidth).padding(.vertical, p.ready ? 0 : 6)
             }
-            HStack(spacing: 4) {
+            HStack(spacing: Self.spacing) {
+                tile(Page.shells.icon, "Dashboard", "dashboard") {
+                    stage.openTray = nil
+                    stage.page = .shells
+                }
                 tile("Talk", "Chat", "talk") { stage.talk(to: shell) }
                 tile("Signature", "Cheer", "cheer") { MobileGrowth.shared.earn(shell.id, "play"); stage.play(shell, "cheer") }
                 let asleep = stage.actions[shell.id] == "sleep"
@@ -325,7 +336,7 @@ private struct ShellTray: View {
                     stage.play(shell, asleep ? "idle" : "sleep")
                 }.disabled(!shell.actions.contains("sleep"))
             }
-            HStack(spacing: 4) {
+            HStack(spacing: Self.spacing) {
                 let fixed = stage.pinned.contains(shell.id)
                 tile("Pin", fixed ? "Unpin" : "Pin", "pin", selected: fixed) {
                     if fixed { stage.pinned.remove(shell.id) } else { stage.pinned.insert(shell.id) }
@@ -337,7 +348,7 @@ private struct ShellTray: View {
                 tile("Recall", "Recall", "recall", danger: true) { stage.recall(shell) }
             }
         }
-        .padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
+        .padding(Self.padding).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
         .shadow(color: .black.opacity(0.18), radius: 19, y: 8)
     }
 
@@ -346,7 +357,7 @@ private struct ShellTray: View {
         Button(action: action) {
             Glyph(icon, 24)
                 .foregroundStyle(danger ? Color.red : (selected ? Color.indigo : Color.primary))
-                .frame(width: 48, height: 46)
+                .frame(width: Self.tileWidth, height: 46)
                 .background(selected ? Color.indigo.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 13))
         }.accessibilityLabel(title).accessibilityIdentifier("tray." + key)
     }
