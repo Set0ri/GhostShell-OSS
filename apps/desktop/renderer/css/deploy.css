@@ -70,3 +70,7 @@ button.shell-deploy:where(:not([hidden])),
 @media (max-width: 480px) {
   .dex-local-card .shell-deploy, #btnDexDeployShell { --deploy-inset: 9px; }
 }
+
+#liveCrewCount { color:var(--text-secondary); font-size:12px; font-weight:600; margin-inline:8px; }
+#liveCrewCount:empty { display:none; }
+@container workspace (max-width:780px) { #liveCrewCount { display:none; } }

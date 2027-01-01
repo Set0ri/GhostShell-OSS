@@ -31,7 +31,7 @@ class HeaderComponent {
   }
 
   _deployLabel(state) {
-    return HeaderIcons.renderDeployLabel(state.isDeployed, { download: state.needsDownload, label: state.label });
+    return HeaderIcons.renderDeployLabel(state.isDeployed, { download: state.needsDownload, label: state.isSwarm && state.isDeployed ? 'Recall all' : state.label });
   }
 
   _getDeployState() {
@@ -93,12 +93,13 @@ class HeaderComponent {
         <span id="workspaceShell"></span>
       </div>
       <div class="top-right-capsule" id="topRightCapsule">
+        <span id="liveCrewCount">${deployState.isSwarm && deployState.isDeployed ? deployState.label : ''}</span>
         <button
           class="shell-deploy ${deployState.isDeployed ? 'deployed' : ''}"
           id="btnDeployTop"
           type="button"
           title="${deployState.title}"
-          aria-label="${deployState.label}"
+          aria-label="${deployState.isSwarm && deployState.isDeployed ? 'Recall all' : deployState.label}"
         >
           ${this._deployLabel(deployState)}
         </button>
@@ -265,7 +266,10 @@ class HeaderComponent {
 
     const btnDeployTop = document.getElementById('btnDeployTop');
     if (btnDeployTop) {
-      if (btnDeployTop.textContent?.trim() !== deployState.label) {
+      const count = document.getElementById('liveCrewCount');
+      const crew = deployState.isSwarm && deployState.isDeployed;
+      if (count) count.textContent = crew ? deployState.label : '';
+      if (btnDeployTop.textContent?.trim() !== (crew ? 'Recall all' : deployState.label)) {
         btnDeployTop.innerHTML = this._deployLabel(deployState);
       }
       btnDeployTop.disabled = Boolean(deployState.isDownloading);
@@ -276,7 +280,7 @@ class HeaderComponent {
       }
       if (typeof btnDeployTop.setAttribute === 'function') {
         btnDeployTop.setAttribute('title', deployState.title);
-        btnDeployTop.setAttribute('aria-label', deployState.label);
+        btnDeployTop.setAttribute('aria-label', crew ? 'Recall all' : deployState.label);
       } else {
         btnDeployTop.title = deployState.title;
       }

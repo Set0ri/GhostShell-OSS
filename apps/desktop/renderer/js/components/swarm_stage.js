@@ -19,7 +19,7 @@ const SwarmStage = (() => {
     return `<div class="swarm-stage-view ${active ? '' : 'hidden'}" id="swarmStageView" data-scene="dusk">
       <div class="swarm-stage-topbar">
         <div class="swarm-stage-title-group">
-          <h2 class="swarm-stage-title">Swarm stage</h2>
+          <h2 class="swarm-stage-title">Swarm preview</h2>
           <span class="swarm-stage-badge" id="swarmStageCountBadge" role="status"></span>
         </div>
         <div class="swarm-stage-hover-tools" role="group" aria-label="Stage controls">
@@ -249,7 +249,7 @@ const SwarmStage = (() => {
         }
         const deployed = app.deployedShells.size > 0;
         const badge = view.querySelector('#swarmStageCountBadge');
-        badge.textContent = ids.length + (deployed ? ' deployed' : ' in preview');
+        badge.textContent = deployed ? 'Preview controls' : ids.length + ' in preview';
         badge.classList.toggle('is-live', deployed);
         for (const button of lineup.children) {
           const id = button.dataset.crewId;
