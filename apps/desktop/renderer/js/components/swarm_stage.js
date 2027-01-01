@@ -267,7 +267,20 @@ const SwarmStage = (() => {
       }
     };
   }
-  return { markup, mount, nameOf };
+  function distinctNames(shells) {
+    const counts = new Map();
+    for (const c of shells) counts.set(nameOf(c),(counts.get(nameOf(c)) || 0)+1);
+    const names = new Map();
+    for (const c of shells) {
+      const short = nameOf(c);
+      const title = counts.get(short)>1 ? c.name || short : short;
+      const unique = counts.get(short)===1 || !shells.some(other=>other.id!==c.id && (other.name || nameOf(other))===title);
+      names.set(c.id,unique ? title : title+' · '+c.id.replace(/_shimeji$/,''));
+    }
+    return names;
+  }
+
+  return { markup, mount, nameOf, distinctNames };
 })();
 
 if (typeof module !== 'undefined') module.exports = SwarmStage;

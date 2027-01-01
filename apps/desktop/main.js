@@ -32,6 +32,8 @@ const { DisplayPanels } = require('./host/display_panels');
 const displays = new DisplayPanels(screen);
 const windowPlay = new (require('./host/window_play').WindowPlay)();
 let tray = null;
+let trayPanel = null;
+let trayCrew = null;
 let deployedShells = new Set();
 const keyActivity = require('./host/typing_activity.js').typingActivity(active => {
   displays.broadcast({ type: 'typing-activity', active });
@@ -284,11 +286,7 @@ function updateTrayIcon() {
   try {
     const isDeployed = deployedShells.size > 0;
     tray.setImage(loadTrayIcon(isDeployed));
-    tray.setToolTip(
-      isDeployed
-        ? `GhostShell-OSS (${deployedShells.size} deployed)`
-        : 'GhostShell-OSS (Standby)'
-    );
+    trayCrew?.membershipChanged();
   } catch (err) {
     console.warn('[GhostShell Electron] Could not update tray icon:', err);
   }
@@ -1257,6 +1255,7 @@ function createMainWindow(forEvolution = false) {
   mainWindow.on('closed', () => {
     growthReady = false;
     mainWindow = null;
+    trayPanel?.destroy();
     finishEvolution();
   });
 }
@@ -1482,6 +1481,7 @@ function getCurrentDisplayTopology(id) {
 }
 
 function createOverlayWindow(id = displays.target(mainWindow)) {
+  trayCrew?.visibility(false);
   const current = displays.panels.get(id);
   if (current && !current.win.isDestroyed()) {
     overlayWindow = current.win;
@@ -1654,7 +1654,23 @@ function showAndFocusDashboard(targetTab = null) {
   }
 }
 
-function deployTopSwarmFromMenu() {
+// Full starter validation can inspect hundreds of clips per installed pack.
+// Invalidate a check when a pack changes or moves between library roots.
+const trayChecks = new Map();
+function trayStarter(id) {
+  const row = roster.firstRelease.find(c => c.id === id);
+  const slug = row?.assetDir || id.replace(/_shimeji$/, '');
+  const pack = shellDexDirectory(slug,false);
+  const files = [pack, path.join(pack,'manifest.json'), bundledDirectory(slug)];
+  const stamp = pack + ':' + files.map(file => fs.statSync(file,{throwIfNoEntry:false})?.mtimeMs).join('/');
+  const prior = trayChecks.get(id);
+  if (prior?.stamp === stamp) return prior.installed;
+  const installed = installedStarter(id);
+  trayChecks.set(id,{stamp,installed});
+  return installed;
+}
+
+function trayLibrary() {
   const library = require('./renderer/js/shell_library.js');
   const companions = require('./renderer/js/data.js').ALL_COMPANIONS;
   const available = new Set(listAvailableCharacterDirs());
@@ -1663,12 +1679,20 @@ function deployTopSwarmFromMenu() {
   const ranked = companions.filter(c => available.has(library.id(c))).sort(library.compare).map(c => c.id);
   const installed = new Set(ranked);
   for (const id of [...roster.releaseIds, ...Object.values(roster.starters)]) {
-    if (installedStarter(id)) installed.add(id);
-    else if (roster.firstRelease.some(row => row.requireWebp && row.id === id)) installed.delete(id);
+    if (trayStarter(id)) installed.add(id);
+    else if (roster.releaseIds.includes(id)) installed.delete(id);
   }
-  const top3 = roster.starterSwarm(installed, ranked);
+  const top = roster.starterSwarm(installed, ranked);
+  const ids = new Set([...top, ...roster.releaseIds, ...ranked]);
+  const items = [...ids].filter(id => installed.has(id) && roster.resolve(id) === id)
+    .map(trayCompanion);
+  return {top, items};
+}
+
+function deployFromTray(ids) {
   const panel = createOverlayWindow(displays.target(mainWindow, true));
-  for (const id of top3) {
+  for (const id of ids) {
+    if (deployedShells.has(id)) continue;
     deployedShells.add(id);
     displays.assign(panel, id);
   }
@@ -1719,8 +1743,16 @@ function createMacApplicationMenu() {
           },
           { type: 'separator' },
           {
-            label: 'Deploy Swarm (Top 3)',
-            click: () => deployTopSwarmFromMenu()
+            label: 'Open Crew Menu',
+            accelerator: 'Cmd+Shift+M',
+            click: () => openCrewMenu()
+          },
+          {
+            label: 'Deploy Starter Crew',
+            click: () => {
+              const ids = trayLibrary().top.filter(id => !deployedShells.has(id));
+              if (ids.length) deployFromTray(ids);
+            }
           },
           {
             label: 'Recall All Companions',
@@ -1795,46 +1827,74 @@ function createMacApplicationMenu() {
   }
 }
 
+function trayCompanion(id) {
+  const data = require('./renderer/js/data.js');
+  const row = roster.firstRelease.find(c => c.id === id);
+  const shell = data.ALL_COMPANIONS.find(c => c.id === id);
+  const slug = row?.assetDir || shell?.assetDir || id.replace(/_shimeji$/, '');
+  const name = row?.name || shell?.shortName || shell?.name;
+  let image;
+  if (/^[\w-]+$/.test(slug)) {
+    const roots = [shellDexDirectory(slug, false), bundledDirectory(data.resolvePhysicalCharDir(slug))];
+    for (const root of roots) {
+      const file = ['preview.png', 'idle.png', 'shime1.png', 'idle.gif']
+        .map(key => path.join(root,key)).find(p => fs.existsSync(p));
+      if (file) {
+        image = pathToFileURL(file).href;
+        break;
+      }
+    }
+  }
+  return {id, name:shell?.name || name, shortName:name, image};
+}
+
+function openCrewMenu(bounds) {
+  if (!trayPanel) return showAndFocusDashboard();
+  if (!trayPanel.active) trayCrew.open();
+  trayPanel.toggle(bounds?.width ? bounds : tray.getBounds());
+}
+
 function createTray() {
   try {
-    const isDeployed = deployedShells.size > 0;
-    const trayIcon = loadTrayIcon(isDeployed);
-
-    tray = new Tray(trayIcon);
-    updateTrayIcon();
-
-    const contextMenu = Menu.buildFromTemplate([
-      {
-        label: 'Show Dashboard',
-        click: () => showAndFocusDashboard()
-      },
-      {
-        label: 'Deploy Swarm (Top 3)',
-        click: async () => deployTopSwarmFromMenu()
-      },
-      {
-        label: 'Recall All Companions',
-        icon: process.platform === 'darwin' ? loadTrayIcon(false) : undefined,
-        click: async () => recallAllFromMenu()
-      },
-      { type: 'separator' },
-      {
-        label: 'Open Settings',
-        click: () => showAndFocusDashboard('tab-settings')
-      },
-      { type: 'separator' },
-      {
-        label: 'Quit GhostShell',
-        click: () => {
-          app.quit();
-        }
+    const {TrayPanel, nativeMenu} = require('./host/tray_panel');
+    const {TrayCrew} = require('./host/tray_crew');
+    tray = new Tray(loadTrayIcon(deployedShells.size > 0));
+    const run = (command, value) => trayCrew.run(command, value);
+    const contextMenu = () => {
+      trayCrew.open();
+      return Menu.buildFromTemplate(nativeMenu(trayCrew.snapshot(), run));
+    };
+    const native = () => {
+      trayPanel.close();
+      tray.popUpContextMenu(contextMenu());
+    };
+    trayCrew = new TrayCrew({
+      live:deployedShells, displays,
+      library:trayLibrary, describe:trayCompanion, dashboard:showAndFocusDashboard,
+      deploy:deployFromTray, recall:recallShell, recallAll:recallAllFromMenu,
+      quit:() => app.quit(), close:() => trayPanel.close(),
+      refresh:() => {
+        trayPanel.refresh();
+        if (process.platform === 'linux') tray.setContextMenu(contextMenu());
+        const count = deployedShells.size;
+        tray.setToolTip('GhostShell · ' + (count ? count + (trayCrew.hidden ? ' hidden' : ' on desktop') : 'Standby'));
       }
-    ]);
-
-    tray.setContextMenu(contextMenu);
-    if (process.platform !== 'darwin') {
+    });
+    trayPanel = new TrayPanel(electron, () => trayCrew.snapshot(), run, native);
+    updateTrayIcon();
+    if (process.platform === 'linux') {
       tray.on('click', () => showAndFocusDashboard());
+      return;
     }
+    mainWindow.webContents.once('did-finish-load', () => {
+      trayPanel.prepare();
+      trayLibrary();
+    });
+    tray.on('right-click', native);
+    tray.on('click', (event, bounds) => {
+      if (event.ctrlKey && process.platform === 'darwin') return native();
+      openCrewMenu(bounds);
+    });
   } catch (err) {
     console.warn('[GhostShell Electron] Could not create system tray:', err);
   }
@@ -2493,6 +2553,7 @@ ipcMain.on('overlay-ready', event => {
   if (!panel) return;
   panel.ready = true;
   displays.sync(panel);
+  trayPanel?.refresh();
 });
 
 ipcMain.on('shell-display-drop', (event, shellId) => {
@@ -2502,6 +2563,7 @@ ipcMain.on('shell-display-drop', (event, shellId) => {
   const target = createOverlayWindow(dest.id);
   displays.assign(target, shellId, { x: dest.x, y: dest.y });
   displays.sync(target);
+  trayPanel?.refresh();
 });
 
 ipcMain.on('broadcast-to-dashboard', (event, data) => {
@@ -2905,6 +2967,10 @@ function deployShell(shellId, localPack) {
 
 ipcMain.handle('recall-shell', async (event, shellId) => {
   validateSenderFrame(event);
+  return recallShell(shellId);
+});
+
+function recallShell(shellId) {
   shellId = roster.resolve(shellId) || shellId;
   console.log(`[GhostShell Electron] Recalling shell: ${shellId}`);
   deployedShells.delete(shellId);
@@ -2922,7 +2988,7 @@ ipcMain.handle('recall-shell', async (event, shellId) => {
   }
 
   return { deployed: false, shellId, deployedShells: Array.from(deployedShells) };
-});
+}
 
 ipcMain.handle('trigger-action', async (event, { shellId, action, options }) => {
   validateSenderFrame(event);
@@ -3294,6 +3360,7 @@ app.whenReady().then(() => {
   createTray();
 
   const syncOverlayDisplayTopology = () => {
+    trayPanel?.close();
     if (!displays.panels.size) return;
     const connected = new Set(screen.getAllDisplays().map(d => d.id));
     if (!connected.size) return;
@@ -3326,7 +3393,7 @@ app.whenReady().then(() => {
   screen.on('display-metrics-changed', syncOverlayDisplayTopology);
 
   app.on('activate', () => {
-    showAndFocusDashboard();
+    if (!trayPanel?.active) showAndFocusDashboard();
   });
 });
 

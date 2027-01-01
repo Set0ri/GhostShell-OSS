@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' file:; base-uri 'none'">
+  <title>GhostShell crew</title>
+  <link rel="stylesheet" href="css/tray.css">
+  <script defer src="js/components/hud_icons.js"></script>
+  <script defer src="js/tray.js"></script>
+</head>
+<body>
+  <main>
+    <section id="home" aria-label="Desktop">
+      <header>
+        <img src="../assets/ghostshell.png" alt="">
+        <div>
+          <h1>GhostShell</h1>
+          <p id="status" role="status"></p>
+        </div>
+        <button data-action="picker" data-icon="plus" aria-controls="picker">Deploy</button>
+      </header>
+      <div id="crew" class="list"></div>
+      <div id="bulk">
+        <button id="visibility"></button>
+        <button id="recallAll" data-icon="emptyShell">Recall all</button>
+      </div>
+      <button id="starters" hidden></button>
+    </section>
+    <section id="picker" aria-label="Deploy companions" hidden>
+      <header>
+        <button data-action="back" data-icon="arrowLeft" aria-label="Back to crew" title="Back to crew"></button>
+        <label>
+          <span data-icon="search"></span>
+          <input type="search" placeholder="Search installed companions" aria-label="Search installed companions" autocomplete="off">
+        </label>
+      </header>
+      <div id="choices" class="list"></div>
+    </section>
+    <p role="status" id="notice"></p>
+    <footer>
+      <button data-action="dashboard" data-icon="dashboard">Dashboard</button>
+      <button data-action="shelldex" data-icon="shelldex">Shelldex</button>
+      <button data-action="settings" data-icon="settings" aria-label="Settings" title="Settings"></button>
+      <button data-action="quit" aria-label="Quit GhostShell" title="Quit GhostShell">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 3v9m-5-6.7a9 9 0 1 0 10 0"/>
+        </svg>
+      </button>
+    </footer>
+  </main>
+</body>
+</html>

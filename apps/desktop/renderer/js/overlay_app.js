@@ -8937,7 +8937,11 @@ class OverlayApp {
     } else if (msg.type === 'toggle-dock') {
       this.toggleActionDock(msg.shellId);
     } else if (msg.type === 'show-dock') {
-      this.showActionDock();
+      if (msg.shellId) {
+        if (!this.companionManager.companions.has(msg.shellId)) return;
+        this.companionManager.focusCompanion(msg.shellId, false);
+      }
+      this.showActionDock(!!msg.shellId);
     } else if (msg.type === 'hide-dock') {
       this.hideActionDock();
     } else if (msg.type === 'toggle-true-ai') {

@@ -1152,12 +1152,18 @@ runTest('Verify Electron main process system tray configuration and menu items',
   const mainFile = path.join(__dirname, '../../../apps/desktop/main.js');
   const mainCode = fs.readFileSync(mainFile, 'utf8');
   assert.ok(mainCode.includes('function createTray()'), 'main.js must define createTray()');
-  assert.ok(mainCode.includes('Show Dashboard'), 'Tray menu must include Show Dashboard');
-  assert.ok(mainCode.includes('Deploy Swarm (Top 3)'), 'Tray menu must include Deploy Swarm (Top 3)');
-  assert.ok(mainCode.includes('Recall All Companions'), 'Tray menu must include Recall All Companions');
-  assert.ok(mainCode.includes('Open Settings'), 'Tray menu must include Open Settings');
-  assert.ok(mainCode.includes('Quit GhostShell'), 'Tray menu must include Quit GhostShell');
-  assert.ok(mainCode.includes('tray.setContextMenu(contextMenu)'), 'Tray must set context menu');
+  const {nativeMenu} = require('../host/tray_panel');
+  const commands = [];
+  const items = nativeMenu({
+    crew:[{id:'pilot', name:'Pilot', ready:true}], starters:['milk'], available:[{id:'milk',name:'Milk'}]
+  }, (...args) => commands.push(args));
+  for (const item of items) item.click?.();
+  assert.deepStrictEqual(commands, [
+    ['dashboard',undefined],['shelldex',undefined],['deploy',['milk']],
+    ['visibility',true],['recall-all',['pilot']],['settings',undefined],['quit',undefined]
+  ]);
+  assert.ok(mainCode.includes("tray.on('click'") && mainCode.includes('trayPanel.toggle('));
+  assert.ok(mainCode.includes("tray.on('right-click', native)") && mainCode.includes('tray.popUpContextMenu('));
 });
 
 // -------------------------------------------------------------

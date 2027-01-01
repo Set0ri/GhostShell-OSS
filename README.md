@@ -32,6 +32,11 @@ The island button opens **66 paintings**. Search by name or effect, from firefli
 
 ## On your desktop
 
+Click the GhostShell icon in the **Mac menu bar** or **Windows system tray** to see your crew. On Mac you can also press **⌘⇧M** in GhostShell. Right-click the icon for the native menu.
+
+- Choose **Deploy** or start typing a name to search installed companions. Select a companion on the desktop list to open its controls.
+- **Hide crew** clears the screen temporarily. **Show crew** brings everyone back. Use the empty shell beside a name to recall one companion, or **Recall all** to send everyone home.
+
 Click a deployed shell to open its floating controls. The gear lets you pin it in place, give it a treat or put it to sleep. The speech bubble opens a reply box beside your shell, so you can chat without switching windows.
 
 <p align="center">

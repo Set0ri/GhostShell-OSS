@@ -13,6 +13,7 @@
     "shell": "node shell.js",
     "test": "node tests/run_all.js",
     "test:workspace": "electron tests/workspace_smoke.js",
+    "test:tray": "electron tests/tray_smoke.js",
     "test:parity": "node tests/test_electron_parity.js",
     "test-run": "electron . --test-run",
     "screenshots": "electron ../../scripts/visual/electron_capture_runner.js --stack=desktop",

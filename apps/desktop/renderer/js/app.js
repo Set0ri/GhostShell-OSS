@@ -956,8 +956,13 @@ class GhostShellApp {
       if (this.wardrobe) this.wardrobe.updateGrid();
       if (this.settings) this.settings.update();
       if (this.nav && typeof this.nav.updatePresence === 'function') this.nav.updatePresence();
-    } else if (msg.type === 'shell-recalled') {
-      this.deployedShells.delete(msg.shellId);
+    } else if (msg.type === 'shell-recalled' || (msg.type === 'sync-deployed-shells' && Array.isArray(msg.deployedShells))) {
+      if (msg.type === 'shell-recalled') this.deployedShells.delete(msg.shellId);
+      else {
+        this.deployedShells = new Set(msg.deployedShells);
+        if (this.deployedShells.size >= 2) this.swarmMode = true;
+        if (!this.deployedShells.size) this.isSwarmActive = false;
+      }
       if (this.header) this.header.update();
       if (this.stage) this.stage.update();
       if (this.wardrobe) this.wardrobe.updateGrid();
