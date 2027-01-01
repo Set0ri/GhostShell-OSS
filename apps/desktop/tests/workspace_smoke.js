@@ -712,7 +712,7 @@ async function checkSwarmResize({ check, byId, settle }) {
   const box = hub.stage.swarmSandbox;
   const arena = byId('swarmArena');
   await settle(() => box.bounds.width === arena.clientWidth && box.bounds.width > 800);
-  check(!box.isRunning && box.size > 120, 'Reflow actors even while paused');
+  check(!box.isRunning && box.size === Math.min(128, Math.floor(arena.clientHeight * .4)), 'Reflow actors even while paused');
   for (const actor of box.actors.values()) {
     const rect = actor.el.getBoundingClientRect();
     const bounds = arena.getBoundingClientRect();

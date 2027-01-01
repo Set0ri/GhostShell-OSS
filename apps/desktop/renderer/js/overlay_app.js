@@ -6996,23 +6996,20 @@ class OverlayApp {
   _bindWindowDragListeners() {
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
 
-    // Empty stage click closes open chrome cleanly to Pure Ambient Idle (preserving TalkBar draftText)
-    window.addEventListener('mousedown', (e) => {
-      if (!e) return;
-      if (typeof e.button === 'number' && e.button !== 0) return;
-      const selector = this._getCombinedInteractiveSelector();
-      if (e.target && typeof e.target.closest === 'function' && e.target.closest(selector)) {
-        return;
-      }
-      if (typeof e.clientX === 'number' && typeof e.clientY === 'number' && this.isInteractiveElementAtPoint(e.clientX, e.clientY)) {
-        return;
-      }
-      const isDockVisible = Boolean(this.actionDock && this.actionDock.isVisible);
-      const isTalkVisible = Boolean(this.isTalkBarVisible || (this.talkBar && this.talkBar.isVisible));
-      const isBubbleVisible = Boolean(this.speechBubble && this.speechBubble.isVisible);
-      if (isDockVisible || isTalkVisible || isBubbleVisible) {
+    // Clicks on the transparent desktop normally pass straight to another
+    // app (blur). A panel that never took focus must handle the press itself.
+    const dismiss = () => {
+      if (this.contextMenu?.isOpen) this.contextMenu.hide();
+      this.companionManager?.hideAllHoverCards?.();
+      if (this.actionDock?.isVisible || this.isTalkBarVisible || this.talkBar?.isVisible || this.speechBubble?.isVisible) {
         this.closeAllChromeToIdle();
       }
+    };
+    window.addEventListener('mousedown', e => {
+      if (!e || this.isAnyDragging() || e.target?.closest?.(this._getCombinedInteractiveSelector())) return;
+      if (this.isInteractiveElementAtPoint(e.clientX, e.clientY)) return;
+      dismiss();
+      this.setPassThrough(true);
     });
 
     window.addEventListener('mousemove', (e) => {
@@ -7155,6 +7152,7 @@ class OverlayApp {
     });
 
     window.addEventListener('blur', () => {
+      if (!this.isAnyDragging()) dismiss();
       if (!this.companionManager || !this.companionManager.companions) return;
       this.companionManager.companions.forEach(comp => {
         if (!comp.physics || !comp.physics.isDragging) {
@@ -7283,6 +7281,10 @@ class OverlayApp {
 
   ownsPointer() {
     if (this.contextMenu?.isOpen) return true;
+    // An unfocused panel gets no blur when the user clicks away. Keep the
+    // next press only for explicitly opened controls, never for a greeting.
+    if ((this.actionDock?.isVisible || this.isTalkBarVisible || this.talkBar?.isVisible) &&
+        typeof document !== 'undefined' && document.hasFocus?.() === false) return true;
     // On a small shell, mouseout can precede the move that starts a drag.
     // Keep receiving input from the initial press through its release.
     for (const actor of this.companionManager.companions.values()) {

@@ -215,6 +215,10 @@ class ActionDockWingComponent {
 
   setExpandedMode(mode) {
     const normalized = (mode === 'vision' || mode === 'controls') ? mode : null;
+    clearTimeout(this._drawerTimer);
+    // Rendering replaces the trigger under the pointer after click or Escape.
+    const onTrigger = !normalized && this.container?.querySelector?.('.dock-tab-btn[aria-expanded="true"]:hover');
+    this._dismissedMode = onTrigger ? this.expandedMode : null;
     this.expandedMode = normalized;
     this.isExpanded = Boolean(normalized);
     this.render();
@@ -416,6 +420,30 @@ class ActionDockWingComponent {
     }
   }
 
+  _bindDrawerTrigger(selector, mode) {
+    const button = this.container.querySelector(selector);
+    if (!button) return;
+    const cancel = () => clearTimeout(this._drawerTimer);
+    button.addEventListener('mouseenter', event => {
+      cancel();
+      if (event.buttons || this.isDragging || this.expandedMode === mode || this._dismissedMode === mode) return;
+      // Allow a pass over Vision on the way to Settings. Only reveal the
+      // controls. Scanning and sharing still require an explicit click.
+      this._drawerTimer = setTimeout(() => {
+        if (this.isVisible && !this.isDragging && !this.isClipRecording) this.setExpandedMode(mode);
+      }, 120);
+    });
+    button.addEventListener('mouseleave', () => {
+      cancel();
+      this._dismissedMode = null;
+    });
+    button.addEventListener('mousedown', cancel);
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      this.toggleExpanded(mode);
+    });
+  }
+
   _bindEvents() {
     if (!this.container || typeof this.container.querySelector !== 'function') return;
 
@@ -428,21 +456,8 @@ class ActionDockWingComponent {
       });
     }
 
-    const btnVision = this.container.querySelector('#dockBtnVision');
-    if (btnVision) {
-      btnVision.addEventListener('click', (e) => {
-        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        this.toggleExpanded('vision');
-      });
-    }
-
-    const btnSettings = this.container.querySelector('#dockBtnSettings');
-    if (btnSettings) {
-      btnSettings.addEventListener('click', (e) => {
-        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        this.toggleExpanded('controls');
-      });
-    }
+    this._bindDrawerTrigger('#dockBtnVision', 'vision');
+    this._bindDrawerTrigger('#dockBtnSettings', 'controls');
 
     const wing = this._getWingEl();
     wing?.addEventListener?.('keydown', (event) => {
@@ -629,6 +644,8 @@ class ActionDockWingComponent {
   }
 
   show(modeOrExpand = false) {
+    clearTimeout(this._drawerTimer);
+    this._dismissedMode = null;
     this.isVisible = true;
     if (modeOrExpand === 'vision' || modeOrExpand === 'controls') {
       this.expandedMode = modeOrExpand;
@@ -665,6 +682,8 @@ class ActionDockWingComponent {
   }
 
   hide() {
+    clearTimeout(this._drawerTimer);
+    this._dismissedMode = null;
     const wasVisible = this.isVisible;
     this.isVisible = false;
     this.expandedMode = null;

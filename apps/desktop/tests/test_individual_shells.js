@@ -46,7 +46,7 @@ assert.deepEqual([prefs.get('a'),prefs.get('b'),prefs.get('bad')],[.5,.4,.5]);
 assert.equal(new ShellSizes(.5,JSON.parse(JSON.stringify(prefs.overrides))).get('b'),.4);
 
 for (const [slug, expected] of Object.entries({
-  orbi_pink: 45, orbi_navy: 45, orbi_pink_3x: 30, orbi_navy_3x: 30,
+  ghostshell: 45, orbi_pink: 45, orbi_navy: 45, orbi_pink_3x: 30, orbi_navy_3x: 30,
   nightlight_pastoral_hd: 30, milk_pastoral_hd: 87,
   chopper: 39, chopper_lit_hd_v2: 39, candy_reindeer: 39, kaori_pastoral_3x: 60
 })) {

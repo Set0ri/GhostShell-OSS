@@ -82,7 +82,7 @@ _menuSpecials.set('orbi_pink', _menuOrbiMoves);
 _menuSpecials.set('orbi_navy', _menuOrbiMoves);
 
 const _menuPageTitles = {
-  movement: 'Movement', ride: 'Air ride', together: 'Together', display: 'Size & display',
+  movement: 'Movement', ride: 'Air ride', together: 'Together', display: 'Display',
   forms: 'Change form', animations: 'More animations'
 };
 
@@ -877,7 +877,7 @@ class OverlayContextMenu {
       ${_menuLink('movement', 'move')}
       ${this.actions.some(a => a.rideControl) ? _menuLink('ride', 'trayCarpet', this.currentCompanion.physics.rideProfile.label) : ''}
       ${this.hasPartners ? _menuLink('together', 'users') : ''}
-      ${_menuLink('display', 'scale', this._percent(this.currentCompanion) + '%')}
+      ${_menuLink('display', 'sun')}
       <div class="context-drops" role="group" aria-label="Drop an item">Drop an item ${treats}</div>`;
   }
 
@@ -903,16 +903,22 @@ class OverlayContextMenu {
       _menuGroup('Window edges', moves.filter(onWindow));
   }
 
-  _display() {
+  _sizeControls() {
     const pct = this._percent(this.currentCompanion);
     const presets = this.actions.filter(a => a.id.startsWith('size_'));
-    return `<label class="context-scale">
-        <span>Shell size</span><output>${pct}%</output>
+    return `<div class="context-shell-size">
+      <label class="context-scale">
+        <span>Size</span>
         <input aria-label="Custom shell size" type="range" min="2" max="500" step="1"
           value="${pct}" aria-valuetext="${pct}%">
+        <output>${pct}%</output>
       </label>
       <div class="context-presets">${presets.map(a => _menuButton(a, 'context-preset')).join('')}</div>
-      ${_menuButton(this.byId.get('shell_lighting'), 'context-switch', 'Living Light')}
+    </div>`;
+  }
+
+  _display() {
+    return `${_menuButton(this.byId.get('shell_lighting'), 'context-switch', 'Living Light')}
       <div class="shimeji-context-category-header">All companions</div>
       ${_menuButton(this.byId.get('hover_modal'), 'context-switch')}
       ${_menuButton(this.byId.get('dnd'), 'context-switch')}`;
@@ -972,6 +978,7 @@ class OverlayContextMenu {
         aria-label="Back to actions" title="Back (Esc)">${_menuStrokeIcon('chevronLeft', 14)}
         <strong>${_menuText(_menuPageTitles[page])}</strong>
         <span>${_menuText(companion.shell?.shortName || companion.shell?.name || '')}</span></button>`}
+      ${home ? this._sizeControls() : ''}
       <div class="shimeji-context-items">${this._body(page)}</div>
       <div class="context-feedback" role="status"></div>
       <div class="context-footer">
@@ -989,7 +996,7 @@ class OverlayContextMenu {
       items?.querySelector?.('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
     }
 
-    if (page === 'display') this._bindScale(companion);
+    if (home) this._bindScale(companion);
     if (page === 'ride') this._bindRideScale(companion);
     const select = container.querySelector?.('.duo-partner select');
     select?.addEventListener?.('change', () => {
@@ -1003,6 +1010,7 @@ class OverlayContextMenu {
     const viewport = this.overlayApp?.getMonitorViewportBounds?.(x, y, 1, 1);
     const { minX = 0, minY = 0, width = globalThis.innerWidth || 1920, height = globalThis.innerHeight || 1080 } = viewport || {};
     const el = this.container;
+    el.classList?.toggle?.('compact-menu', height < 600);
     el.style.maxHeight = Math.max(0, height - 24) + 'px';
     el.style.maxWidth = Math.max(0, width - 24) + 'px';
     // Anchor shorter panels to the top of the menu on the originating display.
@@ -1044,9 +1052,9 @@ class OverlayContextMenu {
 
   _activate(id) {
     const companion = this.currentCompanion;
-    if (this.page === 'display' && (id.startsWith('size_') || ['shell_lighting', 'hover_modal', 'dnd'].includes(id))) {
+    if (id.startsWith('size_') || (this.page === 'display' && ['shell_lighting', 'hover_modal', 'dnd'].includes(id))) {
       this.dispatchAction(id, companion);
-      if (this.isOpen) this._navigate('display', `[data-action="${id}"]`);
+      if (this.isOpen) this._navigate(this.page, `[data-action="${id}"]`);
       return;
     }
     if (id.startsWith('story_') && !this.dispatchAction(id, companion)) {

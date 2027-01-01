@@ -2048,11 +2048,12 @@ runTest('Verify GhostShellApp.setScale updates stage pedestal, settings preview,
   app.stage = { applyScale: (s) => { stageScaled = s; } };
   app.settings = { updatePreviewScale: (s) => { settingsPreviewScaled = s; } };
 
-  // Set scale to 1.25 (125%)
+  // GhostShell uses 75% of the profile size. IPC still carries the profile default.
+  app.currentShellId = 'ghostshell_shimeji';
   app.setScale(1.25);
-  assert.strictEqual(app.scale, 1.25);
-  assert.strictEqual(stageScaled, 1.25, 'Stage pedestal mascot must receive dynamic scale immediately');
-  assert.strictEqual(settingsPreviewScaled, 1.25, 'Settings live preview must receive dynamic scale immediately');
+  assert.strictEqual(app.scale, .9375);
+  assert.strictEqual(stageScaled, .9375, 'Stage pedestal mascot must receive dynamic scale immediately');
+  assert.strictEqual(settingsPreviewScaled, .9375, 'Settings live preview must receive dynamic scale immediately');
   assert.deepStrictEqual(notifiedOverlay, { type: 'scale-updated', scale: 1.25 }, 'Overlay must receive scale-updated IPC');
 
   delete global.window;
@@ -2954,7 +2955,8 @@ runTest('Verify OverlayContextMenu categorized groups, keyboard shortcut mapping
   assert.ok(mockContainer.innerHTML.includes('shimeji-context-category-header'));
   assert.ok(mockContainer.innerHTML.includes('Window edges') && mockContainer.innerHTML.includes('>W<'));
   menu._navigate('display');
-  assert.ok(mockContainer.innerHTML.includes('Custom shell size') && mockContainer.innerHTML.includes('role="switch"'));
+  assert.ok(html.includes('Custom shell size') && html.includes('data-action="size_75"'));
+  assert.ok(!mockContainer.innerHTML.includes('Custom shell size') && mockContainer.innerHTML.includes('role="switch"'));
 
   menu.hide();
 });

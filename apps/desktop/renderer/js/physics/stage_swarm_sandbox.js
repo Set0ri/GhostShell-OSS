@@ -16,6 +16,9 @@
  */
 
 const SwarmSizes = typeof ShellSizes !== 'undefined' ? ShellSizes : require('../shell_sizes.js').ShellSizes;
+// Round silhouettes fill more of the frame. Keep the preview readable even
+// when the user has enlarged one of these companions on the desktop.
+const COMPACT_SWARM_SHELLS = new Set(['ghostshell', 'nightlight_pastoral_hd', 'milk_pastoral_hd']);
 const SWARM_STAGE_STATES = Object.freeze(['walk', 'idle', 'chill', 'climb', 'hang', 'fall', 'cheer']);
 
 const STATE_LABELS = Object.freeze({
@@ -112,7 +115,7 @@ class StageSwarmSandbox {
     const count = this.actors.size;
     const rows = Math.max(1, Math.ceil(count / Math.floor(width / 52)));
     const cols = Math.ceil(count / rows);
-    const size = Math.max(1, Math.floor(Math.min(162, height * .57, width / (cols * .84 + .5),
+    const size = Math.max(1, Math.floor(Math.min(128, height * .4, width / (cols * .84 + .5),
       (height * .86 - 4) / (1 + (rows - 1) * .72))));
     const oldWidth = this.bounds.width;
     const oldHeight = this.bounds.height;
@@ -125,7 +128,9 @@ class StageSwarmSandbox {
       const oldBody = actor.size ?? oldSize;
       // Keep the lane grid stable. Each body fits its slot and stays easy to grab.
       const relative = this.sizes.get(actor.id) / this.sizes.defaultScale;
-      actor.size = Math.min(size, Math.max(24, Math.round(size * relative)));
+      const slug = actor.id.replace(/_shimeji$/, '');
+      const limit = COMPACT_SWARM_SHELLS.has(slug) ? .75 : 1;
+      actor.size = Math.min(size, Math.max(24, Math.round(size * Math.min(relative, limit))));
       const lane = Math.floor(index / cols);
       const laneCount = Math.min(cols, count - lane * cols);
       const spacing = Math.min(width * .225, size * 1.8, (width - size) / Math.max(1, laneCount - 1));

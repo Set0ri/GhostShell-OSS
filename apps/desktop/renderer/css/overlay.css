@@ -2116,7 +2116,8 @@ body.is-muted .shimeji-speech-bubble {
 .context-presets { display: flex; gap: 6px; }
 .context-presets .context-preset {
   flex: 1;
-  padding: 6px;
+  min-height: 25px;
+  padding: 3px;
   justify-content: center;
   gap: 6px;
   background: var(--paper-pill);
@@ -2199,7 +2200,23 @@ body.is-muted .shimeji-speech-bubble {
   border-radius: 50%;
   background: var(--context-accent);
 }
-.context-presets { margin: 0 6px 10px; }
+.context-shell-size {
+  flex: none;
+  margin: 0 6px 6px;
+}
+.context-shell-size .context-scale {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 3px 4px;
+}
+.context-shell-size input { flex: 1; min-width: 0; }
+.context-shell-size output { min-width: 3em; text-align: right; }
+.shimeji-context-menu.compact-menu .shimeji-context-item:not(.context-icon, .context-preset) {
+  min-height: 26px;
+  padding-block: 3px;
+}
 .context-switch::after {
   content: "";
   flex: 0 0 28px;

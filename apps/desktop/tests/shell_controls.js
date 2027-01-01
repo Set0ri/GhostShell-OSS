@@ -97,9 +97,29 @@ async function checkShellControls({ check, byId, settle, fits }) {
   c.showHoverCard();
   click(c.hoverCard);
   check(app.actionDock.isVisible, 'hover pill opens rail');
+  const hover = id => byId(id).dispatchEvent(new MouseEvent('mouseenter'));
+  hover('dockBtnSettings');
+  await settle(() => app.actionDock.expandedMode === 'controls');
+  hover('dockBtnVision');
+  await settle(() => app.actionDock.expandedMode === 'vision');
+  check(!app.isLiveShareActive && !app.trueAiEngine.isRunning, 'hover only reveals Vision controls');
+  const press = target => target.dispatchEvent(new MouseEvent('mousedown', {
+    bubbles: true, clientX: 2, clientY: 2, button: 0
+  }));
+  press(byId('dockBtnVision'));
+  check(app.actionDock.expandedMode === 'vision', 'press inside the drawer stays open');
+  hover('dockBtnSettings');
+  press(document.body);
+  check(!app.actionDock.isVisible && !app.actionDock.isExpanded, 'desktop press dismisses the expanded tray');
+  await new Promise(resolve => setTimeout(resolve, 160));
+  check(!app.actionDock.isExpanded, 'pending hover cannot reopen a dismissed drawer');
+  window.openShellRail();
+  window.dispatchEvent(new Event('blur'));
+  check(!app.actionDock.isVisible, 'a desktop click passed through the window closes the rail');
+  window.openShellRail();
   click('dockBtnSettings');
   check(document.querySelectorAll('[data-ctrl-act]').length === 9, 'nine controls');
-  for (const scale of [0.725, 0.375, 0.5]) {
+  for (const scale of [0.5, 0.725, 0.375, 0.5]) {
     click('dockQuickSize');
     check(app.currentScale === scale && byId('dockQuickSize').dataset.tip.endsWith(scale * 200 + '%'), 'size ' + scale);
   }
@@ -178,6 +198,11 @@ async function checkComposer({ check, byId, input, settle, fits }) {
   window.openShellRail();
   click('dockBtnChat');
   check(byId('talkInput').value === 'draft', 'keep draft across close');
+  window.dispatchEvent(new Event('blur'));
+  check(!bar.isVisible && !app.speechBubble.isVisible, 'clicking away closes Talk and its bubble');
+  window.openShellRail();
+  click('dockBtnChat');
+  check(byId('talkInput').value === 'draft', 'desktop dismissal keeps the draft');
   click('talkModelPill');
   click('talkMicBtn');
   await settle(() => !bar.isListening);
@@ -371,7 +396,7 @@ async function checkContextActions({ check, byId, settle, fits }) {
     new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: name, ...options }));
   const choose = action => {
     open();
-    const display = /^(size_|dnd|hover_modal|shell_lighting)/.test(action);
+    const display = /^(dnd|hover_modal|shell_lighting)/.test(action);
     const selector = '[data-action="' + action + '"]';
     if (!menu.container.querySelector(selector)) {
       const page = display ? 'display' : action.startsWith('group_') ? 'together' : 'movement';
@@ -382,8 +407,8 @@ async function checkContextActions({ check, byId, settle, fits }) {
     check(item, 'menu has ' + action);
     item.scrollIntoView({ block: 'center' });
     window.clickShellControl(item);
-    if (display) {
-      check(menu.isOpen && menu.page === 'display', 'keep adjusting ' + action);
+    if (display || action.startsWith('size_')) {
+      check(menu.isOpen && menu.page === (display ? 'display' : 'actions'), 'keep adjusting ' + action);
       if (action.startsWith('size_')) {
         check(menu.container.querySelector(selector).getAttribute('aria-pressed') === 'true', 'selected size ' + action);
       }
@@ -420,16 +445,17 @@ async function checkContextActions({ check, byId, settle, fits }) {
     const a = row(first), b = row(second);
     check(a.left === b.left && a.width === b.width && a.bottom <= b.top, first + ' and ' + second + ' stack vertically');
   }
-  menu.container.querySelector('[data-page="display"]').click();
   const scale = menu.container.querySelector('input[type="range"]');
   scale.value = '137';
   scale.dispatchEvent(new Event('input'));
   scale.dispatchEvent(new Event('change'));
   check(menu.container.querySelector('output').textContent === '137%', 'live size value');
-  key('Escape');
-  check(menu.container.querySelector('[data-page="display"] .context-value').textContent === '137%', 'quick actions reflect new size');
+  check(menu.page === 'actions' && c.scale === .685, 'adjust size directly on the main menu');
   key('Escape');
   check(!p.isAttentiveHold && !menu.isOpen, 'release hold after Escape');
+  open();
+  document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 2, clientY: 2 }));
+  check(!p.isAttentiveHold && !menu.isOpen, 'desktop press closes the menu and releases the shell');
   app.setDisplayTopology(null);
   for (const [action, test] of [
     ['meat_feast', () => p.currentActionName === 'special' || p.state === 'meat_feast'],

@@ -2,6 +2,7 @@
 
 // Relative to the profile size. Explicit slider and tray values stay absolute.
 const SHELL_SIZE_FACTORS = new Map([
+  ['ghostshell', .75],
   ['orbi_navy', .75], ['orbi_pink', .75],
   ['orbi_navy_3x', .5], ['orbi_pink_3x', .5],
   ['nightlight_pastoral_hd', .5], ['milk_pastoral_hd', 1.45],
