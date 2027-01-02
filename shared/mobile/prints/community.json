@@ -762,5 +762,14 @@
     "floor": 46,
     "rarity": "Epic",
     "glow": "#e9ccff"
+  },
+  "hinata_plum_blossom": {
+    "number": 111,
+    "art": "plum_moon",
+    "title": "Plum Moon",
+    "floor": 46,
+    "rarity": "Epic",
+    "glow": "#ffbed4",
+    "story": "Every evening she practices beneath the plum tree. Today she caught three falling petals in one hand."
   }
 }

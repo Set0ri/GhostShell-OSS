@@ -274,7 +274,8 @@ test('seated bodies and braced hands meet the window or panel at the actual clip
     ['boa_hancock_ink_pond', 305, 512], ['boa_hancock_amber_dream', 315, 512],
     ['antigravity_witch_24fps', 184, 256], ['lunar_lounger', 157, 256],
     ['ino_apricot_bloom', 846, 1440], ['ino_apricot_silk', 279, 512],
-    ['ino_yamanaka', 308, 512], ['goku', 309, 512], ['hinata_24fps', 867, 1440]
+    ['ino_yamanaka', 308, 512], ['goku', 309, 512], ['hinata_24fps', 867, 1440],
+    ['hinata_plum_blossom', 850, 1440]
   ]) {
     const { shell } = fixture(slug);
     if (form !== 'adolescent') {

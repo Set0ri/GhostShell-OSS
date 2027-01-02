@@ -13,7 +13,7 @@ const publicIds = new Set([...catalog.included, ...catalog.shells].map(row => ro
 const boaIds = ['boa_hancock_ink_pond_shimeji', 'boa_hancock_amber_dream_shimeji'];
 const fighters = ['goku_shimeji', 'ino_yamanaka_shimeji'];
 assert.deepEqual(releaseIds.filter(id => !publicIds.has(id)), []);
-const recentStarters = [...boaIds, ...fighters, 'hinata_24fps_shimeji'];
+const recentStarters = [...boaIds, ...fighters, 'hinata_24fps_shimeji', 'hinata_plum_blossom_shimeji'];
 const { archives, builtins } = require('../../../tools/release/desktop-starters.cjs').preset(catalog);
 const packagedIds = [
   ...archives.map(row => row.id),
@@ -25,11 +25,16 @@ for (const id of recentStarters) {
   assert.ok(entry?.downloadUrl && entry.previewActions.includes('idle'), id);
   assert.ok(archives.some(row => row.id === id), id + ' must ship offline');
 }
-assert.deepEqual(releaseIds.slice(-13), ['kaajal_shimeji', ...boaIds, 'mother_shimeji', 'brio_lantern_ink_shimeji', 'mote_ginkgo_shimeji',
-  'kirby_painted_shimeji', 'yor_plugsuit_hd_shimeji', ...fighters, 'ino_apricot_silk_shimeji', 'ino_apricot_bloom_shimeji', 'hinata_24fps_shimeji']);
+assert.deepEqual(releaseIds.slice(-14), ['kaajal_shimeji', ...boaIds, 'mother_shimeji', 'brio_lantern_ink_shimeji', 'mote_ginkgo_shimeji',
+  'kirby_painted_shimeji', 'yor_plugsuit_hd_shimeji', ...fighters, 'ino_apricot_silk_shimeji', 'ino_apricot_bloom_shimeji', 'hinata_24fps_shimeji', 'hinata_plum_blossom_shimeji']);
 assert.equal(firstRelease.find(row => row.id === 'kirby_painted_shimeji').required, 114);
 assert.equal(firstRelease.find(row => row.id === 'yor_plugsuit_hd_shimeji').required, 59);
-for (const entry of firstRelease.slice(-3)) {
+const plum = firstRelease.find(row => row.id === 'hinata_plum_blossom_shimeji');
+assert.equal(plum.required, 122);
+assert.equal(plum.requireWebp, true);
+assert.deepEqual([...plum.actions].sort(), archives.find(row => row.id === plum.id).actions);
+assert.equal(prints.get(plum.id).art, 'plum_moon');
+for (const entry of firstRelease.slice(-4, -1)) {
   assert.equal(entry.profile, 'adult_stage_hd');
   assert.equal(entry.required, 114);
   assert.equal(entry.requireWebp, true);
@@ -359,6 +364,22 @@ if (installedHd.includes(nikaId)) {
 }
 assert.equal(data.findCompanion('luffy_gear5'), legacyGear);
 console.log('HD picker checked on', installedHd.length, 'installed packs.', hd.length - installedHd.length, 'absent.');
+// A partial update must not take over the plain name. Local and installed packs
+// both honor the family default while exact saved IDs still resolve directly.
+const hyuga = firstRelease.find(row => row.id === 'hinata_24fps_shimeji');
+function registerHinata(row, packSource, capabilities = fixture(row)) {
+  data.registerModularShellCatalog([{slug:row.id.replace(/_shimeji$/, ''), name:row.name, packSource, capabilities}]);
+}
+registerHinata(hyuga, 'installed');
+const incomplete = fixture(plum);
+delete incomplete.clips.climb_stop;
+registerHinata(plum, 'installed', incomplete);
+assert.equal(data.findCompanion('Hinata').id, hyuga.id);
+for (const source of ['local_imported', 'installed']) {
+  registerHinata(plum, source);
+  assert.equal(data.findCompanion('Hinata').id, plum.id);
+  assert.equal(data.findCompanion(hyuga.id).id, hyuga.id);
+}
 const brioEditions = installedHd.filter(id => ['brio_24fps_shimeji', 'brio_lantern_ink_shimeji'].includes(id));
 if (brioEditions.length) assert.deepEqual(search('Brio'), brioEditions);
 const moteEditions = installedHd.filter(id => ['mote_24fps_shimeji', 'mote_ginkgo_shimeji'].includes(id));

@@ -32,7 +32,7 @@ const SurfaceMotion = (() => {
     nami_sunwash_3x: .676, ekko_firelight_3x: .655, nezuko_snow_blossom_3x: .79, kaajal: .595,
     boa_hancock_ink_pond: .596, boa_hancock_amber_dream: .616, mother: .596, brio_lantern_ink: .679,
     mote_ginkgo: .69, kirby_painted: .748, yor_plugsuit_hd: .59, goku: .604, ino_yamanaka: .602,
-    ino_apricot_silk: .545, ino_apricot_bloom: .589, hinata_24fps: .602,
+    ino_apricot_silk: .545, ino_apricot_bloom: .589, hinata_24fps: .602, hinata_plum_blossom: .59,
 
     // Bundled and optional catalog editions.
     antigravity: .83, cyber_ta: .76, cyra: .941, ignis: .899, kaori: .9, starlight_witch: .72,

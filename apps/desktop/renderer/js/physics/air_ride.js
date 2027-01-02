@@ -34,7 +34,9 @@ const AirRide = (() => {
   mount('flower-scroll', 'Iris carpet', 1.32, [727, 250, 110, 167], {
     ino_apricot_bloom: .948, ino_apricot_silk: .943, ino_yamanaka: .938
   });
-  mount('twin-lotus', 'Twin lotus', 1.04, [740, 285, 91, 125], {hinata_24fps: .932, lavender_fist: .953, hinata: .932});
+  mount('twin-lotus', 'Twin lotus', 1.04, [740, 285, 91, 125], {
+    hinata_plum_blossom: .94, hinata_24fps: .932, lavender_fist: .953, hinata: .932
+  });
   mount('straw-hat', 'Straw hat', 1, [748, 270, 46, 100], {
     luffy_reed_hd_v2: .938, luffy_gear5_toon_6x: .927, luffy_gear5_reed_6x: .943,
     black_nika_4x: .927, rubber_pirate: .922, elastic_captain: .927,

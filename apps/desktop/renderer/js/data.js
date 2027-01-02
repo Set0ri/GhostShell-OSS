@@ -774,6 +774,11 @@ function findCompanion(shellId) {
   if (exact) return exact;
   // Plain release names select a complete current edition. Keep classic
   // names, asset aliases and saved IDs usable when both editions exist.
+  // A bare family name selects the new default only when its full pack is playable.
+  if (normalized === 'hinata') {
+    const plum = ALL_COMPANIONS.find(s => s.id === 'hinata_plum_blossom_shimeji');
+    if (plum && catalogRoster.releaseMember(plum)) return plum;
+  }
   const preferredRow = catalogRoster.firstRelease.find(row =>
     row.profile !== 'classic' && row.name.toLowerCase() === normalized);
   if (preferredRow) {
@@ -1684,8 +1689,8 @@ function resolvePackClip(shell, state, physics = null) {
   return packArtwork(shell, shown);
 }
 
-function isApricotIno(assetDir) {
-  return assetDir === 'ino_apricot_silk' || assetDir === 'ino_apricot_bloom';
+function usesRightFacingTravel(assetDir) {
+  return assetDir === 'ino_apricot_silk' || assetDir === 'ino_apricot_bloom' || assetDir === 'hinata_plum_blossom';
 }
 
 function packTargetClip(shell, state, physics) {
@@ -1710,7 +1715,7 @@ function packTargetClip(shell, state, physics) {
   if (grip && /^ceiling_crawl(?:_left|_right)?$/.test(key)) return clips.climb_ceiling;
   if (key === 'climb' && route?.gesture && named(route.gesture)) return named(route.gesture);
   // A route may request its own grip. Otherwise follow the vertical motion.
-  if (key === 'climb' && isApricotIno(shell.assetDir)) {
+  if (key === 'climb' && usesRightFacingTravel(shell.assetDir)) {
     if (physics?._climbDirection > 0 && named('climb_down')) return named('climb_down');
     if (physics?._climbDirection === 0 && named('cling')) return named('cling');
   }
@@ -1896,8 +1901,8 @@ function getSpriteFacingScaleX(assetDir, state, isFacingRight, isMultiCharVignet
   const normDir = String(assetDir || '').toLowerCase().trim();
   const normState = String(state || '').toLowerCase().trim();
   const facingRight = Boolean(isFacingRight);
-  // Both Apricot editions use a right-facing profile for travel and wall contact.
-  if (isApricotIno(normDir)) return facingRight ? 1 : -1;
+  // These profiles face right for travel and wall contact.
+  if (usesRightFacingTravel(normDir)) return facingRight ? 1 : -1;
   // Oden and Soot were drawn facing Milk on their right.
   if (normDir === 'nightlight_pastoral_hd') return facingRight ? 1 : -1;
   const isClimbState = (
