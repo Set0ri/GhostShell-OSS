@@ -42,6 +42,7 @@ use ghostnshell_lab::settings_cascade::{
 };
 use ghostnshell_persistence::ForagingStatsManager;
 
+mod air_ride;
 mod group_motion;
 mod orbi_motion;
 mod surface_motion;
@@ -113,6 +114,7 @@ pub struct SharedGhostEngine {
     pub orbi_comfort_flip: bool,
     orbi_motion: Option<PairMotion>,
     routes: HashMap<u32, surface_motion::Route>,
+    flights: HashMap<u32, air_ride::Flight>,
     /// Stacked rider -> (carrier_id, offset_y, remaining_sec)
     pub stack_links: HashMap<u32, (u32, f32, f32)>,
     pub active_group_race: Option<ActiveGroupRace>,
@@ -211,6 +213,7 @@ impl SharedGhostEngine {
             orbi_comfort_flip: false,
             orbi_motion: None,
             routes: HashMap::new(),
+            flights: HashMap::new(),
             stack_links: HashMap::new(),
             active_group_race: None,
             active_leapfrog: None,
@@ -654,6 +657,7 @@ impl SharedGhostEngine {
         let before = self.companions.len();
         self.companions.retain(|c| c.companion_id != id);
         self.companion_shell_ids.remove(&id);
+        self.flights.remove(&id);
         self.integrators.remove(&id);
         self.springs.remove(&id);
         self.auras.remove(&id);
@@ -1057,15 +1061,31 @@ impl SharedGhostEngine {
     pub fn release_drag(&mut self, id: u32, vx: f32, vy: f32) {
         if let Some(snap) = self.companions.iter_mut().find(|c| c.companion_id == id) {
             if let Some(integrator) = self.integrators.get_mut(&id) {
-                integrator.release_drag(snap, true);
-                if vx.is_finite() && vx.abs() > f32::EPSILON {
+                integrator.release_drag(snap, !integrator.viewport_fall);
+                if integrator.viewport_fall {
+                    // An explicit zero is a stationary release. Old drag samples can
+                    // otherwise throw the shell after a pause or a cancelled touch.
+                    snap.set_grounded(false);
+                    snap.set_climbing(false);
+                    let limit = self.height.max(1) as f32 * 2.5;
+                    let speed = |v: f32| {
+                        if v.is_finite() {
+                            v.clamp(-limit, limit)
+                        } else {
+                            0.0
+                        }
+                    };
+                    snap.vx = speed(vx);
+                    snap.vy = speed(vy);
+                } else if vx.is_finite() && vx.abs() > f32::EPSILON {
                     snap.vx = vx;
                 }
-                if vy.is_finite() && vy.abs() > f32::EPSILON {
+                if !integrator.viewport_fall && vy.is_finite() && vy.abs() > f32::EPSILON {
                     snap.vy = vy;
                 }
             }
         }
+        self.hover_after_drag(id);
         self.sync_snapshot_buffer();
     }
 
@@ -1166,6 +1186,7 @@ impl SharedGhostEngine {
         }
 
         self.step_routes(dt_seconds);
+        self.step_flights(dt_seconds);
         let pair = self.step_pair(dt_seconds);
         let relay = self.active_leapfrog.as_ref();
         // 2b. Solo & multi-companion ForagingDash steering toward dropped CollectibleItems
@@ -1183,6 +1204,7 @@ impl SharedGhostEngine {
             for snap in &mut self.companions {
                 if snap.is_dragging()
                     || self.routes.contains_key(&snap.companion_id)
+                    || self.flights.contains_key(&snap.companion_id)
                     || pair.is_some_and(|ids| ids.contains(&snap.companion_id))
                     || relay.is_some_and(|r| r.participants.contains(&snap.companion_id))
                     || self.stack_links.contains_key(&snap.companion_id)
@@ -1365,7 +1387,7 @@ impl SharedGhostEngine {
                 } else {
                     LocomotionState::Sitting as u8
                 };
-            } else if self.routes.contains_key(&comp_id) {
+            } else if self.routes.contains_key(&comp_id) || self.flights.contains_key(&comp_id) {
                 snap.scale_x = 1.0;
                 snap.scale_y = 1.0;
             } else if is_attentive_held && !snap.is_dragging() {
@@ -1511,7 +1533,9 @@ impl SharedGhostEngine {
             }
 
             for snap in &self.companions {
-                if has_snoozed && self.snoozed_companions.contains(&snap.companion_id) {
+                if self.flights.contains_key(&snap.companion_id)
+                    || (has_snoozed && self.snoozed_companions.contains(&snap.companion_id))
+                {
                     continue;
                 }
                 let dx = snap.x - item.x;
@@ -1959,6 +1983,7 @@ impl SharedGhostEngine {
                 if (has_snoozed && self.snoozed_companions.contains(&id_a))
                     || self.is_companion_attentive_held(id_a)
                     || self.routes.contains_key(&id_a)
+                    || self.flights.contains_key(&id_a)
                     || self.stack_links.contains_key(&id_a)
                     || self
                         .active_leapfrog
@@ -1981,6 +2006,7 @@ impl SharedGhostEngine {
                     if (has_snoozed && self.snoozed_companions.contains(&id_b))
                         || self.is_companion_attentive_held(id_b)
                         || self.routes.contains_key(&id_b)
+                        || self.flights.contains_key(&id_b)
                         || self.stack_links.contains_key(&id_b)
                         || self
                             .active_leapfrog
@@ -3877,6 +3903,69 @@ mod tests {
     use super::*;
     use crate::host_runtime::{dispatch_rpc_mut, HostRuntime};
     use serde_json::{json, Value};
+
+    #[test]
+    fn overlay_drop_and_size_are_stable_across_refresh_rates() {
+        for height in [1280, 2404, 3200] {
+            for hz in [60, 90, 120] {
+                let mut engine = SharedGhostEngine::new(1080, height);
+                engine.performance_mode = PerformanceMode::Balanced;
+                engine.spawn_companion(1, 540.0, height as f32);
+                engine.integrators.get_mut(&1).unwrap().viewport_fall = true;
+                engine.set_companion_size_scale(1, 0.28);
+                engine.handle_drag(1, 540.0, height as f32 * 0.125);
+                engine.release_drag(1, 0.0, 0.0);
+                let start = &engine.companions[0];
+                assert_eq!(start.locomotion_state_enum(), LocomotionState::Fall);
+                assert_eq!(start.vy, 0.0);
+                assert!(!start.is_grounded() && !start.is_dragging());
+                let mut impact = None;
+                for frame in 1..=hz * 3 {
+                    engine.tick(1.0 / hz as f32);
+                    let snap = &engine.companions[0];
+                    assert!((0.0..=height as f32).contains(&snap.y));
+                    if impact.is_none() && snap.y >= height as f32 - 0.01 {
+                        impact = Some(frame as f32 / hz as f32);
+                    }
+                    if impact.is_none() {
+                        assert!(
+                            (snap.scale_x - 0.28).abs() < 0.001,
+                            "scale {}",
+                            snap.scale_x
+                        );
+                        assert!((snap.scale_y - 0.28).abs() < 0.001);
+                    }
+                }
+                let seconds = impact.expect("shell must hit floor");
+                eprintln!("{height}px {hz}Hz impact after {seconds:.3}s");
+                assert!((0.74..=0.83).contains(&seconds));
+                assert!(engine.companions[0].is_grounded());
+            }
+        }
+    }
+
+    #[test]
+    fn overlay_release_keeps_normal_fling_and_bounds_bad_velocity() {
+        let mut engine = SharedGhostEngine::new(1080, 2404);
+        engine.spawn_companion(1, 540.0, 200.0);
+        engine.integrators.get_mut(&1).unwrap().viewport_fall = true;
+        engine.release_drag(1, 800.0, -1500.0);
+        assert_eq!(
+            (engine.companions[0].vx, engine.companions[0].vy),
+            (800.0, -1500.0)
+        );
+        engine.release_drag(1, f32::NAN, f32::MAX);
+        assert_eq!(
+            (engine.companions[0].vx, engine.companions[0].vy),
+            (0.0, 6010.0)
+        );
+        engine.integrators.get_mut(&1).unwrap().viewport_fall = false;
+        engine.release_drag(1, 0.0, 0.0);
+        assert_eq!(
+            engine.companions[0].locomotion_state_enum(),
+            LocomotionState::Balloon
+        );
+    }
 
     #[test]
     fn nearby_dialogue_uses_eligible_partners_and_stable_distance_ties() {

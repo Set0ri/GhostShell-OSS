@@ -58,6 +58,8 @@ object OverlayVectorIcons {
         CHAT,
         REPLY_LEFT,
         CENTER,
+        RIDE,
+        LAND,
         PIN,
         MOON,
         PALETTE,
@@ -287,6 +289,33 @@ object OverlayVectorIcons {
                 val cy = b.exactCenterY()
                 val r = (minOf(b.width(), b.height()).takeIf { it > 0 } ?: sizePx) * 0.35f
                 when (glyph) {
+                    Glyph.RIDE, Glyph.LAND -> {
+                        // Ghost on a curved flight deck. The arrow changes direction in flight.
+                        val wing = Path().apply {
+                            moveTo(cx - r * 1.16f, cy + r * .56f)
+                            quadTo(cx, cy + r * 1.24f, cx + r * 1.16f, cy + r * .56f)
+                        }
+                        canvas.drawPath(wing, stroke)
+                        val ghost = Path().apply {
+                            moveTo(cx - r * .93f, cy + r * .19f)
+                            lineTo(cx - r * .93f, cy - r * .34f)
+                            cubicTo(cx - r * .93f, cy - r * 1.16f, cx + r * .12f, cy - r * 1.16f,
+                                cx + r * .12f, cy - r * .34f)
+                            lineTo(cx + r * .12f, cy + r * .19f)
+                            lineTo(cx - r * .15f, cy + r * .07f)
+                            lineTo(cx - r * .39f, cy + r * .22f)
+                            lineTo(cx - r * .64f, cy + r * .07f)
+                            close()
+                        }
+                        canvas.drawPath(ghost, stroke)
+                        for (dx in listOf(-.57f, -.24f)) canvas.drawCircle(cx + dx * r, cy - .36f * r, .092f * r, fill)
+                        val x = cx + r * .8f
+                        val tip = cy + r * (if (glyph == Glyph.RIDE) -1.04f else .22f)
+                        val dy = r * (if (glyph == Glyph.RIDE) 1f else -1f)
+                        canvas.drawLine(x, tip, x, tip + 1.26f * dy, stroke)
+                        canvas.drawLine(x, tip, x - .33f * r, tip + .35f * dy, stroke)
+                        canvas.drawLine(x, tip, x + .33f * r, tip + .35f * dy, stroke)
+                    }
                     Glyph.LOGO -> {
                         val targetSize = (minOf(b.width(), b.height()).takeIf { it > 0 } ?: sizePx) * 0.78f
                         GhostShellVectorPaths.drawFullMarkNative(canvas, cx, cy, targetSize)

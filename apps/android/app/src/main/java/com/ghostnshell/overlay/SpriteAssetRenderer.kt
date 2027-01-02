@@ -46,9 +46,23 @@ class SpriteAssetRenderer(private val context: Context) {
         override fun sizeOf(key: String, value: Bitmap): Int = max(1, value.allocationByteCount / 1024)
     }
     private val missingPaths = ConcurrentHashMap.newKeySet<String>()
-    private val animDrawableCache = ConcurrentHashMap<String, Drawable>()
+    // A long-running service can visit hundreds of actions. Bound native
+    // decoder lifetimes as well as the existing bitmap cache.
+    private val animDrawableCache = object : LruCache<String, Drawable>(12) {
+        override fun entryRemoved(evicted: Boolean, key: String, oldValue: Drawable, newValue: Drawable?) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && oldValue is AnimatedImageDrawable) {
+                oldValue.stop()
+            }
+        }
+    }
     @Suppress("DEPRECATION")
-    private val movieCache = ConcurrentHashMap<String, Movie>()
+    private val movieCache = LruCache<String, Movie>(12)
+
+    internal fun releaseAnimations() {
+        animDrawableCache.evictAll()
+        movieCache.evictAll()
+    }
+
     private val hookCache = ConcurrentHashMap<String, ParsedAssetHook>()
 
     private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -347,13 +361,13 @@ class SpriteAssetRenderer(private val context: Context) {
     private fun drawAnimatedGifAsset(canvas: Canvas, assetPath: String, bounds: Rect, nowMs: Long): Boolean {
         if (missingPaths.contains(assetPath)) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val drawable = animDrawableCache[assetPath] ?: run {
+            val drawable = animDrawableCache.get(assetPath) ?: run {
                 val bytes = readAssetBytes(assetPath) ?: run { missingPaths.add(assetPath); return false }
                 val decoded = runCatching {
                     ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes)))
                 }.getOrNull() ?: run { missingPaths.add(assetPath); return false }
                 if (decoded is AnimatedImageDrawable) decoded.start()
-                animDrawableCache[assetPath] = decoded
+                animDrawableCache.put(assetPath, decoded)
                 decoded
             }
             drawable.bounds = bounds
@@ -361,10 +375,10 @@ class SpriteAssetRenderer(private val context: Context) {
             return true
         }
         @Suppress("DEPRECATION")
-        val movie = movieCache[assetPath] ?: run {
+        val movie = movieCache.get(assetPath) ?: run {
             val bytes = readAssetBytes(assetPath) ?: run { missingPaths.add(assetPath); return false }
             val m = Movie.decodeByteArray(bytes, 0, bytes.size) ?: run { missingPaths.add(assetPath); return false }
-            movieCache[assetPath] = m
+            movieCache.put(assetPath, m)
             m
         }
         val dur = movie.duration().takeIf { it > 0 } ?: 1000

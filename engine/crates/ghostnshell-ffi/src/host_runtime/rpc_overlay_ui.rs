@@ -273,6 +273,7 @@ impl HostRuntime {
                     "lease_holder": self.engine.get_control_lease_holder(id, now_secs),
                     "active_speech": active_speech,
                     "speech": active_speech,
+                    "air_ride": self.engine.ride_mode(id),
                     "active_action": active_action,
                     "action": action_str,
                     "current_frame": snap.current_frame,
@@ -937,12 +938,17 @@ impl HostRuntime {
                             .get(&cid)
                             .map(|ig| ig.drag_history.average_velocity())
                             .unwrap_or((0.0, 0.0));
+                        let touch = rt
+                            .engine
+                            .integrators
+                            .get(&cid)
+                            .is_some_and(|ig| ig.viewport_fall);
                         let fling_vx = match explicit_vx {
-                            Some(v) if v.abs() > f32::EPSILON => v,
+                            Some(v) if touch || v.abs() > f32::EPSILON => v,
                             _ => hist_vx,
                         };
                         let fling_vy = match explicit_vy {
-                            Some(v) if v.abs() > f32::EPSILON => v,
+                            Some(v) if touch || v.abs() > f32::EPSILON => v,
                             _ => hist_vy,
                         };
                         rt.engine.release_drag(cid, fling_vx, fling_vy);
@@ -1160,7 +1166,29 @@ impl HostRuntime {
                     rt.engine.sync_snapshot_buffer();
                     return Some(rpc_ok(id, json!({"ok": true})));
                 }
+                if matches!(command, "ride_fly" | "ride_hover" | "ride_land") {
+                    let ok = if command == "ride_land" {
+                        rt.engine.land_ride(cid)
+                    } else {
+                        let dimension = |key: &str| params[key].as_f64().unwrap_or(-1.0) as f32;
+                        rt.engine.start_ride(
+                            cid,
+                            dimension("radius"),
+                            dimension("height"),
+                            dimension("depth"),
+                            command == "ride_hover",
+                        )
+                    };
+                    if ok {
+                        rt.companion_actions.remove(&cid);
+                        rt.engine.sync_snapshot_buffer();
+                    }
+                    return Some(rpc_ok(id, json!({"ok":ok})));
+                }
                 if matches!(command, "navigate_surface" | "refresh_surface") {
+                    if rt.engine.ride_mode(cid).is_some() {
+                        return Some(rpc_ok(id, json!({"ok": false})));
+                    }
                     let refresh = command == "refresh_surface";
                     let automatic = params["automatic"].as_bool().unwrap_or(false);
                     let allowed = refresh
@@ -1179,6 +1207,7 @@ impl HostRuntime {
                 }
                 if matches!(command, "set_action" | "center" | "snooze" | "pin" | "wake") {
                     rt.engine.cancel_route(cid);
+                    rt.engine.land_ride(cid);
                 }
                 match command {
                     "set_action" => {

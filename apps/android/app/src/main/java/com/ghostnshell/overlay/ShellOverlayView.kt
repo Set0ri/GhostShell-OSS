@@ -54,15 +54,9 @@ class ShellOverlayView(
         LIVE_SCREENSHARE,
     }
 
-    private enum class ShadowPose(val rxMul: Float, val ryMul: Float) {
-        SLEEP(1.28f, 0.24f),
-        CRAWL(1.22f, 0.22f),
-        SIT(0.96f, 0.26f),
-        DEFAULT(0.84f, 0.21f),
-    }
-
     private data class LightProfile(val primaryArgb: Int, val secondaryArgb: Int, val intensityMul: Float = 1.0f)
 
+    internal val rides = AirRides(context.applicationContext)
     internal val spriteRenderer = SpriteAssetRenderer(context.applicationContext)
     private val density = resources.displayMetrics.density.coerceAtLeast(1f)
     private val dragThresholdPx = 5.0f * density
@@ -75,6 +69,9 @@ class ShellOverlayView(
     private var lightingEnabled: Boolean = true
     // Only the native service owns routes. The in-app observer never drives them.
     internal var explorer: ScreenExplorer? = null
+    // A visible touch window owns the only copy of its sprite. If controls hide
+    // that window the stage takes over, keeping the shell behind the controls.
+    internal var spriteInHandle: ((Int) -> Boolean)? = null
     private var frameCounter: Int = 0
     private var growthBurst: com.ghostnshell.mobile.GrowthBurst? = null
     private val arrivals = mutableMapOf<Int, Long>()
@@ -98,9 +95,6 @@ class ShellOverlayView(
     var onDragEndScreen: ((Int, Float, Float, Boolean) -> Boolean)? = null
 
     private val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val floorPoolPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val penumbraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(95, 5, 9, 20) }
-    private val umbraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(175, 3, 6, 15) }
     private val motePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val motePath = Path()
     private val itemPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -126,6 +120,7 @@ class ShellOverlayView(
     private var grabOffsetX = 0f
     private var grabOffsetY = 0f
     private var exceededDragThreshold: Boolean = false
+    private var lastMotionMs = 0L
     private var lastPreSnapVx: Float = 0f
     private var lastPreSnapVy: Float = 0f
     private var velocityTracker: VelocityTracker? = null
@@ -152,6 +147,7 @@ class ShellOverlayView(
     override fun onDetachedFromWindow() {
         runningLoop = false
         explorer?.stop()
+        spriteRenderer.releaseAnimations()
         Choreographer.getInstance().removeFrameCallback(this)
         velocityTracker?.recycle()
         velocityTracker = null
@@ -240,8 +236,27 @@ class ShellOverlayView(
     private fun mapScaleY(snap: CompanionSnapshot): Float =
         if (height > 0 && snap.screenHeight > 0) height.toFloat() / snap.screenHeight.toFloat() else 1f
 
-    internal data class ShellFrame(val x: Float, val feet: Float, val half: Float) {
+    internal data class ShellFrame(val x: Float, val feet: Float, val half: Float, val ride: AirRide? = null) {
         val centerY get() = feet - half
+        val radius get() = half * (ride?.width ?: 1f).coerceAtLeast(1f)
+        val depth get() = half * 2f * (ride?.belowFeet ?: 0f)
+    }
+
+    private fun rideFor(id: Int): AirRide? {
+        val meta = companionMeta[id] ?: return null
+        if (meta.str("air_ride").isEmpty()) return null
+        return rides.profile(meta.str("shell_id"))
+    }
+
+    internal fun rideDimensions(snap: CompanionSnapshot, ride: AirRide): Map<String, Any> {
+        val w = width.coerceAtLeast(1).toFloat()
+        val h = height.coerceAtLeast(1).toFloat()
+        val half = ride.fit(shellFrame(snap).half, w, h)
+        return mapOf(
+            "radius" to half * ride.width / mapScaleX(snap),
+            "height" to half * 2f / mapScaleY(snap),
+            "depth" to half * 2f * ride.belowFeet / mapScaleY(snap),
+        )
     }
 
     // The engine sends a foot position and lets wall walkers reach the very edge.
@@ -251,20 +266,27 @@ class ShellOverlayView(
         val w = (width.takeIf { it > 0 } ?: dm.widthPixels).toFloat()
         val h = (height.takeIf { it > 0 } ?: dm.heightPixels).toFloat()
         val scale = (companionMeta[snap.companionId]?.get("size_scale") as? Number)?.toFloat() ?: abs(snap.scaleY)
-        val half = (60f * density * scale.coerceIn(.1f, 2.5f)).coerceAtMost(minOf(w, h) / 2f)
+        val ride = rideFor(snap.companionId)
+        val cell = (60f * density * scale.coerceIn(.1f, 2.5f)).coerceAtMost(minOf(w, h) / 2f)
+        val half = ride?.fit(cell, w, h) ?: cell
+        val margin = half * (ride?.width ?: 1f)
+        val depth = half * 2 * (ride?.belowFeet ?: 0f)
         val x = if (snap.screenWidth > 0) snap.x * w / snap.screenWidth else snap.x
         val y = if (snap.screenHeight > 0) snap.y * h / snap.screenHeight else snap.y
-        return ShellFrame(x.coerceIn(half, w - half), y.coerceIn(half * 2f, h), half)
+        return ShellFrame(x.coerceIn(margin, maxOf(margin, w - margin)),
+            y.coerceIn(half * 2f, maxOf(half * 2f, h - depth)), half, ride)
     }
 
     private fun rememberGrab(snap: CompanionSnapshot, x: Float, y: Float) {
         val frame = shellFrame(snap)
+        lastMotionMs = 0L
         downX = x
         downY = y
         // A forwarded event can arrive before layout, or after the shell has moved.
         // Retain a grab offset only if the pointer actually landed inside this handle.
         val radius = frame.half.coerceAtLeast(24f * density)
-        val inside = abs(x - frame.x) <= radius && abs(y - frame.centerY) <= radius
+        val inside = abs(x - frame.x) <= maxOf(radius, frame.radius) &&
+            y in (frame.centerY - radius)..(frame.centerY + radius + frame.depth)
         grabOffsetX = if (inside) frame.x - x else 0f
         grabOffsetY = if (inside) frame.feet - y else 0f
     }
@@ -276,10 +298,72 @@ class ShellOverlayView(
         return scale <= 0.01f
     }
 
+    internal fun drawSprite(
+        canvas: Canvas,
+        snap: CompanionSnapshot,
+        drawX: Float,
+        drawY: Float,
+        effectiveHalf: Float,
+        reducedMotion: Boolean = isReducedMotionEnabled(),
+    ) {
+        val meta = companionMeta[snap.companionId]
+        val shellId = meta?.str("shell_id") ?: "aria"
+        val ride = rideFor(snap.companionId)
+        val actionName = when {
+            ride != null -> "idle"
+            snap.isDragging -> "dragged"
+            else -> locomotionPose(meta?.str("action").orEmpty(), snap.locomotionState)
+        }
+        val perched = snap.locomotionState == 8 && meta?.str("surface_id").orEmpty().isNotBlank()
+        // Strip and discrete frame playback must be independent of display Hz.
+        val nowMs = android.os.SystemClock.uptimeMillis()
+        val save = canvas.save()
+        try {
+            val norm = com.ghostnshell.engine.ShellCatalogData.normalizeShellId(shellId)
+            val isRig = norm == "cosmic_singularity" || norm == "custom_holo_core" || norm == "vector_knight"
+            val dir = if (isRig) {
+                if (snap.facingLeft) -1f else 1f
+            } else {
+                // Bundled sprites face left natively: mirror right when facingLeft == false (including right-wall climbing)
+                if (snap.facingLeft) 1f else -1f
+            }
+            canvas.translate(drawX, drawY)
+            val rotDeg = when {
+                reducedMotion || ride != null -> 0f
+                perched -> sin(nowMs / 340.0).toFloat() * 3f
+                actionName == "CeilingHang" -> sin(nowMs / 415.0).toFloat() * 4f
+                else -> snap.rotation * (180f / Math.PI.toFloat())
+            }
+            if (abs(rotDeg) > 0.05f) {
+                canvas.rotate(rotDeg, 0f, -effectiveHalf)
+            }
+            if (ride != null) {
+                // Keep feet on the deck through landing squash, turns and dragging.
+                canvas.scale(dir, 1f)
+                rides.draw(canvas, ride, effectiveHalf * 2f)
+                val ratio = effectiveHalf / (60f * density).toInt()
+                canvas.scale(ratio, ratio)
+            } else {
+                canvas.scale(snap.scaleX * dir, snap.scaleY)
+            }
+            spriteRenderer.drawCompanionSprite(
+                canvas = canvas,
+                shellId = shellId,
+                actionName = actionName,
+                locomotionState = if (ride != null) 0 else snap.locomotionState,
+                frameTick = ((nowMs * 60L / 1000L) % Int.MAX_VALUE).toInt(),
+                halfSizePx = 60f * density,
+                nowMs = nowMs,
+            )
+        } finally {
+            canvas.restoreToCount(save)
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (spriteInHandle != null) canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
         val nowMs = System.currentTimeMillis()
-        val baseHalf = 60f * density
         val reducedMotion = isReducedMotionEnabled()
 
         // 1. Draw dropped foraging items (`coin`, `meat`, `cake`, `food`)
@@ -299,14 +383,11 @@ class ShellOverlayView(
             canvas.drawCircle(ix, iy - 10f * density, 11f * density, itemPaint)
         }
 
-        // 2. Draw companions, Living Light floor pools/shadows/auras/motes, sprites, debug rings, and speech
+        // 2. Draw companions, auras and motes, sprites, debug rings, and speech
         for (snap in snapshots) {
             val sx = mapScaleX(snap)
-            val sy = mapScaleY(snap)
             val (drawX, drawY, effectiveHalf) = shellFrame(snap)
             val meta = companionMeta[snap.companionId]
-            val perched = snap.locomotionState == 8 && meta?.str("surface_id").orEmpty().isNotBlank()
-            val shadowY = if (perched) drawY - .34f * effectiveHalf else snap.contactShadowY * sy
             val shellId = meta?.str("shell_id") ?: "aria"
             val actionName = if (snap.isDragging) "dragged" else locomotionPose(meta?.str("action").orEmpty(), snap.locomotionState)
             val isSnoozed = meta?.bool("is_snoozed") == true
@@ -319,34 +400,8 @@ class ShellOverlayView(
             }
 
             val profile = resolveLightProfile(shellId, hook?.auraArgb, meta?.str("aura_hex"))
-            val heightGap = (shadowY - drawY).coerceAtLeast(0f)
-            val groundAttenuation = (1f - (heightGap / (220f * density)).coerceIn(0f, 0.78f))
-
             if (shellLightingOn) {
-                // Floor Pool Elliptical Glow
-                val poolRx = (effectiveHalf * 1.55f).coerceAtLeast(12f * density)
-                val poolAlpha = (88f * groundAttenuation * profile.intensityMul).toInt().coerceIn(0, 165)
-                if (poolAlpha > 4) {
-                    floorPoolPaint.shader = RadialGradient(
-                        0f,
-                        0f,
-                        poolRx,
-                        intArrayOf(
-                            withAlpha(profile.primaryArgb, poolAlpha),
-                            withAlpha(profile.secondaryArgb, (poolAlpha * 0.45f).toInt()),
-                            Color.TRANSPARENT,
-                        ),
-                        floatArrayOf(0f, 0.62f, 1f),
-                        Shader.TileMode.CLAMP,
-                    )
-                    canvas.save()
-                    canvas.translate(drawX, shadowY + 2f * density)
-                    canvas.scale(1f, 0.25f)
-                    canvas.drawCircle(0f, 0f, poolRx, floorPoolPaint)
-                    canvas.restore()
-                }
-
-                // Radial Torso Aura
+                // Mobile keeps the body aura, with no floor shadow or light pool.
                 val breath = if (reducedMotion) 1f else (1f + 0.08f * sin(nowMs * 0.0032f + snap.companionId).toFloat())
                 val auraRadius = (effectiveHalf * 1.72f * snap.auraIntensity.coerceAtLeast(0.38f) * profile.intensityMul * breath)
                     .coerceAtLeast(10f * density)
@@ -365,64 +420,9 @@ class ShellOverlayView(
                 canvas.drawCircle(drawX, drawY - effectiveHalf, auraRadius, auraPaint)
             }
 
-            // Pose-Aware Dual Umbra + Penumbra Contact Footprint
-            val pose = classifyShadowPose(actionName, snap.locomotionState, isSnoozed)
-            val hookMul = hook?.shadowScale ?: 1f
-            val baseFootRx = effectiveHalf * pose.rxMul * hookMul * groundAttenuation.coerceAtLeast(0.38f)
-            val baseFootRy = effectiveHalf * pose.ryMul * hookMul * groundAttenuation.coerceAtLeast(0.38f)
-            val baseOpacity = snap.contactShadowOpacity.coerceIn(0.14f, 0.88f) * groundAttenuation
-            penumbraPaint.alpha = (baseOpacity * 108f).toInt().coerceIn(14, 130)
-            umbraPaint.alpha = (baseOpacity * 205f).toInt().coerceIn(28, 220)
-            canvas.drawOval(
-                RectF(
-                    drawX - baseFootRx * 1.34f,
-                    shadowY - baseFootRy * 1.25f,
-                    drawX + baseFootRx * 1.34f,
-                    shadowY + baseFootRy * 1.35f,
-                ),
-                penumbraPaint,
-            )
-            canvas.drawOval(
-                RectF(
-                    drawX - baseFootRx * 0.78f,
-                    shadowY - baseFootRy * 0.72f,
-                    drawX + baseFootRx * 0.78f,
-                    shadowY + baseFootRy * 0.85f,
-                ),
-                umbraPaint,
-            )
-
-            // Character Sprite with Aerodynamic/Walk Rotation & Spring Scale
-            canvas.save()
-            val norm = com.ghostnshell.engine.ShellCatalogData.normalizeShellId(shellId)
-            val isRig = norm == "cosmic_singularity" || norm == "custom_holo_core" || norm == "vector_knight"
-            val dir = if (isRig) {
-                if (snap.facingLeft) -1f else 1f
-            } else {
-                // Bundled sprites face left natively: mirror right when facingLeft == false (including right-wall climbing)
-                if (snap.facingLeft) 1f else -1f
+            if (spriteInHandle?.invoke(snap.companionId) != true) {
+                drawSprite(canvas, snap, drawX, drawY, effectiveHalf, reducedMotion)
             }
-            canvas.translate(drawX, drawY)
-            val rotDeg = when {
-                reducedMotion -> 0f
-                perched -> sin(nowMs / 340.0).toFloat() * 3f
-                actionName == "CeilingHang" -> sin(nowMs / 415.0).toFloat() * 4f
-                else -> snap.rotation * (180f / Math.PI.toFloat())
-            }
-            if (abs(rotDeg) > 0.05f) {
-                canvas.rotate(rotDeg, 0f, -effectiveHalf)
-            }
-            canvas.scale(snap.scaleX * dir, snap.scaleY)
-            spriteRenderer.drawCompanionSprite(
-                canvas = canvas,
-                shellId = shellId,
-                actionName = actionName,
-                locomotionState = snap.locomotionState,
-                frameTick = snap.currentFrame + frameCounter,
-                halfSizePx = baseHalf,
-                nowMs = nowMs,
-            )
-            canvas.restore()
 
             arrivals[snap.companionId]?.let { start ->
                 val t = (nowMs-start)/820f
@@ -437,7 +437,8 @@ class ShellOverlayView(
                     }
                     ring.color = withAlpha(tint, (fade*175).toInt())
                     ring.strokeWidth = 1.6f*density
-                    canvas.drawOval(drawX-r,drawY-r*.24f,drawX+r,drawY+r*.16f,ring)
+                    val ringY = minOf(drawY, height - r * .16f - ring.strokeWidth)
+                    canvas.drawOval(drawX-r,ringY-r*.24f,drawX+r,ringY+r*.16f,ring)
                     drawStarlightMotes(canvas,drawX,drawY-effectiveHalf,effectiveHalf,tint,nowMs,snap.companionId+17)
                 }
             }
@@ -547,17 +548,6 @@ class ShellOverlayView(
         }
         if (current.isNotEmpty() && out.size < maxLines) out.add(current.toString())
         return out
-    }
-
-    private fun classifyShadowPose(actionName: String, locomotionState: Int, isSnoozed: Boolean): ShadowPose {
-        if (isSnoozed || locomotionState == 9) return ShadowPose.SLEEP
-        val low = actionName.lowercase(Locale.ROOT)
-        return when {
-            low.contains("sleep") || low.contains("lie") || low.contains("nap") -> ShadowPose.SLEEP
-            locomotionState == 7 || locomotionState == 16 || low.contains("crawl") || low.contains("ceiling") -> ShadowPose.CRAWL
-            locomotionState == 8 || low.contains("sit") || low.contains("popcorn") || low.contains("tea") || low.contains("read") -> ShadowPose.SIT
-            else -> ShadowPose.DEFAULT
-        }
     }
 
     private fun resolveLightProfile(shellId: String, hookArgb: Int?, auraHex: String?): LightProfile {
@@ -676,6 +666,7 @@ class ShellOverlayView(
                     val mvx = velocityTracker?.xVelocity ?: 0f
                     val mvy = velocityTracker?.yVelocity ?: 0f
                     if (abs(mvx) > 25f || abs(mvy) > 25f) {
+                        lastMotionMs = event.eventTime
                         lastPreSnapVx = mvx
                         lastPreSnapVy = mvy
                     }
@@ -717,8 +708,20 @@ class ShellOverlayView(
                     val curVy = velocityTracker?.yVelocity ?: 0f
                     val useCurrent = abs(curVx) > 25f || abs(curVy) > 25f
                     val isCancelled = event.actionMasked == MotionEvent.ACTION_CANCEL
-                    val screenVx = if (isCancelled) 0f else if (useCurrent) curVx else lastPreSnapVx
-                    val screenVy = if (isCancelled) 0f else if (useCurrent) curVy else lastPreSnapVy
+                    // Keep a brief pre-snap fling, never replay a swipe after a long hold.
+                    val stale = lastMotionMs == 0L || event.eventTime - lastMotionMs > 250L
+                    val screenVx = when {
+                        isCancelled -> 0f
+                        useCurrent -> curVx
+                        stale -> 0f
+                        else -> lastPreSnapVx
+                    }
+                    val screenVy = when {
+                        isCancelled -> 0f
+                        useCurrent -> curVy
+                        stale -> 0f
+                        else -> lastPreSnapVy
+                    }
                     val res = NativeEngine.executeRpcMap(
                         engineHandle,
                         "ui.pointer_up",

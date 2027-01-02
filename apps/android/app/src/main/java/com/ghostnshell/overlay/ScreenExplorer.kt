@@ -82,7 +82,7 @@ internal class ScreenExplorer(private val engine: Long) {
             val half = view.shellFrame(snap).half
             val shell = meta.str("shell_id")
             val actor = body?.actor(id, shell)
-            val quiet = typing || meta.bool("quiet") || meta.str("movement") in listOf("Idle", "Zen")
+            val quiet = meta.str("air_ride").isNotEmpty() || typing || meta.bool("quiet") || meta.str("movement") in listOf("Idle", "Zen")
             val trip = trips[id]
             if (trip != null && meta.bool("chat_open") && trip.w == w && trip.h > h) continue
             if (performing || quiet || FirstWeek.busy(meta) || snap.isDragging || meta.bool("is_pinned") || meta.bool("is_snoozed")) {

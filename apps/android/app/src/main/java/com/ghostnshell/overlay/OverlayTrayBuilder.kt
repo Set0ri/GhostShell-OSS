@@ -196,6 +196,10 @@ object OverlayTrayBuilder {
         "/theme" to "Switch UI theme",
         "/light" to "Toggle Living Light",
         "/signature" to "Signature move",
+        "/fly" to "Start an air ride",
+        "/hover" to "Hover here",
+        "/resume" to "Resume flight",
+        "/land" to "End the ride",
         "/center" to "Center on floor",
         "/clear" to "Clear chat",
     )
@@ -220,6 +224,7 @@ object OverlayTrayBuilder {
     fun buildExpandableTray(
         context: Context,
         dp: Float,
+        rideButton: () -> String? = { null },
         onRailTalkClick: () -> Unit = {},
         onSetExpandedMode: (String?) -> Unit = {},
         onToggleBench: (Boolean) -> Unit = {},
@@ -376,7 +381,12 @@ object OverlayTrayBuilder {
                     OverlayVectorIcons.Glyph.MIC, OverlayVectorIcons.Glyph.SCREENSHARE, OverlayVectorIcons.Glyph.VIDEO -> true
                     else -> false
                 }
-                iconView.setGlyph(glyph, tint.toArgb(), iconSzPx, capturing)
+                val icon = if (glyph != OverlayVectorIcons.Glyph.RIDE) glyph else when {
+                    title == "Center" -> OverlayVectorIcons.Glyph.CENTER
+                    title.startsWith("Land") -> OverlayVectorIcons.Glyph.LAND
+                    else -> glyph
+                }
+                iconView.setGlyph(icon, tint.toArgb(), iconSzPx, capturing)
             }
 
             syncTiles[frame] = ::syncTileVisual
@@ -684,10 +694,11 @@ object OverlayTrayBuilder {
                 tooltipText = { "Drop Treat" },
             ) { onDropTreat() }
 
-            val centerBtn = makeIconTile(
-                glyph = OverlayVectorIcons.Glyph.CENTER,
-                tooltipText = { "Center" },
-            ) { onDockCommand("center") }
+            val rideBtn = makeIconTile(
+                glyph = OverlayVectorIcons.Glyph.RIDE,
+                tooltipText = { rideButton() ?: "Center" },
+                isActiveProvider = { rideButton()?.let { !it.startsWith("Fly") } == true },
+            ) { onDockCommand(if (rideButton() == null) "center" else "ride") }
 
             val dismissBtn = makeIconTile(
                 glyph = OverlayVectorIcons.Glyph.POWER,
@@ -698,7 +709,7 @@ object OverlayTrayBuilder {
             val settingsRows = listOf(
                 listOf(signatureBtn, pinTileBtn, snoozeBtn),
                 listOf(sizeCycleBtn, lightTileBtn, themeBtn),
-                listOf(treatBtn, centerBtn, dismissBtn),
+                listOf(treatBtn, rideBtn, dismissBtn),
             )
             for ((rIdx, rowItems) in settingsRows.withIndex()) {
                 addView(LinearLayout(context).apply {

@@ -732,6 +732,19 @@ enum ChatIoOutcome {
     },
 }
 
+fn local_reply_text(trigger: Option<&str>, quote: Option<&str>) -> String {
+    // An imported pack can have a present but blank quote. Never commit a
+    // blank assistant turn or return a line that the bubble would strip.
+    [trigger, quote]
+        .into_iter()
+        .flatten()
+        .map(sanitize_speech_text)
+        .find(|text| !text.trim().is_empty())
+        .unwrap_or_else(|| {
+            "I’m here. I can chat a little offline. Try asking me for a joke.".into()
+        })
+}
+
 fn prepare_chat_or_vision(
     id: Value,
     method: &str,
@@ -1206,10 +1219,10 @@ fn prepare_chat_or_vision(
                 .map(|(_, line)| line.clone())
         })
     });
-    let fallback_phrase = matched_trigger_line
-        .clone()
-        .or_else(|| shell_manifest.as_ref().map(|m| m.quote.clone()))
-        .unwrap_or_else(|| format!("{}: Right beside you!", char_name));
+    let fallback_phrase = local_reply_text(
+        matched_trigger_line.as_deref(),
+        shell_manifest.as_ref().map(|m| m.quote.as_str()),
+    );
 
     let mut trigger = match &eff.chat_ai {
         ChatAiMode::Static => MessageTrigger::Phrase,
@@ -3239,6 +3252,15 @@ impl HostRuntime {
         };
         Some(resp)
     }
+}
+
+#[cfg(test)]
+#[test]
+fn local_replies_never_use_blank_or_hidden_pack_lines() {
+    assert_eq!(local_reply_text(Some(" "), Some("A reply.")), "A reply.");
+    assert_eq!(local_reply_text(Some("Hello."), Some("")), "Hello.");
+    assert!(!local_reply_text(Some("<think>hidden</think>"), Some("  ")).is_empty());
+    assert!(!local_reply_text(None, Some("")).is_empty());
 }
 
 #[cfg(test)]

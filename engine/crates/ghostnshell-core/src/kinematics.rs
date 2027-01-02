@@ -126,6 +126,8 @@ impl DragHistory {
 #[derive(Debug, Clone)]
 pub struct KinematicIntegrator {
     pub gravity: f32,
+    /// Touch displays use viewport-relative falls and direct release velocities.
+    pub viewport_fall: bool,
     pub floor_friction: f32,
     pub air_resistance: f32,
     pub bounce_restitution: f32,
@@ -147,7 +149,8 @@ pub struct KinematicIntegrator {
 impl Default for KinematicIntegrator {
     fn default() -> Self {
         Self {
-            gravity: 980.0,      // px/s^2
+            gravity: 980.0, // px/s^2
+            viewport_fall: cfg!(target_os = "android"),
             floor_friction: 8.5, // damping coefficient
             air_resistance: 0.15,
             bounce_restitution: 0.35,
@@ -720,7 +723,14 @@ impl KinematicIntegrator {
 
             LocomotionState::Jump | LocomotionState::Fall => {
                 // Semi-implicit Euler integration: v(t+dt) = v(t) + a*dt; x(t+dt) = x(t) + v(t+dt)*dt
-                snapshot.vy = crate::motion::advance(snapshot.vy, eff_gravity, safe_dt);
+                // Scale a fall by viewport height, preserving jump launch, character
+                // gravity and the user's multiplier. Default free fall takes ~0.85s.
+                let gravity = if self.viewport_fall && state == LocomotionState::Fall {
+                    eff_gravity * (bounds.max_y - bounds.min_y).max(1.0) * (2.8 / 980.0)
+                } else {
+                    eff_gravity
+                };
+                snapshot.vy = crate::motion::advance(snapshot.vy, gravity, safe_dt);
                 snapshot.vx -= snapshot.vx * self.air_resistance * safe_dt;
 
                 snapshot.x = crate::motion::advance(snapshot.x, snapshot.vx, safe_dt);
@@ -745,7 +755,13 @@ impl KinematicIntegrator {
                 if snapshot.y >= bounds.max_y {
                     snapshot.y = bounds.max_y;
                     // Bounce or Land
-                    if snapshot.vy.abs() > 120.0 {
+                    // A one-step impact must settle even with high gravity or low Hz.
+                    let threshold = if self.viewport_fall {
+                        (2.0 * gravity * safe_dt).max(120.0)
+                    } else {
+                        120.0
+                    };
+                    if snapshot.vy.abs() > threshold {
                         snapshot.vy = -snapshot.vy * self.bounce_restitution;
                         self.spring.apply_squash(0.8);
                     } else {
@@ -879,6 +895,10 @@ impl KinematicIntegrator {
     ) {
         let fixed_dt = mode.fixed_dt();
         self.accumulator += dt_seconds;
+        // The host multiplies these by shell size and deformation each render.
+        // A 90/120 Hz frame between fixed steps must start from raw spring scale.
+        snapshot.scale_x = self.spring.scale_x;
+        snapshot.scale_y = self.spring.scale_y;
 
         // Prevent spiral of death on long frame delays
         if self.accumulator > 0.25 {

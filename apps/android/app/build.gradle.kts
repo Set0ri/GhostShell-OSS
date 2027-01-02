@@ -62,7 +62,20 @@ android {
         val python = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
         commandLine(python, "tools/release/prepare_starters.py")
     }
+    val rideAssets = layout.buildDirectory.dir("generated/rideAssets")
+    val prepareRides = tasks.register<Exec>("prepareRides") {
+        workingDir(repo)
+        val python = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
+        val renderer = repo.resolve("apps/desktop/renderer")
+        inputs.files(repo.resolve("tools/catalog/android_rides.py"), renderer.resolve("js/physics/air_ride.js"),
+            repo.resolve("shared/mobile/prints/index.json"), repo.resolve("shared/mobile/prints/community.json"))
+        inputs.dir(renderer.resolve("assets/rides"))
+        outputs.dir(rideAssets)
+        commandLine(python, "tools/catalog/android_rides.py", rideAssets.get().asFile.absolutePath)
+    }
     val prepareShellAssets = tasks.register<Sync>("prepareShellAssets") {
+        dependsOn(prepareRides)
+        from(rideAssets)
         dependsOn(prepareStarters)
         dependsOn(restoreGrowth)
         into(mergedAssetsDir)

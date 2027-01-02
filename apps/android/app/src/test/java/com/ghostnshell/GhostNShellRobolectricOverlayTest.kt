@@ -303,6 +303,143 @@ class GhostNShellRobolectricOverlayTest : EngineFixtureTest() {
     }
 
     @Test
+    fun overlayComposerDeliversAReplyAcrossWorldRefreshes() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val controller = Robolectric.buildService(GhostOverlayService::class.java)
+        val service = controller.create().startCommand(0, 1).get()
+        try {
+            val tray = service.trayWidgets!!
+            val bubble = service.speechBubble!!
+            val h = NativeEngine.getSharedHandleOrNull()
+            val id = service.activeCompanionId
+            fun find(node: View, text: String): View? {
+                if (node.contentDescription?.toString() == text) return node
+                if (node is android.view.ViewGroup) for (i in 0 until node.childCount) {
+                    find(node.getChildAt(i), text)?.let { return it }
+                }
+                return null
+            }
+            service.refreshWorldHud()
+            assertNotNull(find(tray.settingsGrid, "Fly · Phantom skiff"))
+            com.ghostnshell.overlay.ShellShortcuts.control(h, id, "open_reply", mapOf("open" to true))
+            service.refreshWorldHud()
+            assertEquals(View.VISIBLE, tray.chatRow.visibility)
+            val before = GhostOverlayService.chatRevision.value
+            tray.chatInput.setText("Hi there")
+            assertTrue(requireNotNull(find(tray.chatRow, "Send")).performClick())
+            val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            for (tick in 1..150) {
+                looper.idleFor(java.time.Duration.ofMillis(10))
+                if (GhostOverlayService.chatRevision.value > before) break
+                Thread.sleep(10)
+            }
+            assertTrue("Send never delivered", GhostOverlayService.chatRevision.value > before)
+            assertTrue("The reply has text", bubble.bodyLabel.text.isNotBlank())
+            assertTrue(tray.chatInput.text.isEmpty())
+            repeat(5) { service.refreshWorldHud() }
+            assertEquals(View.VISIBLE, bubble.root.visibility)
+            assertEquals(View.VISIBLE, bubble.bodyLabel.visibility)
+            bubble.dismissModal()
+            service.refreshWorldHud()
+            assertEquals(View.GONE, bubble.root.visibility)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun airRideFitsInsideTheTouchWindowWithNoFloorShadow() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val rides = com.ghostnshell.overlay.AirRides(context)
+        val ride = requireNotNull(rides.profile("ghostshell"))
+        assertEquals("Fly · Phantom skiff", ride.button(""))
+        assertEquals("Resume flight · Phantom skiff", ride.button("hover"))
+        assertEquals("Land · Phantom skiff", ride.button("fly"))
+        val half = ride.fit(450f, 360f, 280f)
+        assertTrue(half * 2 * ride.width <= 360.01f)
+        assertTrue(half * 2 * (1 + ride.belowFeet) <= 280.01f)
+        val bmp = Bitmap.createBitmap(360, 280, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.translate(180f, half * 2)
+        rides.draw(canvas, ride, half * 2)
+        val pixels = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        assertTrue("Expected real craft artwork", pixels.count { (it ushr 24) > 200 } > 1000)
+
+        val h = NativeEngine.create()
+        try {
+            NativeEngine.spawnCompanion(h, 1, 540f, 550f, "ghostshell")
+            val stage = ShellOverlayView(context, h, isObserverMode = true)
+            stage.layout(0, 0, 540, 1100)
+            stage.syncFromEngine()
+            val snap = stage.currentSnapshots().first()
+            stage.updateSnapshots(listOf(snap.copy(y = 550f, contactShadowY = 2199f, contactShadowOpacity = 1f)))
+            val frame = Bitmap.createBitmap(540, 1100, Bitmap.Config.ARGB_8888)
+            stage.draw(Canvas(frame))
+            for (x in 0 until frame.width) assertEquals(0, frame.getPixel(x, 1098))
+        } finally {
+            NativeEngine.destroy(h)
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun overlayDrawsOneOpaqueSpriteAndClearsItsPreviousPose() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val controller = Robolectric.buildService(GhostOverlayService::class.java)
+        val service = controller.create().startCommand(0, 1).get()
+        try {
+            val stage = service.shellView!!
+            val density = service.resources.displayMetrics.density
+            stage.layout(0, 0, 480, 960)
+            val start = stage.currentSnapshots().first()
+            val id = start.companionId
+            val shell = stage.companionMetaFor(id)!!.str("shell_id")
+            // A solid marker in Robolectric's temporary Studio directory makes a
+            // stale pose or a second copy distinguishable from the lighting pass.
+            val file = File(service.filesDir, "studio_shells/$shell/frame_000.png")
+            file.parentFile!!.mkdirs()
+            val marker = android.graphics.Color.MAGENTA
+            val sprite = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+            sprite.eraseColor(marker)
+            file.outputStream().use { sprite.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val pose = start.copy(x = 240f, y = 480f, screenWidth = 480, screenHeight = 960,
+                scaleX = .24f, scaleY = .24f, rotation = 0f)
+            stage.updateSnapshots(listOf(pose))
+            service.syncTouchHandlePosition(listOf(pose), density)
+            val (handle, lp) = service.companionTouchHandles.getValue(id)
+            handle.layout(0, 0, lp.width, lp.height)
+            assertEquals(1f, lp.alpha, 0f)
+            assertEquals(0, lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+            assertTrue(stage.spriteInHandle!!.invoke(id))
+            val bitmap = Bitmap.createBitmap(lp.width, lp.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            fun markerCount(bmp: Bitmap): Int {
+                val pixels = IntArray(bmp.width * bmp.height)
+                bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                return pixels.count { it == marker }
+            }
+            bitmap.eraseColor(android.graphics.Color.GREEN)
+            handle.draw(canvas)
+            val original = markerCount(bitmap)
+            assertTrue("Full-opacity sprite missing", original > 100)
+            assertEquals(0, bitmap.getPixel(0, 0))
+            val background = Bitmap.createBitmap(480, 960, Bitmap.Config.ARGB_8888)
+            stage.draw(Canvas(background))
+            assertEquals("No duplicate on the pass-through stage", 0, markerCount(background))
+            service.syncTouchHandlePosition(listOf(pose.copy(scaleX = .12f, scaleY = .12f)), density)
+            handle.draw(canvas)
+            assertTrue("Previous frame survived the redraw", markerCount(bitmap) in 1..original / 2)
+            handle.visibility = View.INVISIBLE
+            stage.draw(Canvas(background))
+            assertTrue("Still visible behind the tray", markerCount(background) > 100)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun dragCancellationPinningAndIndependentDiagnostics() {
         ShadowSettings.setCanDrawOverlays(true)
         val controller = Robolectric.buildService(GhostOverlayService::class.java)

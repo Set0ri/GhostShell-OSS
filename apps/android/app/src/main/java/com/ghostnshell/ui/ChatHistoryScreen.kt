@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import com.ghostnshell.mobile.StarBurst
 import com.ghostnshell.mobile.ThinkingLights
 import com.ghostnshell.mobile.messageArrival
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
@@ -146,7 +147,8 @@ fun ChatHistoryScreen(
         loaded = true
     }
 
-    LaunchedEffect(engineHandle) { loadConversation() }
+    val overlayTurn by com.ghostnshell.overlay.GhostOverlayService.chatRevision.collectAsState()
+    LaunchedEffect(engineHandle, overlayTurn) { loadConversation(afterSend = loaded) }
     BackHandler(shortcuts.isNotEmpty()) { shortcuts = "" }
 
     var note by remember { mutableStateOf("") }
@@ -206,6 +208,10 @@ fun ChatHistoryScreen(
                 val result = NativeEngine.executeRpcAsync(engineHandle, "talk_bar.send", chatParams(effective, image, target?.id))
                 if (result.isEmpty() || result["error"] != null || result.bool("trigger_vision_capture")) {
                     note = "Couldn’t send. Try again."
+                    return@launch
+                }
+                if (!action && result.str("reply").isBlank()) {
+                    note = if (result.bool("is_snoozed")) "Wake this shell to chat." else "No reply received. Your draft is saved here."
                     return@launch
                 }
                 val fallback = !action && configured && !result.bool("used_paid_api") && result.str("route_used") != "SlashCommand"

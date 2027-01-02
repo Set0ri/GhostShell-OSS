@@ -15,6 +15,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.PorterDuff
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.hardware.input.InputManager
@@ -49,6 +52,38 @@ import kotlin.math.pow
 
 /** Reserve the shell's grab area for dragging when its window reaches a side edge. */
 private class ShellTouchHandle(context: Context) : View(context) {
+    private var stage: ShellOverlayView? = null
+    private var actor: CompanionSnapshot? = null
+    private var center = 0f
+    private var feet = 0f
+    private var half = 0f
+
+    fun present(owner: ShellOverlayView, snap: CompanionSnapshot, frame: ShellOverlayView.ShellFrame,
+                lp: WindowManager.LayoutParams) {
+        stage = owner
+        actor = snap
+        // The minimum touch target is larger than compact artwork. Preserve the
+        // true offset when the touch window is clamped to a screen edge.
+        center = frame.x - lp.x
+        feet = frame.feet - lp.y
+        half = frame.half
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        // This is a dedicated translucent window. Clear only its backing surface,
+        // including pixels that were opaque on the last pose.
+        canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+        val snap = actor ?: return
+        stage?.drawSprite(canvas, snap, center, feet, half)
+    }
+
+    override fun onDetachedFromWindow() {
+        actor = null
+        stage = null
+        super.onDetachedFromWindow()
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -118,8 +153,11 @@ class GhostOverlayService : Service() {
     private var windowsAttached: Boolean = false
     private val statsHudVisible get() = telemetryEnabled.value
     private val closeLocation = IntArray(2)
+    private val editorBounds = Rect()
+    private val stageOrigin = IntArray(2)
     private var isAiStreaming: Boolean = false
     private var turnId = 0L
+    private var composerReply: Pair<Int, String>? = null
     private fun notifyOverlay(message: String) {
         android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
     }
@@ -201,8 +239,10 @@ class GhostOverlayService : Service() {
             }
             onSpokenChatReply = { res ->
                 if (windowsAttached) {
-                    val reply = res.str("reply")
+                    val reply = SpeechBubbleSanitizer.sanitize(res.str("reply"))
                     if (reply.isNotBlank()) {
+                        composerReply = res.numInt("companion_id", activeCompanionId) to reply
+                        _chatRevision.value++
                         val activeAuthor = res.str("character_name").ifBlank {
                             shellView?.companionMetaFor(activeCompanionId)?.str("shell_id")?.replaceFirstChar { it.uppercase() } ?: "Companion"
                         }
@@ -227,6 +267,11 @@ class GhostOverlayService : Service() {
             syncOverlayUiFromState(res)
         }.apply {
             suppressCanvasSpeechBubbles = true
+            spriteInHandle = { id ->
+                // addView registers the owner before the first traversal. Waiting
+                // for attach would paint a duplicate during that first frame.
+                companionTouchHandles[id]?.first?.visibility == View.VISIBLE
+            }
             if (NativeEngine.bindings.direct) explorer = ScreenExplorer(engineHandle)
             onFrameTick = { snaps, frameCount ->
                 syncTouchHandlePosition(snaps, dp)
@@ -270,7 +315,7 @@ class GhostOverlayService : Service() {
             x = (dm.widthPixels / 4).coerceAtLeast(16)
             y = (dm.heightPixels - handleSizePx - (72 * dp).toInt()).coerceAtLeast(48)
         }
-        val handleView = ShellTouchHandle(this).apply {
+        val handleView = View(this).apply {
             setOnTouchListener { _, ev -> stage.handleScreenTouch(ev) }
             setOnHoverListener { _, ev ->
                 handleShellHoverEvent(activeCompanionId, ev)
@@ -312,6 +357,7 @@ class GhostOverlayService : Service() {
                 syncOverlayUiFromState(r)
             },
             onDismiss = {
+                composerReply = null
                 val editing = trayWidgets?.chatRow?.isShown == true
                 val closed = ShellShortcuts.control(engineHandle, activeCompanionId, "close_message")
                 // close_message also closes the engine's text editor. Restore the editor
@@ -464,6 +510,11 @@ class GhostOverlayService : Service() {
         val builtTray = OverlayTrayBuilder.buildExpandableTray(
             context = this,
             dp = dp,
+            rideButton = {
+                val meta = stage.companionMetaFor(activeCompanionId)
+                val ride = meta?.let { stage.rides.profile(it.str("shell_id")) }
+                ride?.button(meta?.str("air_ride").orEmpty())
+            },
             onRailTalkClick = {
                 val cur = currentCompanionStateMap()
                 val unread = cur?.numInt("unread_count") ?: 0
@@ -738,29 +789,35 @@ class GhostOverlayService : Service() {
         }
         for (snap in snaps) {
             val frame = stage.shellFrame(snap)
-            val handleSizePx = (frame.half * 2f).toInt().coerceAtLeast((ShellSizing.TOUCH_DP * dp).toInt())
-            val halfHandle = handleSizePx * 0.5f
-            val targetX = (frame.x - halfHandle).toInt().coerceIn(0, (stageWidth - handleSizePx).coerceAtLeast(0))
-            val targetY = (frame.centerY - halfHandle).toInt().coerceIn(0, (stageHeight - handleSizePx).coerceAtLeast(0))
+            val minTouch = (ShellSizing.TOUCH_DP * dp).toInt()
+            val handleWidth = kotlin.math.ceil(frame.radius * 2f).toInt().coerceAtLeast(minTouch)
+            val handleHeight = kotlin.math.ceil(frame.half * 2f + frame.depth).toInt().coerceAtLeast(minTouch)
+            val targetX = (frame.x - handleWidth * .5f).toInt().coerceIn(0, (stageWidth - handleWidth).coerceAtLeast(0))
+            val targetY = (frame.centerY + frame.depth * .5f - handleHeight * .5f).toInt()
+                .coerceIn(0, (stageHeight - handleHeight).coerceAtLeast(0))
             val existing = companionTouchHandles[snap.companionId]
             if (existing != null) {
                 val (hv, lp) = existing
-                if (abs(lp.x - targetX) >= 3 || abs(lp.y - targetY) >= 3 || lp.width != handleSizePx) {
-                    lp.width = handleSizePx
-                    lp.height = handleSizePx
+                if (lp.x != targetX || lp.y != targetY || lp.width != handleWidth || lp.height != handleHeight) {
+                    lp.width = handleWidth
+                    lp.height = handleHeight
                     lp.x = targetX
                     lp.y = targetY
                     runCatching { windowManager.updateViewLayout(hv, lp) }
                 }
+                (hv as ShellTouchHandle).present(stage, snap, frame, lp)
             } else {
                 val cid = snap.companionId
                 val lp = WindowManager.LayoutParams(
-                    handleSizePx,
-                    handleSizePx,
+                    handleWidth,
+                    handleHeight,
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                     PixelFormat.TRANSLUCENT,
                 ).apply {
+                    // Full opacity is confined to the existing touchable handle.
+                    // Only effects use the pass-through stage's opacity allowance.
+                    alpha = 1f
                     gravity = Gravity.TOP or Gravity.START
                     x = targetX
                     y = targetY
@@ -789,6 +846,7 @@ class GhostOverlayService : Service() {
                         handled
                     }
                 }
+                hv.present(stage, snap, frame, lp)
                 windowManager.addView(hv, lp)
                 companionTouchHandles[cid] = hv to lp
             }
@@ -807,7 +865,7 @@ class GhostOverlayService : Service() {
         val dm = resources.displayMetrics
         val stage = shellView ?: return
         val stageWidth = stage.width.takeIf { it > 0 } ?: dm.widthPixels
-        val stageHeight = stage.height.takeIf { it > 0 } ?: dm.heightPixels
+        var stageHeight = stage.height.takeIf { it > 0 } ?: dm.heightPixels
         val activeSnap = snaps.firstOrNull { it.companionId == activeCompanionId } ?: snaps.first()
         val (mx, my, mascotHalf) = stage.shellFrame(activeSnap)
         val meta = stage.companionMetaFor(activeSnap.companionId)
@@ -822,6 +880,14 @@ class GhostOverlayService : Service() {
         val wingOpen = tw?.root?.visibility == View.VISIBLE
         val msgOpen = sb?.root?.visibility == View.VISIBLE
         val chatOpen = tw?.chatRow?.visibility == View.VISIBLE
+        if (chatOpen && tw != null && tw.chatRow.isAttachedToWindow) {
+            // Non-focusable windows can extend behind the keyboard. Use the
+            // focused editor's visible bottom, without subtracting the IME twice.
+            tw.chatRow.getWindowVisibleDisplayFrame(editorBounds)
+            stage.getLocationOnScreen(stageOrigin)
+            val visible = editorBounds.bottom - stageOrigin[1]
+            if (visible > 0) stageHeight = min(stageHeight, visible)
+        }
 
         val expectedDrawerW = when {
             tw?.visionGrid?.visibility == View.VISIBLE -> (TrayMetrics.VISION * dp).toInt()
@@ -874,7 +940,10 @@ class GhostOverlayService : Service() {
                 (msgOpen && overlaps(placement.messageX, placement.messageY, msgW, msgH)) ||
                 (chatOpen && overlaps(placement.talkX, placement.talkY, chatW, chatH)))
             val visibility = if (behind) View.INVISIBLE else View.VISIBLE
-            if (handle.visibility != visibility) handle.visibility = visibility
+            if (handle.visibility != visibility) {
+                handle.visibility = visibility
+                stage.invalidate()
+            }
         }
 
         // 1. L1a Unread message above the shell
@@ -1043,6 +1112,13 @@ class GhostOverlayService : Service() {
         val group = name.startsWith("all ")
         val verb = name.removePrefix("all ").trim()
         val cid = activeCompanionId
+        if (name in setOf("ride", "fly", "hover", "resume", "land")) {
+            if (controlRide(name)) {
+                input.setText("")
+                ShellShortcuts.control(engineHandle, cid, "set_draft", mapOf("text" to ""))
+            }
+            return true
+        }
         val result = when {
             verb in ShellShortcuts.actions && (group || verb != "cheer") ->
                 ShellShortcuts.play(engineHandle, verb, cid, group) > 0
@@ -1077,6 +1153,7 @@ class GhostOverlayService : Service() {
         if (!scan && msg.isNotBlank()) shellView?.rewardInteraction(activeCompanionId,
             if (msg.startsWith("/")) "play" else "chat")
         val request = ++turnId
+        composerReply = null
         isAiStreaming = true
         trayWidgets?.updateStreamingState?.invoke(true)
         trayWidgets?.collapseTools?.invoke()
@@ -1125,7 +1202,13 @@ class GhostOverlayService : Service() {
                         }
                         isAiStreaming = false
                         trayWidgets?.updateStreamingState?.invoke(false)
-                        val followReply = followRes.str("reply")
+                        val followReply = SpeechBubbleSanitizer.sanitize(followRes.str("reply"))
+                        if (followReply.isBlank() || followRes.bool("is_snoozed")) {
+                            failed("No reply. Check the shell and your model settings.")
+                            return@follow
+                        }
+                        composerReply = targetCid to followReply
+                        _chatRevision.value++
                         val followAuthor = followRes.str("character_name").ifBlank { "Companion" }
                         if (followReply.isNotBlank() && !followRes.bool("is_snoozed")) {
                             speechBubble?.showOrUpdateSpeech(
@@ -1162,7 +1245,13 @@ class GhostOverlayService : Service() {
                 ShellShortcuts.control(engineHandle, targetCid, "close_ui")
                 activeCompanionId = responder
             }
-            val reply = res.str("reply")
+            val reply = SpeechBubbleSanitizer.sanitize(res.str("reply"))
+            if (reply.isEmpty() && res.str("slash_command").isBlank()) {
+                failed(if (res.bool("is_snoozed")) "Wake this shell to chat." else "No reply received. Try sending again.")
+                return@executeRpcBg
+            }
+            if (reply.isNotEmpty() && res.str("slash_command").isBlank()) composerReply = responder to reply
+            _chatRevision.value++
             val activeAuthor = res.str("character_name").ifBlank { "Companion" }
             val mutedByDndToggle = res.str("slash_command") == "dnd" && res.bool("do_not_disturb")
             if (reply.isNotBlank() && !res.bool("is_snoozed") && !mutedByDndToggle) {
@@ -1271,10 +1360,38 @@ class GhostOverlayService : Service() {
         trayWidgets?.updateVisionStatus?.invoke(ScreenShare.owner != null, sens.isRecordingClip)
     }
 
+    private fun controlRide(request: String): Boolean {
+        val stage = shellView ?: return false
+        val id = activeCompanionId
+        val meta = currentCompanionStateMap() ?: return false
+        val ride = stage.rides.profile(meta.str("shell_id")) ?: return false
+        val snap = stage.currentSnapshots().firstOrNull { it.companionId == id } ?: return false
+        val mode = meta.str("air_ride")
+        val next = when (request) {
+            "ride" -> if (mode == "fly") "land" else "fly"
+            "resume" -> "fly"
+            else -> request
+        }
+        if (meta.bool("is_pinned") || meta.bool("is_snoozed") || snap.isDragging) {
+            notifyOverlay("Wake or unpin this shell to fly.")
+            return false
+        }
+        val result = ShellShortcuts.control(engineHandle, id, "ride_$next", stage.rideDimensions(snap, ride))
+        if (!result.bool("ok")) {
+            notifyOverlay(if (next == "land") "Already on the ground." else "Can’t start this ride right now.")
+            return false
+        }
+        val closed = ShellShortcuts.control(engineHandle, id, "close_ui")
+        stage.syncFromEngine()
+        syncOverlayUiFromState(closed)
+        return true
+    }
+
     private fun handleDockCommand(command: String) {
         when (command) {
             "toggle_stats" -> setTelemetryEnabled(!statsHudVisible)
             "exit_overlay" -> recallShell(activeCompanionId)
+            "ride" -> controlRide("ride")
             "toggle_shell_lighting" -> {
                 val r = NativeEngine.executeRpcMap(
                     engineHandle,
@@ -1625,9 +1742,13 @@ class GhostOverlayService : Service() {
         // 3. L2 Speech Modal (`OverlaySpeechBubbleController`) + TTL Pause
         speechBubble?.applyTheme(themeName)
         speechBubble?.setTtlPaused(buttonTrayOpen || expandedPanelOpen || chatOpen || isAiStreaming)
-        val speech = SpeechBubbleSanitizer.sanitize(cur?.optStr("speech"))
-        val showSpeechModal = !isSnoozed && speech.isNotEmpty() && (msgModalOpen || (!bubbleVis && !hideChatBubble))
-        if (!showSpeechModal) {
+        // A direct reply belongs to this conversation, independently of
+        // ambient speech, unread badges or a subsequent world-state refresh.
+        if (!chatOpen || isSnoozed || composerReply?.first != activeCompanionId) composerReply = null
+        val speech = composerReply?.second ?: SpeechBubbleSanitizer.sanitize(cur?.optStr("speech"))
+        val showSpeechModal = !isSnoozed && speech.isNotEmpty() &&
+            (composerReply != null || msgModalOpen || (!bubbleVis && !hideChatBubble))
+        if (!showSpeechModal || isAiStreaming) {
             if (!isAiStreaming) speechBubble?.hide()
         } else {
             speechBubble?.showOrUpdateSpeech(
@@ -1705,6 +1826,11 @@ class GhostOverlayService : Service() {
         pendingChatSnapshot = null
         sensory?.release()
         if (windowsAttached) {
+            shellView?.currentSnapshots()?.forEach { snap ->
+                if (!shellView?.companionMetaFor(snap.companionId)?.str("air_ride").isNullOrBlank()) {
+                    ShellShortcuts.control(engineHandle, snap.companionId, "ride_land")
+                }
+            }
             runCatching { shellView?.let { windowManager.removeView(it) } }
             for ((hv, _) in companionTouchHandles.values) {
                 runCatching { windowManager.removeView(hv) }
@@ -1778,6 +1904,8 @@ class GhostOverlayService : Service() {
             activeInstance?.refreshWorldHud()
         }
 
+        private val _chatRevision = MutableStateFlow(0L)
+        internal val chatRevision: StateFlow<Long> get() = _chatRevision
         private val _lineupRevision = MutableStateFlow(0L)
         internal val lineupRevision: StateFlow<Long> get() = _lineupRevision
         private val _activeFlow = MutableStateFlow(false)
