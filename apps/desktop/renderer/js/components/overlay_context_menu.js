@@ -759,7 +759,7 @@ class OverlayContextMenu {
       case 'drop_food':
       case 'drop_cake': {
         const itemType = (actionId === 'drop_meat') ? 'meat' : ((actionId === 'drop_food' || actionId === 'drop_cake') ? 'cake' : 'coin');
-        const spawnX = (comp && comp.physics) ? comp.physics.x : null;
+        const spawnX = physics ? physics.x + (physics.width || 0) / 2 : null;
         if (this.overlayApp && typeof this.overlayApp.spawnItem === 'function') {
           this.overlayApp.spawnItem(itemType, spawnX);
         } else if (this.overlayApp && this.overlayApp.itemSpawner && typeof this.overlayApp.itemSpawner.spawnItem === 'function') {

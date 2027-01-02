@@ -331,8 +331,10 @@ class ItemSpawner {
     let floorY = screenH - 80 - this.floorOffset;
     if (this.overlayApp && this.overlayApp.companionManager) {
       const active = this.overlayApp.companionManager.getActiveCompanion();
-      if (active && active.physics && active.physics.floorY) {
-        floorY = active.physics.floorY + (active.physics.height ? active.physics.height * 0.45 : 30);
+      if (Number.isFinite(active?.physics?.floorY)) {
+        // floorY is the top of a grounded shell. All sizes share the same foot line.
+        const { floorY: shellTop, height } = active.physics;
+        floorY = shellTop + (height ? height - 40 : 30);
       }
     }
     if (floorY > screenH - 40) floorY = screenH - 40;

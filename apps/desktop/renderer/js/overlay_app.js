@@ -5452,15 +5452,23 @@ class MultiCompanionManager {
     for (const item of items) {
       if (item.state === 'claimed' || item.state === 'expired') continue;
 
-      // Check arrival at item (within 45px)
+      // Items use center coordinates. Shell physics uses the top-left of the scaled box.
       const converged = [];
+      const runners = [];
+      let nearest = null;
       for (const comp of companions) {
-        if (comp.physics.customActionHoldRemainingMs > 0) continue;
-        const dx = Math.abs(comp.physics.x - item.x);
-        const dy = Math.abs(comp.physics.y - item.y);
-        if (dx <= 48 && dy <= 72) {
-          converged.push(comp);
-        }
+        const p = comp.physics;
+        if (p.customActionHoldRemainingMs > 0) continue;
+        const halfWidth = (p.width || 0) / 2;
+        const halfHeight = (p.height || 0) / 2;
+        const dx = item.x - (p.x + halfWidth);
+        const dy = Math.abs(p.y + halfHeight - item.y);
+        const dist = Math.abs(dx);
+        const aligned = dist <= Math.max(48, halfWidth);
+        if (aligned && dy <= Math.max(72, halfHeight)) converged.push(comp);
+        const runner = { comp, dx, dist, aligned };
+        runners.push(runner);
+        if (!nearest || dist < nearest.dist) nearest = runner;
       }
 
       // 1. Contested scuffle if 2 or more shells arrive simultaneously
@@ -5481,29 +5489,38 @@ class MultiCompanionManager {
         ? director.arbitrateItemForaging(item, companions)
         : null;
 
-      for (const comp of companions) {
-        if (comp.physics.customActionHoldRemainingMs > 0) continue;
-        const dx = item.x - comp.physics.x;
-        const dist = Math.abs(dx);
+      for (const runner of runners) {
+        const { comp, dx, dist, aligned } = runner;
+        const p = comp.physics;
         const assignedRole = roleMap ? roleMap.get(comp.id) : null;
         if (assignedRole === 'SPECTATOR') {
-          comp.physics.isFacingRight = (dx > 0);
+          p.isFacingRight = dx > 0;
           continue;
         }
-        if (dist <= 1600) {
-          comp.physics.isFacingRight = (dx > 0);
-          const pace = comp.physics.paceFactor || 1.0;
-          const sprintSpeed = Math.min(6.5, 4.2 * pace);
-          comp.physics.vx = (dx > 0 ? 1 : -1) * sprintSpeed;
+        // On wide desktops, let the closest shell retrieve an otherwise unattended drop.
+        const firstChoice = roleMap ? assignedRole === 'CHASER' : runner === nearest;
+        if (dist > 1600 && !firstChoice) continue;
 
-          if (comp.physics.state === (PhysicsState ? PhysicsState.IDLE : 'idle') ||
-              comp.physics.state === (PhysicsState ? PhysicsState.WALK : 'walk')) {
-            comp.physics.setState(PhysicsState ? PhysicsState.RUN : 'run');
+        // Renew only while pursuing. Cover both the 250 ms heartbeat and 600 ms fallback
+        // so a pending rest or wander decision cannot take over before the next check.
+        if (p.state === 'idle' || p.state === 'walk' || p.state === 'run') {
+          p.interruptPlan?.('foraging');
+          p.behaviorCountdown = Math.max(p.behaviorCountdown || 0, 750);
+        }
+        // Wait under a falling drop instead of repeatedly running past it into a wall.
+        if (aligned) {
+          if (item.state === 'falling' && (p.state === 'walk' || p.state === 'run')) {
+            p.vx = 0;
+            p.setState('idle');
           }
+          continue;
+        }
 
-          if (dist > 220 && Math.random() < 0.08 && comp.physics.y >= comp.physics.floorY - 10) {
-            comp.physics.triggerAction('jump');
-          }
+        p.isFacingRight = dx > 0;
+        p.vx = Math.sign(dx) * Math.min(6.5, 4.2 * (p.paceFactor || 1));
+        if (p.state === 'idle' || p.state === 'walk') p.setState('run');
+        if (dist > 220 && Math.random() < 0.08 && p.y >= p.floorY - 10) {
+          p.triggerAction('jump');
         }
       }
     }

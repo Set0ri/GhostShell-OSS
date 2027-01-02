@@ -357,9 +357,10 @@ runTest('Verify ActionDockWingComponent renders canonical Drop Treat tile (#dock
 
 runTest('Verify OverlayContextMenu provides drop item actions and dispatches drop commands', () => {
   let droppedItem = null;
+  let dropX = null;
   const mockOverlay = {
-    spawnItem: (type) => { droppedItem = type; },
-    companionManager: { getActiveCompanion: () => ({ shell: { name: 'Luffy' } }) }
+    spawnItem: (type, x) => { droppedItem = type; dropX = x; },
+    companionManager: { getActiveCompanion: () => ({ shell: { name: 'Luffy' }, physics: { x: 220, width: 200 } }) }
   };
   const contextMenu = new OverlayContextMenu(mockOverlay);
 
@@ -370,6 +371,7 @@ runTest('Verify OverlayContextMenu provides drop item actions and dispatches dro
 
   contextMenu.dispatchAction('drop_coin');
   assert.strictEqual(droppedItem, 'coin');
+  assert.strictEqual(dropX, 320, 'The menu should drop items over the center of the selected shell');
 
   contextMenu.dispatchAction('drop_meat');
   assert.strictEqual(droppedItem, 'meat');
@@ -463,6 +465,65 @@ runTest('Verify MultiCompanionManager.checkItemForaging targets floor item and s
 });
 
 // ----------------------------------------------------------------------------
+// Exercise a full drop and pursuit, including the real floor, wall bounds and claim.
+for (const [size, start, target, focusedSize, type] of [
+  [30, 10, 90, 30, 'cake'],
+  [240, 100, 960, 240, 'coin'],
+  [60, 100, 960, 300, 'cake'],
+  [300, 1000, 20, 60, 'meat'],
+  [160, 600, 1860, 160, 'coin'],
+  [60, 20, 1860, 60, 'coin']
+]) {
+  runTest(`Collect ${type} at x=${target} with a ${size}px shell and ${focusedSize}px focus`, () => {
+    const random = Math.random;
+    Math.random = () => 0.5; // No random jumps or changes of direction.
+    const claims = [];
+    const app = { recordItemClaim: (...args) => claims.push(args) };
+    const manager = app.companionManager = new MultiCompanionManager(app);
+    const spawner = app.itemSpawner = new ItemSpawner(app, {
+      isAutoSpawnEnabled: false, useExternalHeartbeat: true,
+      onItemLanded: item => manager.checkItemForaging([item])
+    });
+    const p = new ShimejiPhysicsEngine({
+      width: size, height: size, x: start, floorOffset: 32, useExternalHeartbeat: true
+    });
+    try {
+      p.y = p.floorY;
+      p.setState(ShimejiState.IDLE);
+      p.start();
+      manager.companions.set('collector', { id: 'collector', shell: { name: 'Collector' }, physics: p });
+      if (focusedSize !== size) {
+        manager.activeCompanionId = 'pinned';
+        manager.companions.set('pinned', { id: 'pinned', physics: {
+          isPinned: true, height: focusedSize, floorY: p.floorY + size - focusedSize
+        } });
+      }
+      const item = spawner.spawnItem(type, target, -40, { vx: 0, vy: 0 });
+      // A pending rest decision must wait until the chase ends.
+      p.behaviorCountdown = 500;
+      p.physicalDecision = () => {
+        p.setState('sleep');
+        p.behaviorCountdown = 30000;
+        return true;
+      };
+      const fps = 24;
+      for (let frame = 0; frame < fps * item.lifespanMs / 1000 && !item.claimedBy; frame++) {
+        spawner.tick();
+        p.tick(1 / fps);
+        if (frame % (fps / 4) === 0) manager.checkItemForaging();
+      }
+      manager.checkItemForaging([item]);
+      assert.strictEqual(item.claimedBy, 'collector');
+      assert.strictEqual(spawner.getActiveItems().length, 0);
+      assert.deepStrictEqual(claims, [['collector', item.type, null]]);
+    } finally {
+      Math.random = random;
+      p.stop();
+      spawner.destroy();
+    }
+  });
+}
+
 // System 65: Contested Scuffle Resolution vs Uncontested Claim
 // ----------------------------------------------------------------------------
 console.log('\n--- 6. Contested Scuffle Resolution & Uncontested Claims ---');

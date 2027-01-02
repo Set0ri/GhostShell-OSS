@@ -381,7 +381,7 @@ class WorldAiDirector {
       const ranked = availableShells
         .filter((c) => !assignedShellIds.has(c.id || c.shellId))
         .map((c) => {
-          const cx = c.physics ? c.physics.x : (c.x || 0);
+          const cx = c.physics ? c.physics.x + (c.physics.width || 0) / 2 : (c.x || 0);
           const dist = Math.abs(cx - item.x);
           const appetite = (c.consciousness && c.consciousness.drives) ? c.consciousness.drives.appetite : 0.4;
           const score = dist - appetite * 140;
