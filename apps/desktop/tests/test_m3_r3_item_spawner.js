@@ -466,8 +466,9 @@ runTest('Verify MultiCompanionManager.checkItemForaging targets floor item and s
 
 // ----------------------------------------------------------------------------
 // Exercise a full drop and pursuit, including the real floor, wall bounds and claim.
-for (const [size, start, target, focusedSize, type] of [
+for (const [size, start, target, focusedSize, type, jump = false] of [
   [30, 10, 90, 30, 'cake'],
+  [30, 135, 1040, 30, 'coin', true],
   [240, 100, 960, 240, 'coin'],
   [60, 100, 960, 300, 'cake'],
   [300, 1000, 20, 60, 'meat'],
@@ -508,6 +509,8 @@ for (const [size, start, target, focusedSize, type] of [
       };
       const fps = 24;
       for (let frame = 0; frame < fps * item.lifespanMs / 1000 && !item.claimedBy; frame++) {
+        // A hop can outlast the chase timer and let the shell go to sleep on landing.
+        if (jump && frame === 9) p.triggerAction('jump');
         spawner.tick();
         p.tick(1 / fps);
         if (frame % (fps / 4) === 0) manager.checkItemForaging();

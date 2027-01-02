@@ -5501,9 +5501,10 @@ class MultiCompanionManager {
         const firstChoice = roleMap ? assignedRole === 'CHASER' : runner === nearest;
         if (dist > 1600 && !firstChoice) continue;
 
-        // Renew only while pursuing. Cover both the 250 ms heartbeat and 600 ms fallback
-        // so a pending rest or wander decision cannot take over before the next check.
-        if (p.state === 'idle' || p.state === 'walk' || p.state === 'run') {
+        // Renew through hops and landing so the planner can't start a rest mid-chase.
+        // Cover both the 250 ms heartbeat and the 600 ms fallback.
+        const onFoot = p.state === 'idle' || p.state === 'walk' || p.state === 'run';
+        if (onFoot || p.state === 'jump' || p.state === 'land') {
           p.interruptPlan?.('foraging');
           p.behaviorCountdown = Math.max(p.behaviorCountdown || 0, 750);
         }
@@ -5519,7 +5520,7 @@ class MultiCompanionManager {
         p.isFacingRight = dx > 0;
         p.vx = Math.sign(dx) * Math.min(6.5, 4.2 * (p.paceFactor || 1));
         if (p.state === 'idle' || p.state === 'walk') p.setState('run');
-        if (dist > 220 && Math.random() < 0.08 && p.y >= p.floorY - 10) {
+        if (onFoot && dist > 220 && Math.random() < 0.08 && p.y >= p.floorY - 10) {
           p.triggerAction('jump');
         }
       }
