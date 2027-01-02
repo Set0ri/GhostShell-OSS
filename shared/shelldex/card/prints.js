@@ -147,10 +147,12 @@ const SHELLDEX_PRINTS = (() => {
     ['ino_yamanaka', 'iris_garden', 'Iris Garden', 'Epic', 'petal', 46, '#e9ccff'],
     ['ino_apricot_silk', 'apricot_terrace', 'Apricot Terrace', 'Epic', 'petal', 46, '#ffcb98'],
     ['ino_apricot_bloom', 'lantern_cove', 'Lantern Cove', 'Epic', 'petal', 46, '#ffd19a'],
+    ['hinata_plum_blossom', 'plum_moon', 'Plum Moon', 'Epic', 'petal', 46, '#ffbed4'],
     ['hinata_24fps', 'pearl_gate', 'Pearl Gate', 'Rare', 'water', 48, '#e2d3ff'],
     ['yor_thorn_dress_hd', 'opal_arcade', 'Opal Arcade', 'Epic', 'prism', 47, '#9effe3'],
   ];
   const details = {
+    hinata_plum_blossom: { name: 'Hinata · Plum Blossom', affinity: 'Bloom', nature: 'Calm', peak: 'Dusk', story: 'Every evening she practices beneath the plum tree. Today she caught three falling petals in one hand.' },
     ino_apricot_bloom: { name: 'Ino · Apricot Bloom', affinity: 'Bloom', nature: 'Confident', peak: 'Sunset', story: 'On the walk home, she tucks an iris behind her ear. A turn of her head sends petals spinning.' },
     ino_apricot_silk: { name: 'Ino · Apricot Silk', affinity: 'Bloom', nature: 'Confident', peak: 'Sunrise', story: 'She ties her braid before opening the flower shop. One iris always stays by the door.' },
     nightlight_pastoral_hd: { name: "Oden", affinity: "Grove", nature: "Watchful", peak: "Dusk", story: "The three blue marks on his brow shone through the shell before his eyes opened." },

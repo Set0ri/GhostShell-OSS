@@ -21,7 +21,7 @@ const roster = new Set([
 ]);
 const expected = {
   goku: 'golden-nimbus', zero_two_mesh_hd_v2: 'pistil-mech', kirby_painted: 'wish-star',
-  ino_apricot_bloom: 'flower-scroll', ino_yamanaka: 'flower-scroll', hinata_24fps: 'twin-lotus'
+  ino_apricot_bloom: 'flower-scroll', ino_yamanaka: 'flower-scroll', hinata_24fps: 'twin-lotus', hinata_plum_blossom: 'twin-lotus'
 };
 
 function advance(p, seconds) {

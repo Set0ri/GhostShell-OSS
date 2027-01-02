@@ -29,6 +29,20 @@ const styles = require('../../../shared/shelldex/variants.js');
   assert.equal(styles.keywords(bloom.id), 'Ino Yamanaka Apricot Bloom');
   assert.match(styles.portraits(installed()), /Ino Yamanaka · Apricot Bloom" aria-pressed="true"/);
 }
+// Plum Blossom leads the Hinata card, preserving a chosen or deployed Hyuga.
+{
+  const hyuga = {id:'hinata_24fps_shimeji'}, plum = {id:'hinata_plum_blossom_shimeji'};
+  const all = [hyuga, {id:'lavender_fist_shimeji'}, {id:'hinata_shimeji'}, plum];
+  const [card] = styles.group(all);
+  assert.equal(card.members.length, 4);
+  assert.equal(card.current, plum);
+  assert.equal(styles.group([hyuga, plum])[0].current, plum);
+  assert.equal(styles.group(all, hyuga.id)[0].current, hyuga);
+  assert.equal(styles.group(all, null, s => s === hyuga)[0].current, hyuga);
+  assert.equal(styles.group(all, null, null, s => s === hyuga)[0].current, hyuga);
+  assert.equal(styles.keywords(plum.id), 'Hinata Plum Blossom');
+  assert.match(styles.portraits(card), /Hinata · Plum Blossom" aria-pressed="true"/);
+}
 const roster = [
   'nami_sunwash_3x_shimeji', 'orbi_navy', 'ghostshell_shimeji', 'nami_east_blue_3x_shimeji',
   'raven_paper_4x', 'ghostshell_ghost_shimeji', 'raven_etching_4x', 'orbi_pink',

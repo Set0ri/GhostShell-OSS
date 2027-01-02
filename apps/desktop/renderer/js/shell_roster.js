@@ -116,6 +116,9 @@ const ShellRoster = (() => {
   const hdActions = ['typing', 'typing_3', 'typing_4', 'descend'];
   profiles.general_hd = profiles.general.concat(hdActions);
   profiles.adult_stage_hd = profiles.adult_stage.concat(hdActions);
+  profiles.adult_stage_transitions = profiles.adult_stage_hd.concat([
+    'climb_start', 'climb_stop', 'walk_start', 'walk_stop', 'run_start', 'run_stop', 'sit_down', 'stand_up'
+  ]);
   profiles.male_hd = profiles.male.concat(hdActions);
   profiles.elemental_hd = profiles.general_hd.concat(['earthbending', 'waterbending', 'firebending', 'airbending']);
   profiles.stormglass = profiles.general_hd.concat([

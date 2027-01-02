@@ -586,6 +586,10 @@
     "ino_apricot_bloom": {
       "sha256": "13056b93ca6a3686c802936173d1314f6adff4e3ae1b01e93246c71c0f254700",
       "actions": 114
+    },
+    "hinata_plum_blossom": {
+      "sha256": "9bce2f0387a796091b4564365d4f67384d66186144925829ca5100dc34921c3e",
+      "actions": 122
     }
   }
 }
