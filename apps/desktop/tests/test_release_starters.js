@@ -264,8 +264,9 @@ for (const entry of hd) {
       if (sibling && releaseMember(sibling)) hits.push(row.id);
     }
   }
-  // Check the Brio and Mote family searches once all editions have been registered.
-  if (slug !== 'brio_24fps' && slug !== 'mote_24fps') assert.deepEqual(search(entry.name), hits);
+  // Check family names after registering every edition. The installed catalog
+  // may already expose the next style before the loop reaches its manifest.
+  if (!['brio_24fps', 'mote_24fps', 'hinata_24fps'].includes(slug)) assert.deepEqual(search(entry.name), hits);
   const actions = data.getPackActionNames(shell);
   assert.equal(new Set(actions).size, entry.physical || entry.required, slug);
   if (slug === 'raven_etching_4x') {
@@ -364,6 +365,8 @@ if (installedHd.includes(nikaId)) {
 }
 assert.equal(data.findCompanion('luffy_gear5'), legacyGear);
 console.log('HD picker checked on', installedHd.length, 'installed packs.', hd.length - installedHd.length, 'absent.');
+const hinataEditions = installedHd.filter(id => ['hinata_24fps_shimeji', plum.id].includes(id));
+if (hinataEditions.length) assert.deepEqual(search('Hinata'), hinataEditions);
 // A partial update must not take over the plain name. Local and installed packs
 // both honor the family default while exact saved IDs still resolve directly.
 const hyuga = firstRelease.find(row => row.id === 'hinata_24fps_shimeji');
